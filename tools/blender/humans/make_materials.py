@@ -300,6 +300,7 @@ def turf(s):
     tone = pal[np.minimum((who * len(pal)).astype(int), len(pal) - 1)]; tone = mix(tone, pal[np.minimum((((who * 7.31) % 1) * len(pal)).astype(int), len(pal) - 1)], np.full((N, N), .35))
     tone = np.dstack([blur(tone[..., c], 1.3) for c in range(3)]); base = mix(tone, mix(rgb(93, 83, 99), rgb(109, 99, 113), step(n1, .2, .8)), np.full((N, N), .25)); base = base * (.80 + .16 * blur(1 - out * out, 1.3) + .08 * n2)[..., None]
     base = base * (.84 + .14 * fib[..., None] + .08 * fib2[..., None]); base = mix(base, rgb(58, 46, 66), step(n3, .62, .86) * .22); base = mix(base, rgb(44, 36, 50), pores * .55); base = mix(base, rgb(150, 136, 158), caps * .8)
+    base = base * 1.08   # the same mean colour as v0.3.7's turf (the cushions' clefts darkened it)
     h = hm + n1 * .003 + caps * .006 + fib * .0012 + fib2 * .0008 + n2 * .001 - pores * .002
     return base, .90 - .05 * caps + .04 * pores - .03 * (1 - out), n1 * 0, h
 
@@ -308,12 +309,12 @@ def turf(s):
 def paste(s):
     """Packed paste laid by Masons in thick, lumpy, swirling courses; dry: packed-earth grey-brown and matt, soft broken grooves between courses.
     The game wets new growth. v0.3.7 (F07): was 22 thin even courses (wood grain), the palest layer in the set (sRGB 160-196), and a seam every tile (ids now wrap).
-    v0.3.8 (places G12, the owner: smoother bands, not pellets): twelve courses of their own thickness (8-25 cm), each swelling and thinning along its
+    v0.3.8 (places G12, the owner: smoother bands, not pellets): nine courses of their own thickness (12-30 cm), each swelling and thinning along its
     length, some pinching out into the next, tilting a little; rounded, smoothed by hand (long smear marks along them), joints soft and damp-dark only
     in places, the colour step between courses small and wandering along each: no layer cake."""
-    K = 12; r = np.random.default_rng(151); t = r.uniform(.08, .25, K); B0 = np.concatenate([[0], np.cumsum(t)[:-1]]) / t.sum(); gap = t / t.sum()
-    amp = r.uniform(.25, .65, K) * np.minimum(gap, np.roll(gap, 1))
-    wob = np.stack([noise1(1510 + k, 2.4, 1, 6) for k in range(K)], 1); Bx = np.sort(B0[None] + amp[None] * np.clip(wob, -2, 2) * .5, 1)                  # (x, K)
+    K = 9; r = np.random.default_rng(151); t = r.uniform(.12, .30, K); B0 = np.concatenate([[0], np.cumsum(t)[:-1]]) / t.sum(); gap = t / t.sum()
+    amp = r.uniform(.15, .45, K) * np.minimum(gap, np.roll(gap, 1))
+    wob = np.stack([noise1(1510 + k, 2.8, 1, 4) for k in range(K)], 1); Bx = np.sort(B0[None] + amp[None] * np.clip(wob, -2, 2) * .5, 1)                  # (x, K)
     E = np.concatenate([Bx[:, -2:] - 1, Bx, Bx[:, :2] + 1], 1); vv = (Y + (noise(152, 2.6, 1, 3) - .5) * .10 + (noise(1520, 2.4, 2, 12) - .5) * .02) % 1
     idx = (vv[..., None] >= E[None]).sum(-1); col = np.broadcast_to(np.arange(N)[None], (N, N)); lower = E[col, idx - 1]; upper = E[col, np.minimum(idx, E.shape[1] - 1)]
     thick = np.maximum(upper - lower, 1e-4) * 2.0; f = np.clip((vv - lower) / np.maximum(upper - lower, 1e-6), 0, 1); ids = (idx - 3) % K
@@ -323,6 +324,7 @@ def paste(s):
     pits = stamp(np.random.default_rng(161).random((300, 2)), .0025, lambda d: 1 - d * d); course = blur((np.sin(ids * 12.9898) * 43758.5453) % 1, 5); drift = noise(162, 2.3, 1, 5)
     base = mix(rgb(116, 108, 97), rgb(132, 124, 112), step(n1 * .55 + course * .25 + drift * .20, .2, .8)); base = mix(base, rgb(122, 110, 100), step(blur((ids * 3.7 % 1), 5), .7, 1) * .3)
     base = base * (.94 + .06 * bulge + .08 * lump + .05 * smear)[..., None] * (.96 + .06 * n2[..., None]); base = mix(base, rgb(72, 64, 56), damp * .40 + joint * .15 + pits * .35)
+    base = base * .95   # v0.3.7's mean: paste is not to be the palest layer again (F07)
     h = bulge * relief - joint * .002 + lump * .004 + smear * .0012 + grit * .0005 + n2 * .0008 - pits * .002
     return base, .86 + .05 * joint - .06 * damp + .03 * grit, n1 * 0, h
 
