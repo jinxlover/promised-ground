@@ -59,7 +59,12 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A growing goes over this husk (the bug player's or the computer's regrowth): it goes now. The landing's fallen warrens are taken down quietly.</summary>
-    private void RuinGoes034(Structure h) { if (h.Ruin) RuinGoes(h); else Wreck(h, quiet: true); }
+    private void RuinGoes034(Structure h)
+    {
+        if (!h.Ruin) { Wreck(h, quiet: true); return; } var w = _w!; // a landing's fallen warren: taken down quietly
+        if (IsSpill(h) && !w.Hive.Ruin) for (var g = 1; g < WarState.Goods; g++) { w.Hive.Has[g] += h.Has[g]; w.Out[(int)Side.Bugs, g] -= h.Has[g]; } // a Cistern grown again on its husk keeps what was spilt in it
+        RuinGoes(h);
+    }
 
     /// <summary>A wreck left the list (cleared, evicted or stripped bare): a ruin's shadow ends its ruin. One thread.</summary>
     private void ShadowGone(in Wreck was)
@@ -124,6 +129,9 @@ public sealed partial class BattleSim
         if (RuinOfShadow(r) is not { Ruin: true } s) return false; var d = KindOf(s); var e = MathF.Max(d.HalfWide, d.HalfDeep);
         return s.X + e >= lx && s.X - e <= hx && s.Z + e >= lz && s.Z - e <= hz && (s.X >= lx && s.X <= hx && s.Z >= lz && s.Z <= hz || Over(s, x, z));
     }
+
+    /// <summary>How far from a wreck's middle its clearing gang stands: 3 m, or just outside a ruin's block (its place in the wreck list).</summary>
+    private float WreckEdge(int r) => RuinOfShadow(r) is { } s ? MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + 1.5f : 3;
 
     /// <summary>The panel's Deconstruct on our ruin: its shadow is marked to be cleared (or the mark taken off).</summary>
     private void DoomRuin(Structure s, bool doom)
