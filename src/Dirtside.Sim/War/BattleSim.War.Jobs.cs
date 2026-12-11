@@ -151,7 +151,7 @@ public sealed partial class BattleSim
             var job = _handDigs[u]; if (job == -1) continue; var i = FirstWorker + u; var tied = TiedTo(u, job); var mine = _task[i].Duty is Duty.Build or Duty.Go || tied; var keep = mine && _b[i].Able && h.WorksAt[u] < 0;
             if (keep && job >= 0)
             {
-                var s = Find(job); keep = s is { Ruin: false, Side: Side.Humans } && (s.Doomed || s.Built < 1 && s.Long > 0 && (tied || _handStretch[u] >= 0 && !StretchDone(s, _handStretch[u])) || s.Built < 1 && s.Long <= 0 && (tied || _handLines.Contains(s.Number)) || tied && s.Built >= 1 && s.Long <= 0 && s.Fox < 0 && s.Hp < FullHp(s)); // v0.1.1 (A2): an ammo crate given to workers; v0.3.4 (v034-stores, B28): one sent by hand to mend keeps at it until it is whole
+                var s = Find(job); keep = s is { Ruin: false, Side: Side.Humans } && (s.Doomed || s.Built < 1 && s.Long > 0 && (tied || _handStretch[u] >= 0 && !StretchDone(s, _handStretch[u])) || s.Built < 1 && s.Long <= 0 && (tied || _handLines.Contains(s.Number)) || tied && s.Built >= 1 && s.Long <= 0 && s.Fox < 0 && s.Hp < FullHp(s) || !tied && FireKeeps(s) /* v0.3.5 (v035-siege, C13): one sent to a fire stays while it burns (BattleSim.War.Burning.cs) */); // v0.1.1 (A2): an ammo crate given to workers; v0.3.4 (v034-stores, B28): one sent by hand to mend keeps at it until it is whole
                 if (keep && tied && s!.Long > 0 && _handStretch[u] >= 0 && StretchDone(s, _handStretch[u])) _handStretch[u] = -1; // his stretch is dug: the next one (below)
             }
             else if (keep) keep = WreckPlace(-2 - job) >= 0;
@@ -186,6 +186,7 @@ public sealed partial class BattleSim
         }
 
         TiedOutlines(); // v0.3.2 (v032-workers, G02): labourers sent by hand to a building's outline, round it (BattleSim.War.HandJobs.cs)
+        FireGangs(gang); // v0.3.5 (v035-siege, C13): free labourers near a building of ours alight go and beat it out (BattleSim.War.Burning.cs)
         // Deconstruct (marked by the player, place-rules W3): a gang to each, round it; then marked wrecks.
         foreach (var s in w.Buildings)
         {
@@ -227,7 +228,7 @@ public sealed partial class BattleSim
     /// <summary>One of ours is taken down: its price comes back as piles where it stood (a share, or all of it if it never stood), a gun whole beside it, its crew packs up; a ruin stays, quietly.</summary>
     private void TakeDown(Structure s, float share)
     {
-        var d = KindOf(s); var price = Lined(d) ? LineCost(d, s.Long) : d.Cost; if (!s.Waiting) { GunsBack(s, price); PayShare(price with { Howitzer = 0, Mortar = 0 }, s.Built < 1 ? 1 : share, s.X, s.Z); } /* v0.1.2 (B1 2.1): what comes back lies there as piles */
+        var price = PriceOf(s); /* v0.3.5 (v035-siege, C14): a plating outline was priced at the difference (Build.cs PriceOf) */ if (!s.Waiting) { GunsBack(s, price); PayShare(price with { Howitzer = 0, Mortar = 0 }, s.Built < 1 ? 1 : share, s.X, s.Z); } /* v0.1.2 (B1 2.1): what comes back lies there as piles */
         for (var g = 1; g < WarState.Goods && !s.Ruin; g++) if (s.Has[g] > 0) { SetDown(s.X, s.Z, (Good)g, s.Has[g]); s.Has[g] = 0; } // and what it held /* Build 5 (item 9): a ghost never paid gives nothing back */
         if (s.Tube >= 0) PackUp(s.Tube); Wreck(s, quiet: true); _w!.CoverVersion++;
     }

@@ -114,10 +114,10 @@ internal sealed class DefenceBook
         var to = 0; for (var p = 0; p < N; p++)
         {
             var l = Line[p]; if (l < 0 || !standing(l)) { continue; }
-            if (to != p) { Line[to] = l; Kind[to] = Kind[p]; State[to] = State[p]; Row[to] = Row[p]; X[to] = X[p]; Z[to] = Z[p]; DX[to] = DX[p]; DZ[to] = DZ[p]; Len[to] = Len[p]; At[to] = At[p]; OffX[to] = OffX[p]; OffZ[to] = OffZ[p]; Hp[to] = Hp[p]; Found[to] = Found[p]; Claim[to] = Claim[p]; }
+            if (to != p) { Line[to] = l; Kind[to] = Kind[p]; State[to] = State[p]; Row[to] = Row[p]; X[to] = X[p]; Z[to] = Z[p]; DX[to] = DX[p]; DZ[to] = DZ[p]; Len[to] = Len[p]; At[to] = At[p]; OffX[to] = OffX[p]; OffZ[to] = OffZ[p]; Hp[to] = Hp[p]; Found[to] = Found[p]; Claim[to] = Claim[p]; Plated[to] = Plated[p]; /* v0.3.5 (v035-siege, C14) */ }
             if (p == First[l]) First[l] = to; to++;
         }
-        for (var p = to; p < N; p++) Line[p] = -1; for (var l = 0; l < Places; l++) if (Owner[l] != 0 && !standing(l)) { Owner[l] = 0; Count[l] = 0; } N = to; Version++;
+        for (var p = to; p < N; p++) { Line[p] = -1; Plated[p] = false; /* v0.3.5 (v035-siege, C14) */ } for (var l = 0; l < Places; l++) if (Owner[l] != 0 && !standing(l)) { Owner[l] = 0; Count[l] = 0; } N = to; Version++;
     }
 
     // ---- Our trench and bank lines by 8 m square: points every 3 m of their dug stretches (building place x 64 + stretch), made again every two seconds, so a Shield bug finds the stretch
@@ -138,5 +138,5 @@ internal sealed class DefenceBook
     }
 
     /// <summary>A line's pieces are let go (the line is gone or its place is someone else's now). One thread.</summary>
-    public void Free(int place) { if (Owner[place] == 0) return; for (var p = First[place]; p < First[place] + Count[place] && p < N; p++) { Line[p] = -1; Found[p] = false; Claim[p] = 0; } Owner[place] = 0; Count[place] = 0; Version++; }
+    public void Free(int place) { if (Owner[place] == 0) return; for (var p = First[place]; p < First[place] + Count[place] && p < N; p++) { Line[p] = -1; Found[p] = false; Claim[p] = 0; Plated[p] = false; /* v0.3.5 (v035-siege, C14) */ } Owner[place] = 0; Count[place] = 0; Version++; }
 }

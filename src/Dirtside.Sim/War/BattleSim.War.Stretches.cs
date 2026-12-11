@@ -211,7 +211,8 @@ public sealed partial class BattleSim
             }
             if (s.Put[k] >= len - 1e-3f) s.Dug |= 1UL << k; laid += s.Put[k];
         }
-        s.Laid = laid; if (hole) Deepen(s, laid >= s.Long - 1e-3f ? 0 : s.Built);
+        s.Laid = s.Improves >= 0 ? 0 : laid; if (hole) Deepen(s, laid >= s.Long - 1e-3f ? 0 : s.Built); // v0.3.5 (v035-siege, C14): a plating outline is never cover (its wall is)
+        if (s.Improves >= 0 && s.Built >= 1) PlatingDone(s); // v0.3.5 (v035-siege, C14): plated to its end: the wall becomes a Plated wall and the outline goes, before Finish (BattleSim.War.Plating.cs)
     }
 
     /// <summary>v0.1.8 (round 2, item 2): a dug line no longer than digIn.foxhole (a foxhole): dug down, not along.</summary>
