@@ -109,12 +109,12 @@ internal sealed partial class Footing
     private void Wall(Page p)
     {
         Walls? w = null; float ox = p.X * PageSide - _h, oz = p.Z * PageSide - _h; void Need() { if (w is not null) return; w = p.Walls; if (w is null) lock (_spareWalls) w = _spareWalls.Count > 0 ? _spareWalls.Pop() : new Walls(); Array.Clear(w.Solid); Array.Clear(w.Owner); for (var z = 0; z < PageSide; z++) Array.Copy(p.Walk, z * Row, w.Top, z * PageSide, PageSide); }
-        foreach (var (number, block) in _standing)
+        foreach (var (_, owner, block) in _standing)
         {
             var r = Round(block); if (block.X + r < ox || block.X - r > ox + PageSide || block.Z + r < oz || block.Z - r > oz + PageSide) continue; float c = MathF.Cos(block.Yaw), s = MathF.Sin(block.Yaw);
             for (var z = 0; z < PageSide; z++) for (var x = 0; x < PageSide; x++)
             {
-                float dx = ox + x - block.X, dz = oz + z - block.Z, u = dx * c - dz * s, v = dx * s + dz * c; if (MathF.Abs(u) > block.HalfWide + 0.35f || MathF.Abs(v) > block.HalfThick + 0.35f) continue; Need(); var i = z << 5 | x; w!.Solid[i] = true; w.Owner[i] = (ushort)(number + 1); w.Top[i] = MathF.Max(w.Top[i], p.Walk[z * Row + x] + block.Height);
+                float dx = ox + x - block.X, dz = oz + z - block.Z, u = dx * c - dz * s, v = dx * s + dz * c; if (MathF.Abs(u) > block.HalfWide + 0.35f || MathF.Abs(v) > block.HalfThick + 0.35f) continue; Need(); var i = z << 5 | x; w!.Solid[i] = true; w.Owner[i] = (ushort)(owner + 1); w.Top[i] = MathF.Max(w.Top[i], p.Walk[z * Row + x] + block.Height);
             }
         }
         if (p.Wet) for (var k = 0; k < 64; k++) if (p.Water[k] == 255) { Need(); for (var z = 0; z < 4; z++) for (var x = 0; x < 4; x++) w!.Solid[((k >> 3) * 4 + z) << 5 | (k & 7) * 4 + x] = true; }

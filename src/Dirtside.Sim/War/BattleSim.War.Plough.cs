@@ -107,7 +107,7 @@ public sealed partial class BattleSim
         // (every two or three scoops). A building: the side towards it, within plough.workReach. The work itself is the arm's (StepPloughs).
         if (s.Long > 0 && s.Built < 1 && OwnStretch(q, s) is var k and >= 0)
         {
-            var f = StretchFront(s, k, out var way); var front = LinePoint(s, f, 0); var ahead = Along(s) * way;
+            var f = StretchFront(s, k, out var way); var front = LinePoint(s, f, WallAside(s)); /* v0.3.4 (v034-walls): along a wall's ditch, never into its own cribs */ var ahead = Along(s) * way;
             if (PloughPlace(b.X, b.Z, front, ahead, out var go)) { Stand(truck, ref b); return; }
             _task[truck] = new Task { Duty = Duty.Go, X = go.X, Z = go.Y, Node = -1, Other = -1, Way = Vector2.DistanceSquared(go, new(b.X, b.Z)) < 60 * 60 ? 0 : 1 + w.Ways.Ask(go.X, go.Y, _tick, b.X, b.Z) }; return;
         }
@@ -233,10 +233,11 @@ public sealed partial class BattleSim
         ref var b = ref _b[i]; var p = _d.Plough; var me = new Vector2(b.X, b.Z); Vector2 bite, dump; var surface = true;
         if (s.Long > 0 && s.Built < 1)
         {
-            var k = OwnStretch(q, s); if (k < 0) return false; var f = StretchFront(s, k, out var way); var ahead = Along(s) * way; bite = LinePoint(s, f, 0);
+            var k = OwnStretch(q, s); if (k < 0) return false; var f = StretchFront(s, k, out var way); var ahead = Along(s) * way; bite = LinePoint(s, f, WallAside(s)); // v0.3.4 (v034-walls): a wall's ditch
             if (!PloughPlace(b.X, b.Z, bite, ahead, out _)) return false;
             var back = SpoilSide(s); var piece = f + way * MathF.Min(1, StretchLong(s, k) / 2); // the middle of the piece this scoop digs
             if (KindOf(s).Does == Purpose.Trench) { surface = false; dump = LinePoint(s, piece, back * SpoilOut()); }
+            else if (IsWallLine(s)) { surface = false; bite = LinePoint(s, piece, WallAside(s)); dump = LinePoint(s, piece, 0); } // v0.3.4 (v034-walls): the ditch dug, its earth into the cribs
             else { dump = LinePoint(s, piece, 0); bite = LinePoint(s, piece, -back * SpoilOut()); } // a bank: earth from beside it (away from base), heaped on it
         }
         else

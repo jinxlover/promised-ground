@@ -450,6 +450,8 @@ frame section, no new order kind.
   rings the bug side knows; the bug guest only, empty for the ship's guest).
 - **Orders** (checked on the host as before): `Labour` takes Dir 4 (labourers in hand go back to sleep in the ship, v034-stores); `Rally` on the bugs' own Great Comb or Burrow (the
   existing check: own building) sets its meeting point (v034-hand). A Fire order to a Thatch is refused by the rules on the host as for the host (v034-thatch).
+- **Defence pieces** (v034-walls; `PieceView` as before, new values only): Kind 4 a wall's crib (its Yaw turned so the model's +Z faces out), Kind 5 a Ridge's piece (its Yaw turned so
+  the piece runs along its X); State 10 a charred Ridge piece. A crib under a gate or tower (the book's state 9, Gap) and a Ridge piece gone back to turf are never sent.
 - **Ground ops.** Trench `Flags` bit 0: bare (a wall's ditch, no timber). A quarry's steps are Scoop ops; a Ridge is Mound ops and, when it falls, Fill ops (turf) as before.
 - **Limits.** Unchanged. Mounts and SkyRings are packer lists (at most `Wire.MostListItems`).
 

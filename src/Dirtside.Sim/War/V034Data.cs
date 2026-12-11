@@ -48,16 +48,23 @@ public sealed partial class BattleData
     /// <summary>v034-walls (B01). Every: m of a crib (one book piece); Half: its half thickness; Height: its height (m); Step, StepAt, StepWide: the fire step's height, m inside the axis, radius;
     /// DitchAt: m outside the axis the ditch runs; PieceHp: a crib's health; VsBlast: share of a blast a crib takes; Teeth: share of a bite against its armour; Bite: times for Biters;
     /// VsBlade: times the Verger's blade; Need: what a known wall adds to the Hive's need; Under: chance more of a tunnel raid under a known wall; Redig: team-seconds to dig a filled ditch
-    /// stretch again; JointClear: m round a building of ours inside which a crib is a gap.</summary>
+    /// stretch again; JointClear: m round a building of ours inside which a crib is a gap; Clear: m from a crib's face within which a body keeps it from standing; Fill: radius of the earth put
+    /// back in a ditch; Spill: m out a breached crib's earth spills; CribSeen, CribCut: m past its reach a bug sees a crib between it and its man, and cuts at it.</summary>
     public sealed record WallsData(float Every = 3, float Half = 0.6f, float Height = 2.2f, float Step = 1.3f, float StepAt = 1.5f, float StepWide = 1.4f, float DitchAt = 2.4f, float PieceHp = 3000,
-        float VsBlast = 0.5f, float Teeth = 0.5f, float Bite = 2, float VsBlade = 1, float Need = 4, float Under = 0.35f, float Redig = 20, float JointClear = 0.3f);
+        float VsBlast = 0.5f, float Teeth = 0.5f, float Bite = 2, float VsBlade = 1, float Need = 4, float Under = 0.35f, float Redig = 20, float JointClear = 0.3f,
+        float Clear = 0.15f, float Fill = 1.8f, float Spill = 1.2f, float CribSeen = 3, float CribCut = 2.5f);
 
     /// <summary>v034-walls (B02). Open: m within which one of ours heading to it opens it; Shut: m within which a bug shuts it; Gap: m round its span a body holds it open; Swing: s the
-    /// leaves take; Hold: s at least between two changes; Bite: times for Biters; Snap: m from a wall's axis it snaps on; Apart: m between two gates on a wall; Clean: team-seconds to clean resin.</summary>
-    public sealed record GateData(float Open = 12, float Shut = 15, float Gap = 0.5f, float Swing = 2, float Hold = 3, float Bite = 4, float Snap = 4, float Apart = 12, float Clean = 20);
+    /// leaves take; Hold: s at least between two changes; Bite: times for Biters; Snap: m from a wall's axis it snaps on; Apart: m between two gates on a wall; Clean: team-seconds to clean resin; Causeway: radius of the earth under it, and how far past its leaves the ditch and step stop;
+    /// FastReach: m further out at most a fast vehicle opens it; Held: s one of ours stands held at it before it opens; Heading: cosine within which one of ours heads at it; Seal: a Glue
+    /// throw's splash times this seals it.</summary>
+    public sealed record GateData(float Open = 12, float Shut = 15, float Gap = 0.5f, float Swing = 2, float Hold = 3, float Bite = 4, float Snap = 4, float Apart = 12, float Clean = 20,
+        float Causeway = 2.2f, float FastReach = 24, float Held = 0.5f, float Heading = 0.3f, float Seal = 2.4f);
 
-    /// <summary>v034-walls (B07). Every: m of a piece; Half: its band's half width (m); Height, Radius: the mound; MenSlow: our men's pace on it; PieceHp: a piece's health; VsBlast: share of a blast.</summary>
-    public sealed record RidgeData(float Every = 3, float Half = 2.0f, float Height = 2.2f, float Radius = 2.4f, float MenSlow = 0.35f, float PieceHp = 2400, float VsBlast = 0.6f);
+    /// <summary>v034-walls (B07). Every: m of a piece; Half: its band's half width (m); Height, Radius: the mound; MenSlow: our men's pace on it; PieceHp: a piece's health; VsBlast: share of a blast;
+    /// CharredR, CharredH: a burnt piece's hump (shares of Radius, Height); Front, FrontReach: m aside of its growing front the Masons stand, m from it they count.</summary>
+    public sealed record RidgeData(float Every = 3, float Half = 2.0f, float Height = 2.2f, float Radius = 2.4f, float MenSlow = 0.35f, float PieceHp = 2400, float VsBlast = 0.6f,
+        float CharredR = 0.7f, float CharredH = 0.25f, float Front = 2, float FrontReach = 3);
 
     /// <summary>The sky mount rule's numbers (v034-sky writes the rule, BattleSim.War.SkyGun.cs; v034-thatch uses it): Reach (m, true 3D), Least, Most (degrees it lays), Lowest (m above the
     /// ground a burst may be), Traverse, Elevate (rad/s with a whole crew), Rate (rounds/s), Burst (rounds), Pause (s between bursts), Speed (m/s of a round), AimError (degrees), FuzeError

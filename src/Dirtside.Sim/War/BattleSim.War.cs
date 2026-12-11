@@ -216,7 +216,7 @@ public sealed partial class BattleSim
 
     private BattleData.BuildingData KindOf(Structure s) => _d.Buildings[s.Kind];
     private int BuildingKind(string name) => Array.FindIndex(_d.Buildings, b => b.Name == name);
-    private static Block Box(BattleData.BuildingData d, float x, float z, float yaw) => new(d.Name, x, z, yaw, d.HalfWide, d.HalfDeep, d.Height);
+    private static Block Box(BattleData.BuildingData d, float x, float z, float yaw) => new(d.Name, x, z, yaw, d.HalfWide, d.HalfDeep, d.Height) { Door = d.Does == Purpose.Gate }; // v0.3.4 (v034-walls): a gate's leaves are a door to every way map
     private static bool Solid(BattleData.BuildingData d) => d.HalfWide > 0 && d.Does is not (Purpose.Bank or Purpose.Burrow or Purpose.Gun or Purpose.Trench or Purpose.Pile or Purpose.Wire or Purpose.Traps or Purpose.Mines or Purpose.Wall or Purpose.Ridge or Purpose.SkyGun or Purpose.GunNest); /* v0.3.4 (contract): walls and ridges are lines of pieces (v034-walls stands each crib); Sky guns and Gun nests are pits, as gun pits (v034-sky) */ /* v0.3.2 (v032-field): mines too */ /* v0.1.2 (defences W3): wire and traps are lines of pieces, never one block */ // Build 4: men step over pipes and past the fence's posts; v0.1.2 (economy W1): and over piles
     private Structure? Find(int number) { foreach (var s in _w!.Buildings) if (s.Number == number) return s; return null; }
 

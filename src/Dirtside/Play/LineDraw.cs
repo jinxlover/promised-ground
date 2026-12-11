@@ -70,7 +70,9 @@ public static class LineDraw
     }
 
     /// <summary>The numbers a line's ghost needs: the spoil heap as the Plough dumps it (war.json plough.spoil, AD 5: metres out from the line to the heap's middle, its radius, its height).</summary>
-    public readonly record struct LineLook(float SpoilOut = 2.4f, float SpoilRadius = 1.2f, float SpoilHigh = 0.45f) { public LineLook() : this(2.4f, 1.2f, 0.45f) { } }
+    /// v0.3.4 (v034-walls): a wall's ditch (m outside), fire step (m inside, its height), crib (half thickness, height); a Ridge's band (half width) and height (war.json walls, ridge).
+    public readonly record struct LineLook(float SpoilOut = 2.4f, float SpoilRadius = 1.2f, float SpoilHigh = 0.45f, float DitchAt = 2.4f, float StepAt = 1.5f, float Step = 1.3f, float CribHalf = 0.6f, float CribHigh = 2.2f, float RidgeHalf = 2f, float RidgeHigh = 2.2f)
+    { public LineLook() : this(2.4f, 1.2f, 0.45f) { } }
 
     /// <summary>
     /// The ghost of a line from a to b (map metres) as boxes into the lot (the lot stands at a): a trench as its open cut with the spoil heaped at the BACK, the side toward
@@ -95,6 +97,15 @@ public static class LineDraw
                 case Purpose.Wire: Put(into, at - u * (half - 0.05f), g, 0.06f, 1.15f, 0.06f, iron, yaw); Put(into, at, g + 0.15f, MathF.Max(0.3f, halfWide * 0.5f), 0.75f, half, iron * 0.8f, yaw); break; // v0.1.2 (defences W3): a picket and its coils
                 case Purpose.Traps: for (var r = -1; r <= 1; r += 2) Put(into, at + side * (r * MathF.Max(0.5f, halfWide) * 0.4f) + u * (r * half * 0.5f), g, 0.45f, MathF.Max(0.5f, height), 0.45f, iron, yaw + MathF.PI / 4); break; // v0.1.2 (defences W3): two staggered rows of traps
                 case Purpose.Mines: for (var r = -1; r <= 1; r += 2) Put(into, at + side * (r * 1.5f) + u * (r * half * 0.5f), g, 0.17f, 0.08f, 0.17f, iron, yaw); break; // v0.3.2 (v032-field): two staggered rows of mines
+                case Purpose.Wall: // v0.3.4 (v034-walls): the cribs on the axis, the bare ditch outside (away from our base, as the rules decide: WallMath.Inside), the fire step inside
+                {
+                    var outward = side * -WallMath.Inside(a, b, home); var ditch = at + outward * look.DitchAt; var step = at - outward * look.StepAt;
+                    Put(into, at, g, MathF.Max(0.2f, look.CribHalf), MathF.Max(0.5f, look.CribHigh), half - 0.04f, iron, yaw);
+                    Put(into, ditch, ground(a.X + ditch.X, a.Y + ditch.Y) - y0 - depth, Earth.TopHalf, depth + 0.06f, half, dark, yaw);
+                    Put(into, step, ground(a.X + step.X, a.Y + step.Y) - y0, 0.9f, MathF.Max(0.2f, look.Step), half, earth, yaw); break;
+                }
+                case Purpose.Ridge: // v0.3.4 (v034-walls): the bugs' bank, low and wide, a narrower crest on it
+                    Put(into, at, g, MathF.Max(0.5f, look.RidgeHalf), MathF.Max(0.3f, look.RidgeHigh * 0.55f), half, earth * 0.8f, yaw); Put(into, at, g, MathF.Max(0.3f, look.RidgeHalf * 0.45f), MathF.Max(0.4f, look.RidgeHigh), half * 0.9f, earth * 0.65f, yaw); break;
                 default: Put(into, at, g, MathF.Max(0.3f, halfWide), MathF.Max(0.3f, height), half, concrete, yaw); break;
             }
         }

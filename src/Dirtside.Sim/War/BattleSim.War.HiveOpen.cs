@@ -316,7 +316,7 @@ public sealed partial class BattleSim
         {
             ref var b = ref _b[i]; if (b.Role != Role.Mason) continue; ref var t = ref _task[i]; if (t.Duty != Duty.Build) continue;
             if (!b.Able || (uint)t.Other >= (uint)n || w.Buildings[t.Other] is not { } s || s.Ruin || s.Built >= 1 || s.Side != Side.Bugs || !Employable(_houses[b.Group])) { t.Duty = Duty.Rest; t.Other = -1; if (b.Act == Act.Work) Do(ref b, Act.Idle); continue; }
-            _builders[t.Other]++; var r = MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + md.Reach; if (b.Act == Act.Work && (b.X - s.X) * (b.X - s.X) + (b.Z - s.Z) * (b.Z - s.Z) <= r * r) s.Hands++;
+            _builders[t.Other]++; if (b.Act == Act.Work && AtGrowth(s, b.X, b.Z, md.Reach)) s.Hands++; // v0.3.4 (v034-walls): a Ridge is worked at its growing front (BattleSim.War.Walls.cs)
         }
         if (!growing || md.Most <= 0) return; var most = md.Most;
         foreach (var s in w.Buildings)
@@ -343,7 +343,7 @@ public sealed partial class BattleSim
         var w = _w!; var md = Md; foreach (var s in w.Buildings)
         {
             if (s.Built >= 1 || s.Ruin || s.Side != Side.Bugs) continue; var at = Math.Min(s.Hands, md.Most); if (at <= 0) { s.GainNow = 0; continue; }
-            var gain = md.Build * at / MathF.Max(0.1f, KindOf(s).Seconds); s.GainNow = gain; s.Built = MathF.Min(1, s.Built + gain * Dt); if (s.Built >= 1) { s.GainNow = 0; s.Hands = 0; Finish(s); }
+            var gain = md.Build * at / GrowSeconds(s); /* v0.3.4 (v034-walls): a Ridge its seconds a metre */ s.GainNow = gain; s.Built = MathF.Min(1, s.Built + gain * Dt); RidgeGrown(s); if (s.Built >= 1) { s.GainNow = 0; s.Hands = 0; Finish(s); }
         }
     }
 
@@ -352,9 +352,10 @@ public sealed partial class BattleSim
     {
         if (b.Role != Role.Mason || t.Duty != Duty.Build) return false; var w = _w!; if ((uint)t.Other >= (uint)w.Buildings.Count || w.Buildings[t.Other] is not { } s || s.Ruin || s.Built >= 1) { Move(i, ref b, 0, 0, false); if (b.Act == Act.Work) Do(ref b, Act.Idle); return true; }
         var d0 = KindOf(s); var r = MathF.Max(d0.HalfWide, d0.HalfDeep) + MathF.Min(1.5f, Md.Reach * 0.5f); var a = MathF.Atan2(b.X - s.X, b.Z - s.Z) + (b.Slot % 5 - 2) * 0.05f; float tx = s.X + r * MathF.Sin(a), tz = s.Z + r * MathF.Cos(a);
+        var ridge = s.Long > 0 && d0.Does == Purpose.Ridge; if (ridge) { var at = GrowSpot(s, b.X, b.Z); tx = at.X + (b.Slot % 5 - 2) * 0.6f * MathF.Sin(s.Yaw); tz = at.Y + (b.Slot % 5 - 2) * 0.6f * MathF.Cos(s.Yaw); } // v0.3.4 (v034-walls): Builder bugs at a Ridge's growing front
         float dx = tx - b.X, dz = tz - b.Z, d = MathF.Max(0.01f, MathF.Sqrt(dx * dx + dz * dz));
         if (d > 1.5f && !(d < 10 && b.Held > 0.8f)) { if (b.Held > 1 && b.Over <= 0) b.Over = 4; float ux = dx / d, uz = dz / d, v = k.Walk * pace; Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * v, uz * v, true); Do(ref b, Act.Walk); return true; }
-        Move(i, ref b, 0, 0, false); if (b.Act != Act.Work) { b.Work = 0; Do(ref b, Act.Work); } b.Yaw = b.AimYaw = MathF.Atan2(s.X - b.X, s.Z - b.Z); return true;
+        Move(i, ref b, 0, 0, false); if (b.Act != Act.Work) { b.Work = 0; Do(ref b, Act.Work); } var face = ridge ? LinePoint(s, Math.Clamp(s.Laid + 1, 0, s.Long), 0) : new Vector2(s.X, s.Z); b.Yaw = b.AimYaw = MathF.Atan2(face.X - b.X, face.Y - b.Z); return true;
     }
 
     /// <summary>For tests and tools: the Hive's mind.</summary>

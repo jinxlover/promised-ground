@@ -136,7 +136,7 @@ public static class GroundOps
         switch (op.Kind)
         {
             case GroundOpKind.Crater: if (!Size(op.A) || op.B < 0 || op.B > 1) return false; earth.CraterAgain(x, z, op.A, op.B, flag); return true;
-            case GroundOpKind.Trench: if (!Piece(x, z, op.A, op.B, half)) return false; earth.Dig(x, z, op.A, op.B); Reground(earth, x, z, op.A, op.B, 4); return true;
+            case GroundOpKind.Trench: if (!Piece(x, z, op.A, op.B, half)) return false; earth.Dig(x, z, op.A, op.B, (op.Flags & 1) != 0); /* v0.3.4 (v034-walls): bit 0 bare */ Reground(earth, x, z, op.A, op.B, 4); return true;
             case GroundOpKind.Scoop: if (!Piece(x, z, op.A, op.B, half) || MathF.Abs(op.C) > 2) return false; if (op.C == 0) return true; earth.Scoop(x, z, op.A, op.B, op.C); Reground(earth, x, z, op.A, op.B, 4); return true;
             case GroundOpKind.Mound: if (!Size(op.A) || MathF.Abs(op.B) > MostDepth) return false; earth.Mound(x, z, op.A, op.B); earth.Liquid.Reground(x, z, op.A * 1.5f + 0.5f); return true;
             case GroundOpKind.Spiral:

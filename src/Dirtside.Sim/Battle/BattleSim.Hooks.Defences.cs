@@ -9,5 +9,5 @@ public sealed partial class BattleSim
     private float GroundSlow(int i) => _def is null ? 1 : DefenceSlow(i);
 
     /// <summary>A resin burst (the Glue bug's splash) at x, z: spotlights within reach are blinded (war.json light.resin). Called from Fight.cs Splash, one thread.</summary>
-    private void ResinBurst(float x, float z) { if (_w is not null) BlindLights(x, z); }
+    private void ResinBurst(float x, float z) { if (_w is not null) { BlindLights(x, z); SealGates(x, z); /* v0.3.4 (v034-walls): resin seals a gate shut */ } }
 }

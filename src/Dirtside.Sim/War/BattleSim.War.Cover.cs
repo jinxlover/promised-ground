@@ -17,7 +17,7 @@ public sealed partial class BattleSim
         var all = _w!.Buildings; var best = -1; along = 0; off = reach; var p = new Vector2(x, z);
         for (var k = 0; k < all.Count; k++)
         {
-            var s = all[k]; if (s.Side != Side.Humans || s.Ruin || !Covers(s) || KindOf(s).Does != Purpose.Trench || skip.Contains(k)) continue; var mid = new Vector2(s.X, s.Z); if (Vector2.Distance(mid, p) > s.Long / 2 + reach) continue;
+            var s = all[k]; if (s.Side != Side.Humans || s.Ruin || !Covers(s) || KindOf(s).Does != _netKind || skip.Contains(k)) continue; /* v0.3.4 (v034-walls): or a wall's fire step (_netKind) */ var mid = new Vector2(s.X, s.Z); if (Vector2.Distance(mid, p) > s.Long / 2 + reach) continue;
             var a = LineStart(s); var dir = Along(s); if (!NearestCover(s, Math.Clamp(Vector2.Dot(p - a, dir), 0, s.Long), out var t)) continue; var d = Vector2.Distance(a + dir * t, p); // Build 5: the dug pieces, in any order
             if (d <= off && !IsFlooded(a.X + dir.X * t, a.Y + dir.Y * t)) { off = d; along = t; best = k; } // flooded: not cover
         }
@@ -30,7 +30,8 @@ public sealed partial class BattleSim
     /// False: no dug trench there (a full one: they stand behind it).</summary>
     private bool TrenchPosts(Squad q, float x, float z, Vector2 face)
     {
-        FillClear(); if (_fillSet.Length == 0) _fillSet = new int[16]; _fillSet[_fillN++] = q.I; var p = new Vector2(x, z); return FillTrench(p, p, face, true);
+        FillClear(); if (_fillSet.Length == 0) _fillSet = new int[16]; _fillSet[_fillN++] = q.I; var p = new Vector2(x, z); if (FillTrench(p, p, face, true)) return true;
+        _netKind = Purpose.Wall; try { return FillTrench(p, p, face, true); } finally { _netKind = Purpose.Trench; } // v0.3.4 (v034-walls): on or near a wall: up on its fire step, facing out
     }
 
     /// <summary>The places for men along a line long metres (v0.1.1b, note 33): as many as fit sp apart between 0.5 m from each end, centred on it (at least one). How many; first: the metre of the first.</summary>
@@ -146,7 +147,7 @@ public sealed partial class BattleSim
                 if (s.Side != Side.Humans || s.Ruin) continue; var d = KindOf(s); Vector2 p;
                 if (s.Long > 0)
                 {
-                    if (!Covers(s) || !d.Does.IsDug() || !NearestCover(s, Math.Clamp(Vector2.Dot(here - LineStart(s), Along(s)), 0, s.Long), out var t)) continue; p = LinePoint(s, t, 0); if (IsFlooded(p.X, p.Y)) continue; // Build 5: dug stretches; flooded is no cover
+                    if (!Covers(s) || !(d.Does.IsDug() || d.Does == Purpose.Wall) || !NearestCover(s, Math.Clamp(Vector2.Dot(here - LineStart(s), Along(s)), 0, s.Long), out var t)) continue; if (d.Does == Purpose.Wall && InGateway(s, t)) continue; p = d.Does == Purpose.Wall ? WallStep(s, t) : LinePoint(s, t, 0); /* v0.3.4 (v034-walls): up on a wall's step, never in a gateway */ if (IsFlooded(p.X, p.Y)) continue; // Build 5: dug stretches; flooded is no cover
                     if (d.Does == Purpose.Bank) p -= face * 1.5f; // behind the bank, as seen from the bugs
                 }
                 else { if (!s.Stands || d.Height < 1 || d.Does is Purpose.Headquarters) continue; p = new Vector2(s.X, s.Z) - face * (MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f); } // behind a building
@@ -181,7 +182,7 @@ public sealed partial class BattleSim
                 if (s.Side != Side.Humans || s.Ruin) continue; var d = KindOf(s); Vector2 p;
                 if (s.Long > 0)
                 {
-                    if (!Covers(s) || !d.Does.IsDug() || !NearestCover(s, Math.Clamp(Vector2.Dot(here - LineStart(s), Along(s)), 0, s.Long), out var t)) continue; p = LinePoint(s, t, 0); if (IsFlooded(p.X, p.Y)) continue; // Build 5: dug stretches; flooded is no cover
+                    if (!Covers(s) || !(d.Does.IsDug() || d.Does == Purpose.Wall) || !NearestCover(s, Math.Clamp(Vector2.Dot(here - LineStart(s), Along(s)), 0, s.Long), out var t)) continue; if (d.Does == Purpose.Wall && InGateway(s, t)) continue; p = d.Does == Purpose.Wall ? WallStep(s, t) : LinePoint(s, t, 0); /* v0.3.4 (v034-walls): up on a wall's step, never in a gateway */ if (IsFlooded(p.X, p.Y)) continue; // Build 5: dug stretches; flooded is no cover
                     if (d.Does == Purpose.Bank) p -= face * 1.5f; // behind the bank, as seen from the bugs
                 }
                 else { if (!s.Stands || d.Height < 1 || d.Does is Purpose.Headquarters) continue; p = new Vector2(s.X, s.Z) - face * (MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f); } // behind a building

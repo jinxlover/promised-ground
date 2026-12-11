@@ -215,6 +215,7 @@ public sealed partial class BattleSim
         // A trench: the leading end meets it; wider along the way than it crosses, and it is refused.
         var way = d.V >= 0 ? 1 : -1; float lx = x + hx * hl * way, lz = z + hz * hl * way;
         if (_g.Dug(lx, lz) && !_g.Dug(b.X + ox * hl * way, b.Z + oz * hl * way) && TooWide(lx, lz, hx * way, hz * way, k.TrenchGap)) return true;
+        if (b.Side == Side.Humans && LineBlocks(Purpose.Ridge, b.Side, true) && RidgeAt(lx, lz) && !RidgeAt(b.X + ox * hl * way, b.Z + oz * hl * way)) return true; // v0.3.4 (v034-walls): the leading end may not climb onto their Ridge
         // Too steep across (it never tips: board q55).
         float l = _g.Walk(x - rx * hw, z - rz * hw), r = _g.Walk(x + rx * hw, z + rz * hw); var tilt = MathF.Abs(r - l) / MathF.Max(0.5f, k.Wide);
         if (tilt > k.SideMost && tilt > MathF.Abs(MathF.Tan(d.Roll)) + 0.005f) return true;

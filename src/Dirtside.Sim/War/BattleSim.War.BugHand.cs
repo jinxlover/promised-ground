@@ -52,7 +52,7 @@ public sealed partial class BattleSim
             case OrderKind.Chrism: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (ChrismKind < 0) { _bugWhy = "kind"; break; } if (Wild(h)) { _bugWhy = "wild"; break; } var many = Math.Clamp(o.What <= 0 ? 1 : o.What, 1, Math.Max(1, Bp.ChrismsAtOnce)); for (var n = 0; n < many; n++) if (!GrowOne(h, Role.Chrism, Bp.Chrism?.Cost ?? default, Math.Max(0, Bp.ChrismsMost))) break; break; } // v0.3.1 (v031-medbug, plan 06 A.9): Add a Medbug
             case OrderKind.Found: BugFound(o); break;
             case OrderKind.Dig: BugDig(o); break;
-            case OrderKind.Build: BugBuild(o); break;
+            case OrderKind.Build: if (!RidgeBuild(o)) BugBuild(o); break; // v0.3.4 (v034-walls): a Ridge drawn by the person (BattleSim.War.Walls.cs)
             case OrderKind.Remove: BugRemove(o); break;
             case OrderKind.Make: BugMake(o); break;
             case OrderKind.Unmake: BugUnmake(o); break;

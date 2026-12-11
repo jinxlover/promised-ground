@@ -220,8 +220,8 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         var good = GhostLook.Of(look.Good); var refused = GhostLook.Of(look.Refused);
         for (var i = 0; i < GhostHand.Count; i++)
         {
-            ref readonly var h = ref GhostHand.Items[i]; if ((uint)h.Kind >= (uint)_buildings.Length || _buildings[h.Kind].Side == Side.Bugs) continue; var k = _buildings[h.Kind]; var tint = h.State switch { GhostHand.Look.Refused => refused, GhostHand.Look.Waiting => waiting, _ => good };
-            if (k.Does.IsLine()) { LineDraw.Ghost(k.Does, k.Height, k.HalfWide, new Vector2(h.X, h.Z), new Vector2(h.ToX, h.ToZ), GhostHand.Base, _ground, _lineLook, _hand, Depth); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); continue; }
+            ref readonly var h = ref GhostHand.Items[i]; if ((uint)h.Kind >= (uint)_buildings.Length || _buildings[h.Kind].Side == Side.Bugs && _buildings[h.Kind].Does != Purpose.Ridge) continue; /* v0.3.4 (v034-walls): the bug player's Ridge in hand */ var k = _buildings[h.Kind]; var tint = h.State switch { GhostHand.Look.Refused => refused, GhostHand.Look.Waiting => waiting, _ => good };
+            if (k.Does.IsLine()) { LineDraw.Ghost(k.Does, k.Height, k.HalfWide, new Vector2(h.X, h.Z), new Vector2(h.ToX, h.ToZ), k.Does == Purpose.Wall ? WallHome(new Vector2(h.X, h.Z), new Vector2(h.ToX, h.ToZ)) : GhostHand.Base /* v0.3.4 (v034-walls): the inside as the rules decide it */, _ground, _lineLook, _hand, Depth); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); continue; }
             var sim = _simOf[h.Kind]; if (WarYard.DrawsBoxes(k)) { _shaper.Shape(c.Sim, Whole(-1, sim, h.X, h.Z, h.Yaw), k, _hand, Radius(c, sim)); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); }
             Model(c, sim, h.X, h.Z, h.Yaw, tint, 0, 0);
         }
@@ -241,7 +241,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     /// <summary>Ours ordered and not yet built (or waiting for goods): their boxes or models, and lines' stretches not yet dug. Where our base is, for the spoil.</summary>
     private void Queue(LiveContext c)
     {
-        _queuedAt = c.Sim.Tick; _queued.Clear(); _queuedModels.Clear(); _spareUsed = 0; if (c.Sim is Dirtside.Sim.Battle.IChanging { Data: { } data }) _lineLook = new LineDraw.LineLook(data.Plough.Spoil is { Length: >= 3 } sp ? sp[0] : 2.4f, data.Plough.Spoil is { Length: >= 3 } sp2 ? sp2[1] : 1.2f, data.Plough.Spoil is { Length: >= 3 } sp3 ? sp3[2] : 0.45f);
+        _queuedAt = c.Sim.Tick; _queued.Clear(); _queuedModels.Clear(); _spareUsed = 0; if (c.Sim is Dirtside.Sim.Battle.IChanging { Data: { } data }) _lineLook = new LineDraw.LineLook(data.Plough.Spoil is { Length: >= 3 } sp ? sp[0] : 2.4f, data.Plough.Spoil is { Length: >= 3 } sp2 ? sp2[1] : 1.2f, data.Plough.Spoil is { Length: >= 3 } sp3 ? sp3[2] : 0.45f, data.Walls.DitchAt, data.Walls.StepAt, data.Walls.Step, data.Walls.Half, data.Walls.Height, data.Ridge.Half, data.Ridge.Height); // v0.3.4 (v034-walls): a wall's and a Ridge's ghost
         for (var i = 0; i < _count; i++)
         {
             ref var v = ref _view[i]; if (v.Kind >= _infoOf.Length || _infoOf[v.Kind] is not { } k || v.Side != Side.Humans) continue;
@@ -274,7 +274,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         Span<(float From, float To)> runs = stackalloc (float, float)[LineDraw.MostRuns]; var n = LineDraw.Uncut(_earth, a, dir, t0, t1, runs);
         for (var i = 0; i < n; i++) Ghost(k, b, a + dir * runs[i].From, a + dir * runs[i].To);
     }
-    private void Ghost(in BuildingInfo k, in BuildingNow b, Vector2 p, Vector2 q) { var lot = Spare(); LineDraw.Ghost(k.Does, k.Height, k.HalfWide, p, q, GhostHand.Base, _ground, _lineLook, lot, Depth); _queued.Add((lot, b.Number, 0, 0, b.Waiting)); }
+    private void Ghost(in BuildingInfo k, in BuildingNow b, Vector2 p, Vector2 q) { var lot = Spare(); LineDraw.Ghost(k.Does, k.Height, k.HalfWide, p, q, k.Does == Purpose.Wall ? WallHome(p, q) : GhostHand.Base /* v0.3.4 (v034-walls) */, _ground, _lineLook, lot, Depth); _queued.Add((lot, b.Number, 0, 0, b.Waiting)); }
 
     /// <summary>v0.1.1 (bugwire): whether an ordered place gets a ghost. Ours only, and only while not begun or waiting for goods; not fallen; not a line; not the headquarters.
     /// Bug works never: nobody orders them, they grow (the place pass draws them from the frame up).</summary>

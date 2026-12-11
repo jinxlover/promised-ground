@@ -1,0 +1,16 @@
+# v0.3.4 (v034-walls, B01, B02, B07): every new file the game opens: the wall's cribs and posts, the gate, its leaves and ruin, the Ridge's pieces (tools/blender/war/build_walls.py,
+# tools/blender/bugworks/build_ridge.py), and their cards. Folded into tools/release_needs.txt by the lead (release_needs.py reads both).
+assets/places/wall_crib.place
+assets/places/wall_crib_dented.place
+assets/places/wall_crib_breached.place
+assets/places/wall_post.place
+assets/places/gate.place
+assets/places/gate_ruin.place
+assets/places/gate_leaf.place
+assets/places/gate_leaf_bent.place
+assets/places/ridge_piece.place
+assets/places/ridge_piece_hurt.place
+assets/places/ridge_charred.place
+assets/ui/cards/building.wall.png
+assets/ui/cards/building.gate.png
+assets/ui/cards/building.ridge.png

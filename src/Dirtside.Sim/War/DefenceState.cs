@@ -18,6 +18,10 @@ internal sealed class DefenceBook
     /// <summary>v0.3.2 (v032-field, G10): a mine gone off or broken by a blast (Blown), or dug out by a Biter and carried off (Lifted): an empty hole until Engineers mend the belt.
     /// Found (the view's state 8) is not a state: it is <see cref="Found"/> on a Whole or Hurt mine.</summary>
     public const byte Blown = 6, Lifted = 7, FoundView = 8;
+    /// <summary>v0.3.4 (v034-walls, B01, B07): piece kinds Wall (a 3 m iron crib of a wall, a Footing block while it stands) and Ridge (3 m of the bugs' grown bank, raised earth). States: Gap,
+    /// a crib never laid because a building of ours (a gate, a tower) stands across it (never sent to the picture); Charred, a Ridge piece that fell to flame (a low burnt hump, no gap in
+    /// the ground). Cut is a breached crib and an unburnt Ridge piece gone back to turf.</summary>
+    public const byte WallKind = 4, RidgeKind = 5, Gap = 9, Charred = 10;
 
     // ---- Pieces
     /// <summary>The building's place in WarState.Buildings each piece belongs to (-1: free).</summary>
@@ -78,7 +82,7 @@ internal sealed class DefenceBook
         if (_hashFor == Version && _keys is not null && _half == half) return; _half = half; _side = (int)MathF.Ceiling(2 * half / Cell); _keys ??= new int[HashSize]; _vals ??= new short[HashSize]; Array.Fill(_keys, -1); _hashFor = Version;
         var used = 0; for (var p = 0; p < N; p++)
         {
-            if (Line[p] < 0) continue; var reach = Kind[p] == Trap ? 3.5f : Kind[p] == Mine ? MathF.Max(1, MineReach) : 2f; /* v0.3.2 (v032-field): a mine as far as a Biter sniffs */ float hx = MathF.Abs(DX[p]) * Len[p] * 0.5f + reach + MathF.Abs(OffX[p]), hz = MathF.Abs(DZ[p]) * Len[p] * 0.5f + reach + MathF.Abs(OffZ[p]);
+            if (Line[p] < 0) continue; var reach = Kind[p] == Trap ? 3.5f : Kind[p] == Mine ? MathF.Max(1, MineReach) : Kind[p] == RidgeKind ? 3f : 2f; /* v0.3.4 (v034-walls): a Ridge's band is wider */ /* v0.3.2 (v032-field): a mine as far as a Biter sniffs */ float hx = MathF.Abs(DX[p]) * Len[p] * 0.5f + reach + MathF.Abs(OffX[p]), hz = MathF.Abs(DZ[p]) * Len[p] * 0.5f + reach + MathF.Abs(OffZ[p]);
             int i0 = (int)MathF.Floor((X[p] - hx + half) / Cell), i1 = (int)MathF.Floor((X[p] + hx + half) / Cell), j0 = (int)MathF.Floor((Z[p] - hz + half) / Cell), j1 = (int)MathF.Floor((Z[p] + hz + half) / Cell);
             for (var j = Math.Max(0, j0); j <= Math.Min(_side - 1, j1); j++) for (var i = Math.Max(0, i0); i <= Math.Min(_side - 1, i1); i++)
             {

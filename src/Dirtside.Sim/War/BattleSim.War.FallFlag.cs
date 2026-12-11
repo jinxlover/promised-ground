@@ -15,7 +15,7 @@ public sealed partial class BattleSim
     private int _humanFlagAt = -100000;
 
     /// <summary>The kinds the flag may stand on.</summary>
-    private static bool Flaggable(BattleData.BuildingData d) => d.Does is Purpose.Trench or Purpose.Bunker or Purpose.Depot;
+    private static bool Flaggable(BattleData.BuildingData d) => d.Does is Purpose.Trench or Purpose.Bunker or Purpose.Depot or Purpose.Wall; // v0.3.4 (v034-walls): a wall, its fire step
 
     /// <summary>GiveWar: our flag set on (What 1) or taken off (What 0) one of our finished trench lines, bunkers or supply depots. Setting it moves it there. One thread.</summary>
     partial void FallFlagOrder(Structure ours, in Told o)
@@ -36,11 +36,11 @@ public sealed partial class BattleSim
     private bool FlagSpot(Squad q, Vector2 here, Vector2 u, bool told, out Vector2 at)
     {
         at = default; var w = _w!; if (w.FallFlag < 0) return false; var s = Find(w.FallFlag); if (s is null || s.Side != Side.Humans || !s.Stands) return false; var d = KindOf(s); if (!Flaggable(d)) return false;
-        var c = _d.SelfCare; var spot = new Vector2(s.X, s.Z); var far = Vector2.Distance(spot, here); if (far > MathF.Max(0, c.FlagReach) || far <= MathF.Max(0, c.FlagThere)) return false;
+        var c = _d.SelfCare; var spot = FallAt(s); /* v0.3.4 (v034-walls): a wall's fire step */ var far = Vector2.Distance(spot, here); if (far > MathF.Max(0, c.FlagReach) || far <= MathF.Max(0, c.FlagThere)) return false;
         if (told && q.Order == Order.FallBack && Vector2.Distance(new Vector2(q.GoX, q.GoZ), spot) < MathF.Max(c.FlagThere, MathF.Max(d.HalfWide, d.HalfDeep) + 12)) return false; // told again: one further
         var bunker = d.Does == Purpose.Bunker; if (bunker && PortsGassed(s) || InGas(spot.X, spot.Y) || InDanger(spot.X, spot.Y) || !WayClear(q, here, spot)) return false;
         var safe = MathF.Max(0, c.FlagSafe) * MathF.Max(0, c.FlagSafe); for (var n = 0; n < q.SeenN; n++) { ref var b = ref _s[q.Seen[n]]; if (b.Alive && (b.X - spot.X) * (b.X - spot.X) + (b.Z - spot.Y) * (b.Z - spot.Y) < safe) return false; }
-        var behind = d.Does switch { Purpose.Trench => 0, Purpose.Bunker => RoomFor(q, s) ? 0 : d.HalfDeep + 2, _ => MathF.Max(d.HalfDeep, 4) + 6 }; // as BackTo: into the line, into a bunker with room, close behind a wall
+        var behind = d.Does switch { Purpose.Trench or Purpose.Wall => 0, Purpose.Bunker => RoomFor(q, s) ? 0 : d.HalfDeep + 2, _ => MathF.Max(d.HalfDeep, 4) + 6 }; // as BackTo: into the line, into a bunker with room, close behind a wall
         at = spot + u * behind; return true;
     }
 

@@ -122,6 +122,7 @@ public sealed partial class BattleSim : IWar
                 RuinAge = RuinSeen(s) ? RuinAge(s) : 0, // Build 5 (buildings-wire W4): the ruin sinks and fades over war.json ruins.fade
                 Waiting = !seen && s.Waiting, Short = seen ? Good.None : s.Short, // Build 5 (item 9, b5-ghosts): an ordered ghost waiting for goods, and what it is short of
                 Closed = HoleShut(s, d, RuinSeen(s)), // owed-rules: shovelled shut or blown in, for its picture
+                Open = d.Does == Purpose.Gate && !seen ? s.Open : 0, // v0.3.4 (v034-walls): a gate's leaves
             };
         }
         return n;

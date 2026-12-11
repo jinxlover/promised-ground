@@ -44,7 +44,7 @@ public sealed partial class BattleSim
         }
         _pX0 = (b.X + gx) * 0.5f - side * c * 0.5f; _pZ0 = (b.Z + gz) * 0.5f - side * c * 0.5f; NextStamp();
         // What it can't stand beside: buildings (room for its width), parked vehicles; and where our men stand.
-        Array.Clear(_pShut); _g.ShutWide(_pX0, _pZ0, side, c, _pShut, k.Wide * 0.5f + 0.4f); ShutParked(t, k); MarkMen(i);
+        Array.Clear(_pShut); _g.ShutWide(_pX0, _pZ0, side, c, _pShut, k.Wide * 0.5f + 0.4f); if (b.Side == Side.Humans) ShutRidges(_pX0, _pZ0, side, c, _pShut, k.Wide * 0.5f); /* v0.3.4 (v034-walls): our wheels never cross their Ridge */ ShutParked(t, k); MarkMen(i);
         var s0 = CellOf(b.X, b.Z); var g0 = CellOf(gx, gz); _pRelax = (int)MathF.Ceiling((k.Long * 0.5f + k.Wide * 0.5f + 1) / c); _pRelaxS = s0; _pRelaxG = g0;
         if (s0 < 0 || g0 < 0) { d.Plan = 3; return; }
         if (Cost(g0 % side, g0 / side) is 0 or WayTrench) { g0 = Nearest(g0); _pRelaxG = g0; if (g0 < 0) { d.Plan = 3; return; } }

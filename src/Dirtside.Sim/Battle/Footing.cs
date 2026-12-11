@@ -196,7 +196,7 @@ internal sealed partial class Footing : Save.ILoaded
     public bool Lip(float x, float z) { if (!_war) return false; var t = Mark(x, z); return t >= Earth.FloorHalf + 0.25f && t < LipOut; }
 
     /// <summary>A piece of trench dug along a straight line, in a war (the old battle's trenches are dug when the field is made). Only on the shared Earth; elsewhere nothing.</summary>
-    public void Trench(float x0, float z0, float x1, float z1) { if (_f.Land is not { } e) return; e.Dig(x0, z0, x1, z1); var reach = MathF.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) / 2 + 4; Resample((x0 + x1) / 2, (z0 + z1) / 2, reach); e.Liquid.Reground((x0 + x1) / 2, (z0 + z1) / 2, reach); }
+    public void Trench(float x0, float z0, float x1, float z1, bool bare = false) { if (_f.Land is not { } e) return; e.Dig(x0, z0, x1, z1, bare); /* v0.3.4 (v034-walls): bare, a wall's ditch */ var reach = MathF.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) / 2 + 4; Resample((x0 + x1) / 2, (z0 + z1) / 2, reach); e.Liquid.Reground((x0 + x1) / 2, (z0 + z1) / 2, reach); }
 
     /// <summary>v0.1.8 (round 2, item 2): a foxhole being dug, deepened by a share <paramref name="by"/> of the trench's depth along a straight line (negative: taken back when
     /// its cut goes in). Only on the shared Earth; elsewhere nothing. Cover: the scoop is now deep enough to count as dug (digIn.scoopCover), its floor found by <see cref="Dug"/>.</summary>
