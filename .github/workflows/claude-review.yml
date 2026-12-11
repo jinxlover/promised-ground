@@ -1,0 +1,38 @@
+name: Claude review
+# Every pull request into main gets one review from Claude, called through the Claude API with the repo secret ANTHROPIC_API_KEY
+# (the "github review" workspace key). .github/scripts/claude_review.py posts one comment ending with "REVIEW: CLEAN" (the agent may merge)
+# or "REVIEW: CHANGES NEEDED" (fix, push, it reviews again). See docs/TEAMWORK.md.
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+    branches: [main]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Never for pull requests from other people's copies: they don't get the key anyway.
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            .github
+            CLAUDE.md
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet anthropic
+      - run: python .github/scripts/claude_review.py
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
