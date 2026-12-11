@@ -61,8 +61,8 @@ def comb_tubes(hw, h, s=1.0, seed=7):
 def comb(k, h, hw, s=1.0, seed=7, g_top=.62, at=(0, 0, 0), tips=True, ribs=True, n=10, inner=1.0, rib_every=1, course=1.1):
     """Upright tubes of packed paste laid in rings, copper set in their seams, gaps between them for the wind (A1 2.1)."""
     ox, oy, oz = at; tubes = comb_tubes(hw, h, s, seed)
-    if k.d == 2:   # far: one solid copper-dark spindle carries the mark
-        grow(k, .3); k.lathe([(0, 0), (2.25 * s, 0), (1.9 * s, h * .25), (1.2 * s, h * .6), (.55 * s, h * .92), (0, h)], (ox, oy, oz), (0, 1, 0), "copperrib", 8); return
+    if k.d == 2:   # far: one solid spindle of the tubes' own paste carries the mark (v0.3.7, F30: it kept the near colour)
+        grow(k, .3); k.lathe([(0, 0), (2.25 * s, 0), (1.9 * s, h * .25), (1.2 * s, h * .6), (.55 * s, h * .92), (0, h)], (ox, oy, oz), (0, 1, 0), "paste", 8); return
     for i, (x, z, y0, y1, r0, r1, lx, lz, opt) in enumerate(tubes):
         tube(k, (ox + x, oy + y0, oz + z), (ox + x + lx, oy + y1, oz + z + lz), r0, r1, "paste", seed=seed + i, courses=max(3, int((y1 - y0) / course)), n=n, g0=.02, g1=g_top * y1 / h, opt=opt, inner=inner)
     if ribs:   # copper ribs set into each tube's outer face, up the seams of its courses: green only in the seam (the texture)
@@ -140,7 +140,7 @@ def throat(k, H0, open_=1.0, plug_broken=False, seed=5):
         if k.d < 2:
             b = a + math.pi / n; x2, z2 = math.cos(b) * R * 1.3, mz + math.sin(b) * R * 1.3; sweep(k, [(x2, gy(x2, z2) + .05, z2), (math.cos(b) * R * 1.55, gy(x2, z2) + .7, mz + math.sin(b) * R * 1.55)], .11, .05, "copperrib", n=4, g0=.72, g1=.8, opt=2 if i % 3 == 0 else 0)
     if k.d < 2:
-        sweep(k, [(math.cos(a) * R * 1.12, gy(math.cos(a) * R * 1.12, mz + math.sin(a) * R * 1.12) + .1, mz + math.sin(a) * R * 1.12) for a in [i * 2 * math.pi / 20 for i in range(21)]], .17, .17, "resin", n=5, g0=.48, g1=.5)
+        sweep(k, [(math.cos(a) * R * 1.12, gy(math.cos(a) * R * 1.12, mz + math.sin(a) * R * 1.12) + .1, mz + math.sin(a) * R * 1.12) for a in [i * 2 * math.pi / 20 for i in range(21)]], .17, .17, "resin", n=5, g0=.48, g1=.5, closed=True)
     # the stone plug beside the gate, ready to be rolled across
     px, pz = R * 2.3, mz - .6; py = gy(px, pz) + .5
     if plug_broken:
@@ -216,8 +216,8 @@ def hive_pit(k):
         return ("lumps", g, 0) if slope > .8 else ("earth", g, 0) if r > R * .2 else ("paste", g, 0)   # ore's own colour on the step faces (the game tints lumps by what it holds)
     polar(k, f, .0, R, det(k, 26, 5), det(k, 80, 14), pick)
     # the pale paste rim: the working face, where the diggers stand (they dig from outside it, HiveGrow)
-    n = det(k, 40, 12); pts = [(math.cos(a) * (R + .35), .15 + .12 * wob(3, a * 2), math.sin(a) * (R + .35)) for a in [i * 2 * math.pi / n for i in range(n + 1)]]
-    sweep(k, pts, .48, .48, "paste", n=7, g0=.0, g1=.18, flat=1.25)
+    n = det(k, 40, 12); pts = [(math.cos(a) * (R + .35), .15 + .12 * wob(3, math.cos(a) * 2, math.sin(a) * 2), math.sin(a) * (R + .35)) for a in [i * 2 * math.pi / n for i in range(n + 1)]]
+    sweep(k, pts, .48, .48, "paste", n=7, g0=.0, g1=.18, flat=1.25, closed=True)
     # the one ramp down: a sloped tongue of packed paste on the spiral's first arm
     grow(k, .9)
     if k.d < 2:
@@ -323,7 +323,7 @@ def bug_hole(k):
 def bug_hole_ruin(k):
     """Blown in by explosives: the bore caved, a sunken scar shaped for the rules' larger crater (1.6 r), broken lining in it."""
     from_floor(k, True); r = hole_r() * 1.6
-    def h(rr, a): return gr.hole_ground(math.cos(a) * rr, math.sin(a) * rr, fallen=True) + .06 + .1 * wob(5, a * 3, rr)
+    def h(rr, a): return gr.hole_ground(math.cos(a) * rr, math.sin(a) * rr, fallen=True) + .06 + .1 * wob(5, math.cos(a) * 3, math.sin(a) * 3, rr)
     polar(k, h, 0, r * .9, det(k, 5, 2), det(k, 22, 8), lambda rr, a, y, s: ("earth", .15 + .3 * rr / r, 0))
     for i in range(det(k, 20, 6)):   # the broken pale lining caved in: its mark
         a = i * 2.39996; rr = r * (.1 + .66 * rnd(3, i)); x, z = math.cos(a) * rr, math.sin(a) * rr; plate(k, (x, gr.hole_ground(x, z, True) + .14, z), (math.sin(a) * .35, 1, math.cos(a) * .25), 2.3, 1.6, "paste", bow=.1, g=.05 + .2 * i / 20, n=2, yaw=a)
@@ -352,13 +352,17 @@ def hive_parts(k, fallen=False):
         for i in range(det(k, 22, 8)):
             a = i * 2.39996; t = (i % 5) / 5; rr = R * (.55 + .32 * t); y = Hm * (.25 + .5 * (1 - t) * rnd(2, i))
             blob(k, (math.cos(a) * rr, y, math.sin(a) * rr), 1.3, 1.0, 1.3, "shell" if i % 3 else "resin", g=.3, n=8, seed=i, yaw=a)
+    i0 = len(k.faces)
     if fallen:   # split: two halves slumped apart, the cells showing between
         for side in (-1, 1):
             dome(k, (side * 3.0, -.5, 0), R * .62, R * .95, Hm * .7, "turf", seed=11 + side, lump=.14, n=26, rings=7, g0=.45, g1=.7, base=.4)
     else:
         dome(k, (0, 0, 0), R, R, Hm, "turf", seed=11, lump=.08, n=40, rings=9, g0=.45, g1=.7, base=.5)
-    if k.d == 2:   # far: the mound, and the Great Comb as one copper-dark mass
-        grow(k, .3); k.lathe([(0, 0), (6.5, 0), (5.2, H * .45), (3.4, H * .8), (1.2, H * .98), (0, H)], (0, Hm * .8, 0), (0, 1, 0), "copperrib", 10)
+    mound = (i0, len(k.faces))
+    if k.d == 2:   # far: the mound, and the Great Comb as one mass of its paste (v0.3.7, F30); fallen, only its snapped stumps stand
+        grow(k, .3)
+        if fallen: k.lathe([(0, 0), (6.5, 0), (5.6, 4.0), (0, 4.6)], (0, Hm * .92 - .5, 0), (0, 1, 0), "paste", 10)
+        else: k.lathe([(0, 0), (6.5, 0), (5.2, H * .45), (3.4, H * .8), (1.2, H * .98), (0, H)], (0, Hm * .8, 0), (0, 1, 0), "paste", 10)
         return
     # the Great Comb: several Combs grown into one on the crown (8.11), the same from every side (owner answer 8)
     top = Hm * .92
@@ -373,17 +377,13 @@ def hive_parts(k, fallen=False):
         comb(k, H - top, 3, s=1.6, seed=20, g_top=.62, at=(0, top - .6, 0), n=8, inner=0, course=2.2)
         for i, a in enumerate((0.0, 1.5708, 3.1416, 4.7124)):
             comb(k, (H - top) * .72, 3, s=1.25, seed=21 + i, g_top=.6, at=(math.cos(a + .78) * 4.8, top - 1.2, math.sin(a + .78) * 4.8), tips=i % 2 == 0, n=7, inner=0, rib_every=2, course=2.6)
-    # the Mason's path winding up (paste, packed by feet)
+    # the Mason's path winding up (paste, packed by feet): a flat ribbon lying along the mound, its edges sunk in it (v0.3.7, F28; fallen, it
+    # lies on the slumped halves, where the old one hung in the air over them)
     n = det(k, 60, 20); pts = []
     for i in range(n + 1):
-        t = i / n; a = t * 2 * math.pi * 1.25 + .4; rr = R * (.97 - .7 * t); pts.append((math.cos(a) * rr, Hm * (1 - (rr / R) ** 2) ** .5 + .3, math.sin(a) * rr))
+        t = i / n; a = t * 2 * math.pi * 1.25 + .4; rr = R * (.97 - .7 * t); pts.append((math.cos(a) * rr, math.sin(a) * rr))
     if fallen: pts = pts[:n // 3] + [None] + pts[n // 3 + 4: 2 * n // 3] + [None] + pts[2 * n // 3 + 3:]
-    run = []
-    for p in pts + [None]:
-        if p is None:
-            if len(run) > 2: sweep(k, run, .55, .45, "paste", n=5, g0=.1, g1=.3, flat=2.2)
-            run = []
-        else: run.append(p)
+    gr.path_on(k, gr.lying_on(k, *mound), pts, .55, .45, "paste", .15, n=5, g0=.1, g1=.3, flat=2.2)
     # four gates, one to each side: a low round throat set in resin, a stone plug beside it; the guards at it are bugs, not plates
     for i in range(4):
         a = i * math.pi / 2 + .78; ca, sa = math.cos(a), math.sin(a); gx, gz = ca * R * 1.0, sa * R * 1.0   # at the mound's foot, standing out of it
@@ -404,7 +404,7 @@ def hive_parts(k, fallen=False):
         elif q == 1:   # the store: slabs stacked by kind, a path between
             for j in range(3):
                 b = a - .22 + j * .22; rr = R + 2.6; cx, cz = math.cos(b) * rr, math.sin(b) * rr
-                for s in range(4 - j % 2): plate(k, (cx, .25 + s * .32, cz), (0, 1, 0), 2.0, 1.4, ("shell", "paste", "shell")[j], bow=.05, g=.4, n=2, yaw=b + s * .1, opt=5 if s == 3 else 0)
+                for s in range(4 - j % 2): blob(k, (cx, .14 + s * .27, cz), 1.0 - .06 * s, .15, .7 - .04 * s, ("shell", "paste", "shell")[j], g=.4, n=8, seed=160 + j * 4 + s, lump=.1, yaw=b + s * .1, opt=5 if s == 3 else 0)   # v0.3.7 (F29): rounded cakes, nothing square
         elif q == 2:   # the Turning place: a shallow planted spiral, the dead laid in rows, ours beside theirs (8.11)
             c = V((ca * (R + 3.0), 0, sa * (R + 3.0)))
             for j in range(det(k, 14, 6)):
@@ -439,7 +439,7 @@ def hive_ruin(k):
 # but the Hearth's dull slow breath at night (its vents). Every face carries its growth order (frame first, the life last), so the outline rises in the right order as the Masons raise it.
 
 def ellipse(rx, rz, n, y=0.0, a0=0.0, a1=2 * math.pi, wobble=0.0, seed=1):
-    return [(math.cos(a) * rx * (1 + wobble * wob(seed, a)), y, math.sin(a) * rz * (1 + wobble * wob(seed, a))) for a in [a0 + (a1 - a0) * i / n for i in range(n + 1)]]
+    return [(math.cos(a) * rx * (1 + wobble * wob(seed, math.cos(a), math.sin(a))), y, math.sin(a) * rz * (1 + wobble * wob(seed, math.cos(a), math.sin(a)))) for a in [a0 + (a1 - a0) * i / n for i in range(n + 1)]]
 
 
 def wrapped(k, c, yaw, length, width, ours, g, seed, opt=0):
@@ -466,8 +466,8 @@ def turning_place_parts(k, fallen=False):
             part = rim[s * n // 4 + 2: (s + 1) * n // 4 - 1]
             if len(part) > 2: sweep(k, part, .7, .6, "paste", n=6, g0=.0, g1=.2, flat=1.5)
     else:
-        sweep(k, rim, .8, .8, "paste", n=7, g0=.0, g1=.2, flat=1.6)
-        if k.d < 2: sweep(k, [(x, y + .55, z) for x, y, z in ellipse(RX + .4, RZ + .4, n, .1, wobble=.04, seed=3)], .2, .2, "resin", n=5, g0=.22, g1=.25)
+        sweep(k, rim, .8, .8, "paste", n=7, g0=.0, g1=.2, flat=1.6, closed=True)
+        if k.d < 2: sweep(k, [(x, y + .55, z) for x, y, z in ellipse(RX + .4, RZ + .4, n, .1, wobble=.04, seed=3)], .2, .2, "resin", n=5, g0=.22, g1=.25, closed=True)
     # copper ribs over the rim, holding the bank, green in their seams
     if k.d < 2:
         for i in range(det(k, 18, 8)):
@@ -543,11 +543,11 @@ def hearth_parts(k, fallen=False):
             for j in range(3): b = a + (j - 1) * .5; plate(k, (x + math.cos(b) * .9, .3, z + math.sin(b) * .9), (math.cos(b), .7, math.sin(b)), 1.0, .8, "shell", bow=.2, g=.55, n=2, yaw=b)
             continue
         tube(k, (x, -.2, z), (x, 1.9 if not fallen else 1.1, z), 1.25, .85, "paste", seed=50 + i, courses=3, n=12, g0=.5, g1=.65, lip=True, inner=.9)
-        if k.d < 2: sweep(k, [(x + math.cos(b) * 1.05, 1.35, z + math.sin(b) * 1.05) for b in [j * 2 * math.pi / 12 for j in range(13)]], .12, .12, "resin", n=4, g0=.66, g1=.68)
+        if k.d < 2: sweep(k, [(x + math.cos(b) * 1.05, 1.35, z + math.sin(b) * 1.05) for b in [j * 2 * math.pi / 12 for j in range(13)]], .12, .12, "resin", n=4, g0=.66, g1=.68, closed=True)
         if not fallen: k.smoke((x, 2.0, z), .5, .55)   # a pot's breath: a faint red at night
         mx, mz = ca * (R + 3.6), sa * (R + 3.6)   # its mould: an oval cut in the ground, black where it is filled
         polar(k, lambda r_, a_: .03, 0, 1.0, 1, det(k, 12, 6), lambda r_, a_, y, s: ("blackglass", .8, 0), c=(mx, 0, mz))
-        if k.d < 2: sweep(k, [(mx + x_, .06, mz + z_) for x_, _, z_ in ellipse(1.1, 1.1, det(k, 12, 6))], .12, .12, "paste", n=4, g0=.78, g1=.8)
+        if k.d < 2: sweep(k, [(mx + x_, .06, mz + z_) for x_, _, z_ in ellipse(1.1, 1.1, det(k, 12, 6))], .12, .12, "paste", n=4, g0=.78, g1=.8, closed=True)
 
 
 @build("hearth")
@@ -623,7 +623,7 @@ def cistern_parts(k, fallen=False):
         if r <= Rp: return .22
         if r <= Rp + .5: return .22 + (top - .22) * (r - Rp) / .5
         q = (r - Rp - .5) / max(.01, R - Rp - .5); slump = .2 + .8 * min(1, max(0, (.55 - math.sin(a * 5 + .4)) * 3)) if fallen else 1   # fallen: breached where it slumped
-        return top * slump * (1 - q * q) + .08 * wob(5, a * 3)
+        return top * slump * (1 - q * q) + .08 * wob(5, math.cos(a) * 3, math.sin(a) * 3)
     def berm_pick(r, a, y, s):
         return ("turf", .05, 0) if r > R * .88 else ("paste", .1 + .15 * (r - Rp) / max(.01, R - Rp), 0)
     grow(k, 0); polar(k, berm, Rp, R, det(k, 10, 4), det(k, 56, 16), berm_pick)
@@ -639,7 +639,7 @@ def cistern_parts(k, fallen=False):
     # the resin lip round the pool
     n = det(k, 48, 14); lip = [(math.cos(a) * (Rp + .35), top + .02, math.sin(a) * (Rp + .35)) for a in [i * 2 * math.pi / n for i in range(n + 1)]]
     if fallen: lip = lip[: n // 3]
-    sweep(k, lip, .32, .3, "resin", n=6, g0=.6, g1=.62, flat=1.3)
+    sweep(k, lip, .32, .3 if fallen else .32, "resin", n=6, g0=.6, g1=.62, flat=1.3, closed=not fallen)
     # the Casks: swollen amber bellies hung from the lip by their heads, half in the water
     m = 8
     for i in range(m):
@@ -676,7 +676,7 @@ def listening_parts(k, fallen=False):
     hw, hd, H = SIZE["listening_floor"]; R = hw * .95; Ri = R * .78; rim = min(.8, H * .55) * (.6 if fallen else 1)
     def ground(r, a):
         if r <= Ri: return .06
-        q = (r - Ri) / max(.01, R - Ri); return rim * math.sin(math.pi * min(1, q * 1.4)) * (1 if q < .72 else max(0, (1 - q) / .28)) + .04 * wob(9, a * 4)
+        q = (r - Ri) / max(.01, R - Ri); return rim * math.sin(math.pi * min(1, q * 1.4)) * (1 if q < .72 else max(0, (1 - q) / .28)) + .04 * wob(9, math.cos(a) * 4, math.sin(a) * 4)
     def pick(r, a, y, s):
         if fallen and r > Ri and math.sin(a * 4 + 1) > .6: return ("earth", .05, 0)
         return ("paste", .1, 0) if r <= Ri else ("turf", .02, 0) if r > R * .9 else ("earth", .05, 0)
@@ -695,7 +695,7 @@ def listening_parts(k, fallen=False):
                 sweep(k, [(x, .04, z), (x + ca * lean * .4, t * .6, z + sa * lean * .4), (x + ca * lean, t, z + sa * lean)], .06, .025, "shell", n=4, g0=.55 + .1 * ring_i, g1=.6 + .1 * ring_i, opt=7 if (j + ring_i) % 7 == 3 else 0)
                 if k.d == 0 and not fallen: blob(k, (x + ca * lean, t + .03, z + sa * lean), .05, .07, .05, "copperrib", g=.9, n=5, seed=j)
     elif not fallen:   # far: the rings as one low mass of tone
-        for rr in (1.7, 2.6, 3.4): sweep(k, [(math.cos(a) * rr, .45, math.sin(a) * rr) for a in [i * 2 * math.pi / 10 for i in range(11)]], .35, .35, "shell", n=4, g0=.6, g1=.6)
+        for rr in (1.7, 2.6, 3.4): sweep(k, [(math.cos(a) * rr, .45, math.sin(a) * rr) for a in [i * 2 * math.pi / 10 for i in range(11)]], .35, .35, "shell", n=4, g0=.6, g1=.6, closed=True)
 
 
 @build("listening_floor")
