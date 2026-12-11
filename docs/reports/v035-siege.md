@@ -31,7 +31,15 @@ No tests written or run, the game not run (the owner's rule). Release build: 0 e
 
 ## Report lines (view)
 - No View.cs/WarView.cs/SideView.cs edit. `PieceView.Plated` filled in `CopyPieces` (Wire.cs). The picture reads `BuildingNow.Alight` and `PlaceView.Charred` (the contract fills them).
-- `V035Data.cs` (contract's) still says "larger half size" in the BurningData comment; war.json's note is right.
+- `V035Data.cs` (contract's): BurningData's comment now says the smaller half size; three numbers appended to my own record (`hold`, `embers`, `ashes`).
+
+## Review fixes (all five findings taken)
+- A burning building's own fire no longer burns the men inside it (garrison at its ports, wounded in its beds): `InOwnFire`, one hunk in `Battle/BattleSim.Fires.cs` `Burning()`.
+  Reason: a ward or garrison wiped by one stray shell is a loss the player can't see coming or answer; they are still hurt when it falls (Garrison.cs, as for any building). Men outside who walk into it still burn.
+- A building alight at full health is still worked on (`Building()` in Build.cs: whole but burning, he beats it out), so `burning.hurt` 0 no longer leaves it burning for ever.
+- Fire timings to data: `burning.hold` (2.5 s, its fire kept alight ahead), `embers` (1 s after beaten out), `ashes` (2 s after it falls), with settings lines.
+- Plating from the hand: ends kept free by `drawing.middleSnap` (at most a quarter of the wall, so short walls can be plated by a click too), off the axis by the wall row's half size.
+  The "Waiting for" hint now names the plating price (plated row's line less the wall's), not the plated row's.
 
 ## For the joiner and the lead
 - Join after shipai: `HumanPlates` calls shipai's `HumanAfford`. Walls.cs: mine are `WallPieceHurt` and `LayWall`'s first line only.

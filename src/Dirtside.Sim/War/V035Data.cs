@@ -19,11 +19,12 @@ public sealed partial class BattleData
     public RaidData Raid = new();
 
     /// <summary>v035-siege (C13). CatchUnder: a hit building of ours catches fire under this share of its whole health; Hurt: share of its whole health it loses a second while alight;
-    /// Reach: its fire's radius as a share of its larger half size; Every: s between the Fire happenings drawn on it; Spread: m from its box within which another of ours may catch;
+    /// Reach: its fire's radius as a share of its smaller half size (v035-siege: the men beating it out round its walls stand outside it); Every: s between the Fire happenings drawn on it; Spread: m from its box within which another of ours may catch;
     /// SpreadEvery: s between tries; SpreadChance: chance each try; BeatSeconds: team-seconds to beat it out; First: what an alight building adds to builders' choice (they go first);
-    /// CallReach: m within which labourers on the automatic share are sent to it.</summary>
+    /// CallReach: m within which labourers on the automatic share are sent to it. v035-siege (its own numbers): Hold: s its fire on the ground is kept alight ahead (renewed each second);
+    /// Embers: s its fire burns on after it is beaten out; Ashes: s its fire burns on after it falls or can burn no longer.</summary>
     public sealed record BurningData(float CatchUnder = 0.25f, float Hurt = 0.01f, float Reach = 0.8f, float Every = 10, float Spread = 6, float SpreadEvery = 10, float SpreadChance = 0.25f,
-        float BeatSeconds = 20, float First = 200000, float CallReach = 150);
+        float BeatSeconds = 20, float First = 200000, float CallReach = 150, float Hold = 2.5f, float Embers = 1, float Ashes = 2);
 
     /// <summary>v035-orders (C10). Seconds: how long a squad fires at the spot; Near: it stops when it sees a bug within this many m.</summary>
     public sealed record FireHereData(float Seconds = 30, float Near = 40);

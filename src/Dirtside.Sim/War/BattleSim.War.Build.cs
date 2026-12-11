@@ -457,7 +457,7 @@ public sealed partial class BattleSim
         float lx, lz; Structure? site = null; if (t.Other >= RepairBase) { if (!CodeAt(t.Other, out lx, out lz)) return false; } // Build 5: a vehicle being repaired, a wreck being cleared
         else if (t.Other >= 0)
         {
-            var all = _w!.Buildings; if (t.Other >= all.Count) return false; var s = site = all[t.Other]; if (s.Ruin || !s.Doomed && s.Built >= 1 && s.Hp >= FullHp(s)) return false;
+            var all = _w!.Buildings; if (t.Other >= all.Count) return false; var s = site = all[t.Other]; if (s.Ruin || !s.Doomed && s.Built >= 1 && s.Hp >= FullHp(s) && s.Alight <= 0 /* v0.3.5 (v035-siege, C13): whole but burning, he beats it out */) return false;
             if (s.Long > 0 && s.Fox >= 0) { var yaw = PostYawOf(i, q, b.Slot); if (float.IsNaN(yaw)) yaw = q.Arc; lx = t.X + MathF.Sin(yaw); lz = t.Z + MathF.Cos(yaw); } // dug in (v0.1.2): he digs facing his own place's way (the formation's; a ring outward; a lone man his own)
             else if (s.Long > 0) { var p = LinePoint(s, Metre(s, t.X, t.Z), 0); lx = p.X; lz = p.Y; } else { lx = s.X; lz = s.Z; } // a line: across it at his own piece (Build 5, item 6)
         }

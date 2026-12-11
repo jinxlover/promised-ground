@@ -18,6 +18,8 @@ public sealed partial class BattleSim
     /// second, and the catch test leaves it out (a burning building spreads only by burning.spreadChance).</summary>
     private static int BlazeOf(Structure s) => -2 - s.Number;
     private static bool OwnBlaze(in Blaze f) => f.By <= -2;
+    /// <summary>Burning (BattleSim.Fires.cs): a man inside the building whose own fire this is (a garrison at its ports, a wounded man in its bed) is not burnt by it.</summary>
+    private static bool InOwnFire(in Blaze f, in Body b) => f.By <= -2 && b.Within == -2 - f.By && InBuilding(b);
 
     /// <summary>A building of ours that can burn: standing (built), not the ship or a section of it (iron hulls), not a line, a pile, a crate, a mine belt, a pit (gun pits, Sky guns,
     /// Gun nests are sandbags and earth), a gate (part of its wall) or a squad's foxhole.</summary>
@@ -56,7 +58,7 @@ public sealed partial class BattleSim
     partial void BeatOut(Structure s, float team, ref bool done)
     {
         if (s.Alight <= 0 || team <= 0) return; done = true; s.Beat += team; if (s.Beat < MathF.Max(0.1f, Bu.BeatSeconds)) return;
-        PutOut(s, 1);
+        PutOut(s, Bu.Embers);
     }
 
     /// <summary>Its fire is out: no longer alight; its Blaze on the ground burns on for at most last seconds, then goes (Air).</summary>
@@ -69,7 +71,7 @@ public sealed partial class BattleSim
     /// <summary>Wreck, before its Burnt line: a building that falls alight falls Burnt (a charred ruin), unless it was taken down quietly. Either way it no longer burns.</summary>
     partial void FellBurning(Structure s, bool quiet)
     {
-        if (s.Alight <= 0) return; if (!quiet) s.Burnt = true; PutOut(s, 2);
+        if (s.Alight <= 0) return; if (!quiet) s.Burnt = true; PutOut(s, Bu.Ashes);
     }
 
     /// <summary>Once a second (Step035, unless our side is frozen): fire on the ground catches ours; each building alight burns, keeps its fire, is drawn burning and may light a neighbour.</summary>
@@ -81,7 +83,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < w.Buildings.Count; k++)
         {
             var s = w.Buildings[k]; if (s.Alight <= 0) continue;
-            if (!Burnable(s)) { PutOut(s, 2); continue; } // no longer one that burns (taken down, a ruin): out
+            if (!Burnable(s)) { PutOut(s, bu.Ashes); continue; } // no longer one that burns (taken down, a ruin): out
             var fresh = s.Alight < 1; s.Alight = MathF.Floor(s.Alight) + 1; var d = KindOf(s); var n = (int)s.Alight;
             KeepBlaze(s, d, now);
             if (fresh || n % every == 0) { var wide = MathF.Max(d.HalfWide, d.HalfDeep) * MathF.Max(0.2f, bu.Reach) * 2; _h.Add(new Happening(HappeningKind.Fire, 0, -1, -1, (ushort)Math.Clamp(every + 1, 1, 600), s.X, s.Z, 0, default, wide)); } // the flames and smoke (the Fire happening), drawn again before they die down
@@ -106,10 +108,11 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A burning building keeps one fire on itself, renewed each second: radius burning.reach of its smaller half size, so the men beating it out (round its walls, Spot)
-    /// stand outside it; bugs and men who walk into it burn as in any fire (flame.hot). A full list gives the place of the fire that goes out first, as LeaveFire.</summary>
+    /// stand outside it; bugs and men who walk into it burn as in any fire (flame.hot), but not the men inside it (its garrison, its wounded in their beds: Burning, InOwnFire):
+    /// they are hurt when it falls, as with any building. A full list gives the place of the fire that goes out first, as LeaveFire.</summary>
     private void KeepBlaze(Structure s, BattleData.BuildingData d, float now)
     {
-        var me = BlazeOf(s); var until = now + 2.5f;
+        var me = BlazeOf(s); var until = now + MathF.Max(1.1f, Bu.Hold); // burning.hold: renewed each second, so it never goes out between
         for (var c = 0; c < _fireN; c++) if (_fires[c].By == me) { _fires[c].Until = until; return; }
         var r = MathF.Max(0.5f, MathF.Min(d.HalfWide, d.HalfDeep > 0 ? d.HalfDeep : d.HalfWide) * MathF.Max(0, Bu.Reach)); var fire = new Blaze { X = s.X, Z = s.Z, R = r, Until = until, Hot = MathF.Max(0, _d.Flame.Hot), All = true, By = me };
         if (_fireN < _fires.Length) { _fires[_fireN++] = fire; return; }

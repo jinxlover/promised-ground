@@ -277,24 +277,31 @@ public sealed class WarBar : IPlayPart
     private static string? Improves(in BuildingInfo k) => k.Improves is { Length: > 0 } f ? f : null;
 
     /// <summary>v0.3.5 (v035-siege, C14): a line kind that improves another (the Plated wall) in hand, no line begun, the pointer on one of our standing walls of the kind it improves (within
-    /// a crib's thickness of its axis, a crib's length or more from its ends, so a new wall drawn on from a wall's end still begins there): a press plates that wall (an Improve over
+    /// a crib's half thickness of its axis, drawing.middleSnap or a quarter of its length from its ends, so a new wall drawn on from a wall's end still begins there): a press plates that wall (an Improve over
     /// it, the rules' CanPlate). Shift keeps it in hand. Off a wall, the line tool as ever. True: this frame's left button was the plating's.</summary>
     private bool PlateHand(PlayContext c, in BuildingInfo k, PlayInput input)
     {
         if (!input.LeftPressed || input.OverPanel || _from is not null || _pressAt is not null || Improves(k) is not { } from || _war is null || _at is not { } at) return false;
         if (_war.Tick - _mineAt >= 10 || _war.Tick < _mineAt) { _mineAt = _war.Tick; _mineN = _war.CopyBuildings(_mine); }
-        var on = false;
-        for (var i = 0; i < _mineN && !on; i++)
+        var on = -1; var ends = Drawing(c).MiddleSnap; // the ends kept free: war.json drawing.middleSnap (a crib's length), at most a quarter of a short wall's length
+        for (var i = 0; i < _mineN && on < 0; i++)
         {
-            ref var b = ref _mine[i]; if (b.Side != _side || b.Ruin || b.Built < 1 || b.Doomed || b.Long <= 6 || (uint)b.Kind >= (uint)_every.Count || _every[b.Kind].Name != from) continue;
+            ref var b = ref _mine[i]; if (b.Side != _side || b.Ruin || b.Built < 1 || b.Doomed || b.Long <= 0 || (uint)b.Kind >= (uint)_every.Count || _every[b.Kind].Name != from) continue;
             var dir = Ahead(b.Yaw); var start = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var along = Vector2.Dot(at - start, dir); var off = MathF.Abs(Vector2.Dot(at - start, new Vector2(dir.Y, -dir.X)));
-            on = along >= 3 && along <= b.Long - 3 && off <= 1.6f;
+            var end = MathF.Min(ends, b.Long / 4); var thick = MathF.Max(_every[b.Kind].HalfWide, _every[b.Kind].HalfDeep); // its crib's half thickness (the wall row's halfWide, halfDeep)
+            if (along >= end && along <= b.Long - end && off <= thick) on = i;
         }
-        if (!on) return false;
+        if (on < 0) return false;
         input.LeftPressed = false; var o = new Order(OrderKind.Build, Diggers(c, k), at.X, at.Y, at.X, at.Y, k.Number, Force: true); var g = _war.CanBuild(o); _guess = g;
         if (!g.Can) { Say(g.Why); return true; }
-        c.Battle.Give(o); c.Deeds.Did("improve " + k.Name); if (!g.CanPay) Say(WaitingFor(k.Cost)); if (!input.Shift) { Drop(c); _open = false; } return true;
+        c.Battle.Give(o); c.Deeds.Did("improve " + k.Name);
+        if (!g.CanPay) { var w = _every[_mine[on].Kind].Cost; var steps = Math.Max(1, (int)MathF.Ceiling(_mine[on].Long / MathF.Max(1, _step) - 0.001f)); Say(WaitingFor(PlateStep(k.Cost, w), steps)); } // the plating's price: the plated row's line less the wall's (the rules' PlatePrice)
+        if (!input.Shift) { Drop(c); _open = false; } return true;
     }
+
+    /// <summary>What plating a wall costs a line step: the plated row's price less the wall's, never below nothing (as the rules' PlatePrice).</summary>
+    private static Cost PlateStep(Cost all, Cost old) => new(Math.Max(0, all.Iron - old.Iron), Math.Max(0, all.Copper - old.Copper), Math.Max(0, all.Coal - old.Coal), Math.Max(0, all.Food - old.Food),
+        Steel: Math.Max(0, all.Steel - old.Steel), Stone: Math.Max(0, all.Stone - old.Stone));
 
     /// <summary>v0.3.4 (v034-hand, B21): a line in hand. A press is remembered; let go within DragPixels it is a click and does what a click always did (the first: where the line
     /// begins; then each: a piece to there). Dragged further, one piece is laid from the press to where the button comes up: from the chain's end when the press was on it, else a new
