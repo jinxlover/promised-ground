@@ -26,7 +26,7 @@ import rooms as RM  # noqa: E402  (tools/blender/rooms.py, v0.1.2 warrenart)
 import check_assets as ca  # noqa: E402
 
 SIZE = bw.SIZE; KINDS = {}   # name -> [build, ruin or None]
-GOODS = ["cartridges", "shells", "iron", "copper", "coal", "food", "howitzer", "mortar", "iron_ore", "rockets", "steel"]
+GOODS = ["cartridges", "shells", "iron", "copper", "coal", "food", "howitzer", "mortar", "iron_ore", "rockets", "steel", "stone"]   # v0.3.4 (v034-stores): stone
 
 
 def build(name):
@@ -253,6 +253,9 @@ def pile_items(name):
     if name == "rockets":
         def item(k, i, n): rocket_pair(k, 0, (i // 3) * .2, (i % 3 - 1) * .4, r.uniform(-6, 6))
         return item, 6
+    if name == "stone":   # v0.3.4 (v034-stores): cut grey blocks in a squat stack, two courses
+        def item(k, i, n): c = i % 6; x, z = (c % 3 - 1) * .58, (c // 3 - .5) * .5; k.box((0, .2, 0), (.54, .4, .44), "concrete", .03, at(x, (i // 6) * .41, z) @ rot("Y", r.uniform(-7, 7)))
+        return item, 12
     return None, 0
 
 
@@ -267,7 +270,7 @@ def gun_pile(gun, L, W, back=0.0):
     return f
 
 
-FAR_LAYER = {"cartridges": "plate", "shells": "steel", "iron": "iron", "copper": "brass", "coal": "lumps", "food": "burlap", "iron_ore": "lumps", "rockets": "iron", "steel": "steel"}
+FAR_LAYER = {"cartridges": "plate", "shells": "steel", "iron": "iron", "copper": "brass", "coal": "lumps", "food": "burlap", "iron_ore": "lumps", "rockets": "iron", "steel": "steel", "stone": "concrete"}
 
 
 def make_pile(name):
