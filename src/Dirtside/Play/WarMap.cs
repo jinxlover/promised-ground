@@ -159,7 +159,7 @@ public sealed partial class WarMap : IPlayPart
     private void Things(PlayContext c, IUi ui, IWar war, WarSight s, bool big)
     {
         var k = big ? 1.6f : 1f; var chosen = c.Chosen;
-        for (var i = 0; i < _patchesN; i++) DrawField(ui, war, i, big, k);
+        FindShip(s, big, k); for (var i = 0; i < _patchesN; i++) if (!OnShip(i, big)) DrawField(ui, war, i, big, k); // v0.3.5 (v035-hand, review): the fields under the Ship mark are drawn once, over it, by FieldsOnShip
         // Roads that wheels have worn, square by square, where somebody has seen them.
         var cell = MathF.Max(1.2f, 64 / _scale); for (var i = 0; i < (Shows(MapLayer.Lines) ? _roadsN : 0); i++) { var r = _roads[i]; if (!s.SeenAt(r.X, r.Y)) continue; var q = OnWindow(r); if (Inside(q, cell)) ui.Box(q - new Vector2(cell / 2), new Vector2(cell), Road, 0); }
         if (Shows(MapLayer.Lines)) foreach (var (way, line) in _ways)
@@ -170,14 +170,23 @@ public sealed partial class WarMap : IPlayPart
         // v0.3.3 (v033-playtest, P4): what the camera sees is drawn under the marks, so the view box never hides the base under it.
         c.Corners(_corners, (float)s.Half * 4); { var (at, size) = (_at, _size); var h = (float)s.Half; var lo = Vector2.Max(at, OnWindow(new(-h))); var hi = Vector2.Min(at + size, OnWindow(new(h))); var ends = _ends; for (var i = 0; i < 4; i++) ends[i] = OnWindow(_corners[i]); (_at, _size) = (lo, hi - lo); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], new Vector4(0, 0, 0, 0.8f), ViewWidth(0) + (big ? 0.6f : 0)); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], ViewInk, ViewWidth(1) + (big ? 0.6f : 0)); (_at, _size) = (at, size); } // v0.1.1b (tutorial-run note 2): what the camera sees, bright white on a dark edge
         if (c.Camera.ViewWidthMetres / _scale < 14) { var q = OnWindow(c.At); if (Inside(q, 0)) Brackets(ui, q, 8 * k); } // too small to read: four white corners round it
-        _shipHalf = 0; foreach (ref readonly var b in s.Buildings)
+        // v0.3.5 (v035-hand, review): on the big map our Ship goes first (pass 0), then the fields it covers over it, then every other building (pass 1) so a mine stays over its field, then the names (pass 2) so no field hides one.
+        for (var pass = big ? 0 : 1; pass < 2; pass++)
         {
-            if (b.Kind >= s.Kinds.Count || b.Ruin) continue; var kind = s.Kinds[b.Kind]; if (kind.Does.IsLine()) continue; var ours = b.Side == _me; if (!b.Known || ours && !Shows(MapLayer.Ours) && kind.Does != Purpose.Headquarters || !ours && !Shows(MapLayer.Bugs) && kind.Does != Purpose.Headquarters) continue; var q = OnWindow(new(b.X, b.Z)); if (!Inside(q, 4)) continue; var main = kind.Does == Purpose.Headquarters; var ship = main && ours; var r = ship ? Look.Ship * k : main ? 6 * k : (ours ? MathF.Max(2.3f, Look.Building) : Look.Nest) * k; /* v0.3.2 (playtest, item 3): their known places larger, red-rimmed */ /* v0.1.1 (note 18): least sizes, interface.json smallMap */ if (big) r = MathF.Max(r, MathF.Min(40, kind.HalfWide / _scale));
-            if (ship) { _shipAt = q; _shipHalf = r + 2.6f; var rim = Look.ShipRim; var ri = rim.Length >= 4 ? new Vector4(rim[0], rim[1], rim[2], rim[3]) : Bone; ui.Box(q - new Vector2(r + 2.6f), new Vector2(2 * r + 5.2f), ri, 3); } // v0.1.1 (note 18): the ship stands out: larger, a white rim
-            ui.Box(q - new Vector2(r + 1.2f), new Vector2(2 * r + 2.4f), b.Number == c.ChosenBuilding ? Bone : ours ? new Vector4(0, 0, 0, 0.9f) : Red, 1); ui.Box(q - new Vector2(r), new Vector2(2 * r), b.Built < 1 ? Amber : ours ? main ? new Vector4(0.95f, 0.24f, 0.02f, 1) : new Vector4(0.75f, 0.55f, 0.35f, 1) : new Vector4(WarLook.Theirs, 1), main ? 2 : 0);
-            if (big && (main || _scale < 6)) ui.TextAt(q + new Vector2(r + 4, -8), Bugs && ours ? BugUi.Building(kind.Name, kind.Shown) : kind.Shown, ours ? Bone : Palette.Theirs, main ? 15 : 12); /* v0.1.1b: the ship's word is written by ShipOnTop, inside the frame */ if (!big && main && !ours) ui.TextAt(q + new Vector2(r + 4, -7), Bugs ? BugUi.Word("map.ship", "Ship") : "Hive", Palette.Theirs, 12); /* v0.3.2 (playtest, item 3): theirs, once seen */
+            foreach (ref readonly var b in s.Buildings)
+            {
+                if (!Mark(b, s, big, k, out var q, out var r)) continue; var kind = s.Kinds[b.Kind]; var ours = b.Side == _me; var main = kind.Does == Purpose.Headquarters; var ship = main && ours; if (big && (pass == 0) != ship) continue; /* v0.3.2 (playtest, item 3): their known places larger, red-rimmed */ /* v0.1.1 (note 18): least sizes, interface.json smallMap */
+                if (ship) { var rim = Look.ShipRim; var ri = rim.Length >= 4 ? new Vector4(rim[0], rim[1], rim[2], rim[3]) : Bone; ui.Box(q - new Vector2(r + 2.6f), new Vector2(2 * r + 5.2f), ri, 3); } // v0.1.1 (note 18): the ship stands out: larger, a white rim
+                ui.Box(q - new Vector2(r + 1.2f), new Vector2(2 * r + 2.4f), b.Number == c.ChosenBuilding ? Bone : ours ? new Vector4(0, 0, 0, 0.9f) : Red, 1); ui.Box(q - new Vector2(r), new Vector2(2 * r), b.Built < 1 ? Amber : ours ? main ? new Vector4(0.95f, 0.24f, 0.02f, 1) : new Vector4(0.75f, 0.55f, 0.35f, 1) : new Vector4(WarLook.Theirs, 1), main ? 2 : 0);
+                if (!big && main && !ours) ui.TextAt(q + new Vector2(r + 4, -7), Bugs ? BugUi.Word("map.ship", "Ship") : "Hive", Palette.Theirs, 12); /* v0.3.2 (playtest, item 3): theirs, once seen */ /* v0.1.1b: the small map's ship word is written by ShipOnTop, inside the frame */
+            }
+            if (pass == 0) FieldsOnShip(ui, war, big, k); // v0.3.5 (v035-hand, C06): the found fields the Ship mark covers drawn over it (the small map does it in ShipOnTop)
         }
-        if (big) FieldsOnShip(ui, war, big, k); // v0.3.5 (v035-hand, C06): the found fields the Ship mark covers drawn again over it (the small map does it in ShipOnTop)
+        if (big) foreach (ref readonly var b in s.Buildings)
+        {
+            if (!Mark(b, s, big, k, out var q, out var r)) continue; var kind = s.Kinds[b.Kind]; var ours = b.Side == _me; var main = kind.Does == Purpose.Headquarters;
+            if (main || _scale < 6) ui.TextAt(q + new Vector2(r + 4, -8), Bugs && ours ? BugUi.Building(kind.Name, kind.Shown) : kind.Shown, ours ? Bone : Palette.Theirs, main ? 15 : 12);
+        }
         // Where orbit saw the Hive at the landing, until one of ours has seen it itself. The tutorial's last step points here.
         var now = war.War; if (now.GuessR > 0 && !now.HiveFound) { var q = OnWindow(new(now.GuessX, now.GuessZ)); var r = MathF.Max(6, now.GuessR / _scale); var ink = Red with { W = 0.65f + 0.3f * MathF.Sin(_now * 3) }; Circle(ui, q, r, ink, big ? 2.6f : 1.8f); ui.Call("map.hive", q - new Vector2(r), new Vector2(2 * r)); if (big) ui.TextAt(q + new Vector2(-70, -r - 22), Bugs ? BugUi.Word("map.guess", "The ship is in here") : "The Hive is in here", ink with { W = 1 }, 15); }
         // The Hive's link, where our side knows of a tower that carries it.
@@ -213,12 +222,34 @@ public sealed partial class WarMap : IPlayPart
     private static bool IsGrey(Vector4 c) => MathF.Abs(c.X - c.Y) < 0.08f && MathF.Abs(c.Y - c.Z) < 0.08f && MathF.Abs(c.X - c.Z) < 0.08f && c.X + c.Y + c.Z < 1.6f;
     /// <summary>v0.3.5 (v035-hand, C06): where our Ship mark is on the map this frame (its half-width with the rim; 0 when it isn't drawn).</summary>
     private Vector2 _shipAt; private float _shipHalf;
+    /// <summary>v0.3.5 (v035-hand, review): a building's place and half-size on the map, as the buildings are drawn; false when it isn't drawn (a line, a ruin, unknown, its layer off, off the frame).</summary>
+    private bool Mark(in BuildingNow b, WarSight s, bool big, float k, out Vector2 q, out float r)
+    {
+        q = default; r = 0; if (b.Kind >= s.Kinds.Count || b.Ruin) return false; var kind = s.Kinds[b.Kind]; if (kind.Does.IsLine()) return false; var ours = b.Side == _me; var main = kind.Does == Purpose.Headquarters;
+        if (!b.Known || ours && !Shows(MapLayer.Ours) && !main || !ours && !Shows(MapLayer.Bugs) && !main) return false; q = OnWindow(new(b.X, b.Z)); if (!Inside(q, 4)) return false;
+        r = main && ours ? Look.Ship * k : main ? 6 * k : (ours ? MathF.Max(2.3f, Look.Building) : Look.Nest) * k; if (big) r = MathF.Max(r, MathF.Min(40, kind.HalfWide / _scale)); return true;
+    }
+    /// <summary>v0.3.5 (v035-hand, review): finds our Ship mark before the fields are drawn, where it will be drawn: on the big map as the buildings draw it, on the small map as ShipOnTop does.</summary>
+    private void FindShip(WarSight s, bool big, float k)
+    {
+        _shipHalf = 0; foreach (ref readonly var b in s.Buildings)
+        {
+            if (b.Side != _me || b.Ruin || b.Kind >= s.Kinds.Count || s.Kinds[b.Kind].Does != Purpose.Headquarters) continue;
+            if (big) { if (Mark(b, s, true, k, out var q, out var r)) { _shipAt = q; _shipHalf = r + 2.6f; } } else { var q = OnWindow(new(b.X, b.Z)); if (Inside(q, 2)) { _shipAt = q; _shipHalf = Look.Ship * k + 2.6f; } }
+            return;
+        }
+    }
+    /// <summary>v0.3.5 (v035-hand, review): whether found field i touches our Ship mark this frame.</summary>
+    private bool OnShip(int i, bool big)
+    {
+        if (_shipHalf <= 0) return false; ref readonly var p = ref _patches[i]; var q = OnWindow(new(p.X, p.Z)); var reach = _shipHalf + MathF.Max(big ? 5 : Look.Ore, p.Radius / _scale) + 1; return MathF.Abs(q.X - _shipAt.X) < reach && MathF.Abs(q.Y - _shipAt.Y) < reach;
+    }
     /// <summary>v0.3.5 (v035-hand, C06): the Ship mark is drawn larger than life (interface.json smallMap.ship) and covered the starting fields round it, so the found fields that touch it
     /// are drawn again over it. Only those: every other building keeps its place over the fields (a mine is smaller than its field and would be hidden).</summary>
     private void FieldsOnShip(IUi ui, IWar war, bool big, float k)
     {
         if (_shipHalf <= 0) return;
-        for (var i = 0; i < _patchesN; i++) { ref readonly var p = ref _patches[i]; if (!p.Found) continue; var q = OnWindow(new(p.X, p.Z)); var reach = _shipHalf + MathF.Max(big ? 5 : Look.Ore, p.Radius / _scale) + 1; if (MathF.Abs(q.X - _shipAt.X) < reach && MathF.Abs(q.Y - _shipAt.Y) < reach) DrawField(ui, war, i, big, k); }
+        for (var i = 0; i < _patchesN; i++) if (OnShip(i, big)) DrawField(ui, war, i, big, k);
     }
     private static Vector4 OreRimInk => Look.OreRim is { Length: >= 4 } o ? new Vector4(o[0], o[1], o[2], o[3]) : Bone;
     /// <summary>v0.3.2 (playtest, item 3): the view box's dark edge (0) and white line (1), interface.json smallMap.view.</summary>
@@ -240,7 +271,7 @@ public sealed partial class WarMap : IPlayPart
             if (b.Side != _me || b.Ruin || b.Kind >= s.Kinds.Count || s.Kinds[b.Kind].Does != Purpose.Headquarters) continue; var q = OnWindow(new(b.X, b.Z)); if (!Inside(q, 2)) return; var r = Look.Ship * k;
             var rim = Look.ShipRim; var ri = rim.Length >= 4 ? new Vector4(rim[0], rim[1], rim[2], rim[3]) : Bone; ui.Box(q - new Vector2(r + 2.6f), new Vector2(2 * r + 5.2f), ri, 3);
             ui.Box(q - new Vector2(r + 1.2f), new Vector2(2 * r + 2.4f), b.Number == c.ChosenBuilding ? Bone : new Vector4(0, 0, 0, 0.9f), 1); ui.Box(q - new Vector2(r), new Vector2(2 * r), new Vector4(0.95f, 0.24f, 0.02f, 1), 2);
-            _shipAt = q; _shipHalf = r + 2.6f; FieldsOnShip(ui, war, big, k); // v0.3.5 (v035-hand, C06): the fields it covers drawn again over it, its word still last
+            FieldsOnShip(ui, war, big, k); // v0.3.5 (v035-hand, C06): the fields it covers drawn over it (found by FindShip; skipped by the first pass), its word still last
             var name = Bugs ? BugUi.Word("map.home", "Great Comb") : "Ship"; var wide = Bugs && ui is Ui mu ? mu.Measure(name, 12) : 28; // v0.2.1: the player's own headquarters
             var word = new Vector2(q.X + r + 5, q.Y - 7); if (word.X + wide + 2 > _at.X + _size.X) word.X = q.X - r - 5 - wide; if (word.Y < _at.Y + 2) word.Y = q.Y + r + 3;
             ui.TextAt(word, name, Bone, 12); return; // v0.3.2 (playtest, item 1): the compass is outside the frame now, so the word can't meet it

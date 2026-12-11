@@ -9,8 +9,10 @@ Worktree `E:/Dirtside-data/wt/v035-hand`, branch `track/v035-hand` from 9b10f077
   - Both keys list Iron, Copper, Coal, **Stone** (fixed list; the bugs' line in their words through `BugUi.Good`). Our key's box 470 to 490 points; the bugs' fits in 330.
   - Every ore mark in both keys has a pale rim behind it (`smallMap.oreRim`, as the New Game key), so coal shows.
   - On the map, grey ore (stone) gets the pale rim coal has (`IsGrey`: the three channels within 0.08, sum under 1.6). No new number.
-  - The ore loop body is now `DrawField`. The found fields that touch our Ship mark are drawn again over it: on the big map right after the buildings, on the small map inside `ShipOnTop`
-    after its boxes and before its word (the word still goes last). `smallMap.across` unchanged (the owner's number).
+  - The ore loop body is now `DrawField`. The found fields that touch our Ship mark are drawn over it, once: `FindShip` finds the mark before the fields, the first pass skips
+    those fields (`OnShip`), and `FieldsOnShip` draws them. Big map: our Ship first, then those fields, then every other building (a mine stays over its field), then all the
+    names last (the Ship's included). Small map: inside `ShipOnTop` after its boxes and before its word. `smallMap.across` unchanged (the owner's number).
+  - Review fixes (both nits taken): the big map wrote "Ship" before the fields went over it, and the fields by the Ship were drawn twice (heavier rim, label twice). Both gone.
 - **C07** `Play/WarBar.cs`: a locked kind's square stays dark with no picture, name or letter, and says "Needs Research" in `Ui.Dim` at 11 points, centred; on two lines ("Needs" /
   "Research") when one line won't fit (measured, so the 72-point tile at any interface size gets two lines and never overflows). An empty square stays plain. Bug pages unchanged.
   `WarPanels.MakeBar.cs`: `NeedsResearch` is `internal` (one line) and used for the words. Comments at the `_lay` note and the panel line updated.
