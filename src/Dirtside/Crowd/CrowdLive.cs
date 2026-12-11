@@ -350,8 +350,9 @@ public sealed partial class CrowdPart
     /// average since the war's picture began, the last step's ms, and the steps so far (all 0 before the first).</summary>
     public (double StepMs, double WaitMs, double LastMs, int Steps) RagdollTimes => _liveRuns == 0 ? default : (_liveStepMs / _liveRuns, _liveWaitMs / _liveRuns, _live?.LastStepMs ?? 0, _liveRuns);
 
-    /// <summary>For the frame-time line: the step's own time beside the card and how long the frame waited for it, a step on average.</summary>
-    private string LiveTimes => _liveRuns == 0 ? "" : FormattableString.Invariant($"; ragdolls: step {_liveStepMs / _liveRuns:F2} ms beside the card, waited {_liveWaitMs / _liveRuns:F2} ms");
+    /// <summary>For the frame-time line: the step's own time beside the card and how long the frame waited for it, a step on average; v0.3.7 (join): the last step and the
+    /// steps so far (<see cref="RagdollTimes"/>), so the smoke state line, which prints each part's line, carries all of it.</summary>
+    private string LiveTimes => _liveRuns == 0 ? "" : FormattableString.Invariant($"; ragdolls: step {_liveStepMs / _liveRuns:F2} ms beside the card, waited {_liveWaitMs / _liveRuns:F2} ms, last {_live?.LastStepMs ?? 0:F2} ms, {_liveRuns} steps");
 
     /// <summary>A man a bug holds in kill move <paramref name="m"/> (number <paramref name="mi"/>): his pins follow the bug's sockets (its partners' for a pack move) from the grip beat until
     /// the release; the bug's striking limbs are boxes; the bug and its partners are no obstacles. Returns the boxes used so far.</summary>
