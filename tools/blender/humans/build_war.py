@@ -21,7 +21,7 @@ checked here as each file is written. Nothing here holds game numbers.
 Style (plan X 8.1): pointed arches in a few mould sizes, stepped buttresses on the bay joints with solid pinnacles and an iron tip,
 tall narrow amber windows, iron straps, sloped riveted plate roofs, chimneys in ranks, lamps in niches, one orange panel at
 shoulder height, a white band over the door, no emblem. Never crosses, saints, rose windows, gargoyles, skulls, wings, eagles,
-lettering or turrets: men defend the buildings.
+lettering or crewless turrets: men defend the buildings (v0.3.4: the gun tower's ring has a gunner).
 """
 import json, math, os, random, sys
 import bpy
@@ -1422,9 +1422,257 @@ def section_mast_ruin(k):
     k.soot = .7; heap(k, r, -1.5, -2.0, 1.8, 1.2, layers=("plate", "iron", "plate")); k.soot = 0; irons(k, r, 4, 4, 6); scatter(k, r, 4.5, 4.5, 12, ("plate", "iron"), .8)
 
 
+# ------------------------------------------------------------------------------------------------ v0.3.4 (v034-garrison): the gun tower, the plated bunker, the Muster hall
+# GAME_BIBLE 8.45. Our own shapes: grey iron and poured concrete, one orange panel at a man's shoulder, the white band over a door, no emblem, no lettering.
+
+TOWER_LEG, TOWER_WALL, TOWER_DECK = 2.0, 1.86, 4.6   # the legs' centres, the ground floor's plate walls, the platform's floor (war.json gun_tower ports' "y")
+
+
+def notched(k, f, L, y0, low, high, notches, t=.08, w=.42, layer="plate"):
+    """A parapet in frame f (z out): solid to low, then up to high with open notches [x] w wide to fire through."""
+    with k.under(f):
+        k.box((0, y0 + low / 2, -t / 2), (2 * L, low, t), layer, .01)
+        edges = [-L] + [x for c in sorted(notches) for x in (c - w / 2, c + w / 2)] + [L]
+        for i in range(0, len(edges), 2):
+            a, b = edges[i], edges[i + 1]
+            if b - a > .02: k.box(((a + b) / 2, y0 + low + (high - low) / 2, -t / 2), (b - a, high - low, t), layer, .01)
+        if k.d == 0:
+            for x in (-L + .1, L - .1): k.rivets(k.line((x, y0 + .1, .01), (x, y0 + high - .1, .01), .2), (0, 0, 1), .025)
+            k.box((0, y0 + high + .03, -t / 2), (2 * L, .06, t + .06), "iron", .005)
+
+
+@build("gun_tower")
+def gun_tower(k):
+    """A riveted iron tower: four steel legs, a ground floor of grey plate with a steel back door and a ladder inside, a platform at
+    4.6 m with a waist-high slitted parapet, the ring's fixed drum in its middle (gun_tower_mount.place turns on it, at the head's
+    mountAt), the roof its own piece (gun_tower_roof.place, lifted off near the camera). Spent brass at its foot under the ring."""
+    hw, hd, h = SIZE["gun_tower"]; L, W, P = TOWER_LEG, TOWER_WALL, TOWER_DECK; top = h - .35
+    pad(k, W + .1, W + .1, .2)
+    for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        k.box((sx * L, top / 2, sz * L), (.3, top, .3), "steel", .02)
+        if k.d == 0: k.rivets(k.line((sx * L + sx * .16, .4, sz * L), (sx * L + sx * .16, top - .2, sz * L), .45), (sx, 0, 0), .03)
+    # the ground floor: plate walls between the legs, iron straps round them, the door at the back
+    for nm, f, half in sides(W, W):
+        with k.under(f):
+            if nm == "back":
+                for x0, x1 in ((-half, -.55), (.55, half)): k.box(((x0 + x1) / 2, .2 + (P - .4) / 2, -.05), (x1 - x0, P - .4, .1), "plate", .01)
+                k.box((0, 2.4 + (P - .2 - 2.4) / 2, -.05), (1.1, P - .2 - 2.4, .1), "plate", .01); k.box((0, 1.3, -.12), (1.06, 2.2, .06), "steel", .01)
+                if k.d == 0: k.rivets([V((sx * .38, y, -.08)) for sx in (-1, 1) for y in (.7, 1.9)], (0, 0, 1), .035)
+            else:
+                k.box((0, .2 + (P - .4) / 2, -.05), (2 * half, P - .4, .1), "plate", .01)
+            if k.d < 2:
+                for y in (1.4, 3.1): k.box((0, y, .02), (2 * half + .02, .14, .05), "iron", .005, sides="xXyYZ")
+                if k.d == 0:
+                    for y in (1.4, 3.1): k.rivets(k.line((-half + .15, y, .05), (half - .15, y, .05), .3), (0, 0, 1), .025)
+    fb = at(0, 0, -W - .1) @ rot("Y", 180); band(k, fb, 0, 2.62, 1.4, .26); valve(k, fb, -1.0, 1.5); k.lamp((-.85, 2.55, -W - .3), .6)   # the panel at world x +1.0, the lamp at -0.85
+    if k.d < 2: k.bar((-.85, 2.5, -W - .1), (-.85, 2.5, -W - .3), .06, .06, "iron")
+    # the platform: a plate deck on knee braces, its parapet, a hatch over the ladder, the ring's drum
+    k.box((0, P - .1, 0), (2 * hw, .2, 2 * hd), "plate", .02)
+    if k.d < 2:
+        for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            k.bar((sx * L, P - 1.1, sz * L), (sx * L * .55, P - .2, sz * L), .1, .1, "iron"); k.bar((sx * L, P - 1.1, sz * L), (sx * L, P - .2, sz * L * .55), .1, .1, "iron")
+    notched(k, at(0, 0, hd - .04), hw - .2, P, .72, 1.12, (-.9, .9)); notched(k, at(0, 0, -hd + .04) @ rot("Y", 180), hw - .2, P, .72, 1.12, (0,))
+    notched(k, at(hw - .04, 0, 0) @ rot("Y", 90), hd - .2, P, .72, 1.12, (0,)); notched(k, at(-hw + .04, 0, 0) @ rot("Y", -90), hd - .2, P, .72, 1.12, (0,))
+    k.cyl((0, P, 0), (0, P + .22, 0), .82, "iron", near(k, 20, 12, 6))
+    if k.d < 2: k.box((1.35, P + .03, -1.35), (.9, .06, .9), "steel", .01); k.box((1.35, P + .07, -1.35), (.96, .04, .06), "iron")
+    # the ladder up inside
+    if k.d < 2:
+        for sx in (-1, 1): k.bar((1.35 + sx * .25, .2, -1.6), (1.35 + sx * .25, P - .2, -1.6), .05, .06, "iron")
+        if k.d == 0:
+            y = .45
+            while y < P - .3: k.bar((1.1, y, -1.6), (1.6, y, -1.6), .03, .03, "iron"); y += .32
+    # spent brass: a heap at its foot under the ring, and cases on the deck
+    k.lathe([(.3, 0), (.24, .18), (.12, .28), (0, .31)], (.9, -.02, W + .14), (0, 1, 0), "brass", near(k, 10, 6, 5))
+    if k.d == 0:
+        r = random.Random(17)
+        for i in range(14):
+            a = r.uniform(0, 6.28); d = r.uniform(.3, .75); x, z = .9 + d * math.cos(a), W + .16 + d * .25 * math.sin(a); y = .21 if z < W + .05 else .015
+            k.cyl((x, y, z), (x + .06, y + .01, z), .013, "brass", 5)
+        for i in range(10): a = r.uniform(0, 6.28); d = r.uniform(.95, 1.4); x, z = d * math.cos(a), d * math.sin(a); k.cyl((x, P + .013, z), (x + .06 * math.cos(a + 1), P + .013, z + .06 * math.sin(a + 1)), .012, "brass", 5)
+
+
+@build("gun_tower_roof")
+def gun_tower_roof(k):
+    """The gun tower's roof, drawn over gun_tower.place on the legs' tops and lifted off near the camera: one sloped riveted plate,
+    high at the back, its edges rolled, straps across it."""
+    hw, hd, h = SIZE["gun_tower"]; s = math.degrees(math.atan2(.42, 2 * hd + .3)); m = at(0, h - .27, 0) @ rot("X", s)
+    k.box((0, 0, 0), (2 * hw + .3, .07, 2 * hd + .3), "plate", .01, m)
+    if k.d < 2:
+        with k.under(m):
+            for sz in (-1, 1): k.box((0, -.02, sz * (hd + .15)), (2 * hw + .34, .12, .1), "iron", .01)
+            for x in (-1.1, 0, 1.1): k.box((x, .05, 0), (.1, .04, 2 * hd + .3), "iron", .005)
+            if k.d == 0:
+                for x in (-1.1, 0, 1.1): k.rivets(k.line((x, .075, -hd), (x, .075, hd), .35), (0, 1, 0), .025)
+
+
+@build("gun_tower_mount")
+def gun_tower_mount(k):
+    """The ring, drawn turned (its front +Z) at the tower's mountAt, on the fixed drum: an iron ring on rollers, a pintle with a cradle
+    at its front where the gunner lays his own machine gun, a small curved shield with a notch for the barrel. No gun of its own."""
+    k.lathe([(.8, 0), (.8, .1), (.62, .1), (.62, 0)], (0, .22, 0), (0, 1, 0), "iron", near(k, 24, 14, 8))
+    if k.d == 0:
+        for i in range(8): a = i * math.pi / 4; k.cyl((.71 * math.sin(a), .25, .71 * math.cos(a)), (.71 * math.sin(a), .3, .71 * math.cos(a)), .05, "steel", 6)
+    k.box((0, .37, .55), (.36, .08, .5), "iron", .01); k.cyl((0, .4, .55), (0, 1.02, .55), .055, "steel", 8)
+    k.box((0, 1.05, .55), (.3, .05, .18), "iron", .005)
+    for sx in (-1, 1): k.box((sx * .13, 1.13, .55), (.04, .17, .18), "iron", .005)
+    n = near(k, 7, 5, 3); r = .95
+    for i in range(n):
+        a = math.radians(-38 + 76 * (i + .5) / n); hi = 1.18 if i == n // 2 else 1.42; seg = 2 * r * math.sin(math.radians(76 / n / 2)) + .02
+        k.box((0, 0, 0), (seg, hi - .5, .05), "plate", .005, at(r * math.sin(a), .5 + (hi - .5) / 2, r * math.cos(a)) @ rot("Y", math.degrees(a)))
+    for sx in (-1, 1): k.bar((sx * .3, .32, .62), (sx * .45, .7, .85), .05, .05, "iron")
+    if k.d == 0: k.rivets([V((r * math.sin(math.radians(a)), y, r * math.cos(math.radians(a)) + .03)) for a in (-30, -10, 10, 30) for y in (.62, 1.0)], (0, 0, 1), .022)
+
+
+@ruin("gun_tower")
+def gun_tower_ruin(k):
+    """Its own ruin: two legs buckled a man's height up and folded out over the ground, the platform hanging from the two still
+    standing, its parapet torn, the roof plate down on the dirt, the ground floor's plates burst outwards, spent brass everywhere."""
+    hw, hd, h = SIZE["gun_tower"]; r = random.Random(171); L, W, P = TOWER_LEG, TOWER_WALL, TOWER_DECK; rpad(k, W + .1, W + .1, .2)
+    for sz in (-1, 1): k.box((-L, P / 2, sz * L), (.3, P, .3), "steel", .02)
+    for sz in (-1, 1):
+        k.box((L, .8, sz * L), (.3, 1.6, .3), "steel", .02)
+        with k.under(at(L, 1.6, sz * L) @ rot("Z", -62 - sz * 6)): k.box((0, .65, 0), (.3, 1.3, .3), "steel", .02)
+    with k.under(at(-L, P - .2, 0) @ rot("Z", -38)):
+        k.box((L, 0, 0), (2 * L + .3, .18, 2 * hd - .2), "plate", .02)
+        if k.d < 2:
+            for sz in (-1, 1): k.box((L, .45, sz * (hd - .2)), (2 * L * r.uniform(.4, .8), .9, .08), "plate", .01)
+    for nm, f, half in sides(W, W): stumps(k, r, f, -half, half, 2.6 if nm in ("left", "back") else 1.2, .1, .3, .2, "plate")
+    slab(k, .5, .35, .3, 4.4, 4.2, .07, 9, -14, 28)
+    k.lathe([(.5, 0), (.3, .08), (0, .13)], (.6, .2, W + .25), (0, 1, 0), "brass", near(k, 10, 6, 5))
+    if k.d == 0:
+        for i in range(24): x, z = r.uniform(-2.4, 2.8), r.uniform(-2.4, 2.8); k.cyl((x, .22, z), (x + .05, .23, z + .03), .013, "brass", 5)
+    heap(k, r, -.6, -.8, 1.0, .5, layers=("plate", "iron", "plate")); irons(k, r, W, W, 5)
+
+
+BOLTED = .1   # how far the plates stand off the bunker's walls
+
+
+@build("plated_bunker")
+def plated_bunker(k):
+    """The bunker's own walls and slits (its places are the bunker's), with dark plates bolted over the front and sides on standoffs,
+    clear of the slits, a hood over each slit, rows of bolt heads; the back with its door left bare."""
+    bunker(k); hw, hd, h = SIZE["plated_bunker"]; wh = h - .4
+    ports = WAR["buildings"][[b["name"] for b in WAR["buildings"]].index("plated_bunker")]["ports"]
+    P = [V((x, 0, z)) for x, z in BUNKER]
+    for a, b in zip(P, P[1:] + P[:1]):
+        x = (b - a).normalized(); n = x.cross(V((0, 1, 0))); Lg = (b - a).length
+        if n.z < -.5: continue   # the back: the door's wall stays bare
+        holes = []
+        for p in ports:
+            q = V((p["x"], 0, p["z"])); u = (q - a).dot(x); off = (q - a - x * u).length
+            if 0 < u < Lg and off < .8 and p["kind"] in ("mg", "rifle"): holes.append((u - (.7 if p["kind"] == "mg" else .55), u + (.7 if p["kind"] == "mg" else .55)))
+        m = Matrix((x, V((0, 1, 0)), n)).transposed().to_4x4(); m.translation = a + n * BOLTED
+        if k.d == 2:
+            with k.under(m): k.box((Lg / 2, (.15 + wh) / 2, .03), (Lg - .1, wh - .15, .06), "plate", 0, sides="xXyYZ")
+            continue
+        with k.under(m):
+            k.box((Lg / 2, .55, .03), (Lg - .1, .8, .06), "plate", .01); k.box((Lg / 2, (1.75 + wh) / 2, .03), (Lg - .1, wh - 1.75, .06), "plate", .01)
+            edges = [.05] + [e for hh in sorted(holes) for e in hh] + [Lg - .05]
+            for i in range(0, len(edges), 2):
+                if edges[i + 1] - edges[i] > .1: k.box(((edges[i] + edges[i + 1]) / 2, 1.35, .03), (edges[i + 1] - edges[i], .8, .06), "plate", .01)
+            for h0, h1 in holes:
+                k.box(((h0 + h1) / 2, 1.68, .2), (h1 - h0 + .1, .05, .36), "plate", .005, at(0, 0, 0)); k.box(((h0 + h1) / 2, 1.72, .38), (h1 - h0 + .1, .1, .05), "iron", .005)
+            if k.d == 0:
+                for y in (.25, .85, 1.85, wh - .12): k.rivets(k.line((.2, y, .07), (Lg - .2, y, .07), .35), (0, 0, 1), .03)
+            if k.d < 2:
+                for t in [.25] + [Lg * j / 4 for j in range(1, 4)] + [Lg - .25]: k.box((t, wh / 2, -BOLTED / 2), (.1, .1, BOLTED), "iron")
+
+
+@build("plated_bunker_roof")
+def plated_bunker_roof(k):
+    """The plated bunker's roof, drawn over it and lifted off near the camera: the bunker's slab and earth, its edge armoured with
+    bolted plates in place of sandbags, the periscope."""
+    hw, hd, h = SIZE["plated_bunker"]; y0, y1 = h - .4, h; P = [V((x * 1.03, 0, z * 1.03)) for x, z in BUNKER]; mid = sum(P, V((0, 0, 0))) / len(P)
+    for a, b in zip(P, P[1:] + P[:1]): k.face([mid + V((0, y1, 0)), a + V((0, y1, 0)), b + V((0, y1, 0))], "concrete", split=False); k.face([mid + V((0, y0, 0)), b + V((0, y0, 0)), a + V((0, y0, 0))], "concrete", split=False)
+    for a, b in zip(P, P[1:] + P[:1]): k.face([a + V((0, y0, 0)), a + V((0, y1, 0)), b + V((0, y1, 0)), b + V((0, y0, 0))][::-1], "concrete")
+    k.lathe([(2.9, 0), (2.2, .25), (1.0, .4), (0, .45)], (0, y1 - .02, -.2), (0, 1, 0), "earth", near(k, 12, 8, 5))
+    for a, b in zip(P, P[1:] + P[:1]):
+        d = b - a; nrm = d.normalized().cross(V((0, 1, 0)))
+        if nrm.z < -.5: continue
+        c = (a + b) / 2 + nrm * .06; yaw = -math.degrees(math.atan2(d.z, d.x))
+        k.box((0, 0, 0), (d.length + .08, .62, .06), "plate", .01, at(c.x, y0 + .25, c.z) @ rot("Y", yaw))   # the edge's armour, lapping the next at the corners
+        if k.d == 0: k.rivets([at(c.x, 0, c.z) @ rot("Y", yaw) @ V((t, y0 + .32, .04)) for t in [d.length * (j / 6 - .5) for j in range(1, 6)]], (nrm.x, 0, nrm.z), .03)
+    k.cyl((1.6, y1, -1.4), (1.6, y1 + .7, -1.4), .08, "steel", 6); k.box((1.6, y1 + .75, -1.35), (.16, .14, .3), "iron", .01)
+
+
+@ruin("plated_bunker")
+def plated_bunker_ruin(k):
+    """Its own ruin: the bunker's (walls cracked to the slits, the roof slab fallen in), its plates torn off and lying bent round it,
+    one still hanging by its bolts."""
+    bunker_ruin(k); r = random.Random(83)
+    for i in range(near(k, 6, 4, 2)):
+        side = i % 3
+        x, z = (r.choice((-1, 1)) * r.uniform(5.1, 5.4), r.uniform(-2.8, 2.8)) if side == 0 else (r.uniform(-4.3, 4.3), r.uniform(3.6, 4.0)) if side == 1 else (r.uniform(-3.5, 3.5), r.uniform(-1.2, 1.2))
+        slab(k, x, .12 + r.uniform(0, .2) + (.9 if side == 2 else 0), z, r.uniform(.9, 1.4), r.uniform(.5, .8), .06, r.uniform(-25, 25), r.uniform(-30, 30), r.uniform(0, 180))
+    k.box((0, 0, 0), (1.8, .8, .06), "plate", .01, at(-2.0, .9, 3.62) @ rot("Z", 14) @ rot("X", -18))
+
+
+MUSTER_Z0 = -.6   # the hall stands back from the footprint's front so its yard pad lies inside it
+
+
+@build("muster_hall")
+def muster_hall(k):
+    """A long drill hall in the house style: tall lancets down its sides, wide double doors at the front standing open on a pale yard pad,
+    inside rows of identical grey lockers down both walls and a board of plain numbered pegs (no lettering) on the back wall, a bench
+    down the middle; a lamp each side of the doors, the white band over them, one orange panel; a stove's stack at the back."""
+    hw, hd, h = SIZE["muster_hall"]; HW, HD, eh, z0 = hw - .9, hd - 1.5, 5.0, MUSTER_Z0; front = z0 + HD
+    k.box((0, .15, z0), (2 * HW + .6, .3, 2 * HD + .6), "concrete", .04, sides="xXYzZ")
+    k.box((0, .07, (front + hd - .15) / 2), (2 * HW - 1.0, .14, hd - .15 - front), "concrete", .02, sides="xXYzZ")   # the yard pad
+    if k.d < 2:
+        for sx in (-1, 1): k.box((sx * (HW - .5), .15, (front + hd) / 2), (.12, .14, hd - front - .3), "iron", .005)
+    dw = 3.6; arches = {"front": [(-5.4, 1.0, 1.6, 3.4, 4.3), (0, dw, .3, 3.0, 4.4), (5.4, 1.0, 1.6, 3.4, 4.3)], "back": lancets(HW, .3, eh, 5.4),
+                        "left": lancets(HD, .3, eh, 4.5), "right": lancets(HD, .3, eh, 4.5)}
+    shell(k, HW, HD, eh, z0=z0, bay=5.4, given=arches, backs={"front": ["glow", None, "glow"]}, piers="long")
+    inner(k, HW, HD, .3, eh, z0, ("back", "left", "right"))
+    roof(k, HW, HD, eh, h, z0)
+    if k.d < 2: k.face([(-HW, eh - .02, z0 - HD), (HW, eh - .02, z0 - HD), (HW, eh - .02, z0 + HD), (-HW, eh - .02, z0 + HD)], "timber")
+    # the doors: two steel leaves standing open outwards
+    for sx in (-1, 1):
+        with k.under(at(sx * dw / 2, .3, front + .05) @ rot("Y", -sx * 72)):
+            k.box((sx * dw / 4, 1.35, .04), (dw / 2 - .05, 2.7, .08), "steel", .01)
+            if k.d == 0: k.rivets([V((sx * dw / 4 + dx, y, .09)) for dx in (-.55, .55) for y in (.5, 1.35, 2.2)], (0, 0, 1), .03)
+    f = at(0, 0, front); band(k, f, 0, 4.7, 4.4); valve(k, f, -4.0, 1.5)
+    for sx in (-1, 1): k.lamp((sx * 2.12, 3.2, front + .25), .7); k.bar((sx * 2.12, 3.15, front), (sx * 2.12, 3.15, front + .25), .07, .07, "iron")
+    # inside: rows of identical lockers down both long walls, the board of pegs on the back wall, the bench
+    if k.d < 2:
+        n = near(k, 14, 7, 0)
+        for sx in (-1, 1):
+            for i in range(n):
+                z = z0 - HD + 1.0 + i * (2 * HD - 2.6) / max(1, n - 1)
+                k.box((sx * (HW - .55), 1.25, z), (.5, 1.9, .46), "iron" if i % 4 else "plate", .01, sides="xXYzZ")
+                if k.d == 0: k.box((sx * (HW - .82), 1.65, z), (.02, .12, .28), "sheet", 0, sides="xX")
+        k.box((0, 1.9, z0 - HD + .38), (6.0, 1.3, .08), "timber", .01)
+        if k.d == 0:
+            for row in range(3):
+                for i in range(18):
+                    x = -2.7 + i * .318; y = 2.3 - row * .4; k.box((x, y, z0 - HD + .5), (.04, .04, .16), "iron"); k.box((x, y - .1, z0 - HD + .44), (.12, .1, .02), "bone")
+        k.box((0, .55, z0 + .2), (.5, .08, 2 * HD - 3.5), "timber", .01)
+        for zz in (z0 - HD + 2.2, z0 + HD - 1.5): k.box((0, .3, zz), (.4, .5, .1), "iron")
+        for x in (-HW / 2, HW / 2): k.light((x, eh - .6, z0), .7, 8.0, .5)
+    chimney(k, HW - 1.6, z0 - HD + 1.4, roof_y(HD, eh, h, z0 - HD + 1.4, z0) - .5, h + 1.6, .3)
+
+
+@ruin("muster_hall")
+def muster_hall_ruin(k):
+    """Its own ruin: the walls down but for the front's arched doorway, one door leaf thrown flat on the yard, the lockers toppled in a
+    row, the board of pegs face down in the rubble, roof plates over the floor."""
+    hw, hd, h = SIZE["muster_hall"]; HW, HD, z0 = hw - .9, hd - 1.5, MUSTER_Z0; front = z0 + HD; r = random.Random(191)
+    with k.under(at(0, 0, z0)): rpad(k, HW + .3, HD + .3)
+    walls_down(k, r, HW, HD, 1.6, z0=z0, keep={"front": [(-2.3, 2.3)]}); arch_left(k, at(0, 0, front), 0, 3.6, 4.4, .5, .8)
+    pier_stumps(k, r, HW, HD, 3.2, z0=z0, bay=5.4)
+    k.box((0, 0, 0), (1.8, .08, 2.7), "steel", .01, at(2.8, .2, front + 1.2) @ rot("Y", 30) @ rot("X", 4))
+    for i in range(near(k, 8, 4, 2)): k.box((0, 0, 0), (.5, .46, 1.9), "iron" if i % 3 else "plate", .01, at(-HW + .9 + r.uniform(-.2, .3), .5, z0 - HD + 1.6 + i * .95) @ rot("Y", 90 + r.uniform(-12, 12)))
+    k.box((0, 0, 0), (6.0, .08, 1.3), "timber", .01, at(1.0, .6, z0 - HD + 1.3) @ rot("X", 6) @ rot("Y", -4))
+    slab(k, -2.0, .9, z0 + .2, 6.0, 3.6, .08, 14, -8, 4); slab(k, 3.6, .7, z0 - 1.6, 5.0, 3.0, .08, -10, 6, -8)
+    heap(k, r, 4.2, z0 + 1.0, 2.2, 1.1); heap(k, r, -4.4, z0 - 2.0, 1.8, .9); stump_chimney(k, r, HW - 1.6, z0 - HD + 1.4, 2.6, .3)
+    irons(k, r, HW, HD, 5, cz=z0); scatter(k, r, HW, HD, 16, cz=z0)
+
+
 # ------------------------------------------------------------------------------------------------ writing and checking
 
-EXTRA = {"bunker_roof"}   # pieces that are not war kinds of their own
+EXTRA = {"bunker_roof", "gun_tower_roof", "gun_tower_mount", "plated_bunker_roof"}   # pieces that are not war kinds of their own
+PIECES = {"bunker": ("bunker_roof",), "gun_tower": ("gun_tower_roof", "gun_tower_mount"), "plated_bunker": ("plated_bunker_roof",)}   # v0.3.4 (v034-garrison): written beside their kind
+INFO = {"gun_tower": {"mountAt": [0.0, TOWER_DECK, 0.0], "_": "v0.3.4 (v034-garrison): gun_tower_mount.place turns about Y at mountAt (Places/MountDraw.cs)"}}
 
 
 def budget(name):
@@ -1453,7 +1701,7 @@ def kit_of(fn, d=0):
 def whole(name):
     """The near level as the game draws it: the bunker with its roof on."""
     k = kit_of(KINDS[name][0])
-    if name == "bunker": merge(k, kit_of(KINDS["bunker_roof"][0]), I)
+    for piece in PIECES.get(name, ()): merge(k, kit_of(KINDS[piece][0]), at(*INFO[name]["mountAt"]) if piece.endswith("_mount") else I)   # v0.3.4 (v034-garrison): roofs on, the ring at rest
     return k
 
 
@@ -1584,10 +1832,10 @@ def main():
     if what == "build":
         bad = []
         for n in names:
-            f, fr = KINDS[n]; kits = kit.write(n, f)
+            f, fr = KINDS[n]; kits = kit.write(n, f, INFO.get(n))
             if n in ENTER: bad += RM.write(n, kits[0], os.path.join(os.path.dirname(kit.PLACES), "places", "rooms") if os.path.basename(kit.PLACES) == "places" else os.path.join(kit.PLACES, "rooms"))   # v0.1.2 (warrenart)
             if fr: kit.write(n + "_ruin", fr)
-            if n == "bunker": kit.write("bunker_roof", KINDS["bunker_roof"][0])
+            for piece in PIECES.get(n, ()): kit.write(piece, KINDS[piece][0])   # v0.3.4 (v034-garrison): the roofs and the ring beside their kind
         ok = check_written([n for n in names if n not in EXTRA]) and not bad; sys.stdout.flush(); os._exit(0 if ok else 1)
     os.makedirs(pics, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True)
     if what == "kitshot":
@@ -1626,6 +1874,7 @@ def main():
 
 
 ORDER = ["ammo_works", "ship", "mine", "farm", "depot", "repair_depot", "hand_furnace", "bunker", "hospital", "gun_works", "howitzer_pit", "mortar_pit", "fitting_hall",
-         "listening_post", "advanced_furnace", "section_quarters", "section_foundry", "section_mast"]   # v0.1.2 (warart): the powered kinds went with power; the advanced furnace burns coal. v0.3.3 (v033-ages): the ship's sections
+         "listening_post", "advanced_furnace", "section_quarters", "section_foundry", "section_mast",
+         "gun_tower", "plated_bunker", "muster_hall"]   # v0.1.2 (warart): the powered kinds went with power; the advanced furnace burns coal. v0.3.3 (v033-ages): the ship's sections
 
 if __name__ == "__main__": main()
