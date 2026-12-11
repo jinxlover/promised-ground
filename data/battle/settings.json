@@ -587,6 +587,7 @@
       "shadowCool": {"name": "Cool shadows", "means": "The picture only.", "range": [0, 1], "acts": "new", "more": true},
       "highlightWarm": {"name": "Warm highlights", "means": "The picture only.", "range": [0, 1], "acts": "new", "more": true},
       "exposure": {"name": "Brightness", "means": "The picture only.", "range": [0.1, 3], "acts": "new", "more": true},
+      "plantDay": {"name": "Little plants by day", "means": "How bright the little glowing plants are by day. The picture only.", "range": [0, 2], "acts": "new", "more": true},
       "juiceMetal": {"name": "How metallic bug juice looks", "means": "The picture only.", "range": [0, 1], "unit": "%", "acts": "new", "more": true}
     } },
     { "tab": "Planet", "group": "How blood and bug juice look", "at": "planet.look.liquid", "numbers": {

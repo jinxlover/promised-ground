@@ -50,7 +50,8 @@ public sealed partial class BattleData
         LingerLook? Linger = null,
         // v0.1.7 (item 6): the one wind, turning slowly: <see cref="WindLook"/>
         WindLook? Wind = null, /* v0.3.1 (contract) */ float[]? Salve = null, float SalveFade = 8, /* v031-melee (review): pools at gore Off */ float[]? PlainWet = null, /* v0.3.2 (contract; v032-orbit): the marker's orange smoke (linear rgb) */ float[]? MarkerSmoke = null,
-        /* v0.3.3 (contract): v033-ages the falling sections' engine fire (LandingLook), v033-perf the frame rate's numbers (FramesLook) */ LandingLook? Landing = null, FramesLook? Frames = null)
+        /* v0.3.3 (contract): v033-ages the falling sections' engine fire (LandingLook), v033-perf the frame rate's numbers (FramesLook) */ LandingLook? Landing = null, FramesLook? Frames = null,
+        /* v0.3.7 (F50): the little glowing plants' brightness by day, times the greyed fungus-cap colour (1: as v0.3.6; the shader reads it from the w of the fungusCap slot) */ float PlantDay = 1)
     {
         /// <summary>The shaders' colour slots, in order: slot i is the LOOK_* define with value i in shaders/lighting.glsl (a test holds them together). Up to <see cref="Slots"/>.</summary>
         public static readonly string[] ColourNames = ["skyGlow", "cloudsSeen", "hazeTint", "gradeCool", "gradeWarm", "gradeToe", "cloudShade", "wallLight", "grassDamp", "grassMid", "grassStraw", "farGrassDark",
