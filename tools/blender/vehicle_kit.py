@@ -655,6 +655,14 @@ def lod2(far, cap=LOD2_CAP):
     out.select_set(True)
     bpy.context.view_layer.objects.active = out
     bpy.ops.object.modifier_apply(modifier="thin")
+    # The thinning moves the vertices it keeps to where they best stand for the ones it took away, and on a corner that can be outside the shape
+    # (up to 0.4 m on the Thatch, 0.7 m under the Ox's wreck). The far level never reaches past the level it was thinned from: each vertex is held
+    # inside its bounds, so the silhouette and the culling sphere stay those of the real model.
+    lo = Vector((min(v.co.x for v in far.data.vertices), min(v.co.y for v in far.data.vertices), min(v.co.z for v in far.data.vertices)))
+    hi = Vector((max(v.co.x for v in far.data.vertices), max(v.co.y for v in far.data.vertices), max(v.co.z for v in far.data.vertices)))
+    for v in out.data.vertices:
+        v.co = Vector((min(max(v.co.x, lo.x), hi.x), min(max(v.co.y, lo.y), hi.y), min(max(v.co.z, lo.z), hi.z)))
+    out.data.update()
     return out
 
 

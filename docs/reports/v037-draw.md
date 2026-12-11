@@ -18,7 +18,7 @@ Fixes only: the same picture, cheaper; the stand-in heap replaced by real models
 
 ## Review fixes
 - F43 log: kept stand-ins went quiet in the log from the second battle. Now their load lines are written again (`CrowdKind.Kept`).
-- F33 bounds: Blender's thinning put some LOD2 corners outside the model (Thatch +0.4 m, Ox wreck 0.7 m below). `vehicle_kit.lod2` now holds every LOD2 vertex inside the far level's bounds. All five builders re-run; LOD0, LOD1 and textures unchanged (see below).
+- F33 bounds: Blender's thinning put some LOD2 corners outside the model (Thatch +0.4 m, Ox wreck 0.7 m below). `vehicle_kit.lod2` now holds every LOD2 vertex inside the far level's bounds. All five builders re-run: LOD0, LOD1 and every texture identical to before (hashes); LOD2 triangle counts unchanged, and no LOD2 now reaches past its LOD0 (was up to 0.72 m). The four hand-edited `*.vehicle.json` sidecars the builders rewrite were restored again. `check_assets.py`: the same 64 old failures, none new.
 - F22 room: the instance buffer is sized for 7 lists a frame (camera, 4 cascades, and the prepass and colour pass gathering again if the picture moves between Prepare and Record), not 6, so nothing can be dropped.
 - F27: kept as built, not changed. Reason: the mosaic's main cause was the fades (a 2x2 tile measured twice the ground a pixel, so its middle detail was nearly gone while its neighbour's was half there); that is gone. The extra level bias only matters for the noise reads, where the finest detail is already faded at the switch. A dithered soft band would add a 16 px checker of its own. **If e14 still shows squares, the soft band is owed.**
 
