@@ -97,9 +97,9 @@ def rnd(seed, i=0):
 
 # ------------------------------------------------------------------------------------------------ surfaces
 
-def surface(k, P, nu, nv, layer, g=None, opt=0, wrap=True, out=None, wear=0.0, gf=None):
+def surface(k, P, nu, nv, layer, g=None, opt=0, wrap=True, out=None, wear=0.0, gf=None, uvf=None):
     """A grid surface P(u, v) -> point (u, v in 0..1), nu x nv quads, smooth normals. g(v) or gf(u, v): growth of each row.
-    out: a point the surface faces away from, or "up". wrap: u closes on itself."""
+    out: a point the surface faces away from, or "up". wrap: u closes on itself. uvf(u, v): its own texture map, in metres (else made here)."""
     pts = [[V(P(i / nu, j / nv)) for i in range(nu + 1)] for j in range(nv + 1)]
     def nrm(i, j):
         a = pts[j][(i + 1) % nu if wrap and i == nu else min(i + 1, nu)] - pts[j][(i - 1) % nu if wrap and i == 0 else max(i - 1, 0)]
@@ -107,11 +107,26 @@ def surface(k, P, nu, nv, layer, g=None, opt=0, wrap=True, out=None, wear=0.0, g
         if n.length < 1e-9: n = V((0, 1, 0))
         return n.normalized()
     ns = [[nrm(i, j) for i in range(nu + 1)] for j in range(nv + 1)]
-    lu = sum((pts[0][i + 1] - pts[0][i]).length + (pts[nv][i + 1] - pts[nv][i]).length for i in range(nu)) / 2 or 1.0
-    lv = sum((pts[j + 1][0] - pts[j][0]).length for j in range(nv)) or 1.0
+    # v0.3.7 (F12): a closed surface (a dome, a lump) is mapped as a round one (kit.round_map): one width round, a whole number of the layer's
+    # tiles, so the texture meets itself; v by the distance along the surface over each row's own radius, so the foot is not stretched, the top
+    # not squeezed one way, and nothing is sheared. An open sheet keeps its old width; its v is the distance along it.
+    rows = [sum((pts[j][i + 1] - pts[j][i]).length for i in range(nu)) for j in range(nv + 1)]
+    steps = [sum((pts[j + 1][i] - pts[j][i]).length for i in range(nu + 1)) / (nu + 1) for j in range(nv)]
+    pole = .1 * max(rows)   # a row this short closes on a point: the faces round it are mapped flat across the end
+    mid_ = [sum(row[:nu], V((0, 0, 0))) / nu for row in pts]; ax_ = mid_[nv] - mid_[0]; ax_ = ax_.normalized() if ax_.length > 1e-6 else V((0, 1, 0))
+    e1 = (V((1, 0, 0)) if abs(ax_.x) < .9 else V((0, 0, 1))).cross(ax_).normalized(); e2 = ax_.cross(e1)
+    if wrap:   # round a closed row, u follows the row's own length (a flattened lump's rows are not circles)
+        w_, lv = kit.round_map([x / (2 * math.pi) for x in rows], steps, layer); uu = []
+        for j in range(nv + 1):
+            acc = [0.0]
+            for i in range(nu): acc.append(acc[-1] + (pts[j][i + 1] - pts[j][i]).length)
+            uu.append([w_ * (x / acc[-1] if acc[-1] > 1e-6 else i / nu) for i, x in enumerate(acc)])
+    else:
+        lu = (rows[0] + rows[nv]) / 2 or 1.0; uu = [[lu * i / nu for i in range(nu + 1)]] * (nv + 1); lv = [0.0]
+        for x in steps: lv.append(lv[-1] + x)
     for j in range(nv):
         for i in range(nu):
-            q = [pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i]]; qn = [ns[j][i], ns[j][i + 1], ns[j + 1][i + 1], ns[j + 1][i]]
+            q = [pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i]]; qn = [ns[j][i], ns[j][i + 1], ns[j + 1][i + 1], ns[j + 1][i]]; q0 = q
             fn = (q[1] - q[0]).cross(q[3] - q[0]) + (q[2] - q[1]).cross(q[2] - q[3])
             if fn.length < 1e-10:
                 fn = (q[2] - q[0]).cross(q[3] - q[1])
@@ -120,7 +135,9 @@ def surface(k, P, nu, nv, layer, g=None, opt=0, wrap=True, out=None, wear=0.0, g
             flip = fn.dot(want) < 0
             if flip: q, qn = q[::-1], qn[::-1]
             qn = [(-n if n.dot(want) < 0 else n) for n in qn]
-            uv = [((i + e) / nu * lu, -(j + f) / nv * lv) for e, f in ((0, 0), (1, 0), (1, 1), (0, 1))]
+            if uvf: uv = [uvf((i + e) / nu, (j + f) / nv) for e, f in ((0, 0), (1, 0), (1, 1), (0, 1))]
+            elif wrap and (rows[j] < pole or rows[j + 1] < pole): uv = [(q_.dot(e1), -q_.dot(e2)) for q_ in q0]   # the ring round a pole: from its own end (no star)
+            else: uv = [(uu[j + f][i + e], -lv[j + f]) for e, f in ((0, 0), (1, 0), (1, 1), (0, 1))]
             if flip: uv = uv[::-1]
             gg = gf((i + .5) / nu, (j + .5) / nv) if gf else g((j + .5) / nv) if g else k.g
             grow(k, gg, opt)
@@ -135,7 +152,7 @@ def dome(k, c, rx, rz, h, layer, seed=1, lump=.12, n=20, rings=7, g0=.4, g1=.7, 
     c = V(c); nu, nv = det(k, n, 6), det(k, rings, 2)
     def P(u, v):
         a = u * 2 * math.pi; e = 1 + lump * wob(seed, math.cos(a) * 2, math.sin(a) * 2, v * 2); t = v * math.pi / 2; r = math.cos(t) ** power
-        return c + V((math.cos(a) * rx * r * e, -base + (h + base) * math.sin(t) * (1 + lump * .5 * wob(seed + 3, a, v)), math.sin(a) * rz * r * e))
+        return c + V((math.cos(a) * rx * r * e, -base + (h + base) * math.sin(t) * (1 + lump * .5 * wob(seed + 3, math.cos(a) * 2 * r, math.sin(a) * 2 * r, v)), math.sin(a) * rz * r * e))
     surface(k, P, nu, nv, layer, g=lambda v: g0 + (g1 - g0) * v, opt=opt, out=c - V((0, h, 0)))
 
 
@@ -145,7 +162,7 @@ def tube(k, a, b, r0, r1, layer="paste", seed=1, courses=9, n=10, g0=0.0, g1=.35
     nu, nv = det(k, n, 5), det(k, courses * 2, 2)
     def ring(r, t, ang): return a + w * (t * L) + (u0 * math.cos(ang) + u1 * math.sin(ang)) * r
     def P(u, v):
-        ang = u * 2 * math.pi; sw = 1 + bulge * abs(math.sin(v * courses * math.pi)) * (1 if k.d == 0 else 0) + .05 * wob(seed, ang, v * 3)
+        ang = u * 2 * math.pi; sw = 1 + bulge * abs(math.sin(v * courses * math.pi)) * (1 if k.d == 0 else 0) + .05 * wob(seed, math.cos(ang) * 2, math.sin(ang) * 2, v * 3)
         return ring((r0 + (r1 - r0) * v) * sw, v, ang)
     _axis_surface(k, P, nu, nv, layer, a, w, L, lambda v: g0 + (g1 - g0) * v, opt, outward=True)
     if lip and k.d < 2:
@@ -163,6 +180,9 @@ def _axis_surface(k, P, nu, nv, layer, a, w, L, g, opt, outward=True):
     """A surface round an axis: faces point away from (or toward) the axis at their own height."""
     pts = [[V(P(i / nu, j / nv)) for i in range(nu + 1)] for j in range(nv + 1)]
     def axis_at(p): t = (p - a).dot(w); return a + w * t
+    # v0.3.7 (F37): mapped as a round surface (kit.round_map): one width round, whole tiles, for every face, so faces meet; v conformal
+    rad = [max(.05, sum((p - axis_at(p)).length for p in row[:nu]) / nu) for row in pts]
+    w_, vs = kit.round_map(rad, [sum((pts[j + 1][i] - pts[j][i]).length for i in range(nu)) / nu for j in range(nv)], layer); wide = [w_] * (nv + 1)
     for j in range(nv):
         for i in range(nu):
             q = [pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i]]; mid = sum(q, V((0, 0, 0))) / 4; out = (mid - axis_at(mid)); out = out if outward else -out
@@ -172,37 +192,98 @@ def _axis_surface(k, P, nu, nv, layer, a, w, L, g, opt, outward=True):
             ns = []
             for p in q:
                 o = p - axis_at(p); o = o if outward else -o; ns.append(o.normalized() if o.length > 1e-6 else w)
-            circ = 2 * math.pi * max(.05, (q[0] - axis_at(q[0])).length); uv = []
+            uv = []
             for p, (e, f) in zip(q, ((0, 0), (1, 0), (1, 1), (0, 1)) if fn.dot(out) >= 0 else ((0, 1), (1, 1), (1, 0), (0, 0))):
-                uv.append(((i + e) / nu * circ, -(p - a).dot(w)))
+                uv.append(((i + e) / nu * wide[j + f], -vs[j + f]))
             grow(k, g((j + .5) / nv), opt); k.face(q, layer, 0.0, uv=uv, normals=ns)
 
 
-def sweep(k, pts, r0, r1, layer, n=6, g0=0.0, g1=.3, opt=0, flat=1.0, seed=1):
-    """A tapering rib along a smooth path (copper ribs, roots, a lip of paste). flat < 1 squashes it sideways."""
+def _perimeter(a, b):
+    """An ellipse's perimeter (Ramanujan) from its half axes."""
+    return math.pi * (3 * (a + b) - math.sqrt(max(0.0, (3 * a + b) * (a + 3 * b))))
+
+
+def sweep(k, pts, r0, r1, layer, n=6, g0=0.0, g1=.3, opt=0, flat=1.0, seed=1, closed=False, normal_of=None, ends=0.0):
+    """A tapering rib along a smooth path (copper ribs, roots, a lip of paste). flat < 1 squashes it sideways, flat > 1 widens it (a ribbon).
+    v0.3.7: closed, the path is a loop (its last point back on its first): the rings meet, no cap, no seam (F11). normal_of(p), the up of the
+    surface the rib lies on: its width lies along that surface, so a wide ribbon follows a slope instead of standing out from it (F28).
+    The texture's width round the rib counts its flat side and is a whole number of tiles; paste is laid in courses along the path (F28).
+    ends: over this many metres at each end an open rib narrows and sinks, so it does not stop square."""
     pts = [V(p) for p in pts]
-    if len(pts) > 2 and k.d < 2:   # Catmull-Rom smoothing
-        sm = []
-        for i in range(len(pts) - 1):
-            p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+    if closed and len(pts) > 3 and (pts[-1] - pts[0]).length < 1e-3: pts = pts[:-1]
+    m0 = len(pts)
+    if m0 > 2 and k.d < 2:   # Catmull-Rom smoothing
+        sm = []; last = m0 if closed else m0 - 1
+        for i in range(last):
+            if closed: p0, p1, p2, p3 = pts[(i - 1) % m0], pts[i], pts[(i + 1) % m0], pts[(i + 2) % m0]
+            else: p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, m0 - 1)]
             for s in range(3): t = s / 3; sm.append(.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
-        sm.append(pts[-1]); pts = sm
-    m = len(pts); nu = det(k, n, 3); tang = [(pts[min(i + 1, m - 1)] - pts[max(i - 1, 0)]).normalized() for i in range(m)]
+        if not closed: sm.append(pts[-1])
+        pts = sm
+    if closed: pts = pts + [pts[0]]
+    m = len(pts); nu = det(k, n, 3); u_ = m - 1
+    if closed: tang = [(pts[(i + 1) % u_] - pts[(i - 1) % u_]).normalized() for i in range(m)]
+    else: tang = [(pts[min(i + 1, m - 1)] - pts[max(i - 1, 0)]).normalized() for i in range(m)]
     up = V((0, 1, 0)) if abs(tang[0].y) < .9 else V((1, 0, 0)); side = tang[0].cross(up).normalized(); rings = []
+    run_ = [0.0]
+    for i in range(m - 1): run_.append(run_[-1] + (pts[i + 1] - pts[i]).length)
+    def end_(i): return 1.0 if closed or ends <= 0 else .25 + .75 * min(1.0, min(run_[i], run_[-1] - run_[i]) / ends) ** .5
     for i, p in enumerate(pts):
-        side = (side - tang[i] * side.dot(tang[i])).normalized(); nrm = tang[i].cross(side); r = r0 + (r1 - r0) * i / (m - 1)
+        if normal_of is not None:
+            sd = tang[i].cross(V(normal_of(p)))
+            side = sd.normalized() if sd.length > 1e-6 else (side - tang[i] * side.dot(tang[i])).normalized()
+        else: side = (side - tang[i] * side.dot(tang[i])).normalized()
+        nrm = tang[i].cross(side); r = (r0 + (r1 - r0) * i / (m - 1)) * end_(i)
         rings.append([(p + side * math.cos(2 * math.pi * s / nu) * r * flat + nrm * math.sin(2 * math.pi * s / nu) * r, (side * math.cos(2 * math.pi * s / nu) * flat + nrm * math.sin(2 * math.pi * s / nu)).normalized()) for s in range(nu + 1)])
-    run = 0.0
+    if closed: rings[-1] = rings[0]
+    rr = max(r0, r1, .02); circ = kit.wrap_len(_perimeter(rr * max(flat, 1e-3), rr), layer)
+    runs = [0.0]
+    for i in range(m - 1): runs.append(runs[-1] + (pts[i + 1] - pts[i]).length)
+    if closed and runs[-1] > 1e-6: f_ = kit.wrap_len(runs[-1], layer) / runs[-1]; runs = [x * f_ for x in runs]
+    along = layer == "paste" or layer == kit.L["paste"]
+    def uv(s, i): return (runs[i], -s / nu * circ) if along else (s / nu * circ, -runs[i])
     for i in range(m - 1):
-        seg = (pts[i + 1] - pts[i]).length; grow(k, g0 + (g1 - g0) * (i + .5) / (m - 1), opt)
+        grow(k, g0 + (g1 - g0) * (i + .5) / (m - 1), opt)
         for s in range(nu):
             (a, na), (b, nb), (c, nc), (d, nd) = rings[i][s], rings[i][s + 1], rings[i + 1][s + 1], rings[i + 1][s]
-            circ = 2 * math.pi * max(r0, r1, .02)
-            k.face([a, d, c, b], layer, 0.0, uv=[(s / nu * circ, -run), (s / nu * circ, -run - seg), ((s + 1) / nu * circ, -run - seg), ((s + 1) / nu * circ, -run)], normals=[na, nd, nc, nb])
-        run += seg
-    if r1 > .02:
+            k.face([a, d, c, b], layer, 0.0, uv=[uv(s, i), uv(s, i + 1), uv(s + 1, i + 1), uv(s + 1, i)], normals=[na, nd, nc, nb])
+    if r1 > .02 and not closed:
         grow(k, g1, opt); c = pts[-1]; ring = rings[-1]
         for s in range(nu): k.face([ring[s][0], ring[s + 1][0], c], layer, 0.0)
+
+
+def lying_on(k, i0, i1, step=.8):
+    """The surface made by k.faces[i0:i1] (already laid), seen from above: on(x, z) -> (point, up) or None where nothing is under it. The up
+    comes from the surface's heights a step to each side, so a rib laid along it turns smoothly from facet to facet (F28)."""
+    from mathutils.bvhtree import BVHTree
+    verts, polys = [], []
+    for f in k.faces[i0:i1]: b = len(verts); verts += f[0]; polys.append(list(range(b, len(verts))))
+    tree = BVHTree.FromPolygons(verts, polys)
+    def y(x, z):
+        h = tree.ray_cast(V((x, 500.0, z)), V((0, -1, 0)), 1000.0); return None if h[0] is None else h[0].y
+    def on(x, z):
+        c = y(x, z)
+        if c is None: return None
+        e = [y(x + step, z), y(x - step, z), y(x, z + step), y(x, z - step)]
+        if any(v is None for v in e): return V((x, c, z)), V((0, 1, 0))
+        return V((x, c, z)), V(((e[1] - e[0]) / (2 * step), 1, (e[3] - e[2]) / (2 * step))).normalized()
+    return on
+
+
+def path_on(k, on, pts, r0, r1, layer, sink, **kw):
+    """A flat ribbon (sweep, flat > 1) laid along a surface: pts [(x, z)] in order; each centre sunk `sink` metres under the surface along its
+    up, so the ribbon's edges go into it (no brim); runs broken where nothing is under the path (F28)."""
+    run, ups = [], {}
+    def lay():
+        if len(run) > 2:
+            sweep(k, list(run), r0, r1, layer, normal_of=lambda p: ups.get((round(p.x, 2), round(p.z, 2))) or near(p), ends=2.0, **kw)
+    def near(p):   # a smoothed point between two laid ones: their ups blended by distance
+        (a, na), (b, nb) = sorted(ups.items(), key=lambda kv: (kv[0][0] - p.x) ** 2 + (kv[0][1] - p.z) ** 2)[:2]
+        da, db = math.hypot(a[0] - p.x, a[1] - p.z), math.hypot(b[0] - p.x, b[1] - p.z); return (na * db + nb * da).normalized() if da + db > 1e-9 else na
+    for xz in pts + [None]:
+        h = on(*xz) if xz is not None else None
+        if h is None: lay(); run = []; continue
+        p, n = h; c = p - n * sink; run.append(c); ups[(round(c.x, 2), round(c.z, 2))] = n
 
 
 def blob(k, c, rx, ry, rz, layer, g=.9, opt=0, n=10, seed=1, lump=.08, yaw=0.0):
@@ -212,7 +293,14 @@ def blob(k, c, rx, ry, rz, layer, g=.9, opt=0, n=10, seed=1, lump=.08, yaw=0.0):
         a = u * 2 * math.pi; t = (v - .5) * math.pi; e = 1 + lump * wob(seed, math.cos(a), math.sin(a), v * 2)
         x, z = math.cos(a) * math.cos(t) * rx * e, math.sin(a) * math.cos(t) * rz * e
         return c + V((x * cy + z * sy, math.sin(t) * ry, -x * sy + z * cy))
-    surface(k, P, nu, nv, layer, g=lambda v: g, opt=opt, out=c)
+    # v0.3.7: a flat lump (a cake, a patch of turf pressed on a wall) takes its texture across its two wide sides, not round its thin edge
+    thin = min(rx, ry, rz); uvf = None
+    if thin < .5 * sorted((rx, ry, rz))[1]:
+        def uvf(u, v):
+            a = u * 2 * math.pi; t = (v - .5) * math.pi; e = 1 + lump * wob(seed, math.cos(a), math.sin(a), v * 2)
+            x, y, z = math.cos(a) * math.cos(t) * rx * e, math.sin(t) * ry, math.sin(a) * math.cos(t) * rz * e
+            return (x, -y) if thin == rz else (x, -z) if thin == ry else (z, -y)
+    surface(k, P, nu, nv, layer, g=lambda v: g, opt=opt, out=c, uvf=uvf)
 
 
 def plate(k, c, normal, w, l, layer="shell", bow=.12, g=.5, opt=0, n=4, yaw=None):

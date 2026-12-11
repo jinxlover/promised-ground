@@ -115,13 +115,14 @@ def bells(level, rng):
 
 def fronds(level, rng):
     b = common.MeshBuilder(); mat = common.material("leather.glowplant", (0.42, 0.38, 0.48, 1), roughness=0.8)
-    count = (7, 5, 3)[level]; steps = (14, 7, 3)[level]
+    count = (7, 5, 3)[level]; stem, tip = ((6, 9), (3, 5), (1, 2))[level]; steps = stem + tip   # v0.3.7 (F36): most segments in the curl, so it curls round, not in square hooks
+    ts = [0.72 * (i / stem) for i in range(stem)] + [0.72 + 0.28 * (i / tip) for i in range(tip + 1)]
     for k in range(count):
         a = k / count * math.tau + rng.uniform(-0.35, 0.35); out = Vector((math.cos(a), math.sin(a), 0)); side = Vector((-out.y, out.x, 0))
         tall = rng.uniform(0.8, 1.35); lean = rng.uniform(0.2, 0.42); width = rng.uniform(0.07, 0.1); curl = rng.uniform(1.2, 1.9)
         pts = []; ups = []
         for i in range(steps + 1):
-            t = i / steps
+            t = ts[i]
             if t < 0.72: p = out * lean * tall * (t / 0.72) ** 1.6 + Vector((0, 0, tall * t / 0.72 * 0.9))
             else:  # the tip curls out, over and down, tighter as it goes: a loose fiddlehead
                 u = (t - 0.72) / 0.28; ang = u * curl * math.pi; r = tall * 0.12 * (1 - 0.5 * u)

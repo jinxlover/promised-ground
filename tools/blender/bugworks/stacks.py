@@ -114,11 +114,28 @@ class Band:
     def free(self, c, span=1):
         return all((c + i) % self.nc not in self.cells for i in range(-1, span + 1))
 
+    def maps(self, side, layer):
+        """v0.3.7 (F38): the texture round the band (its angle times its radius, the full turn a whole number of tiles) and up it (the distance
+        along the bulging wall from the band's foot, not the height, so the bulge's foot is not stretched)."""
+        t, f = self.t, self.f; r = self.rref if side > 0 else self.rref - t.wall; self.wu = gr.kit.wrap_len(TAU * r, layer) / TAU
+        n = 64; ys = [self.lo + (self.hi - self.lo) * i / n for i in range(n + 1)]
+        def r0(y): s = min(1.0, max(0.0, (y - self.lo) / (self.hi - self.lo))); return rb(t, f) * (1 + t.bulge * math.sin(math.pi * s) ** .7)
+        acc = [0.0]
+        for i in range(n): acc.append(acc[-1] + math.hypot(ys[i + 1] - ys[i], r0(ys[i + 1]) - r0(ys[i])))
+        def up(y):
+            q = (y - self.lo) / (self.hi - self.lo) * n
+            if q <= 0: return q / n * (self.hi - self.lo)
+            if q >= n: return acc[-1] + (q - n) / n * (self.hi - self.lo)
+            i = int(q); return acc[i] + (acc[i + 1] - acc[i]) * (q - i)
+        self.up = up
+
+    def uv(self, a, y): return (a * self.wu, -self.up(y))
+
     def build(self, side, layer, g):
-        k, t, f, rows = self.k, self.t, self.f, self.rows
+        k, t, f, rows = self.k, self.t, self.f, self.rows; self.maps(side, layer)
         def pt(a, y): return P(t, f, a, y, side)
         def nm(a, y): return N(t, f, a, y, side)
-        def uv(a, y): return (a * self.rref, -y)
+        uv = self.uv
         for c in range(self.nc):
             a0, a1, am = self.ang(c), self.ang(c + 1), self.mid(c); cell = self.cells.get(c)
             for j in range(len(rows) - 1):
@@ -127,11 +144,7 @@ class Band:
                 y0, y1 = rows[j], rows[j + 1]; q = [(a0, y0), (a1, y0), (a1, y1), (a0, y1)]
                 if cell and ((cell[0] == "hole" and j == 1) or (cell[0] == "throat" and j == 0)): q = [(a0, y0), (a1, y0), (a1, y1), (am, y1), (a0, y1)]
                 if cell and ((cell[0] == "hole" and j == 4) or (cell[0] == "throat" and j == 5)): q = [(a0, y0), (am, y0), (a1, y0), (a1, y1), (a0, y1)]
-                lay = layer
-                if side > 0:   # turf and lichen climbing the old foot; turf over a ruin's broken top
-                    u = rnd(t.seed * 13 + f, c * 7 + j)
-                    if (f == 0 and j == 0 and u < .75) or (f == 0 and 1 <= j <= 3 and u < .12) or (f == 1 and j == 0 and u < .25): lay = "turf"
-                grow(k, (.93 if lay == "turf" else g + .02 * j / len(rows))); poly(k, [pt(*p) for p in q], [nm(*p) for p in q], lay, [uv(*p) for p in q])
+                grow(k, g + .02 * j / len(rows)); poly(k, [pt(*p) for p in q], [nm(*p) for p in q], layer, [uv(*p) for p in q])   # v0.3.7 (F14): turf grows on it as lumps (lichen), never whole cells
         for c, cell in self.cells.items():
             if cell[0] == "hole": self.patch(side, [c], 2, 4, self.rows[3], cell[1], cell[1], layer, g)
             elif cell[1] == c: self.patch(side, [c, c + 1, c + 2], 1, 5, fy(t, f) + 1.45, 1.3, 1.4, layer, g)
@@ -160,7 +173,7 @@ class Band:
         grow(k, g + .05)
         for i in range(len(per)):
             a, b = per[i], per[(i + 1) % len(per)]; c, d = ring[(i + 1) % len(ring)], ring[i]; q = [a, b, c, d]
-            poly(k, [P(t, f, *p, side) for p in q], [N(t, f, *p, side) for p in q], layer, [(p[0] * self.rref, -p[1]) for p in q])
+            poly(k, [P(t, f, *p, side) for p in q], [N(t, f, *p, side) for p in q], layer, [self.uv(*p) for p in q])
         if side < 0: return
         # the reveal through the wall's thickness, and a resin rim on the outside
         mid = V((math.cos(ac) * (R(t, f, ac, yc, 1) + R(t, f, ac, yc, -1)) / 2, yc, math.sin(ac) * (R(t, f, ac, yc, 1) + R(t, f, ac, yc, -1)) / 2))
@@ -230,6 +243,7 @@ class Core:
     def build(self):
         k, t, f = self.k, self.t, self.f; g = g_of(t, f, .02); lay = "paste"
         for side, r in ((1, CORE + CORE_T), (-1, CORE - CORE_T)):
+            wu = gr.kit.wrap_len(TAU * r, lay) / TAU   # v0.3.7: a whole number of tiles round (no seam)
             def p(a, y): return V((math.cos(a) * r, y, math.sin(a) * r))
             def n(a, y): return V((math.cos(a) * side, 0, math.sin(a) * side))
             grow(k, g)
@@ -239,11 +253,11 @@ class Core:
                     if th and j < 2: continue
                     q = [(a0, self.rows[j]), (a1, self.rows[j]), (a1, self.rows[j + 1]), (a0, self.rows[j + 1])]
                     if th and j == 2: q = [(a0, self.rows[2]), (am, self.rows[2]), (a1, self.rows[2]), (a1, self.rows[3]), (a0, self.rows[3])]
-                    poly(k, [p(*x) for x in q], [n(*x) for x in q], lay, [(x[0] * r, -x[1]) for x in q])
+                    poly(k, [p(*x) for x in q], [n(*x) for x in q], lay, [(x[0] * wu, -x[1]) for x in q])
             for s in self.throats:
                 per, ring = self.edge(s, r); grow(k, g + .04)
                 for i in range(len(per)):
-                    q = [per[i], per[(i + 1) % len(per)], ring[(i + 1) % len(ring)], ring[i]]; poly(k, [p(*x) for x in q], [n(*x) for x in q], lay, [(x[0] * r, -x[1]) for x in q])
+                    q = [per[i], per[(i + 1) % len(per)], ring[(i + 1) % len(ring)], ring[i]]; poly(k, [p(*x) for x in q], [n(*x) for x in q], lay, [(x[0] * wu, -x[1]) for x in q])
         for s in self.throats:   # the reveal, rimmed in resin on the room side
             pa, ia = self.edge(s, CORE + CORE_T); pb, ib = self.edge(s, CORE - CORE_T); ac = self.ang(s) + 1.5 * TAU / self.nc; yc = self.rows[1]; grow(k, g + .1)
             for i in range(len(ia)):
@@ -308,7 +322,7 @@ def dress(k, t, f, kind, am, a_lo, a_hi, rin, r0=None):
     if kind == "larder":
         for i in range(3): a = a_lo + (a_hi - a_lo) * (i + 1) / 4; blob(k, P_(a, rin - .45, .45), .38, .5, .38, "resin" if i % 2 else "paste", g=g, n=8, seed=t.seed + i, yaw=a)
     elif kind == "store":
-        for i in range(3): a = a_lo + (a_hi - a_lo) * (.3 + .2 * i); plate(k, P_(a, rin - .7, .12 + .18 * i), (0, 1, 0), 1.2, .8, "shell", bow=.04, g=g, n=1, yaw=a)
+        for i in range(3): a = a_lo + (a_hi - a_lo) * (.3 + .2 * i); blob(k, P_(a, rin - .7, .1 + .17 * i), .6, .09, .4, "shell", g=g, n=6, seed=t.seed + 60 + i, lump=.08, yaw=a)   # v0.3.7: stacked slabs, rounded (nothing square)
     elif kind == "rest":
         for i in range(2): a = a_lo + (a_hi - a_lo) * (.3 + .4 * i); blob(k, P_(a, r, .02), .75, .14, .55, "paste", g=g, n=8, seed=t.seed + 9 + i, yaw=a)
     elif kind == "nursery":
@@ -384,6 +398,7 @@ def warren(k, t):
         if living or f < n - 1: pass
         bnd.build(1, layer_of(t, f), g_of(t, f)); bnd.build(-1, layer_of(t, f, True), g_of(t, f))
         if f + 1 < n: ledge(k, t, f)
+    lichen(k, t, bands)   # v0.3.7 (F14): the turf on the old low bands, as soft lumps
     ramp(k, t, n)
     if living:
         ceiling(k, t, n - 1); ledge(k, t, n - 1, crown=True); crown(k, t)
@@ -467,12 +482,15 @@ def foot(k, t):
         blob(k, (math.cos(a) * r, -.05, math.sin(a) * r), .6 + .3 * rnd(t.seed, i + 5), .3 + .2 * rnd(t.seed, i + 7), .45, "turf", g=.92, n=7, seed=t.seed + i, yaw=a + math.pi / 2, opt=(i % 3) + 1 if i % 2 else 0)
 
 
-def lichen(k, t):
-    """Dark lichen and turf patches on the old low bands."""
+def lichen(k, t, bands=None):
+    """Dark lichen and turf patches on the old low bands (never over a hole or a throat: v0.3.7)."""
     if k.d: return
     for i in range(10):
         f = 0 if i < 7 or t.floors < 2 else 1; a = t.turn + TAU * rnd(t.seed + 5, i); y = fy(t, f) + .3 + 3.2 * rnd(t.seed + 6, i)
         if abs(y - (fy(t, f) + 1.45)) < .7: y += 1.1
+        if bands and f < len(bands):
+            b = bands[f]; c = b.col_at(a)
+            if any((c + d) % b.nc in b.cells for d in (-1, 0, 1)): continue
         y = min(y, band(t, f)[1] - .3); r = R(t, f, a, y, 1); n = N(t, f, a, y, 1)
         blob(k, V((math.cos(a) * r, y, math.sin(a) * r)) + n * .02, .55 + .4 * rnd(t.seed, i), .4, .12, "turf", g=.96, n=6, seed=t.seed + 80 + i, yaw=-a + math.pi / 2, opt=(i % 2) + 1)
 

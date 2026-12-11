@@ -17,6 +17,50 @@ NAMES = ["concrete", "plate", "iron", "steel", "rust", "brass", "brick", "sheet"
 STILL, SPIN, SWING, SLIDE, SCROLL, HEAP, STACK, RIDE, OPEN = range(9)
 
 
+# v0.3.7 (F12, F37): each layer's texture tile comes only from layers.json (written by make_materials.py, which this never runs; plate 8 m and
+# turf 4 m since the v0.3.7 materials track). Every tile must divide UV_SHIFT: a face's UVs move by whole multiples of it, which is only
+# invisible when that is a whole number of tiles. A missing file or a tile that does not divide it stops the build rather than leaving seams.
+UV_SHIFT = 24.0
+
+
+def _tiles():
+    with open(os.path.join(ROOT, "assets", "textures", "places", "layers.json"), encoding="utf-8") as f: t = {l["name"]: float(l["tile"]) for l in json.load(f)["layers"]}
+    for name, tile in t.items():
+        n = UV_SHIFT / tile
+        assert tile > 0 and abs(n - round(n)) < 1e-6, f"layers.json: {name}'s tile {tile} m does not divide UV_SHIFT ({UV_SHIFT} m); seams would show. Change UV_SHIFT to a common multiple."
+    return t
+
+
+TILE = _tiles()
+
+
+def tile_of(layer):
+    return TILE.get(layer if isinstance(layer, str) else NAMES[layer], 2.0)
+
+
+def wrap_len(length, layer):
+    """The texture's length round a closed loop `length` metres long: a whole number of the layer's tiles, so it meets itself. A loop
+    shorter than half a tile takes the nearest half, quarter or eighth of one (it cannot close a whole tile without squeezing it)."""
+    t = tile_of(layer); n = round(length / t)
+    if n >= 1: return n * t
+    f = t / 2
+    while f / 2 >= length and f > t / 8: f /= 2
+    return f
+
+
+def round_map(radii, steps, layer):
+    """v0.3.7 (F12, F37): the texture on a round surface (a surface of revolution, a dome, a tube), given each ring's radius (n + 1) and the
+    distance along the surface between rings (n). Conformal: the width round is one whole number of tiles for every ring (no seam, and no
+    shear, which a width per ring would give on a cone or dome), and v grows by k * ds / r, so the texture is never stretched one way, only
+    a little finer where the surface narrows. k is set by the area's mean radius. Returns (width, [v of each ring])."""
+    num = den = 0.0
+    for i, ds in enumerate(steps): rm = (radii[i] + radii[i + 1]) / 2; num += rm * rm * ds; den += rm * ds
+    r_ref = num / den if den > 1e-9 else max(max(radii), 1e-3); w = wrap_len(2 * math.pi * r_ref, layer); k = w / (2 * math.pi); lo = k / 4; vs = [0.0]
+    for i, ds in enumerate(steps):
+        a, b = max(lo, radii[i]), max(lo, radii[i + 1]); vs.append(vs[-1] + k * ds * (math.log(b / a) / (b - a) if abs(b - a) > 1e-9 else 1 / a))
+    return w, vs
+
+
 def rot(axis, degrees): return Matrix.Rotation(math.radians(degrees), 4, axis)
 def at(x, y, z): return Matrix.Translation((x, y, z))
 
@@ -83,7 +127,11 @@ class Kit:
     def lathe(self, profile, origin, axis, layer, n=16, wear=None, close=True, arc=None):
         """Surface of revolution: profile [(radius, along)] from start to end; corners over 40 degrees stay sharp."""
         n = max(5, n // (1, 2, 3)[self.d]); a = V(axis).normalized(); r0 = V((0, 0, 1)) if abs(a.z) < .9 else V((1, 0, 0)); u = r0.cross(a).normalized(); w = a.cross(u); o = V(origin); a0, a1 = arc or (0, 2 * math.pi)
-        dirs = [u * math.cos(a0 + (a1 - a0) * k / n) + w * math.sin(a0 + (a1 - a0) * k / n) for k in range(n + 1)]; run = 0.0
+        dirs = [u * math.cos(a0 + (a1 - a0) * k / n) + w * math.sin(a0 + (a1 - a0) * k / n) for k in range(n + 1)]
+        # v0.3.7 (F37): one width round for the whole profile, conformal v (round_map): the rings of one piece meet, no shear on its cones
+        # (flat rings, mapped from their own plane, take no part)
+        wide, vs = round_map([p_[0] for p_ in profile], [0.0 if abs(profile[i + 1][1] - profile[i][1]) < 1e-4 else math.hypot(profile[i + 1][0] - profile[i][0], profile[i + 1][1] - profile[i][1]) for i in range(len(profile) - 1)], layer)
+        sc = wide / (2 * math.pi)
         for i in range(len(profile) - 1):
             (r1, t1), (r2, t2) = profile[i], profile[i + 1]; dr, dt = r2 - r1, t2 - t1; ln = math.hypot(dr, dt)
             if ln < 1e-6: continue
@@ -91,16 +139,15 @@ class Kit:
             def side(j):  # neighbour segment's normal if the corner is soft
                 if not 0 <= j < len(profile) - 1: return None
                 (p, q), (s, t) = profile[j], profile[j + 1]; k = math.hypot(s - p, t - q); return ((t - q) / k, -(s - p) / k) if k > 1e-6 else None
-            me = (dt / ln, -dr / ln); pr, nx = side(i - 1), side(i + 1); soft = lambda o_: ((me[0] + o_[0]) / 2, (me[1] + o_[1]) / 2) if o_ and me[0] * o_[0] + me[1] * o_[1] > .76 else me; n1, n2 = soft(pr), soft(nx); turns = max(1, round(2 * math.pi * big)) / (2 * math.pi)
+            me = (dt / ln, -dr / ln); pr, nx = side(i - 1), side(i + 1); soft = lambda o_: ((me[0] + o_[0]) / 2, (me[1] + o_[1]) / 2) if o_ and me[0] * o_[0] + me[1] * o_[1] > .76 else me; n1, n2 = soft(pr), soft(nx)
             for k in range(n):
                 d1, d2 = dirs[k], dirs[k + 1]; p = [o + a * t1 + d1 * r1, o + a * t1 + d2 * r1, o + a * t2 + d2 * r2, o + a * t2 + d1 * r2]; ns = [d1 * n1[0] + a * n1[1], d2 * n1[0] + a * n1[1], d2 * n2[0] + a * n2[1], d1 * n2[0] + a * n2[1]]
                 if abs(dt) < 1e-4: uv = [((q - o).dot(u), (q - o).dot(w)) for q in p]
-                else: th = [(a0 + (a1 - a0) * (k + e) / n) * turns for e in (0, 1, 1, 0)]; uv = [(th[0], -run), (th[1], -run), (th[2], -run - ln), (th[3], -run - ln)]
+                else: th = [(a0 + (a1 - a0) * (k + e) / n) * sc for e in (0, 1, 1, 0)]; uv = [(th[0], -vs[i]), (th[1], -vs[i]), (th[2], -vs[i + 1]), (th[3], -vs[i + 1])]
                 W_ = wear[i] if wear else 0.0
                 if r1 < 1e-5: p, ns, uv = [p[0], p[2], p[3]], [ns[0], ns[2], ns[3]], [uv[0], uv[2], uv[3]]
                 elif r2 < 1e-5: p, ns, uv = p[:3], ns[:3], uv[:3]
                 self.face(p, layer, W_, uv=uv, normals=ns)
-            run += ln
 
     def cyl(self, a, b, r, layer, n=12, r2=None, caps=True, bevel=0.0):
         a, b = V(a), V(b); ln = (b - a).length; r2 = r if r2 is None else r2; c = bevel if self.d == 0 else 0
@@ -118,7 +165,7 @@ class Kit:
         for i, p in enumerate(path):
             if i: ax = tang[i - 1].cross(tang[i]); nrm = Matrix.Rotation(tang[i - 1].angle(tang[i]), 3, ax.normalized()) @ nrm if ax.length > 1e-6 else nrm; run += (p - path[i - 1]).length
             bi = tang[i].cross(nrm); rings.append([nrm * math.cos(2 * math.pi * k / n) + bi * math.sin(2 * math.pi * k / n) for k in range(n + 1)]); runs.append(run)
-        turns = max(1, round(2 * math.pi * r))
+        turns = wrap_len(2 * math.pi * r, layer)   # v0.3.7 (F37): whole tiles round
         for i in range(len(path) - 1):
             for k in range(n): q = (rings[i][k], rings[i][k + 1], rings[i + 1][k + 1], rings[i + 1][k]); self.face([path[i] + q[0] * r, path[i] + q[1] * r, path[i + 1] + q[2] * r, path[i + 1] + q[3] * r], layer, uv=[(turns * k / n, -runs[i]), (turns * (k + 1) / n, -runs[i]), (turns * (k + 1) / n, -runs[i + 1]), (turns * k / n, -runs[i + 1])], normals=q)
         if flanges and self.d < 2:
@@ -222,6 +269,10 @@ def arrays(k, blockers=None):
         if uv is None:
             ax = max(range(3), key=lambda i: abs(n[i])); uv = [(p.x, p.z) if ax == 1 else ((-p.z if n.x > 0 else p.z), -p.y) if ax == 0 else ((p.x if n.z > 0 else -p.x), -p.y) for p in pts]
             if turn: uv = [(-v, u) for u, v in uv]
+        # v0.3.7 (F37): UVs are written as half floats; keep them small (near 0). The face moves by whole multiples of UV_SHIFT (a whole number of
+        # every layer's tiles), so the picture is the same and two faces meeting at a corner still agree there
+        mid = lambda c: (min(t[c] for t in uv) + max(t[c] for t in uv)) / 2; su, sv = round(mid(0) / UV_SHIFT) * UV_SHIFT, round(mid(1) / UV_SHIFT) * UV_SHIFT
+        if su or sv: uv = [(t[0] - su, t[1] - sv) for t in uv]
         # tangent along +u from the first good triangle
         T = None
         for i in range(1, len(pts) - 1):
