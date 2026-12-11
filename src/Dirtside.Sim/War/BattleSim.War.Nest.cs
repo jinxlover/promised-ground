@@ -25,7 +25,7 @@ public sealed partial class BattleSim
     /// fires from his slit; at rest, hands on the gun while bugs are about.</summary>
     private void NestGunner(int i, ref Body b, Squad q, Post p, FxList fx)
     {
-        var gun = _d.Gun; var nd = _d.GunNest; b.Job = BodyJob.Crew; b.Cool -= Dt; b.Up = false;
+        var gun = _d.Gun; var nd = _d.GunNest; b.Job = BodyJob.Crew; b.Up = false; // (his Cool runs down in Man, before Served)
         if (b.Reload > 0) { b.Reload -= Dt; if (b.Reload <= 0) { b.Reload = 0; if (b.Mags > 0) { b.Mags--; b.Rounds = Math.Max(1, nd.Magazine); } } Do(ref b, Act.Work); b.Yaw = b.AimYaw = Turn(b.Yaw, PostYaw(p), 3 * Dt); p.Mount.Firing = false; return; }
         if (b.Rounds <= 0 && b.Mags > 0) { b.Reload = gun.Reload * b.Dice.Range(0.85f, 1.25f) / MathF.Max(0.2f, b.Skill); b.Burst = 0; fx.Decide(i, false, Choice.Reload, Why.Empty, b.X, b.Z); return; }
         var (ox, oy, oz) = NestMuzzle(p);
