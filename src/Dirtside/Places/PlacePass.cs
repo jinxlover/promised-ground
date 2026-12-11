@@ -101,13 +101,16 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, Dirtside.Rende
     public static readonly Vector3 GrownTone = new(0.17f, 0.13f, 0.11f);
 
     /// <summary>RT T5: the flat colour of one of place.frag's material layers, for a bounce: masonry and concrete, iron and steel, timber, loose
-    /// goods, glass, the black of a fire's bed. First numbers by eye from the layers' names, not measured from their pictures.</summary>
+    /// goods, glass, the black of a fire's bed. First numbers by eye from the layers' names, not measured from their pictures; plate, iron and farm earth
+    /// (v0.3.7, repainted soot black and dug grey) are their new pictures' mean linear colour, so a bounce off them is no longer the old pale tone.</summary>
     public static Vector3 LayerTone(int layer) => layer switch
     {
         0 or 6 => new(0.30f, 0.29f, 0.27f),
-        1 or 2 or 4 or 7 => new(0.14f, 0.13f, 0.12f),
+        1 or 2 => new(0.045f, 0.042f, 0.038f),
+        4 or 7 => new(0.14f, 0.13f, 0.12f),
         8 or 9 => new(0.22f, 0.15f, 0.09f),
-        10 or 17 => new(0.20f, 0.17f, 0.13f),
+        10 => new(0.20f, 0.17f, 0.13f),
+        17 => new(0.062f, 0.061f, 0.055f),
         15 => new(0.05f, 0.06f, 0.07f),
         16 => new(0.03f, 0.03f, 0.03f),
         _ => RayColour,

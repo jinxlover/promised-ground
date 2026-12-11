@@ -7,7 +7,7 @@
   },
   {
    "name": "plate",
-   "tile": 4.0
+   "tile": 8.0
   },
   {
    "name": "iron",
@@ -75,7 +75,7 @@
   },
   {
    "name": "turf",
-   "tile": 2.0
+   "tile": 4.0
   },
   {
    "name": "paste",

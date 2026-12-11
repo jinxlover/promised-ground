@@ -1,5 +1,6 @@
 """The ground's own textures. Run: python tools/textures/build_ground.py   (numpy and Pillow, about a minute)
    python tools/textures/build_ground.py --planet [--out FOLDER]   only Build 5's planet (item 32): fungus, ashclods, tephra, ashmud
+   python tools/textures/build_ground.py planks [...]   only the textures named (v0.3.7)
 
 Writes assets/textures/ground/<name>_a.png (colour, alpha = height) and <name>_n.png (normal x and z, roughness, occlusion):
 two fetches a material, and the height lets one material break through another with crisp, natural edges.
@@ -18,6 +19,8 @@ from PIL import Image, ImageDraw, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(HERE, "..", "..", "assets", "textures"); OUT = os.path.join(ROOT, "ground"); N = 1024
 PLANET = "--planet" in sys.argv
 if "--out" in sys.argv: OUT = os.path.abspath(sys.argv[sys.argv.index("--out") + 1])
+ONLY = [a for a in sys.argv[1:] if not a.startswith("--") and not ("--out" in sys.argv and a == sys.argv[sys.argv.index("--out") + 1])]
+def want(name): return not ONLY or name in ONLY
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -102,8 +105,30 @@ def heap(name, seed, colours, dark, deep, pale_share, rough):
     al *= (0.75 + 0.5 * spectral(N, seed + 6, 1.3, 10))[..., None]; save(name, al, h, rough + 0.1 * (tone - 0.5), deep)
 
 
-def packed(name, folder, scale, tint, sat, size, metres):
+def tileable(maps, band=0.12):
+    """v0.3.7 (F40): makes a photographed set wrap. Along each axis, a band at each edge is cross-faded into the same set shifted along that axis by the offset
+    where it best matches (one shift for every map of the set), so the last row meets the first; away from the edges the photo is untouched. Floats (h, w, c)."""
+    out = list(maps)
+    for axis in (1, 0):
+        a = out[0].mean(-1); n = a.shape[axis]; b = max(2, int(n * band)); lo = a[::4, ::4]; m = lo.shape[axis]; j = np.r_[0:b // 4, m - b // 4:m]; ref = np.take(lo, j, axis)
+        s = 4 * min(range(m // 4, 3 * m // 4), key=lambda s: np.abs(ref - np.take(np.roll(lo, s, axis), j, axis)).mean())
+        t = np.arange(n); e = np.clip(np.minimum(t, n - 1 - t) / b, 0, 1); w = 1 - e * e * (3 - 2 * e); w = w[None, :, None] if axis == 1 else w[:, None, None]
+        out = [x * (1 - w) + np.roll(x, s, axis) * w for x in out]
+    return out
+
+
+def fit(a, size):
+    """A tiling picture (h, w, c floats) resized to size, wrapping round its edges (a plain resize clamps them, which leaves a line at every tile)."""
+    n = a.shape[0]; p = n // 16; q = p * size // n; big = np.pad(a, ((p, p), (p, p), (0, 0)), mode="wrap")
+    return np.dstack([np.asarray(Image.fromarray(big[..., c].astype(np.float32)).resize((size + 2 * q, size + 2 * q), Image.LANCZOS)) for c in range(a.shape[2])])[q:q + size, q:q + size]
+
+
+def packed(name, folder, scale, tint, sat, size, metres, seamless=False):
     read = lambda f, mode: np.asarray(Image.open(os.path.join(ROOT, folder, f)).convert(mode).resize((N, N), Image.LANCZOS), float)
+    if seamless:   # v0.3.7 (F40): the photo made to wrap first, then resized wrapping round (planks showed an edge every tile)
+        files = ["Diffuse.jpg", "nor_gl.jpg", "arm.jpg"] + (["Displacement.jpg"] if os.path.exists(os.path.join(ROOT, folder, "Displacement.jpg")) else [])
+        got = [fit(x, N) for x in tileable([np.asarray(Image.open(os.path.join(ROOT, folder, f)).convert("RGB"), float) for f in files])]
+        read = lambda f, mode: np.clip(got[files.index(f)] if mode == "RGB" else got[files.index(f)] @ np.array([0.299, 0.587, 0.114]), 0, 255)
     al = lin(read("Diffuse.jpg", "RGB")); l = al @ np.array([0.2126, 0.7152, 0.0722]); al = (l[..., None] + (al - l[..., None]) * sat) * np.array(tint) * scale
     nm = read("nor_gl.jpg", "RGB") / 127.5 - 1; arm = read("arm.jpg", "RGB") / 255; f = os.path.join(ROOT, folder, "Displacement.jpg"); h = read("Displacement.jpg", "L") / 255 if os.path.exists(f) else 1 - np.abs(nm[..., 1])
     lo, hi = np.percentile(h, (0.5, 99.5)); h = np.clip((h - lo) / (hi - lo), 0, 1)
@@ -134,11 +159,12 @@ if PLANET:
     packed("ashmud", "brown_mud_03", 1.35, (0.95, 0.93, 0.96), 0.15, N, 2.56)
     sys.exit(0)
 
-grass()
-heap("clods", 100, ((98, 80, 60), (116, 96, 72), (146, 134, 114)), (72, 57, 42), 0.085, 0.05, 0.9)
-heap("chalk", 200, ((176, 168, 148), (204, 198, 182), (126, 106, 80)), (92, 76, 56), 0.075, 0.22, 0.9)
-packed("mud", "brown_mud_03", 0.95, (1.06, 0.93, 0.76), 1.0, N, 2.56)
-packed("planks", "weathered_brown_planks", 1.0, (1, 0.95, 0.86), 0.8, N, 2.0)
-d1, d2, _ = cells(512, 400, 77)
-noise = np.dstack([spectral(512, 1, 3.0, 2), spectral(512, 2, 2.2, 8), spectral(512, 3, 1.0, 24), np.clip((d2 - d1) * 1.6, 0, 1)])
-Image.fromarray((noise * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, "noise.png")); print("noise")
+if want("grass"): grass()
+if want("clods"): heap("clods", 100, ((98, 80, 60), (116, 96, 72), (146, 134, 114)), (72, 57, 42), 0.085, 0.05, 0.9)
+if want("chalk"): heap("chalk", 200, ((176, 168, 148), (204, 198, 182), (126, 106, 80)), (92, 76, 56), 0.075, 0.22, 0.9)
+if want("mud"): packed("mud", "brown_mud_03", 0.95, (1.06, 0.93, 0.76), 1.0, N, 2.56)
+if want("planks"): packed("planks", "weathered_brown_planks", 1.0, (1, 0.95, 0.86), 0.8, N, 2.0, seamless=True)
+if want("noise"):
+    d1, d2, _ = cells(512, 400, 77)
+    noise = np.dstack([spectral(512, 1, 3.0, 2), spectral(512, 2, 2.2, 8), spectral(512, 3, 1.0, 24), np.clip((d2 - d1) * 1.6, 0, 1)])
+    Image.fromarray((noise * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, "noise.png")); print("noise")
