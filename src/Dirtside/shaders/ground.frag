@@ -164,7 +164,7 @@ void main()
     vec3 tone = grassTone(whole, wrapped, wet, footprint);
     // ---- alive or dead (item 32): fungus with fleshy patches and pale caps where the planet lives, ash with pale drifts where it is dead; trodden ground is grey paste.
     // v0.3.8 (G13): the cut between living and dead ground kept at least 1.5 pixels wide (it is read from the kinds' grid); and (the owner's Q2) calmer far off:
-    // from about 4 cm a pixel look.soil.farCalm of the gap between their colours goes, toward their own mix (no new tint). Up close the full contrast stays.
+    // from about 4 cm a pixel look.soil.farCalm of the gap between their colours goes, toward their own mix (no new tint). Up close the full contrast stays. The far land map (LandMap.Make) is made with the same share gone, so the hand-over below keeps it calm.
     float life = livingSum(whole, worldPosition.y, kind.b, kind.g), lifeCut = max(0.08, 1.5 * (abs(dFdx(life)) / shadeRate.x + abs(dFdy(life)) / shadeRate.y));
     float alive = smoothstep(0.5 - lifeCut, 0.5 + lifeCut, life), aliveSeen = mix(alive, 0.5, frame.lookSoil.w * smoothstep(0.04, 0.35, footprint));
     float drift = smoothstep(0.5, 0.75, patches_ * 0.7 + mid.r * 0.3 + (frame.lookGround.w - 0.5) * 0.6);

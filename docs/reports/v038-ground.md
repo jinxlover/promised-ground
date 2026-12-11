@@ -7,7 +7,17 @@ merges, this branch goes onto main as it is (it has the contract's commits under
 ## State
 All three items built. Release build: 0 errors. Every shader compiled fresh in both variants without the card (223: the contract's 221 plus
 `ground_near.frag` twice); broken on purpose once inside the near-only code, and only `ground_near.frag` failed, so the far shader really has none of it.
-No game run (the lead's crash check, captures and benches come at the join). Not pushed, no PR yet (a checker reads it first).
+No game run (the lead's crash check, captures and benches come at the join). Checked, then pushed with a pull request (see below).
+
+## After the checker
+- **Fixed: far off was calm only in the middle distance.** The far land map (`Ground/LandMap.cs`, made once at the start) kept the full living/dead
+  gap, so where the near ground hands over to it (0.9-5 m a pixel: d12, the top of tilted 300 m views) the harsh contrast came back. The map now takes
+  the same `farCalm` share away (life mixed toward half), so the hand-over is seamless and far off stays calm. The number is read once per game, as
+  the map is made, so no rebuild is needed. Release build 0 errors.
+- **For the lead, at the merge (not a defect of this branch): the shore track built its own close-up pipeline** (`ground_mirror.frag`, its own
+  split in `GroundPass.Land` and its own `ShaderLoader` edit) on the same lines. Whichever merges second conflicts, and if both stayed a near square
+  would get the relief or the mirror, never both. Suggested: shore adds `#define NEAR_MIRROR` (inside `#ifdef RT`) to `ground_near.frag`, keeps one
+  split and one loader edit, and the near reach becomes the larger of `nearDepth` and the mirror's reach, each feature fading inside its own.
 
 ## G13: ground blotches
 - **Which mask made e12's stairs: not confirmed by eye** (the plan's test copy needs the game run, which agents don't do). Both suspects are fixed:
