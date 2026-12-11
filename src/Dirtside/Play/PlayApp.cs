@@ -337,15 +337,16 @@ public sealed partial class PlayApp : IKeysHost
 
     // ---- One frame
 
-    private void Wait(bool quiet = false) { try { _ahead?.GetAwaiter().GetResult(); } catch when (quiet) { } _ahead = null; }
+    /// <remarks>v0.3.7 (pace, F03): first it tells the rules the picture waits, so a batch stepped beside the card ends at the next tick once its time is up (BattleSim.StopAt).</remarks>
+    private void Wait(bool quiet = false) { if (Real is { } r) r.PictureWaits = true; try { _ahead?.GetAwaiter().GetResult(); } catch when (quiet) { } _ahead = null; }
     private static long Need(double t) => (long)Math.Floor(t / Tick + 1e-9) + 1;
     /// <summary>The card has its work and we would only wait: the next tick, if the next frame will want it. v0.1.3 (perf, playtest 10): in fast time, the next frame's
     /// whole batch of ticks, as many as fit beside the card's drawing (<see cref="AheadMs"/>); the next frame shows them to the picture, the sound and the parts once.</summary>
     private void StepAhead()
     {
         _mainMs = Stopwatch.GetElapsedTime(_workAt).TotalMilliseconds; if (_ahead is not null || _effective <= 0 || _sim!.Tick != _told) return; var need = (_link is not null ? Need(_due + _realDt) : Need(_time + _dt * _effective)) - _told; if (need <= 0 || _host is { MayStep: false }) return; // v0.3: an online war follows its own clock (_due); the host's war only while it may step
-        if (_effective >= Fast && _sim is IWar { AtWar: true } && _tape?.From is null) { _fastAsk = FastPiece((int)Math.Min(need, 400), AheadMs); _ahead = Task.Run(_fastStep); return; }
-        if (Paced) { _pacedAsk = FastPiece((int)Math.Min(need, 64), AheadMs); _ahead = Task.Run(_pacedStep); return; } // v0.3.3 (v033-perf 4a): 2x and 4x, the next frame's ticks in one go
+        if (_effective >= Fast && _sim is IWar { AtWar: true } && _tape?.From is null) { _fastAsk = (int)Math.Min(need, 400); Steer(); _ahead = Task.Run(_fastStep); return; } // v0.3.7 (pace, F03): all the frame wants; the clock ends it
+        if (Paced) { _pacedAsk = (int)Math.Min(need, 64); Steer(); _ahead = Task.Run(_pacedStep); return; } // v0.3.3 (v033-perf 4a): 2x and 4x, the next frame's ticks in one go
         _ahead = Task.Run(_step);
     }
 
@@ -394,8 +395,12 @@ public sealed partial class PlayApp : IKeysHost
             + $"\n  uploads: {_gpu.UploadTop(5)}\n  " + FormattableString.Invariant($"waited for the card outside a frame's turn {_gpu.MidFrameWaits} times{(stall == "" ? "" : $", the last at {stall}")}");
     }
     private int _fastAsk, _fastDone; private string _fastWhy = ""; private double _fastMs, _mainMs; private long _workAt; private readonly Action _fastStep;
-    /// <summary>The rules' share beside the card in fast time: what is left of one frame at app.fastFps after the frame's own work, at least 4 ms, at most the frame budget.</summary>
-    private double AheadMs => Math.Clamp(1000.0 / Math.Clamp(InterfaceData.Now.App.FastFps, 10, 240) - _mainMs - 1, 4, Budget);
+    /// <summary>The rules' share beside the card in fast time: what is left of one frame at app.fastFps after the frame's own work, at most the frame budget. v0.3.7 (pace, F03):
+    /// no floor any more; a batch always steps one tick.</summary>
+    private double AheadMs => Math.Clamp(1000.0 / Math.Clamp(InterfaceData.Now.App.FastFps, 10, 240) - _mainMs - 1, 0, Budget);
+    /// <summary>v0.3.7 (pace, F03; the owner, 11 Dec: the frame rate may dip in fast time): a batch is steered by the clock, never by a guess of what a tick costs. The rules may end it
+    /// once <see cref="AheadMs"/> from now has passed and the picture waits (waits: the main thread steps it itself, so it waits already; else Wait says so).</summary>
+    private void Steer(bool waits = false) { if (Real is not { } r) return; r.PictureWaits = waits; r.StopAt = Stopwatch.GetTimestamp() + (long)(AheadMs * Stopwatch.Frequency / 1000); }
     /// <summary>One step of the rules, and everything that belongs to it, on whatever thread has time.</summary>
     private void StepOnce() { var t = Stopwatch.GetTimestamp(); if (!StepWar()) return; var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; _stepMs += ms; RulesMs += ms; RulesTicks++; }
     private string Heard() { if (_sound is not { } s) return ""; var m = s.Audio.State(); return $"{m.Voices} voices now, {m.Stats.PeakVoices} at most; {s.Heard} sounds sent, {m.Stats.Started} played, {m.Stats.Stolen} gave way, {m.Stats.Merged} merged with the same sound, {m.Stats.Dropped} found no room, {s.Audio.Underruns} gaps{(s.Audio.Failure is { } f ? "; FAILED: " + f : "")}"; }
@@ -488,21 +493,16 @@ public sealed partial class PlayApp : IKeysHost
         if (_sim!.Tick != _told)
         {
             var batch = TakeBatch(c, out var whyAhead);
-            if (batch > 0) { Ticked(c); if (batch < _fastAsk || whyAhead != "") { Stop(c, whyAhead); return; } _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5)); return; }
+            if (batch > 0) { Ticked(c); if (whyAhead != "") { Stop(c, whyAhead); return; } _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5)); return; } // v0.3.7 (pace, F03): fewer than asked with no reason is the clock, not a stop
         }
         var want = (int)Math.Min(Need(to) - _told, 400); if (want <= 0) { _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5)); return; }
-        // v0.1.2 (app; 3-hour run issue 11): in pieces, until the frame's budget is spent: the speed drops, the frame rate doesn't. Each piece is shown to the picture,
-        // the sound and the parts (a piece's happenings are kept until then).
-        var began = Stopwatch.GetTimestamp(); var done = 0; var why = ""; var stopped = false; var budget = AheadMs; var piece = FastPiece(want, budget); // v0.1.3: the first frame of fast time keeps the same share
-        while (done < want)
-        {
-            var ask = Math.Min(piece, want - done); var t = Stopwatch.GetTimestamp(); _tape?.Feed(); var n = war.Run(ask, out why); _tape?.Stepped(); var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; _stepMs += ms; done += n; _told = _sim.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick; c.Live.Span = 1;
-            _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
-            if (n > 0) _msPerTick = _msPerTick <= 0 ? ms / n : _msPerTick * 0.7 + ms / n * 0.3; if (n < ask || why != "") { stopped = true; break; }
-            var left = budget - Stopwatch.GetElapsedTime(began).TotalMilliseconds; if (left <= 0) break; piece = FastPiece(want - done, left);
-        }
+        // v0.3.7 (pace, F03): the first frame at this speed steps here, in one batch steered by the same clock as the batches beside the card (this thread waits for it, so the
+        // picture waits from the start), then shows it once to the picture, the sound and the parts. Only a reason stops fast time, never a short batch.
+        Steer(waits: true); var t = Stopwatch.GetTimestamp(); _tape?.Feed(); var n = war.Run(want, out var why); _tape?.Stepped(); var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; _stepMs += ms; Measure(want, n, ms);
+        _told = _sim.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick; c.Live.Span = 1;
+        _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
         Ticked(c);
-        if (stopped) { Stop(c, why); return; }
+        if (why != "") { Stop(c, why); return; }
         _time = Math.Max(_time, Math.Min(to, _told * Tick - 1e-5));
     }
     /// <summary>v0.1.3 (perf, playtest 10): the ticks stepped beside the card, all at once: the picture, the sound and the parts see them in one tick (the rules kept every

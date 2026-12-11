@@ -101,17 +101,25 @@ public sealed partial class BattleSim
         why = ""; if (_w is not { } w) { why = "Only in a war"; return false; } if (End != BattleEnd.None) why = "The war is over"; else if (w.LostAt == _tick) why = "Losses"; /* v0.3.2 (playtest, item 6): a word for the speed buttons ("Slowed: losses"); no news line, no sound */ else if (HumansSeated && w.Clash || BugsSeated && _bugClash) why = HumansSeated && w.Clash ? "Bugs in sight" : "Men nearby"; /* v0.3: each side a person plays */ /* v0.2.1: in a war played as the bugs, men near an awake nest or a bug building */ /* v0.1.2 (defences W3): Clash is a bug really seen now */ else if (_flyN > 0 || _rocketN > 0 || _aloftN > 0 || _tick - w.FoughtAt < 100) why = "There is fighting"; /* shells, rockets or thrown bodies in the air (Build 4) */ return why == "" && w.LostAt != _tick; // v0.1.2 (C0): something of ours lost stops it
     }
 
+    /// <remarks>v0.3.7 (pace, F03): steered by the clock, not by a guess of a tick's cost: after each tick, once <see cref="StopAt"/> has passed and the picture waits
+    /// (<see cref="PictureWaits"/>), the batch ends there with no reason (why stays ""): fewer ticks than asked, and fast time goes on. The ask still bounds every batch.</remarks>
     public int Run(int ticks, out string why)
     {
-        why = ""; if (_w is null || !Quiet(out why)) { Step(); return 1; } var n = 0; _hush = true; try { while (n < ticks) { Step(); n++; _keep = true; if (!Quiet(out why)) break; } } finally { _hush = _keep = false; } Show(); return n;
+        why = ""; if (_w is null || !Quiet(out why)) { Step(); return 1; } var n = 0; _hush = true; try { while (n < ticks) { Step(); n++; _keep = true; if (!Quiet(out why)) break; if (n < ticks && TimeIsUp()) break; } } finally { _hush = _keep = false; } Show(); return n;
     }
     /// <summary>v0.3.3 (v033-perf 4a): at 2x and 4x, the frame's ticks stepped in one go beside the card (IWar.Batch): every happening of them stays in the list for the picture,
     /// as fast time keeps them, and it never stops early for a quiet war ending (only for the war's end). The same war as stepping them one by one.</summary>
     public int Batch(int ticks)
     {
         if (_w is null || End != BattleEnd.None || ticks <= 1) { Step(); return 1; }
-        var n = 0; _hush = true; try { while (n < ticks) { Step(); n++; _keep = true; if (End != BattleEnd.None) break; } } finally { _hush = _keep = false; } Show(); return n;
+        var n = 0; _hush = true; try { while (n < ticks) { Step(); n++; _keep = true; if (End != BattleEnd.None) break; if (n < ticks && TimeIsUp()) break; } } finally { _hush = _keep = false; } Show(); return n; // v0.3.7 (pace, F03): the same clock as Run
     }
+    /// <summary>v0.3.7 (pace, F03): the earliest moment a batch (Run, Batch) may end before its count, as a Stopwatch timestamp; 0: never, the whole count is stepped (tools, checks).
+    /// Set by the window before each batch, with <see cref="PictureWaits"/>. Not saved: only of use within one batch.</summary>
+    [Save.Made("set before each batch")] public long StopAt;
+    /// <summary>v0.3.7 (pace, F03): the window waits for this batch to show its frame (set by its Wait, cleared when it starts a batch). With <see cref="StopAt"/> passed, the batch ends.</summary>
+    [Save.Made("set before each batch")] public volatile bool PictureWaits;
+    private bool TimeIsUp() { if (StopAt == 0 || !PictureWaits || System.Diagnostics.Stopwatch.GetTimestamp() < StopAt) return false; ClockStops++; return true; }
     /// <summary>Hush: the list for the picture isn't made. Keep: what happened in the ticks before stays in the list, so that the picture misses nothing.</summary>
     private bool _hush, _keep;
 }
