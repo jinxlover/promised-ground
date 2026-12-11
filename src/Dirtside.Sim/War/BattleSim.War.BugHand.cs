@@ -295,27 +295,20 @@ public sealed partial class BattleSim
     /// <see cref="NestFlight"/> 3: What the make "flight", once "sky" is known (v033-bomber)). The queue entry is shell + 1000 x kind.</summary>
     private void BugMake(in Told o)
     {
-        var why = MakeWhy(o, out var p, out var entry); if (why.Length > 0) { _bugWhy = why; return; } p!.Queue[p.QueueN++] = entry;
-    }
-
-    /// <summary>v0.3.6 (v036-bughand, D25): BugMake's checks, shared with BugRepeat: "" when the raise may be queued (p the place, entry its queue entry), else the refusal's key.</summary>
-    private string MakeWhy(in Told o, out HivePlace? p, out int entry)
-    {
-        p = null; entry = 0; var m = _hive; if (Find(o.Group) is not { } s || s.Side != Side.Bugs || s.Ruin) return "place"; var k = PlaceOfNests(s); if (k < 0 || m.Places[k].State != HivePlace.Standing) return "place";
-        if ((uint)o.What >= (uint)_d.Makes.Length || _d.Makes[o.What].Made != Made.Nest) return "kind";
-        var shell = (int)MathF.Round(o.X); if (shell < 0 || shell > 0 && !ShellAsked(shell - 1)) return "kind"; var kind = (byte)Math.Clamp((int)MathF.Round(o.ToX), NestMixed, NestFlight); if (kind == NestFire && !Knows(Lesson.Flame)) return "flame";
-        var named = _d.Makes[o.What].Name; if (kind >= NestHill ? named != NestMakeName(kind) : named is "verger" or "flight") return "kind";
-        if (kind == NestHill) { if (!Knows(Lesson.Hill)) return "hill"; var why = ""; HillMakeWhy(k, ref why); if (why.Length > 0) return why; } // v0.3.3 (contract; v033-hill): at the Great Comb only, at most hive.verger.most
-        if (kind == NestFlight) { if (!Knows(Lesson.Sky)) return "sky"; var why = ""; FlightMakeWhy(k, ref why); if (why.Length > 0) return why; } // v0.3.3 (contract; v033-bomber): at a place whose dig stands
-        p = m.Places[k]; entry = shell + 1000 * kind; if (p.QueueN >= Math.Clamp(Bp.QueueMost, 1, p.Queue.Length)) return "full"; return "";
+        var m = _hive; if (Find(o.Group) is not { } s || s.Side != Side.Bugs || s.Ruin) { _bugWhy = "place"; return; } var k = PlaceOfNests(s); if (k < 0 || m.Places[k].State != HivePlace.Standing) { _bugWhy = "place"; return; }
+        if ((uint)o.What >= (uint)_d.Makes.Length || _d.Makes[o.What].Made != Made.Nest) { _bugWhy = "kind"; return; }
+        var shell = (int)MathF.Round(o.X); if (shell < 0 || shell > 0 && !ShellAsked(shell - 1)) { _bugWhy = "kind"; return; } var kind = (byte)Math.Clamp((int)MathF.Round(o.ToX), NestMixed, NestFlight); if (kind == NestFire && !Knows(Lesson.Flame)) { _bugWhy = "flame"; return; }
+        var named = _d.Makes[o.What].Name; if (kind >= NestHill ? named != NestMakeName(kind) : named is "verger" or "flight") { _bugWhy = "kind"; return; }
+        if (kind == NestHill) { if (!Knows(Lesson.Hill)) { _bugWhy = "hill"; return; } var why = ""; HillMakeWhy(k, ref why); if (why.Length > 0) { _bugWhy = why; return; } } // v0.3.3 (contract; v033-hill): at the Great Comb only, at most hive.verger.most
+        if (kind == NestFlight) { if (!Knows(Lesson.Sky)) { _bugWhy = "sky"; return; } var why = ""; FlightMakeWhy(k, ref why); if (why.Length > 0) { _bugWhy = why; return; } } // v0.3.3 (contract; v033-bomber): at a place whose dig stands
+        var p = m.Places[k]; if (p.QueueN >= Math.Clamp(Bp.QueueMost, 1, p.Queue.Length)) { _bugWhy = "full"; return; } p.Queue[p.QueueN++] = shell + 1000 * kind;
     }
 
     /// <summary>A nest waiting at a place is struck out (nothing was paid yet: nothing comes back).</summary>
     private void BugUnmake(in Told o)
     {
         var m = _hive; if (Find(o.Group) is not { } s || s.Side != Side.Bugs) { _bugWhy = "place"; return; } var k = PlaceOfNests(s); if (k < 0) { _bugWhy = "place"; return; } var p = m.Places[k]; if ((uint)o.What >= (uint)p.QueueN) { _bugWhy = "kind"; return; }
-        var gone = p.Queue[o.What]; for (var j = o.What; j < p.QueueN - 1; j++) p.Queue[j] = p.Queue[j + 1]; p.QueueN--;
-        if (RaiseWaiting(p, gone) == 0 && RepeatBit(gone) is >= 0 and var bit) p.Repeats &= ~(1UL << bit); // v0.3.6 (v036-bughand, D25): the last one taken back ends its repeat, as ours
+        for (var j = o.What; j < p.QueueN - 1; j++) p.Queue[j] = p.Queue[j + 1]; p.QueueN--;
     }
 
     /// <summary>Whether a shell may be asked for: one of tactics.json household.seams.</summary>
@@ -325,7 +318,6 @@ public sealed partial class BattleSim
     /// nest's seconds since the last, the price), no seat. A colony raises only once its burrow and its psy tower stand.</summary>
     private void RaiseQueued(int total, int size, BattleData.MakeData nest)
     {
-        RepeatTopUp(); // v0.3.6 (v036-bughand, D25): repeats with nothing of them waiting are queued again first
         var w = _w!; var m = _hive; var hd = _d.Hive; var n = m.Places.Count; var from = (int)(_tick / 20 % n);
         for (var j = 0; j < n; j++)
         {
@@ -335,7 +327,7 @@ public sealed partial class BattleSim
             if (!can) continue;
             var shell = entry % 1000; var at = FreeHouse(); if (at < 0) break; var spot = SpotFor(k, at); Pay(Side.Bugs, make.Cost); var seam = shell == 0 ? SeamFor() : shell - 1;
             var got = RaiseNest(sz, seam, spot.X, spot.Y, k == 0 ? -1 : p.Burrow, kind == NestFire && !Knows(Lesson.Flame) ? NestMixed : kind); if (got < 0) { PayBack(Side.Bugs, make.Cost); break; }
-            for (var q = 0; q < p.QueueN - 1; q++) p.Queue[q] = p.Queue[q + 1]; p.QueueN--; Repeated(k, p, entry); /* v0.3.6 (v036-bughand, D25): repeating, it goes round again */
+            for (var q = 0; q < p.QueueN - 1; q++) p.Queue[q] = p.Queue[q + 1]; p.QueueN--;
             var h = _houses[got]; m.Seat.Forget(got); m.PlaceOf[got] = k; SetDoing(got, HiveMind.Home); m.Wild[got] = false; m.Cut[got] = -1; if (PlaceAwake(got)) h.Awake = true;
             p.LastRaise = _tick; p.Bugs += h.Able; p.Nests++; m.Raised++; m.PaidNests++; for (var i = h.First; i < h.First + h.Used; i++) m.Grown[_b[i].Shell]++; NestRaisedAt(k, got); /* v0.3.4 (contract; v034-hand): to the place's meeting point */ break;
         }

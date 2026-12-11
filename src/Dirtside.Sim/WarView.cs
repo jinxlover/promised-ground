@@ -199,7 +199,7 @@ public readonly record struct StoreNow(Good Good, int Has, int Coming, int Most,
 public readonly record struct StockNow(Good Good, int Has, float In, float Out, int Ready = 0, int Most = 0);
 
 /// <summary>Something waiting to be made. Part: 0..1 done (only the first goes on). Paid: the price has been taken.</summary>
-public readonly record struct QueueNow(int Make, float Part, bool Paid, string Why, bool Repeat = false, byte Nest = 0, byte Shell = 0); /* v0.3.6 (v036-bughand, D25): Shell: at a place of the Hive, the shell asked for (0 mixed, else its number + 1), so the raise tile that repeats wears the loop mark */ /* v0.3.3 (contract): Nest: at a place of the Hive, the household asked for: 0 mixed, 1 fire, 2 a Verger household (v033-hill), 3 a flight of Mourners (v033-bomber); Make is then that make's number */ // v0.1.2 (ui-build W4): Repeat: this make goes round again when made (the loop mark)
+public readonly record struct QueueNow(int Make, float Part, bool Paid, string Why, bool Repeat = false, byte Nest = 0); /* v0.3.3 (contract): Nest: at a place of the Hive, the household asked for: 0 mixed, 1 fire, 2 a Verger household (v033-hill), 3 a flight of Mourners (v033-bomber); Make is then that make's number */ // v0.1.2 (ui-build W4): Repeat: this make goes round again when made (the loop mark)
 
 /// <summary>A circle in which the Hive's link reaches every bug: its own, a psy tower's. Only those our side knows of.</summary>
 public readonly record struct LinkNow(int Building, float X, float Z, float Reach);

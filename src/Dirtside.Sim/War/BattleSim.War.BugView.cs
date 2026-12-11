@@ -111,7 +111,7 @@ public sealed partial class BattleSim
         for (var j = 0; j < p.QueueN && n < into.Length; j++)
         {
             var kind = (byte)Math.Clamp(p.Queue[j] / 1000, NestMixed, NestFlight); var nest = NestMakeOf(kind) ?? NestMake(); var make = nest is null ? -1 : Array.IndexOf(_d.Makes, nest); // v0.3.3 (contract): each entry its own make and kind
-            into[n++] = new QueueNow(make, j == 0 && nest is not null ? Math.Clamp((_tick - p.LastRaise) * Dt / MathF.Max(0.1f, nest.Seconds), 0, 1) : 0, false, "", RaiseRepeats(p, p.Queue[j]), kind, (byte)Math.Clamp(p.Queue[j] % 1000, 0, 255)); /* v0.3.6 (v036-bughand, D25): its repeat and its shell */
+            into[n++] = new QueueNow(make, j == 0 && nest is not null ? Math.Clamp((_tick - p.LastRaise) * Dt / MathF.Max(0.1f, nest.Seconds), 0, 1) : 0, false, "", Nest: kind);
         }
         return n;
     }

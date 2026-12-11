@@ -60,11 +60,11 @@ public sealed partial class BattleSim
     /// <summary>v0.1.2 (app): the war's records (read between steps; the window copies what it shows).</summary>
     public WarRecords Records => _rec;
 
-    /// <summary>Totals now of one line of <see cref="WarRecords"/>: (made or sent or killed or built, used or lost).</summary>
+    /// <summary>Totals now of one line of <see cref="WarRecords"/>: (made or sent or killed or built, used or lost). Bugs: (lost, grown).</summary>
     public (long A, long B) RecordNow(int series)
     {
         if (_w is not { } w) return default;
-        if (series < WarState.Goods) return (w.In[(int)Side.Humans, series], w.Out[(int)Side.Humans, series]);
+        if (series < WarState.Goods) { var side = (int)(PlayerSide == Side.Bugs ? Side.Bugs : Side.Humans); return (w.In[side, series], w.Out[side, series]); } // v0.3.6 (v036-bughand, D24): the goods of the side played here (a war played as the bugs: the Hive's)
         return series switch { WarRecords.People => (_rec.Sent, Tally.MenLost), WarRecords.Bugs => (Tally.BugsLost, _rec.BugsGrown) /* v0.3.6 (v036-bughand, D24): B is the bugs grown (the humans' panel shows A only) */, WarRecords.Buildings => (_rec.Built, _rec.Lost), _ => (_rec.ShellsFired, 0) };
     }
 
