@@ -29,7 +29,7 @@ public sealed class WarBar : IPlayPart
     public static int Done(float built) => built >= 1 ? 100 : Math.Clamp((int)(built * 100), 0, 99);
     /// <summary>The bar's letters, in the order of the kinds. None of W A S D, Q, E, Y (the view and Stop work always), B is the bar itself.</summary>
     public static readonly string[] Letters = ["R", "T", "F", "G", "H", "J", "Z", "X", "C", "V", "N", "M"];
-    private const float TurnStep = MathF.PI / 2, DragPixels = 9; // Build 5 (owner): R turns a ghost 90 degrees, Shift+R back
+    private const float TurnStep = MathF.PI / 2; // Build 5 (owner): R turns a ghost 90 degrees, Shift+R back
     private static readonly Vector4 Can = new(0.30f, 0.85f, 0.30f, 1), Cannot = new(0.95f, 0.10f, 0.05f, 1), Dark = new(0.004f, 0.004f, 0.005f, 0.92f);
 
     private readonly IWar? _war; private readonly List<BuildingInfo> _kinds = []; private readonly BuildingNow[] _all = new BuildingNow[IWar.MostBuildings + 64];
@@ -258,7 +258,7 @@ public sealed class WarBar : IPlayPart
     {
         if (input.LeftPressed && !input.OverPanel && _at is { } here) { input.LeftPressed = false; _leftAt = input.Mouse; _aiming = false; _aimAt = here; }
         if (_leftAt is not { } down || _aimAt is not { } anchor) return false;
-        if (!_aiming && Vector2.Distance(down, input.Mouse) > DragPixels) _aiming = true;
+        if (!_aiming && Vector2.Distance(down, input.Mouse) > MathF.Max(2, Drawing(c).DragPixels)) _aiming = true; // v0.3.4 (v034-hand): war.json drawing.dragPixels
         if (_aiming && _wallYaw is null && c.Ground(input.Mouse) is { } m && Vector2.DistanceSquared(m, anchor) > 0.25f) _yaw = MathF.Atan2(m.X - anchor.X, m.Y - anchor.Y); // the front faces the drag (on a wall it keeps the wall's)
         var up = input.LeftReleased || !input.LeftDown; input.LeftReleased = false; input.LeftDown = false; if (!up) return true;
         var yaw = Yaw; EndAim(); Put(c, k, Plan(k, anchor, anchor + Ahead(yaw) * 10), input.Shift); return true; // v0.1.1 (A3.5, the owner): one building a press; Shift keeps it in hand. A drag lays no copies
