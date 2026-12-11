@@ -1422,3 +1422,12 @@ assets/anim/thrown_tip_back_hard.wlanim
 assets/anim/thrown_tip_forward.wlanim
 assets/anim/thrown_tip_forward_hard.wlanim
 assets/anim/thrown_under.wlanim
+# v0.3.5, folded from tools/release_needs.d/v035-orders.txt, v035-raid.txt and v035-siege.txt by the v0.3.6 contract (the icons and cards are on the sheet, already listed).
+assets/models/round_orbit_plug.glb
+assets/textures/models/round_orbit_plug/body/*
+assets/places/cradle.place
+assets/places/cradle_ruin.place
+assets/places/wall_crib_plated.place
+assets/places/wall_crib_plated_dented.place
+assets/places/wall_crib_plated_breached.place
+assets/ui/cards/building.plated_wall.png
