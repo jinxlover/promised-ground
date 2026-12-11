@@ -679,6 +679,9 @@ PLACE_CLASS.update({"drop_crate": "medium", "kit_crate": "medium", **{k: "medium
 PLACE_PIECES |= {"drop_crate_box", "drop_crate_cartridges", "drop_crate_shells", "drop_crate_rockets"}
 # v0.3.3 (v033-ages): the ship's sections (tools/blender/humans/build_war.py) and the Hive's grown works (tools/blender/bugworks/build_works.py), with their ruins
 PLACE_CLASS.update({k: "large" for k in ("section_quarters", "section_foundry", "section_mast", "turning_place", "hearth", "moulting_hall")})
+# v0.3.4 (v034-sky): the Sky gun's pit and the Gun nest (tools/blender/humans/build_war.py), and their turning pieces drawn on their own (Places/MountDraw.cs), which have no ruin
+PLACE_CLASS.update({"sky_gun": "medium", "gun_nest": "small", **{k: "small" for k in ("sky_gun_mount", "sky_gun_barrels", "gun_nest_mount", "gun_nest_barrels")}})
+PLACE_PIECES |= {"sky_gun_mount", "sky_gun_barrels", "gun_nest_mount", "gun_nest_barrels"}
 WAR_JSON = os.path.join(PROJECT, "data", "battle", "war.json")
 
 

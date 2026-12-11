@@ -1422,6 +1422,139 @@ def section_mast_ruin(k):
     k.soot = .7; heap(k, r, -1.5, -2.0, 1.8, 1.2, layers=("plate", "iron", "plate")); k.soot = 0; irons(k, r, 4, 4, 6); scatter(k, r, 4.5, 4.5, 12, ("plate", "iron"), .8)
 
 
+# ------------------------------------------------------------------------------------------------ v0.3.4 (track v034-sky, B03, B17; GAME_BIBLE 8.48): the Sky gun, the Gun nest
+# The pits are the buildings; their turning pieces are drawn on their own (Places/MountDraw.cs): "<kind>_mount" turned at the head's "mountAt", "<kind>_barrels" pitched at
+# "barrelsAt" (one moving part about -X). The sky mount itself is tools/blender/sky_mount.py (the Thatch's too). Grey iron, raw earth in iron baskets, sacking, brass; one orange
+# plate (on the hood); no brown plate, no shovels.
+sys.path.insert(0, os.path.dirname(HERE))
+import sky_mount as sm  # noqa: E402
+
+NEST_POST = .95; NEST_YOKE = .2   # the Gun nest's post top (mountAt) and its gun's trunnion on the yoke (barrelsAt; war.json gunNest.muzzle 1.15)
+
+
+def basket(k, m, L, h, t):
+    """An iron basket packed with raw earth: the earth, and (near) its iron corner posts and top band."""
+    k.box((0, h / 2, 0), (L, h, t), "earth", .03, m, sides="xXYzZ")
+    if k.d == 0:
+        for sx in (-1, 1):
+            for sz in (-1, 1): k.box((sx * (L / 2 - .02), h / 2, sz * (t / 2 + .01)), (.035, h + .02, .035), "iron", 0, m)
+        for sz in (-1, 1): k.box((0, h - .03, sz * (t / 2 + .015)), (L, .04, .02), "iron", 0, m)
+
+
+def disc(k, r, n, layer="earth", y=.03):
+    k.face([sm.kit.V((r * math.sin(a), y, r * math.cos(a))) for a in [i * 2 * math.pi / n for i in range(n)]], layer)
+
+
+def cases(k, r, x, z, rad, n):
+    """Spent brass cases: a low heap and a few lying loose (near)."""
+    k.lathe([(rad, 0), (rad * .6, .14), (0, .2)], (x, 0, z), (0, 1, 0), "brass", near(k, 10, 7, 5))
+    for i in range(near(k, n, n // 3, 0)): a = r.uniform(0, 6.28); d = r.uniform(rad * .5, rad * 1.2); c = sm.kit.V((x + d * math.sin(a), .05, z + d * math.cos(a))); k.cyl(c, c + sm.kit.V((math.cos(a) * .22, 0, -math.sin(a) * .22)), .03, "brass", 6, caps=False)
+
+
+@build("sky_gun")
+def sky_gun(k):
+    """The Sky gun's pit: a raw earth floor, the iron rail its hood's legs roll on, the bed the pedestal turns on, a rim of iron baskets packed with earth (a gap at the back
+    to come in by), two clip racks against the rim, and the brass of every burst heaped over the back lip. The hood and the guns are the mount's (sky_gun_mount, sky_gun_barrels)."""
+    disc(k, 2.3, 16); k.lathe([(sm.RAIL - .06, 0), (sm.RAIL + .06, 0), (sm.RAIL + .06, .07), (sm.RAIL - .06, .07), (sm.RAIL - .06, 0)], (0, .02, 0), (0, 1, 0), "iron", near(k, 32, 20, 12))
+    k.cyl((0, 0, 0), (0, .09, 0), .62, "concrete", near(k, 16, 10, 6), bevel=.02)
+    n = near(k, 16, 11, 7)
+    for i in range(n):
+        a = 2 * math.pi * (i + .5) / n
+        if abs(math.degrees(a) - 180) < 360 / n * .75: continue   # the way in, at the back
+        basket(k, at(2.12 * math.sin(a), 0, 2.12 * math.cos(a)) @ rot("Y", math.degrees(a)), 2 * 2.12 * math.sin(math.pi / n) + .02, .95, .5)
+    if k.d < 2:
+        for deg in (125, 235):
+            a = math.radians(deg); m = at(1.82 * math.sin(a), 0, 1.82 * math.cos(a)) @ rot("Y", deg)
+            k.box((0, .32, 0), (.9, .64, .3), "timber", .02, m)
+            for j in range(near(k, 6, 3, 0)): k.box(((j - 2.5) * .13, .7, 0), (.08, .12, .22), "brass", 0, m)
+    cases(k, random.Random(341), .55, -1.6, .45, 14)
+
+
+@ruin("sky_gun")
+def sky_gun_ruin(k):
+    """Its own ruin: the baskets burst and slumped, the floor blackened round a crater, the hood thrown off the rail onto its side with its slats knocked loose and bent,
+    the guns down across the floor with their muzzles in the dirt, brass everywhere."""
+    r = random.Random(342); k.soot = .9; disc(k, 2.3, 16); k.lathe([(1.0, 0), (.7, .2), (.35, .12), (0, .04)], (-.4, 0, .5), (0, 1, 0), "lumps", near(k, 10, 7, 5)); k.soot = .6
+    for i in range(near(k, 12, 7, 3)):
+        a = r.uniform(0, 6.28); d = 2.1 + r.uniform(-.3, .2); basket(k, at(d * math.sin(a), 0, d * math.cos(a)) @ rot("Y", math.degrees(a) + r.uniform(-30, 30)) @ rot("X", r.uniform(-20, 20)), r.uniform(.6, 1.0), r.uniform(.3, .6), .5)
+    if k.d == 2: k.box((0, 0, 0), (2.4, .2, 2.3), "plate", 0, at(.6, .9, -.6) @ rot("Y", 70) @ rot("Z", 70)); k.box((0, 0, 0), (.5, .2, 2.4), "steel", 0, at(-.6, .25, .3) @ rot("Y", -35)); return   # far: the hood on its side, the guns down
+    with k.under(at(.6, .55, -.6) @ rot("Y", 70) @ rot("Z", 78) @ at(0, -1.2, 0)): sm.hood(k, 2, "pit", bent=r)
+    with k.under(at(-.6, .25, .3) @ rot("Y", -35) @ rot("X", 8)): sm.guns(k, 2, moving=False)
+    k.soot = 0; cases(k, r, .9, -1.5, .6, 18); cases(k, r, -1.1, .8, .4, 8)
+
+
+def sky_gun_mount(k): sm.hood(k, 2, "pit")
+def sky_gun_barrels(k): sm.guns(k, 2)
+
+
+@build("gun_nest")
+def gun_nest(k):
+    """The Gun nest: a ring of filled sacks a metre high round a trodden floor, open at the back, bent iron sheet stood against its front half, the gun's iron post in the
+    middle, a box of belts by it. The gun is drawn on its own (gun_nest_mount, the yoke turning on the post; gun_nest_barrels, the gun rising on the yoke)."""
+    disc(k, 1.3, 12); rows = near(k, 4, 4, 2); n = near(k, 16, 10, 7)
+    for row in range(rows):
+        h = .96 / rows
+        for i in range(n):
+            a = 2 * math.pi * (i + .5 * (row % 2) + .25) / n
+            if abs(math.degrees(a) - 180) < 30: continue
+            k.box((0, 0, 0), (2 * 1.45 * math.sin(math.pi / n) + .06, h, .32), "burlap", near(k, .04, 0, 0), at(1.45 * math.sin(a), h / 2 + row * h, 1.45 * math.cos(a)) @ rot("Y", math.degrees(a)))
+    for i in range(near(k, 5, 3, 2)):
+        a = math.radians(-60 + 120 * (i + .5) / near(k, 5, 3, 2)); k.box((0, .42, 0), (2 * 1.66 * math.sin(math.radians(60 / near(k, 5, 3, 2))) + .05, .84, .035), "sheet", 0, at(1.66 * math.sin(a), 0, 1.66 * math.cos(a)) @ rot("Y", math.degrees(a)) @ rot("X", -6))
+    k.cyl((0, 0, 0), (0, NEST_POST, 0), .06, "iron", near(k, 8, 6, 4)); k.box((0, .03, 0), (.4, .06, .4), "plate", .01)
+    k.box((-.62, .17, -.72), (.36, .34, .24), "plate", .02)
+    if k.d < 2: k.box((-.62, .35, -.72), (.3, .03, .18), "belt", 0)
+
+
+@ruin("gun_nest")
+def gun_nest_ruin(k):
+    """Its own ruin: the sacks burst and thrown about a scorched crater, the post bent over, the gun torn off its yoke lying in the dirt, its belt spilled."""
+    r = random.Random(351); k.soot = .9; k.lathe([(1.2, 0), (.8, .18), (.4, .1), (0, .03)], (0, 0, 0), (0, 1, 0), "lumps", near(k, 10, 7, 5)); k.soot = .6
+    for i in range(near(k, 16, 8, 3)): a = r.uniform(0, 6.28); d = r.uniform(.9, 1.55); k.box((0, 0, 0), (.55, .22, .32), "burlap", 0, at(d * math.sin(a), .11, d * math.cos(a)) @ rot("Y", r.uniform(0, 180)) @ rot("Z", r.uniform(-20, 20)))
+    k.bar((0, 0, 0), (.25, .55, .3), .07, .07, "iron")
+    if k.d < 2: k.bar((.25, .55, .3), (.7, .7, .55), .07, .07, "iron")
+    with k.under(at(-.4, .12, .5) @ rot("Y", 120) @ rot("Z", 80)): nest_gun(k, moving=False)
+    k.soot = 0
+    for i in range(near(k, 5, 2, 0)): k.box((0, 0, 0), (.04, .02, .3), "belt", 0, at(r.uniform(-.8, .8), .02, r.uniform(-.8, .8)) @ rot("Y", r.uniform(0, 180)))
+
+
+def gun_nest_mount(k):
+    """The yoke on the post: a turning collar and its fork, the gun's trunnion between the arms."""
+    k.cyl((0, 0, 0), (0, .07, 0), .075, "iron", near(k, 10, 8, 5))
+    for s in (-1, 1): k.box((s * .08, .135, 0), (.025, .17, .11), "iron", 0)
+
+
+def nest_gun(k, moving=True):
+    """The heavy machine gun on its trunnion: receiver, barrel sleeve and barrel to a flash hider gunNest.out ahead, spade grips at the back, its belt box on the left with
+    the belt running in. moving: one turning part about -X (the place pass pitches it)."""
+    if moving: k.moving(SPIN, (0, 0, 0), (-1, 0, 0), 1.0)
+    k.box((0, 0, -.12), (.12, .16, .7), "steel", .015)
+    if k.d == 2: k.cyl((0, 0, .23), (0, 0, 1.0), .035, "iron", 4)
+    else: k.cyl((0, 0, .23), (0, 0, .55), .045, "iron", near(k, 10, 8, 5)); k.cyl((0, 0, .55), (0, 0, .92), .021, "steel", near(k, 8, 6, 4)); k.cyl((0, 0, .92), (0, 0, 1.0), .03, "iron", near(k, 8, 6, 4))
+    if k.d < 2:
+        for s in (-1, 1): k.bar((s * .045, -.02, -.47), (s * .06, -.11, -.58), .03, .03, "iron")
+        k.box((.13, -.05, -.06), (.1, .17, .22), "plate", .01); k.box((.075, .035, -.06), (.05, .02, .14), "belt", 0); k.bar((0, .08, -.3), (0, .15, -.3), .02, .02, "iron")
+    if moving: k.still()
+
+
+def gun_nest_barrels(k): nest_gun(k)
+
+
+# v034-sky: each kind's head (its turning pieces' joints, read by Places/MountDraw.cs) and the pieces written beside it; and how they stand on its card (whole()).
+SKY_INFO = {"sky_gun": {"mountAt": [0.0, 0.0, 0.0], "barrelsAt": list(sm.PIVOT), "pieces": {"mount": "sky_gun_mount", "barrels": "sky_gun_barrels"},
+                        "_": "v0.3.4 (v034-sky): the hood turns about Y at mountAt; the guns rise about -X at barrelsAt in the hood's frame (tools/blender/sky_mount.py)"},
+            "gun_nest": {"mountAt": [0.0, NEST_POST, 0.0], "barrelsAt": [0.0, NEST_YOKE, 0.0], "pieces": {"mount": "gun_nest_mount", "barrels": "gun_nest_barrels"},
+                         "_": "v0.3.4 (v034-sky): the yoke turns about Y at mountAt (the post's top); the gun rises about -X at barrelsAt in the yoke's frame"}}
+SKY_PIECES = {"sky_gun": (("sky_gun_mount", sky_gun_mount), ("sky_gun_barrels", sky_gun_barrels)), "gun_nest": (("gun_nest_mount", gun_nest_mount), ("gun_nest_barrels", gun_nest_barrels))}
+SKY_WHOLE = {"sky_gun": ((sky_gun_mount, at(0, 0, 0) @ rot("Y", 20)), (sky_gun_barrels, at(0, 0, 0) @ rot("Y", 20) @ at(*sm.PIVOT) @ rot("X", -38))),
+             "gun_nest": ((gun_nest_mount, at(0, NEST_POST, 0) @ rot("Y", -15)), (gun_nest_barrels, at(0, NEST_POST, 0) @ rot("Y", -15) @ at(0, NEST_YOKE, 0) @ rot("X", -4)))}
+
+
+def merge_still(dst, src, m):
+    """src's faces into dst through m, as still faces (a card shows the pieces as they stand)."""
+    r = m.to_3x3()
+    for pts, layer, wear, uv, normals, part, step, soot, turn in src.faces: dst.faces.append(([m @ p for p in pts], layer, wear, uv, None if normals is None else [(r @ n).normalized() for n in normals], 0, step, soot, turn))
+
+
 # ------------------------------------------------------------------------------------------------ writing and checking
 
 EXTRA = {"bunker_roof"}   # pieces that are not war kinds of their own
@@ -1454,6 +1587,7 @@ def whole(name):
     """The near level as the game draws it: the bunker with its roof on."""
     k = kit_of(KINDS[name][0])
     if name == "bunker": merge(k, kit_of(KINDS["bunker_roof"][0]), I)
+    for f, m in SKY_WHOLE.get(name, ()): merge_still(k, kit_of(f), m)   # v0.3.4 (v034-sky): the mount and its guns on the card
     return k
 
 
@@ -1584,7 +1718,8 @@ def main():
     if what == "build":
         bad = []
         for n in names:
-            f, fr = KINDS[n]; kits = kit.write(n, f)
+            f, fr = KINDS[n]; kits = kit.write(n, f, SKY_INFO.get(n))   # v0.3.4 (v034-sky): the turning pieces' joints in the head
+            for pn, pf in SKY_PIECES.get(n, ()): kit.write(pn, pf)   # v0.3.4 (v034-sky): the mount's turning pieces
             if n in ENTER: bad += RM.write(n, kits[0], os.path.join(os.path.dirname(kit.PLACES), "places", "rooms") if os.path.basename(kit.PLACES) == "places" else os.path.join(kit.PLACES, "rooms"))   # v0.1.2 (warrenart)
             if fr: kit.write(n + "_ruin", fr)
             if n == "bunker": kit.write("bunker_roof", KINDS["bunker_roof"][0])
@@ -1626,6 +1761,6 @@ def main():
 
 
 ORDER = ["ammo_works", "ship", "mine", "farm", "depot", "repair_depot", "hand_furnace", "bunker", "hospital", "gun_works", "howitzer_pit", "mortar_pit", "fitting_hall",
-         "listening_post", "advanced_furnace", "section_quarters", "section_foundry", "section_mast"]   # v0.1.2 (warart): the powered kinds went with power; the advanced furnace burns coal. v0.3.3 (v033-ages): the ship's sections
+         "listening_post", "advanced_furnace", "section_quarters", "section_foundry", "section_mast", "sky_gun", "gun_nest"]   # v0.1.2 (warart): the powered kinds went with power; the advanced furnace burns coal. v0.3.3 (v033-ages): the ship's sections
 
 if __name__ == "__main__": main()
