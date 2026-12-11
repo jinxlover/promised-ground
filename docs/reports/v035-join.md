@@ -6,12 +6,12 @@ No tests written or run; the game was not run. Version not bumped, nothing deplo
 
 | Track | Merge commit | Conflicts | Release build |
 |---|---|---|---|
-| shipai | Join track/v035-shipai | none | 0 errors, 22 old warnings |
-| siege | Join track/v035-siege | none | 0 errors, 22 old warnings |
-| bugs | Join track/v035-bugs | none (V035Data.cs, war.json, settings.json merged by git) | 0 errors, 22 old warnings |
-| orders | Join track/v035-orders | none | 0 errors, 22 old warnings |
+| shipai | 3ee53b2a | none | 0 errors, 22 old warnings |
+| siege | 79bac5a2 | none | 0 errors, 22 old warnings |
+| bugs | 7b1258ea | none (V035Data.cs, war.json, settings.json merged by git) | 0 errors, 22 old warnings |
+| orders | e4936411 | none | 0 errors, 22 old warnings |
 | raid | c89d63ce | war.json, check_assets.py (both kept, below) | 0 errors, 22 old warnings |
-| hand | Join track/v035-hand | none (WarBar.cs merged by git beside siege's PlateHand) | 0 errors, 22 old warnings |
+| hand | a9c0083a | none (WarBar.cs merged by git beside siege's PlateHand) | 0 errors, 22 old warnings |
 
 **Conflicts and how they were settled**
 - `data/battle/war.json`: bugs' `carcass` line (with its review number `lies` 1200) and raid's `raid` line (with its nine added numbers). Both kept whole. war.json and settings.json parse.
