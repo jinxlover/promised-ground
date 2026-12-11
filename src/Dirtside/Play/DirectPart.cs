@@ -274,7 +274,7 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
                 _hud.Ox(ui, _now, _fov, Scoped, _hit, camYaw, new Vector2(Wrap(_now.TurretYaw - camYaw), _now.TurretPitch - camPitch), new Vector2(Wrap(_yaw - camYaw), _pitch - camPitch)); break;
             }
             case Ride.GunTank: _hud.Vehicle(ui, _now, _fov, Scoped, _hit, _yaw, true); break; // its chase camera
-            case Ride.Thatch: ThatchHud(ui); break; // v0.3.4 (v034-thatch): its sight and panel (Play/DirectPart.Thatch.cs)
+            case Ride.Thatch: ThatchHud(c, ui); break; // v0.3.4 (v034-thatch): its sight and panel (Play/DirectPart.Thatch.cs)
             default: _hud.Drive(ui, _now, _yaw); break; // v0.1.1 (item 10): the cargo truck and the Construction Vehicle: they drive, nothing to fire
         }
         DirectHud.Said(ui, _said, _saidFor);
