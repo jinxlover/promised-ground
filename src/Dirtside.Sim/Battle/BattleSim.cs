@@ -184,6 +184,12 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
         {
             if (_w is not null && NobodyYet(ref i, _b.Length)) continue; ref var b = ref _b[i]; var dead = 1;
             if (_w is not null && b.Act == Act.Dead) { dead = DeadView(i, b, ref deadX, ref deadZ, ref deadSeen); if (dead == 0) continue; } else if (b.Gone) { if (b.Act != Act.Dead) inside++; continue; } else if (i < deadSeen.Length) deadSeen[i] = false; // Build 5 (item 14): the dead as last seen
+            // v0.3.7 (pace, S3): the living are counted, and those the viewer can't see left out, before anything is filled in (the same tests as before, both sides)
+            if (b.Act != Act.Dead)
+            {
+                if (b.Side == Side.Bugs) { bugs++; if (here && OnlyKnown && !Known(b) || _w is not null && !BugEyes && (Hidden(b) || b.Where == WhereIs.Room && !ShowAllNow && !RoomSeen(i))) continue; /* v0.1.2 (rooms W4): nobody sees through walls */ }
+                else { if (b.Down) down++; else men++; if (BugEyes && Hidden(b)) continue; /* v0.2.1: seen by the bugs, men where no bug watches are hidden */ }
+            }
             if (n == outs.Length) break; ref var v = ref outs[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.AimPitch = b.AimPitch; v.Velocity = new Vector2(b.VX, b.VZ);
             v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding && !b.Rushed || b.Act == Act.Dead) ? _b[b.Carrier].Id : b.Role == Role.Chrism && b.Act is Act.Board or Act.Ride or Act.Fire /* v031-medbug: it spits from the back */ && b.Air <= 0 && (uint)i < (uint)_tends.Length && _tends[i] >= 0 ? _b[_tends[i]].Id : -1; /* v0.3.1 (contract): a Medbug climbing on or clinging (v031-medbug) */ v.Load = b.Load != 0 ? new Cargo(b.Load, Math.Max((ushort)1, b.Many)) : _w is not null && b.Job == BodyJob.Crew && b.Act == Act.Carry ? new Cargo((byte)Good.Shells, 1) : default; /* v0.1.6 (crews): a gun's ammo carrier bringing the loader a shell from the stack is drawn with it; the rules give him none to hold (the stack's count is the gun's) */
             v.Within = b.Within < 0 ? -1 : b.Where == 4 ? (uint)b.Within < (uint)_b.Length ? _b[b.Within].Id : -1 : b.Within; v.Where = b.Where; v.By = b.By; v.Level = b.Level; v.Asleep = b.Asleep; v.Slot = (byte)Math.Min(255, b.Slot); v.Role = (byte)b.Role; v.Pose = b.Pose; v.Broken = b.Broken && b.Act != Act.Dead; /* Build 5 (C0) */
@@ -198,7 +204,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
             if (b.Role == Role.Driver && _w is not null) DriveView(i, ref v); // v0.1.2 (drive W3): the front wheels' angle or the tracks' difference, and wheel spin (War/BattleSim.War.Drive.cs)
             v.Rockets = v.Legs = 0; if (b.Shell == SowerShell && b.Role == Role.Driver && _w is not null) SowerView(i, ref v); // Build 5: the Sower's rack and legs (BattleSim.War.Armed.cs)
             if (dead == 2) { v.X = deadX[i]; v.Z = deadZ[i]; v.Carrier = -1; v.Velocity = default; v.Lift = 0; } else if (Rises(b)) v.Lift -= Below(b); // Build 5: where it was last seen; coming up out of a hole
-            if (b.Act == Act.Dead) continue; /* v0.1.2 (squads W4): stalls are counted where they happen, on every tick, fast time too (BattleSim.Move.cs Count) */ if (b.Side == Side.Bugs) { bugs++; if (here && OnlyKnown && !Known(b) || _w is not null && !BugEyes && (Hidden(b) || b.Where == WhereIs.Room && !ShowAllNow && !RoomSeen(i))) n--; /* v0.1.2 (rooms W4): nobody sees through walls */ } else { if (BugEyes && Hidden(b)) n--; /* v0.2.1: seen by the bugs, men where no bug watches are hidden */ if (b.Down) down++; else men++; }
+            /* v0.1.2 (squads W4): stalls are counted where they happen, on every tick, fast time too (BattleSim.Move.cs Count) */
         }
         return n;
     }
