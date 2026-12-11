@@ -615,6 +615,11 @@ Each track writes its own part below, under its own heading, and nothing else in
 ### 1k.1 v035-shipai: the ship's computer player's stone, its outlines' price, its walls round its base, its gun towers
 
 ### 1k.2 v035-siege: buildings that burn, the plated wall
+No new keys.
+- **Burning:** a building of ours that is on fire says Burning (red, on its label and its panel; a red mark from far off). Nothing to press: idle Engineers and labourers near it go and
+  beat it out first. Our own shells, bombs, rockets and burners set our buildings alight as well as the bugs' flame does.
+- **Plated wall** (Army page, needs Plating): on a wall's panel, **Improve: Plated wall**; or take the Plated wall from the build list and click on one of our walls. Engineers plate it
+  stretch by stretch while the old wall stands. Drawn on open ground, it lays a new plated wall as any wall (click each piece, or drag).
 
 ### 1k.3 v035-bugs: the Hive's floors after its turn, its ridges, the big dead as walls, Masons heal craters
 
