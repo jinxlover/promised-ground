@@ -762,9 +762,10 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
     float nh = max(dot(n, h), 0.0), vh = max(dot(v, h), 0.0);
     vec3 f = fresnelSchlick(f0, vh);
     // v0.3.8 (light, G10): the sun's shine is shadowed in the small: a bump can't catch the sun from below the flat surface's own horizon (fades out as the flat
-    // surface turns 35 degrees away from the sun), and the material's own cavities (its occlusion) hide it as they hide the sky's (specularOcclusion below).
+    // surface turns 35 degrees away from the sun), and the material's own cavities (its occlusion) hide it as they hide the sky's (specularOcclusion below). Only on
+    // surfaces rough enough to have cavities: a smooth one (water, a wet coat) whose occlusion is the sky it can't see keeps its whole glint of the sun.
     float horizon = clamp(1.0 + 1.6 * dot(ng, l), 0.0, 1.0);
-    float cavity = clamp(pow(nl + s.occlusion, exp2(-16.0 * a - 1.0)) - 1.0 + s.occlusion, 0.0, 1.0);
+    float cavity = mix(1.0, clamp(pow(nl + s.occlusion, exp2(-16.0 * a - 1.0)) - 1.0 + s.occlusion, 0.0, 1.0), smoothstep(0.2, 0.5, roughness));
     vec3 specular = distributionGgx(nh, a) * visibilitySmith(nv, max(nl, 1e-3), a) * f * PI * (horizon * cavity);
     // In open air the sun is looked into: rough ground and cloth, all tiny shadows, must not glare like a wet road at a low angle.
     // v0.1.6 (review of round 14): held surfaces keep the full sheen of painted iron and skin, but cloth and the roughest grips (0.65 and up) are still cut: sleeves looked
