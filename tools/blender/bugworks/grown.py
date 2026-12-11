@@ -112,6 +112,9 @@ def surface(k, P, nu, nv, layer, g=None, opt=0, wrap=True, out=None, wear=0.0, g
     # not squeezed one way, and nothing is sheared. An open sheet keeps its old width; its v is the distance along it.
     rows = [sum((pts[j][i + 1] - pts[j][i]).length for i in range(nu)) for j in range(nv + 1)]
     steps = [sum((pts[j + 1][i] - pts[j][i]).length for i in range(nu + 1)) / (nu + 1) for j in range(nv)]
+    pole = .1 * max(rows)   # a row this short closes on a point: the faces round it are mapped flat across the end
+    mid_ = [sum(row[:nu], V((0, 0, 0))) / nu for row in pts]; ax_ = mid_[nv] - mid_[0]; ax_ = ax_.normalized() if ax_.length > 1e-6 else V((0, 1, 0))
+    e1 = (V((1, 0, 0)) if abs(ax_.x) < .9 else V((0, 0, 1))).cross(ax_).normalized(); e2 = ax_.cross(e1)
     if wrap:   # round a closed row, u follows the row's own length (a flattened lump's rows are not circles)
         w_, lv = kit.round_map([x / (2 * math.pi) for x in rows], steps, layer); uu = []
         for j in range(nv + 1):
@@ -123,7 +126,7 @@ def surface(k, P, nu, nv, layer, g=None, opt=0, wrap=True, out=None, wear=0.0, g
         for x in steps: lv.append(lv[-1] + x)
     for j in range(nv):
         for i in range(nu):
-            q = [pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i]]; qn = [ns[j][i], ns[j][i + 1], ns[j + 1][i + 1], ns[j + 1][i]]
+            q = [pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i]]; qn = [ns[j][i], ns[j][i + 1], ns[j + 1][i + 1], ns[j + 1][i]]; q0 = q
             fn = (q[1] - q[0]).cross(q[3] - q[0]) + (q[2] - q[1]).cross(q[2] - q[3])
             if fn.length < 1e-10:
                 fn = (q[2] - q[0]).cross(q[3] - q[1])
@@ -132,7 +135,9 @@ def surface(k, P, nu, nv, layer, g=None, opt=0, wrap=True, out=None, wear=0.0, g
             flip = fn.dot(want) < 0
             if flip: q, qn = q[::-1], qn[::-1]
             qn = [(-n if n.dot(want) < 0 else n) for n in qn]
-            uv = [uvf((i + e) / nu, (j + f) / nv) if uvf else (uu[j + f][i + e], -lv[j + f]) for e, f in ((0, 0), (1, 0), (1, 1), (0, 1))]
+            if uvf: uv = [uvf((i + e) / nu, (j + f) / nv) for e, f in ((0, 0), (1, 0), (1, 1), (0, 1))]
+            elif wrap and (rows[j] < pole or rows[j + 1] < pole): uv = [(q_.dot(e1), -q_.dot(e2)) for q_ in q0]   # the ring round a pole: from its own end (no star)
+            else: uv = [(uu[j + f][i + e], -lv[j + f]) for e, f in ((0, 0), (1, 0), (1, 1), (0, 1))]
             if flip: uv = uv[::-1]
             gg = gf((i + .5) / nu, (j + .5) / nv) if gf else g((j + .5) / nv) if g else k.g
             grow(k, gg, opt)
@@ -147,7 +152,7 @@ def dome(k, c, rx, rz, h, layer, seed=1, lump=.12, n=20, rings=7, g0=.4, g1=.7, 
     c = V(c); nu, nv = det(k, n, 6), det(k, rings, 2)
     def P(u, v):
         a = u * 2 * math.pi; e = 1 + lump * wob(seed, math.cos(a) * 2, math.sin(a) * 2, v * 2); t = v * math.pi / 2; r = math.cos(t) ** power
-        return c + V((math.cos(a) * rx * r * e, -base + (h + base) * math.sin(t) * (1 + lump * .5 * wob(seed + 3, math.cos(a) * 2, math.sin(a) * 2, v)), math.sin(a) * rz * r * e))
+        return c + V((math.cos(a) * rx * r * e, -base + (h + base) * math.sin(t) * (1 + lump * .5 * wob(seed + 3, math.cos(a) * 2 * r, math.sin(a) * 2 * r, v)), math.sin(a) * rz * r * e))
     surface(k, P, nu, nv, layer, g=lambda v: g0 + (g1 - g0) * v, opt=opt, out=c - V((0, h, 0)))
 
 
