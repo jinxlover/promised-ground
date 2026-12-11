@@ -126,7 +126,7 @@ public sealed partial class BattleSim
     {
         var d = _d.Buildings[o.What]; var pay = CanPay(d.Whose, d.Cost); var host = WallUnder(o.X, o.Z, MathF.Max(0.5f, Gt.Snap), out var t, out _);
         if (host is null) return d.OnWall >= 2 ? new BuildGuess(false, PutOnWall, -1, d.Seconds, pay) : CanBuild(o, ignore, false, true);
-        if (t < d.HalfWide || t > host.Long - d.HalfWide) return new BuildGuess(false, NotAtWallEnd, -1, d.Seconds, pay, Blocker: host.Number);
+        if (d.OnWall >= 2 && (t < d.HalfWide || t > host.Long - d.HalfWide)) return new BuildGuess(false, NotAtWallEnd, -1, d.Seconds, pay, Blocker: host.Number); // a tower (onWall 1) may stand at a wall's end: a corner
         var at = LinePoint(host, t, 0);
         if (d.Does == Purpose.Gate) foreach (var g in _w!.Buildings) if (!g.Ruin && g.Number != ignore && g.GateAt == host.Number && KindOf(g).Does == Purpose.Gate && Vector2.Distance(new Vector2(g.X, g.Z), at) < MathF.Max(d.HalfWide * 2, Gt.Apart)) return new BuildGuess(false, GatesApart, -1, d.Seconds, pay, Blocker: g.Number);
         var yaw = host.Yaw + host.Out * MathF.PI / 2; var snapped = o with { X = at.X, Z = at.Y, ToX = at.X + MathF.Sin(yaw) * 10, ToZ = at.Y + MathF.Cos(yaw) * 10 };
