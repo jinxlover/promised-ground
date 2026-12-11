@@ -679,6 +679,11 @@ PLACE_CLASS.update({"drop_crate": "medium", "kit_crate": "medium", **{k: "medium
 PLACE_PIECES |= {"drop_crate_box", "drop_crate_cartridges", "drop_crate_shells", "drop_crate_rockets"}
 # v0.3.3 (v033-ages): the ship's sections (tools/blender/humans/build_war.py) and the Hive's grown works (tools/blender/bugworks/build_works.py), with their ruins
 PLACE_CLASS.update({k: "large" for k in ("section_quarters", "section_foundry", "section_mast", "turning_place", "hearth", "moulting_hall")})
+# v0.3.4 (v034-walls, tools/blender/war/build_walls.py, tools/blender/bugworks/build_ridge.py): the gate and its ruin; the wall's cribs, posts and the gate's leaves, and the Ridge's
+# pieces, all drawn on their own (pieces: no ruin of their own)
+PLACE_CLASS.update({"gate": "medium", **{k: "medium" for k in ("wall_crib", "wall_crib_dented", "wall_crib_breached", "gate_leaf", "gate_leaf_bent", "ridge_piece", "ridge_piece_hurt", "ridge_charred")},
+                    "wall_post": "small"})
+PLACE_PIECES |= {"wall_crib", "wall_crib_dented", "wall_crib_breached", "wall_post", "gate_leaf", "gate_leaf_bent", "ridge_piece", "ridge_piece_hurt", "ridge_charred"}
 WAR_JSON = os.path.join(PROJECT, "data", "battle", "war.json")
 
 
