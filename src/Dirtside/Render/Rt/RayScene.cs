@@ -30,8 +30,9 @@ public sealed record RayBudget
     /// <summary>How much of the ambient light is the traced bounce (the rest the old two-colour sky).</summary>
     public float BounceShare { get; init; } = 1f;
     /// <summary>v0.3.8 (air, G24): frames between a fog cell's sun rays (1 = every frame; 2 = every other frame, as a chessboard over the cells that swaps
-    /// each frame, the frames between keeping the cell's last light). From planet.json look.air.fogEvery; fog_inject.comp reads it as rt.biases.w.</summary>
-    public int FogEvery { get; init; } = Math.Max(1, Dirtside.Sim.Battle.BattleData.GameLook.Air.FogEvery);
+    /// each frame, the frames between keeping the cell's last light). fog_inject.comp reads it as rt.biases.w. Read live, so the setting takes effect: the war's own
+    /// look.air.fogEvery as the last frame used it (LookSlots.AirNow), the game's planet.json before the first frame.</summary>
+    public int FogEvery => Math.Clamp(LookSlots.AirNow?.FogEvery ?? Dirtside.Sim.Battle.BattleData.GameLook.Air.FogEvery, 1, 8);
     /// <summary>Triangles of close-up bodies skinned and rebuilt each frame.</summary>
     public int HeroTriangles { get; init; } = 60_000;
     /// <summary>Metres across the ground from where the camera looks within which crowd bodies off screen still cast.</summary>
@@ -50,7 +51,7 @@ public struct RtUniforms
     public Vector4 Distances;
     /// <summary>x AO rays, y bounce every n-th pixel, z shadowed lights per pixel, w bolt light shadow range m.</summary>
     public Vector4 Counts;
-    /// <summary>x ray start bias m, y more per metre from the camera, z share of the traced bounce in ambient, w fog slices per sun ray.</summary>
+    /// <summary>x ray start bias m, y more per metre from the camera, z share of the traced bounce in ambient, w frames between a fog cell's sun rays (look.air.fogEvery).</summary>
     public Vector4 Biases;
     /// <summary>x frame number, y instances in the scene this frame, zw where the camera looks on the ground (picture x, z): the traced ground is finest round it.</summary>
     public Vector4 Frame;
