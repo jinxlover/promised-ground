@@ -243,7 +243,7 @@ public sealed unsafe class GpuContext : IDisposable
 
         // v0.3.3 (v033-perf 2d): a card that can shade by a rate image (VK_KHR_fragment_shading_rate, its attachment rate, an R8_UINT image it can write from a compute
         // shader and read as the rate) shades the far ground once per 2x2 pixels (Ground/GroundRate.cs). Chosen by the card, never by the player; "norate" pretends it can't.
-        var (rateTexel, rateExtended) = RateSupport(PhysicalDevice); RateTexel = rateTexel;
+        var (rateTexel, rateExtended, rateFour) = RateSupport(PhysicalDevice); RateTexel = rateTexel; RateFour = rateFour;
         if (RateTexel > 0) deviceExtensions.Add(RateExtension);
         var rateFeatures = new VkPhysicalDeviceFragmentShadingRateFeaturesKHR { AttachmentFragmentShadingRate = true };
 
@@ -527,21 +527,35 @@ public sealed unsafe class GpuContext : IDisposable
     public const string RateExtension = "VK_KHR_fragment_shading_rate";
     /// <summary>v0.3.3 (v033-perf 2d): pixels a side one texel of a shading-rate image covers (16 where the card allows it), or 0: the card shades every pixel (Ground/GroundRate.cs).</summary>
     public int RateTexel { get; }
+    /// <summary>v0.3.8 (speed, G06): the card also shades once per 4x4 pixels (listed among its shading rates), so the farthest ground may (Render/GroundRate.cs). Else 2x2 is the coarsest:
+    /// a hardware fallback, not a setting.</summary>
+    public bool RateFour { get; }
 
     /// <summary>v0.3.3 (v033-perf 2d): whether the card can shade by a rate image: the extension, its attachment rate, 2x2 among its sizes, an R8_UINT image it can write from
     /// a compute shader (with the extended storage formats) and read as the rate. The answer: the texel size (16 clamped into the card's range, a power of two) or 0.</summary>
-    private static (int Texel, bool Extended) RateSupport(PhysicalDevice card)
+    /// <remarks>v0.3.8 (speed, G06): also whether 4x4 is among the card's shading rates (vkGetPhysicalDeviceFragmentShadingRatesKHR, at one sample); if the list can't be read,
+    /// its largest fragment size decides. Asked once, at start-up.</remarks>
+    private static (int Texel, bool Extended, bool Four) RateSupport(PhysicalDevice card)
     {
-        if (Pretend == "norate" || !card.SupportsExtension(RateExtension)) return (0, false);
+        if (Pretend == "norate" || !card.SupportsExtension(RateExtension)) return (0, false, false);
         var rate = new VkPhysicalDeviceFragmentShadingRateFeaturesKHR(); var query = new VkPhysicalDeviceFeatures2 { Next = &rate }; card.GetFeatures2(ref query);
-        if (!rate.AttachmentFragmentShadingRate || !query.Features.ShaderStorageImageExtendedFormats) return (0, false);
+        if (!rate.AttachmentFragmentShadingRate || !query.Features.ShaderStorageImageExtendedFormats) return (0, false, false);
         var wanted = VkFormatFeatureFlags.StorageImageBit | VkFormatFeatureFlags.FragmentShadingRateAttachmentBitKHR;
-        if ((card.GetFormatProperties(VkFormat.R8UInt).OptimalTilingFeatures & wanted) != wanted) return (0, false);
+        if ((card.GetFormatProperties(VkFormat.R8UInt).OptimalTilingFeatures & wanted) != wanted) return (0, false, false);
         var props = new VkPhysicalDeviceFragmentShadingRatePropertiesKHR(); var properties2 = new VkPhysicalDeviceProperties2 { Next = &props }; card.GetProperties2(ref properties2);
         int low = (int)Math.Max(props.MinFragmentShadingRateAttachmentTexelSize.Width, props.MinFragmentShadingRateAttachmentTexelSize.Height), high = (int)Math.Min(props.MaxFragmentShadingRateAttachmentTexelSize.Width, props.MaxFragmentShadingRateAttachmentTexelSize.Height);
-        if (low <= 0 || high < low || props.MaxFragmentSize.Width < 2 || props.MaxFragmentSize.Height < 2) return (0, false);
-        var texel = 16; while (texel < low) texel *= 2; while (texel > high && texel > 1) texel /= 2; if (texel < low || texel > high) return (0, false);
-        return (texel, true);
+        if (low <= 0 || high < low || props.MaxFragmentSize.Width < 2 || props.MaxFragmentSize.Height < 2) return (0, false, false);
+        var texel = 16; while (texel < low) texel *= 2; while (texel > high && texel > 1) texel /= 2; if (texel < low || texel > high) return (0, false, false);
+        var four = props.MaxFragmentSize.Width >= 4 && props.MaxFragmentSize.Height >= 4;
+        try
+        {
+            var rates = new VkPhysicalDeviceFragmentShadingRateKHR[card.GetFragmentShadingRatesKHR_Count()];
+            for (var i = 0; i < rates.Length; i++) rates[i] = new VkPhysicalDeviceFragmentShadingRateKHR();
+            card.GetFragmentShadingRatesKHR_Write(rates);
+            if (rates.Length > 0) four = rates.Any(r => r.FragmentSize.Width == 4 && r.FragmentSize.Height == 4 && (r.SampleCounts & VkSampleCountFlags._1Bit) != 0);
+        }
+        catch (Exception e) when (e is InvalidOperationException or NotSupportedException or EntryPointNotFoundException) { } // the largest fragment size decides
+        return (texel, true, four);
     }
 
     /// <summary>To trace rays a card needs the three extensions and the three features; <see cref="Pretend"/> "noray" says it has none. Public for the checks.</summary>

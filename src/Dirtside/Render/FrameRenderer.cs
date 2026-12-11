@@ -392,6 +392,9 @@ public sealed class FrameRenderer : IDisposable
         _frame.Update(constants);
 
         _rays?.Begin(info.CameraPosition); // RT: before any part's Prepare adds to the scene
+        var frames = Look.Frames ?? Effects.LiveVolumes.DefaultFrames; // v0.3.8 (speed): G04 the bounce on every other pixel in a wide view; G05, G28 the grass by the zoom
+        if (_rays is not null) _rays.Wide = !camera.HasEye && camera.ViewWidthMetres > frames.BounceWideFrom;
+        if (Ground is { } grass) grass.Zoom = new(camera.HasEye ? 0 : camera.ViewWidthMetres, constants.Hero.X, constants.LookTufts.Z, frames.GrassWide, frames.GrassNear);
         if (Ground is not null && _rays is not null) _rays.Ground = new Vector3(Look.Bounce[0], Look.Bounce[1], Look.Bounce[2]); // RT T5: the land bounces light in the look's own ground colour
         Terrain?.PrepareMarks(time);
         if (Ground is { } plants && Look.Day is { } dayLook) { plants.PlantsMost = dayLook.Plants; plants.PlantsNear = dayLook.PlantNear; } // v0.1.2 (night W1): the glowing plants' numbers
@@ -474,7 +477,7 @@ public sealed class FrameRenderer : IDisposable
             if (_groundRate is not null && Ground is not null)
             {
                 // v0.3.3 (v033-perf 2d): the land first, in its own scope with the rate image (planet.json look.frames.groundCoarse); then the rest without it.
-                _groundRate.Record(commands, _frame, (Look.Frames ?? Effects.LiveVolumes.DefaultFrames).GroundCoarse);
+                _groundRate.Record(commands, _frame, (Look.Frames ?? Effects.LiveVolumes.DefaultFrames).GroundCoarse, (Look.Frames ?? Effects.LiveVolumes.DefaultFrames).GroundCoarser); // v0.3.8 (speed, G06): 4x4 farthest
                 Scene.Begin(commands, new float4(Sun.SkyColour.X, Sun.SkyColour.Y, Sun.SkyColour.Z, 1f), _groundRate.View, _groundRate.Texel);
                 Ground.DrawLand(commands, jittered, true);
                 Scene.Again(commands);
