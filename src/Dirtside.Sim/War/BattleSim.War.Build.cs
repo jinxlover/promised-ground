@@ -278,6 +278,9 @@ public sealed partial class BattleSim
     /// Part teams (men lost) count by their share. A Plough's work comes on top of this (StepBuilding).</summary>
     /// <summary>Why an outline stands still: no Engineers at all; or (Build 5) one the player placed that no team has within its reach and nobody is on.</summary>
     private string WhyWaits(Structure s, bool any) => s.Waiting && KindOf(s).Pop > 0 && !PopRoom(KindOf(s).Pop) ? NeedsHomes : s.Waiting && s.Short != Good.None ? (s.ShortAll != 0 ? WaitingWords(s.ShortAll) : WaitingWords(1 << (int)s.Short)) /* Build 5 (item 9): the hover says what is short */ : !any && !PloughsLeft() ? "No Engineers left" : !any || PloughComing(s) ? WaitingForPlough /* owed-rules: a Construction Vehicle will build it */ : s.Asked && s.Teams == 0 && !TeamReaches(s) ? NoneInReach : "Waiting for Engineers";
+    /// <summary>v0.3.6 (v036-minds, D04): an outline whose crew can't get beds under the population cap now (the test WhyWaits shows as "Needs homes" and PayWaiting won't pay past).
+    /// Choose passes it over and Teams lets a team go from it, as from one short of goods: a rule for both players.</summary>
+    private bool NoBeds(Structure s) { var p = KindOf(s).Pop; return p > 0 && !PopRoom(p); }
     /// <summary>owed-rules: the words of an outline that a Construction Vehicle will build (it was given the job, or no Engineers are left but a vehicle is).</summary>
     internal const string WaitingForPlough = "Waiting for Construction Vehicle";
     /// <summary>owed-rules: a Construction Vehicle with its machine has s as its job (on its way or about to start). One thread, no allocation.</summary>
@@ -321,7 +324,7 @@ public sealed partial class BattleSim
             if (q.Hand == 2) continue; if (q.Hand == 1) { if (q.Order == Order.Hold && (_tick - q.Since) * Dt > _d.Builders.DigAfter) q.Hand = 0; else continue; }
             if (q.QueueN == 0 && !(q.Site >= RepairBase && Righted(q.Site - RepairBase)) && ChooseTipped(q) is var tv and >= 0) { if (Site(q) is { } was) _crowd[was.Slot]--; q.Site = RepairBase + tv; q.SiteAt = -1; GoWork(q, VehicleAt(tv)); continue; } // v031-melee (N8): righting a tipped vehicle in reach comes before building and mending
             if (q.Site >= RepairBase) { if ((Righted(q.Site - RepairBase) || Choose(q) is null) && VehicleHurt(q.Site - RepairBase)) { GoWork(q, VehicleAt(q.Site - RepairBase)); continue; } q.Site = -1; } // repairing: until done, or a build job in reach comes first (never before a righting is done)
-            var s = Site(q); if (s is not null && !Wants(s) && !HoleToFill(s)) { _crowd[s.Slot]--; s = null; } /* v0.1.1: a marked bug hole (BattleSim.War.BugRules.cs) */
+            var s = Site(q); if (s is not null && (!Wants(s) || s.Waiting && NoBeds(s)) && !HoleToFill(s)) { _crowd[s.Slot]--; s = null; } /* v0.1.1: a marked bug hole (BattleSim.War.BugRules.cs) */ /* v0.3.6 (v036-minds, D04): an outline that can't get beds is left, as one short of goods; the team comes back once a home stands */
             if (s is { Long: > 0, Built: < 1 }) { if (TeamStretch(q, s, false) < 0) { _crowd[s.Slot]--; s = null; } } // its stretch, or help; a full line: other work
             else if (s is not null && _near![s.Slot] > most && AtWork(q, s) && q.Since == _newest![s.Slot]) { _crowd[s.Slot]--; _near[s.Slot]--; _newest[s.Slot] = int.MaxValue; s = null; } // item 12: the last to come is let go
             if (s is null)
@@ -372,7 +375,7 @@ public sealed partial class BattleSim
         var here = new Vector2(q.X, q.Z);
         foreach (var s in _w!.Buildings)
         {
-            if (!Wants(s) || s.Waiting && s.Short != Good.None) continue; /* Build 5 (item 9): a ghost short of goods is not gone to */ var line = s.Long > 0 && s.Built < 1; var at = line ? LineWorkAt(s, q.X, q.Z) : WorkAt(s, q.X, q.Z); var d = Vector2.Distance(at, here);
+            if (!Wants(s) || s.Waiting && (s.Short != Good.None || NoBeds(s))) continue; /* Build 5 (item 9): a ghost short of goods is not gone to; v0.3.6 (v036-minds, D04): nor one that can't get beds */ var line = s.Long > 0 && s.Built < 1; var at = line ? LineWorkAt(s, q.X, q.Z) : WorkAt(s, q.X, q.Z); var d = Vector2.Distance(at, here);
             if (!InReach(q, s)) { if (s.Asked && s.Built < 1 && _crowd![s.Slot] == 0 && (!line || HasFreeStretch(s)) && d < fdist && !TeamReaches(s)) { fdist = d; far = s; } continue; } // far: only the player's own, only one team, and only when no team has it in reach (that one takes it when free)
             if (s.Built >= 1) d += 1e5f; if (s.Alight > 0) d -= MathF.Max(0, Bu.First); // v0.3.5 (v035-siege, C13): a fire comes before every outline (burning.first)
             if (bd.FrontBonus > 0 && NearFront(at, bd.FrontBonus)) d -= bd.FrontBonus; if (_ploughed![s.Slot]) d += bd.PloughPenalty;
