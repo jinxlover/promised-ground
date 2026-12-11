@@ -617,6 +617,8 @@ Each track writes its own part below, under its own heading, and nothing else in
 ### 1k.2 v035-siege: buildings that burn, the plated wall
 
 ### 1k.3 v035-bugs: the Hive's floors after its turn, its ridges, the big dead as walls, Masons heal craters
+No new keys or buttons. A dead Bier or Hill bug lies as a low wall (cover for both sides, in the way) until Biters strip it home for iron; our labourers may clear it like a wreck
+(Deconstruct over it, or right-click near its middle with labourers in hand: "Clear this carcass"; the iron lies as a pile). Builder bugs fill craters near their places with turf while it is quiet there (hover word "Healing").
 
 ### 1k.4 v035-orders: Fire here, Crew it again, Plug
 
