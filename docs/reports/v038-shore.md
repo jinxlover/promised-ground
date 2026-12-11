@@ -1,0 +1,26 @@
+# v0.3.8 shore track: water, sky and plants (G19, G20 plants and grass, G21, G29)
+
+Branch `upstairs/v038-shore`, worktree `E:/Dirtside-data/wt/v038-shore`, GitHub issue #11. Plan: `E:/Dirtside-data/v038-prep/plan-v038-shore.md`.
+Built on the contract branch (`origin/upstairs/v038-contract`, PR #12 still open when this began): rebase on main once contract, light and ground are in.
+Not pushed, no PR yet (a checker reads it first). Nothing run: no tests, no game, no bench.
+
+## What is built
+- **Numbers** (`planet.json` look.shore, settings group "Water and plants"): plantSway 1, sunDiscGlow 0.5 ("Sun disc brightness"), mirrorReach 60 ("Water mirrors what stands round it within (m)"), grassThrough 0.5 ("Light through grass blades"), scum 0.6 ("Scum at the water's edge"). `LookSlots.Shore.cs` fills lookShore / lookShore2.
+- **G19a one sky** (`sky_seen.glsl` `skySeen(dir, blur)`): clouds, smoke columns, stars and moon moved out of `ground_sky.frag` (which draws what it drew) plus a sun disc sized by `frame.sunDirection.w` (the shadows' sun), brightness a share of the sun's light. Water (`ground.frag`), pools (`liquid_surface.frag`) and gore (`fluidSky`, whose invented clouds are gone) all mirror it. `blur` widens and dims discs and stars; stars leave rippled water; stars and fine cloud go where a water pixel is over 0.5 m. The water's moon path stays only on rippled or far water (calm water shows the disc): the moon is not counted twice.
+- **G19b mirror** (`mirror.glsl`, `rt.glsl` bindings 13/14 and `mirrorHit`): last frame's TAA picture searched along the mirrored ray against last frame's half depth (8 steps x HeroSteps, 4 halvings, hidden hits refused); else one ray to mirrorReach, no shadow ray, flat colour lit by the sky's fill, lamps and glow, weighed down on calm water; else the sky. Starts where the eye's ray meets the water level, not the floor. Gates: hero share, pixel under 6-12 cm, fading out by 2x mirrorReach from the eye. The 5-read rim trick stays and fades only where the traced mirror is full. Ground: in a near variant `ground_mirror.frag` (= ground.frag with `NEAR_MIRROR`) drawn by `GroundPass` for squares within min(2 x mirrorReach, 12 cm a pixel) of the eye while the hero share is above 0; far squares keep ground.frag. Pools branch in their own pass. `Render/ShoreMirror.cs` points set 0 (per slot) at `PostPass.LastHistory` and `RtAmbientPass.DepthHistory(Turn)` before each frame; it rewrites a set only when a pass's turn no longer matches the slot (first frames). `lookShore2.x` is 0 on a cut or fresh TAA.
+- **G29 scum**: a pale band just inside the water's edge (ash drift on dead banks, spores on living ones), broken by a pattern drifting with the wind, matte, hides the mirror; gone past a 0.3 m pixel. No oily sheen (owner, Q3: all water the same).
+- **G21 wind**: `gustAt()` in `ground_common.glsl`; grass and glowing plants bend by it x plantSway; fronds flutter at the tips, caps nod. Kept under about 0.15 m/s (half a rendered pixel a frame at a 12 m view), so no motion vectors were added.
+- **G20**: grass blades get a back-light lobe (same shape as blood's) x grassThrough on the sun's own share (so the traced shadow takes it); plants' translucency follows the part (tops and thin edges high, stems low) for the light track's lobe.
+
+## Changed outside the plan's file list (say so at review)
+- `Gfx/ShaderLoader.cs`: an included file's own `#version` line is dropped, so `ground_mirror.frag` can include `ground.frag`. No other include has one.
+- `Render/FrameRenderer.cs`: 4 lines (the ShoreMirror field, its creation, `Point()` before the look slots, Dispose). `Render/PostPass.cs`: `LastHistory` (4 lines) and `_recorded` in Record.
+- Plan said a checkerboard of rays; not done: with no history of its own, alternate frames of sky and hit would settle under TAA at half strength (a ghost reflection). Every pixel the search misses traces; rays into open sky leave the scene's box at once.
+- Merge: expect conflicts with ground (ground.frag's include line; GroundPass `Land`/`DrawLand`, its own near pipeline: NEAR_MIRROR is meant to join it) and light (PostPass).
+
+## Checks
+Release build: 0 errors (20 warnings, all older). All 223 shader variants compile on the processor (a throwaway program calling `ShaderLoader.CompileAll`, fresh); it failed once on a real mistake (an include line with a comment), so it catches.
+
+## For the lead to capture and measure (live, quiet machine)
+- Card ms: the whole ground pass at 300 m (far water now pays skySeen and scum) against v0.3.7; close views with crater water, a lake filling half the screen at pitch 12-15 and 40, first person at a crater; pools 12 m by a fire. Report the screen-search hit share at pitch 15 and 40 if you can read it.
+- Pictures: H2 crater water 15 m at pitch 12-15 and 40, day, dusk, night with a fire; H3 lake by our base 30 m at night (stars, moon, smoke columns in the water); H4 blood pools 12 m by a fire (pools now mirror the drawn sky, which is darker than the old invented one); H6 first person at a crater; H7 two frames 1 s apart at d05 (field moves together; one still for smear); d05/d07 at dusk into the sun (grass and caps lit through); e11 sky (now with the sun's disc); H2 with a burnt crater beside a living one (scum colours).
