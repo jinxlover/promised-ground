@@ -35,7 +35,15 @@ vec3 encodeSrgb(vec3 c)
     return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// Whole-number hash, seeded by the frame as a whole number: the old fract(sin(dot(p, k)) * 43758.5453) broke into
+// diagonal stripes once the frame count grew, and its average sank as frames piled up (v0.3.7 F04; the lesson is
+// written down at lighting.glsl volumeGrad).
+float hash(uvec2 q, uint f)
+{
+    uint h = q.x * 1597334677u ^ q.y * 3812015801u ^ f * 2654435761u;
+    h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+    return float(h >> 8) / 16777216.0;
+}
 
 void main()
 {
@@ -74,7 +82,8 @@ void main()
     // Vignette and grain.
     vec2 d = uv - 0.5;
     c *= 1.0 - pc.params.w * smoothstep(0.2, 0.8, dot(d, d) * 2.0);
-    float n = hash(gl_FragCoord.xy + frame.jitter.z * 17.13) + hash(gl_FragCoord.xy * 1.37 - frame.jitter.z * 5.71) - 1.0;
+    uint f = uint(max(frame.jitter.z, 0.0));
+    float n = hash(uvec2(gl_FragCoord.xy), f) + hash(uvec2(gl_FragCoord.xy), f + 7919u) - 1.0;
     // Grain fades out in the deepest shadows, where half of it would otherwise clip at 0.
     c += n * pc.params.z * (0.4 + 0.6 * sqrt(max(l, 0.0))) * smoothstep(0.0, 0.012, min(c.r, min(c.g, c.b)));
 

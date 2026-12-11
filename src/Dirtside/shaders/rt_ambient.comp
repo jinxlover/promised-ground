@@ -46,7 +46,15 @@ vec3 ambWorldAt(ivec2 px)
     return w.xyz / w.w;
 }
 
-float ambHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// Whole-number hash, seeded by the frame as a whole number: the old fract(sin(dot(p, k)) * 43758.5453) broke into
+// diagonal stripes once the frame count grew, and its average sank as frames piled up (v0.3.7 F04; the lesson is
+// written down at lighting.glsl volumeGrad).
+float ambHash(uvec2 q, uint f)
+{
+    uint h = q.x * 1597334677u ^ q.y * 3812015801u ^ f * 2654435761u;
+    h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+    return float(h >> 8) / 16777216.0;
+}
 
 // The full-size pixel a half-size sample stands for: the corner of its 2x2 block.
 ivec2 ambFull(ivec2 hp, ivec2 size) { return min(hp * 2, size - 1); }
@@ -147,7 +155,7 @@ void trace(ivec2 hp, ivec2 size)
     // The rays start off the surface: by what the traced ground may differ from the drawn one here, and more with distance.
     vec3 o = p + n * (max(ground, rt.biases.x) + pc.more.w * length(eye));
     float u1 = lightingNoise(vec2(px));
-    float u2 = ambHash(vec2(px) + frame.jitter.z * 1.37);
+    float u2 = ambHash(uvec2(max(px, ivec2(0))), uint(max(frame.jitter.z, 0.0)));
     float hits = 0.0;
     vec3 bounce = vec3(AMB_NONE, 0.0, 0.0);
     int first = 0;
