@@ -8,7 +8,8 @@
 //   2. not found there (it left the picture, or passed behind something nearer, or nothing within reach): one ray (mirrorHit, rt.glsl) out to
 //      look.shore.mirrorReach, no shadow ray: what it meets takes its flat colour, lit by the sky's fill and the lamps and fires near it, and its own glow.
 //      A flat colour in a sharp mirror would read as a blob, so the caller weighs it down where the water is calm (rayK).
-//   3. nothing: the sky (the caller's skySeen).
+//   3. nothing: the sky (the caller's skyMirrored).
+// The caller says how much the ray may show (rayK); at 0 no ray is cast: a missed search shows the sky.
 // Render/ShoreMirror.cs binds the pictures (rt.glsl shoreHistory, shoreDepth); frame.lookShore2.x is 1 only when they are last frame's of this same view.
 #ifndef MIRROR_GLSL
 #define MIRROR_GLSL
@@ -82,8 +83,9 @@ vec3 mirrorSeen(vec3 o, vec3 r, vec3 sky, float k, float rayK, float jit)
     if (frame.lookShore2.x > 0.5) sure = mirrorScreen(o, r, frame.lookShore.y, jit, found);
     if (sure < 1.0)
     {
-        bool hit; vec3 met = mirrorRay(o, r, frame.lookShore.y, hit);
-        found = mix(hit ? mix(sky, met, rayK) : sky, found, sure);
+        vec3 other = sky;
+        if (rayK > 0.0) { bool hit; vec3 met = mirrorRay(o, r, frame.lookShore.y, hit); if (hit) other = mix(sky, met, rayK); }
+        found = mix(other, found, sure);
     }
     return mix(sky, found, k);
 #else

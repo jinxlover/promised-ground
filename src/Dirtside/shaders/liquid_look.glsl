@@ -47,10 +47,11 @@ vec3 filmTint(float nv, float thickness)
 
 // The sky a wet surface mirrors. v0.3.8 (shore, G19a): the sky itself (skySeen: the same cloud, smoke, sun, moon and stars the player sees; its own invented clouds are
 // gone), so every wet thing mirrors one sky; below the horizon the ground's dim bounce, as before. blur: radians the look is spread over (sky_seen.glsl).
+// Without the sun's disc (skyMirrored): every caller adds the sun's own highlight.
 vec3 fluidSky(vec3 r, float blur)
 {
     float up = smoothstep(-0.12, 0.1, r.y);
-    return mix(frame.groundColour.rgb * 0.25, skySeen(normalize(vec3(r.x, max(r.y, 0.02), r.z)), blur), up);
+    return mix(frame.groundColour.rgb * 0.25, skyMirrored(normalize(vec3(r.x, max(r.y, 0.02), r.z)), blur), up);
 }
 
 // Lights a fluid surface. metal: share that is a coloured mirror (bug juice); film: how strongly the mirror's tint shifts; thickness: the film's (drifts with noise and flow).

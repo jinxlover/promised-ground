@@ -16,19 +16,21 @@ float skyWisps(vec2 p, float fine)
     return w + mix(0.115, volumeGradientNoise(p * 4.3 + 3.0) * 0.15 + volumeGradientNoise(p * 9.1) * 0.08, fine);
 }
 
-vec3 skySeen(vec3 d, float blur)
+// sunK: how much of the sun's disc to show: 1 for the drawn sky; 0 for a mirror that adds the sun's own highlight (water's and pools' GGX sun in shade() and
+// shadeFluid already is the sun seen in them; the disc on top counted it twice: checker, v0.3.8).
+vec3 skySeenWith(vec3 d, float blur, float sunK)
 {
     vec3 c = skyRadiance(d); float up = max(d.y, 0.0), fine = 1.0 - smoothstep(0.01, 0.03, blur);
     // The sun's disc, behind the cloud: its size is the sun's as the shadows see it (frame.sunDirection.w, look.light.sunDisc), its brightness a share of the sun's
     // light (look.shore.sunDiscGlow), so bloom and TAA never meet a blinding speck. A spread look smears it wider and dimmer.
     float sunR = max(frame.sunDirection.w, 1e-4);
-    if (frame.lookShore.x > 0.0 && dot(d, frame.sunDirection.xyz) > 0.0)
+    if (sunK > 0.0 && frame.lookShore.x > 0.0 && dot(d, frame.sunDirection.xyz) > 0.0)
     {
         float off = length(cross(d, frame.sunDirection.xyz)), soft = sunR * 0.15 + blur; // sin of the angle off the sun's middle: exact where acos is not
         if (off < sunR + soft)
         {
             float disc = 1.0 - smoothstep(sunR - soft, sunR + soft, off), limb = mix(0.7, 1.0, sqrt(max(0.0, 1.0 - off * off / (sunR * sunR))));
-            c += frame.sunColour.rgb * frame.lookShore.x * disc * limb * (sunR * sunR / (sunR * sunR + blur * blur)) * smoothstep(-0.01, 0.01, d.y);
+            c += frame.sunColour.rgb * (frame.lookShore.x * sunK) * disc * limb * (sunR * sunR / (sunR * sunR + blur * blur)) * smoothstep(-0.01, 0.01, d.y);
         }
     }
     // v0.1.2 (night W1, B4 2): the night sky, behind the cloud: stars coming out as the night falls (a fixed field, thinned by the haze low down), and our own pale moon.
@@ -83,3 +85,13 @@ vec3 skySeen(vec3 d, float blur)
     }
     return c;
 }
+
+// The sky itself (ground_sky.frag), with the sun's disc.
+vec3 skySeen(vec3 d, float blur) { return skySeenWith(d, blur, 1.0); }
+// The sky in water, pools and gore: without the sun's disc, which their own sun highlight already draws.
+vec3 skyMirrored(vec3 d, float blur) { return skySeenWith(d, blur, 0.0); }
+
+// How much wider a mirror's look is spread beyond its pixel and its ripples, so its sky costs little where nobody sees the fine part: where a pixel is over a quarter
+// metre (by 0.5 m: no stars, no fine cloud), and as the close-up share falls with the zoom (frame.hero.x, 0 in the wide view: the fine cloud and stars go there,
+// whatever the pixel at the focus; checker, v0.3.8).
+float mirrorSpread(float footprint) { return 0.03 * max(smoothstep(0.25, 0.5, footprint), 1.0 - smoothstep(0.0, 0.5, frame.hero.x)); }

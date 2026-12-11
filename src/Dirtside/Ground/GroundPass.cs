@@ -283,7 +283,10 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     {
         Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(viewProj, planes); Bind(commands, viewProj, 0, out _lastPush); _planes0 = planes[0]; _planes1 = planes[1]; _planes2 = planes[2]; _planes3 = planes[3]; _planes4 = planes[4]; _planes5 = planes[5];
         var land = rated && Rated ? _colourRate : _colour; var mirror = rated && Rated ? _colourMirrorRate : _colourMirror;
-        Land(commands, planes, land, land, 0, mirror, mirror.IsNull() ? 0 : MathF.Min(Dirtside.Render.ShoreMirror.NearReach, 0.12f / _pixel)); // v0.3.8 (shore, G19b): out to where a pixel is 12 cm
+        // v0.3.8 (shore, G19b): out to ShoreMirror.NearReach (frame.lookShore2.z, which the traced mirror fades out before) or where a pixel is 12 cm, past which it is
+        // gone anyway. A near pipeline that joins another near feature must still reach ShoreMirror.NearReach (or that number must become its reach), or the water
+        // shows a line where the mirror stops.
+        Land(commands, planes, land, land, 0, mirror, mirror.IsNull() ? 0 : MathF.Min(Dirtside.Render.ShoreMirror.NearReach, 0.12f / _pixel));
     }
 
     /// <summary>v0.3.3 (v033-perf 2d): everything of the ground but the land: trenches, stones, grass, plants, the sky; then the patches go to the card.</summary>
