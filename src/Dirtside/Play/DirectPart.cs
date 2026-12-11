@@ -75,7 +75,7 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
         if (Hand is { } hand) hand.Grabbing = false; var key = c.Map["direct"];
         if (_view == DirectView.None)
         {
-            if (!c.BugsPlayed /* v0.2.1: no direct control of bugs */ && !input.Ctrl && !input.Alt && !c.BarOpen && input.Pressed.Contains(key)) { input.Take(key); Enter(c, input); }
+            if (!c.BugsPlayed /* v0.2.1: no direct control of bugs */ && !input.Ctrl && !input.Alt && !c.BarOpen && !c.MakeLetters /* v0.3.4 (v034-hand, B29): a making building in hand makes on T */ && input.Pressed.Contains(key)) { input.Take(key); Enter(c, input); }
             if (_view == DirectView.None) return;
         }
         _now = c.Battle.Steering();

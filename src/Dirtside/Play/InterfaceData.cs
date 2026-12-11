@@ -33,6 +33,8 @@ public sealed class InterfaceData
     public CallsLook Calls { get; init; } = new();
     // v0.3.3 (contract): the New Game page's presets (v033-playtest), the Make bar and the command panel's switch rows (v033-panel), the ages' words (v033-ages).
     public NewGameLook NewGame { get; init; } = new(); public MakeBarLook MakeBar { get; init; } = new(); public CommandPanelLook CommandPanel { get; init; } = new(); public AgesLook Ages { get; init; } = new();
+    // v0.3.4 (v034-hand, B18): the reach rings while placing.
+    public RingsLook Rings { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -215,3 +217,6 @@ public sealed class CommandPanelLook { public float SwitchIcon { get; init; } = 
 
 /// <summary>v0.3.3 (contract; v033-ages, H02): the ages' labels (Age 1 .. Age 4; the owner may name them), the research tree's heading band (points), a step card's frame (times the border).</summary>
 public sealed class AgesLook { public string[] Names { get; init; } = ["Age 1", "Age 2", "Age 3", "Age 4"]; public float HeadingTall { get; init; } = 30; public float StepBorder { get; init; } = 2; }
+/// <summary>v0.3.4 (v034-hand, B18): the reach rings with a building in hand. Ghost: the ring's alpha on the ghost itself; Owned: on every one of that kind already ours; Width: points;
+/// Dashes: in a dashed ring (a sky gun's); Least: a gun's least range (dashed, inside its reach) at this share of the ring's alpha.</summary>
+public sealed class RingsLook { public float Ghost { get; init; } = 0.55f; public float Owned { get; init; } = 0.22f; public float Width { get; init; } = 1.5f; public int Dashes { get; init; } = 48; public float Least { get; init; } = 0.7f; }

@@ -18,6 +18,10 @@ public sealed partial class BugPanels
     private readonly PlaceNow[] _places = new PlaceNow[256]; private readonly ShellPick[] _shells = new ShellPick[32]; private readonly QueueNow[] _queue = new QueueNow[32]; private readonly LessonNow[] _lessons = new LessonNow[32];
     private readonly StockNow[] _stock = new StockNow[16]; private int _placesN, _shellsN, _lessonsN; private long _asked = -100; private bool _fire;
     private readonly CostCard.Stock _have = new();
+    /// <summary>v0.3.4 (v034-hand, B29): set by WarPanels before the place panel: the build letter pressed this frame (its tile index, -1 none), Shift with it, and whether the letters are
+    /// on (the Great Comb or a Burrow alone in hand). Shift (letter or click) on a raise tile raises five, as the ship's tiles queue five.</summary>
+    public int KeyTile { get; set; } = -1; public bool KeyShift { get; set; } public bool Letters { get; set; }
+    private int _times = 1;
     private static readonly Dictionary<(int, int), string> _beadles = []; private readonly Dictionary<string, string> _lines = [];
 
     private static readonly Dictionary<(int, int), string> _chrisms = [];
@@ -66,7 +70,7 @@ public sealed partial class BugPanels
         Ask(w); var title = BugUi.Building(k.Name, k.Shown);
         if (!ui.Panel("building", title, at, new Vector2(Wide, MathF.Max(160, ui.Size.Y - 290 - at.Y)), false)) { ui.EndPanel(); return; }
         if (b.Ruin) ui.Text(Line("ruin", "In ruins"), Palette.Warn, 14);
-        else if (b.Built < 1) ui.Text($"{Line("growing", "Growing")}: {WarBar.Done(b.Built)}%{(b.Why != "" ? ". " + b.Why : "")}", Palette.Warn, 14);
+        else if (b.Built < 1) ui.Text($"{Line("growing", "Growing")}: {WarBar.Done(b.Built)}%{WarLabels.Left(b.Built, b.Gain)}{(b.Why != "" ? ". " + b.Why : "")}", Palette.Warn, 14); // v0.3.4 (v034-hand, B20): about how long is left
         else if (b.Why != "") ui.Text(b.Why, Palette.Warn, 14);
         if (b.HealthFull > 0) ui.Text(Health(b), Ui.Bone, 14);
         var place = -1; for (var i = 0; i < _placesN; i++) if (_places[i].Building == b.Number) place = i;
@@ -76,7 +80,7 @@ public sealed partial class BugPanels
         {
             ui.Space(4); ui.Call("building.remove");
             if (ui.Button(BugUi.Word("button.remove", "Take back"), 140)) { c.Battle.Give(new Order(OrderKind.Remove, b.Number)); c.Deeds.Did("remove"); BugHands.Told(c); if (b.Built < 1) c.ChosenBuilding = -1; }
-            ui.Text(b.Built < 1 ? Line("refund.all", "Not grown yet: all back") : Line("refund.half", "Grown: half back"), Ui.Dim, 13);
+            ui.Text(b.Built < 1 ? Line("refund.all", "Not grown yet: all back") : Line("refund.part", "Grown: part back") /* v0.3.4 (v034-hand, B22): the share is hive.json bugPlayer.takeBack; no number, the guest has no data */, Ui.Dim, 13);
         }
         ui.EndPanel();
     }
@@ -100,9 +104,9 @@ public sealed partial class BugPanels
         var off = nest.Why != "" ? nest.Why : null; var n = 0; var means = nest.Means;
         bool Tile(string picture, string label, int x)
         {
-            if (n++ % across != 0) ui.SameLine(); ui.Call(x == 0 ? "raise.mixed" : "raise." + label.ToLowerInvariant().Replace(' ', '_'));
-            if (ui is not Ui u) return ui.Tile(picture, label, tile, off);
-            var clicked = u.Tile(picture, label, tile, off, nest.Cost, _have.Have); if (u.LastHover) u.Card(picture, label, means, nest.Cost, nest.Seconds, _have.Have, 0, off); return clicked;
+            var keyed = Keyed(n, off); if (n++ % across != 0) ui.SameLine(); ui.Call(x == 0 ? "raise.mixed" : "raise." + label.ToLowerInvariant().Replace(' ', '_'));
+            if (ui is not Ui u) return ui.Tile(picture, label, tile, off) || keyed;
+            var clicked = u.Tile(picture, label, tile, off, nest.Cost, _have.Have); LetterOn(ui, u.LastTile, n - 1); if (u.LastHover) u.Card(picture, label, means, nest.Cost, nest.Seconds, _have.Have, 0, off); _times = clicked && u.Shift || keyed && KeyShift ? Many(c) : 1; return clicked || keyed;
         }
         if (Tile(CostCard.MakePicture(nest.Name), BugUi.Word("button.mixed", "Mixed"), 0)) Raise(c, b.Number, nest, 0);
         for (var i = 0; i < _shellsN; i++) { var s = _shells[i]; if (Tile("shell." + s.Name, BugUi.Shell(s.Name, s.Shown), s.Number + 1)) Raise(c, b.Number, nest, s.Number + 1); }
@@ -111,8 +115,8 @@ public sealed partial class BugPanels
         for (var kind = 2; kind <= 3; kind++)
         {
             if (NestKindMake(w, kind) is not { } km || !Known(kind == 2 ? "hill" : "sky") || kind == 2 && !(b.Kind >= 0 && b.Kind < w.BuildingKinds.Count && w.BuildingKinds[b.Kind].Name == "hive")) continue;
-            if (n++ % across != 0) ui.SameLine(); var label = BugUi.Word(kind == 2 ? "button.verger" : "button.flight", kind == 2 ? "Verger" : "Mourners"); var koff = km.Why != "" ? km.Why : null; ui.Call(kind == 2 ? "raise.verger" : "raise.flight");
-            var clicked = ui is Ui uk ? uk.Tile(CostCard.MakePicture(km.Name), label, tile, koff, km.Cost, _have.Have) : ui.Tile(CostCard.MakePicture(km.Name), label, tile, koff);
+            var koff = km.Why != "" ? km.Why : null; var keyed = Keyed(n, koff); if (n++ % across != 0) ui.SameLine(); var label = BugUi.Word(kind == 2 ? "button.verger" : "button.flight", kind == 2 ? "Verger" : "Mourners"); ui.Call(kind == 2 ? "raise.verger" : "raise.flight");
+            var clicked = (ui is Ui uk ? uk.Tile(CostCard.MakePicture(km.Name), label, tile, koff, km.Cost, _have.Have) : ui.Tile(CostCard.MakePicture(km.Name), label, tile, koff)) || keyed; if (ui is Ui ul) LetterOn(ui, ul.LastTile, n - 1); // v0.3.4 (v034-hand, B29)
             if (ui is Ui uh && uh.LastHover) uh.Card(CostCard.MakePicture(km.Name), label, km.Means, km.Cost, km.Seconds, _have.Have, 0, koff);
             if (clicked) { c.Battle.Give(new Order(OrderKind.Make, b.Number, 0, 0, kind, 0, km.Number)); c.Deeds.Did(kind == 2 ? "make verger" : "make flight"); BugHands.Told(c); }
         }
@@ -125,9 +129,16 @@ public sealed partial class BugPanels
         }
     }
 
+    /// <summary>v0.3.4 (v034-hand, B29): the build letter of tile i was pressed (and it can be had).</summary>
+    private bool Keyed(int i, string? off) => Letters && i == KeyTile && off is null;
+    /// <summary>v0.3.4 (v034-hand, B29): the tile's letter in its corner while the letters are on.</summary>
+    private void LetterOn(IUi ui, UiPlace spot, int i) { if (Letters && (uint)i < (uint)WarBar.Letters.Length) ui.TextAt(spot.At + new Vector2(5, 3), WarBar.Letters[i], Ui.Glow, 12); }
+    /// <summary>Shift: builders.queueMany (5) at once, as the ship's tiles.</summary>
+    private static int Many(PlayContext c) => Math.Max(1, c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Builders.QueueMany : 5);
+
     private void Raise(PlayContext c, int place, in MakeInfo nest, int shell)
     {
-        c.Battle.Give(new Order(OrderKind.Make, place, shell, 0, _fire ? 1 : 0, 0, nest.Number)); c.Deeds.Did("make nest"); BugHands.Told(c);
+        var times = _times; _times = 1; for (var t = 0; t < times; t++) c.Battle.Give(new Order(OrderKind.Make, place, shell, 0, _fire ? 1 : 0, 0, nest.Number)); c.Deeds.Did("make nest"); BugHands.Told(c);
     }
 
     /// <summary>The swarm panel: the Hive at a glance, the stores, the lesson being learnt, and every place (a click looks at it and takes it in hand).</summary>

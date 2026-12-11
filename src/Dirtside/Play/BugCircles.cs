@@ -11,7 +11,9 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class BugCircles : IPlayPart
 {
-    private static readonly Vector4 LinkInk = new(0.62f, 0.02f, 0.42f, 0.55f), BeadleInk = new(0.86f, 0.70f, 0.30f, 0.55f), BareInk = new(0.50f, 0.48f, 0.43f, 0.55f), Out = new(0.95f, 0.10f, 0.05f, 0.9f);
+    /// <summary>The link's colour (v0.3.4, v034-hand: also the bug player's meeting place and the place ring by a Grow card's ghost).</summary>
+    internal static readonly Vector4 LinkInk = new(0.62f, 0.02f, 0.42f, 0.55f);
+    private static readonly Vector4 BeadleInk = new(0.86f, 0.70f, 0.30f, 0.55f), BareInk = new(0.50f, 0.48f, 0.43f, 0.55f), Out = new(0.95f, 0.10f, 0.05f, 0.9f);
     private readonly IWar? _war; private readonly LinkNow[] _links = new LinkNow[256]; private readonly NestNow[] _nests = new NestNow[2048]; private int _linksN, _nestsN; private long _asked = -100;
     private Vector2? _mouse;
 

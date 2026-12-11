@@ -196,6 +196,7 @@ public sealed partial class Commands
     public static bool SendsTroops(PlayContext c, int building)
     {
         if (c.War is not { } w || !w.Building(building, out var b) || b.Side != c.Me || b.Ruin || b.Kind >= w.BuildingKinds.Count) return false; var k = w.BuildingKinds[b.Kind]; if (k.Does == Purpose.Headquarters) return true;
+        if (b.Side == Side.Bugs && k.Does == Purpose.Burrow) return true; // v0.3.4 (v034-hand, B22): a colony's Burrow raises households for its place: its meeting point (the rules refuse a burrow that is no place's)
         for (var i = 0; i < w.Makes.Count; i++) if (w.Makes[i].Side == Side.Humans && WarPanels.MadeAtKind(w.Makes[i], k.Name)) return true; // v0.3.4 (v034-garrison, B10): a Muster hall, the Quarters
         for (var i = 0; i < w.Recipes.Count; i++) if (w.Recipes[i].Building == k.Name && w.Recipes[i].Makes == Good.None) return true; return false; // a recipe that makes no goods raises people (the gun truck)
     }
@@ -204,8 +205,11 @@ public sealed partial class Commands
     private void Rally(PlayContext c)
     {
         if (_at is not { } p) return; var house = _wantHouse == c.ChosenBuilding ? -1 : _wantHouse; Give(c, new Order(OrderKind.Rally, c.ChosenBuilding, p.X, p.Y, What: house + 1)); c.Deeds.Did("rally");
-        _sent = p; _sentAt = _now; _sentWar = false; Say(house >= 0 ? "Meeting point set" : "Meeting point set");
+        _sent = p; _sentAt = _now; _sentWar = false; Say(MeetSet(c));
     }
+
+    /// <summary>What a right click setting a meeting point says: as the bugs, their words (v0.3.4, v034-hand).</summary>
+    private static string MeetSet(PlayContext c) => BugUi.Playing(c) ? BugUi.Word("say.meet", "Meeting place set") : "Meeting point set";
 
     /// <summary>The door said yes: every walker in hand is told to go into what stands there (Move, What 2). The rules choose who fits; the rest take cover around it.</summary>
     private void GoIn(PlayContext c)
@@ -289,6 +293,8 @@ public sealed partial class Commands
         switch (_want)
         {
             case Want.Enter: Door(ui, at, s, true); if (_door.Fit < _able) { if (_fitN != _door.Fit) { _fitN = _door.Fit; _fitText = $"{_door.Fit} go in"; } Under_(ui, at, s, _fitText, BoneInk); } return;
+            case Want.Rally when BugUi.Playing(c): // v0.3.4 (v034-hand, B22): the bugs' meeting place: the ring of three pegs their placed mark wears (WarMarks), no flag
+                { ui.Box(at - new Vector2(3, 3) * s, new Vector2(22, 22) * s, Backing, 3); var mid = at + new Vector2(8, 8) * s; var ink = BugCircles.LinkInk with { W = 0.95f }; for (var j = 0; j < 10; j++) { float a0 = j * MathF.Tau / 10, a1 = (j + 1) * MathF.Tau / 10; ui.Line2(mid + new Vector2(MathF.Sin(a0), -MathF.Cos(a0)) * 4.5f * s, mid + new Vector2(MathF.Sin(a1), -MathF.Cos(a1)) * 4.5f * s, ink, 1.6f * s); } for (var j = 0; j < 3; j++) { var a = j * MathF.Tau / 3; var o1 = new Vector2(MathF.Sin(a), -MathF.Cos(a)); ui.Line2(mid + o1 * 2.7f * s, mid + o1 * 7.5f * s, ink, 1.8f * s); } if (_wantWords != "") Under_(ui, at, s, _wantWords, BoneInk); return; }
             case Want.Rally: ui.Box(at - new Vector2(3, 3) * s, new Vector2(16, 22) * s, Backing, 3); ui.Line2(at + new Vector2(2, 0) * s, at + new Vector2(2, 16) * s, BoneInk with { W = 0.9f }, 1.6f * s); ui.Box(at + new Vector2(3, 0) * s, new Vector2(9, 6) * s, Orange, 1); if (_wantWords != "") Under_(ui, at, s, _wantWords, BoneInk); return; // v0.3.2 (v032-workers): over a site, what new labourers do there
             case Want.Mend or Want.Repair: Hammer(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return;
             case Want.Wrench: Wrench(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return;

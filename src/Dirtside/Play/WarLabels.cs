@@ -82,7 +82,14 @@ public sealed class WarLabels : IPlayPart
     private void Say(IWar war, WarSight s, Words t, in BuildingNow b, in BuildingInfo k)
     {
         t.Made = war.Tick; t.Was = b; var mine = b.Side == _me; t.Name = k.Shown; t.Store = ""; t.Shared = ""; t.Extra = mine ? Extra(b, k) : ""; t.Ink = Dim; t.Fill = -1;
-        if (b.Ruin) { t.Name = k.Shown + (b.Closed == HoleClosed.Filled ? ", filled" : ", in ruins"); /* owed-rules review: a hole our Engineers shovelled shut */ t.Doing = mine && _me == Side.Humans ? "Engineers can mend it" : ""; return; } if (b.Built < 1) { t.Doing = b.Built <= 0 ? b.Why != "" ? b.Why : b.Side == Side.Bugs ? BugNames.Shown("label.waiting", "Waiting for builder bugs") /* v0.2.1: the bugs' own grow only by builder bugs */ : "Waiting for Engineers" : $"Being built, {WarBar.Done(b.Built)}%{(b.Why != "" ? ". " + b.Why : "")}"; t.Ink = Amber; return; }
+        if (b.Ruin) { t.Name = k.Shown + (b.Closed == HoleClosed.Filled ? ", filled" : ", in ruins"); /* owed-rules review: a hole our Engineers shovelled shut */ t.Doing = mine && _me == Side.Humans && b.Closed != HoleClosed.Filled ? RuinWords : ""; return; } // v0.3.4 (v034-hand for v034-hive, B15): a ruin stays until labourers clear it; nothing mends a ruin
+        if (b.Built < 1)
+        {
+            // v0.3.4 (v034-hand, B20): our own site says about how long is left at the pace it grows now, and its bar shows how far it is ("Being grown" for the bug player's own); theirs no time.
+            t.Doing = b.Built <= 0 && b.Gain <= 0 ? b.Why != "" ? b.Why : b.Side == Side.Bugs ? BugNames.Shown("label.waiting", "Waiting for builder bugs") /* v0.2.1: the bugs' own grow only by builder bugs */ : "Waiting for Engineers"
+                : $"{(b.Side == Side.Bugs ? BugNames.Shown("label.growing", "Being grown") : "Being built")}, {WarBar.Done(b.Built)}%{(mine ? Left(b.Built, b.Gain) : "")}{(b.Why != "" ? ". " + b.Why : "")}";
+            t.Ink = Amber; if (mine && b.Built > 0) t.Fill = Math.Clamp(b.Built, 0, 1); return;
+        }
         if (k.Does == Purpose.Pile) { var held = 0; var m = war.CopyStore(b.Number, _store); for (var i = 0; i < m; i++) held += _store[i].Has; t.Name = $"{k.Shown} {held}"; t.Doing = ""; return; } // v0.1.2 (economy W1, B1 2.5): goods on the ground, "Iron 10"
         if (!mine) { t.Doing = ""; return; } // what theirs are doing nobody can read from outside
         if (b.Why != "") { t.Doing = b.Why; t.Ink = b.Enough ? Dim : Amber; /* v0.1.8 (ui): stopped on purpose is grey, as its "II" mark */ }
@@ -116,6 +123,19 @@ public sealed class WarLabels : IPlayPart
         if (b.Built >= 1 && !b.Ruin) { var inside = k.Does == Purpose.Hospital ? $"{k.Shown}: {b.Inside} asleep" : b.Room > 0 ? $"{k.Shown}: {b.Inside} of {b.Room}" : ""; if (inside != "") s += (s == "" ? "" : "   ") + inside; }
         return s;
     }
+
+    /// <summary>v0.3.4 (v034-hand for v034-hive, B15): what our ruin's label says.</summary>
+    public const string RuinWords = "Labourers can clear it";
+
+    /// <summary>v0.3.4 (v034-hand, B20): ", about 35 s" (under a minute, up to the next 5 s) or ", about 3 min" for a site built so far that grows gain of its whole a second; "" when nothing
+    /// works on it. Kept once made, so no new words a frame.</summary>
+    public static string Left(float built, float gain)
+    {
+        if (gain <= 1e-6f || built >= 1 || !float.IsFinite(gain)) return ""; var s = (1 - Math.Clamp(built, 0, 1)) / gain;
+        var key = s < 60 ? Math.Max(5, (int)MathF.Ceiling(s / 5) * 5) : 1000 + Math.Min(999, (int)MathF.Round(s / 60));
+        lock (LeftSaid) { if (LeftSaid.TryGetValue(key, out var w)) return w; return LeftSaid[key] = key < 1000 ? $", about {key} s" : $", about {key - 1000} min"; }
+    }
+    private static readonly Dictionary<int, string> LeftSaid = [];
 
     /// <summary>"Iron ore: 27,400 left of 30,000". Coal is named alone.</summary>
     public static string OreWords(string shown, Good good, int left, int full) => $"{shown}{(good is Good.Iron or Good.Copper ? " ore" : "")}: {Count(Math.Max(0, left))} left of {Count(full)}";

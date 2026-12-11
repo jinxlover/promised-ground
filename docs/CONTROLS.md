@@ -586,6 +586,23 @@ bugs to sky rounds: then their flights fly round the sky guns they have seen or 
 
 ### 1j.7 v034-hand: reach rings, the fixed build list, time left, onto a wall and drag, the bug hand, the small fixes
 
+| Where | Classic | W A S D | Does | Why no clash |
+|---|---|---|---|---|
+| Build list open | **Shift+Tab** | **Shift+Tab** | Page back (Tab: on) | Tab's other deed (next in selection) is not read while the list is open; Shift is tested first |
+| Build list open (Engineers, Construction Vehicle or labourers), or Engineers / a Construction Vehicle in hand with nothing merged | **K** | **K** | The Mend box (the list closes for it; nobody to mend: "Choose Engineers first") | Shared with Split by design: anything merged in hand (squads or Engineers) splits instead; a squad's own list ignores K |
+| A making building alone in hand (the ship, a works, the Muster hall; as the bugs the Great Comb or a Burrow) | **R T F G H J Z X C V N M** | same | Make its tiles in the order drawn, the letter in each tile's corner; **Shift**+letter queues five | No men in hand, so no order letter acts; T (first person) and R (turn an outline) yield; the panels take G and N before the guns' aim and the Kit panel |
+| Playing as the bugs | **Ctrl+Z** (and Undo on the Grow list) | same | Take back the last growing not yet begun, all paid back | As ours |
+| A line in hand | press, drag, let go | same | One piece from the press to the release (from the chain's end when the press is on it); the chain goes on | A press moved less than drawing.dragPixels (9) is a click as before; clicks now act on the release |
+| A building of ours | double click | double click | Every one of its kind on screen (as Ctrl+click) | Units keep "select and follow" |
+| The Great Comb or a Burrow in hand (bugs) | right click | right click | Meeting place: its new households walk there and wait | As our ship's meeting point |
+
+No new key otherwise. Mouse only: a **gate** in hand jumps onto the nearest wall of ours under the pointer (within drawing.wallSnap 6 m), across it, its front away from the ship; a **gun tower** may stand on a wall
+too, and takes a piece's end within 3 m (a joint). A free building in hand within drawing.edgeSnap 2.5 m of standing flush beside one of ours turns to its facing and lines up (move on to let go; R still
+turns it). With a kind in hand its **reach** is drawn (guns' fire reach and least range, a fan where they turn only so far; the Sky gun's dashed sky ring; the spotlight's beam; stores, posts, the
+fitting hall, the bugs' towers, floors and cisterns), and every one of that kind already ours draws it faintly. The build list keeps every kind on its own square (pages Work, Army, Defences; the
+bugs' Places, Growths): a kind not researched yet is a dark square, so no letter ever moves. A site's label and panel say "Being built, 40%, about 35 s" and the label's bar fills. The building panel
+says **Cancel** on a site not built yet (all paid back). The Keys page lists Mend under Building and the new fixed lines.
+
 ## 2. Two layouts, and no clashes
 **The first start asks** under "Camera control:", with two key pictures to click: the four arrow keys, or W A S D (v0.1.1). The game doesn't choose for you.
 
@@ -605,6 +622,8 @@ bugs to sky rounds: then their flights fly round the sky guns they have seen or 
 - **E (v0.1.2, the owner).** With soldiers or Engineers selected, E is **Entrench** (Shift+E: once there) and the view does not turn at all; with nothing selected E turns the view. Stances: **[** stand, **]** crouch, **\** lie down. Engineers given jobs or moves with Shift do them in order, first to last.
 - **Who wins a key** (Build 4): direct control first (its own keys, above), then hide mode, the build bar, the hands, the menu.
 - **Build bar open.** Its letters win: R T, F G H J, Z X C V N M. B or Esc closes it. The bar has a clear frame and the other order buttons go grey. **Its letters avoid W A S D, Q, E and Y, so the view and Stop always work in both layouts.** The bar closes by itself after placing a building (unless Shift is held). **Trench lines and banks:** click where it begins, then each click puts a piece down and the next starts at its end. Ends snap onto lines of the same kind (6 m); Shift: straight on or in 15 degree steps from the piece before; Ctrl: no snapping; right click or Esc ends the line, and again puts the tool away. The bar also closes when the selection changes, on a right click on the ground, and when the selected squad is attacked.
+- **A making building chosen (v0.3.4).** With one of our making buildings alone in hand (no men) the build list's twelve letters make its tiles (Shift: five); T and R wait. A deed the player
+  moved onto one of the twelve letters loses to them while such a building is chosen, as it does while the build list is open. **K** is Mend with menders in hand and no squad, Split with squads.
 - **Building or making.** A letter for a building only picks it up. Nothing is spent until the click. For people and guns the letter orders one, the bar stays open, and a right click on the picture takes one back.
 - **Placing a building.** The bar's letters are off. R turns it a quarter, Shift+R back; hold right and drag to aim it, Shift+click to place more (v0.1.1, no rows). A left click always belongs to placing while a building is in hand (v0.3.2): it never selects or lets the selection go.
 - **Aiming guns.** Z field, C walk, V hold line pick the shape while aiming (v0.3.2); Shift+G is smoke. O still means fall back and drops the aim. *v0.3.3:* with only guns in hand and nothing aimed, **C** opens their aim as a Walk and **V** as a Hold line (as G then C or V); with only Sowers and howitzer tanks, **V** arms their Hold line. With any squad, Engineers, the Construction Vehicle, loose men, labourers or a transport in hand, C and V stay formations.
@@ -623,6 +642,7 @@ bugs to sky rounds: then their flights fly round the sky guns they have seen or 
 | Left click / left-drag | Soldier, gun, building / ground | Riflemen and Engineers: **only the men you click or box** (Build 5); a squad's card or map icon takes the whole squad. Guns, crews, vehicles and workers: whole. People before buildings |
 | Shift+click | Same | Add, or take away |
 | Double click | Soldier, gun or vehicle | Select it and follow it with the camera (Build 5, 1d) |
+| Double click | Our building | Every one of its kind on screen, as Ctrl+click (v0.3.4) |
 | Ctrl+click / Shift+Ctrl+click | Soldier | Every man of that job **on screen** / add them (Build 5, 1d) |
 | Double right click | Ground | The same order, forced (Build 5, 1d) |
 | Right click | Ground | Move |
