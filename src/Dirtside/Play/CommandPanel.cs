@@ -36,6 +36,8 @@ public sealed partial class Commands
         CTakeAmmo = new("crate.takes.ammo", "Cartridges", "-"), CTakeShells = new("crate.takes.shells", "Shells", "-"), CTakeRockets = new("crate.takes.rockets", "Rockets", "-"),
         CReverse = new("order.reverse", "Reverse", "reverse"), CFace = new("order.face", "Face", "-"), CPackUp = new("order.packup", "Pack up", "packup"), CSetUp = new("order.setup", "Set up", "-"),
         CTow = new("order.tow", "Tow", "tow");
+    /// <summary>v0.3.5 (v035-raid, C17): Take alive, then a click on a bug Warren: the squad clears it and its men carry a young home (CommandsCrates.cs). A panel button only.</summary>
+    private static readonly Cell CTakeAlive = new("order.take_alive", "Take alive", "-");
     // v0.3.2 (v032-guns, G04, G21): the guns' Walk and Hold line (their keys work while aiming: Z C V), the Sower's and the howitzer tank's Hold line, the Ox's three shell kinds (switches, lit
     // while its crew load that kind; the lit one again: back to the crew's choice). Not orders to men: the guns' and the Ox's own settings, as the crate switches are.
     private static readonly Cell CWalk = new("order.walk", "Walk", "aim.walk"), CHoldLine = new("order.holdline", "Hold line", "aim.hold"),
@@ -63,7 +65,7 @@ public sealed partial class Commands
     /// The household's and the flight's rows are the bugs' own (v0.2.1, v0.3.3 contract) and stay as they were.</summary>
     private static Cell[] RowOf(PanelKind kind) => kind switch
     {
-        PanelKind.Squad => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CBuildIt, CEntrench, CGetCrate, CUnload, CJoin, CSplit, CAide], // v0.3.3 (v033-panel): 14, was 21; the stances and crate kinds are switch rows; row 5's right cell is free
+        PanelKind.Squad => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CBuildIt, CEntrench, CGetCrate, CUnload, CJoin, CSplit, CAide, CTakeAlive], // v0.3.3 (v033-panel): 14, was 21; the stances and crate kinds are switch rows; v0.3.5 (v035-raid): row 5's right cell is Take alive
         PanelKind.Engineers => [CMove, CAttack, CStop, CHoldIt, CBuildIt, CUndo, CEntrench, CMend], // v0.3.2 (v032-workers, G24): the Mend box
         PanelKind.Plough => [CMove, CGap, CStop, CHoldIt, CBuildIt, CUndo, CReverse, CTow, CMend], // v0.3.3 (v033-panel): Stop in its row-1 place
         PanelKind.Workers => [CBuildIt, CUndo, CWork, CSleep], // v0.3.2 (v032-workers, G02): a right click sends them; Back to work gives them to the automatic share again
@@ -244,6 +246,7 @@ public sealed partial class Commands
         "order.join" => JoinWhy(), "order.part" => PartWhy(), "order.commander" => !_atWar ? "Only in a war" : null,
         "order.fire" or "order.walk" or "order.holdline" when _kind == PanelKind.Guns => AnyGuns() ? null : "No guns left", // v0.3.2 (v032-guns): Walk and Hold line too
         "order.getcrate" or "order.unload" when _kind == PanelKind.Squad => CrateOff(c, cell.Name), // v0.1.2 (crates W2, CommandsCrates.cs)
+        "order.take_alive" when _kind == PanelKind.Squad => TakeOff(c), // v0.3.5 (v035-raid, CommandsCrates.cs)
         "order.fire" or "order.shell_pierce" or "order.shell_blast" or "order.shell_smoke" when _kind == PanelKind.Tank && ThatchInHand(c) => ThatchSkyOnly, // v0.3.4 (v034-thatch): the Thatch's crew fire at flyers by themselves
         _ => null,
     };
@@ -276,7 +279,7 @@ public sealed partial class Commands
             // v0.1.2 (C0): the contract orders; each track named made its rules (all landed; the old "refused until then" no longer holds).
             case "order.entrench": Do(c, "entrench", false); break; // v0.1.2 (entrench W2): as the key: single men a foxhole each, squads one trench
             case "order.stand": Do(c, "stance.stand", false); break; case "order.crouch": Do(c, "stance.crouch", false); break; case "order.prone": Do(c, "stance.prone", false); break;
-            case "order.getcrate": Arm(c, OrderKind.Fetch, "order getcrate"); break; case "order.reverse": Arm(c, OrderKind.Reverse, "order reverse"); break;
+            case "order.getcrate": Arm(c, OrderKind.Fetch, "order getcrate"); break; case "order.take_alive": Arm(c, OrderKind.TakeAlive, "order take_alive"); break; /* v0.3.5 (v035-raid): then a click on a bug Warren */ case "order.reverse": Arm(c, OrderKind.Reverse, "order reverse"); break;
             case "order.unload": if (_kind == PanelKind.Truck) GiveChosen(c, OrderKind.Unload, 0, "order unload"); else Arm(c, OrderKind.Unload, "order unload"); break; // one deed, two meanings: everyone out of a transport; a crate set down
             case "crate.takes.ammo": TakesClick(c, 1); break; case "crate.takes.shells": TakesClick(c, 2); break; case "crate.takes.rockets": TakesClick(c, 4); break; // v0.1.2 (crates W2): for the next Get crate and the crate carried now
             case "order.face": if (_truckN > 0) TruckDeed(c, "face"); else Arm(c, OrderKind.Face, "order face"); break; // v0.1.2 (drive W3): then a click: they turn to face it (vehicles too)

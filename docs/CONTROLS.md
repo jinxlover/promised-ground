@@ -637,6 +637,14 @@ No new keys or buttons. A dead Bier or Hill bug lies as a low wall (cover for bo
   Pit bug lying in wait. A small blast, no fire.
 
 ### 1k.5 v035-raid: Take one alive
+- **Take alive** (squad panel, row 5's right cell, no key), then a click on a bug Warren we know: the squad goes in and clears it. In its nursery its first man takes one young alive
+  instead of breaking it (the other eggs are broken as before); the young is set down in its cradle outside the Warren. "Not a warren", "No young left", "One at a time" or "Too few men"
+  when it can't. Lit when a squad in hand has more men than a carrying team and carries nothing.
+- Once the squad is out of the Warren (any move takes it out) and near the cradle, four of its men take it up and carry it after the squad, slowly. A carrier who falls sets it down; the
+  next ones take it up again by themselves. **Unload**, then a click, sets it down there (it is not taken up again by itself); **Get crate** on the cradle takes it up again, as a crate.
+- **Unload on the ship** (a click on or beside the ship): it is set down beside the ship and studied. The ship's panel says **Study 2:10** (minutes and seconds left). When it is over the
+  cradle is gone and the research being made gains part of its work. Taken up again before then, the study stops.
+- Left with none of ours near, the bugs come for it and carry it home. It can be destroyed, by them or by us. Nothing else on screen says any of this.
 
 ### 1k.6 v035-hand: the commander's lines, the map key, locked squares
 

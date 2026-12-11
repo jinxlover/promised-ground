@@ -692,6 +692,8 @@ PLACE_PIECES |= {"sky_gun_mount", "sky_gun_barrels", "gun_nest_mount", "gun_nest
 # v0.3.5 (v035-siege, C14; tools/blender/war/build_walls.py): the plated crib in its three states, drawn on its own (pieces: the Plated wall's ruin is its breached cribs)
 PLACE_CLASS.update({k: "medium" for k in ("wall_crib_plated", "wall_crib_plated_dented", "wall_crib_plated_breached")})
 PLACE_PIECES |= {"wall_crib_plated", "wall_crib_plated_dented", "wall_crib_plated_breached"}
+# v0.3.5 (v035-raid, tools/blender/war/build_crate.py cradle): the cradle (a young taken alive) and its ruin
+PLACE_CLASS.update({"cradle": "medium"})
 WAR_JSON = os.path.join(PROJECT, "data", "battle", "war.json")
 
 

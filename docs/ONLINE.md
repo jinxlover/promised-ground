@@ -477,4 +477,8 @@ panel, no new ground op.
   `GroupInfo` FireX, FireZ (v035-orders: where a squad fires here now; NaN when it doesn't);
   `WreckView.Half` (v035-bugs review: a carcass's block half size in m, 0 for every other wreck; in the Wrecks panel, so the guest's click finds a carcass anywhere on it).
 - **Hover words.** InspectBug code 21 "Healing" (a Builder bug at a crater, v035-bugs).
+- **v035-raid, the cradle on the wire** (no new field): a cradle being carried rides the Lifts panel as a crate does (`LiftNow`), with its three bay shares at `BattleSim.CradleMark` (-1),
+  which the picture reads as "a cradle, its own model" (Crowd/CradleDraw.cs). A cradle a Basket bug or Biter carries home rides the same panel (no men's Ids), at the bug's back. Standing, it
+  is a building in Buildings and Places. Its carriers' hover words ("Carrying the cradle") come from `BodyView.Job` CarryingCrate with `JobOf` the cradle row. The bugs always see it
+  (the host's `KnownToViewer`). Take alive's refusal words ride FetchWhy as Get crate's do (the guest's hands see none, as with Get crate).
 - **Limits.** Unchanged.

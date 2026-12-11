@@ -254,8 +254,8 @@ public sealed partial class WarPanels : IPlayPart
             }
         _lettersOn = false; _keyTile = -1;
         if (!b.Ruin && b.Built >= 1) { CrewRow(c, ui, b, k); RecrewRow(c, ui, b, k); /* v0.3.5 (contract; v035-orders, C11): Crew it again (Play/WarPanels.V035.cs) */ FlagRow(c, ui, b, k); KitRows(c, ui, b, k); } // v0.3.2 (contract; WarPanelsV032.cs): v032-workers, v032-field, v032-orbit
-        if (k.Does is not (Purpose.Headquarters or Purpose.Home)) Store(ui, b);
-        ui.Space(4); if (k.Does != Purpose.Headquarters && !k.Fixed /* v0.3.4 (contract; v034-garrison): the ship and its sections, whatever they do */ && !(k.Does == Purpose.Home && !k.CanBuild) /* v0.3.3 (v033-ages): a section of the ship is never taken down */)
+        if (k.Does is not (Purpose.Headquarters or Purpose.Home or Purpose.Cradle /* v0.3.5 (v035-raid): a cradle holds no goods */)) Store(ui, b);
+        ui.Space(4); if (k.Does is not (Purpose.Headquarters or Purpose.Cradle /* v0.3.5 (v035-raid): never taken down */) && !k.Fixed /* v0.3.4 (contract; v034-garrison): the ship and its sections, whatever they do */ && !(k.Does == Purpose.Home && !k.CanBuild) /* v0.3.3 (v033-ages): a section of the ship is never taken down */)
         {
             Improve(c, ui, b, k); // v0.1.2 (ui-build W4; B13 gap 47)
             ui.Call("building.remove"); if (ui.Button(b.Doomed ? "Keep it" : b.Built < 1 ? "Cancel" /* v0.3.4 (v034-hand, B29): a site not yet built is cancelled, all paid back */ : "Deconstruct", 140)) { var keep = b.Doomed; foreach (var n in Chosen(c)) if (_war!.Building(n, out var one)) c.Battle.Give(new Order(OrderKind.Deconstruct, n, one.X, one.Z, one.X, one.Z, Then: keep)); c.Deeds.Did(keep ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; } // Build 5 (item 11): smart Deconstruct replaces "Take it down"; v0.1.2: to every one chosen

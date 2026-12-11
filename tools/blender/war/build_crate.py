@@ -5,6 +5,9 @@ shells standing in the middle, rockets lying across on the right, each bay a STA
     blender -b --factory-startup --python tools/blender/war/build_crate.py -- build [--out DIR]
     blender -b --factory-startup --python tools/blender/war/build_crate.py -- card [--pics DIR]
     blender -b --factory-startup --python tools/blender/war/build_crate.py -- render --pics DIR [--round N]
+    blender -b --factory-startup --python tools/blender/war/build_crate.py -- cradle [--out DIR]          v0.3.5 (v035-raid): cradle.place, cradle_ruin.place
+    blender -b --factory-startup --python tools/blender/war/build_crate.py -- card-cradle [--pics DIR]    building.cradle.png
+    blender -b --factory-startup --python tools/blender/war/build_crate.py -- render-cradle --pics DIR [--round N]
 
 build   writes into DIR (default assets/places):
           crate.place          the crate with all three bays (parts 1, 2, 3: cartridges, shells, rockets), drawn by PlacesPart today with Full
@@ -24,7 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.jo
 import build_war as bw  # noqa: E402  (the war buildings: helpers, KINDS, pictures)
 import check_assets as ca  # noqa: E402
 import kit  # noqa: E402
-from kit import V, at, rot, STACK  # noqa: E402
+from kit import V, at, rot, STACK, SWING  # noqa: E402
 
 HW, HD, H = bw.SIZE["crate"]            # half wide, half deep, height: the outside size, kept (the owner)
 WALL, FLOOR = .05, .1                   # plank thickness, floor top
@@ -148,7 +151,110 @@ def crate_ruin(k):
     bw.scatter(k, r, HW + .5, HD + .6, near(k, 6, 3, 0), ("lumps", "timber"), .25)
 
 
+# ------------------------------------------------------------------------------------------------ v0.3.5 (v035-raid, C17): the cradle, a young taken alive (GAME_BIBLE 8.52)
+# Two iron poles along X (its long side, as the crate's), 1.4 m apart, resting 0.5 m up on four short legs, rope wound where the four men's hands go (war.json crateCorners: 1.15 along,
+# 0.85 across, as the crate's handles); a sacking sling laced between them in a deep belly, a coarse rope net under it, and in the belly one pale young, curled, stirring (a SWING part,
+# moving always: the head's "idle" 1). One strip of orange tape on a pole. Its ruin: a pole snapped, the sling torn flat and empty on the ground, a dark stain of sap.
+
+CHW, CHD, CH = bw.SIZE["cradle"]           # 1.4 x 0.8 x 1.0 (war.json)
+POLE_Y, POLE_Z, POLE_R = .5, .7, .035      # the poles: height on their legs, half the gap between them, radius
+SL_X, SL_Z, SL_TOP, SL_LOW = .95, .62, .46, .1   # the sling: half length and half width, its edge's height, its belly's lowest point
+CRADLE_HANDLES = [[sx * 1.15, POLE_Y, sz * .85] for sx in (-1, 1) for sz in (-1, 1)]
+
+
+def sling_y(x, z):
+    """The sling's height at x, z: flat at its edges by the poles, sagging to its belly in the middle."""
+    u = min(1.0, abs(z) / SL_Z); v = min(1.0, abs(x) / SL_X); return SL_TOP - (SL_TOP - SL_LOW) * (1 - u * u) * (1 - v ** 6)
+
+
+def sling(k, nx, nz, layer="burlap", drop=0.0, skip=None):
+    """The sacking between the poles, both sides (a grid nx by nz); skip(i, j): leave that cell out (torn)."""
+    xs = [-SL_X + 2 * SL_X * i / nx for i in range(nx + 1)]; zs = [-SL_Z + 2 * SL_Z * j / nz for j in range(nz + 1)]
+    P = lambda i, j: (xs[i], sling_y(xs[i], zs[j]) - drop, zs[j])
+    for i in range(nx):
+        for j in range(nz):
+            if skip and skip(i, j): continue
+            q = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]; k.face(q[::-1], layer, .3, split=False); k.face(q, layer, .3, split=False)
+
+
+def rope_along(k, pts, r=.012, layer="burlap"):
+    for a, b in zip(pts, pts[1:]): k.cyl(a, b, r, layer, near(k, 5, 4, 3), caps=False)
+
+
+def pole(k, z, a=-CHW, b=CHW, y=POLE_Y):
+    """One pole along X with rope wound at both grips and caps on its ends."""
+    k.cyl((a, y, z), (b, y, z), POLE_R, "steel", near(k, 10, 6, 4))
+    for sx in (-1, 1):
+        g0, g1 = sx * .98, sx * 1.34
+        if min(a, b) <= min(g0, g1) and max(a, b) >= max(g0, g1): k.cyl((min(g0, g1), y, z), (max(g0, g1), y, z), POLE_R + .012, "burlap", near(k, 10, 6, 4))
+
+
+_GROWN = []
+
+
+def grown():
+    """The bug works' own shapes (tools/blender/bugworks/grown.py), loaded once: the young are made as the Warren's nursery piece makes them."""
+    if not _GROWN:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("grown", os.path.join(os.path.dirname(HERE), "bugworks", "grown.py")); m = importlib.util.module_from_spec(spec); sys.modules["grown"] = m; spec.loader.exec_module(m); _GROWN.append(m)
+    return _GROWN[0]
+
+
+def young(k):
+    """The young: the Warren's nursery piece's three pale grubs (warren_young, tools/blender/bugworks/stacks.py young), half again as big, curled together in the belly of the
+    sling, each with its dark wet head. They stir: the whole clutch rocks slowly about the long axis (SWING)."""
+    gr = grown(); S = 1.5; k.moving(SWING, (0, SL_TOP, 0), (1, 0, 0), .35, .09); first = len(k.faces)
+    for i in range(3):
+        a = i * 2 * math.pi / 3 + .4; cx, cz = math.cos(a) * .2 * S * 1.2, math.sin(a) * .2 * S * .7
+        pts = []
+        for s_ in (0, .25, .5, .75, 1.0):
+            x, z = cx + math.cos(a + s_ * 2.4) * .2 * S, cz + math.sin(a + s_ * 2.4) * .2 * S * .7; pts.append((x, SL_LOW + .09 * S + .3 * (sling_y(x, z) - SL_LOW) + .02 * s_, z))   # lying in the belly
+        gr.sweep(k, pts, .11 * S, .06 * S, "paste", n=gr.det(k, 6, 4), g0=.75, g1=.8); gr.blob(k, pts[0], .1 * S, .09 * S, .1 * S, "sap", g=.85, n=6, seed=30 + i)
+    k.faces[first:] = [f[:6] + (0.0,) + f[7:] for f in k.faces[first:]]   # the grown shapes' growth bytes off: here they are a still part of one of our places
+    k.still()
+
+
+def cradle(k):
+    for z in (-POLE_Z, POLE_Z): pole(k, z)
+    for sx in (-1, 1):
+        k.cyl((sx * 1.24, POLE_Y, -POLE_Z), (sx * 1.24, POLE_Y, POLE_Z), .022, "steel", near(k, 8, 5, 3))   # the spreaders that hold the poles apart
+        for sz in (-1, 1): k.cyl((sx * 1.22, POLE_Y, sz * POLE_Z), (sx * 1.3, 0, sz * .78), .02, "iron", near(k, 6, 4, 3)); k.box((sx * 1.3, .01, sz * .78), (.09, .02, .09), "iron", 0) if k.d < 2 else None   # four short legs
+    k.cyl((.22, POLE_Y, POLE_Z), (.36, POLE_Y, POLE_Z), POLE_R + .009, "orange", near(k, 10, 6, 4), caps=False)   # the army's orange tape: all that marks it ours
+    nx, nz = near(k, 12, 6, 3), near(k, 8, 4, 2); sling(k, nx, nz)
+    if k.d < 2:
+        for x in [-.8 + .4 * i for i in range(5)]:   # the lacing, edge to pole
+            for sz in (-1, 1): k.cyl((x, sling_y(x, sz * SL_Z), sz * SL_Z), (x, POLE_Y - .02, sz * (POLE_Z - .01)), .011, "burlap", 4, caps=False)
+        xs = [-SL_X + 2 * SL_X * i / nx for i in range(nx + 1)]; zs = [-SL_Z + 2 * SL_Z * j / nz for j in range(nz + 1)]   # the net under it, on the sling's own grid lines
+        for j in range(1, nz, 2): rope_along(k, [(x, sling_y(x, zs[j]) - .03, zs[j]) for x in xs])
+        for i in range(2, nx, 3): rope_along(k, [(xs[i], sling_y(xs[i], z) - .03, z) for z in zs])
+    young(k)
+
+
+def cradle_ruin(k):
+    """One pole snapped, the other thrown down; the sling torn open and slumped flat and empty on the ground, the net trailing; a dark stain of sap under it."""
+    r = random.Random(53)
+    k.face([(-.75, .006, -.45), (.1, .006, -.6), (.8, .006, -.2), (.6, .006, .5), (-.2, .006, .55), (-.85, .006, .15)][::-1], "sap", 0, split=False)   # the stain
+    k.cyl((-1.35, .04, -.62), (1.38, .05, -.5), POLE_R, "iron", near(k, 10, 6, 4))                                                                    # one pole, thrown down whole
+    for g in (-1, 1): k.cyl((g * 1.0 - .02, .04, -.62 + (g + 1) * .06), (g * 1.32, .045, -.6 + (g + 1) * .06), POLE_R + .012, "burlap", near(k, 8, 5, 3))
+    k.cyl((-1.4, .04, .72), (.05, .06, .6), POLE_R, "iron", near(k, 10, 6, 4))                                                                        # the other, snapped in two
+    k.cyl((.12, .05, .66), (1.36, .42, .74), POLE_R, "iron", near(k, 10, 6, 4))                                                                       # its end still up on a leg
+    k.cyl((1.3, 0, .8), (1.34, .42, .74), .02, "iron", near(k, 6, 4, 3)); k.cyl((-1.2, .02, .9), (-.9, .03, 1.05), .02, "iron", 4)                   # a leg standing, a leg lying
+    k.cyl((.04, .06, .6), (.13, .05, .66), POLE_R * .7, "steel", 5, caps=False)                                                                       # the bright break
+    k.cyl((.22, .052, .58), (.34, .054, .6), POLE_R + .009, "orange", near(k, 10, 6, 4), caps=False)
+    nx, nz = near(k, 10, 5, 3), near(k, 6, 3, 2); xs = [-.9 + 1.8 * i / nx for i in range(nx + 1)]; zs = [-.55 + 1.1 * j / nz for j in range(nz + 1)]
+    torn = {(i, j) for i in range(nx) for j in range(nz) if r.random() < .25} if k.d == 0 else set()
+    for i in range(nx):
+        for j in range(nz):
+            if (i, j) in torn: continue
+            q = [(xs[i], .02 + .02 * r.random(), zs[j]), (xs[i + 1], .02 + .02 * r.random(), zs[j]), (xs[i + 1], .02 + .02 * r.random(), zs[j + 1]), (xs[i], .02 + .02 * r.random(), zs[j + 1])]
+            k.face(q[::-1], "burlap", .5, split=False); k.face(q, "burlap", .5, split=False)
+    if k.d < 2:
+        for i in range(near(k, 5, 3, 0)): k.bar((r.uniform(-1, 1), .015, r.uniform(-.7, .9)), (r.uniform(-1.3, 1.3), .015, r.uniform(-.8, 1.1)), .02, .015, "burlap")   # the net, trailing
+    bw.scatter(k, r, CHW, CHD, near(k, 3, 1, 0), ("lumps", "earth"), .2)
+
+
 bw.KINDS["crate"] = [crate, crate_ruin]
+bw.KINDS["cradle"] = [cradle, cradle_ruin]   # v0.3.5 (v035-raid)
 PIECES = {"crate_box": crate_box, "crate_cartridges": cartridges, "crate_shells": shells, "crate_rockets": rockets}
 INFO = {"bays": {"box": "crate_box", **{b: "crate_" + b for b in BAYS}}, "handles": HANDLES, "_": "v0.1.2 (warart): parts 1-3 are the bays: cartridges, shells, rockets (STACK, emptied from the top)"}
 
@@ -157,6 +263,11 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []; opt = lambda key, d=None: argv[argv.index(key) + 1] if key in argv else d
     what = argv[0] if argv else "build"
     if opt("--out"): kit.PLACES = os.path.abspath(opt("--out"))
+    if what == "cradle":   # v0.3.5 (v035-raid): the cradle and its ruin only
+        kit.write("cradle", cradle, {"handles": CRADLE_HANDLES, "idle": 1, "_": "v0.3.5 (v035-raid): part 1 is the young, stirring (SWING); idle 1: it moves standing too"}); kit.write("cradle_ruin", cradle_ruin)
+        bad = ca.check_places(kit.PLACES, only=["cradle", "cradle_ruin"])
+        for p in bad: print("FAIL", p, flush=True)
+        sys.stdout.flush(); os._exit(1 if bad else 0)
     if what == "build":
         kit.write("crate", crate, INFO); kit.write("crate_ruin", crate_ruin)
         for n, f in PIECES.items(): kit.write(n, f)
@@ -166,6 +277,10 @@ def main():
     pics = opt("--pics") or os.path.join(kit.ROOT, "assets", "ui", "cards"); os.makedirs(pics, exist_ok=True)
     import bpy; bpy.ops.wm.read_factory_settings(use_empty=True)
     if what == "card": cam = bw.card_stage(); mats = bw.bb.materials(); bw.front34(cam, mats, "crate", os.path.join(pics, "building.crate.png"), card=True)
+    elif what == "card-cradle": cam = bw.card_stage(); mats = bw.bb.materials(); bw.front34(cam, mats, "cradle", os.path.join(pics, "building.cradle.png"), card=True)   # v0.3.5 (v035-raid)
+    elif what == "render-cradle":
+        cam = bw.stage(); mats = bw.bb.materials(); rnd = opt("--round", "1")
+        bw.front34(cam, mats, "cradle", os.path.join(pics, f"cradle_r{rnd}_front34.png")); bw.stages(cam, mats, "cradle", os.path.join(pics, f"cradle_r{rnd}_stages.png"))
     elif what == "render":
         cam = bw.stage(); mats = bw.bb.materials(); rnd = opt("--round", "1")
         bw.front34(cam, mats, "crate", os.path.join(pics, f"crate_r{rnd}_front34.png")); bw.stages(cam, mats, "crate", os.path.join(pics, f"crate_r{rnd}_stages.png"))
