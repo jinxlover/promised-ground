@@ -689,6 +689,8 @@ PLACE_PIECES |= {"wall_crib", "wall_crib_dented", "wall_crib_breached", "wall_po
 # v0.3.4 (v034-sky): the Sky gun's pit and the Gun nest (tools/blender/humans/build_war.py), and their turning pieces drawn on their own (Places/MountDraw.cs), which have no ruin
 PLACE_CLASS.update({"sky_gun": "medium", "gun_nest": "small", **{k: "small" for k in ("sky_gun_mount", "sky_gun_barrels", "gun_nest_mount", "gun_nest_barrels")}})
 PLACE_PIECES |= {"sky_gun_mount", "sky_gun_barrels", "gun_nest_mount", "gun_nest_barrels"}
+# v0.3.5 (v035-raid, tools/blender/war/build_crate.py cradle): the cradle (a young taken alive) and its ruin
+PLACE_CLASS.update({"cradle": "medium"})
 WAR_JSON = os.path.join(PROJECT, "data", "battle", "war.json")
 
 

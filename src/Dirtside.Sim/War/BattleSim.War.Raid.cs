@@ -355,7 +355,7 @@ public sealed partial class BattleSim
     {
         var m = _humans; var r = Rad; const float T = ISimView.TicksPerSecond; var k = m.Raid; var w = _w!;
         if (!ErrandSquad(k, m.RaidId)) { EndRaid(false); return; } if (m.RaidEscort >= 0 && !ErrandSquad(m.RaidEscort, _raidEscortId)) m.RaidEscort = -1;
-        if (_tick - m.RaidSince > MathF.Max(1, r.AiMost) * 60 * T) { EndRaid(m.RaidStage == 1); return; }
+        if (m.RaidStage != 3 && _tick - m.RaidSince > MathF.Max(1, r.AiMost) * 60 * T) { EndRaid(m.RaidStage == 1); return; } // given up (its time runs only while nothing goes on: see below)
         var q = _squads[k]; var tell = _tick - _raidAsked >= 20 * T; // its squads are told again at most every 20 s
         if (m.RaidStage == 1)
         {
@@ -373,6 +373,7 @@ public sealed partial class BattleSim
         if (c.Held || !ours && !Lifted(s) && CountNear(s.X, s.Z, MathF.Max(0, r.Guard), Side.Humans) == 0 && CountNear(s.X, s.Z, MathF.Max(0, r.Guard), Side.Bugs) > 0) Scorch(c.X, c.Z); // rather dead than theirs
         if (m.RaidStage == 2)
         {
+            if (ours && _lifts[lift].Stage >= LiftLifting) m.RaidSince = _tick; // carried: the long walk home is not given up
             if (ours && _lifts[lift].Stage >= LiftLifting && !_lifts[lift].Unload) { HumanDecide(k, new Told(OrderKind.Unload, k, w.Ship.X, w.Ship.Z)); _raidAsked = _tick; return; } // to the ship
             if (s.Study > 0 && !ours) { m.RaidStage = 3; m.RaidSince = _tick; tell = true; }
             else
