@@ -39,7 +39,7 @@ public sealed partial class BattleSim
     /// <summary>Whether the plating row What can plate our wall at X, Z (CanImprove's line branch; any thread: reads only).</summary>
     private BuildGuess CanPlate(in Told o)
     {
-        var d = _d.Buildings[o.What]; if (!d.CanBuild) return new BuildGuess(false, "That can't be built", -1, d.Seconds, false); if (!Unlocked(d.Needs)) return new BuildGuess(false, NeedsResearch, -1, d.Seconds, false);
+        var d = _d.Buildings[o.What]; if (!PlatingRow(d)) return new BuildGuess(false, "That can't be built over another", -1, 0, false); if (!d.CanBuild) return new BuildGuess(false, "That can't be built", -1, d.Seconds, false); if (!Unlocked(d.Needs)) return new BuildGuess(false, NeedsResearch, -1, d.Seconds, false);
         if (PlateHost(d, o.X, o.Z) is not { } host) return new BuildGuess(false, "Nothing here to improve", -1, d.Seconds, CanPay(Side.Humans, LineCost(d, 1)));
         var pay = CanPay(Side.Humans, PlatePrice(d, host.Long)); if (PlatingOn(host)) return new BuildGuess(false, "Being plated", -1, d.Seconds, pay); if (!Room()) return new BuildGuess(false, "No more buildings fit", -1, d.Seconds, pay);
         return new BuildGuess(true, "", -1, d.Seconds * host.Long, pay);
