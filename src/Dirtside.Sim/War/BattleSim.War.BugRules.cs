@@ -90,7 +90,7 @@ public sealed partial class BattleSim
     private void BlownIn(Structure s)
     {
         foreach (ref readonly var t in _hive.Tunnels.AsSpan()) if (t.Hole == s.Number && t.State is TunnelWaiting or TunnelOpen) return;
-        var r = HoleRadius * 1.6f; GroundCrater(s.X, s.Z, r, Side.Bugs); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, s.X, s.Z, 0, default, r));
+        var r = HoleRadius * 1.6f; GroundCrater(s.X, s.Z, r, Side.Bugs); CraterNoted(s.X, s.Z, r); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, s.X, s.Z, 0, default, r)); // v0.3.6 (v036-minds, D16): our explosives made it, so Masons may heal it (BattleSim.War.Heal.cs); still marked the bugs' (whose picks the online seat)
     }
 
     /// <summary>A bug hole is marked: Engineers will fill it.</summary>

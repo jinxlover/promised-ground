@@ -1,7 +1,8 @@
-# v0.3.6 track v036-minds: the ship's computer builds what it decides; colony scouts search new ground
+# v0.3.6 track v036-minds: the ship's computer builds what it decides; colony scouts search new ground; Masons heal our blasts in their holes
 
 Branch `track/v036-minds` from `c4b0dd78`. Worktree `E:/Dirtside-data/wt/v036-minds`. Plan: `E:/Dirtside-data/v036-prep/plan-v036-minds.md`.
-Release build: 0 errors, the old warnings only. No tests written or run, game not run (the owner's rule). Done, 11 Dec 2026.
+Merged `main-dirtside` at 8778cc36 (the strip: Deep Bore and new features out, fixes only) as 1c6716b7; the one conflict (war.json `humanAi._`) kept the strip's text plus this track's sentence, no bore words.
+Release build after the merge and D16: 0 errors, 22 warnings (the old ones). No tests written or run, game not run (the owner's rule). Done, 11 Dec 2026.
 
 | Item | What was done (file) |
 |---|---|
@@ -9,8 +10,9 @@ Release build: 0 errors, the old warnings only. No tests written or run, game no
 | D04 no beds, no team (both players) | `Build.cs`: `NoBeds(s)` beside `WhyWaits`. `Choose` passes over a waiting outline with no beds, and `Teams` lets a team go from one. Its word stays "Needs homes". |
 | D05 research, makes, kits wait | `HumanResearch` asks `HumanAfford` of what gets paid first (`FirstPaid`, which uses `Chain`'s order). The list is an order, so it waits and doesn't skip. `HumanMake` asks it too. `HumanKits` swaps `CanPay` for `HumanAfford`. `HumanSkyResearch` (`HumanSky.cs`) gets the same test, and research waits behind it. |
 | D06 the quarry's price | `HumanMines`: the price is no longer tested before the fields. A field inside the edge waits for its mine's price, and no depot goes toward a farther one meanwhile. Fields that are all outside get their depot. |
-| D07 wall first | `HumanPlan`: `HumanWalls(n)` now comes before `HumanGuns`, `HumanDefences` and `HumanStores`. `HumanPlates` and `HumanBore` are still last. |
+| D07 wall first | `HumanPlan`: `HumanWalls(n)` now comes before `HumanGuns`, `HumanDefences` and `HumanStores`. `HumanPlates` is still last (`HumanBore` went with the strip). |
 | D08 scouts turn | `HiveOpen.cs` `ScoutLeg`: the angle adds the trip (`Since / scoutEvery ticks * 0.9`), guarded. |
+| D16 Masons heal our blasts in bug holes | `BugRules.cs` `BlownIn` and `HiveDig.cs` `Crater(x, z, blown)` (FallsIn's and the cut tunnel's crater) now call `CraterNoted` after their `GroundCrater`. `whose` stays `Side.Bugs` (it picks the online seat). A hole the bugs or our shovels closed leaves no crater, so nothing new is noted for it. `Healable` still waits for quiet, no influence and no standing work near. hive.json `masons._` and BUG_INDUSTRY.md got one line each. Nothing bore-related. |
 | Docs, data | CONTROLS 1l.1; the war.json `humanAi._` sentence. No new numbers, icons, models or register lines (nothing new to see or hold). |
 
 ## Choices (nobody asks the owner)
@@ -20,7 +22,7 @@ Release build: 0 errors, the old warnings only. No tests written or run, game no
 
 ## Findings for the joiner and lead
 - **Wall vs the commander's ring (D07 watch point):** `CanBuild` for a wall line tests only influence, the landing box, Ridges and `_g.Fits` per piece. So a wall **may cross a trench outline**. A *dug* trench is ground, not a block, and `Fits`' slope test (steep x 2) will likely refuse a piece over it. `HumanWallLine` then tries other offsets and bearings. Not checked in game.
-- **Seat key overlap (contract):** `KeySwitch + works slot` (11000 + slot, `HumanMind.cs:24`) covers `KeyBore` 11000 (slot 0, the ship, never a works) and `KeyBuilders` 11010 (a works in slot 10). My pending test checks the order kind. A Switch and a Mend in the same thought can replace each other once; both are decided again on the next thought. A fix is a key outside 11000..11000+slots, and belongs to the contract owner.
+- **Seat key overlap (contract):** `KeySwitch + works slot` (11000 + slot, `HumanMind.cs:24`) covers `KeyBuilders` 11010 (a works in slot 10; `KeyBore` went with the strip). My pending test checks the order kind. A Switch and a Mend in the same thought can replace each other once; both are decided again on the next thought. A fix is a key outside 11000..11000+slots, and belongs to the contract owner.
 - No View/WarView/SideView/Orders change. `HumanMind.cs` is untouched; the contract wrote the Mend arm.
 
 ## Crash check needs (from the plan)
@@ -30,3 +32,4 @@ A war played as the bugs at 4x for a few minutes should show:
 - a wall from the landing stone
 - a player's gun pit with no beds left by its team
 - colony scouts sent twice.
+- a bug hole blown in by our charges, then later its crater filled with turf by Masons once the place is quiet (D16).
