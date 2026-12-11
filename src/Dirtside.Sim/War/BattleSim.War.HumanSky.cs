@@ -40,7 +40,7 @@ public sealed partial class BattleSim
     {
         var m = _humans; if (m.FlyerAt < 0) { if (!FlyerSeen()) return; m.FlyerAt = Math.Max(0, (int)_tick); }
         SkyNames(); var k = _skyGunKind; if (k < 0) return; var d = _d.Buildings[k]; var h = _d.HumanAi;
-        var have = Ours(k, out var pending); if (have >= h.SkyGuns || pending > 0 || !Unlocked(d.Needs) || !CanPay(Side.Humans, d.Cost)) return;
+        var have = Ours(k, out var pending); if (have >= h.SkyGuns || pending > 0 || !Unlocked(d.Needs) || !HumanAfford(d.Cost)) return; // v0.3.5 (v035-shipai, C02): HumanAfford in every pay test
         var w = _w!; var ship = new Vector2(w.Ship.X, w.Ship.Z); Vector2 at;
         switch (have % 3)
         {
@@ -115,7 +115,7 @@ public sealed partial class BattleSim
             if (!HumanOnMap(p, whole + 20) || NeedsInfluence(d) && EdgeDepth(p.X, p.Y) < whole || !HumanRoom(d, kind, p)) continue;
             var near = false; foreach (var s in _w.Buildings) if (!s.Ruin && s.Kind == kind && (s.X - p.X) * (s.X - p.X) + (s.Z - p.Y) * (s.Z - p.Y) < gap * gap) { near = true; break; } if (near) continue;
             var f = face - p; var l = f.Length(); var to = l < 1 ? p + new Vector2(0, 10) : p + f / l * 10; var o = new Told(OrderKind.Build, -1, p.X, p.Y, to.X, to.Y, What: kind);
-            var g = CanBuild(o); if (!g.Can || !g.CanPay) continue; HumanDecide(key, o); return true;
+            var g = CanBuild(o); if (!g.Can || !HumanPays(o)) continue; HumanDecide(key, o); return true;
         }
         return false;
     }

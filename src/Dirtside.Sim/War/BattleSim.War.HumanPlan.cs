@@ -15,7 +15,7 @@ public sealed partial class BattleSim
         var w = _w!; var h = _d.HumanAi; var ship = w.Ship; if (ship.Ruin) return;
         // a. homes, when the room left under the cap is short (and the cap can still grow)
         if (PopUsed() + PopReserved() + h.PopSpare > PopCap() && PopCap() < _d.Population.Most && !PendingOf(Purpose.Home))
-            foreach (var k in n.Homes) { if (k < 0 || !Unlocked(_d.Buildings[k].Needs) || !CanPay(Side.Humans, _d.Buildings[k].Cost)) continue; HumanPlaceNear(KeyHome, k); break; }
+            foreach (var k in n.Homes) { if (k < 0 || !Unlocked(_d.Buildings[k].Needs) || !HumanAfford(_d.Buildings[k].Cost)) continue; HumanPlaceNear(KeyHome, k); break; } // v0.3.5 (v035-shipai, C02): HumanAfford in every pay test
         // b. labourers and Engineers; the ship's people line holds at most war.humanAi.makingAtOnce of its makes at once, so research and the rest are never starved behind them
         var people = PeopleWaiting(); var most = h.MakingAtOnce; // v0.3.4 (v034-garrison, review 2): what waits at every line (the ship, the Muster halls, the Quarters)
         if (people < most && IdleWorkers() < h.IdleLabourers && HumanMake(KeyLabour, n.LabourMake)) people++;
@@ -34,9 +34,60 @@ public sealed partial class BattleSim
         HumanPlates(n); // v0.3.5 (contract; v035-siege, C14): it plates its walls (BattleSim.V035.cs)
     }
 
-    /// <summary>v0.3.5 (contract; v035-shipai, C02): what the computer player can pay for now. The contract's body is the store alone (as v0.3.4); v035-shipai takes off what its own
-    /// waiting outlines and seat orders are owed. Every pay test of the computer player asks this.</summary>
-    private bool HumanAfford(in Cost c) => CanPay(Side.Humans, c);
+    /// <summary>v0.3.5 (contract; v035-shipai, C02): what the computer player can pay for now: the store less what its own waiting outlines and its building orders still waiting in its
+    /// seat are owed (counted once a thought, CountOwed), so it never promises the same stone twice. Every pay test of the computer player asks this.</summary>
+    private bool HumanAfford(in Cost c)
+    {
+        CountOwed(); for (var g = 1; g < WarState.Goods; g++) { var need = c[(Good)g]; if (need > 0 && Stored(Side.Humans, (Good)g) - _humanOwed[g] < need) return false; } return true;
+    }
+
+    /// <summary>v0.3.5 (v035-shipai, C02): HumanAfford of what a building order would cost.</summary>
+    private bool HumanPays(in Told o) => HumanAfford(OrderPrice(o));
+
+    // v0.3.5 (v035-shipai, C02): what its own outlines and waiting orders are owed, a place for each good. Scratch: counted again at the first ask of each thought.
+    [Save.Made("scratch, counted again at the first ask of each thought")] private readonly int[] _humanOwed = new int[WarState.Goods];
+    [Save.Made("scratch, counted again at the first ask of each thought")] private int _humanOwedAt = -1;
+
+    /// <summary>Once a thought: the price of every outline of ours still waiting for goods (PayWaiting's ghosts, as PriceOf names them) and of every building order of its own still
+    /// waiting in its seat (its delay is longer than a thought, so the last thought's decisions are not outlines yet). Nothing made.</summary>
+    private void CountOwed()
+    {
+        if (_humanOwedAt == _tick || _w is not { } w) return; _humanOwedAt = _tick; Array.Clear(_humanOwed);
+        foreach (var s in w.Buildings) if (s.Side == Side.Humans && s.Waiting && !s.Ruin && s.Built < 1) Owe(PriceOf(s), 1);
+        var seat = _humans.Seat; for (var k = 0; k < seat.Count; k++) { ref readonly var p = ref seat.Pending[(seat.Head + k) % Seat.Ring]; if (p.Group >= 0 && p.Order.Kind == OrderKind.Build) Owe(OrderPrice(p.Order), 1); }
+    }
+
+    /// <summary>v0.3.5 (v035-shipai, C04): a building order of this kind waits in its seat (decided, not an outline yet).</summary>
+    private bool SeatBuilds(int kind)
+    {
+        var seat = _humans.Seat; for (var k = 0; k < seat.Count; k++) { ref readonly var p = ref seat.Pending[(seat.Head + k) % Seat.Ring]; if (p.Group >= 0 && p.Order.Kind == OrderKind.Build && p.Order.What == kind) return true; } return false;
+    }
+
+    private void Owe(in Cost c, int sign) { for (var g = 1; g < WarState.Goods; g++) _humanOwed[g] += sign * c[(Good)g]; }
+
+    /// <summary>HumanDecide, before a decision goes into its seat: a building order is owed from now on in this thought's count; one it replaces (the same key) is owed no more.</summary>
+    private void HumanOwes(int key, in Told o)
+    {
+        if (_humanOwedAt != _tick) return; var seat = _humans.Seat; // not counted yet this thought: CountOwed reads the seat itself
+        for (var k = 0; k < seat.Count; k++) { ref readonly var p = ref seat.Pending[(seat.Head + k) % Seat.Ring]; if (p.Group == key) { if (p.Order.Kind == OrderKind.Build) Owe(OrderPrice(p.Order), -1); break; } }
+        if (o.Kind == OrderKind.Build) Owe(OrderPrice(o), 1);
+    }
+
+    /// <summary>What a building order costs when it is placed: a line by its length (a plating line by the wall it faces), an Improve or a building by its row.</summary>
+    private Cost OrderPrice(in Told o)
+    {
+        if ((uint)o.What >= (uint)_d.Buildings.Length) return default; var d = _d.Buildings[o.What]; if (!Lined(d)) return d.Cost;
+        if (o.Force) return WallUnder(o.X, o.Z, MathF.Max(0.5f, Gt.Snap), out _, out _) is { } host ? PlatingOver(d, host) : d.Cost; // v035-siege's plating, over the wall under it
+        return LineCost(d, LineLength(o));
+    }
+
+    /// <summary>Review 2: what plating the wall host with the lined row d costs: d's line over the host's length less the host's own line (what v035-siege's PlatePrice charges, the
+    /// wall under it being the row d improves), never below nothing.</summary>
+    private Cost PlatingOver(BattleData.BuildingData d, Structure host)
+    {
+        var all = LineCost(d, host.Long); var old = LineCost(KindOf(host), host.Long);
+        return new Cost(Math.Max(0, all.Iron - old.Iron), Math.Max(0, all.Copper - old.Copper), Math.Max(0, all.Coal - old.Coal), Math.Max(0, all.Food - old.Food), Steel: Math.Max(0, all.Steel - old.Steel), Stone: Math.Max(0, all.Stone - old.Stone));
+    }
 
     // ---- Makes at the ship
 
@@ -124,7 +175,7 @@ public sealed partial class BattleSim
         for (var i = 0; i < n.Works.Length; i++)
         {
             var k = n.Works[i]; if (k < 0) continue; var d = _d.Buildings[k]; if (!Unlocked(d.Needs) || !InputsDug(d.Does) || Ours(k, out var pending) >= n.WorksMany[i] || pending > 0) continue;
-            if (!CanPay(Side.Humans, d.Cost)) return; HumanPlaceNear(KeyWorks, k); return;
+            if (!HumanAfford(d.Cost)) return; HumanPlaceNear(KeyWorks, k); return;
         }
     }
 
@@ -138,7 +189,9 @@ public sealed partial class BattleSim
     // ---- Mines and supply depots
 
     /// <summary>For each ore of the list with fewer mines than its many: a mine on the nearest found field of it with ore left, inside our influence. A field outside it: a supply depot at
-    /// the influence edge towards it. And a depot beside any mine farther than depotFrom from every store of ours. One mine and one depot outline at a time.</summary>
+    /// the influence edge towards it. And a depot beside any mine farther than depotFrom from every store of ours. One mine and one depot outline at a time.
+    /// v0.3.5 (v035-shipai, C01): a field its mine fits nowhere on, only just inside the edge, counts as outside; a depot that can't be placed doesn't end the look: the next ore is tried
+    /// (one war-log line when it can't, while the field is the same).</summary>
     private void HumanMines(HumanNameTable n)
     {
         var w = _w!; var h = _d.HumanAi; var patches = w.Planet.Patches; var depotPending = n.DepotKind < 0 || Rising(n.DepotKind);
@@ -147,13 +200,14 @@ public sealed partial class BattleSim
         {
             if (s.Side != Side.Humans || s.Ruin || KindOf(s).Does != Purpose.Mine || StoreWithin(s.X, s.Z, h.DepotFrom)) continue;
             var r = MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + MathF.Max(_d.Buildings[n.DepotKind].HalfWide, _d.Buildings[n.DepotKind].HalfDeep) + 4;
-            if (CanPay(Side.Humans, _d.Buildings[n.DepotKind].Cost) && HumanPlace(KeyDepot, n.DepotKind, new Vector2(s.X, s.Z), r, 6, new Vector2(w.Ship.X, w.Ship.Z))) { depotPending = true; break; }
+            if (HumanAfford(_d.Buildings[n.DepotKind].Cost) && HumanPlace(KeyDepot, n.DepotKind, new Vector2(s.X, s.Z), r, 6, new Vector2(w.Ship.X, w.Ship.Z))) { depotPending = true; break; }
         }
         if (n.MineKind < 0) return; // v0.3.4 (v034-stores): each good's own mine kind below (MineFor: a quarry on stone)
         var ship = new Vector2(w.Ship.X, w.Ship.Z); Span<bool> tried = patches.Length <= 1024 ? stackalloc bool[patches.Length] : new bool[patches.Length];
         for (var i = 0; i < n.MineGood.Length; i++)
         {
-            var g = n.MineGood[i]; if (g == Good.None || MinesOn(g) >= n.MinesMany[i]) continue; var mk = MineFor(n, g); if (mk < 0 || Rising(mk) || !CanPay(Side.Humans, _d.Buildings[mk].Cost)) continue; var far = -1; tried.Clear(); // v0.3.4 (v034-stores)
+            var g = n.MineGood[i]; if (g == Good.None || MinesOn(g) >= n.MinesMany[i]) continue; var mk = MineFor(n, g); if (mk < 0 || Rising(mk) || !HumanAfford(_d.Buildings[mk].Cost)) continue; var far = -1; tried.Clear(); // v0.3.4 (v034-stores)
+            var md = _d.Buildings[mk]; var mineWhole = MathF.Sqrt(md.HalfWide * md.HalfWide + md.HalfDeep * md.HalfDeep); // v0.3.5 (v035-shipai, C01): the depth of influence its mine needs (HumanPlace)
             for (var pass = 0; pass < patches.Length; pass++)
             {
                 var best = -1; var bd = float.MaxValue;
@@ -161,10 +215,19 @@ public sealed partial class BattleSim
                 if (best < 0) break; tried[best] = true; var field = patches[best];
                 if (EdgeDepth(field.X, field.Z) < -field.Radius) { if (far < 0) far = best; continue; } // outside our influence: a depot towards it, if nothing nearer will do
                 if (HumanPlace(KeyMine + i, mk, new Vector2(field.X, field.Z), 0, MathF.Max(2, field.Radius / 3), ship)) return;
+                if (far < 0 && EdgeDepth(field.X, field.Z) < mineWhole) far = best; // v0.3.5 (v035-shipai, C01): only just inside the edge and its mine fits nowhere: a depot towards it widens it
             }
-            if (far >= 0 && !depotPending && CanPay(Side.Humans, _d.Buildings[n.DepotKind].Cost)) { HumanDepotToward(n.DepotKind, patches[far]); return; }
+            if (far < 0 || depotPending || !HumanAfford(_d.Buildings[n.DepotKind].Cost)) continue;
+            var gi = (int)g; if ((uint)gi >= (uint)_noDepotField.Length) continue;
+            if (HumanDepotToward(n.DepotKind, patches[far])) { _noDepotField[gi] = 0; return; } // v0.3.5 (v035-shipai, C01): placed; else the next ore of the list is tried
+            if (_noDepotField[gi] != far + 1 && gi < NoDepotWords.Length) { _noDepotField[gi] = far + 1; Think(NoDepotWords[gi], patches[far].X, patches[far].Z); } // review 3: once per field for each good
         }
     }
+
+    /// <summary>v0.3.5 (v035-shipai, C01): the war-log line when no supply depot fits on the way to a field of a good (made once, as EnoughWords); the field it was said for last.</summary>
+    private static string[] NoDepotWords => _noDepotWords ??= [.. GoodWords.Select(w => w == "" ? "" : "The ship's computer: no room for a supply depot toward the " + w)]; // made at its first use: GoodWords is in another file (Supply.cs), whose fields may start later
+    private static string[]? _noDepotWords;
+    [Save.Made("only spaces the war-log line; after a load it may be said once more")] private readonly int[] _noDepotField = new int[WarState.Goods]; // review 3: for each good, the field it was said for last, plus one (0: none)
 
     /// <summary>Our mines (standing or rising) on fields of this ore.</summary>
     private int MinesOn(Good g)
@@ -178,13 +241,16 @@ public sealed partial class BattleSim
         foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || s.Ruin || KindOf(s).Does is not (Purpose.Headquarters or Purpose.Depot)) continue; if ((s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z) <= far * far) return true; } return false;
     }
 
-    /// <summary>A supply depot just inside the influence edge on the way from the ship to a field outside it: it widens the influence towards the field.</summary>
-    private void HumanDepotToward(int depot, Patch field)
+    /// <summary>A supply depot just inside the influence edge on the way from the ship to a field outside it: it widens the influence towards the field. v0.3.5 (v035-shipai, C01):
+    /// where it won't fit, the spot steps back toward the ship humanAi.depotBack m, up to humanAi.depotTries times. True: decided.</summary>
+    private bool HumanDepotToward(int depot, Patch field)
     {
-        var w = _w!; var from = new Vector2(w.Ship.X, w.Ship.Z); var to = new Vector2(field.X, field.Z); var l = Vector2.Distance(from, to); if (l < 1) return; var dir = (to - from) / l;
+        var w = _w!; var from = new Vector2(w.Ship.X, w.Ship.Z); var to = new Vector2(field.X, field.Z); var l = Vector2.Distance(from, to); if (l < 1) return false; var dir = (to - from) / l;
         var d = _d.Buildings[depot]; var whole = MathF.Sqrt(d.HalfWide * d.HalfWide + d.HalfDeep * d.HalfDeep) + 2; var at = from;
         for (var r = 0f; r < l; r += 10) { var p = from + dir * r; if (EdgeDepth(p.X, p.Y) < whole) break; at = p; }
-        HumanPlace(KeyDepot, depot, at, 0, 6, from);
+        var h = _d.HumanAi; var back = MathF.Max(1, h.DepotBack); var tries = Math.Max(0, h.DepotTries);
+        for (var k = 0; k <= tries; k++) { var p = at - dir * (back * k); if (k > 0 && Vector2.Dot(p - from, dir) <= 0) break; if (HumanPlace(KeyDepot, depot, p, 0, 6, from)) return true; } // never back past the ship
+        return false;
     }
 
     // ---- Guns and defences, on the side the bugs come from
@@ -194,7 +260,7 @@ public sealed partial class BattleSim
     {
         for (var i = 0; i < n.Guns.Length; i++)
         {
-            var k = n.Guns[i]; if (k < 0) continue; var d = _d.Buildings[k]; var have = Ours(k, out var pending); if (!Unlocked(d.Needs) || have >= n.GunsMany[i] || pending > 0 || !CanPay(Side.Humans, d.Cost)) continue;
+            var k = n.Guns[i]; if (k < 0) continue; var d = _d.Buildings[k]; var have = Ours(k, out var pending); if (!Unlocked(d.Needs) || have >= n.GunsMany[i] || pending > 0 || !HumanAfford(d.Cost)) continue;
             if (d.Does == Purpose.Gun && GunsUsed(d.Mortar > 0) >= _tubes.Length / 2) continue; // all of that kind's gun places are taken (CanBuild's "Most howitzers")
             HumanPlaceOut(KeyGun + i, k, have, _d.HumanAi.GunsOut, 0); return;
         }
@@ -208,6 +274,7 @@ public sealed partial class BattleSim
         for (var i = 0; i < n.Defences.Length; i++)
         {
             var k = n.Defences[i]; if (k < 0) continue; var d = _d.Buildings[k]; if (d.Does is Purpose.Wall or Purpose.Gate) continue; /* v0.3.4 (v034-walls): walls and their gate are HumanWalls' (BattleSim.War.Walls.cs) */ var have = Ours(k, out var pending); if (!Unlocked(d.Needs) || have >= n.DefencesMany[i] || pending > 0) continue;
+            if (d.OnWall == 1 && HumanTowerEnd(k, out _, out _)) continue; // v0.3.5 (v035-shipai, C04): a tower goes on a free end of its half-laid wall (HumanWalls); none free: out in front, as before
             var outside = !NeedsInfluence(d) || Lined(d) /* v0.3.2 (v032-field, review): lines skip influence in CanBuild, so wire and mine belts go out in front (wireOut, minesOut) */; var h = _d.HumanAi; if (HumanPlaceOut(KeyDefence + i, k, have, 1, outside ? Lined(d) ? d.Does == Purpose.Mines ? h.MinesOut : h.WireOut : h.DefenceOut : -h.DefenceIn) /* v0.3.2 (v032-field): mine belts in front of the wire (humanAi.minesOut) */) return; // v0.3.1 (plan 05 M-o, Q12): wire well out in front (humanAi.wireOut), out of the bugs' throw from the trench
         }
     }
@@ -223,7 +290,7 @@ public sealed partial class BattleSim
         for (var t = 0; t < tries; t++)
         {
             var at = c + dir * ((t + 1) / 2 * h.WireStep * (t % 2 == 0 ? -1 : 1)); var o = new Told(OrderKind.Build, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: kind);
-            if (!HumanOnMap(at, 30)) continue; var g = CanBuild(o); if (!g.Can || !g.CanPay) continue; HumanDecide(key, o); return true;
+            if (!HumanOnMap(at, 30)) continue; var g = CanBuild(o); if (!g.Can || !HumanPays(o)) continue; HumanDecide(key, o); return true;
         }
         return false;
     }
@@ -259,20 +326,32 @@ public sealed partial class BattleSim
             var r = r0 + step * MathF.Sqrt(t); var a = turn + t * 2.39996f; var p = c + new Vector2(MathF.Sin(a), MathF.Cos(a)) * r;
             if (!HumanOnMap(p, whole + 20) || NeedsInfluence(d) && EdgeDepth(p.X, p.Y) < whole || !HumanRoom(d, kind, p)) continue;
             var f = face - p; var l = f.Length(); var to = l < 1 ? p + new Vector2(0, 10) : p + f / l * 10; var o = new Told(OrderKind.Build, -1, p.X, p.Y, to.X, to.Y, What: kind);
-            var g = CanBuild(o); if (!g.Can || !g.CanPay) continue; HumanDecide(key, o); return true;
+            var g = CanBuild(o); if (!g.Can || !HumanPays(o)) continue; HumanDecide(key, o); return true;
         }
         return false;
     }
 
     private bool HumanOnMap(Vector2 p, float margin) => MathF.Abs(p.X) < _g.Half - margin && MathF.Abs(p.Y) < _g.Half - margin;
 
-    /// <summary>CanBuild's own room test (another building too near, the kind's own gap), asked first without words.</summary>
+    /// <summary>CanBuild's own room test (another building too near, the kind's own gap), asked first without words. v0.3.5 (v035-shipai, C03): and never on its own wall lines: a
+    /// building that does not stand on walls keeps its box, grown by the wall's joint clearance, ditch and step, off the axis of every wall of ours (a building there makes a hole).</summary>
     private bool HumanRoom(BattleData.BuildingData d, int kind, Vector2 p)
     {
+        var onWalls = d.OnWall == 0 && d.Whose == Side.Humans; var keep = MathF.Sqrt(d.HalfWide * d.HalfWide + d.HalfDeep * d.HalfDeep) + MathF.Max(0, Wl.JointClear) + MathF.Max(0, Wl.DitchAt) + MathF.Max(0, Wl.StepAt);
         foreach (var s in _w!.Buildings)
         {
-            if (s.Ruin) continue; var k = KindOf(s); if (Lined(k) || k.Does == Purpose.Pile) continue; var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - p.X) * (s.X - p.X) + (s.Z - p.Y) * (s.Z - p.Y);
+            if (s.Ruin) continue; var k = KindOf(s);
+            if (onWalls && s.Side == Side.Humans && IsWallLine(s) && Vector2.DistanceSquared(new Vector2(s.X, s.Z), p) < (s.Long / 2 + keep) * (s.Long / 2 + keep)) { var a = LineStart(s); var dir = Along(s); var m = Math.Clamp(Vector2.Dot(p - a, dir), 0, s.Long); if (Vector2.Distance(a + dir * m, p) < keep) return false; }
+            if (Lined(k) || k.Does == Purpose.Pile) continue; var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - p.X) * (s.X - p.X) + (s.Z - p.Y) * (s.Z - p.Y);
             if (d2 < r * r || d.Gap > 0 && s.Kind == kind && d2 < d.Gap * d.Gap) return false;
+        }
+        if (!onWalls) return true; // review 1: and off the wall lines still waiting in its seat (decided, not outlines yet: its delay is longer than a thought)
+        var seat = _humans.Seat;
+        for (var q = 0; q < seat.Count; q++)
+        {
+            ref readonly var pe = ref seat.Pending[(seat.Head + q) % Seat.Ring]; var o = pe.Order; if (pe.Group < 0 || o.Kind != OrderKind.Build || o.Force || (uint)o.What >= (uint)_d.Buildings.Length) continue; // Force: a plating line over a wall, no wall of its own
+            var k = _d.Buildings[o.What]; if (!Lined(k) || k.Does != Purpose.Wall) continue; var a = new Vector2(o.X, o.Z); var v = new Vector2(o.ToX, o.ToZ) - a; var l = v.Length(); if (l < 0.01f) continue;
+            var dir = v / l; var len = LineLength(o); var m = Math.Clamp(Vector2.Dot(p - a, dir), 0, len); if (Vector2.Distance(a + dir * m, p) < keep) return false;
         }
         return true;
     }

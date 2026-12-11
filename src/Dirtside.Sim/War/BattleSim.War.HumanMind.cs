@@ -36,7 +36,7 @@ public sealed partial class BattleSim
     internal void HumanSeatFromData(Seat seat) { var h = _d.HumanAi; seat.Delay = h.Delay; seat.Hand = h.Orders; seat.Per = h.OrdersPer; }
 
     /// <summary>A decision: it lands from the seat after the delay.</summary>
-    private void HumanDecide(int key, in Told o) { var seat = _humans.Seat; HumanSeatFromData(seat); seat.Decide(key, o, _tick); }
+    private void HumanDecide(int key, in Told o) { var seat = _humans.Seat; HumanSeatFromData(seat); HumanOwes(key, o); /* v0.3.5 (v035-shipai, C02): owed from now on (HumanPlan.cs) */ seat.Decide(key, o, _tick); }
 
     /// <summary>One thought: what each errand needs now, the army, then the economy, each need at most one new decision.</summary>
     private void HumanThink()

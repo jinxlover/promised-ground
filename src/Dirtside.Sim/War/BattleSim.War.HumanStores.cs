@@ -40,7 +40,7 @@ public sealed partial class BattleSim
     /// <summary>One Magazine (humanAi.magazines) beside the works that make ammunition, humanAi.magazineFromHomes from every home of ours. True: decided.</summary>
     private bool HumanMagazine(BattleData.HumanAiData h)
     {
-        var k = _magazineKind; if (k < 0 || h.Magazines <= 0) return false; var d = _d.Buildings[k]; if (!Unlocked(d.Needs) || Ours(k, out var pending) >= h.Magazines || pending > 0 || !CanPay(Side.Humans, d.Cost)) return false;
+        var k = _magazineKind; if (k < 0 || h.Magazines <= 0) return false; var d = _d.Buildings[k]; if (!Unlocked(d.Needs) || Ours(k, out var pending) >= h.Magazines || pending > 0 || !HumanAfford(d.Cost)) return false; // v0.3.5 (v035-shipai, C02): HumanAfford in every pay test
         Structure? works = null; var w = _w!; var ship = new Vector2(w.Ship.X, w.Ship.Z); var bd = float.MaxValue;
         foreach (var s in w.Buildings) { if (s.Side != Side.Humans || !s.Stands || !Maker(s) || !Ammo(MadeBy(s))) continue; var a = Vector2.DistanceSquared(ship, new(s.X, s.Z)); if (a < bd) { bd = a; works = s; } }
         if (works is null) return false; // nothing makes ammunition yet: no need of one
@@ -51,7 +51,7 @@ public sealed partial class BattleSim
             var a = turn + t * 2.39996f; var p = c + new Vector2(MathF.Sin(a), MathF.Cos(a)) * (r0 + step * MathF.Sqrt(t));
             if (!HumanOnMap(p, whole + 20) || NeedsInfluence(d) && EdgeDepth(p.X, p.Y) < whole || !HumanRoom(d, k, p) || NearHome(p, h.MagazineFromHomes + whole)) continue;
             var f = ship - p; var l = f.Length(); var to = l < 1 ? p + new Vector2(0, 10) : p + f / l * 10; var o = new Told(OrderKind.Build, -1, p.X, p.Y, to.X, to.Y, What: k);
-            var g = CanBuild(o); if (!g.Can || !g.CanPay) continue; HumanDecide(KeyMagazine, o); return true;
+            var g = CanBuild(o); if (!g.Can || !HumanPays(o)) continue; HumanDecide(KeyMagazine, o); return true;
         }
         return false;
     }
@@ -66,7 +66,7 @@ public sealed partial class BattleSim
     /// <summary>A Goods yard over the depot nearest the ship while a bulk good has no room left in the network, at most humanAi.yardsPerAge for each age past the first. True: decided.</summary>
     private bool HumanYard(BattleData.HumanAiData h)
     {
-        var k = _yardKind; if (k < 0) return false; var d = _d.Buildings[k]; if (!Unlocked(d.Needs) || !CanPay(Side.Humans, d.Cost)) return false;
+        var k = _yardKind; if (k < 0) return false; var d = _d.Buildings[k]; if (!Unlocked(d.Needs) || !HumanAfford(d.Cost)) return false;
         if (Ours(k, out var pending) >= Math.Max(0, h.YardsPerAge) * Math.Max(0, AgeOf() - 1) || pending > 0) return false;
         var full = false; for (var g = 1; g < WarState.Goods && !full; g++) if (Bulk((Good)g) && NetCap((Good)g) > 0 && NetStock((Good)g) >= NetCap((Good)g)) full = true; if (!full) return false;
         return HumanImprove(KeyYard, k, 0);
@@ -75,7 +75,7 @@ public sealed partial class BattleSim
     /// <summary>One more of a better kind over the old one nearest the ship, while fewer than most stand or rise and none is rising. True: decided.</summary>
     private bool HumanImproveOne(int key, int k, int most, int left)
     {
-        if (k < 0 || most <= 0) return false; var d = _d.Buildings[k]; if (!Unlocked(d.Needs) || !CanPay(Side.Humans, d.Cost) || Ours(k, out var pending) >= most || pending > 0) return false;
+        if (k < 0 || most <= 0) return false; var d = _d.Buildings[k]; if (!Unlocked(d.Needs) || !HumanAfford(d.Cost) || Ours(k, out var pending) >= most || pending > 0) return false;
         return HumanImprove(key, k, left);
     }
 
@@ -91,6 +91,6 @@ public sealed partial class BattleSim
             var a = Vector2.DistanceSquared(ship, new(s.X, s.Z)); if (a < bd) { bd = a; best = s; }
         }
         if (best is null) return false; var o = new Told(OrderKind.Build, -1, best.X, best.Z, best.X + MathF.Sin(best.Yaw) * 10, best.Z + MathF.Cos(best.Yaw) * 10, What: k, Force: true);
-        var g = CanBuild(o); if (!g.Can || !g.CanPay) return false; HumanDecide(key, o); return true;
+        var g = CanBuild(o); if (!g.Can || !HumanPays(o)) return false; HumanDecide(key, o); return true;
     }
 }

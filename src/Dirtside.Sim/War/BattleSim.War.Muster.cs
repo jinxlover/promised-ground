@@ -152,7 +152,7 @@ public sealed partial class BattleSim
     partial void HumanGarrison(HumanNameTable n)
     {
         var w = _w!; if (_platedKind == -2) { _platedKind = BuildingKind("plated_bunker"); _bunkerKind = BuildingKind("bunker"); } if (_platedKind < 0 || _bunkerKind < 0) return;
-        var d = _d.Buildings[_platedKind]; if (!d.CanBuild || !Unlocked(d.Needs) || !CanPay(Side.Humans, d.Cost) || Stored(Side.Humans, Good.Steel) < d.Steel + _d.Muster.PlateKeep) return;
+        var d = _d.Buildings[_platedKind]; if (!d.CanBuild || !Unlocked(d.Needs) || !HumanAfford(d.Cost) /* v0.3.5 (v035-shipai, C02) */ || Stored(Side.Humans, Good.Steel) < d.Steel + _d.Muster.PlateKeep) return;
         Structure? best = null; var bd = float.MaxValue;
         foreach (var s in w.Buildings)
         {
