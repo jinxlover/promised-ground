@@ -105,14 +105,14 @@ public sealed partial class BattleSim
     /// (<see cref="PictureWaits"/>), the batch ends there with no reason (why stays ""): fewer ticks than asked, and fast time goes on. The ask still bounds every batch.</remarks>
     public int Run(int ticks, out string why)
     {
-        why = ""; if (_w is null || !Quiet(out why)) { Step(); return 1; } var n = 0; _hush = true; try { while (n < ticks) { Step(); n++; _keep = true; if (!Quiet(out why)) break; if (n < ticks && TimeIsUp()) break; } } finally { _hush = _keep = false; } Show(); return n;
+        why = ""; if (_w is null || !Quiet(out why)) { Step(); return 1; } var n = 0; _hush = true; _crew.Warm = true; /* v0.3.7 (pace, S2) */ try { while (n < ticks) { Step(); n++; _keep = true; if (!Quiet(out why)) break; if (n < ticks && TimeIsUp()) break; } } finally { _hush = _keep = false; _crew.Warm = false; } Show(); return n;
     }
     /// <summary>v0.3.3 (v033-perf 4a): at 2x and 4x, the frame's ticks stepped in one go beside the card (IWar.Batch): every happening of them stays in the list for the picture,
     /// as fast time keeps them, and it never stops early for a quiet war ending (only for the war's end). The same war as stepping them one by one.</summary>
     public int Batch(int ticks)
     {
         if (_w is null || End != BattleEnd.None || ticks <= 1) { Step(); return 1; }
-        var n = 0; _hush = true; try { while (n < ticks) { Step(); n++; _keep = true; if (End != BattleEnd.None) break; if (n < ticks && TimeIsUp()) break; } } finally { _hush = _keep = false; } Show(); return n; // v0.3.7 (pace, F03): the same clock as Run
+        var n = 0; _hush = true; _crew.Warm = true; /* v0.3.7 (pace, S2) */ try { while (n < ticks) { Step(); n++; _keep = true; if (End != BattleEnd.None) break; if (n < ticks && TimeIsUp()) break; } } finally { _hush = _keep = false; _crew.Warm = false; } Show(); return n; // v0.3.7 (pace, F03): the same clock as Run
     }
     /// <summary>v0.3.7 (pace, F03): the earliest moment a batch (Run, Batch) may end before its count, as a Stopwatch timestamp; 0: never, the whole count is stepped (tools, checks).
     /// Set by the window before each batch, with <see cref="PictureWaits"/>. Not saved: only of use within one batch.</summary>

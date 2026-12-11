@@ -23,6 +23,10 @@ internal sealed class Crew : IDisposable
     }
 
     public int Workers { get; }
+    /// <summary>v0.3.7 (pace, S2): set by the battle while a batch of ticks runs (fast time, 2x and 4x): a worker with nothing to do spins up to <see cref="WarmFor"/> more before it
+    /// sleeps, so the one-thread parts of a tick (the war step, Show) don't send them to sleep and every next run need not wake them. How threads wait, not a rule.</summary>
+    public volatile bool Warm;
+    private static readonly long WarmFor = Stopwatch.Frequency * 3 / 2000; // 1.5 ms
     /// <summary>v0.3.7 (pace, F19): measuring only, written by the calling thread. Runs handed out to the threads; how many of them had to wake sleeping threads, and how many
     /// were woken; Stopwatch ticks in all runs, and in the caller's wait at a run's end for the others (its join).</summary>
     public long Runs, Wakes, Woken, RunTicks, JoinTicks;
@@ -57,6 +61,7 @@ internal sealed class Crew : IDisposable
         {
             var g = Job(Volatile.Read(ref _ticket)); if (g != seen) { seen = g; Take(g, worker); continue; }
             var spins = 0; while (spins < 300 && Job(Volatile.Read(ref _ticket)) == seen) { Thread.SpinWait(20); spins++; }
+            if (Warm) { var until = Stopwatch.GetTimestamp() + WarmFor; while (Warm && Job(Volatile.Read(ref _ticket)) == seen && Stopwatch.GetTimestamp() < until) Thread.SpinWait(20); } // v0.3.7 (pace, S2)
             if (Job(Volatile.Read(ref _ticket)) != seen) continue;
             Interlocked.Increment(ref _sleeping); if (Job(Volatile.Read(ref _ticket)) == seen && !_stop) _wake.Wait(50); Interlocked.Decrement(ref _sleeping);
         }
