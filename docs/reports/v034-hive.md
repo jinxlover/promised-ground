@@ -23,7 +23,7 @@ Branch `track/v034-hive`, worktree `E:/Dirtside-data/wt/v034-hive`, from `d24b96
 **View rule lines:** `PlaceNow` Gardens, GardensMost, Warrens, WarrenRoom, Feeler, Cistern; `BugNow.TakeBack`; `BuildGuess` Place, Key, Share, Snapped, SnapX/Z/Yaw filled
 (CanGrow, CanGrowWork); `CopyStocks` bugs' Most adds Cisterns; `CopyWrecks` carries Kind Ruin (never drawn: its picture arrays hold none). No new view fields, no wire change.
 
-**Lines in other tracks' files (minimal hunks):** `Jobs.cs` (stores) ruin clear time and gang ring; `Build.cs` (walls) "Clear the ruin first" only for ours; `HumanMind.cs` HumanMay
+**Lines in other tracks' files (minimal hunks):** `Jobs.cs` (stores) ruin clear time and gang ring; `Build.cs` (walls) our ruins block building ("Clear the ruin first"), bug husks don't (only their own low block, through Fits; the blocker now finds lying ruins and husks); `CommandsIntent.cs:124` (hand) "Clear this ruin" over a ruin's shadow; `HumanMind.cs` HumanMay
 allows Deconstruct (group -1); `HiveMail.cs` OnErrand routes ErrandStrip (the contract missed it) and the doing hook; `BugHands.cs` (hand) Keys for the four kinds;
 `check_assets.py` BUG_MORE + cistern, listening_floor.
 
@@ -34,3 +34,9 @@ it as Improve does); the computer Hive keeps two gardens (four is the bug player
 **For the joiner / lead:** walls' Masons-on-a-line-front edits the same `MasonsHive`/`GrowBugWorks`/`Builds` lines; keep both (my mend checks `BugMending`/`Hurt034`). Ridge piece
 mending (walls' `MendPieces`) is not called from the mend yet: it does not exist on this branch. Hand: draw the ghost at `BuildGuess.SnapX/Z/Yaw` when `Snapped`, word `Key`
 (`noplace`, `taken`, `tall`, `circle`, `husk`), show `panel.refund.part`, and the bug panel's husk line `panel.husk` if wanted. Remake the icon sheet after the last join.
+
+**Review fixes (after ae29fda8):** (1) the computer Hive's growth line was commented out by a misplaced note: fixed, its works grow again. (2) Husks no longer block our building
+beside them (plan 5); our ruins still do. (4) Masons leave a hurt work when the store can't pay its sap, and outlines get Masons before mending. (5) Biters stripping a ruin stop at
+its longer half and a step (as the labourers' gangs), so they reach it from any face. (3) rejected for this track: v034-hand already words both ruin lines ("Labourers can clear it",
+`WarLabels.RuinWords`, WarLabels.cs:85 and WarPanels.cs:237 on track/v034-hand); I only changed the hover badge.
+**Joiner:** v034-stores' new "Mend this" badge (CommandsIntent.cs) never sees a ruin (HandHouse skips ruins), so no clash with "Clear this ruin".

@@ -140,6 +140,8 @@ public sealed partial class BattleSim
     private bool BugMending(Structure s) => s.Side == Side.Bugs && s.Built >= 1 && !s.Ruin && s != _w!.Hive && KindOf(s).Does is not (Purpose.BugHole or Purpose.Headquarters) && Md.Mend > 0 && s.Hp < FullHp(s) && QuietAt(s.X, s.Z);
     /// <summary>A work hurt enough to send Masons to it (under masons.mendBelow of its health).</summary>
     private bool Hurt034(Structure s) => BugMending(s) && s.Hp < FullHp(s) * Math.Clamp(Md.MendBelow, 0, 1);
+    /// <summary>The store can pay what mending s owes, and some sap more: otherwise its Masons go home (outlines already paid for get the hands).</summary>
+    private bool MendPaid(Structure s) => CanPay(Side.Bugs, new Cost(0, 0, 0, Math.Max(1, (int)MathF.Ceiling(s.Mended))));
 
     /// <summary>Every tick, a finished work with Masons at it: masons.mend health a second each (at most masons.mendMost), masons.mendSap sap for each 100 health, paid as it comes whole.
     /// No sap: it waits. A fight near ends it (MasonsHive sends them home within the second).</summary>

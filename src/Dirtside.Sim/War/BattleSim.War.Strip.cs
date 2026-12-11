@@ -60,7 +60,7 @@ public sealed partial class BattleSim
             if (b.Wait <= 0) { fx.Add(FxKind.Toil, i, -1); b.Wait = 1; } if (b.Act != Act.Idle) Do(ref b, Act.Idle); return;
         }
         var r = _strip[i] - 1; if ((uint)r >= (uint)w.Wrecks.Length || !w.Wrecks[r].Used || w.Wrecks[r].IronBack <= 0) { Move(i, ref b, 0, 0, false); if (b.Act != Act.Idle) Do(ref b, Act.Idle); return; } // StripErrands ends it
-        ref readonly var wr = ref w.Wrecks[r]; var edge = 2.5f; if (wr.Kind == WreckKind.Ruin && RuinOfShadow(r) is { } ruin) { var d = KindOf(ruin); edge = MathF.Min(d.HalfWide, d.HalfDeep) + 0.8f; }
+        ref readonly var wr = ref w.Wrecks[r]; var edge = wr.Kind == WreckKind.Ruin ? WreckEdge(r) : 2.5f; // a ruin: its longer half and a step, as the labourers' gangs (reachable from every face)
         if (!WalkTo(i, ref b, wr.X, wr.Z, edge + k.Radius, k.Walk * pace, Act.Walk)) return;
         b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(wr.X - b.X, wr.Z - b.Z), k.Turn * Dt);
         if (b.Act != Act.Work) { Do(ref b, Act.Work); b.Work = 0; b.Wait = MathF.Max(0.5f, _d.Strip.Seconds) * b.Dice.Range(0.85f, 1.15f); return; } // cuts it loose (a Work with no Work left: never a mound)

@@ -38,7 +38,7 @@ public sealed partial class BattleSim
         if (NextGrowth() is not { } row) return; var kind = BuildingKind(row.Building); if (kind < 0) return; var c = _d.Buildings[kind].Cost; var reserve = (int)MathF.Ceiling(MathF.Max(0, Gw.Reserve));
         var can = m.Growing < 0 && m.BodiesHome >= row.Dead && (_tick - m.GrowLostAt) * Dt >= Gw.Again && (m.Now is null || m.Now.Phase == HiveAttack.Ended) && CanPay(Side.Bugs, c with { Food = c.Food + reserve });
         if (!Noticed(GrowClock, can) || GrowRing(row) is not { } at) return;
-        var put = (HuskOfKind(kind, w.Hive.X, w.Hive.Z, MathF.Max(a0(at), at[1]) + MathF.Max(0, _d.Husk.Snap)) is { } husk ? RaiseOnHusk(husk, kind) : null) ?? Raise(row.Building, w.Hive.X, w.Hive.Z, a0(at), MathF.Max(a0(at), at[1])); if (put is null) return; // v0.3.4 (v034-hive, B15): on its husk first m.Growing = put.Number; Think($"Grows a {_d.Buildings[put.Kind].Shown.ToLowerInvariant()}", put.X, put.Z);
+        var put = (HuskOfKind(kind, w.Hive.X, w.Hive.Z, MathF.Max(a0(at), at[1]) + MathF.Max(0, _d.Husk.Snap)) is { } husk ? RaiseOnHusk(husk, kind) : null) ?? Raise(row.Building, w.Hive.X, w.Hive.Z, a0(at), MathF.Max(a0(at), at[1])); if (put is null) return; m.Growing = put.Number; Think($"Grows a {_d.Buildings[put.Kind].Shown.ToLowerInvariant()}", put.X, put.Z); // v0.3.4 (v034-hive, B15): on its husk first
         static float a0(float[] at) => MathF.Max(0, at[0]);
     }
 

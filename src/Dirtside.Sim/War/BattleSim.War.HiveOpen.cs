@@ -315,13 +315,13 @@ public sealed partial class BattleSim
         for (var i = FirstBug; i < _b.Length; i++)
         {
             ref var b = ref _b[i]; if (b.Role != Role.Mason) continue; ref var t = ref _task[i]; if (t.Duty != Duty.Build) continue;
-            if (!b.Able || (uint)t.Other >= (uint)n || w.Buildings[t.Other] is not { } s || s.Ruin || s.Built >= 1 && !BugMending(s) /* v0.3.4 (v034-hive, B14): finished and whole, or a fight near: done */ || s.Side != Side.Bugs || !Employable(_houses[b.Group])) { t.Duty = Duty.Rest; t.Other = -1; if (b.Act == Act.Work) Do(ref b, Act.Idle); continue; }
+            if (!b.Able || (uint)t.Other >= (uint)n || w.Buildings[t.Other] is not { } s || s.Ruin || s.Built >= 1 && (!BugMending(s) || !MendPaid(s)) /* v0.3.4 (v034-hive, B14): finished and whole, a fight near, or no sap to pay: done */ || s.Side != Side.Bugs || !Employable(_houses[b.Group])) { t.Duty = Duty.Rest; t.Other = -1; if (b.Act == Act.Work) Do(ref b, Act.Idle); continue; }
             _builders[t.Other]++; var r = MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + md.Reach; if (b.Act == Act.Work && (b.X - s.X) * (b.X - s.X) + (b.Z - s.Z) * (b.Z - s.Z) <= r * r) s.Hands++;
         }
         if (!growing || md.Most <= 0) return;
-        foreach (var s in w.Buildings)
+        for (var pass = 0; pass < 2; pass++) foreach (var s in w.Buildings) // v0.3.4 (v034-hive, B14): outlines first, then the hurt works the store can pay to mend
         {
-            if (s.Side != Side.Bugs || s.Ruin || s.Built >= 1 && !Hurt034(s) || s.Slot >= _builders.Length) continue; var most = s.Built >= 1 ? Math.Min(md.Most, Math.Max(0, md.MendMost)) : md.Most; // v0.3.4 (v034-hive, B14): a hurt work gets masons.mendMost
+            if (s.Side != Side.Bugs || s.Ruin || (pass == 0 ? s.Built >= 1 : s.Built < 1 || !Hurt034(s) || !MendPaid(s)) || s.Slot >= _builders.Length) continue; var most = s.Built >= 1 ? Math.Min(md.Most, Math.Max(0, md.MendMost)) : md.Most; // v0.3.4 (v034-hive, B14): a hurt work gets masons.mendMost
             while (_builders[s.Slot] < most)
             {
                 var best = -1; var bd = float.MaxValue; for (var i = FirstBug; i < _b.Length; i++)
