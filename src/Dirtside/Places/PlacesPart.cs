@@ -242,11 +242,12 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     private void Queue(LiveContext c)
     {
         _queuedAt = c.Sim.Tick; _queued.Clear(); _queuedModels.Clear(); _spareUsed = 0; if (c.Sim is Dirtside.Sim.Battle.IChanging { Data: { } data }) _lineLook = new LineDraw.LineLook(data.Plough.Spoil is { Length: >= 3 } sp ? sp[0] : 2.4f, data.Plough.Spoil is { Length: >= 3 } sp2 ? sp2[1] : 1.2f, data.Plough.Spoil is { Length: >= 3 } sp3 ? sp3[2] : 0.45f, data.Walls.DitchAt, data.Walls.StepAt, data.Walls.Step, data.Walls.Half, data.Walls.Height, data.Ridge.Half, data.Ridge.Height); // v0.3.4 (v034-walls): a wall's and a Ridge's ghost
+        var mine = BugUi.Playing(c.Sim) ? Side.Bugs : Side.Humans; // v0.3.7 (v037-materials, F06): the side the person plays; the other side's plans are its own (Spectate: nobody plays, the humans' as before)
         for (var i = 0; i < _count; i++)
         {
             ref var v = ref _view[i]; if (v.Kind >= _infoOf.Length || _infoOf[v.Kind] is not { } k || v.Side != Side.Humans) continue;
             if (k.Does == Purpose.Headquarters) { GhostHand.Base = new Vector2((float)v.X, (float)v.Z); continue; }
-            if (!Ghosted(v, k)) continue; var seed = _held[i].Seed;
+            if (!Ghosted(v, k, mine)) continue; var seed = _held[i].Seed;
             if (WarYard.DrawsBoxes(k)) { var lot = Spare(); _shaper.Shape(c.Sim, Whole(v.Id, v.Kind, v.X, v.Z, v.Yaw), k, lot, Radius(c, v.Kind)); _queued.Add((lot, v.Id, v.Built, seed, v.Waiting)); }
             if (v.Kind < _ofSim.Count && _ofSim[v.Kind] is { Model: not null }) _queuedModels.Add((v.Id, v.Kind, (float)v.X, (float)v.Z, v.Yaw, v.Built, seed, v.Waiting));
         }
@@ -256,7 +257,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         if (_war is null) return; var n = _war.CopyBuildings(_all); var step = 10f; var least = 6f; var fox = 2f; if (c.Sim is Dirtside.Sim.Battle.IChanging { Data: { } d2 }) { step = MathF.Max(1, d2.Builders.LineStep); least = d2.Builders.StretchLeast; fox = MathF.Max(0.5f, d2.DigIn.Foxhole); }
         for (var i = 0; i < n; i++)
         {
-            ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != Side.Humans || (uint)b.Kind >= (uint)_buildings.Length) continue; var k = _buildings[b.Kind]; if (!k.Does.IsLine()) continue;
+            ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != Side.Humans || mine != Side.Humans || (uint)b.Kind >= (uint)_buildings.Length) continue; var k = _buildings[b.Kind]; if (!k.Does.IsLine()) continue;
             if (k.Does == Purpose.Trench && b.Built > 0 && b.Long <= fox + 0.01f) continue; // v0.1.8 (round 2, item 10): a foxhole being dug shows as its own hole going down (BattleSim Deepen); its ghost stood beside it, outlined
             var dir = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var a = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var stretches = Dirtside.Sim.Battle.LineStretches.Count(b.Long, step, least);
             if (stretches <= 0) { Uncut(k, b, a, dir, 0, b.Long); continue; }
@@ -277,9 +278,10 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     private void Ghost(in BuildingInfo k, in BuildingNow b, Vector2 p, Vector2 q) { var lot = Spare(); LineDraw.Ghost(k.Does, k.Height, k.HalfWide, p, q, k.Does == Purpose.Wall ? WallHome(p, q) : GhostHand.Base /* v0.3.4 (v034-walls) */, _ground, _lineLook, lot, Depth); _queued.Add((lot, b.Number, 0, 0, b.Waiting)); }
 
     /// <summary>v0.1.1 (bugwire): whether an ordered place gets a ghost. Ours only, and only while not begun or waiting for goods; not fallen; not a line; not the headquarters.
-    /// Bug works never: nobody orders them, they grow (the place pass draws them from the frame up).</summary>
-    public static bool Ghosted(in PlaceView v, in BuildingInfo k) =>
-        v.Side == Side.Humans && k.Side != Side.Bugs && k.Does != Purpose.Headquarters && !(v.Built >= 1 && !v.Waiting) && !(v.Health <= 0.001f && v.Built >= 1) && !k.Does.IsLine();
+    /// Bug works never: nobody orders them, they grow (the place pass draws them from the frame up). v0.3.7 (v037-materials, F06): only for the person who plays the humans
+    /// (mine): playing the bugs, the human computer's or the far player's plans are not shown; a site it has begun still stands as itself (the place pass).</summary>
+    public static bool Ghosted(in PlaceView v, in BuildingInfo k, Side mine) =>
+        v.Side == Side.Humans && mine == Side.Humans && k.Side != Side.Bugs && k.Does != Purpose.Headquarters && !(v.Built >= 1 && !v.Waiting) && !(v.Health <= 0.001f && v.Built >= 1) && !k.Does.IsLine();
     private BoxLot Spare() { if (_spareUsed == _spare.Count) _spare.Add(new BoxLot()); return _spare[_spareUsed++]; }
 
     private PlaceInstance _kindItem; private int _roofs;

@@ -60,7 +60,7 @@ void main()
     }
     else if (!glass && !fire)
     {
-        albedo *= 1.02 + 0.42 * big;
+        albedo *= 0.82 + 0.36 * big; // v0.3.7 (v037-materials, F08): centred on 1 (was 1.02 + 0.42: every one of our surfaces a fifth paler, reading tan)
         // Worn edges: bright iron, pale broken concrete.
         if (wear > 0.02 && !loose)
         {
