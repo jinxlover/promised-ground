@@ -8,10 +8,8 @@ namespace Dirtside.Sim.Battle;
 // legs, the households' Shift-queue and the bug player's new raise and select features were taken out (docs/reports/v036-strip.md).
 public sealed partial class BattleSim
 {
-    // ---- Constants (append-only)
-    /// <summary>The computer player's seat key for sending its own Engineers to its own outlines (v036-minds, D03; its thought HumanBuilders is a plain method in v036-minds' own file).
-    /// 10990 is KeyPlateWall (v0.3.5).</summary>
-    private const int KeyBuilders = 11010;
+    // ---- Constants: none. The contract's KeyBuilders (11010) lay inside KeySwitch's range (11000 + a works' slot) and was never used; v036-minds' HumanBuilders uses its own
+    // KeyMend (10995, BattleSim.War.HumanBuilders.cs). Taken out at the v0.3.6 review.
 
     // ---- Shared helpers (the contract's)
     /// <summary>GroupInfo.Idle for a squad, a band, a vehicle or Engineers: today's idle buttons' test (Play/CommandsRts.cs IsIdle before v0.3.6): someone standing, Holding or Ready, nothing queued.</summary>
