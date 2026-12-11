@@ -20,7 +20,7 @@ public sealed partial class BattleData
     /// added to the building's width between the spots tried.
     /// The lists, each in order: Homes (the first it may build and pay for), Mines (ore and how many), Works (buildings and how many), Recipes (goods kept in store, or vehicles
     /// standing), Makes (people and vehicles made at the ship, how many standing), Guns, Defences (how many), Kits (squads fitted with each), Research (what it learns).</summary>
-    public sealed record HumanAiData(float Delay = 2.5f, int Orders = 22, float OrdersPer = 5, float Think = 2, int IdleLabourers = 4, int PopSpare = 6, int Engineers = 3, float DepotFrom = 600,
+    public sealed partial record HumanAiData(float Delay = 2.5f, int Orders = 22, float OrdersPer = 5, float Think = 2, int IdleLabourers = 4, int PopSpare = 6, int Engineers = 3, float DepotFrom = 600,
         int FoodKeep = 60, int SquadsMost = 30, int AttackAt = 14, int HoldAt = 7, float CrateFar = 250, float CrateBehind = 120, float ScoutEvery = 300, float RideFrom = 800, int Spiral = 24,
         float AimMoved = 150, float FetchWait = 30, float FetchMost = 300, float CarryMost = 400, float SetDownMost = 60, float ScoutThere = 80, float ScoutMost = 900, float BoardWait = 90,
         float AlightWait = 60, float ScoutRing = 200, float ScoutReach = 3, int ScoutBearings = 24, float FitMost = 300, float FitWait = 20, float FitResend = 30, int MakingAtOnce = 2,

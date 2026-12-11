@@ -81,7 +81,7 @@ public sealed partial class BattleData
     /// the mount's turning while the hull moves; Mount: its three-barrel mount (SkyMountData). Appended by v034-thatch: Health (what it is made with), Road, Ground (m/s on roads and off them),
     /// FollowGap (m from the squad it follows within which it stops).</summary>
     public sealed record ThatchData(int Most = 4, int Crew = 3, int Rounds = 450, int PerShell = 10, float CrateEvery = 10, float Moving = 0.6f, SkyMountData? Mount = null,
-        float Health = 2400, float Road = 7.5f, float Ground = 5, float FollowGap = 18) { public SkyMountData M => Mount ?? new(Least: 5, Traverse: 1.0f, Elevate: 0.8f, Rate: 6, Burst: 12, Pause: 1.5f, AimError: 0.8f, Barrels: 3, Fan: 1.5f, MuzzleUp: 2.2f, MuzzleOut: 2.35f); }
+        float Health = 2400, float Road = 7.5f, float Ground = 5, float FollowGap = 18) { public SkyMountData M => Mount ?? new(Least: 5, Traverse: 1.0f, Elevate: 0.8f, Rate: 6, Burst: 12, Pause: 1.5f, AimError: 0.8f, Barrels: 3, Fan: 1.5f, MuzzleUp: 2.85f, MuzzleOut: 2.4f); }
 
     /// <summary>v034-garrison (B10). Out: m past a line building's front its made men come out; Yard: radius (m) of the ground each squad made there tramples.</summary>
     public sealed record MusterData(float Out = 4, float Yard = 3);

@@ -30,7 +30,7 @@ public sealed partial class BattleSim
         foreach (var h in _houses)
         {
             if (h.Used == 0 || !FlightHouse(h)) continue;
-            for (var i = h.First; i < h.First + h.Used; i++) { ref readonly var b = ref _b[i]; if (b.Able && b.Air > 2 && Watched(b.X, b.Z)) return true; }
+            for (var i = h.First; i < h.First + h.Used; i++) { ref readonly var b = ref _b[i]; if (b.Able && b.Air > _d.HumanAi.SkyAloft && Watched(b.X, b.Z)) return true; }
         }
         return false;
     }
@@ -45,8 +45,8 @@ public sealed partial class BattleSim
         switch (have % 3)
         {
             case 0: at = ship; break;
-            case 1: at = GunPitsMiddle(out var pits) ? pits : ship - HumanThreatDir() * 40; break;
-            default: at = StoneSpot(out var stone) ? stone : ship - HumanThreatDir() * 40; break;
+            case 1: at = GunPitsMiddle(out var pits) ? pits : ship - HumanThreatDir() * h.SkyGunOut; break;
+            default: at = StoneSpot(out var stone) ? stone : ship - HumanThreatDir() * h.SkyGunOut; break;
         }
         HumanPlaceSky(KeySkyGun, k, at, MathF.Max(d.HalfWide, d.HalfDeep) * 2 + 4, ship);
     }
@@ -73,8 +73,8 @@ public sealed partial class BattleSim
                 if (q.Follows != lead) HumanDecide(k, new Told(OrderKind.Follow, k, What: lead)); continue;
             }
             Vector2 spot; var ship = new Vector2(w.Ship.X, w.Ship.Z);
-            if (StoneSpot(out var stone)) spot = stone; else if (GunPitsMiddle(out var pits)) spot = pits; else spot = ship - HumanThreatDir() * 30;
-            var side = new Vector2(-HumanThreatDir().Y, HumanThreatDir().X) * ((me + 1) / 2 * 25f * (me % 2 == 0 ? 1 : -1)); spot += side;
+            if (StoneSpot(out var stone)) spot = stone; else if (GunPitsMiddle(out var pits)) spot = pits; else spot = ship - HumanThreatDir() * h.ThatchOut;
+            var side = new Vector2(-HumanThreatDir().Y, HumanThreatDir().X) * ((me + 1) / 2 * h.ThatchApart * (me % 2 == 0 ? 1 : -1)); spot += side;
             var goal = new Vector2(q.GoX, q.GoZ); if (q.Follows < 0 && Vector2.DistanceSquared(goal, spot) <= moved * moved) continue;
             if (!HumanOnMap(spot, 30)) continue; HumanDecide(k, new Told(OrderKind.Move, k, spot.X, spot.Y));
         }
@@ -120,9 +120,24 @@ public sealed partial class BattleSim
         return false;
     }
 
-    /// <summary>StoneLands (one thread): a stone fell within 30 m of one of ours: the computer player's mind remembers where and when (and that something flies).</summary>
+    /// <summary>StoneLands (one thread): a stone fell within humanAi.stoneNear m of one of ours: the computer player's mind remembers where and when (and that something flies).</summary>
     private void StoneNear(float x, float z)
     {
-        if (_w is null || Closest(x, z, 30, Side.Humans, false) < 0) return; var m = _humans; m.StoneX = x; m.StoneZ = z; m.StoneAt = Math.Max(1, (int)_tick); if (m.FlyerAt < 0) m.FlyerAt = m.StoneAt;
+        if (_w is null || Closest(x, z, MathF.Max(0, _d.HumanAi.StoneNear), Side.Humans, false) < 0) return; var m = _humans; m.StoneX = x; m.StoneZ = z; m.StoneAt = Math.Max(1, (int)_tick); if (m.FlyerAt < 0) m.FlyerAt = m.StoneAt;
+    }
+}
+
+public sealed partial class BattleData
+{
+    /// <summary>v034-thatch (review): the computer player's sky numbers that are not in the contract's list (war.json humanAi, beside its call numbers). SkyAloft: m above the ground a bug
+    /// must fly before it counts as a flyer seen; SkyGunOut: m behind the ship, away from the bugs, its second and third Sky guns go with no gun pits or stone to stand by; ThatchOut: m
+    /// behind the ship its Thatches wait with nothing else to stand by; ThatchApart: m between Thatches waiting side by side; StoneNear: m from one of ours within which a stone counts.</summary>
+    public sealed partial record HumanAiData
+    {
+        public float SkyAloft { get; init; } = 2;
+        public float SkyGunOut { get; init; } = 40;
+        public float ThatchOut { get; init; } = 30;
+        public float ThatchApart { get; init; } = 25;
+        public float StoneNear { get; init; } = 30;
     }
 }
