@@ -20,16 +20,32 @@ var only = new HashSet<string>(); var from = opts.IndexOf("--only"); if (from >=
 var outDir = opts.Count > 0 ? opts[0] : Path.Combine(assets, "anim"); Directory.CreateDirectory(outDir);
 var moves = BattleData.Load().Kills.Moves ?? []; string[] men = ["soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", "worker"];
 Skeleton Skin(string kind) => GlbLoader.Load(Path.Combine(assets, "models", kind + ".glb")).Skeleton ?? throw new InvalidDataException($"{kind}.glb has no skin");
+// v0.3.7 (F15): his ragdoll's shapes fitted to his own mesh (its first level), as the live ragdolls fit them (Ragdoll.Fit).
+Ragdoll.Capsule[][] Fit(string kind, Skeleton skin)
+{
+    var model = GlbLoader.Load(Path.Combine(assets, "models", kind + ".glb")); var at = new List<Vector3>(); var joint = new List<byte>();
+    foreach (var part in model.Lods[0].Parts)
+    {
+        if (part.Skin is not { } sk) continue;
+        for (var i = 0; i < part.Vertices.Length && i < sk.Length; i++)
+        {
+            var v = part.Vertices[i]; if (v.Uv.X < -0.5f) continue; var w = sk[i].Weights; var j = sk[i].Joint0; var most = w.X;
+            if (w.Y > most) { most = w.Y; j = sk[i].Joint1; } if (w.Z > most) { most = w.Z; j = sk[i].Joint2; } if (w.W > most) j = sk[i].Joint3;
+            if (j < 256) { at.Add(v.Position); joint.Add((byte)j); }
+        }
+    }
+    return Ragdoll.Fit(skin, [.. at], [.. joint]);
+}
 var watch = System.Diagnostics.Stopwatch.StartNew(); var shared = Skin(men[0]); var written = new Dictionary<string, (float Ahead, float Lift, float Aside)>();
 foreach (var kind in men)
 {
     if (!File.Exists(Path.Combine(assets, "models", kind + ".glb"))) continue;
     var skin = kind == men[0] ? shared : Skin(kind); if (kind != men[0] && skin.Names.SequenceEqual(shared.Names) && skin.Parents.SequenceEqual(shared.Parents)) { Console.WriteLine($"{kind}: same skeleton as {men[0]}, uses the shared clips"); continue; }
-    var stand = AnimClip.Load(Path.Combine(assets, "anim", $"{kind}_idle.wlanim")); skin.Require(stand, kind + "_idle");
+    var stand = AnimClip.Load(Path.Combine(assets, "anim", $"{kind}_idle.wlanim")); skin.Require(stand, kind + "_idle"); var fit = Fit(kind, skin);
     foreach (var m in moves)
     {
         if (m.Bug.Length == 0 || !m.Bake /* v0.3.3 (v033-pit): the pit moves' men clips are Mixamo (tools/mixamo/clips.json): never baked over */ || only.Count > 0 && !only.Contains(m.Name)) continue;
-        var bake = KillBake.Bake(assets, skin, stand, m, holds && kind == men[0]); var name = (kind == men[0] ? "" : kind + "_") + "killed_" + m.Name;
+        var bake = KillBake.Bake(assets, skin, stand, m, holds && kind == men[0], fit); var name = (kind == men[0] ? "" : kind + "_") + "killed_" + m.Name;
         Save(bake.Clip with { Name = name }, Path.Combine(outDir, name + ".wlanim"), skin);
         if (bake.Lower is { } lower) Save(lower with { Name = (kind == men[0] ? "" : kind + "_") + "torn_lower" }, Path.Combine(outDir, (kind == men[0] ? "" : kind + "_") + "torn_lower.wlanim"), skin);
         if (bake.Hold is { } h) written[m.Name] = h;
@@ -55,7 +71,7 @@ public static class KillBake
 
     public readonly record struct Baked(AnimClip Clip, AnimClip? Lower, (float Ahead, float Lift, float Aside)? Hold);
 
-    public static Baked Bake(string assets, Skeleton man, AnimClip stand, BattleData.KillMove m, bool hold)
+    public static Baked Bake(string assets, Skeleton man, AnimClip stand, BattleData.KillMove m, bool hold, Ragdoll.Capsule[][]? fit = null)
     {
         var bugGlb = Path.Combine(assets, "models", m.Bug + ".glb"); var bug = GlbLoader.Load(bugGlb).Skeleton ?? throw new InvalidDataException($"{m.Bug}.glb has no skin");
         var clipPath = Path.Combine(assets, "anim", $"{m.Bug}_kill_{m.Name}.wlanim"); var clip = AnimClip.Load(clipPath); bug.Require(clip, clipPath);
@@ -101,7 +117,7 @@ public static class KillBake
         // He stands on the ground under the bug (H.Y below his frame's origin); a man in a trench stands on its step, 1.2 m lower, in a trench 1.2 m wide across the bug's way.
         var feet = float.MaxValue; foreach (var v in mp) feet = MathF.Min(feet, v.Y); var trench = m.Victim == "trench" ? 1.2f : 0f; var down = new Vector3(0, -H.Y - trench - feet + 0.04f, 0);
         stance.Root += down; before.Root += down; var top = -H.Y; float Ground(float x, float z) => trench > 0 && MathF.Abs(x) < 0.6f ? top - trench - 0.04f : top - 0.04f + 0 * z;
-        var fall = RagdollBake.Run(man, stance, before, dt, Vector3.Zero, Ground, m.Name.GetHashCode(StringComparison.Ordinal) & 0xFFFF, strikes, null, new RagdollHold(pins, tears, MathF.Min(m.SaveWindow, 0.5f), m.Length));
+        var fall = RagdollBake.Run(man, stance, before, dt, Vector3.Zero, Ground, m.Name.GetHashCode(StringComparison.Ordinal) & 0xFFFF, strikes, null, new RagdollHold(pins, tears, MathF.Min(m.SaveWindow, 0.5f), m.Length), fit);
         var frames = Math.Max(2, (int)MathF.Round(m.Length * Fps) + 1); var n = man.Names.Length; var pose = new Pose(n); var halves = m.Tear == "halves" || m.Tear2 == "halves" || (m.Bites ?? []).Any(b => b.Tear == "halves"); var cut = MathF.Max(m.Tear == "halves" || m.Tear2 == "halves" ? MathF.Max(m.TearAt, m.Tear2At) : 0, (m.Bites ?? []).Where(b => b.Tear == "halves").Select(b => b.At).DefaultIfEmpty(0).Max());
         var spine = Array.IndexOf(man.Names, "Spine"); var spineBody = Array.FindIndex(Ragdoll.Bodies, d => d.Bone == "Spine"); var rest = man.RestLocalTranslation;
         AnimClip Clip(bool lower)
