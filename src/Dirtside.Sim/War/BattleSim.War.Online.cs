@@ -88,7 +88,7 @@ public sealed partial class BattleSim
                 case OrderKind.Move or OrderKind.Attack or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Auto or OrderKind.Psybug or OrderKind.Found: return OwnGroup(side, o.Group) && o.Man == -1;
                 case OrderKind.Dig: return (o.Group == -1 || OwnGroup(side, o.Group)) && o.Man == -1;
                 case OrderKind.Build: return (uint)o.What < (uint)_d.Buildings.Length && _d.Buildings[o.What].Whose == Side.Bugs && o.Group >= -1 && o.Man == -1;
-                case OrderKind.Remove or OrderKind.Make or OrderKind.Unmake: return OwnBuilding(side, o.Group) && o.Man == -1 && (o.Kind != OrderKind.Make || (uint)o.What < (uint)_d.Makes.Length);
+                case OrderKind.Remove or OrderKind.Make or OrderKind.Unmake or OrderKind.Rally /* v0.3.4 (v034-hand, B22): a place's meeting point */: return OwnBuilding(side, o.Group) && o.Man == -1 && (o.Kind != OrderKind.Make || (uint)o.What < (uint)_d.Makes.Length);
                 case OrderKind.Learn: return (uint)o.What < (uint)(_d.Hive.Lessons?.Length ?? 0) && o.Man == -1;
                 case OrderKind.Chrism: return OwnGroup(side, o.Group) && o.Man == -1 && o.What >= 0 && o.What <= _d.BugPlayer.ChrismsAtOnce; // v0.3.1 (contract): Add a Medbug
                 case OrderKind.Patrol or OrderKind.Summon: return OwnGroup(side, o.Group) && o.Man == -1; // v0.3.2 (contract; v032-bugs): a nest's patrol round, a Psybug's summons
