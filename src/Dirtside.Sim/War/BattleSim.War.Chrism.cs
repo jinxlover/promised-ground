@@ -115,7 +115,7 @@ public sealed partial class BattleSim
                     var s = need * Worth(q.Kind) * (q.Bleed > 0 ? 2 : 1) / (1 + MathF.Sqrt(d) / 20); if (s > bs) { bs = s; best = j; }
                 }
                 if (best < 0) best = LamePatient(i, taken[..t]); /* v0.3.3 (v033-bomber): none of its own: a lame Mourner of a flight within its reach */
-                if (best < 0) continue; _tends[i] = best; if (t < taken.Length) taken[t++] = best;
+                if (best < 0) continue; _tends[i] = best; Stir(i); /* v0.3.7 (pace, S1) */ if (t < taken.Length) taken[t++] = best;
             }
         }
         // The Hive's attack: one line of its thinking when it ends, if its Medbugs healed anybody.

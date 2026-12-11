@@ -26,7 +26,7 @@ public sealed partial class BattleSim
     {
         var half = _g.Half; var m = HashSide - 1; var end = Math.Min(_b.Length, (piece + 1) * SnapPiece); for (var i = piece * SnapPiece; i < end; i++)
         {
-            if (_w is not null && NobodyYet(ref i, end)) continue; ref var b = ref _b[i]; ref var s = ref _s[i]; if (_w is not null && !b.Gone && DeepAsleep(i, b)) { _hashCell[i] = -1; continue; } /* hive: nests deep asleep far from us */ var same = _w is not null && s.Alive && s.X == b.X && s.Z == b.Z && s.InTrench == b.InTrench && s.Riding == b.Riding && (b.InTrench ? s.Act == b.Act : true); s.X = b.X; s.Z = b.Z; s.VX = b.VX; s.VZ = b.VZ; s.Yaw = b.Yaw; s.Hp = b.Hp; s.Group = b.Group; s.Node = b.Node; s.Kind = b.Kind; s.Side = b.Side; s.Alive = b.Act != Act.Dead && !b.Gone; s.Down = b.Down;
+            if (_w is not null && Skipped(ref i, end)) continue; /* v0.3.7 (pace, S1): an empty nest, or a sleeping one as a block */ ref var b = ref _b[i]; ref var s = ref _s[i]; if (_w is not null && !b.Gone && DeepAsleep(i, b)) { _hashCell[i] = -1; continue; } /* hive: nests deep asleep far from us */ var same = _w is not null && s.Alive && s.X == b.X && s.Z == b.Z && s.InTrench == b.InTrench && s.Riding == b.Riding && (b.InTrench ? s.Act == b.Act : true); s.X = b.X; s.Z = b.Z; s.VX = b.VX; s.VZ = b.VZ; s.Yaw = b.Yaw; s.Hp = b.Hp; s.Group = b.Group; s.Node = b.Node; s.Kind = b.Kind; s.Side = b.Side; s.Alive = b.Act != Act.Dead && !b.Gone; s.Down = b.Down;
             s.InTrench = b.InTrench; s.Gone = b.Gone; s.Riding = b.Riding; s.Act = b.Act; s.State = b.State; s.Move = b.Move; s.Aloft = b.Air > 0 || b.VY != 0; s.Phase = (uint)i < (uint)_killState.Length ? _killState[i].Phase : (byte)0; StrideSnap(i, ref b, ref s); if (s.Phase != 0) ChargeSnap(i, ref b, ref s); /* v0.3.1 (contract): plans 06, 03 and 07 */ s.Inside = b.Within >= 0 && (InBuilding(b) || b.Where == 4 && b.Riding); _hashCell[i] = -1; if (!s.Alive) continue;
             if (!same || b.InTrench) s.Foot = _g.Walk(b.X, b.Z) - (b.InTrench ? _field.TrenchDepth : 0); /* v0.1.4 (note 8): in a trench his feet are on its floor, up to fire or not; standing (Up) his head is over the lip, crouched below it */ if (b.Role == Role.Chrism && ChrismFoot(i, b, out var lift)) s.Foot = _g.Walk(b.X, b.Z) + lift; /* v0.3.1 (v031-medbug, plan 06 A.10): a Medbug on a back (at its back point) or in a leap off one */ if (b.Role == Role.Mourner) FlyerFoot(i, b, ref s); /* v0.3.3 (contract; v033-bomber): a flyer's feet at its height, every tick */ s.Head = s.Foot + Tall(b); if (b.Riding || s.Inside) continue; /* inside a bunker, a hospital or a truck: not met in the open (blasts find them by their building: BattleSim.War.Garrison.cs) */ // one who hasn't moved stands on the same ground (hive: thousands wait)
             _hashCell[i] = (HashAxis(b.Z, half) & m) * HashRow + (HashAxis(b.X, half) & m);
@@ -35,23 +35,27 @@ public sealed partial class BattleSim
 
     /// <summary>In a war: a place in a nest where nobody has ever been. Goes on to the nest's last one.</summary>
     private bool NobodyYet(ref int i, int end) { var n = i - FirstBug; if (n < 0) return false; var h = _houses[n / _houses[0].Count]; if (h.Used > 0) return false; i = Math.Min(end, h.First + h.Count) - 1; return true; }
+    /// <summary>v0.3.7 (pace, S1): as <see cref="NobodyYet"/>, and a nest asleep as a whole (<see cref="Slept"/>) is passed over the same way. Not for Show: a sleeping nest in sight is drawn.</summary>
+    private bool Skipped(ref int i, int end) { var n = i - FirstBug; if (n < 0) return false; var h = _houses[n / _houses[0].Count]; if (h.Used > 0 && !Slept(h.I)) return false; i = Math.Min(end, h.First + h.Count) - 1; return true; }
 
     /// <summary>Sorts the living by 3 m square.</summary>
     private void BuildTable()
     {
         // Only the rows with somebody in them are touched; in the others every square begins and ends at 0.
-        for (var r = 0; r < HashSide; r++) if (_rowUsed[r]) { _rowUsed[r] = false; Array.Clear(_hashStart, r * HashRow, HashRow); } _bigN = 0; for (var i = 0; i < _b.Length; i++) { var c = _hashCell[i]; if (c < 0) continue; _hashStart[c + 2]++; _rowUsed[c / HashRow] = true; if (_d.Kinds[_s[i].Kind].Radius > 2) _big[_bigN++] = i; }
+        for (var r = 0; r < HashSide; r++) if (_rowUsed[r]) { _rowUsed[r] = false; Array.Clear(_hashStart, r * HashRow, HashRow); } _bigN = 0; for (var i = 0; i < _b.Length; i++) { if (_w is not null && Skipped(ref i, _b.Length)) continue; /* v0.3.7 (pace, S1) */ var c = _hashCell[i]; if (c < 0) continue; _hashStart[c + 2]++; _rowUsed[c / HashRow] = true; if (_d.Kinds[_s[i].Kind].Radius > 2) _big[_bigN++] = i; }
         var sum = 0; for (var r = 0; r < HashSide; r++) if (_rowUsed[r]) { var row = _hashStart.AsSpan(r * HashRow, HashRow); row[0] = row[1] = sum; for (var c = 2; c < row.Length; c++) row[c] = sum += row[c]; }
         for (var i = 0; i < _b.Length; i++)
         {
-            var c = _hashCell[i]; if (c < 0) continue; ref var b = ref _b[i]; var k = _d.Kinds[b.Kind]; ref var e = ref _hashAt[_hashStart[c + 1]++];
+            if (_w is not null && Skipped(ref i, _b.Length)) continue; /* v0.3.7 (pace, S1) */ var c = _hashCell[i]; if (c < 0) continue; ref var b = ref _b[i]; var k = _d.Kinds[b.Kind]; ref var e = ref _hashAt[_hashStart[c + 1]++];
             e.X = b.X; e.Z = b.Z; e.VX = b.VX; e.VZ = b.VZ; e.R = k.Radius; e.Mass = k.Mass; e.I = i; e.Side = b.Side; e.InTrench = b.InTrench; e.Down = b.Down; e.Inside = _s[i].Inside; e.OnBack = b.Role == Role.Chrism && OnBack(i, b); /* v0.3.1 (v031-medbug): above the ground on a back */ e.Up = b.Role == Role.Mourner && Flies(i); /* v0.3.3 (contract; v033-bomber): in the air */
         }
         VehicleBoxes(); // v0.1.2 (drive W3): each vehicle's box (War/BattleSim.War.Drive.cs)
-        for (var h = 0; h < _houses.Length; h++)
+        var skipped = 0; for (var h = 0; h < _houses.Length; h++)
         {
-            var o = _houses[h]; ref var x = ref _box[h]; _asleep[h] = false; x = new Rect { X0 = 1e9f, X1 = -1e9f, Z0 = 1e9f, Z1 = -1e9f }; if (o.Spare && o.Used == 0) continue; for (var i = o.First; i < o.First + o.Count; i++) { ref var s = ref _s[i]; if (!s.Alive) continue; if (_hashCell[i] < 0 && !s.Riding) _asleep[h] = true; x.X0 = MathF.Min(x.X0, s.X); x.X1 = MathF.Max(x.X1, s.X); x.Z0 = MathF.Min(x.Z0, s.Z); x.Z1 = MathF.Max(x.Z1, s.Z); }
+            var o = _houses[h]; ref var x = ref _box[h]; if (Slept(o.I)) { _asleep[h] = true; skipped += o.Count; continue; } /* v0.3.7 (pace, S1): a nest asleep as a whole keeps its last box; its living are outside the table */
+            _asleep[h] = false; x = new Rect { X0 = 1e9f, X1 = -1e9f, Z0 = 1e9f, Z1 = -1e9f }; if (o.Spare && o.Used == 0) continue; for (var i = o.First; i < o.First + o.Used; i++) { /* v0.3.7 (pace, S1): the slots taken (as BugSeenNow) */ ref var s = ref _s[i]; if (!s.Alive) continue; if (_hashCell[i] < 0 && !s.Riding) _asleep[h] = true; x.X0 = MathF.Min(x.X0, s.X); x.X1 = MathF.Max(x.X1, s.X); x.Z0 = MathF.Min(x.Z0, s.Z); x.Z1 = MathF.Max(x.Z1, s.Z); }
         }
+        SkippedSlots = skipped; // v0.3.7 (pace, S1; F19)
     }
 
     private float Tall(in Body b)

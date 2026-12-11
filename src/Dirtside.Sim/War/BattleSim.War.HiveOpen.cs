@@ -329,7 +329,7 @@ public sealed partial class BattleSim
                     ref var b = ref _b[i]; if (b.Role != Role.Mason || !b.Able || b.Riding || b.Gone) continue; ref var t = ref _task[i]; if (t.Duty is Duty.Build or Duty.Fetch or Duty.Carry) continue; if (!Employable(_houses[b.Group])) continue;
                     var d = (b.X - s.X) * (b.X - s.X) + (b.Z - s.Z) * (b.Z - s.Z); if (d < bd) { bd = d; best = i; }
                 }
-                if (best < 0) return; _task[best] = new Task { Duty = Duty.Build, Other = s.Slot, X = s.X, Z = s.Z, Node = -1 }; _builders[s.Slot]++;
+                if (best < 0) return; _task[best] = new Task { Duty = Duty.Build, Other = s.Slot, X = s.X, Z = s.Z, Node = -1 }; Stir(best); /* v0.3.7 (pace, S1) */ _builders[s.Slot]++;
             }
         }
     }

@@ -247,7 +247,7 @@ public sealed partial class BattleSim
         {
             if (guarded || Claimed(s) || !FetcherOk(c)) { EndFetch(ref c); return; }
             ref var b = ref _b[c.Bug]; var reach = _d.Kinds[b.Kind].Radius + 3f; if ((b.X - s.X) * (b.X - s.X) + (b.Z - s.Z) * (b.Z - s.Z) > reach * reach) return;
-            c.Held = true; Unfoot(s); s.Version++; var home = HomeOf(c); c.HomeX = home.X; c.HomeZ = home.Y; _task[c.Bug].Duty = Duty.Carry; Think("A Basket bug lifts the young to carry it home", s.X, s.Z); return;
+            c.Held = true; Unfoot(s); s.Version++; var home = HomeOf(c); c.HomeX = home.X; c.HomeZ = home.Y; _task[c.Bug].Duty = Duty.Carry; Stir(c.Bug); /* v0.3.7 (pace, S1) */ Think("A Basket bug lifts the young to carry it home", s.X, s.Z); return;
         }
         if (guarded || Claimed(s)) return; var m = _hive; var own = (uint)c.Place < (uint)m.Places.Count && m.Places[c.Place].State == HivePlace.Standing;
         var far = MathF.Max(0, Rad.FetchReach); var bd = far * far; var best = -1;

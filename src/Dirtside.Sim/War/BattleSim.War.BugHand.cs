@@ -125,7 +125,7 @@ public sealed partial class BattleSim
         var k = NearestPlace(h.X, h.Z); if (k < 0 || k == 0 && w.Hive.Ruin) { _bugWhy = "place"; return false; } if (!CanPay(Side.Bugs, cost)) { _bugWhy = "pay"; return false; }
         var (px, pz) = PsybugBirth(k, h.X, h.Z); Pay(Side.Bugs, cost); var i = h.First + slot; if (slot >= h.Used) h.Used = slot + 1; h.Start++;
         _b[i] = Insect(NewId(i), h, slot, role, role == Role.Beadle ? 2 : 0, 0, 0); (px, pz) = FreeSpot(px, pz); Stand(ref _b[i], px, pz, -1); _task[i] = new Task { Duty = Duty.Rest, X = px, Z = pz, Node = -1, Other = -1 }; if ((uint)i < (uint)_tends.Length) _tends[i] = -1; if ((uint)i < (uint)_fill.Length) _fill[i] = -1;
-        h.Able++; BugsRaised(1); /* v0.3.6 (v036-bughand, D24) */ if (!medbug && !lych) { h.Fighters++; _hive.Grown[2]++; } if ((uint)i < (uint)_errand.Length) _errand[i] = ErrandJoin; if ((uint)i < (uint)_joinWay.Length) _joinWay[i] = 1 + w.Ways.Ask(h.X, h.Z, _tick, px, pz); // Medbugs aren't fighters (plan 06 A.2)
+        h.Able++; BugsRaised(1); /* v0.3.6 (v036-bughand, D24) */ if (!medbug && !lych) { h.Fighters++; _hive.Grown[2]++; } if ((uint)i < (uint)_errand.Length) _errand[i] = ErrandJoin; Stir(i); /* v0.3.7 (pace, S1) */ if ((uint)i < (uint)_joinWay.Length) _joinWay[i] = 1 + w.Ways.Ask(h.X, h.Z, _tick, px, pz); // Medbugs aren't fighters (plan 06 A.2)
         Think(medbug ? "A Medbug is grown and walks to its nest" : lych ? "A Lych is grown and walks to its nest" : "A Psybug is grown and walks to its nest", px, pz); return true;
     }
 

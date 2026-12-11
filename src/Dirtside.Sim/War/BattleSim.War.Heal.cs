@@ -84,7 +84,7 @@ public sealed partial class BattleSim
             while (w.CraterMasons[c] < most)
             {
                 var best = -1; var bd = float.MaxValue; for (var f = 0; f < free; f++) { var i = _healFree[f]; if (i < 0 || _healFreeAt[f] != k) continue; var d = (_b[i].X - x) * (_b[i].X - x) + (_b[i].Z - z) * (_b[i].Z - z); if (d < bd) { bd = d; best = f; } }
-                if (best < 0) break; var j = _healFree[best]; _healFree[best] = -1; _task[j] = new Task { Duty = Duty.Heal, Other = c, X = x, Z = z, Node = -1 }; w.CraterMasons[c]++;
+                if (best < 0) break; var j = _healFree[best]; _healFree[best] = -1; _task[j] = new Task { Duty = Duty.Heal, Other = c, X = x, Z = z, Node = -1 }; Stir(j); /* v0.3.7 (pace, S1) */ w.CraterMasons[c]++;
             }
         }
     }

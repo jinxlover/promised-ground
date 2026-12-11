@@ -136,7 +136,7 @@ public sealed partial class BattleSim
                 if (w.Phase != WingState.Perched || w.Corpse >= 0 || Dist(b.X, b.Z, f.RoostX, f.RoostZ) > mo.GlideFrom * 2) continue; if (lead < 0) lead = i; else second = i;
             }
             if (second < 0) continue; var dead = FarDead(f.RoostX, f.RoostZ); if (dead < 0) continue; var body = m.Dead[dead];
-            m.DeadBy[dead] = lead; _task[lead].Duty = Duty.Carry; _task[lead].Other = body;
+            m.DeadBy[dead] = lead; _task[lead].Duty = Duty.Carry; _task[lead].Other = body; Stir(lead); /* v0.3.7 (pace, S1) */
             ref var a = ref _wing[lead]; ref var s = ref _wing[second]; var (hx, hz) = (f.RoostX, f.RoostZ);
             a.Leads = true; a.Mate = second; a.Corpse = body; a.HomeX = hx; a.HomeZ = hz; s.Leads = false; s.Mate = lead; s.Corpse = body; s.HomeX = hx; s.HomeZ = hz;
             _b[lead].Load = 0; _b[lead].Many = 0; _b[second].Load = 0; _b[second].Many = 0; // a stone is set down first
