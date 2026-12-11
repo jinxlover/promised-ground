@@ -164,6 +164,7 @@ public sealed class FrameRenderer : IDisposable
     /// <summary>v0.1.5: the lighting this renderer was made with.</summary>
     public LightingPlan Plan { get; }
     private readonly PostPass _post;
+    private readonly ShoreMirror _shore = null!; // v0.3.8 (shore, G19b): last frame's picture and depth in set 0, for water's mirror
     /// <summary>v0.3.3 (v033-perf 2d): the far ground's rate image, on a card that can (null: every pixel shaded, as before).</summary>
     private readonly GroundRate? _groundRate;
     private readonly GpuTimer _timer;
@@ -264,6 +265,7 @@ public sealed class FrameRenderer : IDisposable
             else
                 Terrain = new TerrainPass(gpu, _frame, terrain!);
             _post = new PostPass(gpu, _frame, Scene);
+            _shore = new ShoreMirror(gpu); // v0.3.8 (shore, G19b)
             if (Ground is { Rated: true }) _groundRate = new GroundRate(gpu, _frame, Scene); // v0.3.3 (v033-perf 2d): the card can shade the far ground coarser
             _timer = new GpuTimer(gpu);
             Casters.Add(Ground is not null ? Ground : Terrain);
@@ -348,6 +350,7 @@ public sealed class FrameRenderer : IDisposable
         Matrix4x4.Invert(viewProj, out var inverseNoJitter);
 
         WindNow.Step(time); // v0.1.7 (item 6): the air's travel this frame
+        _shore.Point(_frame, _post, _ambient, reset || post.TaaReset); // v0.3.8 (shore, G19b): before the look slots (they read ShoreMirror.Ready) and before anything binds set 0
         var constants = new FrameConstants
         {
             ViewProj = jittered,
@@ -563,6 +566,7 @@ public sealed class FrameRenderer : IDisposable
         _shadow?.Dispose();
         _airGlow?.Dispose();
         _frame?.Dispose();
+        _shore?.Dispose(); // v0.3.8 (shore): its samplers, after the set that points at them
         Scene?.Dispose();
         Output?.Dispose();
     }

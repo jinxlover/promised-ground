@@ -11,6 +11,8 @@
 // No bands: the colour follows the depth smoothly, and the juice's shimmer follows drifting patches, not the depth.
 #include "liquid_look.glsl"
 #include "liquid_common.glsl"
+// v0.3.8 (shore, G19b)
+#include "mirror.glsl"
 layout(location = 0) in vec3 world;
 layout(location = 1) in vec3 normal;
 layout(location = 2) in vec4 liquid;
@@ -69,7 +71,13 @@ void main()
     vec3 f0 = mix(vec3(0.022, 0.020, 0.021), clamp(albedo * tint * 2.2, 0.0, 1.0), metal);
     float a = max(rough * rough, 0.002); vec3 h = normalize(l + v);
     vec3 fv = fresnelSchlick(f0, nv);
-    vec3 mirror = fluidSky(reflect(-v, n)) * environmentBrdf(f0, rough, nv) * mix(0.55, 1.0, shadow) * mix(0.6, 1.0, ao);
+    // v0.3.8 (shore): the sky it mirrors is the drawn sky (G19a), spread by the pixel and the breeze's ripples; close up on a card with rays, what stands round the pool
+    // too (G19b, mirror.glsl): while zoomed in (the hero share), where a pixel is under 6 cm (gone by 12 cm) and within twice look.shore.mirrorReach of the eye.
+    vec3 r = reflect(-v, n); float far = length(world - frame.camera.xyz);
+    vec3 seen = fluidSky(r, pixel / max(far, 0.1) + length(breeze) * breezeK * 0.1);
+    float traced = frame.hero.x * (1.0 - smoothstep(0.06, 0.12, pixel)) * (1.0 - smoothstep(1.6, 2.0, far / max(frame.lookShore.y, 1e-3))) * smoothstep(0.0, 0.05, cover + dot(fv, vec3(0.333)));
+    if (traced > 0.0 && r.y > -0.1) seen = mirrorSeen(world, r, seen, traced * smoothstep(-0.1, 0.0, r.y), mix(0.55, 1.0, smoothstep(0.01, 0.05, breezeK + speed * 0.05)), lightingNoise(gl_FragCoord.xy));
+    vec3 mirror = seen * environmentBrdf(f0, rough, nv) * mix(0.55, 1.0, shadow) * mix(0.6, 1.0, ao);
     mirror += min(distributionGgx(max(dot(n, h), 0.0), a) * visibilitySmith(nv, max(nl, 1e-3), a) * PI, 6.0) * fresnelSchlick(f0, max(dot(v, h), 0.0)) * max(nl, 0.0) * frame.sunColour.rgb * shadow;
     for (uint bits = pointLightsAt(world); bits != 0u; bits &= bits - 1u)
     {
