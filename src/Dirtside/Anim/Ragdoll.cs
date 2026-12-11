@@ -49,11 +49,42 @@ public static class Ragdoll
     // Rifle points in the Rifle joint's frame (task 2 report): stock end and muzzle.
     public static readonly Vector3 Stock = new(0f, -0.37f, 0.02f), Muzzle = new(0f, 0.69f, 0.042f);
 
+    /// <summary>v0.3.7 (F16): a swing joint's anatomical frame in the live world (the bake keeps its own frames, built in the pose it starts from). The cone's middle is the child's
+    /// bind-pose direction turned <paramref name="Ahead"/> degrees forward (the model's +X) and <paramref name="Out"/> degrees out to its own side; from that middle it reaches
+    /// <paramref name="Flex"/> degrees forward and back and <paramref name="Side"/> degrees to either side. Checked against the clips men go limp from (kneel, crouch, run, walk, aim,
+    /// prone: E:/Dirtside-data/v037-prep/scratch/ragdolls/cones.py).</summary>
+    public readonly record struct Anatomy(float Ahead, float Out, float Flex, float Side);
+
+    /// <summary>v0.3.7 (F16): each body's frame in the live world (by <see cref="Bodies"/> place; null: the joint as the bake builds it).</summary>
+    public static readonly Anatomy?[] Frames =
+    [
+        null,                        // Hips
+        new(10f, 0f, 40f, 25f),      // Spine: the belly bends forward more than back
+        new(10f, 0f, 35f, 30f),      // Spine2: the chest
+        new(10f, 0f, 40f, 30f),      // Neck
+        new(45f, 0f, 80f, 65f),      // LeftArm: the shoulder reaches forward (aiming, crawling) far more than back
+        null,
+        new(45f, 0f, 80f, 65f),      // RightArm
+        null,
+        new(55f, 15f, 75f, 45f),     // LeftUpLeg: the hip folds forward (kneeling 118 degrees, crouching 108) and opens outward
+        null,
+        new(55f, 15f, 75f, 45f),     // RightUpLeg
+        null,
+        null,                        // Rifle
+    ];
+
     /// <summary>The collision capsules of each body (world points from the start pose's joint positions).
     /// <paramref name="weapon"/>: the held weapon's capsule in the Rifle joint frame (its data); null: the shipped
-    /// rifle's (stock to muzzle, 3.5 cm).</summary>
-    public static Capsule[] Shapes(string bone, Func<string, Matrix4x4> joint, Capsule? weapon = null)
+    /// rifle's (stock to muzzle, 3.5 cm). v0.3.7 (F15): <paramref name="fit"/>, a man's own shapes fitted to his mesh
+    /// (<see cref="Fit"/>: by body, each in its bone's frame); null: the hand-made shapes below.</summary>
+    public static Capsule[] Shapes(string bone, Func<string, Matrix4x4> joint, Capsule? weapon = null, Capsule[][]? fit = null)
     {
+        if (fit is not null && bone != RifleBone && Array.FindIndex(Bodies, d => d.Bone == bone) is var at and >= 0 && at < fit.Length && fit[at].Length > 0)
+        {
+            var m = joint(bone); var own = fit[at]; var placed = new Capsule[own.Length];
+            for (var i = 0; i < own.Length; i++) placed[i] = new Capsule(Vector3.Transform(own[i].A, m), Vector3.Transform(own[i].B, m), own[i].Radius);
+            return placed;
+        }
         Vector3 P(string name) => joint(name).Translation;
         Vector3 Past(string from, string to, float metres) => P(to) + Vector3.Normalize(P(to) - P(from)) * metres;
         static Capsule C((Vector3 A, Vector3 B) ends, float r) => new(ends.A, ends.B, r);
@@ -84,6 +115,88 @@ public static class Ragdoll
     }
 
     private static string Side(string bone) => bone.StartsWith("Left", StringComparison.Ordinal) ? "Left" : "Right";
+
+    /// <summary>
+    /// v0.3.7 (F15): a man's capsules fitted to his own mesh (<paramref name="points"/>: his first level of detail, model space, bind pose; <paramref name="joint"/>: the joint carrying
+    /// each most), so a dead man lies on his kit and no deeper: the hand-made shapes above were 5-15 cm thinner than the models, a gunner's pack 30 cm. Each hand-made capsule keeps
+    /// its line but is moved across and thickened to the points nearest it: the trunk's (hips, belly, chest, neck and head) as thick as they reach front and back (what a man lying
+    /// on his back or front rests on), a limb's as the mean of how far they reach front, back and to the sides; each reach is the 97th share of the points' (the farthest few, a
+    /// strap's end, a buckle, are left out), and points far off the capsule (more than 1.6 times the middle distance and 4 cm) don't count toward it. What sticks out behind the
+    /// belly and chest past them (a pack, a drum, tanks; at least 60 points, 2 in 100 of the trunk's, and 4 cm deep) becomes one more capsule on the chest. Thin things (an
+    /// aerial) are left out. Model space: +X ahead, +Y up. Returns, by body (<see cref="Bodies"/> order), each capsule in its bone's own frame; the rifle's is empty (the held
+    /// weapon's shape is used). At load only.
+    /// </summary>
+    public static Capsule[][] Fit(Skeleton skeleton, ReadOnlySpan<Vector3> points, ReadOnlySpan<byte> joint)
+    {
+        var n = skeleton.Names.Length; var restQ = new Quaternion[n]; var restP = new Vector3[n]; WorldJoints(skeleton, skeleton.RestPose(), restQ, restP);
+        int Bone(string name) => Array.IndexOf(skeleton.Names, name) is var i and >= 0 ? i : throw new ArgumentException($"the skeleton has no bone {name}");
+        Matrix4x4 Joint(string name) { var i = Bone(name); var m = Matrix4x4.CreateFromQuaternion(restQ[i]); m.Translation = restP[i]; return m; }
+        var owners = Owners(skeleton); var mine = new List<Vector3>[Bodies.Length]; for (var b = 0; b < mine.Length; b++) mine[b] = [];
+        for (var i = 0; i < points.Length && i < joint.Length; i++) { var p = points[i]; if (joint[i] >= n || !float.IsFinite(p.X + p.Y + p.Z)) continue; var b = owners[joint[i]]; if (Bodies[b].Bone != RifleBone) mine[b].Add(p); }
+        var fitted = new List<Capsule>[Bodies.Length];
+        for (var b = 0; b < Bodies.Length; b++)
+            fitted[b] = Bodies[b].Bone == RifleBone ? [] : FitBody(Shapes(Bodies[b].Bone, Joint), mine[b], Bodies[b].Bone is "Hips" or "Spine" or "Spine2" or "Neck");
+        // What he carries on his back, past the belly's and chest's backs: one more capsule on the chest.
+        int spine = Array.FindIndex(Bodies, d => d.Bone == "Spine"), chest = Array.FindIndex(Bodies, d => d.Bone == "Spine2"), neck = Array.FindIndex(Bodies, d => d.Bone == "Neck");
+        var back = float.MaxValue; foreach (var c in fitted[spine].Concat(fitted[chest])) back = MathF.Min(back, MathF.Min(c.A.X, c.B.X) - c.Radius);
+        float low = restP[Bone("Hips")].Y, high = restP[Bone("Head")].Y; var trunk = mine[spine].Count + mine[chest].Count + mine[neck].Count; var kit = new List<Vector3>();
+        foreach (var b in (ReadOnlySpan<int>)[spine, chest, neck]) foreach (var p in mine[b]) if (p.X < back - 0.03f && p.Y > low && p.Y < high) kit.Add(p);
+        if (float.IsFinite(back) && kit.Count >= Math.Max(60, (int)(0.02f * trunk)))
+        {
+            float x0 = Percentile(kit.Select(p => p.X), 0.03f), x1 = back, y0 = Percentile(kit.Select(p => p.Y), 0.05f), y1 = Percentile(kit.Select(p => p.Y), 0.95f), z0 = Percentile(kit.Select(p => p.Z), 0.05f), z1 = Percentile(kit.Select(p => p.Z), 0.95f);
+            var r = (x1 - x0) * 0.5f; var mid = new Vector3((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f);
+            if (r >= 0.04f && float.IsFinite(r + mid.X + mid.Y + mid.Z))
+            {
+                var along = y1 - y0 >= z1 - z0 ? new Vector3(0, MathF.Max(0, (y1 - y0) * 0.5f - r), 0) : new Vector3(0, 0, MathF.Max(0, (z1 - z0) * 0.5f - r));
+                fitted[chest].Add(new Capsule(mid - along, mid + along, r));
+            }
+        }
+        var own = new Capsule[Bodies.Length][];
+        for (var b = 0; b < Bodies.Length; b++)
+        {
+            var bone = Bone(Bodies[b].Bone); var inv = Quaternion.Conjugate(restQ[bone]);
+            own[b] = [.. fitted[b].Select(c => new Capsule(Vector3.Transform(c.A - restP[bone], inv), Vector3.Transform(c.B - restP[bone], inv), c.Radius))];
+        }
+        return own;
+    }
+
+    /// <summary>One body's hand-made capsules (bind pose, model space) fitted to its points (<see cref="Fit"/>). <paramref name="trunk"/>: thickness from front and back only.</summary>
+    private static List<Capsule> FitBody(Capsule[] hand, List<Vector3> pts, bool trunk)
+    {
+        var result = new List<Capsule>(hand.Length); var nearest = new int[pts.Count];
+        for (var i = 0; i < pts.Count; i++)
+        {
+            var best = float.MaxValue; for (var c = 0; c < hand.Length; c++) { var d = RagdollBake.SegmentDistance(pts[i], pts[i], hand[c].A, hand[c].B) - hand[c].Radius; if (d < best) { best = d; nearest[i] = c; } }
+        }
+        for (var c = 0; c < hand.Length; c++)
+        {
+            var h = hand[c]; var ab = h.B - h.A; var len2 = ab.LengthSquared(); var line = len2 > 1e-8f; var axis = line ? ab / MathF.Sqrt(len2) : Vector3.UnitY;
+            var u1 = line ? Vector3.UnitX - axis * Vector3.Dot(Vector3.UnitX, axis) : Vector3.UnitX; if (u1.LengthSquared() < 1e-6f) u1 = Vector3.UnitY - axis * Vector3.Dot(Vector3.UnitY, axis); u1 = Vector3.Normalize(u1);
+            var u2 = line ? Vector3.Cross(axis, u1) : Vector3.UnitZ;
+            var off = new List<Vector3>(); var inner = new List<bool>();
+            for (var i = 0; i < pts.Count; i++)
+            {
+                if (nearest[i] != c) continue; var p = pts[i]; var t = line ? Math.Clamp(Vector3.Dot(p - h.A, ab) / len2, 0, 1) : 0; off.Add(p - (h.A + ab * t)); inner.Add(!line || t is > 0.15f and < 0.85f);
+            }
+            if (off.Count < 8) { result.Add(h); continue; }
+            if (inner.Count(x => x) < 8) for (var i = 0; i < inner.Count; i++) inner[i] = true;
+            var middle = Percentile(off.Where((_, i) => inner[i]).Select(o => o.Length()), 0.5f); var far = middle * 1.6f + 0.04f;
+            var keep = off.Where((o, i) => inner[i] && o.Length() <= far).ToList(); if (keep.Count < 8) keep = [.. off.Where((_, i) => inner[i])];
+            float front = Percentile(keep.Select(o => Vector3.Dot(o, u1)), 0.97f), behind = Percentile(keep.Select(o => -Vector3.Dot(o, u1)), 0.97f);
+            float one = Percentile(keep.Select(o => Vector3.Dot(o, u2)), 0.97f), other = Percentile(keep.Select(o => -Vector3.Dot(o, u2)), 0.97f);
+            float radius; Vector3 shift;
+            if (trunk) { radius = (front + behind) * 0.5f; shift = u1 * ((front - behind) * 0.5f); }
+            else { radius = ((front + behind) * 0.5f + (one + other) * 0.5f) * 0.5f; shift = u1 * ((front - behind) * 0.5f) + u2 * ((one - other) * 0.5f); }
+            radius = Math.Clamp(radius, h.Radius * 0.5f, h.Radius + 0.15f);
+            result.Add(float.IsFinite(radius + shift.X + shift.Y + shift.Z) ? new Capsule(h.A + shift, h.B + shift, radius) : h);
+        }
+        return result;
+    }
+
+    private static float Percentile(IEnumerable<float> values, float share)
+    {
+        var sorted = values.Where(float.IsFinite).OrderBy(v => v).ToArray(); return sorted.Length == 0 ? 0 : sorted[Math.Clamp((int)MathF.Round(share * (sorted.Length - 1)), 0, sorted.Length - 1)];
+    }
 
     private static (Vector3, Vector3) Inward(Vector3 a, Vector3 b, float metres)
     {

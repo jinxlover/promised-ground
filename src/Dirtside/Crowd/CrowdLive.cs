@@ -137,10 +137,11 @@ public sealed partial class CrowdPart
             }
         }
         var bugs = BugRigs(n); // v0.3.2 (v032-ragdoll): each bug model's rig, fitted to its mesh (CrowdLive.Bugs.cs)
-        try { _live = new RagdollLive(skin, n, [.. boxSizes], [.. capSizes], bugs) { Ground = _c.Sim.Ground }; }
-        catch (Exception e) when (e is RagdollUnavailableException or DllNotFoundException or InvalidOperationException or ArgumentException) { Console.WriteLine($"crowd: no live ragdolls ({e.Message}); men fall with the baked falls"); _live = null; return; }
-        _liveSkin = skin; _liveRoot = Array.IndexOf(skin.Parents, -1); _liveMost = _live.Most; BugFrames(_live, n); // v0.3.2 (v032-ragdoll): where the bugs' rows and both kinds of still begin
         _liveKind = [.. _kinds.Select(k => k.Human && k.Source.Model.Skeleton is { } s && s.Names.SequenceEqual(skin.Names) && s.Parents.SequenceEqual(skin.Parents) && k.Joints <= LiveRows.Joints)];
+        var men = ManFits(skin); // v0.3.7 (F15): each man kind's shapes, fitted to its own mesh
+        try { _live = new RagdollLive(skin, n, [.. boxSizes], [.. capSizes], bugs, men) { Ground = _c.Sim.Ground }; }
+        catch (Exception e) when (e is RagdollUnavailableException or DllNotFoundException or InvalidOperationException or ArgumentException) { Console.WriteLine($"crowd: no live ragdolls ({e.Message}); men fall with the baked falls"); _live = null; _liveKind = []; return; }
+        _liveSkin = skin; _liveRoot = Array.IndexOf(skin.Parents, -1); _liveMost = _live.Most; BugFrames(_live, n); // v0.3.2 (v032-ragdoll): where the bugs' rows and both kinds of still begin
         _goreName = [.. _kinds.Select(k => k.Human ? CrowdKind.ViewOf(Path.GetFileNameWithoutExtension(k.Source.Model.Path)) : null)];
         _liveOf = new int[_liveMost]; Array.Fill(_liveOf, -1); _liveFree = new float[_liveMost]; _livePoses = new Pose[_liveMost]; _livePalettes = new Matrix4x4[_liveMost][];
         for (var r = 0; r < _liveMost; r++) { _livePoses[r] = new Pose(skin.Names.Length); _livePalettes[r] = new Matrix4x4[skin.Names.Length]; }
@@ -152,6 +153,36 @@ public sealed partial class CrowdPart
         _stillOf = new int[_liveStills + _bugStills]; Array.Fill(_stillOf, -1); _stillAt = new long[_stillOf.Length]; _liveCand = new int[_liveMost * 4]; _liveScore = new float[_liveMost * 4];
         BugMake(_live, n); // v0.3.2 (v032-ragdoll): the bugs' slots, poses and resting bodies
         _liveStart = new Pose(skin.Names.Length); _livePrev = new Pose(skin.Names.Length);
+    }
+
+    /// <summary>v0.3.7 (F15): by crowd kind, the live world's shape set its men take (their capsules fitted to that kind's own mesh; one set per model).</summary>
+    private int[] _liveShapeOf = [];
+
+    /// <summary>v0.3.7 (F15): each live man kind's ragdoll shapes, fitted to its first level of detail (Ragdoll.Fit), one set per model, the rifleman's first (the slots are made with
+    /// it). A kind whose fit fails takes the first set; none fitted at all: null (the hand-made shapes). At load only.</summary>
+    private List<Ragdoll.Capsule[][]>? ManFits(Skeleton skin)
+    {
+        var sets = new List<Ragdoll.Capsule[][]>(); var byModel = new Dictionary<string, int>(); _liveShapeOf = new int[_kinds.Length];
+        var order = Enumerable.Range(0, _kinds.Length).OrderBy(k => k == _rifleKind ? 0 : 1).ThenBy(k => k);
+        foreach (var k in order)
+        {
+            if (k >= _liveKind.Length || !_liveKind[k]) continue; var kind = _kinds[k]; var path = kind.Source.Model.Path;
+            if (!byModel.TryGetValue(path, out var at))
+            {
+                at = 0; var points = kind.Lods[0].Points; var where = new List<Vector3>(points.Length); var joint = new List<byte>(points.Length);
+                foreach (ref readonly var pt in points.AsSpan())
+                {
+                    if (pt.Part is >= 16 and < 48) continue; // a stump's cap, seen only once a part is gone
+                    int best = 0, weight = -1; for (var i = 0; i < 4; i++) { var w = (int)(pt.Weights >> i * 8 & 255); if (w > weight) { weight = w; best = (int)(pt.Joints >> i * 8 & 255); } }
+                    where.Add(pt.Position); joint.Add((byte)best);
+                }
+                try { var fit = Ragdoll.Fit(skin, [.. where], [.. joint]); at = sets.Count; sets.Add(fit); }
+                catch (ArgumentException e) { Console.WriteLine($"crowd: {Path.GetFileName(path)}'s ragdoll shapes could not be fitted ({e.Message}); it takes the first man's"); }
+                byModel[path] = at;
+            }
+            _liveShapeOf[k] = at;
+        }
+        return sets.Count > 0 ? sets : null;
     }
 
     /// <summary>OnTick: where the camera looks, a living man's torn parts (the joints go in the next frame), and where the ground changed.</summary>
@@ -470,7 +501,7 @@ public sealed partial class CrowdPart
         if (s.Holder >= 0 && s.Drawn) { var (at, turn) = HeldBy(ref s, s.WasAt, s.WasTurn); model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at + LastOrigin); } // v031-ragdoll: at the move's hold, where the bug was last drawn (his kill clip is measured from there)
         else { var turn = Tilt(s.Up1) * Facing(s.Yaw1); model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation((float)s.X1, s.Y1, (float)s.Z1); }
         var push = new Vector3(s.Vel.X, Math.Clamp(s.Rise, -15, 15), s.Vel.Y); if (!float.IsFinite(push.X + push.Y + push.Z)) push = Vector3.Zero; if (push.Length() > 20) push *= 20 / push.Length(); // the rules' throw, never past the fastest they make
-        live.Start(r, _liveStart, _livePrev, OneTick, model, push, s.Act == Act.Dead); _slotPiece[r] = -1; _liveHeld[r] = false; _livePartner[r * 2] = _livePartner[r * 2 + 1] = -1;
+        live.Start(r, _liveStart, _livePrev, OneTick, model, push, s.Act == Act.Dead, s.Kind < _liveShapeOf.Length ? _liveShapeOf[s.Kind] : 0); // v0.3.7 (F15): his kind's own shapes _slotPiece[r] = -1; _liveHeld[r] = false; _livePartner[r * 2] = _livePartner[r * 2 + 1] = -1;
         _liveLostBefore[r] = 0; if (_goreLevel > 0) for (var p = 1; p <= TornParts; p++) if ((s.Lost >> p & 1) != 0) { live.Drop(r, p); _liveLostBefore[r] |= (ushort)(1 << p); } // what he lost before (the gore threw it then): out of his ragdoll
         _liveOf[r] = i; s.Live = (short)(r + 1); s.Out = 0; s.LiveFrame = r * PerSlot + _parity; return true;
     }

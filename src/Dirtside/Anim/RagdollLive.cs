@@ -118,6 +118,8 @@ public sealed partial class RagdollLive : IDisposable
         /// <summary>This slot's own scratch, so poses are read on many threads at once.</summary>
         public readonly Quaternion[] Q; public readonly Vector3[] P;
         public Slot(int bones) { StartLocal = new Quaternion[bones]; Q = new Quaternion[bones]; P = new Vector3[bones]; }
+        /// <summary>v0.3.7 (F15): whose shapes his bodies have now (a man kind's fitted set, RagdollLive's <c>men</c>).</summary>
+        public int Shapes;
     }
 
     private readonly Skeleton _skeleton; private Sim.Battle.BattleData.RagdollData _n; private readonly int[] _bodyBone, _bodyOf; private readonly Slot[] _slots;
@@ -127,6 +129,8 @@ public sealed partial class RagdollLive : IDisposable
     private readonly uint[] _boxes, _capsules; private readonly bool[] _boxOn, _capsuleOn; private readonly int[] _boxShape, _capsuleShape; private readonly Vector3[] _boxAt, _capsuleAt; private readonly J.Shape[] _boxShapes, _capsuleShapes; private readonly Quaternion[] _q, _qp; private readonly Vector3[] _p, _pp, _restP; private readonly Quaternion[] _restQ;
     private readonly int _patchN; private readonly float _spacing, _range; private readonly float[] _heights; private int _fills, _fillFrom; private readonly uint[] _wake;
     private readonly Pose _work; private float _owed; private bool _disposed;
+    /// <summary>v0.3.7 (F15): by shape set and body, the shape a man of that set has and its middle (its centre of mass, in the body's frame).</summary>
+    private readonly J.Shape[][] _manShapes; private readonly Vector3[][] _manMiddle;
 
     /// <summary>Slots there are (planet.json ragdoll.most).</summary>
     public int Most => _slots.Length;
@@ -139,7 +143,9 @@ public sealed partial class RagdollLive : IDisposable
     /// <param name="capsuleSizes">Every body shape an obstacle may be: a capsule's radius (X) and the half length of its middle (Y), along its own up.</param>
     /// <exception cref="RagdollUnavailableException">Jolt can't be loaded.</exception>
     /// <param name="bugs">v0.3.2 (v032-ragdoll): each bug model's rig and how many slots it gets (RagdollLive.Bugs.cs); none: men only.</param>
-    public RagdollLive(Skeleton skeleton, Sim.Battle.BattleData.RagdollData numbers, ReadOnlySpan<Vector3> boxSizes, ReadOnlySpan<Vector2> capsuleSizes, IReadOnlyList<(RagdollRig Rig, int Slots)>? bugs = null)
+    /// <param name="men">v0.3.7 (F15): the men's shapes, each man kind's fitted to its own mesh (Ragdoll.Fit); the slots are made with the first, a man of another takes its shapes as he
+    /// starts (<see cref="Start"/>). None: the hand-made shapes.</param>
+    public RagdollLive(Skeleton skeleton, Sim.Battle.BattleData.RagdollData numbers, ReadOnlySpan<Vector3> boxSizes, ReadOnlySpan<Vector2> capsuleSizes, IReadOnlyList<(RagdollRig Rig, int Slots)>? bugs = null, IReadOnlyList<Ragdoll.Capsule[][]>? men = null)
     {
         JoltRuntime.Ensure(); _skeleton = skeleton; _n = numbers; var most = Math.Clamp(numbers.Most, 0, 256); var n = skeleton.Names.Length; bugs ??= []; var bugSlots = 0; var bugBones = 0; foreach (var (rig, slots) in bugs) { bugSlots += Math.Max(0, slots); bugBones = Math.Max(bugBones, rig.Skeleton.Names.Length); }
         int Bone(string name) => Array.IndexOf(skeleton.Names, name) is var i and >= 0 ? i : throw new ArgumentException($"the skeleton has no bone {name}");
@@ -147,7 +153,8 @@ public sealed partial class RagdollLive : IDisposable
         Ragdoll.WorldJoints(skeleton, skeleton.RestPose(), _restQ, _restP);
         _patchN = Math.Clamp(numbers.Patch, 8, 128) & ~1; _spacing = Math.Clamp(numbers.PatchSpacing, 0.05f, 0.5f); _range = Math.Clamp(numbers.PatchRange, 2f, 200f); _heights = new float[_patchN * _patchN]; _wake = new uint[Math.Max(1, most * Bodies + bugSlots * BugRagdoll.Most)]; /* v0.3.3 (v033-bomber): a winged bug's rig is the largest */
         var boxes = Math.Clamp(numbers.Boxes, 0, 256); var others = Math.Clamp(numbers.Others, 0, 512);
-        var maxBodies = (uint)(most * (Bodies + Patches + Pins) + bugSlots * (BugRagdoll.Most + 1) + boxes + others + boxSizes.Length + capsuleSizes.Length + 18); // the slots, their grounds and pins, v0.3.2: the bugs' slots and grounds, the pooled obstacles, a holder for each shape size
+        IReadOnlyList<Ragdoll.Capsule[][]?> sets = men is { Count: > 0 } ? [.. men] : [null]; // v0.3.7 (F15)
+        var maxBodies = (uint)(most * (Bodies + Patches + Pins) + bugSlots * (BugRagdoll.Most + 1) + boxes + others + boxSizes.Length + capsuleSizes.Length + 18 + (sets.Count - 1) * Bodies); // the slots, their grounds and pins, v0.3.2: the bugs' slots and grounds, the pooled obstacles, a holder for each shape size; v0.3.7: a holder for each body of each man kind's shapes after the first
         _temp = J.TempAllocatorImpl.Create(16 * 1024 * 1024); _keep.Add(_temp); _jobs = J.JobSystemThreadPool.Create(2048, 8, Math.Clamp(numbers.Threads, 1, 8)); _keep.Add(_jobs); // ragdoll.threads
         _layers = J.BroadPhaseLayerInterfaceTable.Create(4, 4); _keep.Add(_layers);
         _layers.MapObjectToBroadPhaseLayer(RagdollBake.StaticLayer, 0); _layers.MapObjectToBroadPhaseLayer(RagdollBake.MovingLayer, 1); _layers.MapObjectToBroadPhaseLayer(RagdollBake.ObstacleLayer, 2); _layers.MapObjectToBroadPhaseLayer(RagdollBake.PinLayer, 3);
@@ -156,8 +163,8 @@ public sealed partial class RagdollLive : IDisposable
         _system = J.PhysicsSystem.Create(); _keep.Add(_system); _system.Init(maxBodies, 0, 16384, 16384, _layers, _layerFilter, _pairs); /* v0.3.2 (v032-ragdoll): room for the bugs' contacts too (was 8192) */ _system.SetGravity(new JVec(0f, -RagdollBake.Gravity, 0f)); _bodies = _system.GetBodyInterface();
         // The rig, in the rest pose: shapes, the pairs that never touch, and which bodies are jointed.
         Matrix4x4 Joint(string name) { var i = Bone(name); var m = Matrix4x4.CreateFromQuaternion(_restQ[i]); m.Translation = _restP[i]; return m; }
-        var defs = Ragdoll.Bodies; var shapes = defs.Select(d => Ragdoll.Shapes(d.Bone, Joint)).ToArray(); var filter = J.GroupFilterTable.Create((uint)Bodies); _keep.Add(filter);
-        for (var a = 0; a < Bodies; a++) for (var b = a + 1; b < Bodies; b++) if (defs[a].Parent == b || defs[b].Parent == a || defs[a].Bone == Ragdoll.RifleBone || defs[b].Bone == Ragdoll.RifleBone || Touching(shapes[a], shapes[b])) filter.DisableCollision((uint)a, (uint)b);
+        var defs = Ragdoll.Bodies; var shapesOf = sets.Select(fit => defs.Select(d => Ragdoll.Shapes(d.Bone, Joint, null, fit)).ToArray()).ToArray(); var shapes = shapesOf[0]; var filter = J.GroupFilterTable.Create((uint)Bodies); _keep.Add(filter);
+        for (var a = 0; a < Bodies; a++) for (var b = a + 1; b < Bodies; b++) if (defs[a].Parent == b || defs[b].Parent == a || defs[a].Bone == Ragdoll.RifleBone || defs[b].Bone == Ragdoll.RifleBone || shapesOf.Any(k => Touching(k[a], k[b]))) filter.DisableCollision((uint)a, (uint)b); // v0.3.7: touching at rest in any man kind's shapes
         var pinShape = J.SphereShapeSettings.Create(0.03f); _keep.Add(pinShape);
         _slots = new Slot[most];
         for (var s = 0; s < most; s++)
@@ -168,7 +175,7 @@ public sealed partial class RagdollLive : IDisposable
             {
                 var def = defs[b]; if (def.Parent < 0) continue;
                 var motor = RagdollBake.Motor(def.Bone); motor.SetTorqueLimit(MotorTorque(def.Bone) * Math.Clamp(numbers.Living, 0, 1)); // ragdoll.living of the bake's effort: a stunned man's limbs, not a dead man's
-                var c = RagdollBake.BuildJoint(def, _bodyBone[def.Parent], _bodyBone[b], _restP, _restQ, _restQ, _restP, Bone(Ragdoll.Tip[def.Bone]), slot.Body[def.Parent], slot.Body[b], motor, _keep, out _);
+                var c = RagdollBake.BuildJoint(def, _bodyBone[def.Parent], _bodyBone[b], _restP, _restQ, _restQ, _restP, Bone(Ragdoll.Tip[def.Bone]), slot.Body[def.Parent], slot.Body[b], motor, _keep, out _, frame: Ragdoll.Frames[b]); // v0.3.7 (F16): its anatomical frame
                 c.SetEnabled(false); _system.AddConstraint(c); _constraints.Add(c); slot.Joint[b] = c;
             }
             for (var g = 0; g < Patches; g++) slot.Ground[g] = MakePatch(_spacing);
@@ -191,7 +198,35 @@ public sealed partial class RagdollLive : IDisposable
         for (var i = 0; i < _capsuleShapes.Length; i++) { var c = i < capsuleSizes.Length ? capsuleSizes[i] : new Vector2(0.4f, 0.5f); _capsuleShapes[i] = Holder(new Vector3(MathF.Max(0.1f, c.X), MathF.Max(0.05f, c.Y), 0), true); }
         _boxes = new uint[boxes]; _boxOn = new bool[boxes]; _boxShape = new int[boxes]; _boxAt = new Vector3[boxes]; for (var i = 0; i < boxes; i++) _boxes[i] = Kinematic(_boxShapes[0]);
         _capsules = new uint[others]; _capsuleOn = new bool[others]; _capsuleShape = new int[others]; _capsuleAt = new Vector3[others]; for (var i = 0; i < others; i++) _capsules[i] = Kinematic(_capsuleShapes[0]);
+        // v0.3.7 (F15): each man kind's shapes: the first are the slots' own; each other set's are held by bodies of their own, made once and never added to the world.
+        _manShapes = new J.Shape[sets.Count][]; _manMiddle = new Vector3[sets.Count][];
+        for (var k = 0; k < sets.Count; k++)
+        {
+            _manShapes[k] = new J.Shape[Bodies]; _manMiddle[k] = new Vector3[Bodies]; if (most == 0) continue;
+            for (var b = 0; b < Bodies; b++)
+            {
+                uint id; if (k == 0) id = _slots[0].Id[b]; else { var holder = RagdollBake.BuildBody(_bodies, shapesOf[k][b], _restP[_bodyBone[b]], _restQ[_bodyBone[b]], filter, (uint)b, 0, Vector3.Zero, Vector3.Zero, _keep); id = holder.GetID(); _ids.Add(id); }
+                var shape = _bodies.GetShape(id); _keep.Add(shape); _manShapes[k][b] = shape; var middle = shape.GetCenterOfMass(); _manMiddle[k][b] = new Vector3(middle.X, middle.Y, middle.Z);
+            }
+        }
         MakeBugs(bugs, most); // v0.3.2 (v032-ragdoll): the bugs' slots (RagdollLive.Bugs.cs)
+    }
+
+    /// <summary>v0.3.7 (F15): the shape sets there are (one per man kind's fitted shapes; 1: the hand-made ones).</summary>
+    public int ShapeSets => _manShapes.Length;
+
+    /// <summary>v0.3.7 (F15): a slot's bodies take shape set <paramref name="set"/> (out of the world, before a start): Jolt keeps each body where it is and moves its middle, so every
+    /// joint and pin on it is told how far that middle moved.</summary>
+    private void Reshape(Slot s, int set)
+    {
+        if (set == s.Shapes || (uint)set >= (uint)_manShapes.Length) return; var was = s.Shapes; s.Shapes = set;
+        for (var b = 0; b < Bodies; b++)
+        {
+            var shape = _manShapes[set][b]; var moved = _manMiddle[set][b] - _manMiddle[was][b]; _bodies.SetShape(s.Id[b], shape, true, J.Activation.DontActivate);
+            if (moved.LengthSquared() < 1e-12f) continue; var d = V(moved);
+            s.Joint[b]?.NotifyShapeChanged(s.Id[b], d); for (var c = 0; c < Bodies; c++) if (Ragdoll.Bodies[c].Parent == b) s.Joint[c]?.NotifyShapeChanged(s.Id[b], d);
+            for (var p = 0; p < Pins; p++) s.PinJoint[p * Bodies + b]?.NotifyShapeChanged(s.Id[b], d);
+        }
     }
 
     /// <summary>A height-field patch of the slot (static: Jolt's height fields never move by themselves), parked far below until used. Its own shape, so its heights are its own.</summary>
@@ -306,9 +341,11 @@ public sealed partial class RagdollLive : IDisposable
     /// <summary>Starts slot <paramref name="slot"/> on a man drawn in pose <paramref name="start"/> (and <paramref name="previous"/>, <paramref name="dt"/> before), placed in the world by
     /// <paramref name="model"/> (his model frame to the world's, size included), moving as that motion plus <paramref name="push"/> (m/s). Dead: his rifle falls away. The ground under
     /// him is filled at once.</summary>
-    public void Start(int slot, Pose start, Pose previous, float dt, Matrix4x4 model, Vector3 push, bool dead)
+    /// v0.3.7 (F15): <paramref name="shapes"/>, his kind's shape set (fitted to his own mesh).
+    public void Start(int slot, Pose start, Pose previous, float dt, Matrix4x4 model, Vector3 push, bool dead, int shapes = 0)
     {
         if ((uint)slot >= (uint)_slots.Length || _disposed) return; var s = _slots[slot]; if (s.Used) Release(slot); if (s.Resting) Unrest(s); // v0.3.2: a resting man's bodies leave first
+        Reshape(s, shapes); // v0.3.7 (F15): his own kind's shapes
         Ragdoll.WorldJoints(_skeleton, start, _q, _p); Ragdoll.WorldJoints(_skeleton, previous, _qp, _pp); var turn = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(model)); dt = MathF.Max(1e-3f, dt);
         Array.Copy(start.Local, s.StartLocal, Math.Min(start.Local.Length, s.StartLocal.Length));
         for (var b = 0; b < Bodies; b++)
