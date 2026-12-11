@@ -46,5 +46,5 @@ Volume light ms: not measured (no runs); the lead measures.
   d05 or d09 at dusk with smoke, H1 (ship, dawn, 40 m) for the shafts.
 
 ## State
-Done and committed locally (4 commits on the contract branch's tip 9a0f6f74, since PR #12 was still open). Not pushed, no PR yet (a checker reads it
+Done and committed locally (on top of the contract branch's tip 9a0f6f74, since PR #12 was still open). Not pushed, no PR yet (a checker reads it
 first). Once #12 is merged: rebase onto origin/main (nothing pushed, so no force-push), build, push, open the PR for issue #8.
