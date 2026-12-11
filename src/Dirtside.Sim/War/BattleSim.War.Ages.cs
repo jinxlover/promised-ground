@@ -5,7 +5,9 @@ namespace Dirtside.Sim.Battle;
 // v0.3.3 (v033-ages, H02): the colony's ages. Four ages; three costly research steps at the ship (war.json makes age_2..age_4, each with a "wing": the building that comes down) open
 // ages 2 to 4, and every research row of an age needs its step. When a step is paid its landing spot is chosen and kept (WarState.AgeStage 1: the window draws its ghost, nothing may be
 // built there); when it is learnt the section falls from orbit on its own engines (AgeStage 2, war.json ages.fall seconds), our men step out of its ring, and when it touches down it
-// crushes what is under it (ours too), burns the ground round it grey and stands as a building of ours with beds and influence (a plain "home" row). The age itself is worked out from
+// crushes what is under it (ours too), burns the ground round it grey and stands as a building of ours with beds and influence. v0.3.4 (v034-garrison, B23): each has a job too: the
+// Quarters (a "home" row) makes soldiers and Engineers with a line of its own (war.json makes' "also"); the Foundry stack is an advanced furnace of rate 2 that six labourers crew; the
+// Mast is a listening post that also hears what flies (its row's "sky"; BattleSim.War.Muster.cs). The age itself is worked out from
 // Known (never saved): an old save is age 1 plus what it knows. A fallen section is never rebuilt; its ruin stays (a grey monument); the age is kept (it is knowledge).
 // One thread (the step, the cheat). Nothing allocated per tick.
 public sealed partial class BattleSim

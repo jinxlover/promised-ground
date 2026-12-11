@@ -10,6 +10,7 @@ namespace Dirtside.Play;
 // A gun works tile shows what it makes and how far along; a click takes that works in hand (its panel opens, the camera stays), a double click goes there too. No key, no words on the
 // tiles (the hover names them). Humans only (the bug player raises households from a chosen place, with a pick of kinds). Hidden with the research tree, Records, the big map, first
 // person and F10. It is a real panel, so no click on it ever falls through to the field. It sends the same Make and Unmake orders as the ship's panel: nothing new on the wire.
+// v0.3.4 (v034-garrison, B10): after the gun works, one tile per standing Muster hall and the Quarters (LineTile): what it makes now, how far along, how many wait; clicks as a works tile.
 // Numbers: data/interface.json "makeBar".
 public sealed partial class WarPanels
 {
@@ -34,12 +35,13 @@ public sealed partial class WarPanels
         var ship = -1; var queued = 0; if (w.Building(w.War.Ours, out var s) && !s.Ruin && s.Built >= 1) { ship = s.Number; queued = w.CopyQueue(ship, _barQueue); }
         _barMakesN = 0; if (ship >= 0) for (var i = 0; i < _makes.Count && _barMakesN < _barMakes.Length; i++) { var m = _makes[i]; if (m.Side == Side.Humans && m.Made != Made.Research && m.Why != NeedsResearch) _barMakes[_barMakesN++] = i; }
         _barWorksN = 0; for (var i = 0; i < _allN && _barWorksN < _barWorks.Length; i++) { ref var b = ref _all[i]; if (b.Side == Side.Humans && !b.Ruin && b.Built >= 1 && KindOf(b) is { Name: "gun_works" }) _barWorks[_barWorksN++] = i; }
-        var n = _barMakesN + _barWorksN; if (n == 0 || n > _barAt.Length) return;
+        _barLinesN = 0; for (var i = 0; i < _allN && _barLinesN < _barLines.Length; i++) { ref var b = ref _all[i]; if (b.Side == Side.Humans && !b.Ruin && b.Built >= 1 && KindOf(b) is { } lk && LineKind(lk)) _barLines[_barLinesN++] = i; } // v0.3.4 (v034-garrison, B10): the Muster halls and the Quarters
+        var n = _barMakesN + _barWorksN + _barLinesN; if (n == 0 || n > _barAt.Length) return;
         // where each tile goes: in a row, onto another line past makeBar.mostShare of the window's width
         var most = MathF.Max(tile, ui.Size.X * Math.Clamp(look.MostShare, 0.1f, 1)); float x = 0, y = 0, wide = 0;
         for (var k = 0; k < n; k++)
         {
-            if (k > 0) { x += k == _barMakesN ? split : gap; if (x + tile > most) { x = 0; y += tile + gap; } }
+            if (k > 0) { x += k == _barMakesN || k == _barMakesN + _barWorksN && _barWorksN == 0 ? split : gap; if (x + tile > most) { x = 0; y += tile + gap; } }
             _barAt[k] = new Vector2(x, y); x += tile; wide = MathF.Max(wide, x);
         }
         var tall = y + tile; var at = new Vector2(MathF.Max(0, look.Left), UiStyle.TopBar + MathF.Max(0, look.Top));
@@ -50,6 +52,7 @@ public sealed partial class WarPanels
             var making = -1; var part = 0f; for (var i = 0; i < queued; i++) { var q = _barQueue[i]; if ((uint)q.Make < (uint)_makes.Count && _makes[q.Make].Made != Made.Research) { making = q.Make; part = q.Part; break; } } // the one being made now
             for (var k = 0; k < _barMakesN; k++) ShipTile(c, u, o + _barAt[k], tile, _makes[_barMakes[k]], ship, queued, making == _makes[_barMakes[k]].Number ? part : -1);
             for (var k = 0; k < _barWorksN; k++) if (w.Building(_all[_barWorks[k]].Number, out var now)) WorksTile(c, u, o + _barAt[_barMakesN + k], tile, k, now); // asked fresh: its progress moves every frame
+            for (var k = 0; k < _barLinesN; k++) if (w.Building(_all[_barLines[k]].Number, out var line)) LineTile(c, u, o + _barAt[_barMakesN + _barWorksN + k], tile, k, line); // v0.3.4 (v034-garrison, B10)
         }
         ui.EndPanel();
     }
@@ -107,5 +110,36 @@ public sealed partial class WarPanels
         if (!right) return;
         if (loop || waits == 0) { c.Battle.Give(new Order(OrderKind.Make, ship, What: m.Number, Force: true)); c.Deeds.Did((loop ? "repeat off " : "repeat ") + m.Name); }
         else { c.Battle.Give(new Order(OrderKind.Unmake, ship, What: last)); c.Deeds.Did("unmake"); }
+    }
+
+    // ---- v0.3.4 (v034-garrison, B10): one tile per standing Muster hall and the Quarters, after the gun works
+
+    private readonly int[] _barLines = new int[32]; private int _barLinesN; private readonly QueueNow[] _lineQueue = new QueueNow[32];
+    private readonly string[] _lineNames = new string[32]; private readonly string[] _lineTip = new string[32]; private readonly int[] _lineTipKey = new int[32];
+
+    /// <summary>A Muster hall or the Quarters: the picture of what it makes now (its own picture, dimmed, while nothing waits), how far along, how many wait. A click takes it in hand
+    /// (its panel opens, the camera stays); a double click goes there too.</summary>
+    private void LineTile(PlayContext c, Ui u, Vector2 at, float tile, int k, in BuildingNow b)
+    {
+        u.Call(_lineNames[k] ??= "makebar.line." + k); var clicked = u.Square(_lineNames[k], at, tile); var hover = u.LastHover;
+        var queued = _war!.CopyQueue(b.Number, _lineQueue); var head = -1; var part = 0f; var waits = 0;
+        for (var i = 0; i < queued; i++) { var q = _lineQueue[i]; if ((uint)q.Make >= (uint)_makes.Count || _makes[q.Make].Made == Made.Research) continue; waits++; if (head < 0) { head = q.Make; part = q.Part; } }
+        var kind = KindOf(b); var picture = head >= 0 ? CostCard.MakePicture(_makes[head].Name) : CostCard.BuildingPicture(kind?.Name ?? "muster_hall");
+        var pad = MathF.Max(2, tile * 0.08f); var dim = head < 0; u.Icon(at + new Vector2(pad), new Vector2(tile - 2 * pad), picture, dim ? 0.6f : 0, dim ? 0.6f : 1);
+        if (head >= 0 && part > 0) { var line = MathF.Max(1, InterfaceData.Now.MakeBar.Progress); u.Box(at + new Vector2(0, tile - line), new Vector2(tile * Math.Clamp(part, 0, 1), line), Ui.Orange, 0); }
+        if (waits > 0) { var size = MathF.Max(8, InterfaceData.Now.MakeBar.Count); var words = CostCard.Num(waits); u.TextAt(at + new Vector2(tile - u.Measure(words, size) - 3, tile - size * 1.25f - 1), words, Ui.Bone, size); }
+        if (clicked)
+        {
+            var twice = _barClickWorks == b.Number && _now - _barClickAt < BarDoubleClick; _barClickWorks = twice ? -1 : b.Number; _barClickAt = _now;
+            c.TakeBuilding?.Invoke(b.Number); if (twice) { c.Camera.Focus = c.Live.Place(b.X, b.Z); c.Jump(new Vector2(b.X, b.Z), c.Camera.ViewWidthMetres); c.Deeds.Did("make bar line there"); }
+        }
+        if (hover) u.Hint(at, new Vector2(tile), LineTip(k, kind?.Shown ?? "Muster hall", head, part, waits));
+    }
+
+    /// <summary>The line tile's hover: its name, then what it makes and how far along, or that nothing waits. Made again only when one of them changes.</summary>
+    private string LineTip(int k, string name, int head, float part, int waits)
+    {
+        var whole = head >= 0 ? (int)(Math.Clamp(part, 0, 1) * 100) : -1; var key = HashCode.Combine(name, head, whole, waits); if (_lineTip[k] is { } had && _lineTipKey[k] == key) return had; _lineTipKey[k] = key;
+        return _lineTip[k] = head < 0 ? name + "\nNothing to make" : $"{name}\nMakes {_makes[head].Shown.ToLowerInvariant()}: {whole}%{(waits > 1 ? $" ({waits - 1} more)" : "")}";
     }
 }
