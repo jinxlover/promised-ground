@@ -74,4 +74,7 @@ Never use their files. Never name them in anything a player sees.
 
 ## Style of writing
 Docs are short and plain; the owner isn't technical. Jokes and slogans are `[LINE SLOT]`: the owner writes or clears them.
-Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never push or publish.
+Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+
+## GitHub and more than one PC (the owner, 11 December 2026)
+The code lives at github.com/jinxlover/promised-ground (public), branch `main`. **All work goes in as a pull request** that the Claude review on GitHub reads; merge only after it says `REVIEW: CLEAN`. Never push to `main` directly, never force-push, never put a secret in git. Tasks are GitHub issues, one PC each. Only the upstairs PC releases. How: `docs/TEAMWORK.md`.

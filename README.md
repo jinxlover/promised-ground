@@ -33,3 +33,7 @@ Press Ctrl+F12 in the game. It saves one file describing the problem. Send it to
 Each build's own README.txt has the keys, saving and where files are kept.
 
 Built with BRUTAL. Credits are in the game's menu; licences are in the LICENSES folder of each download.
+
+## For developers
+
+The game's code is here too. Start with [docs/README_DEV.md](docs/README_DEV.md) and [CLAUDE.md](CLAUDE.md); how work goes in from more than one PC is [docs/TEAMWORK.md](docs/TEAMWORK.md).
