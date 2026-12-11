@@ -98,6 +98,7 @@ public sealed partial class Commands
 
     // ---- Gap 31: idle buttons by the small map: idle squads, idle Engineer teams, with counts. Click: the next; Ctrl+click or Ctrl+key: all of them. Grey at 0.
     // v0.3.2 (v032-workers, G03): a third for idle labourers (not for the bug player, who has none); each tip names its keys (from the key map, made again once a second).
+    // v0.3.6 (v036-bughand, D23): the bug player has one, idle households (the idle squad key's), counted from GroupInfo.Idle, which the rules fill for every kind.
 
     private static readonly Vector2 IdleSize = new(66, 30); private static readonly string[] IdleIcons = ["idle.squad", "idle.engineers", "idle.labourers"], IdleTips = ["Idle squads", "Idle Engineers", "Idle labourers"], IdleKeys = ["idle.squad", "idle.engineers", "idle.labourers"];
     private readonly int[] _idleCount = new int[3], _idleWas = [-1, -1, -1]; private readonly string[] _idleText = ["0", "0", "0"], _idleTip = ["", "", ""]; private int _idleOver = -1; private float _idleTipsAt = -9;
@@ -105,15 +106,26 @@ public sealed partial class Commands
     /// <summary>For the checks: the idle counts shown, squads, Engineers and labourers.</summary>
     public (int Squads, int Engineers, int Labourers) IdleCounts => (_idleCount[0], _idleCount[1], _idleCount[2]);
     /// <summary>How many idle buttons stand: the bug player has no labourers.</summary>
-    private static int IdleShown(PlayContext c) => c.BugsPlayed ? 2 : 3;
+    private static int IdleShown(PlayContext c) => c.BugsPlayed ? 1 : 3; // v0.3.6 (v036-bughand, D23): the bugs have no Engineers either
+    /// <summary>v0.3.6 (v036-bughand, D23): the first button's icon: the bug player's households, else squads.</summary>
+    private static string IdleIcon(PlayContext c, int k) => k == 0 && c.BugsPlayed ? "idle.households" : IdleIcons[k];
+    /// <summary>v0.3.6 (v036-bughand, D23): what is said when there is none.</summary>
+    private static string NoIdle(bool engineers) => engineers ? "No idle Engineers" : _me == Side.Bugs ? BugUi.Word("idle.none", "No idle household") : "No idle squad";
+    private string _idleBugTip = ""; private bool _idleTipBugs;
     /// <summary>"Idle squads\nKey: ,  Ctrl+,: all": the tips with the keys as they are set now.</summary>
     private string IdleTip(PlayContext c, int k)
     {
-        if (_now - _idleTipsAt > 1 || _now < _idleTipsAt) { _idleTipsAt = _now; for (var j = 0; j < IdleTips.Length; j++) { var key = KeyMap.Shown(c.Map[IdleKeys[j]]); _idleTip[j] = $"{IdleTips[j]}\nKey: {key}  Ctrl+{key}: all"; } }
-        return _idleTip[k];
+        if (_now - _idleTipsAt > 1 || _now < _idleTipsAt || _idleTipBugs != c.BugsPlayed)
+        {
+            _idleTipsAt = _now; _idleTipBugs = c.BugsPlayed; for (var j = 0; j < IdleTips.Length; j++) { var key = KeyMap.Shown(c.Map[IdleKeys[j]]); _idleTip[j] = $"{IdleTips[j]}\nKey: {key}  Ctrl+{key}: all"; }
+            if (c.BugsPlayed) { var key = KeyMap.Shown(c.Map[IdleKeys[0]]); _idleBugTip = $"{BugUi.Word("idle.households", "Idle households")}\nKey: {key}  Ctrl+{key}: all"; } // v0.3.6 (v036-bughand, D23)
+        }
+        return k == 0 && c.BugsPlayed ? _idleBugTip : _idleTip[k];
     }
 
-    private static bool IsIdle(in GroupInfo g, bool engineers) => g.Side == _me && g.Able > 0 && (engineers ? g.Kind == GroupKind.Engineers : g.Kind is GroupKind.Squad or GroupKind.Vehicle) && g.Doing is "Holding" or "Ready" && g.Queued == 0;
+    /// <summary>v0.3.6 (v036-bughand, D23): the rules' GroupInfo.Idle (squads, vehicles and Engineers Holding or Ready with nothing queued, as before; a household of the bug player's
+    /// with nothing left to do). Engineers, or else squads and vehicles (the bug player: households).</summary>
+    private static bool IsIdle(in GroupInfo g, bool engineers) => g.Side == _me && g.Able > 0 && g.Idle && (engineers ? g.Kind == GroupKind.Engineers : g.Kind is GroupKind.Squad or GroupKind.Vehicle or GroupKind.Household);
     private void CountIdle(PlayContext c) { _idleCount[0] = _idleCount[1] = 0; for (var i = 0; i < _n; i++) { if (IsIdle(_g[i], false)) _idleCount[0]++; else if (IsIdle(_g[i], true)) _idleCount[1]++; } _idleCount[2] = CountIdleHands(c); }
 
     private bool IdleClick(PlayContext c, PlayInput input)
@@ -123,7 +135,7 @@ public sealed partial class Commands
         {
             if (!In(input.Mouse, IdlePlace(k), IdleSize)) continue; _idleOver = k;
             if (input.LeftPressed && k == 2) IdleHands(c, input.Ctrl); // v0.3.2 (v032-workers, G03): it says so when there is none
-            else if (input.LeftPressed) { if (_idleCount[k] == 0) Say(k == 0 ? "No idle squad" : "No idle Engineers"); else if (input.Ctrl) AllIdle(c, k == 1); else Idle(c, k == 1); }
+            else if (input.LeftPressed) { if (_idleCount[k] == 0) Say(NoIdle(k == 1)); else if (input.Ctrl) AllIdle(c, k == 1); else Idle(c, k == 1); }
             _at = null; Take(input); return true;
         }
         return false;
@@ -133,7 +145,7 @@ public sealed partial class Commands
     private void AllIdle(PlayContext c, bool engineers)
     {
         ClearAll(); c.ChosenBuilding = -1; for (var i = 0; i < _n; i++) if (IsIdle(_g[i], engineers)) _chosen.Add(_g[i].Number);
-        if (_chosen.Count == 0) { Say(engineers ? "No idle Engineers" : "No idle squad"); return; } _seek = true; c.Deeds.Did(engineers ? "idle engineers" : "idle squad");
+        if (_chosen.Count == 0) { Say(NoIdle(engineers)); return; } _seek = true; c.Deeds.Did(engineers ? "idle engineers" : "idle squad");
     }
 
     private void DrawIdle(PlayContext c, IUi ui)
@@ -142,8 +154,8 @@ public sealed partial class Commands
         for (var k = 0; k < IdleShown(c); k++)
         {
             var at = IdlePlace(k); var n = _idleCount[k]; if (n != _idleWas[k]) { _idleWas[k] = n; _idleText[k] = Num(n); } var a = n > 0 ? 1f : 0.45f;
-            ui.Box(at, IdleSize, k == _idleOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.9f) : Dark, 4); ui.Call(IdleIcons[k], at, IdleSize); c.Labels.Keep(at, IdleSize);
-            if (real is not null && real.HasIcon(IdleIcons[k])) real.Icon(IdleIcons[k], at + new Vector2(4, 3), 24, n > 0 ? null : new Vector4(0.5f, 0.5f, 0.5f, 0.6f)); else ui.TextAt(at + new Vector2(6, 7), k == 0 ? "Z" : k == 1 ? "E" : "L", White with { W = a }, 13);
+            var icon = IdleIcon(c, k); /* v0.3.6 (v036-bughand, D23) */ ui.Box(at, IdleSize, k == _idleOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.9f) : Dark, 4); ui.Call(icon, at, IdleSize); c.Labels.Keep(at, IdleSize);
+            if (real is not null && real.HasIcon(icon)) real.Icon(icon, at + new Vector2(4, 3), 24, n > 0 ? null : new Vector4(0.5f, 0.5f, 0.5f, 0.6f)); else ui.TextAt(at + new Vector2(6, 7), k == 0 ? c.BugsPlayed ? "H" : "Z" : k == 1 ? "E" : "L", White with { W = a }, 13);
             ui.TextAt(at + new Vector2(IdleSize.X - 8 - (real?.Measure(_idleText[k], 15) ?? 9), 6), _idleText[k], (n > 0 ? Amber : Grey) with { W = a }, 15);
             if (k == _idleOver) ui.Hint(at, IdleSize, IdleTip(c, k));
         }

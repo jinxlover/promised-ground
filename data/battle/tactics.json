@@ -5,7 +5,7 @@
   "bugs": {
     "scoutPatience": 70, "scoutNear": 62, "reportReach": 22, "signal": 130,
     "accordRise": 0.035, "accordForAttack": 1.0, "accordLost": 0.3, "partners": 4,
-    "massLeast": 34, "massMost": 150, "readyShare": 0.72, "readyPatience": 50,
+    "massLeast": 34, "massMost": 150, "readyShare": 0.72, "readyPatience": 50, "idleNear": 30,
     "probeShare": 0.14, "probeFrom": 0.45,
     "rush": 42, "nerveLeast": 0.34, "nerveMost": 0.62, "regroup": 45, "secondFrom": 95, "spent": 0.28, "shelledMove": 3,
     "exposedCost": 0.6, "heatCost": 1.2, "flankOffset": 62, "breachCall": 130,

@@ -79,7 +79,7 @@ public sealed partial class BattleSim
     /// <summary>Toiled: a Biter that has emptied our iron into the Hive is done with its errand. One thread.</summary>
     private void StripDelivered(int i)
     {
-        if (Errand(i) != ErrandStrip) return; _errand[i] = ErrandNone; if ((uint)i < (uint)_strip.Length) _strip[i] = 0; ref var b = ref _b[i]; if (b.Job == BodyJob.Salvaging) b.Job = BodyJob.None;
+        if (Errand(i) != ErrandStrip) return; if (_w is not null) _rec.LoadsStripped++; /* v0.3.6 (v036-bughand, D24): a load home */ _errand[i] = ErrandNone; if ((uint)i < (uint)_strip.Length) _strip[i] = 0; ref var b = ref _b[i]; if (b.Job == BodyJob.Salvaging) b.Job = BodyJob.None;
         ref var t = ref _task[i]; t.Duty = Duty.Rest; t.Other = -1;
     }
 

@@ -1204,6 +1204,7 @@
       "partners":        { "name": "Nests that go for one place together", "means": "More: fewer, heavier blows.", "range": [1, 12] },
       "readyShare":      { "name": "Share that must have gathered", "means": "Before a nest counts as ready.", "unit": "%", "range": [0.1, 1] },
       "readyPatience":   { "name": "Seconds they wait for the others", "means": "Then they go anyway. Bold nests wait longer.", "range": [2, 240] },
+      "idleNear":        { "name": "Idle when this close to its point (m)", "means": "For your own nests: the idle button counts them.", "range": [2, 200] },
       "rush":            { "name": "They sprint for the last (m)", "means": "Out of their cover and at the trench.", "range": [5, 200] },
       "noReturn":        { "name": "They hardly turn back within (m)", "means": "Nearer to the trench than this they bear more losses.", "range": [0, 150] },
       "breachCall":      { "name": "A break-in draws nests within (m)", "means": "Those still on their way turn to it.", "range": [0, 500] },

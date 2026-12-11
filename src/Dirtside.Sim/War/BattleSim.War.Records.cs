@@ -60,12 +60,12 @@ public sealed partial class BattleSim
     /// <summary>v0.1.2 (app): the war's records (read between steps; the window copies what it shows).</summary>
     public WarRecords Records => _rec;
 
-    /// <summary>Totals now of one line of <see cref="WarRecords"/>: (made or sent or killed or built, used or lost).</summary>
+    /// <summary>Totals now of one line of <see cref="WarRecords"/>: (made or sent or killed or built, used or lost). Bugs: (lost, grown).</summary>
     public (long A, long B) RecordNow(int series)
     {
         if (_w is not { } w) return default;
-        if (series < WarState.Goods) return (w.In[(int)Side.Humans, series], w.Out[(int)Side.Humans, series]);
-        return series switch { WarRecords.People => (_rec.Sent, Tally.MenLost), WarRecords.Bugs => (Tally.BugsLost, 0), WarRecords.Buildings => (_rec.Built, _rec.Lost), _ => (_rec.ShellsFired, 0) };
+        if (series < WarState.Goods) { var side = (int)(PlayerSide == Side.Bugs ? Side.Bugs : Side.Humans); return (w.In[side, series], w.Out[side, series]); } // v0.3.6 (v036-bughand, D24): the goods of the side played here (a war played as the bugs: the Hive's)
+        return series switch { WarRecords.People => (_rec.Sent, Tally.MenLost), WarRecords.Bugs => (Tally.BugsLost, _rec.BugsGrown) /* v0.3.6 (v036-bughand, D24): B is the bugs grown (the humans' panel shows A only) */, WarRecords.Buildings => (_rec.Built, _rec.Lost), _ => (_rec.ShellsFired, 0) };
     }
 
     /// <summary>Bugs killed by laser bolts (and blades), by blasts, by fire.</summary>
@@ -114,7 +114,7 @@ public sealed partial class BattleSim
                 case HappeningKind.Wrecked: if (Find(h.Body) is { Side: Side.Humans } s && s.RuinAt != LongFaded) r.Lost++; break;
             }
         }
-        r.Read = _h.Count;
+        r.Read = _h.Count; r.BugsLost = Tally.BugsLost; // v0.3.6 (v036-bughand, D24): the Hive's dead, the tally's count
         if (_tick % ISimView.TicksPerSecond == 11) KindsSpotted();
         if (_tick % WarRecords.Minute == 0) Minuted();
     }
@@ -145,7 +145,7 @@ public sealed partial class BattleSim
         var last = (r.WholeN - 1) * WarRecords.Series;
         for (var s = 0; s < WarRecords.Series; s++)
         {
-            var (a, b) = RecordNow(s); long da = a - r.LastA[s], db = b - r.LastB[s]; r.LastA[s] = a; r.LastB[s] = b;
+            var (a, b) = RecordNow(s); long da = Math.Max(0, a - r.LastA[s]), db = Math.Max(0, b - r.LastB[s]); /* v0.3.6 (v036-bughand): totals only grow; a drop is a save from before the goods followed the side played, so that step counts 0 */ r.LastA[s] = a; r.LastB[s] = b;
             r.MinuteA[at + s] = da; r.MinuteB[at + s] = db; r.WholeA[last + s] += da; r.WholeB[last + s] += db;
         }
         r.MinutesDone++; r.WholeFill++;
