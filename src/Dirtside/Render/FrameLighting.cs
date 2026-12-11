@@ -154,6 +154,21 @@ public struct FrameConstants
     public Vector4 LookPoolBlood, LookPoolJuice;
     /// <summary>v0.3.1 (v031-medbug): the Medbug's salve: rgb its colour and light (planet.json look.salve), w seconds it glows on a wound (look.salveFade). Liquid/LiquidColours.cs fills it.</summary>
     public Vector4 LookSalve;
+    // ---- v0.3.8 (contract): the looks-and-speed tracks' slots, in this order in lighting.glsl too (nothing checks that the two agree: keep them in step).
+    // Each is filled by its own track (Render/HeroShare.cs, Render/LookSlots.*.cs); 0 until then, and nothing reads them in the contract.
+    /// <summary>x the hero share 0..1 (close-up beauty: 1 under look.hero.near view width, 0 past far, 1 in first person, 0 at low quality), y metres a rendered pixel
+    /// at the focus (view width / render width), z camera-to-focus distance (m), w the quality's step scale (Quality.HeroSteps). Render/HeroShare.cs (speed track).</summary>
+    public Vector4 Hero;
+    /// <summary>The light track's (Render/LookSlots.Light.cs).</summary>
+    public Vector4 LookLight, LookLight2;
+    /// <summary>The air track's (Render/LookSlots.Air.cs).</summary>
+    public Vector4 LookAir;
+    /// <summary>The ground track's (Render/LookSlots.Soil.cs).</summary>
+    public Vector4 LookSoil;
+    /// <summary>The places track's (Render/LookSlots.Walls.cs).</summary>
+    public Vector4 LookWalls;
+    /// <summary>The shore track's (Render/LookSlots.Shore.cs).</summary>
+    public Vector4 LookShore, LookShore2;
 }
 
 /// <summary>
@@ -188,12 +203,19 @@ public sealed unsafe class FrameLighting : IDisposable
     private readonly VkSampler _compareSampler;
     private readonly VkSampler _rawSampler;
     private readonly VkSampler _linearSampler;
+    // v0.3.8 (contract): one set a frame slot (GpuContext.FramesInFlight), alike but for what SetFrameImage points one slot's set at.
     private readonly DescriptorSets _sets = null!;
+    /// <summary>v0.3.8 (contract): 1x1 white, what bindings 12-14 (8 without rays) show until a track binds its own picture (<see cref="SetFrameImage"/>).</summary>
+    private readonly GpuImage _blank = null!;
 
     public VkDescriptorSetLayout Layout => _sets.Layout;
     /// <summary>v0.1.2 (lasers W2): the bolts' own light list and its grid (bindings 5 and 6; Render/BoltLights.cs).</summary>
     public BoltLights Bolts { get; } = null!;
-    public VkDescriptorSet Set => _sets[0];
+    /// <summary>The set of the frame slot being recorded (GpuContext.Slot). v0.3.8 (contract): one a slot, so a binding may show each slot its own picture;
+    /// read it each frame where the pass binds it, never keep it.</summary>
+    public VkDescriptorSet Set => _sets[_gpu.Slot];
+    /// <summary>v0.3.8 (contract): where the contact shadow is bound on this card (lighting.glsl CONTACT_SHADOW_BINDING).</summary>
+    public int ContactShadowBinding { get; }
 
     public FrameLighting(GpuContext gpu)
     {
@@ -206,11 +228,14 @@ public sealed unsafe class FrameLighting : IDisposable
         _compareSampler = Sync.CreateSampler(gpu, VkFilter.Linear, compare: true);
         _rawSampler = Sync.CreateSampler(gpu, VkFilter.Nearest);
         _linearSampler = Sync.CreateSampler(gpu, VkFilter.Linear);
-        _sets = new DescriptorSets(gpu, BindingsFor(gpu.HasRays));
-        _sets.WriteUniform(0, 0, _constants.Buffer, new ByteSize64((ulong)(long)size));
+        _sets = new DescriptorSets(gpu, BindingsFor(gpu.HasRays), GpuContext.FramesInFlight);
+        for (var slot = 0; slot < GpuContext.FramesInFlight; slot++) _sets.WriteUniform(slot, 0, _constants.Buffer, new ByteSize64((ulong)(long)size));
         Bolts = new BoltLights(gpu);
-        _sets.WriteBuffer(0, 5, VkDescriptorType.StorageBuffer, Bolts.LightsBuffer, new ByteSize64((ulong)BoltLights.LightsBytes));
-        _sets.WriteBuffer(0, 6, VkDescriptorType.StorageBuffer, Bolts.CellsBuffer, new ByteSize64((ulong)BoltLights.CellsBytes));
+        for (var slot = 0; slot < GpuContext.FramesInFlight; slot++)
+        {
+            _sets.WriteBuffer(slot, 5, VkDescriptorType.StorageBuffer, Bolts.LightsBuffer, new ByteSize64((ulong)BoltLights.LightsBytes));
+            _sets.WriteBuffer(slot, 6, VkDescriptorType.StorageBuffer, Bolts.CellsBuffer, new ByteSize64((ulong)BoltLights.CellsBytes));
+        }
 
         // Light atlas: cleared to "fully lit, open sky, no glow" and left in General, so passes may sample it even
         // in frames without volumes.
@@ -227,7 +252,7 @@ public sealed unsafe class FrameLighting : IDisposable
                 VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit,
                 VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
         });
-        _sets.WriteSampled(0, 4, VolumeLight.View, _volumeSampler, VkImageLayout.General);
+        for (var slot = 0; slot < GpuContext.FramesInFlight; slot++) _sets.WriteSampled(slot, 4, VolumeLight.View, _volumeSampler, VkImageLayout.General);
 
         // v0.2 (Step 2b): the air glow grid, cleared to no glow, left in General (air_glow.comp writes it before anything reads it each frame).
         AirGlowGrid = new GpuVolume(gpu, AirGlow.Across, AirGlow.Down, AirGlow.Depth, VkFormat.R16G16B16A16SFloat,
@@ -241,7 +266,29 @@ public sealed unsafe class FrameLighting : IDisposable
             Sync.Memory(commands, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.AllCommandsBit,
                 VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
         });
-        _sets.WriteSampled(0, AirGlowBinding(gpu.HasRays), AirGlowGrid.View, _linearSampler, VkImageLayout.General);
+        for (var slot = 0; slot < GpuContext.FramesInFlight; slot++) _sets.WriteSampled(slot, AirGlowBinding(gpu.HasRays), AirGlowGrid.View, _linearSampler, VkImageLayout.General);
+
+        // v0.3.8 (contract): the tracks' pictures start as 1x1 white (contact shadow: all lit), left in General, in every slot's set.
+        _blank = new GpuImage(gpu, 1, 1, VkFormat.R8G8B8A8UNorm, VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit);
+        gpu.SubmitAndWait(commands =>
+        {
+            _blank.Transition(commands, VkImageLayout.TransferDstOptimal, VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.TransferBit,
+                VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
+            var white = new VkClearColorValue { Float32 = new Brutal.Numerics.float4(1f, 1f, 1f, 1f) };
+            commands.ClearColorImage(_blank.Image, VkImageLayout.TransferDstOptimal, &white, [_blank.FullRange]);
+            _blank.Transition(commands, VkImageLayout.General, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.AllCommandsBit,
+                VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit);
+        });
+        ContactShadowBinding = gpu.HasRays ? RaysContactShadowBinding : PlainContactShadowBinding;
+        for (var slot = 0; slot < GpuContext.FramesInFlight; slot++)
+        {
+            _sets.WriteSampled(slot, ContactShadowBinding, _blank.View, _linearSampler, VkImageLayout.General);
+            if (gpu.HasRays)
+            {
+                _sets.WriteSampled(slot, ShoreHistoryBinding, _blank.View, _linearSampler, VkImageLayout.General);
+                _sets.WriteSampled(slot, ShoreDepthBinding, _blank.View, _linearSampler, VkImageLayout.General);
+            }
+        }
         }
         catch
         {
@@ -266,35 +313,68 @@ public sealed unsafe class FrameLighting : IDisposable
         new Binding(VkDescriptorType.UniformBuffer),
         new Binding(VkDescriptorType.StorageBuffer),
         new Binding(VkDescriptorType.CombinedImageSampler), // v0.2 (Step 2b): 11 the bolts' glow in the air (7 on a card without rays)
+        new Binding(VkDescriptorType.CombinedImageSampler), // v0.3.8 (contract): 12 the contact shadow, light track (8 on a card without rays)
+        new Binding(VkDescriptorType.CombinedImageSampler), // v0.3.8 (contract): 13 last frame's TAA history, shore track (rays only)
+        new Binding(VkDescriptorType.CombinedImageSampler), // v0.3.8 (contract): 14 last frame's half depth, shore track (rays only)
     ];
 
     /// <summary>v0.1.5: set 0 for the card: with rays all of <see cref="Bindings"/>; without, the first seven, as v0.1.4 (no acceleration structure, which such a card has no type for),
-    /// then (v0.2) the air glow grid as binding 7. Public for the checks.</summary>
-    public static Binding[] BindingsFor(bool rays) => rays ? Bindings : [.. Bindings[..(PlainBindings - 1)], Bindings[RaysAirGlowBinding]];
+    /// then (v0.2) the air glow grid as binding 7 and (v0.3.8) the contact shadow as binding 8. Public for the checks.</summary>
+    public static Binding[] BindingsFor(bool rays) => rays ? Bindings : [.. Bindings[..PlainAirGlowBinding], Bindings[RaysAirGlowBinding], Bindings[RaysContactShadowBinding]];
     /// <summary>How many bindings set 0 has on a card without rays.</summary>
-    public const int PlainBindings = 8;
+    public const int PlainBindings = 9;
+    /// <summary>v0.3.8 (contract): where the contact shadow is bound (lighting.glsl CONTACT_SHADOW_BINDING must match): after the air glow grid on either card.</summary>
+    public const int RaysContactShadowBinding = 12, PlainContactShadowBinding = 8;
+    /// <summary>v0.3.8 (contract): the shore track's two pictures, on a card with rays only (rt.glsl): last frame's TAA history and last frame's half depth.</summary>
+    public const int ShoreHistoryBinding = 13, ShoreDepthBinding = 14;
+    private const int PlainAirGlowBinding = 7;
     /// <summary>v0.2 (Step 2b): where the air glow grid is bound (lighting.glsl AIR_GLOW_BINDING must match): after the ray bindings, or after the bolts' grid on a card without rays.</summary>
     public const int RaysAirGlowBinding = 11;
-    public static int AirGlowBinding(bool rays) => rays ? RaysAirGlowBinding : PlainBindings - 1;
+    public static int AirGlowBinding(bool rays) => rays ? RaysAirGlowBinding : PlainAirGlowBinding;
 
     /// <summary>Points the set at the shadow cascades (read-only depth) and the AO image (General layout): a card without rays (v0.1.4).</summary>
     public void Bind(GpuImage shadowMap, GpuImage ambientOcclusion)
     {
-        _sets.WriteSampled(0, 1, shadowMap.View, _compareSampler, VkImageLayout.DepthStencilReadOnlyOptimal);
-        _sets.WriteSampled(0, 2, shadowMap.View, _rawSampler, VkImageLayout.DepthStencilReadOnlyOptimal);
-        _sets.WriteSampled(0, 3, ambientOcclusion.View, _linearSampler, VkImageLayout.General);
+        for (var slot = 0; slot < GpuContext.FramesInFlight; slot++)
+        {
+            _sets.WriteSampled(slot, 1, shadowMap.View, _compareSampler, VkImageLayout.DepthStencilReadOnlyOptimal);
+            _sets.WriteSampled(slot, 2, shadowMap.View, _rawSampler, VkImageLayout.DepthStencilReadOnlyOptimal);
+            _sets.WriteSampled(slot, 3, ambientOcclusion.View, _linearSampler, VkImageLayout.General);
+        }
     }
 
     /// <summary>Points the set at the shadow cascades (read-only depth), the AO image (General layout), and (RT) the ray scene with the picture of its bounce light.</summary>
     public void Bind(GpuImage shadowMap, GpuImage ambientOcclusion, Rt.RayScene rays, GpuImage bounce, VkImageLayout bounceLayout)
     {
-        _sets.WriteAccelerationStructure(0, 7, rays.Handle);
-        _sets.WriteSampled(0, 8, bounce.View, _linearSampler, bounceLayout);
-        _sets.WriteUniform(0, 9, rays.UniformBuffer, new ByteSize64(Rt.RayScene.UniformBytes));
-        _sets.WriteBuffer(0, 10, VkDescriptorType.StorageBuffer, rays.ColourBuffer, new ByteSize64(Rt.RayScene.ColourBytes));
-        _sets.WriteSampled(0, 1, shadowMap.View, _compareSampler, VkImageLayout.DepthStencilReadOnlyOptimal);
-        _sets.WriteSampled(0, 2, shadowMap.View, _rawSampler, VkImageLayout.DepthStencilReadOnlyOptimal);
-        _sets.WriteSampled(0, 3, ambientOcclusion.View, _linearSampler, VkImageLayout.General);
+        for (var slot = 0; slot < GpuContext.FramesInFlight; slot++)
+        {
+            _sets.WriteAccelerationStructure(slot, 7, rays.Handle);
+            _sets.WriteSampled(slot, 8, bounce.View, _linearSampler, bounceLayout);
+            _sets.WriteUniform(slot, 9, rays.UniformBuffer, new ByteSize64(Rt.RayScene.UniformBytes));
+            _sets.WriteBuffer(slot, 10, VkDescriptorType.StorageBuffer, rays.ColourBuffer, new ByteSize64(Rt.RayScene.ColourBytes));
+            _sets.WriteSampled(slot, 1, shadowMap.View, _compareSampler, VkImageLayout.DepthStencilReadOnlyOptimal);
+            _sets.WriteSampled(slot, 2, shadowMap.View, _rawSampler, VkImageLayout.DepthStencilReadOnlyOptimal);
+            _sets.WriteSampled(slot, 3, ambientOcclusion.View, _linearSampler, VkImageLayout.General);
+        }
+    }
+
+    /// <summary>v0.3.8 (contract): points one frame slot's set at a track's own picture: the contact shadow (<see cref="ContactShadowBinding"/>, light track) or,
+    /// on a card with rays, <see cref="ShoreHistoryBinding"/> and <see cref="ShoreDepthBinding"/> (shore track). <paramref name="slot"/> is a GpuContext slot
+    /// (0 .. FramesInFlight - 1): frames recorded into that slot read it. The picture must be in <paramref name="layout"/> whenever a frame reads it.
+    /// It waits for the card (as every descriptor write does), so call it when the pictures are made or remade, not every frame.</summary>
+    public void SetFrameImage(int binding, int slot, VkImageView view, VkSampler sampler, VkImageLayout layout = VkImageLayout.General)
+    {
+        if (binding != ContactShadowBinding && !(_gpu.HasRays && binding is ShoreHistoryBinding or ShoreDepthBinding))
+            throw new ArgumentOutOfRangeException(nameof(binding), binding, "Set 0 has no track picture there on this card.");
+        if ((uint)slot >= GpuContext.FramesInFlight)
+            throw new ArgumentOutOfRangeException(nameof(slot), slot, "Not a frame slot.");
+        _sets.WriteSampled(slot, binding, view, sampler, layout);
+    }
+
+    /// <summary>v0.3.8 (contract): a track's picture goes away: its slots show the 1x1 white again (call before destroying the picture).</summary>
+    public void ClearFrameImage(int binding)
+    {
+        for (var slot = 0; slot < GpuContext.FramesInFlight; slot++) SetFrameImage(binding, slot, _blank.View, _linearSampler);
     }
 
     /// <summary>Writes this frame's constants (they reach the card at the frame's submit: UploadBuffer).</summary>
@@ -308,6 +388,7 @@ public sealed unsafe class FrameLighting : IDisposable
     {
         // Safe after a failed constructor.
         _sets?.Dispose();
+        _blank?.Dispose();
         Bolts?.Dispose();
         VolumeLight?.Dispose();
         AirGlowGrid?.Dispose();
