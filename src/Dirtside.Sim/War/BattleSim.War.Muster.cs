@@ -23,8 +23,8 @@ public sealed partial class BattleSim
     [Save.Made("found again from the buildings once a second")] private int _mastN;
     [Save.Made("found again from war.json")] private int _platedKind = -2, _bunkerKind = -2;
     private const int MostMasts = 8;
-    /// <summary>The ship's computer player's key for plating a bunker (garrison's own range).</summary>
-    private const int KeyPlate = 13200;
+    /// <summary>The ship's computer player's key for plating a bunker (garrison's own range). v0.3.4 review: past KeySwitch + the last building place (11000 + 2368), clear of KeySkyGun.</summary>
+    private const int KeyPlate = 13500;
 
     // ---- B10 the lines
 
