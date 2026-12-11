@@ -214,7 +214,7 @@ public sealed partial class BattleSim
     private void WreckLabour(int place, float p)
     {
         var list = _w!.Wrecks; if ((uint)place >= (uint)list.Length || !list[place].Used || !list[place].Doomed) return; list[place].Work += p / ISimView.TicksPerSecond / Math.Max(1, _d.Builders.HandsPerGang);
-        if (list[place].Work >= _d.Wrecks.ClearSeconds) { ClearWreck(list[place].Number); _w.CoverVersion++; }
+        if (list[place].Work >= (list[place].Kind == WreckKind.Ruin ? _d.Ruins.ClearSeconds : _d.Wrecks.ClearSeconds) /* v0.3.4 (v034-hive, B15): a ruin's own time */) { ClearWreck(list[place].Number); _w.CoverVersion++; }
     }
 
     /// <summary>Workers' labour on a building marked for Deconstruct: war.json deconstruct.perThing seconds of a gang takes it down, deconstruct.share of its price back

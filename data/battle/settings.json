@@ -686,7 +686,11 @@
       "ironBack": {"name": "Iron a cleared wreck gives back", "means": "Share of its price.", "range": [0, 1], "unit": "%"}
     } },
     { "tab": "War", "group": "Wrecks and ruins", "at": "war.ruins", "numbers": {
-      "fade": {"name": "Seconds before a ruin fades away", "means": "", "range": [5, 3600]}
+      "fade": {"name": "Seconds before a ruin fades away", "means": "", "range": [5, 3600]},
+      "ironBack": {"name": "Iron left in our ruins", "means": "Share of its price.", "range": [0, 1], "unit": "%"},
+      "clearSeconds": {"name": "Seconds to clear a ruin", "means": "", "range": [1, 600]},
+      "coverShare": {"name": "Ruin height as cover", "means": "Share of the building's height.", "range": [0, 1], "unit": "%"},
+      "coverLeast": {"name": "Ruin cover at least (m)", "means": "", "range": [0, 10]}
     } },
     { "tab": "War", "group": "Crews", "at": "war.crews", "numbers": {
       "engineers": {"name": "Men in an Engineer team", "means": "", "range": [1, 20], "step": 1},

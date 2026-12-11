@@ -198,13 +198,18 @@ public sealed partial class BattleSim
 
     // ---- Growing bug buildings.
 
-    /// <summary>The bug kinds the person may grow: digs, sap gardens, burrows, psy towers.</summary>
-    private bool GrowKind(int kind) => (uint)kind < (uint)_d.Buildings.Length && _d.Buildings[kind].Whose == Side.Bugs && _d.Buildings[kind].Name is "hive_pit" or "hive_garden" or "bug_burrow" or "psy_tower";
+    /// <summary>The bug kinds the person may grow: digs, sap gardens, burrows, psy towers; v0.3.4 (v034-hive): housing warrens (B06), the Cistern (B16), the Listening floor (B26).</summary>
+    private bool GrowKind(int kind) => (uint)kind < (uint)_d.Buildings.Length && _d.Buildings[kind].Whose == Side.Bugs && _d.Buildings[kind].Name is "hive_pit" or "hive_garden" or "bug_burrow" or "psy_tower" or "warren_low" or "warren_tall" or "cistern" or "listening_floor";
 
     /// <summary>IWar.CanBuild for a bug kind in a war played as the bugs: the ordinary checks, then the bug player's own (the words are section 1.5's fallbacks; BugGive gives the keys).</summary>
     private BuildGuess CanGrow(in Told o)
     {
-        var g = CanBuild(o, -1); if (!g.Can) return g; var why = GrowWhy(o, g.Patch, out _, out _); return why.Length == 0 ? g : g with { Can = false, Why = WhyWords(why) };
+        // v0.3.4 (v034-hive, B15): within husk.snap of an unburnt husk of its kind the growing jumps onto it (its spot and facing, husk.share of the price); B22: the place it joins and the refusal's key
+        var h = HuskFor(o); var at = h is null ? o : o with { X = h.X, Z = h.Z, ToX = h.X + MathF.Sin(h.Yaw), ToZ = h.Z + MathF.Cos(h.Yaw) };
+        var g = h is null ? CanBuild(at, -1) : CanBuild(at, h.Number, over: true); if (!g.Can) return HuskInWay(g);
+        var why = GrowWhy(at, g.Patch, out var k, out _); var place = (uint)k < (uint)_hive.Places.Count ? PlaceBuilding(k) : -1;
+        if (h is not null) { var share = Math.Clamp(_d.Husk.Share, 0, 1); g = g with { Share = share, Snapped = true, SnapX = h.X, SnapZ = h.Z, SnapYaw = h.Yaw, CanPay = CanPay(Side.Bugs, Part(_d.Buildings[o.What].Cost, share)) }; }
+        return why.Length == 0 ? g with { Place = place } : g with { Can = false, Why = WhyWords(why), Place = place, Key = why };
     }
 
     /// <summary>Section 1.5's words for a refusal key (the window words them from data/bug_names.json; these are what it falls back to).</summary>
@@ -213,30 +218,38 @@ public sealed partial class BattleSim
         "reach" => "Out of reach", "wild" => "Gone wild", "room" => "No room", "pay" => "Not enough", "place" => "No place to grow it", "field" => "Not a found field", "far" => "Too near another place",
         "kind" => "Can't be grown", "flame" => "Needs flame first", "known" => "Known already", "busy" => "Busy", "full" => "Queue full", "gone" => "Joined another",
         /* v0.3.3 (contract): v033-pit, v033-hill, v033-bomber, v033-ages */ "pits" => "Not learnt yet", "nolych" => "No Lych free", "ground" => "Not there", "hill" => "Needs Vergers first", "sky" => "Needs Mourners first",
-        "growth" => "Grow the one before first", "dead" => "Not enough dead home", "growing" => "Growing already", "ring" => "Too far from the Great Comb", _ => "",
+        "growth" => "Grow the one before first", "dead" => "Not enough dead home", "growing" => "Growing already", "ring" => "Too far from the Great Comb",
+        /* v0.3.4 (v034-hive, B06, B16, B22) */ "noplace" => "Too far from a place", "taken" => "This place has one", "tall" => "Needs more growth first", "circle" => "Outside a link circle", "husk" => "A husk lies there", _ => "",
     };
 
     /// <summary>The bug player's rules for growing this kind here ("" it may be grown): inside range or near a nest carrying a Psybug, and a free slot of the nearest standing place within
     /// bugPlayer.placeReach: a dig on that place's field, a garden, a colony's lost burrow, a colony's psy tower; a psy tower with no slot free stands alone (it still links).
-    /// Place: the place (-1 none); Slot: 1 dig, 2 garden, 3 second garden, 4 burrow, 5 tower, 0 a tower standing alone.</summary>
+    /// Place: the place (-1 none); Slot: 1 dig, 2 garden, 3 second garden, 4 burrow, 5 tower, 0 a tower standing alone. v0.3.4 (v034-hive): 6 Listening floor, 7 Cistern (inside a link
+    /// circle), 8 housing warren (warrens.most a place; a tall one after growth warrens.tallGrowth), 9 and 10 the third and fourth gardens (bugPlayer.gardensMost). B22: "noplace" when no
+    /// standing place is within reach, "taken" when one is but its slot is full.</summary>
     private string GrowWhy(in Told o, int patch, out int place, out int slot)
     {
         place = -1; slot = 0; if (_w is null || !GrowKind(o.What)) return "kind"; var d = _d.Buildings[o.What]; var m = _hive;
         if (!InNestRange(o.X, o.Z) && !PsybugNear(o.X, o.Z, MathF.Max(0, Bp.GrowReach))) return "reach";
-        var reach = MathF.Max(0, Bp.PlaceReach); var bd = reach * reach;
+        if (d.Name == "warren_tall" && GrowthNow < _d.Warrens.TallGrowth) return "tall"; // v0.3.4 (v034-hive, B06): a tall warren after the Hive's growth warrens.tallGrowth
+        if (d.Name == "cistern" && CircleAt(o.X, o.Z) < 0) return "circle"; // v0.3.4 (v034-hive, B16): a store inside a link circle
+        var reach = MathF.Max(0, Bp.PlaceReach); var bd = reach * reach; var near = false; var gardens = Math.Clamp(Bp.GardensMost, 0, 4);
         for (var k = 0; k < m.Places.Count; k++)
         {
-            var p = m.Places[k]; if (p.State != HivePlace.Standing) continue; var dd = (p.X - o.X) * (p.X - o.X) + (p.Z - o.Z) * (p.Z - o.Z); if (dd > bd) continue; var s = 0;
+            var p = m.Places[k]; if (p.State != HivePlace.Standing) continue; var dd = (p.X - o.X) * (p.X - o.X) + (p.Z - o.Z) * (p.Z - o.Z); if (dd > reach * reach) continue; near = true; if (dd > bd) continue; var s = 0;
             switch (d.Name)
             {
                 case "hive_pit": if (Gone(p.Pit) && (p.Field < 0 || p.Field == patch) && patch >= 0) s = 1; break;
-                case "hive_garden": s = Gone(p.Garden) ? 2 : Gone(p.Garden2) ? 3 : 0; break;
+                case "hive_garden": s = gardens > 0 && Gone(p.Garden) ? 2 : gardens > 1 && Gone(p.Garden2) ? 3 : gardens > 2 && Gone(p.Garden3) ? 9 : gardens > 3 && Gone(p.Garden4) ? 10 : 0; break;
                 case "bug_burrow": if (k > 0 && Gone(p.Den)) s = 4; break;
                 case "psy_tower": if (k > 0 && Gone(p.Tower)) s = 5; break;
+                case "listening_floor": if (Gone(p.Feeler)) s = 6; break;
+                case "cistern": if (Gone(p.Cistern)) s = 7; break;
+                case "warren_low" or "warren_tall": if (HousingAt(k) < Math.Max(0, _d.Warrens.Most)) s = 8; break;
             }
             if (s == 0) continue; bd = dd; place = k; slot = s;
         }
-        if (place < 0 && d.Name != "psy_tower") return "place"; return "";
+        if (place < 0 && d.Name != "psy_tower") return near ? "taken" : "noplace"; return "";
         static bool Gone(Structure? s) => s is null || s.Ruin;
     }
 
@@ -250,22 +263,26 @@ public sealed partial class BattleSim
     /// <summary>The person grows a bug building: paid now, an outline its Builder bugs grow, set into its place's slot.</summary>
     private void BugBuild(in Told o)
     {
-        if (!GrowKind(o.What)) { _bugWhy = "kind"; return; } var g = CanBuild(o, -1); if (!g.Can) { _bugWhy = "place"; return; } var why = GrowWhy(o, g.Patch, out var k, out var slot); if (why.Length > 0) { _bugWhy = why; return; }
-        var d = _d.Buildings[o.What]; if (!CanPay(Side.Bugs, d.Cost)) { _bugWhy = "pay"; return; } Pay(Side.Bugs, d.Cost); var yaw = Faces(o); Structure? s; var m = _hive;
-        if (slot == 4) { var burrow = DigDen(o.X, o.Z, yaw, out s); if (burrow < 0 || s is null) { PayBack(Side.Bugs, d.Cost); _bugWhy = "place"; return; } var p = m.Places[k]; p.Burrow = burrow; p.Den = s; }
+        if (!GrowKind(o.What)) { _bugWhy = "kind"; return; }
+        var husk = HuskFor(o); var at = husk is null ? o : o with { X = husk.X, Z = husk.Z, ToX = husk.X + MathF.Sin(husk.Yaw), ToZ = husk.Z + MathF.Cos(husk.Yaw) }; // v0.3.4 (v034-hive, B15): onto an unburnt husk of its kind
+        var g = husk is null ? CanBuild(at, -1) : CanBuild(at, husk.Number, over: true); if (!g.Can) { _bugWhy = "place"; return; } var why = GrowWhy(at, g.Patch, out var k, out var slot); if (why.Length > 0) { _bugWhy = why; return; }
+        var d = _d.Buildings[o.What]; var share = husk is null ? 1f : Math.Clamp(_d.Husk.Share, 0, 1); var cost = Part(d.Cost, share); if (!CanPay(Side.Bugs, cost)) { _bugWhy = "pay"; return; } Pay(Side.Bugs, cost); var yaw = Faces(at); Structure? s; var m = _hive;
+        if (slot == 4) { var burrow = DigDen(at.X, at.Z, yaw, out s); if (burrow < 0 || s is null) { PayBack(Side.Bugs, cost); _bugWhy = "place"; return; } var p = m.Places[k]; p.Burrow = burrow; p.Den = s; }
         else
         {
-            s = Place(o.What, o.X, o.Z, yaw, 0); if (s is null) { PayBack(Side.Bugs, d.Cost); _bugWhy = "place"; return; }
-            if (k >= 0) { var p = m.Places[k]; switch (slot) { case 1: p.Pit = s; if (p.Field < 0) p.Field = s.Patch; break; case 2: p.Garden = s; break; case 3: p.Garden2 = s; break; case 5: p.Tower = s; break; } }
+            if (husk is not null) RuinGoes034(husk); // the husk is grown over: it goes first (its block down, its slot free)
+            s = Place(o.What, at.X, at.Z, yaw, husk is null ? 0 : Math.Clamp(_d.Husk.Start, 0, 0.99f)); if (s is null) { PayBack(Side.Bugs, cost); _bugWhy = "place"; return; }
+            if (k >= 0) { var p = m.Places[k]; switch (slot) { case 1: p.Pit = s; if (p.Field < 0) p.Field = s.Patch; break; case 2: p.Garden = s; break; case 3: p.Garden2 = s; break; case 5: p.Tower = s; break; case 6: p.Feeler = s; break; case 7: p.Cistern = s; break; case 8: s.Housing = true; break; case 9: p.Garden3 = s; break; case 10: p.Garden4 = s; break; } }
         }
-        m.PaidPlaces++; Think($"The person grows a {d.Shown.ToLowerInvariant()}", o.X, o.Z);
+        s.Price = share; m.PaidPlaces++; Think($"The person grows a {d.Shown.ToLowerInvariant()}{(husk is null ? "" : " on its husk")}", at.X, at.Z);
     }
 
-    /// <summary>A bug building taken back: unfinished, its price comes back; finished, half. Never the Hive or a bug hole.</summary>
+    /// <summary>A bug building taken back: unfinished, its price comes back; finished, bugPlayer.takeBack of it (v0.3.4; was half). Never the Hive or a bug hole.</summary>
     private void BugRemove(in Told o)
     {
         var w = _w!; if (Find(o.Group) is not { } s || s.Side != Side.Bugs || s.Ruin) { _bugWhy = "kind"; return; } if (s == w.Hive || KindOf(s).Does is Purpose.BugHole or Purpose.Headquarters or Purpose.Growth /* v0.3.3 (contract; v033-ages): a grown work is never taken back */) { _bugWhy = "kind"; return; }
-        BugTakenBack(s); /* v0.3.4 (contract; v034-walls): a Ridge laid back as turf */ PayBack(Side.Bugs, KindOf(s).Cost, s.Built < 1 ? 1 : 0.5f); Wreck(s, quiet: true); w.CoverVersion++;
+        if (KindOf(s).Does == Purpose.Warren && !s.Housing) { _bugWhy = "kind"; return; } // v0.3.4 (v034-hive, B06): the land's warrens are never taken back, only those grown as housing
+        BugTakenBack(s); /* v0.3.4 (contract; v034-walls): a Ridge laid back as turf */ PayBack(Side.Bugs, KindOf(s).Cost, Math.Clamp(s.Price, 0, 1) * (s.Built < 1 ? 1 : Math.Clamp(Bp.TakeBack, 0, 1))); /* v0.3.4 (v034-hive): of what was paid (a husk's regrowth paid less); grown: bugPlayer.takeBack */ Wreck(s, quiet: true); w.CoverVersion++;
     }
 
     // ---- Raising nests: each place's queue.

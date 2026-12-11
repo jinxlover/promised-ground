@@ -14,7 +14,7 @@ public sealed partial class BattleSim
     {
         if (_w is not { } w || !float.IsFinite(x + z + yaw)) return -1; var list = w.Wrecks; var at = -1;
         for (var i = 0; i < list.Length && at < 0; i++) if (!list[i].Used) at = i;
-        if (at < 0) { var oldest = int.MaxValue; for (var i = 0; i < list.Length; i++) if (list[i].Number < oldest) { oldest = list[i].Number; at = i; } w.WreckCount--; } // full: the oldest gives its place
+        if (at < 0) { var oldest = int.MaxValue; for (var i = 0; i < list.Length; i++) if (list[i].Number < oldest) { oldest = list[i].Number; at = i; } w.WreckCount--; ShadowGone(list[at]); } // full: the oldest gives its place (v0.3.4, v034-hive: a ruin's shadow ends its ruin)
         list[at] = new Wreck { Used = true, Number = w.NextWreck++, X = x, Z = z, Yaw = yaw, Kind = kind, IronBack = Math.Max(0, ironBack), Lies = lies }; w.WreckCount++; return list[at].Number;
     }
 
@@ -24,7 +24,7 @@ public sealed partial class BattleSim
         if (_w is not { } w) return -1; var list = w.Wrecks;
         for (var i = 0; i < list.Length; i++)
         {
-            if (!list[i].Used || list[i].Number != number) continue; var iron = list[i].IronBack; float x = list[i].X, z = list[i].Z; list[i] = default; w.WreckCount--; if (iron > 0) SetDown(x, z, Good.Iron, iron); /* v0.1.2 (B1 2.1): a pile where it lay, never the ship */ return iron;
+            if (!list[i].Used || list[i].Number != number) continue; var iron = list[i].IronBack; float x = list[i].X, z = list[i].Z; var was = list[i]; list[i] = default; w.WreckCount--; ShadowGone(was); /* v0.3.4 (v034-hive, B15): a cleared ruin's shadow: the ruin is gone first (its block down) */ if (iron > 0) SetDown(x, z, Good.Iron, iron); /* v0.1.2 (B1 2.1): a pile where it lay, never the ship */ return iron;
         }
         return -1;
     }

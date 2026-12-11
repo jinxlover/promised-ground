@@ -31,7 +31,7 @@ public sealed partial class BattleSim
             else if (s.Built >= 1) WorkStood(s);
         }
         // 2. The Great Comb's room: its own, and each work's while it stands.
-        { var room = _d.Hive.Home; for (var k = 0; k < Math.Min(m.WorksGrown, rows.Length); k++) if (m.GrowthWork[k] >= 0 && Find(m.GrowthWork[k]) is { Ruin: false }) room += Math.Max(0, rows[k].Room); m.Places[0].Room = room; }
+        { var room = _d.Hive.Home; for (var k = 0; k < Math.Min(m.WorksGrown, rows.Length); k++) if (m.GrowthWork[k] >= 0 && Find(m.GrowthWork[k]) is { Ruin: false }) room += Math.Max(0, rows[k].Room); m.Places[0].BaseRoom = room; m.Places[0].Room = room + m.Places[0].WarrenRoom; } // v0.3.4 (v034-hive, B06): and its housing warrens' room
         // 3. The computer Hive puts its next work down: between its attacks, with the dead home and the price paid, keeping its food reserve. A decision as any other (the Seat's wait).
         if (PersonBugs || On(CheatKind.CommandBugs) || w.Hive.Ruin) return;
         if (NextGrowth() is not { } row) return; var kind = BuildingKind(row.Building); if (kind < 0) return; var c = _d.Buildings[kind].Cost; var reserve = (int)MathF.Ceiling(MathF.Max(0, Gw.Reserve));

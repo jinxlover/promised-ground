@@ -21,6 +21,7 @@ public static class BugUi
     {
         ["hive"] = "place.hive", ["hive_pit"] = "place.pit", ["hive_garden"] = "place.garden", ["bug_burrow"] = "place.burrow", ["psy_tower"] = "place.tower",
         ["turning_place"] = "place.turning", ["hearth"] = "place.hearth", ["moulting_hall"] = "place.moulting", // v0.3.3 (v033-ages): the Hive's grown works
+        ["warren_low"] = "place.warren", ["warren_tall"] = "place.tallwarren", ["cistern"] = "place.cistern", ["listening_floor"] = "place.floor", // v0.3.4 (v034-hive): housing, the store, the floor
     };
     private static readonly Dictionary<(string, string), string> _said = [];
     /// <summary>A building kind in the bugs' words (bug_names.json "place.pit" for hive_pit...; others "building.name"), else its usual name.</summary>

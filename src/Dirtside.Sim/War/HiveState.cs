@@ -34,6 +34,10 @@ internal sealed class HivePlace
     /// <summary>v0.3.4 (contract; v034-hive, B06, B16, B26). BaseRoom: its room without housing warrens (-1: not set yet, read Room); WarrenRoom: what its housing warrens add (counted each second);
     /// Feeler, Cistern: its Listening floor and Cistern (null none; a fallen one stays a ruin, as Tower and Pit).</summary>
     [Save.Starts(-1)] public int BaseRoom = -1; [Save.Made("counted each second from the standing housing warrens (v034-hive)")] public int WarrenRoom; public Structure? Feeler, Cistern;
+    /// <summary>v0.3.4 (v034-hive, B22): its third and fourth gardens (hive.json bugPlayer.gardensMost; the bug player grows them, the computer Hive keeps two).</summary>
+    public Structure? Garden3, Garden4;
+    /// <summary>v0.3.4 (v034-hive, B06): its standing housing warrens (counted each second with WarrenRoom).</summary>
+    [Save.Made("counted each second from the standing housing warrens (v034-hive)")] public int Warrens;
 }
 
 /// <summary>v0.1.2 (bugs W1, B3 3): what bodies of the Hive have seen of us, square by square (256 m) and building by building. Two of these: what any of its bodies saw, each sighting
@@ -215,6 +219,8 @@ internal sealed class HiveMind
     // ---- v0.3.4 (contract, E:/Dirtside-data/v034-prep/contract.md). Each owned by the track named. Saved.
     /// <summary>v034-hive (B26): what its Listening floors felt for the bug player's rough rings: where, how wide (m), when (tick); FeltN the next to reuse (a ring of 32).</summary>
     public readonly float[] FeltX = new float[32], FeltZ = new float[32], FeltR = new float[32]; public readonly int[] FeltAt = NewFilled(32); public int FeltN;
+    /// <summary>v034-hive (B06, B16, B26): when the computer Hive last grew a housing warren, a Cistern, a Listening floor (tick).</summary>
+    [Save.Starts(-100000)] public int HousingAt = -100000; [Save.Starts(-100000)] public int CisternAt = -100000; [Save.Starts(-100000)] public int FeelerAt = -100000;
     /// <summary>v034-thatch (B05): Mourners lost to sky rounds (lesson "round" counts them); SkyFeltX/Z/At: where sky rounds that hurt a linked flight came from, and when (a ring of 16; SkyFeltN next).</summary>
     public int RoundLost; public readonly float[] SkyFeltX = new float[16], SkyFeltZ = new float[16]; public readonly int[] SkyFeltAt = NewFilled(16); public int SkyFeltN;
 

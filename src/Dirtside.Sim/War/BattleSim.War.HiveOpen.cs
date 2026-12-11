@@ -311,17 +311,17 @@ public sealed partial class BattleSim
     private void MasonsHive()
     {
         var w = _w!; var md = Md; var n = w.Buildings.Count; if (_builders.Length < WarState.Most + 64) _builders = new int[WarState.Most + 64]; Array.Clear(_builders, 0, Math.Min(n, _builders.Length)); var growing = false;
-        foreach (var s in w.Buildings) if (s.Side == Side.Bugs && !s.Ruin && s.Built < 1) { s.Hands = 0; growing = true; }
+        foreach (var s in w.Buildings) if (s.Side == Side.Bugs && !s.Ruin && (s.Built < 1 || BugMending(s))) { s.Hands = 0; growing = true; } // v0.3.4 (v034-hive, B14): and the hurt works Masons mend
         for (var i = FirstBug; i < _b.Length; i++)
         {
             ref var b = ref _b[i]; if (b.Role != Role.Mason) continue; ref var t = ref _task[i]; if (t.Duty != Duty.Build) continue;
-            if (!b.Able || (uint)t.Other >= (uint)n || w.Buildings[t.Other] is not { } s || s.Ruin || s.Built >= 1 || s.Side != Side.Bugs || !Employable(_houses[b.Group])) { t.Duty = Duty.Rest; t.Other = -1; if (b.Act == Act.Work) Do(ref b, Act.Idle); continue; }
+            if (!b.Able || (uint)t.Other >= (uint)n || w.Buildings[t.Other] is not { } s || s.Ruin || s.Built >= 1 && !BugMending(s) /* v0.3.4 (v034-hive, B14): finished and whole, or a fight near: done */ || s.Side != Side.Bugs || !Employable(_houses[b.Group])) { t.Duty = Duty.Rest; t.Other = -1; if (b.Act == Act.Work) Do(ref b, Act.Idle); continue; }
             _builders[t.Other]++; var r = MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + md.Reach; if (b.Act == Act.Work && (b.X - s.X) * (b.X - s.X) + (b.Z - s.Z) * (b.Z - s.Z) <= r * r) s.Hands++;
         }
-        if (!growing || md.Most <= 0) return; var most = md.Most;
+        if (!growing || md.Most <= 0) return;
         foreach (var s in w.Buildings)
         {
-            if (s.Side != Side.Bugs || s.Ruin || s.Built >= 1 || s.Slot >= _builders.Length) continue;
+            if (s.Side != Side.Bugs || s.Ruin || s.Built >= 1 && !Hurt034(s) || s.Slot >= _builders.Length) continue; var most = s.Built >= 1 ? Math.Min(md.Most, Math.Max(0, md.MendMost)) : md.Most; // v0.3.4 (v034-hive, B14): a hurt work gets masons.mendMost
             while (_builders[s.Slot] < most)
             {
                 var best = -1; var bd = float.MaxValue; for (var i = FirstBug; i < _b.Length; i++)
@@ -342,7 +342,7 @@ public sealed partial class BattleSim
     {
         var w = _w!; var md = Md; foreach (var s in w.Buildings)
         {
-            if (s.Built >= 1 || s.Ruin || s.Side != Side.Bugs) continue; var at = Math.Min(s.Hands, md.Most); if (at <= 0) { s.GainNow = 0; continue; }
+            if (s.Ruin || s.Side != Side.Bugs) continue; if (s.Built >= 1) { if (s.Hands > 0) MendBugWork(s, md); continue; } /* v0.3.4 (v034-hive, B14): Masons at a hurt work mend it, paid in sap */ var at = Math.Min(s.Hands, md.Most); if (at <= 0) { s.GainNow = 0; continue; }
             var gain = md.Build * at / MathF.Max(0.1f, KindOf(s).Seconds); s.GainNow = gain; s.Built = MathF.Min(1, s.Built + gain * Dt); if (s.Built >= 1) { s.GainNow = 0; s.Hands = 0; Finish(s); }
         }
     }
@@ -350,7 +350,7 @@ public sealed partial class BattleSim
     /// <summary>One builder for one tick: to its own side of the work, then at work. Any thread: writes only itself. True: that was its tick.</summary>
     private bool Builds(int i, ref Body b, ref Task t, BattleData.KindData k, float pace)
     {
-        if (b.Role != Role.Mason || t.Duty != Duty.Build) return false; var w = _w!; if ((uint)t.Other >= (uint)w.Buildings.Count || w.Buildings[t.Other] is not { } s || s.Ruin || s.Built >= 1) { Move(i, ref b, 0, 0, false); if (b.Act == Act.Work) Do(ref b, Act.Idle); return true; }
+        if (b.Role != Role.Mason || t.Duty != Duty.Build) return false; var w = _w!; if ((uint)t.Other >= (uint)w.Buildings.Count || w.Buildings[t.Other] is not { } s || s.Ruin || s.Built >= 1 && !(s.Hp < FullHp(s)) /* v0.3.4 (v034-hive, B14): a hurt work is mended */) { Move(i, ref b, 0, 0, false); if (b.Act == Act.Work) Do(ref b, Act.Idle); return true; }
         var d0 = KindOf(s); var r = MathF.Max(d0.HalfWide, d0.HalfDeep) + MathF.Min(1.5f, Md.Reach * 0.5f); var a = MathF.Atan2(b.X - s.X, b.Z - s.Z) + (b.Slot % 5 - 2) * 0.05f; float tx = s.X + r * MathF.Sin(a), tz = s.Z + r * MathF.Cos(a);
         float dx = tx - b.X, dz = tz - b.Z, d = MathF.Max(0.01f, MathF.Sqrt(dx * dx + dz * dz));
         if (d > 1.5f && !(d < 10 && b.Held > 0.8f)) { if (b.Held > 1 && b.Over <= 0) b.Over = 4; float ux = dx / d, uz = dz / d, v = k.Walk * pace; Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * v, uz * v, true); Do(ref b, Act.Walk); return true; }
