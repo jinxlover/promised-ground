@@ -67,7 +67,7 @@ public sealed partial class BattleSim
         var m = _humans; var h = _d.HumanAi; var w = _w!; var nth = 0; var moved = MathF.Max(5, h.ThatchMoved);
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Used == 0 || q.Trade != Trade.Thatch || q.Truck < 0 || Standing(q) == 0 || q.Aide != 0 || !w.Rides[q.Truck - FirstTruck].Thatch) continue; var me = nth++;
+            var q = _squads[k]; if (q.Used == 0 || q.Trade != Trade.Thatch || (uint)(q.Truck - FirstTruck) >= (uint)TruckSlots || Standing(q) == 0 || q.Aide != 0 || !w.Rides[q.Truck - FirstTruck].Thatch) continue; var me = nth++;
             if (me == 0 && m.Attacking && AttackEscort(m.AttackX, m.AttackZ) is var lead && lead >= 0)
             {
                 if (q.Follows != lead) HumanDecide(k, new Told(OrderKind.Follow, k, What: lead)); continue;
