@@ -19,7 +19,8 @@ public sealed class WarYard : ILivePart
     private BoxLot _l = null!; private float _built, _hurt, _high; private Dice _d; private bool _roof, _bugs; private int _inside;
     // v0.1.1 (bugwire): the bug works' stand-in colours, from their materials (tools/blender/humans/make_materials.py, the seven bug layers).
     private static readonly Vector3 Turf = new(0.15f, 0.12f, 0.14f), Paste = new(0.40f, 0.36f, 0.30f), Shell = new(0.28f, 0.19f, 0.11f), Copper = new(0.17f, 0.11f, 0.07f), Seam = new(0.09f, 0.22f, 0.16f),
-        Sap = new(0.50f, 0.28f, 0.05f), Wet = new(0.045f, 0.040f, 0.035f), Throat = new(0.008f, 0.006f, 0.008f);
+        Sap = new(0.50f, 0.28f, 0.05f), Wet = new(0.045f, 0.040f, 0.035f), Throat = new(0.008f, 0.006f, 0.008f),
+        Char = new(0.032f, 0.027f, 0.024f); // v0.3.5 (v035-siege, C13): a ruin of ours that fell burning
 
     public string Name => "buildings";
     public int Order => 62;
@@ -99,9 +100,9 @@ public sealed class WarYard : ILivePart
         if (p.Health <= 0.001f && p.Built >= 1)
         {
             // Fallen: broken pieces of its own colour, black with soot, no higher than a man. Build 5 (buildings-wire W4): sinking into the ground as the ruin fades (war.json ruins.fade).
-            lot.Y -= p.RuinAge * (0.44f * MathF.Max(h, 3) + 0.5f); _hurt = bugs ? 0.3f : 0.75f; Put(0, -deep, 0, w * 0.95f, deep + 0.15f, d * 0.95f, bugs ? Turf * 0.8f : earth * 0.7f);
+            lot.Y -= p.RuinAge * (0.44f * MathF.Max(h, 3) + 0.5f); var charred = !bugs && p.Charred; /* v0.3.5 (v035-siege, C13): ours that fell burning: char */ _hurt = bugs ? 0.3f : charred ? 1 : 0.75f; Put(0, -deep, 0, w * 0.95f, deep + 0.15f, d * 0.95f, bugs ? Turf * 0.8f : charred ? Char : earth * 0.7f);
             // v0.1.1 (bugwire): a fallen bug work is slumped shell, paste and copper ribs (the ribs stand last), not soot-black masonry and iron
-            for (var i = 0; i < 12; i++) { var r = _d.Range(0.1f, 0.34f); Put(_d.Range(-0.8f, 0.8f) * w, 0, _d.Range(-0.8f, 0.8f) * d, w * r, _d.Range(0.05f, 0.22f) * MathF.Max(h, 3), d * _d.Range(0.06f, 0.3f), bugs ? (i % 3 == 0 ? Copper : i % 3 == 1 ? Shell : Paste) : i % 3 == 0 ? steel : main, 0, 1, _d.Range(0, 3)); }
+            for (var i = 0; i < 12; i++) { var r = _d.Range(0.1f, 0.34f); Put(_d.Range(-0.8f, 0.8f) * w, 0, _d.Range(-0.8f, 0.8f) * d, w * r, _d.Range(0.05f, 0.22f) * MathF.Max(h, 3), d * _d.Range(0.06f, 0.3f), bugs ? (i % 3 == 0 ? Copper : i % 3 == 1 ? Shell : Paste) : (i % 3 == 0 ? steel : main) * (charred ? 0.28f : 1), 0, 1, _d.Range(0, 3)); }
             if (bugs) for (var i = 0; i < 3; i++) { var a = i * 2.1f + _d.Range(0, 1); Put(MathF.Cos(a) * w * 0.4f, 0, MathF.Sin(a) * d * 0.4f, 0.12f, MathF.Max(h, 3) * _d.Range(0.25f, 0.45f), 0.12f, Copper, 0, 1, a); }
             lot.Big = 5; return;
         }

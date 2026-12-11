@@ -50,7 +50,7 @@ public sealed class WarLabels : IPlayPart
         else for (var n = 0; n < _seen.Count; n++)
         {
             ref readonly var b = ref all[_seen[n].At]; var label = b.Number == c.ChosenBuilding || b.Number == shown; if (label) { One(c, ui, war, s, b, _seen[n].Where, w, fade, shown, false); continue; }
-            if (w < SignsFrom && b.Side == _me && b.Built >= 1 && !b.Ruin && (b.Why != "" || b.HealthFull > 0 && b.Health / b.HealthFull < Damaged)) Pip(ui, _seen[n].Where, fade, b); // v0.1.2 (rtsui; issue 14): a damaged one too // our finished building with a problem: "!" and no words
+            if (w < SignsFrom && b.Side == _me && b.Built >= 1 && !b.Ruin && (b.Why != "" || b.Alight /* v0.3.5 (v035-siege, C13) */ || b.HealthFull > 0 && b.Health / b.HealthFull < Damaged)) Pip(ui, _seen[n].Where, fade, b); // v0.1.2 (rtsui; issue 14): a damaged one too // our finished building with a problem: "!" and no words
         }
         if (shown >= PatchBase) Patch(c, ui, war, shown - PatchBase, fade);
     }
@@ -62,7 +62,7 @@ public sealed class WarLabels : IPlayPart
     private static void Pip(IUi ui, Vector2 at, float fade, in BuildingNow b)
     {
         if (at.Y - 14 < UiStyle.PanelsY) return; // v0.1.8 round 2 (item 11): nothing in the top bar or the strip under it
-        var a = fade; var hurt = b.HealthFull > 0 && b.Health / b.HealthFull < Damaged; var hands = !hurt && (b.Why.StartsWith("No crew", StringComparison.Ordinal) || b.Why is "Waiting for carriers" or "Waiting for diggers");
+        var a = fade; var hurt = b.HealthFull > 0 && b.Health / b.HealthFull < Damaged || b.Alight && !b.Ruin; /* v0.3.5 (v035-siege, C13): burning, the red mark */ var hands = !hurt && (b.Why.StartsWith("No crew", StringComparison.Ordinal) || b.Why is "Waiting for carriers" or "Waiting for diggers");
         var back = hurt ? Red : b.Enough ? Dim : Amber; var size = hands ? new Vector2(15, 15) : new Vector2(10, 13); ui.Box(at + new Vector2(-size.X / 2, -12), size, back with { W = a }, 2);
         if (hands && ui is Ui u && u.HasIcon(HandsIcon)) { u.Icon(HandsIcon, at + new Vector2(-6.5f, -11), 13, new Vector4(0, 0, 0, a)); return; }
         ui.TextAt(at + new Vector2(0, -6), b.Enough && !hurt ? "II" : "!", new Vector4(0, 0, 0, a), b.Enough && !hurt ? 10 : 12, true);
@@ -74,8 +74,8 @@ public sealed class WarLabels : IPlayPart
         var k = s.Kinds[b.Kind]; var chosen = b.Number == c.ChosenBuilding; var rested = b.Number == shown; if (!_words.TryGetValue(b.Number, out var t)) _words[b.Number] = t = new Words(); if (war.Tick - t.Made >= 10) Say(war, s, t, b, k); var part = b.HealthFull > 0 ? Math.Clamp(b.Health / b.HealthFull, 0, 1) : 1; var hurt = !b.Ruin && part < Damaged && b.Built >= 1;
         // Called up (rested on, or chosen): everything. With Alt as before: near, everything; further off, the name, and what is wrong.
         var full = chosen || rested || alt && (w < Near || Vector2.Distance(_mouse, at) < _nearLabel); var small = k.Does is Purpose.Burrow or Purpose.Gun or Purpose.Tower; if (alt && small && !chosen && !rested && w > 260 && !hurt && b.Built >= 1) return; var lack = b.Why != "" && !b.Ruin;
-        var ink = b.Ruin ? Dim : Bone; _lines.Clear(); _lines.Add(new LabelLine(t.Name, ink, 15)); if (hurt && part < Damaged) _lines.Add(new LabelLine("Damaged", Amber, 13)); /* v0.1.2 (rtsui; 3-hour run issue 14) */ if (t.Doing != "" && (full || lack)) _lines.Add(new LabelLine(t.Doing, t.Ink, 13)); if (full && t.Extra != "") _lines.Add(new LabelLine(t.Extra, Bone, 13)); if (full && t.Shared != "") _lines.Add(new LabelLine(t.Shared, Dim, 12)); if (full && t.Store != "") _lines.Add(new LabelLine(t.Store, Dim, 12)); /* v0.1.8 round 2 (item 6): the linked stores and its own goods on lines of their own */
-        c.Labels.Say(Labels.Building(b.Number), at, chosen ? Labels.Chosen : lack && b.Side == _me || hurt ? Labels.Trouble : k.Does == Purpose.Headquarters ? Labels.Mission : Labels.Plain, CollectionsMarshal.AsSpan(_lines), new Vector4(b.Side == _me ? WarLook.Ours : WarLook.Theirs, 1), hurt ? part : t.Fill, fade); // v0.1.1 (A2): an ammo crate's bar is how full it is
+        var ink = b.Ruin ? Dim : Bone; _lines.Clear(); _lines.Add(new LabelLine(t.Name, ink, 15)); if (hurt && part < Damaged) _lines.Add(new LabelLine("Damaged", Amber, 13)); /* v0.1.2 (rtsui; 3-hour run issue 14) */ if (b.Alight && !b.Ruin) _lines.Add(new LabelLine("Burning", Red, 13)); /* v0.3.5 (v035-siege, C13): beside the health bar */ if (t.Doing != "" && (full || lack)) _lines.Add(new LabelLine(t.Doing, t.Ink, 13)); if (full && t.Extra != "") _lines.Add(new LabelLine(t.Extra, Bone, 13)); if (full && t.Shared != "") _lines.Add(new LabelLine(t.Shared, Dim, 12)); if (full && t.Store != "") _lines.Add(new LabelLine(t.Store, Dim, 12)); /* v0.1.8 round 2 (item 6): the linked stores and its own goods on lines of their own */
+        c.Labels.Say(Labels.Building(b.Number), at, chosen ? Labels.Chosen : lack && b.Side == _me || hurt || b.Alight && !b.Ruin /* v0.3.5 (v035-siege, C13) */ ? Labels.Trouble : k.Does == Purpose.Headquarters ? Labels.Mission : Labels.Plain, CollectionsMarshal.AsSpan(_lines), new Vector4(b.Side == _me ? WarLook.Ours : WarLook.Theirs, 1), hurt ? part : t.Fill, fade); // v0.1.1 (A2): an ammo crate's bar is how full it is
     }
 
     private Side _me = Side.Humans;
