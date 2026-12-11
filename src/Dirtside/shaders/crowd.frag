@@ -73,7 +73,9 @@ vec3 bugDots(float size)
     if (hash31(i + 0.5) < share)
     {
         vec3 c = 0.25 + 0.5 * vec3(hash31(i + 11.0), hash31(i + 23.0), hash31(i + 37.0));
-        float r = 0.10 + 0.10 * hash31(i + 5.0);
+        // v0.3.8 (light, G16): never narrower than about a rendered pixel (size is a pixel in pattern units, cell one cell's), so far off a dot covers its pixel
+        // and TAA keeps it, where a smaller one fell between the jittered samples and was averaged away. Its brightness stays as it was.
+        float r = max(0.10 + 0.10 * hash31(i + 5.0), 0.75 * size / cell);
         star = (1.0 - smoothstep(r * 0.35, r, length(f - c))) * (0.55 + 0.45 * hash31(i + 71.0));
     }
     // The mean brightness of a cell, for when the dots are smaller than a pixel.
@@ -257,6 +259,8 @@ void main()
     rtSkip = (flags & 32) != 0; // RT: the held view traces nothing
     lightingHeld = (flags & 32) != 0; // v0.1.6 (fp, round 13): the held view keeps its full specular (lighting.glsl)
     if (pc.kind.y > 1) rtBias = 0.07; // RT: a skinned body's ray mesh is a nearby pose at the far level: it and the drawn skin differ by centimetres
+    // v0.3.8 (light, G25): a living bug's shell wears a clear wet coat (look.light.coat, frame.lookLight2.z) that glints; mud, char and death take it off.
+    lightingCoat = shell * (1.0 - dead) * (1.0 - man) * (1.0 - mud) * (1.0 - raw) * frame.lookLight2.z * (1.0 - smoothstep(0.02, 0.3, burnt));
     vec3 lit = (flags & 32) != 0 ? shadeWithAo(s, worldPosition, 1.0, lightingNoise(gl_FragCoord.xy)) : shade(s, worldPosition);
     // A thin bright edge of sunlight round the living.
     if (lookAge.y == 0u)
@@ -269,7 +273,7 @@ void main()
     if (mood.w > 0.0)
         lit += pc.glow.rgb * mood.w * (1.0 - shell) * mix(1.0, 0.15, colour.b) * (0.6 + 0.8 * broad);
     // v0.1.3 (look, playtest #8/#32): our living men, labourers and vehicles stay readable at night (mixed, not branched).
-    lit += oursAtNight(albedo, n, worldPosition, frame.nightSeen.x, frame.nightSeen.y) * man * (1.0 - dead);
+    lit += oursAtNight(albedo, n, worldPosition, frame.nightSeen.x, frame.nightSeen.y, 0.5) * man * (1.0 - dead); // v0.3.8 (light, G16): stronger once a man is only a pixel or two across
     lit += bugDots(size);
     lit += ember; // light of its own: the burns' ember cracks
     lit += salveLight; // v0.3.1: the salve's own light
