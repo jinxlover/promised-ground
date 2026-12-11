@@ -74,6 +74,11 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     public Dirtside.Liquid.LiquidGpu Liquid { get; } = null!;
     /// <summary>1 = as made; less draws fewer blades.</summary>
     public float GrassDensity { get; set; } = 1f;
+    /// <summary>v0.3.8 (speed, G05, G28): what the grass needs to know of the zoom, set by FrameRenderer each frame. ViewWidth: m across (0 in first person); Hero: the close-up
+    /// share (frame.hero.x); Tuft: tufts' height (look.ground.tuftHeight); Wide: from this view width grass ends where a tuft is under a pixel (look.frames.grassWide);
+    /// Near: full grass this near a low camera (look.frames.grassNear).</summary>
+    public readonly record struct GrassZoom(float ViewWidth, float Hero, float Tuft, float Wide, float Near);
+    public GrassZoom Zoom { get; set; } = new(0, 0, 0.6f, 150, 30);
     public bool DrawGrass { get; set; } = true;
     public long LastTriangles { get; private set; } public int LastTufts { get; private set; } public int LastStones { get; private set; }
     public long ShadowVersion => Tiles.HeightVersion + Trenches.Version;
@@ -197,7 +202,10 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
                 var d = Vector3.Distance(_eye, Vector3.Clamp(_eye, min, max)); if (d > GrassEnd || !GroundTiles.BoxVisible(camera, min, max)) continue;
                 var p = n.Patch; p.Place = new Vector4(n.Corner.X + ox, n.Corner.Y + oz, Cell, 0); p.Layers.Z = ox * p.Change.W; p.Layers.W = oz * p.Change.W; p.Change.X += ox * p.Change.Z; p.Change.Y += oz * p.Change.Z;
                 // Density falls as tufts shrink on screen; the last stretch thins to nothing.
-                var want = 26f * Cell * Cell * MathF.Min(1, MathF.Pow(24f / Math.Max(d, 1), 1.05f)) * Math.Clamp((GrassEnd - d) / (GrassEnd * 0.45f), 0, 1) * GrassDensity * Math.Clamp(_down * 1.1f + 0.35f, 0, 1);
+                // v0.3.8 (speed, G28): a low camera used to get fewer tufts everywhere; within look.frames.grassNear of the eye it keeps them all, times the close-up share (G05): past a
+                // view of look.frames.grassWide the grass ends where a middling tuft (0.39 of the tuft height) would be under one rendered pixel, eased in over a quarter of that width.
+                var low = Math.Clamp(_down * 1.1f + 0.35f, 0, 1); var z = Zoom; low += (1 - low) * z.Hero * Math.Clamp((z.Near * 1.25f - d) / Math.Max(z.Near * 0.25f, 0.01f), 0, 1); var tuftPixels = 0.39f * z.Tuft / Math.Max(d * _pixel, 1e-6f); var wide = Math.Clamp((z.ViewWidth - z.Wide) / Math.Max(z.Wide * 0.25f, 0.01f), 0, 1);
+                var want = 26f * Cell * Cell * MathF.Min(1, MathF.Pow(24f / Math.Max(d, 1), 1.05f)) * Math.Clamp((GrassEnd - d) / (GrassEnd * 0.45f), 0, 1) * GrassDensity * low * (1 - wide * (1 - Math.Clamp((tuftPixels - 1) * 2, 0, 1)));
                 if (want >= 3) { p.Place.W = want; _grassCells.Add((p, Bucket(want) + (d < 150 ? 100 : 0))); }
                 // Stones: largest first, down to about one and a half pixels.
                 var smallest = d * _pixel * 1.1f; var most = smallest <= 0.014f ? StoneMost : StoneMost * (1 - MathF.Pow(Math.Clamp((smallest - 0.014f) / 0.21f, 0, 1), 1 / 7f)); if (p.Layers.Y < 0) most = Math.Min(most, 70);
