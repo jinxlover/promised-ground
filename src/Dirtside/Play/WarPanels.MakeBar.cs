@@ -14,7 +14,7 @@ namespace Dirtside.Play;
 // Numbers: data/interface.json "makeBar".
 public sealed partial class WarPanels
 {
-    private const string NeedsResearch = "Needs Research"; // the rules' one word for every lock (BattleSim.War.View.cs)
+    internal const string NeedsResearch = "Needs Research"; // the rules' one word for every lock (BattleSim.War.View.cs)
     private readonly QueueNow[] _barQueue = new QueueNow[32];
     private readonly int[] _barMakes = new int[64], _barWorks = new int[32]; private int _barMakesN, _barWorksN;
     private readonly Vector2[] _barAt = new Vector2[96];
