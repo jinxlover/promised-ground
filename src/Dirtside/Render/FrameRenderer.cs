@@ -224,6 +224,10 @@ public sealed class FrameRenderer : IDisposable
     public bool LastStaticShadowKept => _shadow.LastStaticKept;
     public (string Name, double Ms)[] LastTimings { get; private set; } = [];
     public Dictionary<string, double> Writing => _timer.Writing;
+    /// <summary>v0.3.8 (speed, G01): told after each step of choosing what to draw (before the frame is written), with the step's name, so the window's
+    /// watch (Play/PlayWatch) and --live --bench can time it: the crowd placing its bodies, the meshes choosing theirs, adding what rays can hit.
+    /// The names are constant strings (nothing is made per frame). Null: nobody times it.</summary>
+    public Action<string>? Lap { get; set; }
 
     public FrameRenderer(GpuContext gpu, int width, int height, Terrain terrain, Quality quality) : this(gpu, width, height, terrain, null, quality, 0, 0) { }
 
@@ -391,15 +395,22 @@ public sealed class FrameRenderer : IDisposable
         if (Ground is not null && _rays is not null) _rays.Ground = new Vector3(Look.Bounce[0], Look.Bounce[1], Look.Bounce[2]); // RT T5: the land bounces light in the look's own ground colour
         Terrain?.PrepareMarks(time);
         if (Ground is { } plants && Look.Day is { } dayLook) { plants.PlantsMost = dayLook.Plants; plants.PlantsNear = dayLook.PlantNear; } // v0.1.2 (night W1): the glowing plants' numbers
+        Lap?.Invoke("frame set-up (lights, smoke)");
         Ground?.Prepare(info);
+        Lap?.Invoke("ground, choosing");
         foreach (var pass in Opaque)
+        {
             pass.Prepare(info);
+            Lap?.Invoke(pass is Dirtside.Crowd.CrowdPass ? "crowd, placing bodies" : pass is MeshPass ? "meshes, choosing" : "other passes, choosing"); // v0.3.8 (speed, G01)
+        }
         Particles?.Prepare(info);
         Held?.Prepare(info);
+        Lap?.Invoke("particles and held view, choosing");
         if (_rays is not null)
             foreach (var caster in Casters) // RT: what casts a shadow is what rays can hit
                 if (caster is Rt.IRayCaster rays)
                     rays.AddRays(_rays, info);
+        Lap?.Invoke("rays, adding");
         var settings = reset ? post with { TaaReset = true } : post;
         // v0.2 (frames): the slot this frame records into is free once the frame two before it has finished; its times are read then.
         _gpu.BeginFrame(); var slot = _gpu.Slot; if (_gpu.SlotHadFrame) LastTimings = _timer.Read(slot);
