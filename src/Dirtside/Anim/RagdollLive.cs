@@ -93,7 +93,7 @@ public sealed partial class RagdollLive : IDisposable
     private const int Bodies = 13, Pins = KillPins.Most;
     /// <summary>Ground patches a slot has: his own (0) and one for each rules part that tears off as a piece (1..6, the halves' at 6).</summary>
     private const int Patches = 7;
-    private static readonly int RifleBody = Array.FindIndex(Ragdoll.Bodies, d => d.Bone == Ragdoll.RifleBone), HipsBody = Array.FindIndex(Ragdoll.Bodies, d => d.Bone == "Hips"), SpineBody = Array.FindIndex(Ragdoll.Bodies, d => d.Bone == "Spine");
+    private static readonly int RifleBody = Array.FindIndex(Ragdoll.Bodies, d => d.Bone == Ragdoll.RifleBone), HipsBody = Array.FindIndex(Ragdoll.Bodies, d => d.Bone == "Hips"), SpineBody = Array.FindIndex(Ragdoll.Bodies, d => d.Bone == "Spine"), ChestBody = Array.FindIndex(Ragdoll.Bodies, d => d.Bone == "Spine2");
     /// <summary>How a man's rules part (PartsLost bit) tears his ragdoll: the body whose joint to its parent goes (arms at the shoulder, legs at the hip, the head at the neck, halves at the spine).</summary>
     private static readonly string[] PartBone = ["", "LeftArm", "RightArm", "LeftUpLeg", "RightUpLeg", "Neck", "Spine"];
     private static readonly int[] PartBody = [.. PartBone.Select(b => b.Length == 0 ? -1 : Array.FindIndex(Ragdoll.Bodies, d => d.Bone == b))];
@@ -421,7 +421,7 @@ public sealed partial class RagdollLive : IDisposable
     /// False: no such man.</summary>
     public bool Lying(int slot, out bool faceDown, out Vector2 along)
     {
-        faceDown = false; along = default; if ((uint)slot >= (uint)_slots.Length || !_slots[slot].Used || _slots[slot].Alone) return false; var s = _slots[slot]; var chest = Array.FindIndex(Ragdoll.Bodies, d => d.Bone == "Spine2");
+        faceDown = false; along = default; if ((uint)slot >= (uint)_slots.Length || !_slots[slot].Used || _slots[slot].Alone) return false; var s = _slots[slot]; var chest = ChestBody;
         if (chest < 0 || s.Gone[chest] || s.Gone[HipsBody]) return false;
         _bodies.GetPositionAndRotation(s.Id[chest], out var pc, out var qc); _bodies.GetPositionAndRotation(s.Id[HipsBody], out var ph, out _);
         var front = Vector3.Transform(Vector3.UnitX, Quaternion.Normalize(new Quaternion(qc.X, qc.Y, qc.Z, qc.W)) * Quaternion.Conjugate(_restQ[_bodyBone[chest]])); // the model's +X is ahead in the bind pose
