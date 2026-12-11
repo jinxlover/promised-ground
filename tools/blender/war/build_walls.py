@@ -11,12 +11,16 @@ build   writes into DIR (default assets/places):
                                      plates, the earth trodden against its inner foot
           wall_crib_dented.place     the same hurt: sheets pushed in, a plate hanging, gouges, earth trickling out of a split
           wall_crib_breached.place   the crib torn open: the outer sheets bent outward like opened tins, the earth spilt out and down into the ditch (+Z), the inner sheet sagging
+          wall_crib_plated.place     v0.3.5 (v035-siege, C14; GAME_BIBLE 8.50): the crib with a second skin on its outer face: four steel plates lapped one over the next, bolted
+                                     through two flat bars to the crib's stiffeners, a heavier rolled lip, the earth still showing at the top
+          wall_crib_plated_dented.place   the same hurt: one plate sprung at its corner and hanging by a bolt, two bolts sheared, bite gouges where the plate is gone
+          wall_crib_plated_breached.place the crib torn open as a plain breach, its plates folded back with the sheets, one plate flat in the spilt earth
           wall_post.place            the H-section iron post that stands at every joint and at a run's end (its foot plate, a cap)
           gate.place, gate_ruin.place   two riveted box posts 8.4 m apart (halfWide 4.2) under an iron lintel, pin hinges, a small caged lamp, one orange plate; the gate's head
                                      names its hinges ("hingeAt": x either side, y, z) for the leaves; and its ruin (a post stump, the lintel down, a leaf flat)
           gate_leaf.place            one leaf, 3.4 m along +X from its hinge (its origin), 3.0 m high, braced and riveted on both faces (the window draws it twice, the second turned)
           gate_leaf_bent.place       the same leaf bent and torn (below half health it hangs crooked)
-card    building.wall.png, building.gate.png into DIR (default assets/ui/cards), as build_war.py card.
+card    building.wall.png, building.gate.png, building.plated_wall.png (v0.3.5) into DIR (default assets/ui/cards), as build_war.py card.
 render  shape renders on grey ground for a look (the crib's three states and its post, the gate open, its leaf, its ruin).
 
 Space as every place: metres, X right, Y up, Z out of the front (+Z). No brown plate, no shovel shapes, no stone blocks: grey iron, raw earth, sacking (ART.md, CLAUDE.md).
@@ -138,6 +142,76 @@ def wall_crib_breached(k):
         for x in (-.75, .75): k.cyl((x, .55, -T), (x + .3, .7, T + .5), .025, "steel", 5, caps=False)   # a tie rod pulled through
 
 
+# ------------------------------------------------------------------------------------------------ v0.3.5 (v035-siege, C14; GAME_BIBLE 8.50): the plated crib
+
+PZ = T + .2                      # the plates' face: in front of the sheet (T), its stiffeners (to T + .10) and the flat bars (to T + .155)
+PLATES = 4                       # plates across a crib, lapped one over the next
+PW = 2 * L / PLATES + .1         # a plate's width (0.1 m of lap)
+P0, P1 = .06, H - .16            # a plate's foot and head (the lip above stays clear)
+
+
+def flat_bars(k, gone=()):
+    """The two flat bars across the outer face, bolted to the crib's stiffeners: what the plates are bolted to. gone: bars left out (a breach)."""
+    if k.d == 2: return
+    for i, y in enumerate((.5, 1.62)):
+        if i in gone: continue
+        k.box((0, y, T + .13), (2 * L - .06, .12, .05), "iron", .005)
+        if k.d == 0: k.rivets([V((x, y, T + .158)) for x in (-L + .04, 0.0, L - .04)], (0, 0, 1), .028)
+
+
+def plate(k, i, m=None, bolts=True, sheared=()):
+    """Plate i (0 at -X) of the skin: steel, lapped over plate i - 1 (turned a little about Y so its -X edge sits under the last one's +X edge), a folded edge at its head, four
+    bolts through the flat bars (sheared: their places left empty, the stubs dark). m: a turn of its own (a plate sprung or folded back)."""
+    x = -L + (i + .5) * (2 * L / PLATES); lap = at(x, 0, PZ) @ rot("Y", -3.5) @ at(-x, 0, -PZ); mm = lap if m is None else m @ lap
+    k.box((x, (P0 + P1) / 2, PZ), (PW, P1 - P0, .03), "steel", .006, mm, wear=.6)
+    if k.d < 2: k.box((x, P1 - .03, PZ + .025), (PW - .04, .06, .03), "steel", .004, mm, wear=.9)   # the head turned out: rain off, a blade turned aside
+    if k.d == 0 and bolts:
+        pts = [V((x + dx, y, PZ + .02)) for j, (dx, y) in enumerate(((-PW / 2 + .1, .5), (PW / 2 - .1, .5), (-PW / 2 + .1, 1.62), (PW / 2 - .1, 1.62))) if j not in sheared]
+        k.rivets([mm @ q for q in pts], tuple((mm.to_3x3() @ V((0, 0, 1))).normalized()), .034, "steel")
+        for j in sheared:   # the sheared bolts: a dark stub where each was
+            dx, y = ((-PW / 2 + .1, .5), (PW / 2 - .1, .5), (-PW / 2 + .1, 1.62), (PW / 2 - .1, 1.62))[j]; k.soot = .9; k.box((x + dx, y, PZ + .02), (.05, .05, .02), "iron", 0, mm); k.soot = 0
+
+
+def heavy_lip(k):
+    """The heavier lip of a plated crib: a second rolled iron lip in front of the old one, on the plates' heads."""
+    k.cyl((-L, H - .06, PZ + .02), (L, H - .06, PZ + .02), .09, "iron", near(k, 10, 6, 4), caps=k.d == 2)
+    if k.d < 2: k.box((0, H - .15, (T + PZ) / 2 + .02), (2 * L - .04, .1, PZ - T), "iron", .005, sides="xXyYZ")   # its strap back to the old lip
+
+
+def wall_crib_plated(k):
+    sheet(k, T, 0, H, out=1); sheet(k, -T, 0, H, out=-1); ends(k); tie_rods(k); lip(k); inner_foot(k); flat_bars(k)
+    for i in range(PLATES): plate(k, i)
+    heavy_lip(k)
+
+
+def wall_crib_plated_dented(k):
+    """Hurt: plate 1 sprung at its foot and hanging off one top bolt, the crib's sheet bitten behind it (gouges, earth showing); plate 3 dented in, two of its bolts sheared."""
+    dents = ((-.4, 1.0, .5, .9),); sheet(k, T, 0, H, out=1, dents=dents); sheet(k, -T, 0, H, out=-1); ends(k); tie_rods(k); lip(k); inner_foot(k); flat_bars(k)
+    plate(k, 0)
+    hinge = (-L + 1.5 * (2 * L / PLATES) - PW / 2 + .1, 1.62, PZ)   # plate 1 hangs off its top left bolt, swung out at the foot
+    plate(k, 1, about(hinge, rot("Z", -24) @ rot("X", 16)), sheared=(0, 1, 3))
+    plate(k, 2)
+    plate(k, 3, about((L - (2 * L / PLATES) / 2, 1.0, PZ), rot("Y", 7) @ at(0, 0, -.04)), sheared=(1, 3))
+    if k.d < 2:
+        k.soot = .7
+        for i in range(near(k, 5, 3, 0)): c = (-.95 + i * .16, 1.25 - i * .13, T + .05); k.box(c, (.05, .42, .03), "earth", 0, about(c, rot("Z", 18)))   # gouges where the plate is gone
+        k.soot = 0
+        for i in range(near(k, 3, 2, 0)): c = (-.6 + i * .14, .12, T + .3 + i * .1); k.box(c, (.28, .13 + .04 * (2 - i), .28), "earth", 0, about(c, rot("Y", i * 25)))   # earth trickling from a split
+    heavy_lip(k)
+
+
+def wall_crib_plated_breached(k):
+    """Cut: the plain breach (the outer sheets bent out like opened tins, the earth spilt into the ditch), its plates folded back with the sheets, one plate flat in the earth."""
+    wall_crib_breached(k)
+    for s in (-1, 1):   # the plates on each torn panel go with it, bent out about the outer stiffener
+        with k.under(at(s * L, 0, T) @ rot("Y", -s * 62) @ rot("X", -12) @ at(-s * L, 0, -T)):
+            for i in ((0, 1) if s < 0 else (2, 3)):
+                if i in (1, 2) and k.d < 2: plate(k, i, about((-L + (i + .5) * (2 * L / PLATES), P1, PZ), rot("X", -14)), sheared=(0, 2))   # the inner two crumpled over at the head
+                else: plate(k, i, bolts=k.d == 0)
+            if k.d < 2: k.box((s * L * .5, 1.62, T + .13), (L - .06, .12, .05), "iron", .005)   # its piece of flat bar
+    with k.under(at(.5, .08, T + 1.7) @ rot("Y", 23) @ rot("X", -86) @ at(0, -(P0 + P1) / 2, -PZ)): plate(k, 2, bolts=False)   # one torn off, flat in the spilt earth
+
+
 def wall_post(k):
     """The H-section post at a joint: two flanges and a web, a foot plate bolted down, a cap; 2.45 m (it stands over the crib's lip)."""
     h = H + .25
@@ -230,6 +304,18 @@ def _wall_run(k):
     for s in (-1, 1): c = (0, .06, 2.4 + s * 1.05); k.box(c, (6.2, .14, .45), "earth", 0, about(c, rot("X", s * 18)))
 
 
+def _plated_wall_run(k):
+    """For the card (v0.3.5): the wall run with its cribs plated, the step and the ditch as the plain wall's card."""
+    for x in (-L, L):
+        with k.under(at(x, 0, 0)): wall_crib_plated(k)
+    for x in (-2 * L, 0, 2 * L):
+        with k.under(at(x, 0, 0)): wall_post(k)
+    k.soot = .2
+    for i in range(6): c = (-2.6 + i * 1.04, .55, -1.5); k.box(c, (1.1, 1.1, 1.4), "earth", 0, about(c, rot("Y", (i % 2) * 6)))   # the step
+    k.soot = .45; k.box((0, -.02, 2.4), (6.2, .04, 1.6), "earth", 0, sides="Y"); k.soot = 0   # the ditch, dark raw earth
+    for s in (-1, 1): c = (0, .06, 2.4 + s * 1.05); k.box(c, (6.2, .14, .45), "earth", 0, about(c, rot("X", s * 18)))
+
+
 def _gate_run(k):
     """For the card: the gate with its leaves half open (inward) and a crib either side."""
     gate(k)
@@ -240,11 +326,13 @@ def _gate_run(k):
 
 PLACES = {"wall_crib": (wall_crib, {"length": 2 * L, "state": 1}), "wall_crib_dented": (wall_crib_dented, {"length": 2 * L, "state": 2}),
           "wall_crib_breached": (wall_crib_breached, {"length": 2 * L, "state": 3}), "wall_post": (wall_post, None),
+          "wall_crib_plated": (wall_crib_plated, {"length": 2 * L, "state": 1}), "wall_crib_plated_dented": (wall_crib_plated_dented, {"length": 2 * L, "state": 2}),
+          "wall_crib_plated_breached": (wall_crib_plated_breached, {"length": 2 * L, "state": 3}),
           "gate": (gate, {"hingeAt": list(HINGE), "pieces": {"leaf": "gate_leaf", "bent": "gate_leaf_bent"},
                           "_": "v0.3.4 (v034-walls): two leaves turn about Y at hingeAt (x either side); the left runs along +X from its hinge, the right is turned half round; both swing inward (-Z) by PlaceView.Open (100 degrees)"}),
           "gate_ruin": (gate_ruin, None), "gate_leaf": (gate_leaf, None), "gate_leaf_bent": (gate_leaf_bent, None)}
-bw.KINDS["gate"] = [gate, gate_ruin]; bw.KINDS["_wall_run"] = [_wall_run, None]; bw.KINDS["_gate_run"] = [_gate_run, None]
-CARDS = {"building.wall": "_wall_run", "building.gate": "_gate_run"}
+bw.KINDS["gate"] = [gate, gate_ruin]; bw.KINDS["_wall_run"] = [_wall_run, None]; bw.KINDS["_gate_run"] = [_gate_run, None]; bw.KINDS["_plated_wall_run"] = [_plated_wall_run, None]
+CARDS = {"building.wall": "_wall_run", "building.gate": "_gate_run", "building.plated_wall": "_plated_wall_run"}
 
 
 def main():
@@ -267,6 +355,9 @@ def main():
         cam = bw.stage(); mats = bw.bb.materials(); rnd = opt("--round", "1")
         for i, n in enumerate(("wall_crib", "wall_crib_dented", "wall_crib_breached", "wall_post")): bw.to_mesh(bw.kit_of(PLACES[n][0]), n, mats, (i * 4.0 - 6, 0, 0))
         bw.shoot(cam, os.path.join(pics, f"walls_r{rnd}_states.png"), (0, 1, 0), 25, 22, 17, (1800, 900))
+        for o in [o for o in bpy.data.objects if o.name.startswith("wall_")]: bpy.data.objects.remove(o)
+        for i, n in enumerate(("wall_crib_plated", "wall_crib_plated_dented", "wall_crib_plated_breached")): bw.to_mesh(bw.kit_of(PLACES[n][0]), n, mats, (i * 4.5 - 4.5, 0, 0))   # v0.3.5
+        bw.shoot(cam, os.path.join(pics, f"walls_r{rnd}_plated.png"), (0, 1, 0), 25, 22, 15, (1800, 900))
         for o in [o for o in bpy.data.objects if o.name.startswith("wall_")]: bpy.data.objects.remove(o)
         for i, n in enumerate(("_gate_run", "gate_ruin")): bw.to_mesh(bw.kit_of(bw.KINDS[n][0] if n in bw.KINDS else PLACES[n][0]), n, mats, (i * 16.0 - 8, 0, 0))
         bw.shoot(cam, os.path.join(pics, f"gate_r{rnd}.png"), (0, 1.5, 0), 25, 20, 30, (1800, 900))
