@@ -620,7 +620,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         s.PoseWas = (byte)b.Pose;
         // v0.1.2 (humans W5): a man a heavy blow knocked down gets up when the rules stand him up (Mixamo's get-ups, the rifle slung meanwhile; the rules hold him knock.getUp s,
         // the clips' length), instead of popping up. Not a man left lying wounded.
-        if (human && !dead && b.Move == 0 && b.Act == Act.Idle && s.MoveWas >= KillClips.KnockBase && kind.Source.Extra.TryGetValue(KillClips.OnFace(s.MoveWas - KillClips.KnockBase) ? "up_from_stomach" : "up_from_back", out var up)) { s.UpClip = (byte)up; s.UpLeft = kind.Clips[up].Length; }
+        if (human && !dead && b.Move == 0 && b.Act == Act.Idle && s.MoveWas >= KillClips.KnockBase && kind.Source.Extra.TryGetValue(UpFaceDown(in s) /* v0.3.7 (F26): as his ragdoll lies */ ? "up_from_stomach" : "up_from_back", out var up)) { s.UpClip = (byte)up; s.UpLeft = kind.Clips[up].Length; }
         if (s.UpLeft > 0 && human && !dead && b.Move == 0 && s.UpClip < kind.Clips.Length) { play = new CrowdKind.Play(s.UpClip, 0, true); pose = -1; between = true; s.UpLeft -= Dt; if (kind.RifleBit is >= 0 and < 16) s.Stowed |= (ushort)(1 << kind.RifleBit); } else s.UpLeft = 0;
         var killing = KillPlay(ref s, in b, k, dead, ref play); if (killing) { pose = -1; between = false; } // v0.1.2 (kills W3): a kill move's or a knock's clip (CrowdKills.cs)
         var spin = Math.Abs(turned) / Dt * info.Radius * 0.6f;
