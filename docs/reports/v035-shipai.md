@@ -8,7 +8,7 @@ Done. Release build: 0 errors, 22 warnings (all old, none in these files). No te
 
 ## Done
 - **C01 stone.** `HumanDepotToward` returns true/false and steps back toward the ship (`humanAi.depotBack` 10 m, `depotTries` 4) when a depot won't fit;
-  a failed depot no longer ends the mine look, the next ore is tried; one war-log line "No room for a supply depot toward the stone" (once per field). A field only
+  a failed depot no longer ends the mine look, the next ore is tried; one war-log line "The ship's computer: no room for a supply depot toward the stone" (once per field, for each good). A field only
   just inside the edge where its mine fits nowhere counts as far (a depot toward it). `humanAi.mines`: Iron, Stone, Coal, Copper.
 - **C02 what it owes.** `HumanAfford` = store less the price of every waiting outline of ours (`PriceOf`, as PayWaiting) and every building order still waiting
   in its seat; counted once a thought into a fixed array, kept current by `HumanDecide` (a replaced order is taken off). Every pay test of the computer uses it:
