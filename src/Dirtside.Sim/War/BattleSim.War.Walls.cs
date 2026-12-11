@@ -574,7 +574,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>v0.3.5 (v035-shipai, C03): a wall from a to b would have a crib (every walls.every m) under a building of ours, finished or rising, measured as UnderBuilding does: a gap
-    /// in it, or a wall that won't fit. Gates and towers are put on afterwards, so they are never in the way yet.</summary>
+    /// in it, or a wall that won't fit; or one still waiting in its seat. Gates and towers are put on afterwards, so they are never in the way yet.</summary>
     private bool WallLineCrowded(Vector2 a, Vector2 b)
     {
         var len = Vector2.Distance(a, b); if (len < 0.01f) return false; var u = (b - a) / len; var every = MathF.Max(1, Wl.Every); var n = Math.Max(1, (int)MathF.Ceiling(len / every));
@@ -584,6 +584,15 @@ public sealed partial class BattleSim
             var more = MathF.Max(0, Wl.JointClear) + every / 2 + (d.Does == Purpose.Gate ? MathF.Max(0, Gt.Gap) : 0); var reach = MathF.Sqrt(d.HalfWide * d.HalfWide + d.HalfDeep * d.HalfDeep) + more;
             var c = new Vector2(s.X, s.Z); var m = Math.Clamp(Vector2.Dot(c - a, u), 0, len); if (Vector2.DistanceSquared(a + u * m, c) > reach * reach) continue;
             for (var k = 0; k < n; k++) { var p = a + u * (len * (k + 0.5f) / n); if (Vector2.DistanceSquared(p, c) <= reach * reach && Inside(s, d, p.X, p.Y, more)) return true; }
+        }
+        // review 1: and the buildings still waiting in its seat (decided this thought or the last, not outlines yet: a spotlight there would be a gap). No box yet: its whole round reach.
+        var seat = _humans.Seat;
+        for (var q = 0; q < seat.Count; q++)
+        {
+            ref readonly var pe = ref seat.Pending[(seat.Head + q) % Seat.Ring]; var o = pe.Order; if (pe.Group < 0 || o.Kind != OrderKind.Build || o.Force || (uint)o.What >= (uint)_d.Buildings.Length) continue;
+            var d = _d.Buildings[o.What]; if (!Joint(d)) continue; var more = MathF.Max(0, Wl.JointClear) + every / 2 + (d.Does == Purpose.Gate ? MathF.Max(0, Gt.Gap) : 0);
+            var reach = MathF.Sqrt(d.HalfWide * d.HalfWide + d.HalfDeep * d.HalfDeep) + more; var c = new Vector2(o.X, o.Z); var m = Math.Clamp(Vector2.Dot(c - a, u), 0, len);
+            if (Vector2.DistanceSquared(a + u * m, c) <= reach * reach) return true;
         }
         return false;
     }

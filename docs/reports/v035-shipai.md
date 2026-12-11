@@ -21,10 +21,20 @@ Done. Release build: 0 errors, 22 warnings (all old, none in these files). No te
   `HumanDefences` skips it while such an end exists; with no wall or no free end, as before.
 - Docs: CONTROLS 1k.1; the humanAi `_` note in war.json.
 
+## Review fixes (all three findings confirmed and fixed)
+- **1. Seat orders and the wall clearance.** `WallLineCrowded` (Walls.cs) now also reads building orders still waiting in the seat (no box yet, so their whole round
+  reach), and `HumanRoom` (HumanPlan.cs) keeps buildings off wall lines still waiting in the seat (plating, Force, skipped). A spotlight and a wall decided close
+  together now see each other.
+- **2. Price of a plating order in the seat.** `OrderPrice` prices a Force order on a wall as the plated line less the wall under it (`PlatingOver`, same sum as
+  siege's `PlatePrice`), not the whole plated line. Joiner: nothing to change; it can call `PlatePrice` instead if wanted, the numbers are the same.
+- **3. Depot log line.** Spaced per good (a small array), so two failing ores no longer write every thought; the words start "The ship's computer:" (as HumanMind's
+  war.json warning does) so they aren't read as the Hive's.
+- Build after the fixes: 0 errors, 22 old warnings.
+
 ## Choices (nobody asked the owner)
 - The second wall goes round the ring (a bearing step) instead of v0.3.4's straight sideways shift of 110 m: "round its base" (the brief), and a shifted wall at the
   same distance falls outside influence and slides inward into the base. Same spacing number, no new number.
-- Seat orders are counted by `HumanAfford` (critic 1). Plating orders (siege, Force on a wall) are priced as the line over the wall under them.
+- Seat orders are counted by `HumanAfford` (critic 1). Plating orders (siege, Force on a wall) are priced as the plated line less the wall under them (review 2).
 - Muster.cs (no v0.3.5 owner): one word in `HumanGarrison`'s pay test (CanPay to HumanAfford), so "every pay test" holds. BattleSim.War.HumanMind.cs: one call in `HumanDecide`.
 
 ## For the joiner and the crash check

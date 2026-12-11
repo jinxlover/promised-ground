@@ -77,8 +77,16 @@ public sealed partial class BattleSim
     private Cost OrderPrice(in Told o)
     {
         if ((uint)o.What >= (uint)_d.Buildings.Length) return default; var d = _d.Buildings[o.What]; if (!Lined(d)) return d.Cost;
-        if (o.Force) return WallUnder(o.X, o.Z, MathF.Max(0.5f, Gt.Snap), out _, out _) is { } host ? LineCost(d, host.Long) : d.Cost; // v035-siege's plating, over the wall under it
+        if (o.Force) return WallUnder(o.X, o.Z, MathF.Max(0.5f, Gt.Snap), out _, out _) is { } host ? PlatingOver(d, host) : d.Cost; // v035-siege's plating, over the wall under it
         return LineCost(d, LineLength(o));
+    }
+
+    /// <summary>Review 2: what plating the wall host with the lined row d costs: d's line over the host's length less the host's own line (what v035-siege's PlatePrice charges, the
+    /// wall under it being the row d improves), never below nothing.</summary>
+    private Cost PlatingOver(BattleData.BuildingData d, Structure host)
+    {
+        var all = LineCost(d, host.Long); var old = LineCost(KindOf(host), host.Long);
+        return new Cost(Math.Max(0, all.Iron - old.Iron), Math.Max(0, all.Copper - old.Copper), Math.Max(0, all.Coal - old.Coal), Math.Max(0, all.Food - old.Food), Steel: Math.Max(0, all.Steel - old.Steel), Stone: Math.Max(0, all.Stone - old.Stone));
     }
 
     // ---- Makes at the ship
@@ -210,15 +218,16 @@ public sealed partial class BattleSim
                 if (far < 0 && EdgeDepth(field.X, field.Z) < mineWhole) far = best; // v0.3.5 (v035-shipai, C01): only just inside the edge and its mine fits nowhere: a depot towards it widens it
             }
             if (far < 0 || depotPending || !HumanAfford(_d.Buildings[n.DepotKind].Cost)) continue;
-            if (HumanDepotToward(n.DepotKind, patches[far])) { _noDepotField = -1; return; } // v0.3.5 (v035-shipai, C01): placed; else the next ore of the list is tried
-            if (_noDepotField != far && (int)g < NoDepotWords.Length) { _noDepotField = far; Think(NoDepotWords[(int)g], patches[far].X, patches[far].Z); }
+            var gi = (int)g; if ((uint)gi >= (uint)_noDepotField.Length) continue;
+            if (HumanDepotToward(n.DepotKind, patches[far])) { _noDepotField[gi] = 0; return; } // v0.3.5 (v035-shipai, C01): placed; else the next ore of the list is tried
+            if (_noDepotField[gi] != far + 1 && gi < NoDepotWords.Length) { _noDepotField[gi] = far + 1; Think(NoDepotWords[gi], patches[far].X, patches[far].Z); } // review 3: once per field for each good
         }
     }
 
     /// <summary>v0.3.5 (v035-shipai, C01): the war-log line when no supply depot fits on the way to a field of a good (made once, as EnoughWords); the field it was said for last.</summary>
-    private static string[] NoDepotWords => _noDepotWords ??= [.. GoodWords.Select(w => w == "" ? "" : "No room for a supply depot toward the " + w)]; // made at its first use: GoodWords is in another file (Supply.cs), whose fields may start later
+    private static string[] NoDepotWords => _noDepotWords ??= [.. GoodWords.Select(w => w == "" ? "" : "The ship's computer: no room for a supply depot toward the " + w)]; // made at its first use: GoodWords is in another file (Supply.cs), whose fields may start later
     private static string[]? _noDepotWords;
-    [Save.Made("only spaces the war-log line; after a load it may be said once more")] private int _noDepotField = -1;
+    [Save.Made("only spaces the war-log line; after a load it may be said once more")] private readonly int[] _noDepotField = new int[WarState.Goods]; // review 3: for each good, the field it was said for last, plus one (0: none)
 
     /// <summary>Our mines (standing or rising) on fields of this ore.</summary>
     private int MinesOn(Good g)
@@ -335,6 +344,14 @@ public sealed partial class BattleSim
             if (onWalls && s.Side == Side.Humans && IsWallLine(s) && Vector2.DistanceSquared(new Vector2(s.X, s.Z), p) < (s.Long / 2 + keep) * (s.Long / 2 + keep)) { var a = LineStart(s); var dir = Along(s); var m = Math.Clamp(Vector2.Dot(p - a, dir), 0, s.Long); if (Vector2.Distance(a + dir * m, p) < keep) return false; }
             if (Lined(k) || k.Does == Purpose.Pile) continue; var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - p.X) * (s.X - p.X) + (s.Z - p.Y) * (s.Z - p.Y);
             if (d2 < r * r || d.Gap > 0 && s.Kind == kind && d2 < d.Gap * d.Gap) return false;
+        }
+        if (!onWalls) return true; // review 1: and off the wall lines still waiting in its seat (decided, not outlines yet: its delay is longer than a thought)
+        var seat = _humans.Seat;
+        for (var q = 0; q < seat.Count; q++)
+        {
+            ref readonly var pe = ref seat.Pending[(seat.Head + q) % Seat.Ring]; var o = pe.Order; if (pe.Group < 0 || o.Kind != OrderKind.Build || o.Force || (uint)o.What >= (uint)_d.Buildings.Length) continue; // Force: a plating line over a wall, no wall of its own
+            var k = _d.Buildings[o.What]; if (!Lined(k) || k.Does != Purpose.Wall) continue; var a = new Vector2(o.X, o.Z); var v = new Vector2(o.ToX, o.ToZ) - a; var l = v.Length(); if (l < 0.01f) continue;
+            var dir = v / l; var len = LineLength(o); var m = Math.Clamp(Vector2.Dot(p - a, dir), 0, len); if (Vector2.Distance(a + dir * m, p) < keep) return false;
         }
         return true;
     }
