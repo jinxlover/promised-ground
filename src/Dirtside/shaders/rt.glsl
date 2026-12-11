@@ -33,6 +33,8 @@ layout(set = 0, binding = 9) uniform RtUniforms
 // Per instance, by the custom index a hit reports: rgb flat colour, a glow (how strongly it burns); a below 0 marks the ground, which faces up
 // (RayScene.Pack, RayScene.PackGround).
 layout(std430, set = 0, binding = 10) readonly buffer RtInstances { vec4 colour[]; } rtInstances;
+// v0.3.8 (contract): 11 is the air glow grid and 12 the contact shadow (lighting.glsl). 13, 14: reserved for the shore track (last frame's TAA history,
+// last frame's half depth: FrameLighting.ShoreHistoryBinding, ShoreDepthBinding), cards with rays only. FrameLighting binds 1x1 placeholders until it fills them.
 
 // Anything between tMin and tMax along dir? Stops at the first thing found (shadows, AO).
 bool rtHit(vec3 origin, vec3 dir, float tMin, float tMax, uint mask)
