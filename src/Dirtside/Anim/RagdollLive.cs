@@ -163,14 +163,16 @@ public sealed partial class RagdollLive : IDisposable
         _system = J.PhysicsSystem.Create(); _keep.Add(_system); _system.Init(maxBodies, 0, 16384, 16384, _layers, _layerFilter, _pairs); /* v0.3.2 (v032-ragdoll): room for the bugs' contacts too (was 8192) */ _system.SetGravity(new JVec(0f, -RagdollBake.Gravity, 0f)); _bodies = _system.GetBodyInterface();
         // The rig, in the rest pose: shapes, the pairs that never touch, and which bodies are jointed.
         Matrix4x4 Joint(string name) { var i = Bone(name); var m = Matrix4x4.CreateFromQuaternion(_restQ[i]); m.Translation = _restP[i]; return m; }
-        var defs = Ragdoll.Bodies; var shapesOf = sets.Select(fit => defs.Select(d => Ragdoll.Shapes(d.Bone, Joint, null, fit)).ToArray()).ToArray(); var shapes = shapesOf[0]; var filter = J.GroupFilterTable.Create((uint)Bodies); _keep.Add(filter);
+        var defs = Ragdoll.Bodies; var shapesOf = sets.Select(fit => defs.Select(d => Ragdoll.Shapes(d.Bone, Joint, null, fit)).ToArray()).ToArray(); var shapes = shapesOf[0];
+        var hand = defs.Select(d => Ragdoll.Shapes(d.Bone, Joint)).ToArray(); var densityOf = sets.Select((fit, k) => defs.Select((d, b) => fit is null || d.Bone == Ragdoll.RifleBone ? 0f : Ragdoll.Density(hand[b], shapesOf[k][b])).ToArray()).ToArray(); // v0.3.7 (F15): a man's weight in his fitted shapes
+        var filter = J.GroupFilterTable.Create((uint)Bodies); _keep.Add(filter);
         for (var a = 0; a < Bodies; a++) for (var b = a + 1; b < Bodies; b++) if (defs[a].Parent == b || defs[b].Parent == a || defs[a].Bone == Ragdoll.RifleBone || defs[b].Bone == Ragdoll.RifleBone || shapesOf.Any(k => Touching(k[a], k[b]))) filter.DisableCollision((uint)a, (uint)b); // v0.3.7: touching at rest in any man kind's shapes
         var pinShape = J.SphereShapeSettings.Create(0.03f); _keep.Add(pinShape);
         _slots = new Slot[most];
         for (var s = 0; s < most; s++)
         {
             var slot = _slots[s] = new Slot(n);
-            for (var b = 0; b < Bodies; b++) { var body = RagdollBake.BuildBody(_bodies, shapes[b], _restP[_bodyBone[b]], _restQ[_bodyBone[b]], filter, (uint)b, (uint)s, Vector3.Zero, Vector3.Zero, _keep); slot.Body[b] = body; slot.Id[b] = body.GetID(); _ids.Add(slot.Id[b]); }
+            for (var b = 0; b < Bodies; b++) { var body = RagdollBake.BuildBody(_bodies, shapes[b], _restP[_bodyBone[b]], _restQ[_bodyBone[b]], filter, (uint)b, (uint)s, Vector3.Zero, Vector3.Zero, _keep, RagdollBake.MovingLayer, densityOf[0][b]); slot.Body[b] = body; slot.Id[b] = body.GetID(); _ids.Add(slot.Id[b]); }
             for (var b = 0; b < Bodies; b++)
             {
                 var def = defs[b]; if (def.Parent < 0) continue;
@@ -205,7 +207,7 @@ public sealed partial class RagdollLive : IDisposable
             _manShapes[k] = new J.Shape[Bodies]; _manMiddle[k] = new Vector3[Bodies]; if (most == 0) continue;
             for (var b = 0; b < Bodies; b++)
             {
-                uint id; if (k == 0) id = _slots[0].Id[b]; else { var holder = RagdollBake.BuildBody(_bodies, shapesOf[k][b], _restP[_bodyBone[b]], _restQ[_bodyBone[b]], filter, (uint)b, 0, Vector3.Zero, Vector3.Zero, _keep); id = holder.GetID(); _ids.Add(id); }
+                uint id; if (k == 0) id = _slots[0].Id[b]; else { var holder = RagdollBake.BuildBody(_bodies, shapesOf[k][b], _restP[_bodyBone[b]], _restQ[_bodyBone[b]], filter, (uint)b, 0, Vector3.Zero, Vector3.Zero, _keep, RagdollBake.MovingLayer, densityOf[k][b]); id = holder.GetID(); _ids.Add(id); }
                 var shape = _bodies.GetShape(id); _keep.Add(shape); _manShapes[k][b] = shape; var middle = shape.GetCenterOfMass(); _manMiddle[k][b] = new Vector3(middle.X, middle.Y, middle.Z);
             }
         }

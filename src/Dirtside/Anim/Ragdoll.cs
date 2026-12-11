@@ -193,6 +193,14 @@ public static class Ragdoll
         return result;
     }
 
+    /// <summary>v0.3.7 (F15): the density (kg/m3) that gives a body of <paramref name="fitted"/> shapes the weight it has with the hand-made <paramref name="hand"/> ones (at Jolt's own
+    /// 1000): the fitted shapes hold his kit, mostly air, so a man keeps a man's weight and his trunk and limbs keep their balance. Overlaps are counted twice in both alike.</summary>
+    public static float Density(Capsule[] hand, Capsule[] fitted)
+    {
+        static float Volume(Capsule[] caps) { float v = 0; foreach (var c in caps) v += MathF.PI * c.Radius * c.Radius * (Vector3.Distance(c.A, c.B) + 4f / 3f * c.Radius); return v; }
+        var h = Volume(hand); var f = Volume(fitted); return h > 0 && f > 0 && float.IsFinite(h / f) ? 1000f * h / f : 0f;
+    }
+
     private static float Percentile(IEnumerable<float> values, float share)
     {
         var sorted = values.Where(float.IsFinite).OrderBy(v => v).ToArray(); return sorted.Length == 0 ? 0 : sorted[Math.Clamp((int)MathF.Round(share * (sorted.Length - 1)), 0, sorted.Length - 1)];

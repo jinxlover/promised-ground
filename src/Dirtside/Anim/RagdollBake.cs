@@ -208,7 +208,8 @@ public static class RagdollBake
             {
                 var bone = bodyBone[b];
                 var velocity = (p0[bone] - pp[bone]) / dt + push * Weight(defs[b].Bone);
-                var body = BuildBody(bodies, shapes[b], p0[bone], q0[bone], filter, (uint)b, 0, velocity, Angular(qp[bone], q0[bone], dt), keep);
+                var density = fit is null || defs[b].Bone == Ragdoll.RifleBone ? 0f : Ragdoll.Density(Ragdoll.Shapes(defs[b].Bone, Joint), shapes[b]); // v0.3.7 (F15): a man's weight in his fitted shapes
+                var body = BuildBody(bodies, shapes[b], p0[bone], q0[bone], filter, (uint)b, 0, velocity, Angular(qp[bone], q0[bone], dt), keep, MovingLayer, density);
                 created[b] = body;
                 ids.Add(body.GetID());
                 bodies.AddBody(body.GetID(), J.Activation.Activate);
