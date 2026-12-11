@@ -113,8 +113,8 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     /// at the end of a crew run for the others (its join). War: each part of StepWar (<see cref="WarParts"/>). Plain numbers, nothing made each tick.</summary>
     private const int MSnap = 0, MPrepare = 1, MTable = 2, MSlice = 3, MEyes = 4, MWays = 10, MShow = 11, MJoin = 12, Meters = 13, MinuteTicks = 1200;
     private static readonly string[] MeterNames = ["snapshot", "preparing", "table", "way-map slice", "eye 1", "eye 2", "ground 1", "ground 2", "ground 3", "ground 4", "way pieces", "Show", "crew join"];
-    private readonly long[] _meter = new long[Meters], _meterMark = new long[Meters], _meterMinute = new long[Meters], _clockMark = new long[5], _clockMinute = new long[5];
-    private long _crewMark, _crewWakeMark, _crewMinuteRuns, _crewMinuteWakes, _showN; private int _minuteAt, _minuteTicks;
+    [Save.Made("measuring only")] private readonly long[] _meter = new long[Meters], _meterMark = new long[Meters], _meterMinute = new long[Meters], _clockMark = new long[5], _clockMinute = new long[5];
+    [Save.Made("measuring only")] private long _crewMark, _crewWakeMark, _crewMinuteRuns, _crewMinuteWakes, _showN; [Save.Made("measuring only")] private int _minuteAt, _minuteTicks;
     private void Meter(int k, long from) => _meter[k] += System.Diagnostics.Stopwatch.GetTimestamp() - from;
     /// <summary>The last whole minute (MinuteTicks ticks): what each clock gained in it.</summary>
     private void Minute()
@@ -125,14 +125,14 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     }
     /// <summary>v0.3.7 (pace, F19): the parts of StepWar, in its order, for its clocks.</summary>
     private static readonly string[] WarParts = ["defences", "survey", "ways asked", "rides", "supply", "building", "making", "calls", "kit crates", "posts", "aide", "human mind", "dig-in, depots", "ages", "Hive", "Vergers", "flights", "ore", "sight", "rot", "marks, way turn", "footing tidy", "eyes chosen", "land tidy", "medics", "danger", "v0.3.5 steps"];
-    private readonly long[] _warClock = new long[WarParts.Length], _warMark = new long[WarParts.Length], _warMinute = new long[WarParts.Length];
+    [Save.Made("measuring only")] private readonly long[] _warClock = new long[WarParts.Length], _warMark = new long[WarParts.Length], _warMinute = new long[WarParts.Length];
     private void W(int k, ref long t) { var now = System.Diagnostics.Stopwatch.GetTimestamp(); _warClock[k] += now - t; t = now; }
     /// <summary>v0.3.7 (pace, F03): fast-time batches the clock ended (the picture waited and its time was up); measuring only.</summary>
-    public long ClockStops { get; private set; }
+    [Save.Made("measuring only")] public long ClockStops { get; private set; }
     /// <summary>v0.3.7 (pace, S1): bug slots left out this tick as whole sleeping nests; measuring only.</summary>
-    public int SkippedSlots { get; private set; }
+    [Save.Made("measuring only")] public int SkippedSlots { get; private set; }
     /// <summary>v0.3.7 (pace): the last Show's milliseconds (fast time takes it apart from the ticks), and Show's count.</summary>
-    public double ShowMs { get; private set; }
+    [Save.Made("measuring only")] public double ShowMs { get; private set; }
     /// <summary>v0.3.7 (pace, F19): every clock in words, since the start and over the last whole minute; for the smoke script's state line and the log. Made only when asked.</summary>
     public string Measures()
     {
