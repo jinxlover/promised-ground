@@ -176,7 +176,7 @@ public sealed class WarBar : IPlayPart
         if (input.Take("Z")) Undo(c);
     }
     /// <summary>Ctrl+Z or the Undo button: the last placing (or Deconstruct box) taken back, only what has not begun.</summary>
-    private void Undo(PlayContext c) { if (_war is null) return; var n = _undo.Undo(_war, c.Battle, _side); Say(n < 0 ? "Nothing to undo" : "Undone"); if (n >= 0) c.Deeds.Did("undo"); } // v0.3.4 (v034-hand, B22): the bug player's too
+    private void Undo(PlayContext c) { if (_war is null) return; var n = _undo.Undo(_war, c.Battle, _side); Say(n > 0 ? "Undone" : Bugs ? BugUi.Word("why.noundo", "Nothing to undo") : "Nothing to undo"); if (n > 0) c.Deeds.Did("undo"); } // v0.3.4 (v034-hand, B22): the bug player's too; nothing taken back (all begun, a husk's growing starts begun): nothing to undo
 
     /// <summary>The building of ours under the mouse (standing or ordered, never the ship), from the copy asked every half second; -1: none.</summary>
     private int Hovered(PlayContext c, PlayInput input)
@@ -291,19 +291,21 @@ public sealed class WarBar : IPlayPart
         if (_from is null) { _from = at0; _fromJoint = _pressJoint; return true; } PutLine(c, k, _from.Value, at0); return true;
     }
 
-    /// <summary>v0.3.4 (v034-hand, B21): a kind that stands on a wall (war.json onWall: 2 must, the gate; 1 may, the gun tower) near one of our wall pieces (built or ordered, within
-    /// drawing.wallSnap m of the pointer, found with the rules' own WallMath): the spot on the piece's line under the pointer, kept so its half width stays on the piece; a "may" kind within
-    /// drawing.middleSnap m of a piece's end takes the end (a joint). It turns across the wall, its front away from the ship. Null: no wall near (the rules say why where it must).</summary>
+    /// <summary>v0.3.4 (v034-hand, B21): a kind that stands on a wall (war.json onWall: 2 must, the gate; 1 may, the gun tower) near one of our wall pieces (built or ordered, not marked
+    /// to come down, within drawing.wallSnap m of the pointer, found with the rules' own WallMath): the spot on the piece's line under the pointer, kept so its half width stays on the piece
+    /// (the rules refuse a spot nearer a piece's end, so neither kind snaps to the end). It turns across the wall as the rules turn it: out, away from the building of ours nearest the
+    /// piece's middle (none: the ship), WallMath.Inside as the walls' own placing. Null: no wall near (the rules say why where it must).</summary>
     private Vector2? OnWall(PlayContext c, in BuildingInfo k, Vector2 m)
     {
         if (_war is null) return null; var d = Drawing(c); if (_war.Tick - _mineAt >= 10 || _war.Tick < _mineAt) { _mineAt = _war.Tick; _mineN = _war.CopyBuildings(_mine); }
-        var n = 0; for (var i = 0; i < _mineN; i++) { ref var b = ref _mine[i]; if (b.Side == _side && !b.Ruin && b.Long > 0 && (uint)b.Kind < (uint)_every.Count && _every[b.Kind].Does == Purpose.Wall) _walls[n++] = b; }
+        var n = 0; for (var i = 0; i < _mineN; i++) { ref var b = ref _mine[i]; if (b.Side == _side && !b.Ruin && !b.Doomed && b.Long > 0 && (uint)b.Kind < (uint)_every.Count && _every[b.Kind].Does == Purpose.Wall) _walls[n++] = b; }
         var best = float.MaxValue; var pick = -1; var spot = m;
         for (var i = 0; i < n; i++) { if (!WallMath.OnLine(_walls.AsSpan(i, 1), m.X, m.Y, MathF.Max(0.5f, d.WallSnap), out var x, out var z, out _, out _)) continue; var dd = Vector2.DistanceSquared(new Vector2(x, z), m); if (dd < best) { best = dd; pick = i; spot = new Vector2(x, z); } }
         if (pick < 0) return null; ref var w = ref _walls[pick]; var dir = Ahead(w.Yaw); var start = new Vector2(w.X, w.Z) - dir * (w.Long / 2); var along = Vector2.Dot(spot - start, dir); var half = MathF.Max(0.5f, k.HalfWide);
-        if (k.OnWall == 1 && along < d.MiddleSnap) along = 0; else if (k.OnWall == 1 && along > w.Long - d.MiddleSnap) along = w.Long; else along = w.Long <= 2 * half ? w.Long / 2 : Math.Clamp(along, half, w.Long - half);
-        var p = start + dir * along; var yaw = w.Yaw + MathF.PI / 2; if (_war.Building(_war.War.Ours, out var ship) && Vector2.Dot(Ahead(yaw), p - new Vector2(ship.X, ship.Z)) < 0) yaw += MathF.PI;
-        _wallYaw = yaw; return p;
+        const float Margin = 0.02f; along = w.Long <= 2 * (half + Margin) ? w.Long / 2 : Math.Clamp(along, half + Margin, w.Long - half - Margin); // within the piece by a hair: the rules measure it again
+        var p = start + dir * along; var end = start + dir * w.Long; var mid = (start + end) / 2; var near = _war.Building(_war.War.Ours, out var ship) ? new Vector2(ship.X, ship.Z) : mid; var bd = float.MaxValue;
+        for (var i = 0; i < _mineN; i++) { ref var o = ref _mine[i]; if (o.Side != _side || o.Ruin || o.Long > 0 || (uint)o.Kind >= (uint)_every.Count || _every[o.Kind].Does is Purpose.Pile or Purpose.Gate or Purpose.Crate) continue; var dd = Vector2.DistanceSquared(new Vector2(o.X, o.Z), mid); if (dd < bd) { bd = dd; near = new Vector2(o.X, o.Z); } }
+        _wallYaw = w.Yaw - WallMath.Inside(start, end, near) * MathF.PI / 2; return p; // the rules: host.Yaw + host.Out * pi/2, Out = -Inside
     }
 
     /// <summary>v0.3.4 (v034-hand, B29): a free building of ours whose ghost comes within drawing.edgeSnap m of standing flush beside one of ours (built or ordered; never a line, pile,
