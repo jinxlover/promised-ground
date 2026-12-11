@@ -284,7 +284,7 @@ public sealed partial class BattleSim
 
     /// <summary>A driven vehicle's hull on the body threads. W / S: throttle and brake (reverse once stopped), A / D: steer. v0.1.2 (drive W3, B12 2.7): the drive model
     /// (War/BattleSim.War.Drive.cs DriveHand): wheels steer the front wheels and turn through an arc, tracks turn one track faster or pivot. Writes only itself.</summary>
-    private void Driven(int i, ref Body b) { if (IsVehicle(i)) DriveHand(i, ref b); else { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); } }
+    private void Driven(int i, ref Body b) { if (IsVehicle(i)) DriveHand(i, ref b); else if (_steerMode == SteerMode.Sky) SkySteered(i, ref b); /* v0.3.4 (v034-sky): the Sky gun's layer at the wheels (War/BattleSim.War.SkyGun.cs) */ else { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); } }
 
     /// <summary>Body <paramref name="i"/> (a place in the body list) fires by hand along yaw and pitch (radians). Dispatches by role. Returns whether a shot left. One thread.</summary>
     private bool FireAlong(int i, float yaw, float pitch) => _b[i].Role switch

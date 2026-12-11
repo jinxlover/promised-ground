@@ -61,7 +61,7 @@ public sealed partial class BattleSim
     /// <summary>Take: the gun's held state for a Pit or a Nest just taken (body at).</summary>
     private void HoldGun(int at)
     {
-        ref var b = ref _b[at]; _steerLaying = false;
+        ref var b = ref _b[at]; _steerLaying = false; if (PostHold(at)) return; // v0.3.4 (v034-sky): a Sky gun's or a Gun nest's crewman (BattleSim.War.Posts.cs)
         if (_steerMode == SteerMode.Pit)
         {
             _steerPit = b.Group - Infantry; var t = _tubes[_steerPit]; var d = t.Mortar ? _d.Mortar : _d.Howitzer; var far = MathF.Max(d.Least * 1.5f, MathF.Min(d.Reach * 0.5f, MathF.Max(1, NestNumbers.PitAim)));
@@ -79,7 +79,7 @@ public sealed partial class BattleSim
     private void ReleaseGun()
     {
         if (_steerMode == SteerMode.Pit && (uint)_steerPit < (uint)_tubes.Length) { var t = _tubes[_steerPit]; t.Busy = false; t.Left = 0; t.Hold = 0; if ((uint)_steerPit < (uint)_places.Length) _places[_steerPit].Busy = 0; }
-        _steerPit = _steerPort = _steerBunker = -1; _steerLaying = false;
+        _steerPit = _steerPort = _steerBunker = -1; _steerLaying = false; _steerPost = -1; // v0.3.4 (v034-sky): a post goes back to its crew (its own fire takes over in StepPosts)
     }
 
     // ---- The hands (StepSteer, one thread)
@@ -175,6 +175,7 @@ public sealed partial class BattleSim
     /// R reloads (empty and held left: he reloads by himself). On the lip, a move key or Space lifts the gun off: plain first person. The bunker's gunner gone from his slit: the hand ends.</summary>
     private void NestHands()
     {
+        if (_steerPost >= 0) { PostNestHands(); return; } // v0.3.4 (v034-sky): a Gun nest (BattleSim.War.Nest.cs)
         ref var b = ref _b[_steerI]; if (b.Id != _steerId || !b.Able || b.Asleep || b.Down) { LetGo(SteerNoneLeft); return; } var keys = _steerHeld; var pressed = _steerPressed; b.Broken = false; b.Target = -1;
         var port = _steerPort >= 0; PortSpot p = default;
         if (port && !NestPort(out p)) { LetGo(NestNone); return; }
@@ -199,6 +200,7 @@ public sealed partial class BattleSim
     /// <summary>The nest in hand, for the sight and the panel: rounds, magazines, the reload, the spread; the arc (ArcMid, ArcHalf) and the eye (the slit, or over the lip); the word.</summary>
     private SteerNow NestNow()
     {
+        if (_steerPost >= 0) return PostNestNow(); // v0.3.4 (v034-sky): a Gun nest (BattleSim.War.Nest.cs)
         ref var b = ref _b[_steerI]; var w = WeaponOf(b); float ex, ey, ez; string word;
         if (_steerPort >= 0 && NestPort(out var p)) { var o = p.Out - p.Face; var l = o.Length(); o = l > 0.01f ? o / l : new Vector2(MathF.Sin(p.Yaw), MathF.Cos(p.Yaw)); var e = p.In + o * (PortBack - 0.3f); ex = e.X; ez = e.Y; ey = _g.Walk(p.Out.X, p.Out.Y) + 1.35f; word = NestSlit; } // in the slit's reveal, just inside the wall (bunker.place: the slit is 1.15 to 1.5 m up, revealed through the wall)
         else { ex = b.X; ez = b.Z; ey = _g.Walk(b.X, b.Z) + (b.InTrench ? TrenchEye : _d.Steer.Eye) + MathF.Max(0, NestNumbers.LipUp); word = NestLip; }
@@ -212,6 +214,7 @@ public sealed partial class BattleSim
     /// <summary>Man, the gunner in hand on a trench's lip: stands up to the lip, looks along the gun, reloads; no step taken.</summary>
     private void NestSteered(int i, ref Body b)
     {
+        if (_steerPost >= 0) { PostNestSteered(i, ref b); return; } // v0.3.4 (v034-sky): a Gun nest's gunner (BattleSim.War.Nest.cs)
         b.Broken = false; b.Cool -= Dt; Move(i, ref b, 0, 0, false); b.Up = b.InTrench; var yaw = NestYaw(_steer.Yaw + _steerKickYaw); b.Yaw = b.AimYaw = yaw; b.AimPitch = Math.Clamp(_steer.Pitch + _steerKickPitch, -NestPitch, NestPitch);
         if (b.Reload > 0) { b.Reload -= Dt; if (b.Reload <= 0) Loaded(ref b); Do(ref b, Act.Reload); return; } if (b.Act == Act.Fire && b.ActTime < 0.3f) return; Do(ref b, Act.Aim);
     }

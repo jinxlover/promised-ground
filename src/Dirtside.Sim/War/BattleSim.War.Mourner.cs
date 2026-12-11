@@ -396,7 +396,7 @@ public sealed partial class BattleSim
     partial void FlyerStung(int flyer, int by) { if ((uint)flyer >= (uint)_wing.Length || (uint)by >= (uint)_b.Length || _b[by].Side != Side.Humans) return; _wing[flyer].StungBy = by; _wing[flyer].StungAt = _tick; }
 
     /// <summary>A burst reaches a flyer by the real distance: its height over the burst's eye counts.</summary>
-    partial void FlyerReach(int i, in BurstAt u, ref float full) { ref readonly var b = ref _b[i]; if (b.Air <= 0.05f) return; var h = MathF.Max(0, _g.Walk(b.X, b.Z) + b.Air - u.Eye); full = MathF.Sqrt(full * full + h * h); }
+    partial void FlyerReach(int i, in BurstAt u, ref float full) { ref readonly var b = ref _b[i]; if (b.Air <= 0.05f) return; var h = MathF.Abs(_g.Walk(b.X, b.Z) + b.Air - u.Eye); /* v0.3.4 (v034-sky): true 3D both ways (an air burst above a flyer reaches down as far as up) */ full = MathF.Sqrt(full * full + h * h); }
 
     /// <summary>One of its bugs killed by a burst of ours fired from further than mourner.farFrom (or from orbit): what teaches it "sky".</summary>
     partial void FarKilled(int i, in BurstAt u)

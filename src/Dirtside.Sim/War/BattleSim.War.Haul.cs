@@ -509,7 +509,7 @@ public sealed partial class BattleSim
         {
             ref var r = ref h.Runs[k]; if (r.Stage == 0) continue; ref var b = ref _b[r.Man]; if (!b.Able) { DropRun(k, true); continue; }
             var gun = k >= Infantry; var from = Store(r.From, r.FromSlot); var to = Store(r.To, r.ToSlot);
-            if (to is null || to.Doomed || Lifted(to) || r.Stage == 1 && (from is null || from.Doomed || Lifted(from)) /* v0.1.2 (crates W2): a crate picked up by a team is no store to go to; a loaded runner sets his load down */ /* review: the store he goes to marked for Deconstruct frees it too */ || b.Broken || b.Group != k || (gun ? to.Tube != k - Infantry : _squads[k].Fetcher != r.Man)) DropRun(k, false);
+            if (to is null || to.Doomed || Lifted(to) || r.Stage == 1 && (from is null || from.Doomed || Lifted(from)) /* v0.1.2 (crates W2): a crate picked up by a team is no store to go to; a loaded runner sets his load down */ /* review: the store he goes to marked for Deconstruct frees it too */ || b.Broken || b.Group != k || (gun ? to.Tube != k - Infantry && !PostRunTo(k, to) /* v0.3.4 (v034-sky): a post's run goes to its own post */ : _squads[k].Fetcher != r.Man)) DropRun(k, false);
         }
     }
 
