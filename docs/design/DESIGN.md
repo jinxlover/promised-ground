@@ -697,7 +697,7 @@ Objectives are **real people doing real things**. Turning a valve takes a person
 | Cave charge | Fight down a cave, plant, get out |
 | Relieve the company | A cut-off group of your Dirts is running out of time |
 | Bring them home | Recover your own dead from where you lost them |
-| Take one alive | For the study house |
+| Take one alive | For the study house. **Built in v0.3.5** (track v035-raid): Take alive on the squad panel; the young carried home in a cradle and studied at the ship |
 
 **Places to search** [P2]: **only what you lost yourself** ✔, such as a wrecked truck, a fallen trench, a downed aircraft or a town you left; and the bugs' own places.
 
