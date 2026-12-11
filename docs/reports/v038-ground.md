@@ -7,7 +7,7 @@ merges, this branch goes onto main as it is (it has the contract's commits under
 ## State
 All three items built. Release build: 0 errors. Every shader compiled fresh in both variants without the card (223: the contract's 221 plus
 `ground_near.frag` twice); broken on purpose once inside the near-only code, and only `ground_near.frag` failed, so the far shader really has none of it.
-No game run (the lead's crash check, captures and benches come at the join). Checked, then pushed with a pull request (see below).
+No game run (the lead's crash check, captures and benches come at the join). Checked, then pushed: **PR #13** (review not awaited; the merger merges in order, after #12).
 
 ## After the checker
 - **Fixed: far off was calm only in the middle distance.** The far land map (`Ground/LandMap.cs`, made once at the start) kept the full living/dead
