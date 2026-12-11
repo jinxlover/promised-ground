@@ -544,6 +544,10 @@ Each track writes its own part below, under its own heading, and nothing else in
 ### 1j.3 v034-walls: the wall, the gate, the Ridge
 
 ### 1j.4 v034-hive: housing warrens, the Cistern, the Listening floor, husks and ruins, Wide baskets
+No new keys. Playing as the bugs, the Grow bar has four more cards: **Warren**, **Tall warren** (after the Hearth), **Cistern** (inside a link circle) and **Listening floor**, placed
+with a click as every bug work; one Cistern and one Listening floor a place, six warrens a place. A card held over an unburnt husk of its kind jumps onto it and costs less. **Take back** on a
+grown work gives back part of its price (all of it while it is still growing); only warrens grown as housing can be taken back. Masons mend hurt works by themselves while it is quiet.
+Playing as us: **Deconstruct** dragged over (or clicked on) one of our ruins marks it, and labourers clear it as they clear a wreck.
 
 ### 1j.5 v034-sky: the Sky gun, the Gun nest
 
