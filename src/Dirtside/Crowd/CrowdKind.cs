@@ -151,7 +151,29 @@ public sealed partial class CrowdKind
 
     /// <summary>A kind from the files in <paramref name="assets"/> (the game's own folder, or a test's). A kind drawn from files reads its vehicle sidecar too (CrowdVehicle.cs): the turret
     /// and gun of a hull, and (Build 5) the variants, seats, bed, rockets, legs and chain. The Plough has its own loader (CrowdPlough.cs).</summary>
-    public static CrowdKind Load(KindInfo info, Action<string> say, string assets)
+    public static CrowdKind Load(KindInfo info, Action<string> say, string assets) => Kept($"{Key(info)}|{assets}", () => LoadFresh(info, say, assets));
+
+    // ---- v0.3.7 (F43): kinds kept between battles ---------------------------------------------------------------------------------------------------------------------
+    // The menu's battle and the war after it loaded the same 92-104 kinds (597 MB, about 22 s) twice. What is read from the files and baked on the processor is kept here,
+    // by kind and folder, for the next battle; only what lives on the card is made again (CrowdPass). One copy: the battles never stand at once (PlayApp.TearDown frees the
+    // old picture first). The pass's own numbers on a kind (FirstRow, FirstLook) are set again by each new pass. A kind whose files are broken is not kept: it is tried again.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<CrowdKind>> KeptKinds = Made();
+    private static System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<CrowdKind>> Made() { AppDomain.CurrentDomain.ProcessExit += (_, _) => ForgetKept(); return new(); } // freed on exit
+    private static int _keptHits;
+    /// <summary>v0.3.7 (F43): kinds taken from the last battles since this was last read (for the log), and kinds kept now.</summary>
+    public static int TakeKeptHits() => Interlocked.Exchange(ref _keptHits, 0);
+    public static int KeptCount => KeptKinds.Count;
+    /// <summary>v0.3.7 (F43): lets every kept kind go (the game is closing).</summary>
+    public static void ForgetKept() => KeptKinds.Clear();
+    private static string Key(KindInfo i) => FormattableString.Invariant($"{i.Name}|{i.Side}|{i.IsPlace}|{i.Radius:R}|{i.Height:R}|{string.Join(",", i.Looks)}|{string.Join(",", i.Parts)}");
+    private static CrowdKind Kept(string key, Func<CrowdKind> make)
+    {
+        var fresh = new Lazy<CrowdKind>(make, LazyThreadSafetyMode.ExecutionAndPublication); var lazy = KeptKinds.GetOrAdd(key, fresh);
+        try { var kind = lazy.Value; if (!ReferenceEquals(lazy, fresh)) Interlocked.Increment(ref _keptHits); return kind; }
+        catch { KeptKinds.TryRemove(new KeyValuePair<string, Lazy<CrowdKind>>(key, lazy)); throw; }
+    }
+
+    private static CrowdKind LoadFresh(KindInfo info, Action<string> say, string assets)
     {
         if (info.Name == "plough") return PloughKind(info, say, assets); // Build 5 (item 35): one loader for the Plough, its hull and its arm's chain, or the stand-in boxes (CrowdPlough.cs)
         var kind = LoadOne(info, say, assets); if (kind.Source.Model.Path.StartsWith("generated:", StringComparison.Ordinal)) return kind;
@@ -306,7 +328,7 @@ public sealed partial class CrowdKind
     /// rack of 4 x 4 open rails that faces forward over the cab and tilts with the rack's elevation. Its 16 rods (one a rocket) and its two legs are drawn by the crowd (CrowdPart.cs).
     /// Readable: cab in front, rack up or down, how many rockets are left, legs down or up. Each colour is its own tinted material; the band at the rack's mouth is orange here (the
     /// model's band wears the scheme's band zone, CrowdPaint.SowerBand).</summary>
-    public static CrowdKind Sower(KindInfo truck, Action<string> say) => Sower(truck, say, AssetFolder.Find());
+    public static CrowdKind Sower(KindInfo truck, Action<string> say) { var assets = AssetFolder.Find(); return Kept($"sower|{Key(truck)}|{assets}", () => Sower(truck, say, assets)); } // v0.3.7 (F43): kept too
 
     /// <summary>Build 5 (C4, vehicles-wire): the Sower's model when its files are there (sower_hull.glb with its mount and rack riding it, its rockets, legs and variants, sower.vehicle.json);
     /// else, or when they are broken (said), the stand-in below.</summary>

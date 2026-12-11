@@ -90,6 +90,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     public CrowdPass(GpuContext gpu, FrameLighting frame, MeshPass materials, CrowdKind[] kinds, Quality quality, Action<string> say, int liveFrames = 1)
     {
         _gpu = gpu; _frame = frame; _materials = materials; _kinds = kinds; Detail = quality.Name switch { "high" => 0.7f, "low" => 0.22f, _ => 0.30f };
+        say($"{CrowdKind.TakeKeptHits()} of {kinds.Length} kinds kept from the last battle, not read again ({CrowdKind.KeptCount} kept in all)"); // v0.3.7 (F43)
         _bodies = new UploadBuffer(gpu, VkBufferUsageFlags.StorageBufferBit); _visible = new UploadBuffer(gpu, VkBufferUsageFlags.StorageBufferBit); _uniform = new UploadBuffer(gpu, VkBufferUsageFlags.UniformBufferBit);
         _first = new int[Views, kinds.Length * MaxLods]; _many = new int[Views, kinds.Length * MaxLods]; _cameraMost = new float[kinds.Length * MaxLods]; _shadowMost = new float[kinds.Length * MaxLods]; _list = List; _maskOf = new int[kinds.Length]; _trackRow = new int[kinds.Length]; _levels = new Level[kinds.Length][]; _heldRuns = new Run[]?[kinds.Length];
         try
