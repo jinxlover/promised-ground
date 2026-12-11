@@ -99,7 +99,9 @@ public sealed partial class RagdollLive : IDisposable
     private static readonly int[] PartBody = [.. PartBone.Select(b => b.Length == 0 ? -1 : Array.FindIndex(Ragdoll.Bodies, d => d.Bone == b))];
 
     /// <summary>A height field under a slot: its body (static), the shape it holds, where its middle is (world x, z), whether it is in use and must be filled again.</summary>
-    private sealed class Patch { public uint Id; public J.HeightFieldShape Field; public Vector2 At; public bool On, Dirty; public float Spacing; }
+    private sealed class Patch { public uint Id; public J.HeightFieldShape Field; public Vector2 At; public bool On, Dirty; public float Spacing; /* v0.3.7 (F34): samples a side */ public int N;
+        /// <summary>v0.3.7 (F45): what filling it costs against a frame's fills (a 64-sample patch is one; 128 is four).</summary>
+        public int Cost => Math.Max(1, N * N / 4096); }
 
     private sealed class Slot
     {
@@ -120,6 +122,10 @@ public sealed partial class RagdollLive : IDisposable
         public Slot(int bones) { StartLocal = new Quaternion[bones]; Q = new Quaternion[bones]; P = new Vector3[bones]; }
         /// <summary>v0.3.7 (F15): whose shapes his bodies have now (a man kind's fitted set, RagdollLive's <c>men</c>).</summary>
         public int Shapes;
+        /// <summary>v0.3.7 (F24): where the pull wanted his middle last frame and how fast that place moves (the rules' own speed), once it has been seen.</summary>
+        public Vector3 WantWas, WantSpeed; public bool WantSeen;
+        /// <summary>v0.3.7 (F25): resting, the ground's height under each body when he came to rest; the ground under him has really changed since (he is thrown again).</summary>
+        public readonly float[] RestGround = new float[Bodies]; public bool Shaken;
     }
 
     private readonly Skeleton _skeleton; private Sim.Battle.BattleData.RagdollData _n; private readonly int[] _bodyBone, _bodyOf; private readonly Slot[] _slots;
@@ -151,7 +157,7 @@ public sealed partial class RagdollLive : IDisposable
         int Bone(string name) => Array.IndexOf(skeleton.Names, name) is var i and >= 0 ? i : throw new ArgumentException($"the skeleton has no bone {name}");
         _bodyBone = [.. Ragdoll.Bodies.Select(d => Bone(d.Bone))]; _bodyOf = new int[n]; for (var k = 0; k < n; k++) _bodyOf[k] = Array.IndexOf(_bodyBone, k); var wide = Math.Max(n, bugBones); _q = new Quaternion[wide]; _qp = new Quaternion[wide]; _p = new Vector3[wide]; _pp = new Vector3[wide]; _restQ = new Quaternion[n]; _restP = new Vector3[n]; _work = new Pose(n);
         Ragdoll.WorldJoints(skeleton, skeleton.RestPose(), _restQ, _restP);
-        _patchN = Math.Clamp(numbers.Patch, 8, 128) & ~1; _spacing = Math.Clamp(numbers.PatchSpacing, 0.05f, 0.5f); _range = Math.Clamp(numbers.PatchRange, 2f, 200f); _heights = new float[_patchN * _patchN]; _wake = new uint[Math.Max(1, most * Bodies + bugSlots * BugRagdoll.Most)]; /* v0.3.3 (v033-bomber): a winged bug's rig is the largest */
+        _patchN = Math.Clamp(numbers.Patch, 8, 128) & ~1; _spacing = Math.Clamp(numbers.PatchSpacing, 0.05f, 0.5f); _range = Math.Clamp(numbers.PatchRange, 2f, 200f); _heights = new float[128 * 128]; /* v0.3.7 (F34): room for a big bug's 128-sample patch */ _wake = new uint[Math.Max(1, most * Bodies + bugSlots * BugRagdoll.Most)]; /* v0.3.3 (v033-bomber): a winged bug's rig is the largest */
         var boxes = Math.Clamp(numbers.Boxes, 0, 256); var others = Math.Clamp(numbers.Others, 0, 512);
         IReadOnlyList<Ragdoll.Capsule[][]?> sets = men is { Count: > 0 } ? [.. men] : [null]; // v0.3.7 (F15)
         var maxBodies = (uint)(most * (Bodies + Patches + Pins) + bugSlots * (BugRagdoll.Most + 1) + boxes + others + boxSizes.Length + capsuleSizes.Length + 18 + (sets.Count - 1) * Bodies); // the slots, their grounds and pins, v0.3.2: the bugs' slots and grounds, the pooled obstacles, a holder for each shape size; v0.3.7: a holder for each body of each man kind's shapes after the first
@@ -180,7 +186,7 @@ public sealed partial class RagdollLive : IDisposable
                 var c = RagdollBake.BuildJoint(def, _bodyBone[def.Parent], _bodyBone[b], _restP, _restQ, _restQ, _restP, Bone(Ragdoll.Tip[def.Bone]), slot.Body[def.Parent], slot.Body[b], motor, _keep, out _, frame: Ragdoll.Frames[b]); // v0.3.7 (F16): its anatomical frame
                 c.SetEnabled(false); _system.AddConstraint(c); _constraints.Add(c); slot.Joint[b] = c;
             }
-            for (var g = 0; g < Patches; g++) slot.Ground[g] = MakePatch(_spacing);
+            for (var g = 0; g < Patches; g++) slot.Ground[g] = MakePatch(_spacing, _patchN);
             // The pins: a small kinematic point each, parked far below, and a point joint from it to each of his bodies (off until a grip closes on that body).
             for (var p = 0; p < Pins; p++)
             {
@@ -232,9 +238,9 @@ public sealed partial class RagdollLive : IDisposable
     }
 
     /// <summary>A height-field patch of the slot (static: Jolt's height fields never move by themselves), parked far below until used. Its own shape, so its heights are its own.</summary>
-    private Patch MakePatch(float spacing)
+    private Patch MakePatch(float spacing, int n)
     {
-        var n = _patchN; var half = (n - 1) * spacing * 0.5f; Array.Clear(_heights);
+        n = Math.Clamp(n, 8, 128) & ~1; var half = (n - 1) * spacing * 0.5f; Array.Clear(_heights);
         var field = J.HeightFieldShapeSettings.Create(); _keep.Add(field);
         field.SetSampleCount((uint)n); field.SetHeightSamples(_heights); field.SetOffset(new JVec(-half, 0f, -half)); field.SetScale(new JVec(spacing, 1f, spacing));
         field.SetMinHeightValue(-_range); field.SetMaxHeightValue(_range); field.SetBitsPerSample(8);
@@ -242,14 +248,14 @@ public sealed partial class RagdollLive : IDisposable
         using (var settings = J.BodyCreationSettings.Create(field, V(park), JQuat.Identity, J.MotionType.Static, RagdollBake.StaticLayer)) { settings.SetFriction(0.9f); settings.SetRestitution(0f); id = _bodies.CreateAndAddBody(settings, J.Activation.DontActivate); }
         if (id == uint.MaxValue) throw new InvalidOperationException("Jolt ran out of bodies for a live ragdoll's ground.");
         _ids.Add(id); var shape = _bodies.GetShape(id); _keep.Add(shape); var height = shape.AsHeightFieldShape(); if (height.IsNull()) throw new InvalidOperationException("a live ragdoll's ground is not a height field");
-        return new Patch { Id = id, Field = height, At = new Vector2(park.X, park.Z), Spacing = spacing };
+        return new Patch { Id = id, Field = height, At = new Vector2(park.X, park.Z), Spacing = spacing, N = n };
     }
 
     /// <summary>Fills patch <paramref name="p"/> from the drawn ground about (x, z) and puts it there. Never during a step. Filled again where the ground changed, what lies on it is woken
     /// (Jolt lets resting bodies sleep, and a sleeping body never notices the ground leave it).</summary>
     private unsafe void Fill(Patch p, float x, float z)
     {
-        var n = _patchN; var spacing = p.Spacing; var half = (n - 1) * spacing * 0.5f; var ground = Ground; var mid = ground?.Invoke(x, z) ?? 0f; if (!float.IsFinite(mid)) mid = 0; var changed = p.On && p.Dirty;
+        var n = p.N; var spacing = p.Spacing; var half = (n - 1) * spacing * 0.5f; var ground = Ground; var mid = ground?.Invoke(x, z) ?? 0f; if (!float.IsFinite(mid)) mid = 0; var changed = p.On && p.Dirty;
         for (var j = 0; j < n; j++)
             for (var i = 0; i < n; i++)
             {
@@ -360,7 +366,7 @@ public sealed partial class RagdollLive : IDisposable
         }
         for (var b = 0; b < Bodies; b++) s.Joint[b]?.SetEnabled(true);
         for (var p = 0; p < Pins; p++) s.PinOn[p] = -1;
-        s.Used = true; s.Dead = dead; s.Held = false; s.Alone = false; s.Age = 0; s.Calm = 0; s.Thrash = 0; s.Spring = true; InUse++; Motors(s, true); // the living hold their limbs a little; the dead for ragdoll.effort seconds (a last effort)
+        s.Used = true; s.Dead = dead; s.Held = false; s.Alone = false; s.Age = 0; s.Calm = 0; s.Thrash = 0; s.Spring = true; s.WantSeen = false; InUse++; Motors(s, true); // the living hold their limbs a little; the dead for ragdoll.effort seconds (a last effort)
         foreach (var g in s.Ground) Park(g); // his ground is filled before the next step (Grounds: new ground first, ragdoll.fills a frame)
     }
 
@@ -374,12 +380,56 @@ public sealed partial class RagdollLive : IDisposable
     public void Changed(float x, float z, float radius)
     {
         var half = (_patchN - 1) * _spacing * 0.5f + MathF.Max(0, radius);
-        foreach (var s in _slots) { if (s.Resting && Near(s.RestBox, x, z, MathF.Max(0, radius) + 1f)) Unrest(s); if (!s.Used) continue; foreach (var p in s.Ground) if (p.On && MathF.Abs(p.At.X - x) < half && MathF.Abs(p.At.Y - z) < half) p.Dirty = true; } // v0.3.2: a frozen body there no longer lies on that ground: it stops being an obstacle
+        foreach (var s in _slots) { if (s.Resting && !s.Shaken && Near(s.RestBox, x, z, MathF.Max(0, radius) + 1f) && GroundMoved(s)) s.Shaken = true; if (!s.Used) continue; foreach (var p in s.Ground) if (p.On && MathF.Abs(p.At.X - x) < half && MathF.Abs(p.At.Y - z) < half) p.Dirty = true; } // v0.3.7 (F25): a frozen man there is thrown again only if the ground under him really changed (Shaken; the crowd wakes him), else he lies as he is
         ChangedBugs(x, z, radius); // v0.3.2 (v032-ragdoll)
     }
 
-    /// <summary>The ground changed in more places than were noted (a barrage): every patch in use is filled again, a few a frame; v0.3.2: every resting body leaves (the ground under it may be gone).</summary>
-    public void ChangedAll() { foreach (var s in _slots) { if (s.Resting) Unrest(s); if (!s.Used) continue; foreach (var p in s.Ground) if (p.On) p.Dirty = true; } ChangedAllBugs(); }
+    /// <summary>The ground changed in more places than were noted (a barrage): every patch in use is filled again, a few a frame; v0.3.7 (F25): a resting man whose ground really changed
+    /// is thrown again (Shaken), the rest lie as they are (they left the world before, so new dead fell through the old piles).</summary>
+    public void ChangedAll() { foreach (var s in _slots) { if (s.Resting && !s.Shaken && GroundMoved(s)) s.Shaken = true; if (!s.Used) continue; foreach (var p in s.Ground) if (p.On) p.Dirty = true; } ChangedAllBugs(); }
+
+    /// <summary>v0.3.7 (F25): how far the ground under a resting body may move before it no longer lies on it (m).</summary>
+    private const float GroundStill = 0.05f;
+
+    /// <summary>v0.3.7 (F25): whether the drawn ground under any of a resting man's bodies is no longer where it was when he came to rest.</summary>
+    private bool GroundMoved(Slot s)
+    {
+        if (Ground is not { } ground) return false;
+        for (var b = 0; b < Bodies; b++)
+        {
+            if (s.Gone[b] || !_bodies.IsAdded(s.Id[b])) continue; _bodies.GetPositionAndRotation(s.Id[b], out var p, out _); var g = ground(p.X, p.Z);
+            if (float.IsFinite(g) && MathF.Abs(g - s.RestGround[b]) > GroundStill) return true;
+        }
+        return false;
+    }
+
+    /// <summary>v0.3.7 (F25): the ground under resting slot <paramref name="slot"/> really changed since it came to rest (once: the flag is cleared).</summary>
+    public bool TakeShaken(int slot) { if ((uint)slot >= (uint)_slots.Length || !_slots[slot].Resting || !_slots[slot].Shaken) return false; _slots[slot].Shaken = false; return true; }
+
+    /// <summary>v0.3.7 (F25): a resting dead man is thrown again from where he lies, in his own slot (no other slot is taken): his bodies move again, his joints hold again, his ground
+    /// is filled before the next step. False: not resting.</summary>
+    public bool Wake(int slot)
+    {
+        if ((uint)slot >= (uint)_slots.Length || !_slots[slot].Resting || _disposed) return false; var s = _slots[slot]; s.Resting = false; s.Shaken = false;
+        for (var b = 0; b < Bodies; b++) { if (s.Gone[b] || !_bodies.IsAdded(s.Id[b])) { s.Gone[b] = true; continue; } _bodies.SetMotionType(s.Id[b], J.MotionType.Dynamic, J.Activation.Activate); }
+        for (var b = 0; b < Bodies; b++) { var parent = Ragdoll.Bodies[b].Parent; if (parent >= 0 && !s.Gone[b] && !s.Gone[parent] && !s.Cut[b]) s.Joint[b]?.SetEnabled(true); }
+        for (var p = 0; p < Pins; p++) s.PinOn[p] = -1;
+        s.Used = true; s.Dead = true; s.Held = false; s.Alone = false; s.Age = 0; s.Calm = 0; s.Thrash = 0; s.Spring = true; s.WantSeen = false; InUse++; foreach (var g in s.Ground) Park(g); return true;
+    }
+
+    /// <summary>v0.3.7 (F26): how a live man lies: face down (his chest's front toward the ground) and the way his body points along the ground (hips to chest, world x and z).
+    /// False: no such man.</summary>
+    public bool Lying(int slot, out bool faceDown, out Vector2 along)
+    {
+        faceDown = false; along = default; if ((uint)slot >= (uint)_slots.Length || !_slots[slot].Used || _slots[slot].Alone) return false; var s = _slots[slot]; var chest = Array.FindIndex(Ragdoll.Bodies, d => d.Bone == "Spine2");
+        if (chest < 0 || s.Gone[chest] || s.Gone[HipsBody]) return false;
+        _bodies.GetPositionAndRotation(s.Id[chest], out var pc, out var qc); _bodies.GetPositionAndRotation(s.Id[HipsBody], out var ph, out _);
+        var front = Vector3.Transform(Vector3.UnitX, Quaternion.Normalize(new Quaternion(qc.X, qc.Y, qc.Z, qc.W)) * Quaternion.Conjugate(_restQ[_bodyBone[chest]])); // the model's +X is ahead in the bind pose
+        faceDown = front.Y < 0; along = new Vector2(pc.X - ph.X, pc.Z - ph.Z); return float.IsFinite(along.X + along.Y + front.Y) && along.LengthSquared() > 1e-6f;
+    }
+
+    /// <summary>v0.3.7 (F18): the most picture time one frame's steps can cover (four steps at ragdoll.rate); a frame of more falls behind the game's clock (slow motion).</summary>
+    public float MostAFrame => 4f / Math.Clamp(_n.Rate, 15, 240);
 
     /// <summary>A part he lost before he was live (the gore threw it then): its bodies stay out of the world, and are never drawn (the picture hides the part).</summary>
     public void Drop(int slot, int part)
@@ -522,6 +572,15 @@ public sealed partial class RagdollLive : IDisposable
     {
         var half = (_patchN - 1) * _spacing * 0.5f; var edge = half * Math.Clamp(_n.PatchEdge, 0.1f, 0.9f); var budget = Math.Max(1, _n.Fills); var fills = 0; var ground = Ground; var most = _slots.Length;
         if (most > 0) _fillFrom = (_fillFrom + 1) % most;
+        // v0.3.7 (F45): a ragdoll that has not stepped yet has its own ground filled first, under a cap of its own (ragdoll.fillsNew), so it never starts off every patch (the hand
+        // lift below, a hop); ragdoll.fills stays for the patches that only follow.
+        var fresh = Math.Max(0, _n.FillsNew); var freshFills = 0;
+        for (var k = 0; k < most && freshFills < fresh; k++)
+        {
+            var s = _slots[(_fillFrom + k) % most]; if (!s.Used || s.Age > 0 || s.Alone) continue; var p = s.Ground[0];
+            if (!p.On && Wants(s, 0, out var at)) { Fill(p, at.X, at.Y); freshFills += p.Cost; }
+        }
+        freshFills = FreshBugGrounds(fresh, freshFills);
         for (var pass = 0; pass < 2; pass++)
         {
             for (var k = 0; k < most; k++)
@@ -531,7 +590,7 @@ public sealed partial class RagdollLive : IDisposable
                 {
                     var p = s.Ground[g]; if (!Wants(s, g, out var at)) { Park(p); continue; }
                     var need = pass == 0 ? !p.On || p.Dirty : MathF.Abs(at.X - p.At.X) > edge || MathF.Abs(at.Y - p.At.Y) > edge;
-                    if (need && fills < budget) { Fill(p, at.X, at.Y); fills++; }
+                    if (need && fills < budget) { Fill(p, at.X, at.Y); fills += p.Cost; }
                 }
             }
             fills = BugGrounds(pass, budget, fills); // v0.3.2 (v032-ragdoll): the bugs' grounds, new ones before any that only follow
@@ -595,6 +654,15 @@ public sealed partial class RagdollLive : IDisposable
     private void StepWorld()
     {
         if (_disposed || _runSteps <= 0 && !(_runSeconds > 0)) return; var h = _runH; var steps = _runSteps; var seconds = _runSeconds; _runSteps = 0; _runSeconds = 0; var close = MathF.Max(1e-3f, _n.PinClose);
+        // v0.3.7 (F24): where each pull wants its body this frame and how fast that place moves (the rules' own speed, which the pull damps against).
+        foreach (var s in _slots)
+        {
+            if (!s.Used) continue; var want = new Vector3(s.Target.X, s.Target.Y + s.TargetLift + 0.5f, s.Target.Z);
+            s.WantSpeed = s.WantSeen && seconds > 0 ? (want - s.WantWas) / seconds : Vector3.Zero; if (!float.IsFinite(s.WantSpeed.X + s.WantSpeed.Y + s.WantSpeed.Z) || s.WantSpeed.LengthSquared() > 900) s.WantSpeed = Vector3.Zero;
+            s.WantWas = want; s.WantSeen = true;
+        }
+        WantBugs(seconds); // v0.3.7 (F24)
+        var stiff = MathF.Max(0, _n.Follow); var damp = 2f * MathF.Sqrt(stiff) * MathF.Max(0, _n.FollowDamp); var reach = MathF.Max(0, _n.FollowFrom);
         for (var k = 0; k < steps; k++)
         {
             _owed -= h; var along = (k + 1f) / steps;
@@ -607,8 +675,12 @@ public sealed partial class RagdollLive : IDisposable
                     var gap = s.PinGap[p] * MathF.Max(0, 1 - s.PinAge[p] / close); s.PinJoint[p * Bodies + b]?.SetPoint1(J.ConstraintSpace.LocalToBodyCOM, V(gap)); // the grip closes on him
                 }
                 if (!s.Spring || s.Held || s.Gone[Core(s)]) continue; var id = s.Id[Core(s)]; _bodies.GetPositionAndRotation(id, out var pj, out _); var pos = new Vector3(pj.X, pj.Y, pj.Z); var vj = _bodies.GetLinearVelocity(id); var v = new Vector3(vj.X, vj.Y, vj.Z);
-                var want = new Vector3(s.Target.X, pos.Y, s.Target.Z); var aloft = s.TargetLift > 0.15f; if (aloft) want.Y = s.Target.Y + s.TargetLift + 0.5f;
-                var pull = (want - pos) * _n.Follow - v * (_n.FollowDamp * 0.1f); if (!aloft) pull.Y = 0; v += pull * h; if (float.IsFinite(v.X + v.Y + v.Z)) _bodies.SetLinearVelocity(id, V(v));
+                // v0.3.7 (F24): damped against the rules' own speed (ragdoll.followDamp of critical: 1 never bobs), across the ground only while he flies or lies more than
+                // ragdoll.followFrom m from where the rules have him (a body at rest near it is left as it lies, never slid back), up and down only while he flies.
+                var aloft = s.TargetLift > 0.15f; var off = new Vector2(s.WantWas.X - pos.X, s.WantWas.Z - pos.Z); var pull = Vector3.Zero;
+                if (aloft || off.LengthSquared() > reach * reach) { pull.X = off.X * stiff + (s.WantSpeed.X - v.X) * damp; pull.Z = off.Y * stiff + (s.WantSpeed.Z - v.Z) * damp; }
+                if (aloft) pull.Y = (s.WantWas.Y - pos.Y) * stiff + (s.WantSpeed.Y - v.Y) * damp;
+                if (pull == Vector3.Zero) continue; v += pull * h; if (float.IsFinite(v.X + v.Y + v.Z)) _bodies.SetLinearVelocity(id, V(v));
             }
             SpringBugs(h); // v0.3.2 (v032-ragdoll)
             var error = _system.Update(h, 1, _temp, _jobs); if (error != default) { _failure = $"live ragdolls: Jolt reported {error}; they are let go"; return; } // v0.3.3: let go by the caller, on its own thread
@@ -617,10 +689,10 @@ public sealed partial class RagdollLive : IDisposable
         {
             if (!s.Used) continue; if (steps > 0) for (var p = 0; p < Pins; p++) s.PinWas[p] = s.PinTo[p]; var still = true; // the pins are where this frame's sockets are
             for (var b = 0; b < Bodies && still; b++) { if (s.Gone[b]) continue; var vj = _bodies.GetLinearVelocity(s.Id[b]); if (vj.X * vj.X + vj.Y * vj.Y + vj.Z * vj.Z > _n.Settle * _n.Settle) still = false; }
-            s.Calm = still && !s.Held ? s.Calm + seconds : 0;
+            s.Calm = still && !s.Held ? s.Calm + steps * h : 0; // v0.3.7 (F18): physics time, as Age (at 16x a frame's game time is far more than its steps)
             if (s.Motors && s.Dead && s.Age > _n.Effort) Motors(s, false); // the dead go slack after their last effort
         }
-        CalmBugs(seconds); // v0.3.2 (v032-ragdoll)
+        CalmBugs(steps * h); // v0.3.2 (v032-ragdoll); v0.3.7 (F18): physics time
     }
 
     /// <summary>Settled: every body in the world slower than ragdoll.settle for ragdoll.settleFor, or live ragdoll.longest seconds (never while a bug holds him).</summary>
@@ -707,8 +779,8 @@ public sealed partial class RagdollLive : IDisposable
         for (var b = 0; b < Bodies; b++) if (InPiece(s, b)) { Release(slot); return; }
         for (var p = 0; p < Pins; p++) Unpin(s, p);
         Motors(s, false); for (var b = 0; b < Bodies; b++) s.Joint[b]?.SetEnabled(false);
-        var box = NoBox; for (var b = 0; b < Bodies; b++) { if (s.Gone[b] || !_bodies.IsAdded(s.Id[b])) continue; Still(s.Id[b]); _bodies.GetPositionAndRotation(s.Id[b], out var p, out _); Grow(ref box, p.X, p.Z); }
-        s.RestBox = box; foreach (var g in s.Ground) Park(g); s.Used = false; s.Alone = false; s.Held = false; s.Resting = true; InUse--;
+        var box = NoBox; for (var b = 0; b < Bodies; b++) { if (s.Gone[b] || !_bodies.IsAdded(s.Id[b])) continue; Still(s.Id[b]); _bodies.GetPositionAndRotation(s.Id[b], out var p, out _); Grow(ref box, p.X, p.Z); var g = Ground?.Invoke(p.X, p.Z) ?? 0f; s.RestGround[b] = float.IsFinite(g) ? g : 0f; } // v0.3.7 (F25): the ground he lies on
+        s.RestBox = box; s.Shaken = false; foreach (var g in s.Ground) Park(g); s.Used = false; s.Alone = false; s.Held = false; s.Resting = true; InUse--;
     }
 
     /// <summary>A body stops where it is and moves no more until it is let go (no speed: a kinematic body moves at the speed it is given).</summary>
@@ -720,7 +792,7 @@ public sealed partial class RagdollLive : IDisposable
     /// <summary>A resting slot's bodies leave the world (dynamic again, for their next start).</summary>
     private void Unrest(Slot s)
     {
-        if (!s.Resting) return; s.Resting = false;
+        if (!s.Resting) return; s.Resting = false; s.Shaken = false;
         for (var b = 0; b < Bodies; b++) { if (!_bodies.IsAdded(s.Id[b])) { s.Gone[b] = true; continue; } _bodies.SetMotionType(s.Id[b], J.MotionType.Dynamic, J.Activation.DontActivate); _bodies.RemoveBody(s.Id[b]); s.Gone[b] = true; }
     }
 

@@ -42,6 +42,8 @@ public sealed class RagdollRig
     public required float RootUp { get; init; }
     /// <summary>The sizes its slots are built at (the drawn bugs' spread, ragdoll.bugSizeBands of them).</summary>
     public float[] Bands { get; set; } = [1f];
+    /// <summary>v0.3.7 (F34): a big bug's model (its kinds' bodies 1.2 m or more round, ragdoll.bugSlotsBig slots): its ground is finer (ragdoll.bugPatchBig).</summary>
+    public bool Big { get; set; }
 
     /// <summary>The band nearest a drawn size.</summary>
     public int BandOf(float size)

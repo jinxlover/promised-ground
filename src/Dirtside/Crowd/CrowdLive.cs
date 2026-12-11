@@ -501,7 +501,7 @@ public sealed partial class CrowdPart
         if (s.Holder >= 0 && s.Drawn) { var (at, turn) = HeldBy(ref s, s.WasAt, s.WasTurn); model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at + LastOrigin); } // v031-ragdoll: at the move's hold, where the bug was last drawn (his kill clip is measured from there)
         else { var turn = Tilt(s.Up1) * Facing(s.Yaw1); model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation((float)s.X1, s.Y1, (float)s.Z1); }
         var push = new Vector3(s.Vel.X, Math.Clamp(s.Rise, -15, 15), s.Vel.Y); if (!float.IsFinite(push.X + push.Y + push.Z)) push = Vector3.Zero; if (push.Length() > 20) push *= 20 / push.Length(); // the rules' throw, never past the fastest they make
-        live.Start(r, _liveStart, _livePrev, OneTick, model, push, s.Act == Act.Dead, s.Kind < _liveShapeOf.Length ? _liveShapeOf[s.Kind] : 0); // v0.3.7 (F15): his kind's own shapes _slotPiece[r] = -1; _liveHeld[r] = false; _livePartner[r * 2] = _livePartner[r * 2 + 1] = -1;
+        live.Start(r, _liveStart, _livePrev, OneTick, model, push, s.Act == Act.Dead, s.Kind < _liveShapeOf.Length ? _liveShapeOf[s.Kind] : 0); /* v0.3.7 (F15): his kind's own shapes */ _slotPiece[r] = -1; _liveHeld[r] = false; _livePartner[r * 2] = _livePartner[r * 2 + 1] = -1;
         _liveLostBefore[r] = 0; if (_goreLevel > 0) for (var p = 1; p <= TornParts; p++) if ((s.Lost >> p & 1) != 0) { live.Drop(r, p); _liveLostBefore[r] |= (ushort)(1 << p); } // what he lost before (the gore threw it then): out of his ragdoll
         _liveOf[r] = i; s.Live = (short)(r + 1); s.Out = 0; s.LiveFrame = r * PerSlot + _parity; return true;
     }

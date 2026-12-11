@@ -12,16 +12,17 @@ namespace Dirtside.Anim;
 public static class BugRagdoll
 {
     /// <summary>The bodies. Friction here is a share of the joint's weight moment (RagdollRig.Moment), worked into N m per model and size; cones and twists in degrees.</summary>
+    /// v0.3.7 (F35): the femurs swing 95 degrees (was 55): a dead bug's legs fold as far as its death clips fold them (73-92); its gaits stay well inside (a Biter's run 48-51).
     public static readonly Ragdoll.BodyDef[] Bodies =
     [
         new("body", -1, Ragdoll.JointKind.Root),
         new("abd_a", 0, Ragdoll.JointKind.SwingTwist, 18f, 8f, 0.6f),
         new("abd_b", 1, Ragdoll.JointKind.SwingTwist, 25f, 10f, 0.5f),
         new("neck", 0, Ragdoll.JointKind.SwingTwist, 35f, 25f, 0.3f),
-        new("leg_l1_b", 0, Ragdoll.JointKind.SwingTwist, 55f, 20f, 0.25f),
-        new("leg_r1_b", 0, Ragdoll.JointKind.SwingTwist, 55f, 20f, 0.25f),
-        new("leg_l2_b", 0, Ragdoll.JointKind.SwingTwist, 55f, 20f, 0.25f),
-        new("leg_r2_b", 0, Ragdoll.JointKind.SwingTwist, 55f, 20f, 0.25f),
+        new("leg_l1_b", 0, Ragdoll.JointKind.SwingTwist, 95f, 20f, 0.25f),
+        new("leg_r1_b", 0, Ragdoll.JointKind.SwingTwist, 95f, 20f, 0.25f),
+        new("leg_l2_b", 0, Ragdoll.JointKind.SwingTwist, 95f, 20f, 0.25f),
+        new("leg_r2_b", 0, Ragdoll.JointKind.SwingTwist, 95f, 20f, 0.25f),
         new("leg_l1_c", 4, Ragdoll.JointKind.Knee, Friction: 0.25f),
         new("leg_r1_c", 5, Ragdoll.JointKind.Knee, Friction: 0.25f),
         new("leg_l2_c", 6, Ragdoll.JointKind.Knee, Friction: 0.25f),

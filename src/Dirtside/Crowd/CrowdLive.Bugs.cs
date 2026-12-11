@@ -30,7 +30,7 @@ public sealed partial class CrowdPart
     private const int Reserved = int.MinValue;
 
     /// <summary>The pools planned as the crowd was made: a bug model's kinds, its slots, the spread of its drawn sizes; and each plan's pool in the live world (-1: its fit failed).</summary>
-    private (string Model, int[] Kinds, int Slots, float Least, float Most)[] _bugPlan = []; private int[] _planLive = [];
+    private (string Model, int[] Kinds, int Slots, float Least, float Most, bool Big)[] _bugPlan = []; /* v0.3.7 (F34): Big, a big bug's model (its ground is finer) */ private int[] _planLive = [];
     private int _bugMost, _bugStills, _bugFrame0, _stillFrame0;
     /// <summary>By bug slot: its crowd slot (-1 none), the parts already out of its ragdoll, whether its pose was written since it started.</summary>
     private int[] _bugOf = []; private ushort[] _bugLost = []; private bool[] _bugDrawn = [];
@@ -52,7 +52,7 @@ public sealed partial class CrowdPart
     /// <summary>The bugs' pools, as the crowd is made (before the live rows are sized): every bug kind whose skeleton the bug rig fits, by model. Returns their slots.</summary>
     private int BugPlan(Sim.Battle.BattleData.RagdollData n)
     {
-        var plan = new List<(string, int[], int, float, float)>(); var seen = new Dictionary<string, List<int>>();
+        var plan = new List<(string, int[], int, float, float, bool)>(); var seen = new Dictionary<string, List<int>>();
         for (var k = 0; k < _kinds.Length && k < _heap; k++)
         {
             var kind = _kinds[k]; if (kind.Human || kind.Source.Painted || !BugRagdoll.Fits(kind.Source.Model.Skeleton) || kind.Lods.Length == 0) continue;
@@ -63,7 +63,7 @@ public sealed partial class CrowdPart
             float radius = 0; var small = false;
             for (var sk = 0; sk < _infos.Length && sk < _kindOf.Length; sk++) if (_kindOf[sk] >= 0 && kinds.Contains(_kindOf[sk])) { radius = MathF.Max(radius, _infos[sk].Radius); small |= _infos[sk].Radius < 2; }
             var slots = radius >= 1.2f ? Math.Clamp(n.BugSlotsBig, 0, 32) : Math.Clamp(n.BugSlots, 0, 64); if (slots == 0) continue;
-            plan.Add((path, [.. kinds], slots, 0.92f, small || radius == 0 ? 1.08f : 1.0f)); // the drawn sizes: CrowdPart.Step's s.Size
+            plan.Add((path, [.. kinds], slots, 0.92f, small || radius == 0 ? 1.08f : 1.0f, radius >= 1.2f)); // the drawn sizes: CrowdPart.Step's s.Size
         }
         _bugPlan = [.. plan]; return plan.Sum(p => p.Item3);
     }
@@ -74,7 +74,7 @@ public sealed partial class CrowdPart
         var rigs = new List<(RagdollRig, int)>(); _planLive = new int[_bugPlan.Length]; Array.Fill(_planLive, -1); var bands = Math.Clamp(n.BugSizeBands, 1, 8);
         for (var p = 0; p < _bugPlan.Length; p++)
         {
-            var (model, kinds, slots, least, most) = _bugPlan[p]; var kind = _kinds[kinds[0]]; if (kind.Source.Model.Skeleton is not { } skeleton) continue; var points = kind.Lods[0].Points;
+            var (model, kinds, slots, least, most, big) = _bugPlan[p]; var kind = _kinds[kinds[0]]; if (kind.Source.Model.Skeleton is not { } skeleton) continue; var points = kind.Lods[0].Points;
             var at = new List<Vector3>(points.Length); var joint = new List<byte>(points.Length);
             foreach (ref readonly var pt in points.AsSpan())
             {
@@ -85,7 +85,7 @@ public sealed partial class CrowdPart
             try
             {
                 var rig = BugRagdoll.Fit(Path.GetFileNameWithoutExtension(model), skeleton, [.. at], [.. joint], kind.PartNames, n.BugLeastMass);
-                rig.Bands = [.. Enumerable.Range(0, bands).Select(b => least + (most - least) * (b + 0.5f) / bands)]; _planLive[p] = rigs.Count; rigs.Add((rig, slots));
+                rig.Bands = [.. Enumerable.Range(0, bands).Select(b => least + (most - least) * (b + 0.5f) / bands)]; rig.Big = big; _planLive[p] = rigs.Count; rigs.Add((rig, slots));
             }
             catch (ArgumentException e) { Console.WriteLine($"crowd: no bug ragdolls for {Path.GetFileName(model)} ({e.Message}); they die as before"); }
         }

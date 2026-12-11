@@ -33,6 +33,8 @@ public sealed partial class RagdollLive
         /// places lie in (min x, min z, max x, max z), for the ground's changes.</summary>
         public readonly Vector3[] RestAt = new Vector3[rig.Defs.Length]; public readonly Quaternion[] RestTurn = new Quaternion[rig.Defs.Length]; public readonly float[] RestTop = new float[rig.Defs.Length];
         public float Sank; public Vector4 RestBox;
+        /// <summary>v0.3.7 (F24): where the pull wanted its thorax last frame and how fast that place moves (the rules' own speed). v0.3.7 (F25): resting, the ground under each body then.</summary>
+        public Vector3 WantWas, WantSpeed; public bool WantSeen; public readonly float[] RestGround = new float[rig.Defs.Length];
     }
 
     private BugSlot[] _bugSlots = []; private (int First, int Count)[] _bugPools = [];
@@ -63,6 +65,7 @@ public sealed partial class RagdollLive
         {
             var (rig, count) = bugs[pool]; count = Math.Max(0, count); pools[pool] = (all.Count, count); if (count == 0) continue;
             var defs = rig.Defs; var bodies = defs.Length; var bones = rig.Skeleton.Names.Length; var bands = rig.Bands.Length > 0 ? rig.Bands : [1f];
+            var samples = rig.Big ? Math.Clamp(_n.BugPatchBig, 8, 128) & ~1 : _patchN; // v0.3.7 (F34): a big bug's ground is finer (ragdoll.bugPatchBig samples a side), so it lies in trenches and craters
             // The pairs that never touch: parent and child, and shapes that touch at rest (the same test as the men's).
             var filter = J.GroupFilterTable.Create((uint)bodies); _keep.Add(filter);
             for (var a = 0; a < bodies; a++) for (var b = a + 1; b < bodies; b++) if (defs[a].Parent == b || defs[b].Parent == a || Touching(rig.Shapes[a], rig.Shapes[b])) filter.DisableCollision((uint)a, (uint)b);
@@ -74,7 +77,7 @@ public sealed partial class RagdollLive
                 // Each body's shapes in its own frame, as RagdollBake.BuildBody places them (the body's place is its bone's rest place, its turn the bone's).
                 caps[k] = new (Vector3, Vector3, float)[bodies][];
                 for (var b = 0; b < bodies; b++) { var bone = rig.BodyBone[b]; var inv = Quaternion.Conjugate(rig.RestQ[bone]); caps[k][b] = [.. shapes[k][b].Select(c => (Vector3.Transform(c.A - restP[k][bone], inv), Vector3.Transform(c.B - restP[k][bone], inv), c.Radius))]; }
-                spacing[k] = Math.Clamp(MathF.Max(_spacing, Math.Clamp(_n.BugPatch, 1f, 4f) * 2 * rig.Reach * size / MathF.Max(1, _patchN - 1)), 0.05f, 1f);
+                spacing[k] = Math.Clamp(MathF.Max(_spacing, Math.Clamp(_n.BugPatch, 1f, 4f) * 2 * rig.Reach * size / MathF.Max(1, samples - 1)), 0.05f, 1f);
             }
             for (var j = 0; j < count; j++)
             {
@@ -94,7 +97,7 @@ public sealed partial class RagdollLive
                         rig.Twist[b], rig.Hinge[b].LengthSquared() > 0.5f ? rig.Hinge[b] : null);
                     c.SetEnabled(false); _system.AddConstraint(c); _constraints.Add(c); slot.Joint[b] = c;
                 }
-                slot.Ground = MakePatch(spacing[band]); all.Add(slot);
+                slot.Ground = MakePatch(spacing[band], samples); all.Add(slot);
             }
         }
         _bugSlots = [.. all]; _bugPools = pools;
@@ -117,7 +120,7 @@ public sealed partial class RagdollLive
             _bodies.AddBody(s.Id[b], J.Activation.Activate); _bodies.SetLinearVelocity(s.Id[b], V(v)); _bodies.SetAngularVelocity(s.Id[b], default);
         }
         for (var b = 0; b < s.Joint.Length; b++) s.Joint[b]?.SetEnabled(true);
-        s.Used = true; s.Age = 0; s.Calm = 0; s.Spring = true; s.Target = at; s.TargetLift = 0; BugInUse++; Park(s.Ground);
+        s.Used = true; s.Age = 0; s.Calm = 0; s.Spring = true; s.Target = at; s.TargetLift = 0; s.WantSeen = false; BugInUse++; Park(s.Ground);
     }
 
     /// <summary>The death curl: every joint's motor pulls toward the turn it has in <paramref name="target"/> (the pose its death clip holds), up to <paramref name="strength"/> times its
@@ -205,7 +208,7 @@ public sealed partial class RagdollLive
         {
             if (s.Gone[b] || !_bodies.IsAdded(s.Id[b])) continue; Still(s.Id[b]); _bodies.GetPositionAndRotation(s.Id[b], out var pj, out var qj); var at = new Vector3(pj.X, pj.Y, pj.Z); var turn = new Quaternion(qj.X, qj.Y, qj.Z, qj.W);
             var top = at.Y; foreach (var (a, e, radius) in s.Caps[b]) top = MathF.Max(top, MathF.Max(at.Y + Vector3.Transform(a, turn).Y, at.Y + Vector3.Transform(e, turn).Y) + radius);
-            s.RestAt[b] = at; s.RestTurn[b] = turn; s.RestTop[b] = top; Grow(ref box, at.X, at.Z);
+            s.RestAt[b] = at; s.RestTurn[b] = turn; s.RestTop[b] = top; Grow(ref box, at.X, at.Z); var g = Ground?.Invoke(at.X, at.Z) ?? 0f; s.RestGround[b] = float.IsFinite(g) ? g : 0f; // v0.3.7 (F25)
         }
         s.RestBox = box; s.Sank = 0; Park(s.Ground); s.Used = false; s.Resting = true; BugInUse--;
     }
@@ -251,15 +254,30 @@ public sealed partial class RagdollLive
 
     private void ReleaseBugs() { for (var r = 0; r < _bugSlots.Length; r++) ReleaseBug(r); }
 
-    /// <summary>In each step: each falling bug's thorax is pulled to the rules' place (up to its height over the ground while it flies).</summary>
+    /// <summary>v0.3.7 (F24): once a frame, before the steps: where each falling bug's pull wants its thorax and how fast that place moves (the rules' own speed).</summary>
+    private void WantBugs(float seconds)
+    {
+        foreach (var s in _bugSlots)
+        {
+            if (!s.Used) continue; var want = new Vector3(s.Target.X, s.Target.Y + s.TargetLift + s.Rig.RootUp * s.Size, s.Target.Z);
+            s.WantSpeed = s.WantSeen && seconds > 0 ? (want - s.WantWas) / seconds : Vector3.Zero; if (!float.IsFinite(s.WantSpeed.X + s.WantSpeed.Y + s.WantSpeed.Z) || s.WantSpeed.LengthSquared() > 900) s.WantSpeed = Vector3.Zero;
+            s.WantWas = want; s.WantSeen = true;
+        }
+    }
+
+    /// <summary>In each step: each falling bug's thorax is pulled to the rules' place, as a man's middle is (v0.3.7, F24: damped against the rules' own speed, across the ground only while
+    /// it flies or lies more than ragdoll.followFrom m off, up and down only while it flies).</summary>
     private void SpringBugs(float h)
     {
+        var stiff = MathF.Max(0, _n.Follow); var damp = 2f * MathF.Sqrt(stiff) * MathF.Max(0, _n.FollowDamp); var reach = MathF.Max(0, _n.FollowFrom);
         foreach (var s in _bugSlots)
         {
             if (!s.Used) continue; s.Age += h; if (!s.Spring || s.Gone[0]) continue;
             var id = s.Id[0]; _bodies.GetPositionAndRotation(id, out var pj, out _); var pos = new Vector3(pj.X, pj.Y, pj.Z); var vj = _bodies.GetLinearVelocity(id); var v = new Vector3(vj.X, vj.Y, vj.Z);
-            var want = new Vector3(s.Target.X, pos.Y, s.Target.Z); var aloft = s.TargetLift > 0.15f; if (aloft) want.Y = s.Target.Y + s.TargetLift + s.Rig.RootUp * s.Size;
-            var pull = (want - pos) * _n.Follow - v * (_n.FollowDamp * 0.1f); if (!aloft) pull.Y = 0; v += pull * h; if (float.IsFinite(v.X + v.Y + v.Z)) _bodies.SetLinearVelocity(id, V(v));
+            var aloft = s.TargetLift > 0.15f; var off = new Vector2(s.WantWas.X - pos.X, s.WantWas.Z - pos.Z); var pull = Vector3.Zero;
+            if (aloft || off.LengthSquared() > reach * reach) { pull.X = off.X * stiff + (s.WantSpeed.X - v.X) * damp; pull.Z = off.Y * stiff + (s.WantSpeed.Z - v.Z) * damp; }
+            if (aloft) pull.Y = (s.WantWas.Y - pos.Y) * stiff + (s.WantSpeed.Y - v.Y) * damp;
+            if (pull == Vector3.Zero) continue; v += pull * h; if (float.IsFinite(v.X + v.Y + v.Z)) _bodies.SetLinearVelocity(id, V(v));
         }
     }
 
@@ -282,11 +300,22 @@ public sealed partial class RagdollLive
         foreach (var s in _bugSlots)
         {
             if (!s.Used) continue; var p = s.Ground; if (s.Gone[0]) { Park(p); continue; }
-            _bodies.GetPositionAndRotation(s.Id[0], out var at, out _); if (!float.IsFinite(at.X + at.Z)) continue; var edge = (_patchN - 1) * p.Spacing * 0.5f * edgeShare;
+            _bodies.GetPositionAndRotation(s.Id[0], out var at, out _); if (!float.IsFinite(at.X + at.Z)) continue; var edge = (p.N - 1) * p.Spacing * 0.5f * edgeShare;
             var need = pass == 0 ? !p.On || p.Dirty : MathF.Abs(at.X - p.At.X) > edge || MathF.Abs(at.Z - p.At.Y) > edge;
-            if (need && fills < budget) { Fill(p, at.X, at.Z); fills++; }
+            if (need && fills < budget) { Fill(p, at.X, at.Z); fills += p.Cost; } // v0.3.7 (F34): a big bug's 128-sample patch counts four
         }
         return fills;
+    }
+
+    /// <summary>v0.3.7 (F45): each bug that has not stepped yet gets its ground first, under the new ragdolls' own cap (ragdoll.fillsNew).</summary>
+    private int FreshBugGrounds(int fresh, int freshFills)
+    {
+        foreach (var s in _bugSlots)
+        {
+            if (freshFills >= fresh) break; if (!s.Used || s.Age > 0 || s.Gone[0] || s.Ground.On) continue;
+            _bodies.GetPositionAndRotation(s.Id[0], out var at, out _); if (!float.IsFinite(at.X + at.Z)) continue; Fill(s.Ground, at.X, at.Z); freshFills += s.Ground.Cost;
+        }
+        return freshFills;
     }
 
     /// <summary>A falling bug's body off its ground (not filled yet) is kept on the drawn ground there until it is.</summary>
@@ -295,7 +324,7 @@ public sealed partial class RagdollLive
         if (Ground is not { } ground) return;
         foreach (var s in _bugSlots)
         {
-            if (!s.Used) continue; var p = s.Ground; var half = (_patchN - 1) * p.Spacing * 0.5f;
+            if (!s.Used) continue; var p = s.Ground; var half = (p.N - 1) * p.Spacing * 0.5f;
             for (var b = 0; b < s.Id.Length; b++)
             {
                 if (s.Gone[b]) continue; _bodies.GetPositionAndRotation(s.Id[b], out var pj, out var qj);
@@ -321,17 +350,27 @@ public sealed partial class RagdollLive
         return n;
     }
 
-    /// <summary>The ground changed about (x, z): falling bugs' grounds there are filled again; a frozen bug there no longer lies on that ground, so it stops being an obstacle.</summary>
+    /// <summary>The ground changed about (x, z): falling bugs' grounds there are filled again; a frozen bug there whose ground really changed (v0.3.7, F25) no longer lies on it, so it
+    /// stops being an obstacle; the rest stay as they lie.</summary>
     private void ChangedBugs(float x, float z, float radius)
     {
         for (var r = 0; r < _bugSlots.Length; r++)
         {
-            var s = _bugSlots[r]; if (s.Resting && Near(s.RestBox, x, z, MathF.Max(0, radius) + 1f)) { ReleaseBug(r); continue; }
-            if (!s.Used) continue; var half = (_patchN - 1) * s.Ground.Spacing * 0.5f + MathF.Max(0, radius); var p = s.Ground;
+            var s = _bugSlots[r]; if (s.Resting && Near(s.RestBox, x, z, MathF.Max(0, radius) + 1f)) { if (GroundMovedBug(s)) ReleaseBug(r); continue; }
+            if (!s.Used) continue; var half = (s.Ground.N - 1) * s.Ground.Spacing * 0.5f + MathF.Max(0, radius); var p = s.Ground;
             if (p.On && MathF.Abs(p.At.X - x) < half && MathF.Abs(p.At.Y - z) < half) p.Dirty = true;
         }
     }
 
-    /// <summary>The ground changed in more places than were noted: every resting bug's bodies leave (the ground under them may be gone), every falling one's ground is filled again.</summary>
-    private void ChangedAllBugs() { for (var r = 0; r < _bugSlots.Length; r++) { var s = _bugSlots[r]; if (s.Resting) { ReleaseBug(r); continue; } if (s.Used && s.Ground.On) s.Ground.Dirty = true; } }
+    /// <summary>The ground changed in more places than were noted: a resting bug's bodies leave only if the ground under them really changed (v0.3.7, F25), every falling one's ground is
+    /// filled again.</summary>
+    private void ChangedAllBugs() { for (var r = 0; r < _bugSlots.Length; r++) { var s = _bugSlots[r]; if (s.Resting) { if (GroundMovedBug(s)) ReleaseBug(r); continue; } if (s.Used && s.Ground.On) s.Ground.Dirty = true; } }
+
+    /// <summary>v0.3.7 (F25): whether the drawn ground under any of a resting bug's bodies is no longer where it was when it came to rest.</summary>
+    private bool GroundMovedBug(BugSlot s)
+    {
+        if (Ground is not { } ground) return false;
+        for (var b = 0; b < s.Id.Length; b++) { if (s.Gone[b]) continue; var at = s.RestAt[b]; var g = ground(at.X, at.Z); if (float.IsFinite(g) && MathF.Abs(g - s.RestGround[b]) > GroundStill) return true; }
+        return false;
+    }
 }
