@@ -13,7 +13,7 @@ from pathlib import Path
 import anthropic
 
 MODEL = "claude-opus-5-5"
-MOST_DIFF_CHARS = 2_500_000  # about 600k tokens: the review must fit in one request with room to answer
+MOST_DIFF_CHARS = 2_500_000  # about 600k tokens for the diff and the whole changed files together: one request, with room to answer
 CLEAN, CHANGES = "REVIEW: CLEAN", "REVIEW: CHANGES NEEDED"
 
 RULES = """You review pull requests for Promised Ground (working title Dirtside): a real-time strategy game in C# on .NET 10, drawn by our own Vulkan renderer.
@@ -26,8 +26,23 @@ You are not the agent that wrote this change. Look for real problems only:
 - game numbers written in code instead of data/, or a number in data/battle without its settings.json line;
 - breaking the owner's rulings in CLAUDE.md (no new sounds, no behaviour toggles, no superweapons or game enders, fixes only unless the owner named a feature);
 - online play, the bug player or Spectate broken by the change;
-- shader mistakes (bindings, division by zero, NaN);
+- shader mistakes (bindings, push constants, division by zero, NaN, precision);
 - a secret (key, token, password) added to the repository.
+
+SPEED (the owner: "maintaining high fps (OPTIMIZATION!)"; v0.3.7 slipped in a 5 ms processor cost and 80-100 ms hitches):
+- work added to every frame or every body that could be avoided, cached, or done once; allocations in a frame or a tick;
+- anything that can stall a frame: waiting on a thread or the graphics card, file or network work on the main thread, spinning loops, locks;
+- a new graphics pass or effect with no word on its cost, or one that costs the same zoomed out as zoomed in (close-up beauty must scale with zoom: cheap or off at wide zoom);
+- texture or buffer sizes that waste video memory.
+
+LOOKS AND THE OWNER'S OTHER RULES:
+- no visual cheats: never lift, hide or fake things to look right; fix the real cause;
+- originality: nothing copied from other games or shader packs (names, files, shapes); player text never names another game;
+- player text is short plain labels, no explaining paragraphs;
+- everything a player can make, build, fit or hold needs an icon (tools/icons/make_icons.py) in the same change; anything newly modelled needs its line in docs/design/GAME_BIBLE.md's register;
+- the rules (src/Dirtside.Sim) and the picture (src/Dirtside) meet only in src/Dirtside.Sim/View.cs; the picture never decides anything about the game;
+- the owner's latest words (docs/PLAN.md section 1, given below) win over older plans.
+
 Do not comment on style, naming or taste. Do not ask for tests (the project runs one crash check per update, on purpose).
 
 Write in short plain words; the owner isn't technical. List each real problem as `file:line`, what is wrong, and the fix.
@@ -39,6 +54,28 @@ Use CHANGES NEEDED only for a real problem you are sure of; write CLEAN otherwis
 
 def gh(*args: str) -> str:
     return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
+
+
+TEXT = (".cs", ".frag", ".vert", ".comp", ".glsl", ".json", ".py", ".md", ".ts", ".yml", ".yaml", ".txt", ".csproj", ".props", ".cmd", ".ps1")
+
+
+def whole_files(paths: list[str], room: int) -> str:
+    """The changed text files in full, so the review sees what is around each change; data/battle/settings.json too when a game
+    number file changed (every number there needs its settings line). Stops quietly at the room left; the diff itself is always sent."""
+    if any(p.startswith("data/battle/") for p in paths) and "data/battle/settings.json" not in paths:
+        paths = paths + ["data/battle/settings.json"]
+    out, used = [], 0
+    for p in paths:
+        f = Path(p)
+        if not f.is_file() or not p.endswith(TEXT):
+            continue
+        text = f.read_text(encoding="utf-8", errors="replace")
+        if used + len(text) > room:
+            out.append(f"===== {p}: left out (no room) =====")
+            continue
+        out.append(f"===== {p} =====\n{text}")
+        used += len(text)
+    return "\n\n".join(out) or "(no changed text files)"
 
 
 def comment(pr: str, repo: str, body: str) -> None:
@@ -54,6 +91,9 @@ def main() -> int:
                           f"Split it into smaller pull requests.\n\n{CHANGES}")
         return 0
     claude_md = Path("CLAUDE.md").read_text(encoding="utf-8") if Path("CLAUDE.md").exists() else "(CLAUDE.md not found)"
+    plan = Path("docs/PLAN.md").read_text(encoding="utf-8") if Path("docs/PLAN.md").exists() else ""
+    latest = plan.split("\n## 2", 1)[0][:40_000]  # section 1: the owner's latest words
+    context = whole_files(gh("pr", "diff", pr, "-R", repo, "--name-only").splitlines(), MOST_DIFF_CHARS - len(diff))
 
     client = anthropic.Anthropic()
     try:
@@ -63,8 +103,8 @@ def main() -> int:
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",  # if the model declines, the API reruns the review on a fallback model in the same call
             output_config={"effort": "high"},
-            system=RULES + "\n\n----- CLAUDE.md -----\n" + claude_md,
-            messages=[{"role": "user", "content": f"Pull request #{pr}:\n{view}\n\n----- The diff -----\n{diff}"}],
+            system=RULES + "\n\n----- CLAUDE.md -----\n" + claude_md + "\n\n----- docs/PLAN.md section 1 -----\n" + latest,
+            messages=[{"role": "user", "content": f"Pull request #{pr}:\n{view}\n\n----- The diff -----\n{diff}\n\n----- The changed files as they are now (for context) -----\n{context}"}],
         ) as stream:
             message = stream.get_final_message()
     except anthropic.APIStatusError as e:
