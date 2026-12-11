@@ -13,7 +13,7 @@ namespace Dirtside.Play;
 public sealed partial class DirectPart
 {
     /// <summary>The spotter's eye over the mount (m above the hull's ground, behind the ring along the barrels).</summary>
-    private const float ThatchSlotUp = 3.25f, ThatchSlotBack = 0.35f;
+    private const float ThatchSlotUp = 3.6f, ThatchSlotBack = 0.15f; // build_thatch.py: the spotter's hatch on the top slat
 
     partial void ThatchView(PlayContext c, PlayCamera hand, BattleData.SteerData st, float dt, Vector3 fwd, bool scope)
     {
