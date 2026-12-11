@@ -93,7 +93,7 @@ def main() -> int:
     claude_md = Path("CLAUDE.md").read_text(encoding="utf-8") if Path("CLAUDE.md").exists() else "(CLAUDE.md not found)"
     plan = Path("docs/PLAN.md").read_text(encoding="utf-8") if Path("docs/PLAN.md").exists() else ""
     latest = plan.split("\n## 2", 1)[0][:40_000]  # section 1: the owner's latest words
-    context = whole_files(gh("pr", "diff", pr, "-R", repo, "--name-only").split(), MOST_DIFF_CHARS - len(diff))
+    context = whole_files(gh("pr", "diff", pr, "-R", repo, "--name-only").splitlines(), MOST_DIFF_CHARS - len(diff))
 
     client = anthropic.Anthropic()
     try:
