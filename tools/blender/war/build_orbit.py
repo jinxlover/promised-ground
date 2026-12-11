@@ -2,6 +2,7 @@
 
     E:/Blender/4.2/blender.exe -b --factory-startup --python tools/blender/war/build_orbit.py -- build
     E:/Blender/4.2/blender.exe -b --factory-startup --python tools/blender/war/build_orbit.py -- render [--out DIR]
+    ... -- build --only round_orbit_plug     only the models named (comma-separated), the rest left as they are
 
 build   assets/models/<name>.glb (LOD0, LOD1) and each one's own set assets/textures/models/<name>/body/{Diffuse,nor_gl,arm}.png:
           round_orbit_shell   a long iron slug from the ship's gun deck: three shrunk hoops, four short fins, a blunt ground-down nose, one orange plate, the back half blackened,
@@ -10,6 +11,8 @@ build   assets/models/<name>.glb (LOD0, LOD1) and each one's own set assets/text
           round_marker        the marker canister: a squat iron can, an orange band, a ring of vents at the back (the orange smoke trails from them)
           round_drop_crate    the ammunition drop falling base first (its shape is the place's: drop_shapes.py), the base glowing from the air
           round_kit_crate     the weapon drop falling base first
+          round_orbit_plug    v0.3.5 (v035-orders, C12; GAME_BIBLE 8.51): the Plug's bore charge, 1.6 m and a quarter metre across: a hardened steel point cut with three spiral
+                              flutes, a steel collar behind it, a plain black iron body with two hoops and one orange band at its waist, three short fins on a tail cone
           flight_craft        the bombing craft (working name "Flail"): the ship's blunt eight-sided hull made small (9 m), short swept fins, the engine pod on its back,
                               the belly bay open with its doors down and its insides worn bone, the belly heat-black, an orange block on the tail
 render  review stills of all six on a grey ground (default E:/Dirtside-data/v032-prep/orbit-renders).
@@ -80,15 +83,42 @@ def marker_outline():
     return pts
 
 
+def orbit_plug_outline():
+    """v0.3.5 (v035-orders, C12): the Plug's bore charge, 1.6 m: a flat base, a tail cone where the three fins sit, the plain black body with two hoops and the orange waist band,
+    a steel collar, then the long hardened point (its three spiral flutes are cut by plug_bumps)."""
+    R = 0.125; z0 = -0.8; pts = [(0.0, z0, "base"), (0.07, z0, "base"), (0.075, z0 + 0.01, "soot"), (0.10, z0 + 0.10, "soot"), (R, z0 + 0.20, "soot"), (R, z0 + 0.26, "paint")]
+    hoop(pts, z0 + 0.30, R); pts += [(R, z0 + 0.62, "paint")]; hoop(pts, z0 + 0.64, R)
+    pts += [(R, z0 + 0.74, "paint"), (R, z0 + 0.76, "band"), (R, z0 + 0.92, "band"), (R, z0 + 0.94, "paint"), (R, z0 + 1.08, "paint")]
+    pts += [(R + 0.012, z0 + 1.086, "steel"), (R + 0.012, z0 + 1.14, "steel"), (R - 0.004, z0 + 1.15, "nose")]
+    zo, zf = z0 + 1.15, z0 + 1.60
+    for k in range(1, 19):
+        s = k / 18; pts.append(((R - 0.004) * (1 - s) ** 1.1 if k < 18 else 0.0, zo + (zf - zo) * s, "nose"))
+    return pts
+
+
+def plug_bumps():
+    """The three spiral flutes cut into the point (a share off the radius), six tenths of a turn over its length; nothing behind the collar."""
+    zo, zf = -0.8 + 1.15, -0.8 + 1.60
+
+    def bumps(a, z):
+        if z <= zo + 0.01: return 0.0
+        s = min(1.0, (z - zo) / (zf - zo)); c = math.cos(3 * (a - 1.2 * math.pi * s)); return -0.24 * (0.5 + 0.5 * c) ** 2 * min(1.0, s * 5)
+    return bumps
+
+
+BUMPS = {"round_orbit_plug": plug_bumps}
+
+
 TURNED = {
     "round_orbit_shell": (orbit_shell_outline, "plate_orange", dict(n=4, root=0.15, tip=0.27, z_back=-0.79, z_front=-0.48, thick=0.014), (28, 12)),
     "round_flight_bomb": (flight_bomb_outline, "plate_orange", dict(n=4, root=0.05, tip=0.17, z_back=-0.475, z_front=-0.25, thick=0.010), (22, 10)),
     "round_marker": (marker_outline, "plate_orange", None, (22, 10)),
+    "round_orbit_plug": (orbit_plug_outline, "plate_orange", dict(n=3, root=0.075, tip=0.23, z_back=-0.78, z_front=-0.58, thick=0.014), (36, 12)),   # v0.3.5 (v035-orders)
 }
 
 
 def build_turned(name, segments):
-    outline, band, fin, _ = TURNED[name]; m = br.Mesh(); rows, total = br.lathe(m, outline(), segments)
+    outline, band, fin, _ = TURNED[name]; m = br.Mesh(); rows, total = br.lathe(m, outline(), segments, bumps=BUMPS[name]() if name in BUMPS else None)
     if fin: br.fins(m, **fin)
     return m, rows, total
 
@@ -312,12 +342,14 @@ BUILT = {"round_drop_crate": drop_crate_model, "round_kit_crate": kit_crate_mode
 
 # ------------------------------------------------------------------------------------------------ build and render
 
-def build():
+def build(only=None):
     for name, (outline, band, fin, (hi, lo)) in TURNED.items():
+        if only and name not in only: continue
         common.reset_scene(); m0, rows, total = build_turned(name, hi); obj0 = br.finish(m0, "LOD0"); m1, _, _ = build_turned(name, lo); obj1 = br.finish(m1, "LOD1")
         write_turned(name, rows, band); common.export_glb([obj0, obj1], os.path.join(common.MODELS, name + ".glb"), max_tris=3000, lod1_max=1000)
         print(f"[orbit] {name}: LOD0 {common.triangle_count(obj0)} tris, LOD1 {common.triangle_count(obj1)}, outline {total:.3f} m")
     for name, make in BUILT.items():
+        if only and name not in only: continue
         common.reset_scene(); size = 1024; near, far = make(False), make(True); islands, s = layout(near.faces, size)
         obj0 = br.finish(to_mesh(near.faces, islands, s), "LOD0", sharp_deg=30); obj1 = br.finish(to_mesh(far.faces, None, s, (near.faces, islands, s)), "LOD1", sharp_deg=30)
         paint_faces(name, near.faces, islands, s, size); common.export_glb([obj0, obj1], os.path.join(common.MODELS, name + ".glb"), max_tris=3000, lod1_max=1000)
@@ -332,7 +364,7 @@ def render(out):
     sun = bpy.data.lights.new("sun", "SUN"); sun.energy = 3.5; so = bpy.data.objects.new("sun", sun); so.rotation_euler = (math.radians(50), 0, math.radians(30)); sc.collection.objects.link(so)
     bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, 0)); ground = bpy.context.active_object; gm = bpy.data.materials.new("g"); gm.use_nodes = True
     gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.25, 0.24, 0.22, 1); ground.data.materials.append(gm)
-    spots = {"round_orbit_shell": (-1.2, 2.2, 0.4), "round_flight_bomb": (-1.2, 1.4, 0.3), "round_marker": (-1.2, 0.8, 0.3), "round_drop_crate": (0.6, 1.6, 0.8), "round_kit_crate": (2.4, 1.6, 1.0), "flight_craft": (0.0, -4.0, 2.0)}
+    spots = {"round_orbit_plug": (-1.2, 3.0, 0.4), "round_orbit_shell": (-1.2, 2.2, 0.4), "round_flight_bomb": (-1.2, 1.4, 0.3), "round_marker": (-1.2, 0.8, 0.3), "round_drop_crate": (0.6, 1.6, 0.8), "round_kit_crate": (2.4, 1.6, 1.0), "flight_craft": (0.0, -4.0, 2.0)}
     for model, (x, y, z) in spots.items():
         before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(common.MODELS, model + ".glb"))
         for o in set(bpy.data.objects) - before:
@@ -349,7 +381,8 @@ def render(out):
 
 def main():
     args = common.script_args(); out = args[args.index("--out") + 1] if "--out" in args else r"E:\Dirtside-data\v032-prep\orbit-renders"
-    if "build" in args: build()
+    only = set(args[args.index("--only") + 1].split(",")) if "--only" in args else None
+    if "build" in args: build(only)
     if "render" in args: render(out)
 
 

@@ -619,6 +619,14 @@ Each track writes its own part below, under its own heading, and nothing else in
 ### 1k.3 v035-bugs: the Hive's floors after its turn, its ridges, the big dead as walls, Masons heal craters
 
 ### 1k.4 v035-orders: Fire here, Crew it again, Plug
+- **Ctrl+right-click** on the ground with rifle squads in hand: **Fire here**. The pointer's badge says "Fire here". Their riflemen, leader and machine gunner fire at that spot for
+  fireHere.seconds (first number 30 s); a man with a bug to shoot shoots the bug; they hold fire while one of ours is in the way. The card says "Firing here" and a small orange cross marks
+  the spot. Any move, stop, hold or fall-back order ends it (Hold fire pauses it; its places, its stance and Face keep it); it ends when they see a bug within fireHere.near (40 m). Engineers
+  and vehicles don't take it (vehicles have G). The Keys page lists it among the fixed mouse lines.
+- **Crew it again**: a button on a Sky gun's or Gun nest's panel when its crew are all dead or gone ("No crew"). It costs recrew.food (10) food a man and room under the population cap
+  ("Needs homes", "Not enough food" when it can't); a new crew comes out of the ship and runs to the gun ("Crew coming"). The ship's computer player does the same.
+- **Plug** on the calls bar (a click on the spot, as the other calls): a bore charge falls in the ring and shuts every bug hole there, brings down a tunnel being dug under it and buries a
+  Pit bug lying in wait. A small blast, no fire.
 
 ### 1k.5 v035-raid: Take one alive
 
