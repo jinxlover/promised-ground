@@ -218,7 +218,7 @@ public sealed partial class BattleSim
 
     /// <summary>v0.3.5 (v035-shipai, C01): the war-log line when no supply depot fits on the way to a field of a good (made once, as EnoughWords); the field it was said for last.</summary>
     private static string[] NoDepotWords => _noDepotWords ??= [.. GoodWords.Select(w => w == "" ? "" : "The ship's computer: no room for a supply depot toward the " + w)]; // made at its first use: GoodWords is in another file (Supply.cs), whose fields may start later
-    private static string[]? _noDepotWords;
+    [Save.Made("the same words in every war, made from GoodWords at the first use")] private static string[]? _noDepotWords; // v0.3.5 review: a static cache the save's strays test would name
     [Save.Made("only spaces the war-log line; after a load it may be said once more")] private readonly int[] _noDepotField = new int[WarState.Goods]; // review 3: for each good, the field it was said for last, plus one (0: none)
 
     /// <summary>Our mines (standing or rising) on fields of this ore.</summary>
