@@ -147,7 +147,7 @@ public sealed partial class BattleSim
                 if (s.Side != Side.Humans || s.Ruin) continue; var d = KindOf(s); Vector2 p;
                 if (s.Long > 0)
                 {
-                    if (!Covers(s) || !(d.Does.IsDug() || d.Does == Purpose.Wall) || !NearestCover(s, Math.Clamp(Vector2.Dot(here - LineStart(s), Along(s)), 0, s.Long), out var t)) continue; p = d.Does == Purpose.Wall ? WallStep(s, t) : LinePoint(s, t, 0); /* v0.3.4 (v034-walls): up on a wall's step */ if (IsFlooded(p.X, p.Y)) continue; // Build 5: dug stretches; flooded is no cover
+                    if (!Covers(s) || !(d.Does.IsDug() || d.Does == Purpose.Wall) || !NearestCover(s, Math.Clamp(Vector2.Dot(here - LineStart(s), Along(s)), 0, s.Long), out var t)) continue; if (d.Does == Purpose.Wall && InGateway(s, t)) continue; p = d.Does == Purpose.Wall ? WallStep(s, t) : LinePoint(s, t, 0); /* v0.3.4 (v034-walls): up on a wall's step, never in a gateway */ if (IsFlooded(p.X, p.Y)) continue; // Build 5: dug stretches; flooded is no cover
                     if (d.Does == Purpose.Bank) p -= face * 1.5f; // behind the bank, as seen from the bugs
                 }
                 else { if (!s.Stands || d.Height < 1 || d.Does is Purpose.Headquarters) continue; p = new Vector2(s.X, s.Z) - face * (MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f); } // behind a building
@@ -182,7 +182,7 @@ public sealed partial class BattleSim
                 if (s.Side != Side.Humans || s.Ruin) continue; var d = KindOf(s); Vector2 p;
                 if (s.Long > 0)
                 {
-                    if (!Covers(s) || !(d.Does.IsDug() || d.Does == Purpose.Wall) || !NearestCover(s, Math.Clamp(Vector2.Dot(here - LineStart(s), Along(s)), 0, s.Long), out var t)) continue; p = d.Does == Purpose.Wall ? WallStep(s, t) : LinePoint(s, t, 0); /* v0.3.4 (v034-walls): up on a wall's step */ if (IsFlooded(p.X, p.Y)) continue; // Build 5: dug stretches; flooded is no cover
+                    if (!Covers(s) || !(d.Does.IsDug() || d.Does == Purpose.Wall) || !NearestCover(s, Math.Clamp(Vector2.Dot(here - LineStart(s), Along(s)), 0, s.Long), out var t)) continue; if (d.Does == Purpose.Wall && InGateway(s, t)) continue; p = d.Does == Purpose.Wall ? WallStep(s, t) : LinePoint(s, t, 0); /* v0.3.4 (v034-walls): up on a wall's step, never in a gateway */ if (IsFlooded(p.X, p.Y)) continue; // Build 5: dug stretches; flooded is no cover
                     if (d.Does == Purpose.Bank) p -= face * 1.5f; // behind the bank, as seen from the bugs
                 }
                 else { if (!s.Stands || d.Height < 1 || d.Does is Purpose.Headquarters) continue; p = new Vector2(s.X, s.Z) - face * (MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f); } // behind a building
