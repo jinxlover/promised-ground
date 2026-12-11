@@ -496,7 +496,7 @@ public sealed partial class BattleSim
         var at = PortIndex(d, k); float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw); Vector2 World(float x, float z) => new(s.X + x * c + z * n, s.Z - x * n + z * c);
         if (at < 0) { var mid = World(0, -d.HalfDeep * 0.4f); return new PortSpot(mid, mid, mid, s.Yaw, 0, 0); }
         var p = d.Ports![at]; var kind = PortKind(p.Kind); var up = MathF.Max(0, p.Y);
-        if (kind == 3) { var r = World(p.X, p.Z); return new PortSpot(r, r, r, s.Yaw + p.Yaw, MathF.PI, 3, up, MathF.Max(d.HalfWide, d.HalfDeep) + PortOut); } // v0.3.4 (v034-garrison, B09): a ring turns all round; its shots leave past the walls on the target's side (RingOut)
+        if (kind == 3) { var r = World(p.X, p.Z); return new PortSpot(r, r, r, s.Yaw + p.Yaw, MathF.PI, 3, up, MathF.Max(d.HalfWide, d.HalfDeep) + RingClear); } // v0.3.4 (v034-garrison, B09): a ring turns all round; its shots leave just past the walls on the target's side (RingOut)
         if (kind == 0 || p.Arc <= 0) { var w = World(p.X, p.Z); return new PortSpot(w, w, w, s.Yaw, 0, 0, up); }
         float ax = -MathF.Sin(p.Yaw), az = MathF.Cos(p.Yaw); if (ax * p.X + az * p.Z < 0) ax = -ax;
         var t = MathF.Max(0, MathF.Min(MathF.Abs(ax) > 1e-4f ? ((ax > 0 ? d.HalfWide : -d.HalfWide) - p.X) / ax : 1e9f, MathF.Abs(az) > 1e-4f ? ((az > 0 ? d.HalfDeep : -d.HalfDeep) - p.Z) / az : 1e9f)); float fx = p.X + ax * t, fz = p.Z + az * t;
@@ -506,8 +506,16 @@ public sealed partial class BattleSim
     /// <summary>v0.3.4 (v034-garrison, B09): where a shot from this place towards X, Z starts: a slit's Out; a ring's middle plus the way to the target times its Ring (past the walls).</summary>
     private static Vector2 RingOut(in PortSpot p, float toX, float toZ)
     {
-        if (p.Kind != 3) return p.Out; float dx = toX - p.In.X, dz = toZ - p.In.Y, l = MathF.Sqrt(dx * dx + dz * dz); return l < 1e-3f ? p.Out : p.In + new Vector2(dx / l, dz / l) * p.Ring;
+        if (p.Kind != 3) return p.Out; float dx = toX - p.In.X, dz = toZ - p.In.Y, l = MathF.Sqrt(dx * dx + dz * dz); return l < 1e-3f ? p.Out : RingAlong(p, dx / l, dz / l);
     }
     /// <summary>v0.3.4 (v034-garrison, B09): the same along a bearing (the ring in the player's hands).</summary>
-    private static Vector2 RingOutAt(in PortSpot p, float yaw) => p.Kind != 3 ? p.Out : p.In + new Vector2(MathF.Sin(yaw), MathF.Cos(yaw)) * p.Ring;
+    private static Vector2 RingOutAt(in PortSpot p, float yaw) => p.Kind != 3 ? p.Out : RingAlong(p, MathF.Sin(yaw), MathF.Cos(yaw));
+    /// <summary>Out of the tower's square (it stands in the sight's ground as a box a little wider than its walls) along the unit way (dx, dz): Ring metres along its sides, further across a corner.
+    /// The ring's yaw is the building's (war.json gives the ring yaw 0).</summary>
+    private static Vector2 RingAlong(in PortSpot p, float dx, float dz)
+    {
+        float c = MathF.Cos(p.Yaw), n = MathF.Sin(p.Yaw), lx = MathF.Abs(dx * c - dz * n), lz = MathF.Abs(dx * n + dz * c); return p.In + new Vector2(dx, dz) * (p.Ring / MathF.Max(0.5f, MathF.Max(lx, lz)));
+    }
+    /// <summary>How far past the walls a ring's shots start: the sight's box round a building (0.35 m, Footing) and a little more.</summary>
+    private const float RingClear = 0.55f;
 }
