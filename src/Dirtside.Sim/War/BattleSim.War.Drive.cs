@@ -89,7 +89,7 @@ public sealed partial class BattleSim
     {
         if (_driveKinds.Length != _d.Kinds.Length)
         {
-            var a = new BattleData.DriveKind?[_d.Kinds.Length]; var dd = _d.Drive; for (var k = 0; k < a.Length; k++) a[k] = _d.Kinds[k].Name switch { "truck" => dd.Truck, "plough" => dd.Plough, "howitzer_tank" => dd.Howitzer_tank, "battle_tank" => dd.Battle_tank, _ => null };
+            var a = new BattleData.DriveKind?[_d.Kinds.Length]; var dd = _d.Drive; for (var k = 0; k < a.Length; k++) a[k] = _d.Kinds[k].Name switch { "truck" => dd.Truck, "plough" => dd.Plough, "howitzer_tank" => dd.Howitzer_tank, "battle_tank" => dd.Battle_tank, "thatch" => dd.Thatch /* v0.3.4 (v034-thatch) */, _ => null };
             _driveKinds = a;
         }
         return (uint)kind < (uint)_driveKinds.Length ? _driveKinds[kind] ?? _d.Drive.Truck ?? DefaultDrive : DefaultDrive;
@@ -103,6 +103,7 @@ public sealed partial class BattleSim
         var road = _w!.Ways.Road(b.X, b.Z); ref readonly var r = ref _w.Rides[i - FirstTruck];
         if (r.GunTank) { var g = _d.GunTank; return g.Ground + (g.Road - g.Ground) * road; }
         if (r.BattleTank) { var o = _d.BattleTank; return o.Ground + (o.Road - o.Ground) * road; }
+        if (r.Thatch) { var th = _d.Thatch; return th.Ground + (th.Road - th.Ground) * road; } // v0.3.4 (v034-thatch)
         return _d.Kinds[b.Kind].Run * (1 + _d.March.RoadFaster * road);
     }
 

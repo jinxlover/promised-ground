@@ -85,6 +85,7 @@ public sealed partial class BattleSim
     {
         if (GunTankOf(fire.Group) is >= 0 and var tank) return float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) ? GunTankGuess(tank, fire) : new FireGuess(false, "Nowhere", 0, 0, 0, 0, 0, 0, false, 0, 0); // a howitzer tank (BattleSim.War.GunTank.cs)
         if (SowerOf(fire.Group) is >= 0 and var sower) return float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) ? SowerGuess(sower, fire) : new FireGuess(false, "Nowhere", 0, 0, 0, 0, 0, 0, false, 0, 0); // the Sower (BattleSim.War.Armed.cs)
+        if (ThatchOf(fire.Group) >= 0) return ThatchGuess(); // v0.3.4 (v034-thatch): it fires only at flyers (War/BattleSim.War.Thatch.cs)
         if (OxOf(fire.Group) is >= 0 and var ox) return float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ) ? OxGuess(ox, fire) : new FireGuess(false, "Nowhere", 0, 0, 0, 0, 0, 0, false, 0, 0); // v0.1.2 (armour W4): the Ox (BattleSim.War.Tank.cs)
         if (fire.Group < Infantry || fire.Group >= Infantry + _batteries.Length) return new FireGuess(false, "Only guns can do that", 0, 0, 0, 0, 0, 0, false, 0, 0); if (!float.IsFinite(fire.X + fire.Z + fire.ToX + fire.ToZ)) return new FireGuess(false, "Nowhere", 0, 0, 0, 0, 0, 0, false, 0, 0);
         if (fire.Kind == OrderKind.FireWalk) return WalkGuess(_batteries[fire.Group - Infantry], fire); // v0.3.2 (v032-guns, G04): BattleSim.War.Guns032.cs

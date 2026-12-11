@@ -113,7 +113,7 @@ public sealed partial class BattleSim
     /// with the front of the hull, out to the sides (never ahead of it), half at its rear corners, each facing out. Sent again once the vehicle has moved escort.ring / 2. False: not a vehicle.</summary>
     private bool Escorts(Squad q, Squad o)
     {
-        if (o.Truck < 0 || (uint)(o.Truck - FirstTruck) >= (uint)_w!.Rides.Length) return false; ref readonly var r = ref _w.Rides[o.Truck - FirstTruck]; if (!(r.BattleTank || r.Armed || r.GunTank)) return false;
+        if (o.Truck < 0 || (uint)(o.Truck - FirstTruck) >= (uint)_w!.Rides.Length) return false; ref readonly var r = ref _w.Rides[o.Truck - FirstTruck]; if (!(r.BattleTank || r.Armed || r.GunTank || r.Thatch /* v0.3.4 (v034-thatch) */)) return false;
         ref var v = ref _b[o.Truck]; if (!v.Alive) return false; var ring = MathF.Max(2, _d.Escort.Ring); var share = Math.Clamp(_d.Escort.RingShare, 0.1f, 1);
         if (float.IsFinite(q.EscortX) && (v.X - q.EscortX) * (v.X - q.EscortX) + (v.Z - q.EscortZ) * (v.Z - q.EscortZ) < ring * ring / 4) return true;
         q.EscortX = v.X; q.EscortZ = v.Z; var f = new Vector2(MathF.Sin(v.Yaw), MathF.Cos(v.Yaw)); var side = new Vector2(f.Y, -f.X); var hull = MathF.Max(1, _d.Kinds[v.Kind].Radius); var c = new Vector2(v.X, v.Z); var edge = _g.Half - 5; var n = 0;

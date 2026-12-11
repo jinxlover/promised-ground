@@ -81,7 +81,7 @@ public sealed partial class BattleSim
                 var up = cd?.TipThrowUp ?? 30; if (m.Act == Act.Dead) Fly(j, ox, oz, speed, up, seat); else Knock(j, by, speed, up, cd?.Lie ?? 3, ox, oz, -1, seat);
             }
         }
-        if (!r.Armed && !r.Plough && !r.GunTank && !r.BattleTank) { for (var q = 0; q < Infantry; q++) if (_squads[q].Truck == truck) _squads[q].Truck = -1; r = new Ride(); } // a plain transport: free (a gun truck or Sower keeps its ride and its crew)
+        if (!r.Armed && !r.Plough && !r.GunTank && !r.BattleTank && !r.Thatch /* v0.3.4 (v034-thatch) */) { for (var q = 0; q < Infantry; q++) if (_squads[q].Truck == truck) _squads[q].Truck = -1; r = new Ride(); } // a plain transport: free (a gun truck or Sower keeps its ride and its crew)
         DriveForget(ref d); d.V = 0;
         for (var g = 0; g < _gunMoves.Length; g++) if (_gunMoves[g].Stage is 4 or 6 && _gunMoves[g].By == truck) _gunMoves[g].Stage = 2; // a towed gun is unhitched and stands packed
     }

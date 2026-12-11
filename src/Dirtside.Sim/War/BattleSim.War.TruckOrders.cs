@@ -101,14 +101,14 @@ public sealed partial class BattleSim : ITruckHands
     }
 
     /// <summary>The vehicle of a squad that drives one (Sower, Construction Vehicle, howitzer tank, Ox), or -1.</summary>
-    private int VehicleOf(Squad q) => q.Trade is Trade.Armed or Trade.Plough or Trade.GunTank or Trade.Tank && IsVehicle(q.Truck) ? q.Truck : -1;
+    private int VehicleOf(Squad q) => q.Trade is Trade.Armed or Trade.Plough or Trade.GunTank or Trade.Tank or Trade.Thatch /* v0.3.4 (v034-thatch) */ && IsVehicle(q.Truck) ? q.Truck : -1;
     /// <summary>The transport a squad boarded by order rides (the order's group), or -1.</summary>
     private int RiddenBy(in Told o) => (uint)o.Group < (uint)Infantry && _squads[o.Group] is { Truck: >= 0 } q && IsVehicle(q.Truck) && Ordered(q) ? q.Truck : -1;
 
     /// <summary>Unload, once the transport stands: everyone out over the tailgate where it is, and they hold there.</summary>
     private void UnloadNow(int t)
     {
-        var truck = FirstTruck + t; ref readonly var r = ref _w!.Rides[t]; if (r.Lift == Lift.None || r.Armed || r.Plough || r.GunTank || r.BattleTank) return;
+        var truck = FirstTruck + t; ref readonly var r = ref _w!.Rides[t]; if (r.Lift == Lift.None || r.Armed || r.Plough || r.GunTank || r.BattleTank || r.Thatch /* v0.3.4 (v034-thatch) */) return;
         Span<int> off = stackalloc int[16]; var n = 0; for (var k = 0; k < Infantry && n < off.Length; k++) if (_squads[k].Truck == truck) off[n++] = k;
         Out(t, tailgate: true); for (var k = 0; k < n; k++) { var q = _squads[off[k]]; if (Standing(q) == 0) continue; Halt(q); q.Holds = false; SergeantOrder(q, q.X, q.Z, false); } // v0.3.1 (plan 05 M-a, Q5): an ordinary hold where they got down, as on arrival: they spread and take cover (Hold, H, stays the player's)
     }

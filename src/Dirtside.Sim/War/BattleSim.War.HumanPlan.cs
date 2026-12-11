@@ -106,7 +106,7 @@ public sealed partial class BattleSim
     private int Have(BattleData.RecipeData r)
     {
         if (r.Raises is not { } raise) return Stored(Side.Humans, r.Makes); var w = _w!; var c = 0;
-        for (var t = 0; t < TruckSlots; t++) { ref readonly var ride = ref w.Rides[t]; if (ride.Lift == Lift.None || !_b[FirstTruck + t].Able) continue; if (raise switch { "howitzer_tank" => ride.GunTank, "ox" => ride.BattleTank, _ => ride.Armed }) c++; }
+        for (var t = 0; t < TruckSlots; t++) { ref readonly var ride = ref w.Rides[t]; if (ride.Lift == Lift.None || !_b[FirstTruck + t].Able) continue; if (raise switch { "howitzer_tank" => ride.GunTank, "ox" => ride.BattleTank, "thatch" => ride.Thatch /* v0.3.4 (v034-thatch) */, _ => ride.Armed }) c++; }
         return c;
     }
 

@@ -10,12 +10,13 @@ public sealed partial class BattleSim
         "gun_truck" => ArmedWhyNot(),
         "howitzer_tank" => GunTankWhyNot(),
         "ox" => OxWhyNot(),
+        "thatch" => ThatchWhyNot(), // v0.3.4 (v034-thatch, B04): the Thatch (BattleSim.War.Thatch.cs)
         _ => "Not in this build",
     };
 
     /// <summary>The works has finished the vehicle its recipe raises: the gun truck (BattleSim.War.Armed.cs), the howitzer tank (BattleSim.War.GunTank.cs) or the Ox (BattleSim.War.Tank.cs). One thread.</summary>
     private void RaiseVehicle(Structure s)
     {
-        switch (_d.Recipes[s.Recipe].Raises) { case "howitzer_tank": RaiseGunTank(s); break; case "ox": RaiseOx(s); break; default: RaiseArmed(s); break; }
+        switch (_d.Recipes[s.Recipe].Raises) { case "howitzer_tank": RaiseGunTank(s); break; case "ox": RaiseOx(s); break; case "thatch": RaiseThatch(s); /* v0.3.4 (v034-thatch) */ break; default: RaiseArmed(s); break; }
     }
 }
