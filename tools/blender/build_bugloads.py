@@ -48,8 +48,10 @@ class Maker:
             rgb, rough, metal = COLOURS[layer]; mat = bpy.data.materials.new(("metal" if metal > 0.3 else "paint") + "." + layer); mat.use_nodes = True; b = mat.node_tree.nodes["Principled BSDF"]
             b.inputs["Base Color"].default_value = (*rgb, 1); b.inputs["Roughness"].default_value = rough; b.inputs["Metallic"].default_value = metal; me.materials.append(mat)
         for p in me.polygons: p.use_smooth = self.slots[p.material_index] in ("paste", "paste_dark", "sap")
+        uv = me.uv_layers.new(name="UVMap")   # plain colours: every point reads the material's texture at one spot, so the tint is the colour
+        for d in uv.data: d.uv = (0.5, 0.5)
         bpy.ops.object.select_all(action="DESELECT"); ob.select_set(True); bpy.context.view_layer.objects.active = ob
-        path = os.path.join(out, self.name + ".glb"); bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_materials="EXPORT", export_texcoords=False)
+        path = os.path.join(out, self.name + ".glb"); bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_materials="EXPORT", export_texcoords=True)
         tris = sum(len(p.vertices) - 2 for p in me.polygons); bpy.data.objects.remove(ob)
         json.dump({"_": "Written by tools/blender/build_bugloads.py (v0.3.7, F32). Faces +X, origin at the middle of the load's foot. What a bug carries on its back (CrowdPart: Carry).", "height": round(height, 3), "radius": round(radius, 3), "acts": {}, "looks": {}, "glow": [0, 0, 0]},
                   open(os.path.join(out, self.name + ".body.json"), "w", encoding="utf-8"), indent=1)
