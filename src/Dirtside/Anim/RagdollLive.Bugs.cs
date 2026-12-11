@@ -254,14 +254,14 @@ public sealed partial class RagdollLive
 
     private void ReleaseBugs() { for (var r = 0; r < _bugSlots.Length; r++) ReleaseBug(r); }
 
-    /// <summary>v0.3.7 (F24): once a frame, before the steps: where each falling bug's pull wants its thorax and how fast that place moves (the rules' own speed).</summary>
+    /// <summary>v0.3.7 (F24): before a frame's steps (only a frame that steps): where each falling bug's pull wants its thorax and how fast that place moves (the rules' own speed, per
+    /// second of the world's time stepped, <paramref name="seconds"/>).</summary>
     private void WantBugs(float seconds)
     {
         foreach (var s in _bugSlots)
         {
             if (!s.Used) continue; var want = new Vector3(s.Target.X, s.Target.Y + s.TargetLift + s.Rig.RootUp * s.Size, s.Target.Z);
-            s.WantSpeed = s.WantSeen && seconds > 0 ? (want - s.WantWas) / seconds : Vector3.Zero; if (!float.IsFinite(s.WantSpeed.X + s.WantSpeed.Y + s.WantSpeed.Z) || s.WantSpeed.LengthSquared() > 900) s.WantSpeed = Vector3.Zero;
-            s.WantWas = want; s.WantSeen = true;
+            s.WantSpeed = s.WantSeen ? WantSpeedOf(want - s.WantWas, seconds) : Vector3.Zero; s.WantWas = want; s.WantSeen = true;
         }
     }
 
@@ -366,11 +366,11 @@ public sealed partial class RagdollLive
     /// filled again.</summary>
     private void ChangedAllBugs() { for (var r = 0; r < _bugSlots.Length; r++) { var s = _bugSlots[r]; if (s.Resting) { if (GroundMovedBug(s)) ReleaseBug(r); continue; } if (s.Used && s.Ground.On) s.Ground.Dirty = true; } }
 
-    /// <summary>v0.3.7 (F25): whether the drawn ground under any of a resting bug's bodies is no longer where it was when it came to rest.</summary>
+    /// <summary>v0.3.7 (F25): whether the drawn ground under any of a resting bug's bodies is no longer where it was when it came to rest (ragdoll.groundStill m).</summary>
     private bool GroundMovedBug(BugSlot s)
     {
         if (Ground is not { } ground) return false;
-        for (var b = 0; b < s.Id.Length; b++) { if (s.Gone[b]) continue; var at = s.RestAt[b]; var g = ground(at.X, at.Z); if (float.IsFinite(g) && MathF.Abs(g - s.RestGround[b]) > GroundStill) return true; }
+        for (var b = 0; b < s.Id.Length; b++) { if (s.Gone[b]) continue; var at = s.RestAt[b]; var g = ground(at.X, at.Z); if (float.IsFinite(g) && MathF.Abs(g - s.RestGround[b]) > MathF.Max(0, _n.GroundStill)) return true; }
         return false;
     }
 }

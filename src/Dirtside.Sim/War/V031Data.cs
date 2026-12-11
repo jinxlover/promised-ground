@@ -97,7 +97,8 @@ public sealed partial class BattleData
         /* v0.3.2 (contract; v032-ragdoll, G17): dead bugs near the camera as live ragdolls */ int BugMost = 32, float BugNear = 120, int BugSlots = 16, int BugSlotsBig = 4, int BugSizeBands = 4, float BugCurl = 1.5f, float BugCurlHz = 3,
         float BugCharCurl = 1.6f, float BugLeastMass = 0.06f, float BugPatch = 1.4f, int BugStills = 2048,
         /* v0.3.7 (v037-ragdolls): FollowDamp is now a share of critical damping (F24); FollowFrom m off the rules' spot before a resting body is pulled (F24); FillsNew ground patches a frame for
-           ragdolls that have not stepped yet (F45); BugPatchBig samples a side under a big bug (F34) */ float FollowFrom = 1, int FillsNew = 12, int BugPatchBig = 128);
+           ragdolls that have not stepped yet (F45); BugPatchBig samples a side under a big bug (F34); GroundStill m the ground under a resting dead man or bug may move before it no longer lies there (F25) */
+        float FollowFrom = 1, int FillsNew = 12, int BugPatchBig = 128, float GroundStill = 0.05f);
 
     /// <summary>bodies.json backs: a bug kind's back point (metres ahead of its middle, up from the ground) where a Medbug clings; rules, table and picture all use it.</summary>
     public sealed record BackPoint(string Name, float Ahead = 0, float Up = 0);

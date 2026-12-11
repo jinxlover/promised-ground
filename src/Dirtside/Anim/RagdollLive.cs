@@ -388,17 +388,14 @@ public sealed partial class RagdollLive : IDisposable
     /// is thrown again (Shaken), the rest lie as they are (they left the world before, so new dead fell through the old piles).</summary>
     public void ChangedAll() { foreach (var s in _slots) { if (s.Resting && !s.Shaken && GroundMoved(s)) s.Shaken = true; if (!s.Used) continue; foreach (var p in s.Ground) if (p.On) p.Dirty = true; } ChangedAllBugs(); }
 
-    /// <summary>v0.3.7 (F25): how far the ground under a resting body may move before it no longer lies on it (m).</summary>
-    private const float GroundStill = 0.05f;
-
-    /// <summary>v0.3.7 (F25): whether the drawn ground under any of a resting man's bodies is no longer where it was when he came to rest.</summary>
+    /// <summary>v0.3.7 (F25): whether the drawn ground under any of a resting man's bodies is no longer where it was when he came to rest (moved more than ragdoll.groundStill m).</summary>
     private bool GroundMoved(Slot s)
     {
         if (Ground is not { } ground) return false;
         for (var b = 0; b < Bodies; b++)
         {
             if (s.Gone[b] || !_bodies.IsAdded(s.Id[b])) continue; _bodies.GetPositionAndRotation(s.Id[b], out var p, out _); var g = ground(p.X, p.Z);
-            if (float.IsFinite(g) && MathF.Abs(g - s.RestGround[b]) > GroundStill) return true;
+            if (float.IsFinite(g) && MathF.Abs(g - s.RestGround[b]) > MathF.Max(0, _n.GroundStill)) return true;
         }
         return false;
     }
@@ -653,15 +650,21 @@ public sealed partial class RagdollLive : IDisposable
 
     private void StepWorld()
     {
-        if (_disposed || _runSteps <= 0 && !(_runSeconds > 0)) return; var h = _runH; var steps = _runSteps; var seconds = _runSeconds; _runSteps = 0; _runSeconds = 0; var close = MathF.Max(1e-3f, _n.PinClose);
-        // v0.3.7 (F24): where each pull wants its body this frame and how fast that place moves (the rules' own speed, which the pull damps against).
-        foreach (var s in _slots)
+        if (_disposed || _runSteps <= 0 && !(_runSeconds > 0)) return; var h = _runH; var steps = _runSteps; _runSteps = 0; _runSeconds = 0; var close = MathF.Max(1e-3f, _n.PinClose);
+        // v0.3.7 (F24): where each pull wants its body this frame and how fast that place moves (the rules' own speed, which the pull damps against). The speed is per second of the
+        // world's own time stepped this frame (steps x h): the pull acts for that long, so a body moving at it keeps to where the rules have him. Not the frame's game time (in fast time
+        // or at a low frame rate the world steps less than that: at most four steps), nor the frame clamped to 0.1 s. A frame with no step keeps the last place, so the next step's
+        // speed covers every frame since. At most 30 m/s (a jump in the rules' place is not a speed).
+        if (steps > 0)
         {
-            if (!s.Used) continue; var want = new Vector3(s.Target.X, s.Target.Y + s.TargetLift + 0.5f, s.Target.Z);
-            s.WantSpeed = s.WantSeen && seconds > 0 ? (want - s.WantWas) / seconds : Vector3.Zero; if (!float.IsFinite(s.WantSpeed.X + s.WantSpeed.Y + s.WantSpeed.Z) || s.WantSpeed.LengthSquared() > 900) s.WantSpeed = Vector3.Zero;
-            s.WantWas = want; s.WantSeen = true;
+            var ran = steps * h;
+            foreach (var s in _slots)
+            {
+                if (!s.Used) continue; var want = new Vector3(s.Target.X, s.Target.Y + s.TargetLift + 0.5f, s.Target.Z);
+                s.WantSpeed = s.WantSeen ? WantSpeedOf(want - s.WantWas, ran) : Vector3.Zero; s.WantWas = want; s.WantSeen = true;
+            }
+            WantBugs(ran); // v0.3.7 (F24)
         }
-        WantBugs(seconds); // v0.3.7 (F24)
         var stiff = MathF.Max(0, _n.Follow); var damp = 2f * MathF.Sqrt(stiff) * MathF.Max(0, _n.FollowDamp); var reach = MathF.Max(0, _n.FollowFrom);
         for (var k = 0; k < steps; k++)
         {
@@ -675,10 +678,11 @@ public sealed partial class RagdollLive : IDisposable
                     var gap = s.PinGap[p] * MathF.Max(0, 1 - s.PinAge[p] / close); s.PinJoint[p * Bodies + b]?.SetPoint1(J.ConstraintSpace.LocalToBodyCOM, V(gap)); // the grip closes on him
                 }
                 if (!s.Spring || s.Held || s.Gone[Core(s)]) continue; var id = s.Id[Core(s)]; _bodies.GetPositionAndRotation(id, out var pj, out _); var pos = new Vector3(pj.X, pj.Y, pj.Z); var vj = _bodies.GetLinearVelocity(id); var v = new Vector3(vj.X, vj.Y, vj.Z);
-                // v0.3.7 (F24): damped against the rules' own speed (ragdoll.followDamp of critical: 1 never bobs), across the ground only while he flies or lies more than
-                // ragdoll.followFrom m from where the rules have him (a body at rest near it is left as it lies, never slid back), up and down only while he flies.
-                var aloft = s.TargetLift > 0.15f; var off = new Vector2(s.WantWas.X - pos.X, s.WantWas.Z - pos.Z); var pull = Vector3.Zero;
-                if (aloft || off.LengthSquared() > reach * reach) { pull.X = off.X * stiff + (s.WantSpeed.X - v.X) * damp; pull.Z = off.Y * stiff + (s.WantSpeed.Z - v.Z) * damp; }
+                // v0.3.7 (F24): damped against the rules' own speed (ragdoll.followDamp of critical: 1 never bobs), across the ground only while he flies or, dead, lies more than
+                // ragdoll.followFrom m from where the rules have him (a dead body at rest near it is left as it lies, never slid back), up and down only while he flies. The living are
+                // pulled on across the ground: they get up where the rules have them, and a gap left here would be slid across as the get-up blends out of his last live pose.
+                var aloft = s.TargetLift > 0.15f; var off = new Vector2(s.WantWas.X - pos.X, s.WantWas.Z - pos.Z); var pull = Vector3.Zero; var from = s.Dead ? reach : 0f;
+                if (aloft || off.LengthSquared() > from * from) { pull.X = off.X * stiff + (s.WantSpeed.X - v.X) * damp; pull.Z = off.Y * stiff + (s.WantSpeed.Z - v.Z) * damp; }
                 if (aloft) pull.Y = (s.WantWas.Y - pos.Y) * stiff + (s.WantSpeed.Y - v.Y) * damp;
                 if (pull == Vector3.Zero) continue; v += pull * h; if (float.IsFinite(v.X + v.Y + v.Z)) _bodies.SetLinearVelocity(id, V(v));
             }
@@ -693,6 +697,12 @@ public sealed partial class RagdollLive : IDisposable
             if (s.Motors && s.Dead && s.Age > _n.Effort) Motors(s, false); // the dead go slack after their last effort
         }
         CalmBugs(steps * h); // v0.3.2 (v032-ragdoll); v0.3.7 (F18): physics time
+    }
+
+    /// <summary>v0.3.7 (F24): how fast the rules' place moved: <paramref name="moved"/> over <paramref name="ran"/> seconds of the world's own time, at most 30 m/s (none if not a number).</summary>
+    private static Vector3 WantSpeedOf(Vector3 moved, float ran)
+    {
+        if (!(ran > 0)) return Vector3.Zero; var v = moved / ran; if (!float.IsFinite(v.X + v.Y + v.Z)) return Vector3.Zero; var l = v.LengthSquared(); return l > 900 ? v * (30f / MathF.Sqrt(l)) : v;
     }
 
     /// <summary>Settled: every body in the world slower than ragdoll.settle for ragdoll.settleFor, or live ragdoll.longest seconds (never while a bug holds him).</summary>
