@@ -21,7 +21,7 @@ I reviewed `git diff b9958f73..HEAD` on main-dirtside for faults that only show 
 1. `abf8cc90`: the computer player's pay tests.
    - The Crew it again pay test (orders' HumanPosts) and the Plug pay test (HumanPlugCall) checked the store alone. They could spend the food, iron or coal that shipai's waiting outlines are owed. Both now use HumanAfford, as the contract asks of every pay test.
    - OrderPrice now uses siege's PlatePrice, and the copy, shipai's PlatingOver, is gone. This was joiner seam 1.
-2. The commit after it: shipai's static `_noDepotWords` cache is marked `[Save.Made]`, so the save strays test won't name it.
+2. `aca4132f`: shipai's static `_noDepotWords` cache is marked `[Save.Made]`, so the save strays test won't name it.
 
 Release build: 0 errors, the same 22 old warnings.
 
