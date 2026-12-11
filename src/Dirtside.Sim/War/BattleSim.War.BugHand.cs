@@ -44,25 +44,24 @@ public sealed partial class BattleSim
             && NestOf(o.Group) is { } fl && FlightHouse(fl)) { var refused = false; FlightOrder(fl, o, ref refused); if (refused) { if (_bugWhy.Length == 0) _bugWhy = "kind"; return; } } // v0.3.3 (contract; v033-bomber): a flight takes only what it can do
         switch (o.Kind)
         {
-            case OrderKind.Move or OrderKind.Attack: { if (NestOrder(o, true) is { } h) { var queued = false; HouseQueued(h, o, ref queued); if (queued) break; /* v0.3.6 (contract; v036-legs, D21) */ if (o.Kind == OrderKind.Attack) SetDoing(h.I, HiveMind.Attacking); GiveNest(h, new Told(o.Kind, 0, o.X, o.Z, Force: o.Force)); } break; } // v0.3.1 (v031-medbug, plan 06 B.2): a double right-click carries its Force: a charge
-            case OrderKind.Hold or OrderKind.Stop: { if (NestOrder(o, false) is { } h) { var queued = false; HouseQueued(h, o, ref queued); if (queued) break; /* v0.3.6 (contract; v036-legs) */ GiveNest(h, new Told(OrderKind.Hold, 0, h.X, h.Z)); } break; }
-            case OrderKind.Back: { if (NestOrder(o, false) is { } h) { var queued = false; HouseQueued(h, o, ref queued); if (queued) break; /* v0.3.6 (contract; v036-legs) */ var (x, z) = HomeSpot(h); SetDoing(h.I, HiveMind.Home); GiveNest(h, new Told(OrderKind.Move, 0, x, z)); } break; }
-            case OrderKind.Auto: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } var queued = false; HouseQueued(h, o, ref queued); if (queued) break; /* v0.3.6 (contract; v036-legs) */ if (h.Able == 0 || SummonOf(h.I) >= 0) { _bugWhy = "busy"; break; } /* v0.3.2: answering a summons */ if (Wild(h)) { _bugWhy = "wild"; break; } EndPatrol(h); BackToSwarm(h); break; } // never refused for range and wakes nothing: the swarm takes it back
+            case OrderKind.Move or OrderKind.Attack: { if (NestOrder(o, true) is { } h) { if (o.Kind == OrderKind.Attack) SetDoing(h.I, HiveMind.Attacking); GiveNest(h, new Told(o.Kind, 0, o.X, o.Z, Force: o.Force)); } break; } // v0.3.1 (v031-medbug, plan 06 B.2): a double right-click carries its Force: a charge
+            case OrderKind.Hold or OrderKind.Stop: { if (NestOrder(o, false) is { } h) GiveNest(h, new Told(OrderKind.Hold, 0, h.X, h.Z)); break; }
+            case OrderKind.Back: { if (NestOrder(o, false) is { } h) { var (x, z) = HomeSpot(h); SetDoing(h.I, HiveMind.Home); GiveNest(h, new Told(OrderKind.Move, 0, x, z)); } break; }
+            case OrderKind.Auto: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (h.Able == 0 || SummonOf(h.I) >= 0) { _bugWhy = "busy"; break; } /* v0.3.2: answering a summons */ if (Wild(h)) { _bugWhy = "wild"; break; } EndPatrol(h); BackToSwarm(h); break; } // never refused for range and wakes nothing: the swarm takes it back
             case OrderKind.Psybug: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (Wild(h)) { _bugWhy = "wild"; break; } var many = Math.Clamp(o.What <= 0 ? 1 : o.What, 1, Math.Max(1, Bp.PsybugsAtOnce)); for (var n = 0; n < many; n++) if (!GrowOne(h, Role.Beadle, Bp.Psybug.Cost, Math.Max(0, Bp.PsybugsMost))) break; break; }
             case OrderKind.Chrism: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (ChrismKind < 0) { _bugWhy = "kind"; break; } if (Wild(h)) { _bugWhy = "wild"; break; } var many = Math.Clamp(o.What <= 0 ? 1 : o.What, 1, Math.Max(1, Bp.ChrismsAtOnce)); for (var n = 0; n < many; n++) if (!GrowOne(h, Role.Chrism, Bp.Chrism?.Cost ?? default, Math.Max(0, Bp.ChrismsMost))) break; break; } // v0.3.1 (v031-medbug, plan 06 A.9): Add a Medbug
             case OrderKind.Found: BugFound(o); break;
             case OrderKind.Dig: BugDig(o); break;
             case OrderKind.Build: if (!RidgeBuild(o)) BugBuild(o); break; // v0.3.4 (v034-walls): a Ridge drawn by the person (BattleSim.War.Walls.cs)
             case OrderKind.Remove: BugRemove(o); break;
-            case OrderKind.Make: if (o.Force) BugRepeat(o); else BugMake(o); break; // v0.3.6 (contract; v036-bughand, D25): Force is the repeat (a bug Make never reaches GiveWar's RepeatOrder)
+            case OrderKind.Make: BugMake(o); break;
             case OrderKind.Unmake: BugUnmake(o); break;
             case OrderKind.Learn: BugLearn(o.What); break;
             case OrderKind.Summon: BugSummon(o); break; // v0.3.2 (v032-bugs, G05): a Psybug of the nest summons (BattleSim.War.Patrol.cs)
-            case OrderKind.Patrol: { if (NestOrder(o, true) is { } h) { var queued = false; HouseQueued(h, o, ref queued); if (queued) break; /* v0.3.6 (contract; v036-legs) */ BugPatrol(h, o); } break; } // v0.3.2 (v032-bugs, G08): to and fro, fighting what it meets
+            case OrderKind.Patrol: { if (NestOrder(o, true) is { } h) BugPatrol(h, o); break; } // v0.3.2 (v032-bugs, G08): to and fro, fighting what it meets
             case OrderKind.Lych or OrderKind.Pit: LychOrder(o); break; // v0.3.3 (contract; v033-pit, H06): grow a Lych; send one to lie in wait (BattleSim.V033.cs)
             case OrderKind.Grow: GrowOrder(o); break; // v0.3.3 (contract; v033-ages, H02): the Hive's next work (BattleSim.V033.cs)
             case OrderKind.Rally: BugRally(o); break; // v0.3.4 (contract; v034-hand, B22): the Great Comb's or a Burrow's meeting point
-            case OrderKind.Bore: BugBore(o); break; // v0.3.6 (contract; v036-bore, D10): a nest bores (BattleSim.V036.cs)
             default: break; // anything else (our squads, buildings, crates, vehicles, Fire, Steer...) is not the bugs' to give
         }
     }

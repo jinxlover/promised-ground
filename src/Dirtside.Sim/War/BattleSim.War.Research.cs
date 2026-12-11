@@ -13,7 +13,7 @@ public sealed partial class BattleSim
     /// front (with them); -1: take it out (and whatever in the queue waits on it).</summary>
     private void ResearchOrder(in Told o)
     {
-        var w = _w!; if ((uint)o.What >= (uint)_d.Makes.Length || _d.Makes[o.What].Made != Made.Research || !_d.Makes[o.What].CanMake /* v0.3.6 (contract): not offered yet */ || w.Ship is not { Ruin: false } ship || _d.Makes[o.What].At != KindOf(ship).Name) return;
+        var w = _w!; if ((uint)o.What >= (uint)_d.Makes.Length || _d.Makes[o.What].Made != Made.Research || w.Ship is not { Ruin: false } ship || _d.Makes[o.What].At != KindOf(ship).Name) return;
         if (o.X < 0) { var at = ship.Queue.IndexOf(o.What); if (at < 0) return; ForgetResearch(o.What); ship.Queue.RemoveAt(at); if (at < ship.For.Count) ship.For.RemoveAt(at); DropOrphans(ship); }
         else
         {

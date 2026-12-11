@@ -165,11 +165,6 @@ public enum OrderKind : byte
     Recrew,
     /// <summary>v035-raid (C17): Group = a squad of ours; What = a bug Warren's Number. The squad clears it, and its first man in takes one young alive in a cradle. A war order (GiveWar).</summary>
     TakeAlive,
-
-    // ---- v0.3.6 (contract, E:/Dirtside-data/v036-prep/contract.md). Appended; until the track named fills it, the rules ignore it (nothing happens).
-    /// <summary>v036-bore (D09, D10): the Deep Bore. Ours: Group = our standing Bore rig's Number; X, Z = the target. Theirs: Group = a nest; X, Z = where it goes under, ToX, ToZ = the
-    /// target (as Dig). A war order for ours (GiveWar), a bug order for theirs (BugGive). Not queued (Then has no meaning).</summary>
-    Bore,
 }
 
 public enum FireSize { Short, Full, UntilTold }
@@ -206,7 +201,7 @@ public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, f
     int Packed = 0, // v0.1.2 (artillery W2): guns of a battery out of their pits (packed up, dragged, towed): a Move to the battery drags them
     bool Flight = false, // v0.3.3 (contract; v033-bomber): a household of the Hive raised as a flight of Mourners (its panel is the Flight panel)
     float FireX = float.NaN, float FireZ = float.NaN, // v0.3.5 (contract; v035-orders, C10): where the squad fires here now (NaN: it doesn't)
-    bool Idle = false); // v0.3.6 (contract): idle now. Squads, vehicles and Engineers: Holding or Ready with nothing queued (filled by the contract); a household: the person's, with no goal or queue left (v036-bughand, where told)
+    bool Idle = false); // v0.3.6 (contract): idle now. Squads, vehicles and Engineers: Holding or Ready with nothing queued (filled by the contract); a household: the person's, with nothing left to do (v036-bughand, where told)
 
 /// <summary>How well a place hides a man: in the open, behind low cover, behind high cover.</summary>
 public enum CoverLevel : byte { Open, Low, High }

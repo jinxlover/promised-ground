@@ -1,5 +1,7 @@
 # v0.3.6 contract (wave 0): report
 
+> **11 December 2026: most of this contract was taken out** (the owner: fixes only, no game enders). What stays and what went: `docs/reports/v036-strip.md`.
+
 Work on `main-dirtside` in the main checkout. Plan: `E:/Dirtside-data/v036-prep/plan-v036-contract.md`. The full contract (names, hooks, who owns what, join order, changes to the
 plans): `E:/Dirtside-data/v036-prep/contract.md`. Every track branches from the tip of `main-dirtside` after this report's commit.
 

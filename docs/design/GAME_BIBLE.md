@@ -1278,13 +1278,6 @@ anti-air edits its plan names: the Mourner's price in 8.43 and the "not to be mo
 | **Its ruin** | One pole snapped in two, the sling torn open and slumped flat and empty on the ground, the net trailing, a stain of its sap under it | The young died in it; the ruin must say so without words | It fades as every ruin does |
 | **Take alive** (the button) | A rope net slung under two poles, a pale curled shape in it | The squad panel's one new order: which squad goes in for the young | A panel button only, no key |
 
-### 8.53 v0.3.6 (bore): the Bore rig, its ruin, the Deep mouth, its ruin, the bore bowl, the crack line and ring, written before anything is modelled (11 December 2026)
-*Numbered by the v0.3.6 contract (`E:/Dirtside-data/v036-prep/contract.md`): v036-borelook fills this table before it models anything, and nothing else in the register. The other
-v0.3.6 tracks (minds, bore, legs, bughand) model nothing new; bughand's one new icon, Idle households, needs no line here (an icon, not a thing in the world).*
-
-| What | Striking shape | Why (the problem it solves) | Price |
-|---|---|---|---|
-
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 

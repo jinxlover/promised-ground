@@ -603,6 +603,8 @@ How bugs want, decide and fight: DOCTRINE.md, BUG_FACTORY.md and TACTICS.md. **E
 
 ## 19. The last resort: the Deep Bore [P3]
 
+> **Cut by the owner, 11 December 2026:** no superweapons, wonders, megastructures or game enders. The win is the other side's headquarters destroyed (docs/PLAN.md section 1). The text below is kept as history only.
+
 Late in Skirmish and The Line, a side can sink a **Deep Bore**, a huge bomb driven deep under a target.
 
 1. The **bore rig** is expensive, loud and visible to everyone once it starts.
