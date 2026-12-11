@@ -196,7 +196,7 @@ public static class ShowcaseRun
             _c.PreviousTime = previous; _c.Time = t; _c.FrameIndex = _index; Reach(t); before?.Invoke();
             foreach (var p in _parts) p.Frame(_c);
             _renderer.Ground!.Tiles.Budget = _index > 20 && t != previous ? 10 : int.MaxValue;
-            var post = FrameRenderer.SettingsFor(_camera, _c.Aspect, _renderer.Output.Height, _c.Quality.DofTaps) with { ShadowCool = 0.45f, Saturation = 0.92f, Exposure = 0.68f, Contrast = 0.42f }; post = post with { DofPixels = post.DofPixels * 0.4f };
+            var post = FrameRenderer.SettingsFor(_camera, _c.Aspect, _renderer.Output.Height, _c.Quality.DofTaps) with { ShadowCool = 0.45f, Saturation = 0.92f, Exposure = _renderer.Day?.Exposure ?? _renderer.Look.Exposure, Contrast = 0.42f }; post = post with { DofPixels = post.DofPixels * 0.4f }; /* v0.3.7 (F46): the hour's exposure, as Play/Picture.cs (no fixed 0.68) */
             _dressing.Frame(_camera.Focus, _camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(_camera.PitchDeg - 6, 6) * MathF.PI / 180));
             _next = then; _renderer.Render(_camera, (float)t, _index, post); _next = -1; _index++;
         }
