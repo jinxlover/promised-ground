@@ -252,7 +252,7 @@ public static class Fallback
     /// <summary>"20 iron, 5 copper"; "free" when nothing is above 0.</summary>
     public static string Price(Cost cost)
     {
-        var s = ""; for (var g = Good.Cartridges; g <= Good.Steel; g++) if (cost[g] > 0) s += $"{(s == "" ? "" : ", ")}{cost[g]} {GoodWord(g)}"; return s == "" ? "free" : s;
+        var s = ""; for (var g = Good.Cartridges; g <= Good.Stone /* v0.3.4 (v034-stores) */; g++) if (cost[g] > 0) s += $"{(s == "" ? "" : ", ")}{cost[g]} {GoodWord(g)}"; return s == "" ? "free" : s;
     }
     /// <summary>A good in words, as in prices.</summary>
     public static string GoodWord(Good g) => g switch { Good.IronOre => "iron ore", Good.Howitzer => "howitzers", Good.Mortar => "mortars", Good.Cartridges => "ammunition", _ => g.ToString().ToLowerInvariant() };

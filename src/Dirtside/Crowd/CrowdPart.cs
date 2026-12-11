@@ -227,13 +227,14 @@ public sealed unsafe partial class CrowdPart : ILivePart
         // v0.1.2 (economy W1, B1 2.8): what a labourer carries, one model a good (tools/blender/war/build_goods.py: goods_<good>.glb), drawn on him by the good he holds.
         // In a war the rules' items are the goods (Cargo.Item is the Good); a good with no model keeps the coloured heap.
         _goodsProp = new int[c.Sim.Items.Count]; Array.Fill(_goodsProp, -1);
-        if (c.Sim is Sim.IWar { AtWar: true } && c.Sim.Items.Count > (int)Good.Steel)
-            for (var g = 1; g < _goodsProp.Length && g <= (int)Good.Steel; g++)
+        if (c.Sim is Sim.IWar { AtWar: true } && c.Sim.Items.Count > (int)Good.Stone) // v0.3.4 (v034-stores): to stone
+            for (var g = 1; g < _goodsProp.Length && g <= (int)Good.Stone; g++)
             {
                 var file = "goods_" + GoodFile((Good)g); if (!File.Exists(Path.Combine(AssetFolder.Find(), "models", file + ".glb"))) continue;
                 try { var good = CrowdKind.Load(new KindInfo(file, Side.Nobody, false, 0.5f, 0.5f, ["plain"], []), Say); _goodsProp[g] = kinds.Count; kinds.Add(good); }
                 catch (Exception e) when (e is AssetException or IOException or InvalidOperationException) { Say($"BROKEN FILE {file}: the coloured heap stands in ({e.Message})"); }
             }
+        _plainLoad = PlainLoads(_goodsProp.Length); // v0.3.4 (v034-stores, B24)
         _resin = MarkKind(kinds, "resin_boots", Say); _paste = MarkKind(kinds, "paste_gob", Say); // v0.1.2 (kills W3): the Glue bug's resin, the Builder bug's paste (CrowdKills.cs)
         _idles = IdleTable.Load(Path.Combine(AssetFolder.Find(), "anim", "idles.json"), Say);
         var pieceOf = AddPieces(kinds); /* Build 4: the Ox's turret and gun (CrowdPieces.cs) */ Variants(kinds, ref pieceOf); Wheels(kinds); var before = pieceOf.Length; Array.Resize(ref pieceOf, kinds.Count); for (var k = before; k < pieceOf.Length; k++) pieceOf[k] = -1; _pieceOf = pieceOf; // Build 5: damaged models, wrecks, the Sower's rockets and legs (CrowdVehicles.cs); v0.1.2: the wheel models (CrowdRiding.cs)
@@ -314,6 +315,13 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     /// <summary>v0.1.2 (economy W1), by good (the war's Cargo.Item): its carried model's kind, or -1.</summary>
     private int[] _goodsProp = [];
+    /// <summary>v0.3.4 (v034-stores, B24): by good, what one labourer carries before "Extra carry weight" (war.json carry): a load over it is drawn as two, the second on top.</summary>
+    private int[] _plainLoad = [];
+    private static int[] PlainLoads(int n)
+    {
+        var a = new int[n]; Array.Fill(a, int.MaxValue); try { var c = Sim.Battle.BattleData.Load().Carry; foreach (var (g, many) in (ReadOnlySpan<(Good, int)>)[(Good.IronOre, c.IronOre), (Good.Iron, c.Iron), (Good.Copper, c.Copper), (Good.Coal, c.Coal), (Good.Food, c.Food), (Good.Steel, c.Steel), (Good.Stone, c.Stone)]) if ((int)g < n) a[(int)g] = Math.Max(1, many); }
+        catch (Exception) { } return a; // without the data: never drawn doubled
+    }
     private static string GoodFile(Good g) => g switch { Good.IronOre => "iron_ore", Good.Howitzer => "howitzer", Good.Mortar => "mortar", _ => g.ToString().ToLowerInvariant() };
     /// <summary>Carried on the shoulder (sacks and the mortar), not at the chest.</summary>
     private static bool OnShoulder(int good) => (Good)good is Good.IronOre or Good.Coal or Good.Food or Good.Mortar;
@@ -324,7 +332,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         var g = s.Load.Item; if (g >= _goodsProp.Length || _goodsProp[g] < 0 || _jBack[s.Kind] < 0) return false; var prop = _goodsProp[g];
         if ((Good)g == Good.Howitzer) { Loose(prop, new Vector3(-1.2f, 1.45f, 0.65f), in on, in s); return true; } // the middle of the four (place 0 front left: across 0..1.3, along 0..-2.4)
-        Prop(prop, kind, _jBack[s.Kind], OnShoulder(g) ? new Vector3(0.0f, 1.58f, 0.2f) : new Vector3(0.36f, 1.08f, 0.0f), Quaternion.Identity, in on, in s); return true;
+        var at = OnShoulder(g) ? new Vector3(0.0f, 1.58f, 0.2f) : new Vector3(0.36f, 1.08f, 0.0f); Prop(prop, kind, _jBack[s.Kind], at, Quaternion.Identity, in on, in s);
+        if (g < _plainLoad.Length && s.Load.Amount > _plainLoad[g]) Prop(prop, kind, _jBack[s.Kind], at + new Vector3(0, 0.35f, 0), Quaternion.Identity, in on, in s); // v0.3.4 (v034-stores, B24): Extra carry weight, a second load lashed on top
+        return true;
     }
 
     /// <summary>A model placed off a body's middle (in its own frame: +X front, Y up, +Z right), turning with it, not with a joint.</summary>
