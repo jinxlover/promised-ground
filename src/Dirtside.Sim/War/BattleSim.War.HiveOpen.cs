@@ -192,7 +192,7 @@ public sealed partial class BattleSim
     /// <summary>The place a bug work belongs to: the one that holds it, else the nearest within 400 m; -1 none.</summary>
     private int PlaceOfWork(Structure s)
     {
-        var m = _hive; for (var k = 0; k < m.Places.Count; k++) { var p = m.Places[k]; if (s == p.Den || s == p.Pit || s == p.Tower || s == p.Garden || s == p.Garden2) return k; } if (s == _w!.Hive) return 0;
+        var m = _hive; for (var k = 0; k < m.Places.Count; k++) { var p = m.Places[k]; if (s == p.Den || s == p.Pit || s == p.Tower || s == p.Garden || s == p.Garden2 || s == p.Garden3 || s == p.Garden4 || s == p.Cistern || s == p.Feeler /* v0.3.4 (v034-hive) */) return k; } if (s == _w!.Hive) return 0;
         for (var j = 0; j < Math.Min(m.SummonHoleN, HiveMind.SummonHolesMost); j++) if (m.SummonHole[j] == s.Number && (uint)m.SummonHolePlace[j] < (uint)m.Places.Count) return m.SummonHolePlace[j]; // v0.3.2 (v032-bugs): a summons' hole is its answer's colony's
         var best = -1; var bd = 400f * 400; for (var k = 0; k < m.Places.Count; k++) { var p = m.Places[k]; if (p.State == HivePlace.Lost) continue; var d = (p.X - s.X) * (p.X - s.X) + (p.Z - s.Z) * (p.Z - s.Z); if (d < bd) { bd = d; best = k; } } return best;
     }
@@ -311,17 +311,17 @@ public sealed partial class BattleSim
     private void MasonsHive()
     {
         var w = _w!; var md = Md; var n = w.Buildings.Count; if (_builders.Length < WarState.Most + 64) _builders = new int[WarState.Most + 64]; Array.Clear(_builders, 0, Math.Min(n, _builders.Length)); var growing = false;
-        foreach (var s in w.Buildings) if (s.Side == Side.Bugs && !s.Ruin && s.Built < 1) { s.Hands = 0; growing = true; }
+        foreach (var s in w.Buildings) if (s.Side == Side.Bugs && !s.Ruin && (s.Built < 1 || BugMending(s))) { s.Hands = 0; growing = true; } // v0.3.4 (v034-hive, B14): and the hurt works Masons mend
         for (var i = FirstBug; i < _b.Length; i++)
         {
             ref var b = ref _b[i]; if (b.Role != Role.Mason) continue; ref var t = ref _task[i]; if (t.Duty != Duty.Build) continue;
-            if (!b.Able || (uint)t.Other >= (uint)n || w.Buildings[t.Other] is not { } s || s.Ruin || s.Built >= 1 || s.Side != Side.Bugs || !Employable(_houses[b.Group])) { t.Duty = Duty.Rest; t.Other = -1; if (b.Act == Act.Work) Do(ref b, Act.Idle); continue; }
+            if (!b.Able || (uint)t.Other >= (uint)n || w.Buildings[t.Other] is not { } s || s.Ruin || s.Built >= 1 && (!BugMending(s) || !MendPaid(s)) /* v0.3.4 (v034-hive, B14): finished and whole, a fight near, or no sap to pay: done */ || s.Side != Side.Bugs || !Employable(_houses[b.Group])) { t.Duty = Duty.Rest; t.Other = -1; if (b.Act == Act.Work) Do(ref b, Act.Idle); continue; }
             _builders[t.Other]++; if (b.Act == Act.Work && AtGrowth(s, b.X, b.Z, md.Reach)) s.Hands++; // v0.3.4 (v034-walls): a Ridge is worked at its growing front (BattleSim.War.Walls.cs)
         }
-        if (!growing || md.Most <= 0) return; var most = md.Most;
-        foreach (var s in w.Buildings)
+        if (!growing || md.Most <= 0) return;
+        for (var pass = 0; pass < 2; pass++) foreach (var s in w.Buildings) // v0.3.4 (v034-hive, B14): outlines first, then the hurt works the store can pay to mend
         {
-            if (s.Side != Side.Bugs || s.Ruin || s.Built >= 1 || s.Slot >= _builders.Length) continue;
+            if (s.Side != Side.Bugs || s.Ruin || (pass == 0 ? s.Built >= 1 : s.Built < 1 || !Hurt034(s) || !MendPaid(s)) || s.Slot >= _builders.Length) continue; var most = s.Built >= 1 ? Math.Min(md.Most, Math.Max(0, md.MendMost)) : md.Most; // v0.3.4 (v034-hive, B14): a hurt work gets masons.mendMost
             while (_builders[s.Slot] < most)
             {
                 var best = -1; var bd = float.MaxValue; for (var i = FirstBug; i < _b.Length; i++)
@@ -342,7 +342,7 @@ public sealed partial class BattleSim
     {
         var w = _w!; var md = Md; foreach (var s in w.Buildings)
         {
-            if (s.Built >= 1 || s.Ruin || s.Side != Side.Bugs) continue; var at = Math.Min(s.Hands, md.Most); if (at <= 0) { s.GainNow = 0; continue; }
+            if (s.Ruin || s.Side != Side.Bugs) continue; if (s.Built >= 1) { if (s.Hands > 0) MendBugWork(s, md); continue; } /* v0.3.4 (v034-hive, B14): Masons at a hurt work mend it, paid in sap */ var at = Math.Min(s.Hands, md.Most); if (at <= 0) { s.GainNow = 0; continue; }
             var gain = md.Build * at / GrowSeconds(s); /* v0.3.4 (v034-walls): a Ridge its seconds a metre */ s.GainNow = gain; s.Built = MathF.Min(1, s.Built + gain * Dt); RidgeGrown(s); if (s.Built >= 1) { s.GainNow = 0; s.Hands = 0; Finish(s); }
         }
     }
@@ -350,7 +350,7 @@ public sealed partial class BattleSim
     /// <summary>One builder for one tick: to its own side of the work, then at work. Any thread: writes only itself. True: that was its tick.</summary>
     private bool Builds(int i, ref Body b, ref Task t, BattleData.KindData k, float pace)
     {
-        if (b.Role != Role.Mason || t.Duty != Duty.Build) return false; var w = _w!; if ((uint)t.Other >= (uint)w.Buildings.Count || w.Buildings[t.Other] is not { } s || s.Ruin || s.Built >= 1) { Move(i, ref b, 0, 0, false); if (b.Act == Act.Work) Do(ref b, Act.Idle); return true; }
+        if (b.Role != Role.Mason || t.Duty != Duty.Build) return false; var w = _w!; if ((uint)t.Other >= (uint)w.Buildings.Count || w.Buildings[t.Other] is not { } s || s.Ruin || s.Built >= 1 && !(s.Hp < FullHp(s)) /* v0.3.4 (v034-hive, B14): a hurt work is mended */) { Move(i, ref b, 0, 0, false); if (b.Act == Act.Work) Do(ref b, Act.Idle); return true; }
         var d0 = KindOf(s); var r = MathF.Max(d0.HalfWide, d0.HalfDeep) + MathF.Min(1.5f, Md.Reach * 0.5f); var a = MathF.Atan2(b.X - s.X, b.Z - s.Z) + (b.Slot % 5 - 2) * 0.05f; float tx = s.X + r * MathF.Sin(a), tz = s.Z + r * MathF.Cos(a);
         var ridge = s.Long > 0 && d0.Does == Purpose.Ridge; if (ridge) { var at = GrowSpot(s, b.X, b.Z); tx = at.X + (b.Slot % 5 - 2) * 0.6f * MathF.Sin(s.Yaw); tz = at.Y + (b.Slot % 5 - 2) * 0.6f * MathF.Cos(s.Yaw); } // v0.3.4 (v034-walls): Builder bugs at a Ridge's growing front
         float dx = tx - b.X, dz = tz - b.Z, d = MathF.Max(0.01f, MathF.Sqrt(dx * dx + dz * dz));

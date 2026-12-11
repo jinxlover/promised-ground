@@ -77,6 +77,7 @@ public sealed partial class BattleSim
             case OrderKind.Call: return o.Group == -1 && o.Man == -1; // v032-orbit: a call from orbit
             case OrderKind.FallFlag: return Find(o.Group) is { Side: Side.Humans, Ruin: false }; // v032-field: the fall-back flag on one of ours
             case OrderKind.FireHold: return o.Group >= Infantry && o.Group < Infantry + _batteries.Length; // v032-guns: its mortars hold a line (What -1 lifts it)
+            case OrderKind.Deconstruct: return o.Group == -1 && !o.Then; // v0.3.4 (v034-hive, B15): its labourers clear our ruins (HumanRuins: a click on the ruin)
             default: return false;
         }
     }

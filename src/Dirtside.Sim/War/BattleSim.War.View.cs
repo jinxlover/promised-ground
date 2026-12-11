@@ -89,7 +89,7 @@ public sealed partial class BattleSim : IWar
             int has = 0, ready = 0, most = 0; if (side == Side.Humans && Pooled((Good)g)) { has = ready = NetStock((Good)g); most = NetCap((Good)g); } // v0.1.4 (note 9): one number, the network's, everywhere
             else foreach (var s in w.Buildings)
             {
-                if (s.Side != side || !s.Stands) continue; has += s.Has[g]; var p = KindOf(s).Does; if (p is not (Purpose.Headquarters or Purpose.Depot) && !(p is Purpose.Crate or Purpose.Magazine /* v0.3.4 (v034-stores): a Magazine's too */ && Ammo((Good)g))) continue; ready += s.Has[g] - s.Going[g]; most += MostOf(s, (Good)g); // v0.1.1 (A2): ammo crates count too
+                if (s.Side != side || !s.Stands) continue; has += s.Has[g]; var p = KindOf(s).Does; if (side == Side.Bugs && p == Purpose.Cistern) { most += Math.Max(0, _d.Cistern.Room); continue; } /* v0.3.4 (v034-hive, B16): a Cistern's room in the one store */ if (p is not (Purpose.Headquarters or Purpose.Depot) && !(p is Purpose.Crate or Purpose.Magazine /* v0.3.4 (v034-stores): a Magazine's too */ && Ammo((Good)g))) continue; ready += s.Has[g] - s.Going[g]; most += MostOf(s, (Good)g); // v0.1.1 (A2): ammo crates count too
             }
             into[n++] = new StockNow((Good)g, has, (w.In[(int)side, g] - w.InWas[old, (int)side, g]) / 2f, (w.Out[(int)side, g] - w.OutWas[old, (int)side, g]) / 2f, ready, most);
         }

@@ -33,7 +33,7 @@ public sealed partial class BattleSim
     private void DeconstructOrder(in Told o)
     {
         if (_w is not { } w) return;
-        if (o.Group >= 0) { if (Find(o.Group) is { Side: Side.Humans, Ruin: false } s && !Fixed(s) /* v0.3.3 (v033-ages): nor a section */) { if (o.Then) Unmark(s); else Mark(s); } else if (Find(o.Group) is { } h && OpenHole(h)) { if (o.Then) Unmark(h); else MarkHole(h); } return; } // v0.1.1: a bug hole's too
+        if (o.Group >= 0) { if (Find(o.Group) is { Side: Side.Humans, Ruin: false } s && !Fixed(s) /* v0.3.3 (v033-ages): nor a section */) { if (o.Then) Unmark(s); else Mark(s); } else if (Find(o.Group) is { } h && OpenHole(h)) { if (o.Then) Unmark(h); else MarkHole(h); } else if (Find(o.Group) is { Side: Side.Humans, Ruin: true } r) DoomRuin(r, !o.Then); /* v0.3.4 (v034-hive, B15): our ruin, cleared by labourers */ return; } // v0.1.1: a bug hole's too
         Walk(o.X, o.Z, o.ToX, o.ToZ, o.Then ? MarkDo.Unmark : MarkDo.Mark, default, out _);
     }
 
@@ -52,7 +52,7 @@ public sealed partial class BattleSim
     {
         words = ""; if (_w is not { } w || !float.IsFinite(x + z + toX + toZ)) return (0, false);
         var from = StartAt(x, z, out var kind, out var marked); if (marked && doing == MarkDo.Mark) doing = MarkDo.Unmark; var unmark = doing == MarkDo.Unmark || doing == MarkDo.Count && marked;
-        words = from == From.Building ? _d.Buildings[kind].Shown : FromWords[(int)from];
+        words = from == From.Building ? _d.Buildings[kind].Shown : from == From.Wrecks && RuinShadowAt(x, z) >= 0 ? "ruins" /* v0.3.4 (v034-hive, B15) */ : FromWords[(int)from];
         float lx = MathF.Min(x, toX) - 0.25f, hx = MathF.Max(x, toX) + 0.25f, lz = MathF.Min(z, toZ) - 0.25f, hz = MathF.Max(z, toZ) + 0.25f; var n = 0;
 
         if (from is From.Everything or From.Building)
@@ -72,7 +72,7 @@ public sealed partial class BattleSim
         if (from is From.Everything or From.Wrecks)
             for (var r = 0; r < w.Wrecks.Length; r++)
             {
-                ref var wr = ref w.Wrecks[r]; if (!wr.Used || wr.Doomed != unmark || wr.X < lx || wr.X > hx || wr.Z < lz || wr.Z > hz) continue; Put(at, ref n, wr.X, wr.Z);
+                ref var wr = ref w.Wrecks[r]; if (!wr.Used || wr.Doomed != unmark || (wr.X < lx || wr.X > hx || wr.Z < lz || wr.Z > hz) && !ShadowIn(r, lx, hx, lz, hz, x, z) /* v0.3.4 (v034-hive, B15): a ruin's shadow: its ruin in the box or under the start */) continue; Put(at, ref n, wr.X, wr.Z);
                 if (doing == MarkDo.Mark) wr.Doomed = true; else if (doing == MarkDo.Unmark) { wr.Doomed = false; wr.Work = 0; }
             }
         return (n, unmark);
@@ -89,6 +89,7 @@ public sealed partial class BattleSim
     {
         kind = -1; marked = false; var w = _w!;
         var wreck = WreckNear(x, z, 4); if (wreck >= 0) { foreach (ref readonly var r in w.Wrecks.AsSpan()) if (r.Used && r.Number == wreck) marked = r.Doomed; return From.Wrecks; }
+        { var shadow = RuinShadowAt(x, z); if (shadow >= 0) { marked = w.Wrecks[shadow].Doomed; return From.Wrecks; } } // v0.3.4 (v034-hive, B15): on one of our staying ruins: its shadow, a wreck to clear
         foreach (var s in w.Buildings) if (OpenHole(s) && OnHole(s, x, z)) { marked = s.Doomed; return From.Holes; } // v0.1.1: a bug hole
         foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && !Fixed(s) && s.Long <= 0 && Over(s, x, z)) { kind = s.Kind; marked = s.Doomed; return From.Building; }
         foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && !Fixed(s) && s.Long > 0 && Over(s, x, z)) { kind = s.Kind; marked = s.Doomed; return From.Building; }
@@ -136,7 +137,7 @@ public sealed partial class BattleSim
     {
         if (_w is not { } w) return 0; var n = 0;
         foreach (var s in w.Buildings) { if (n >= into.Length) return n; if (s.Doomed && !s.Ruin && s.Side == Side.Humans) { var d = KindOf(s); into[n++] = new Vector3(s.X, s.Z, s.Long > 0 ? s.Long / 2 : MathF.Max(d.HalfWide, d.HalfDeep)); } else if (HoleToFill(s)) into[n++] = new Vector3(s.X, s.Z, HoleRadius); } // v0.1.1: a marked bug hole
-        foreach (ref readonly var r in w.Wrecks.AsSpan()) if (r.Used && r.Doomed && n < into.Length) into[n++] = new Vector3(r.X, r.Z, 3);
+        for (var k = 0; k < w.Wrecks.Length; k++) { ref readonly var r = ref w.Wrecks[k]; if (r.Used && r.Doomed && n < into.Length) into[n++] = new Vector3(r.X, r.Z, r.Kind == WreckKind.Ruin && RuinOfShadow(k) is { } ruin ? MathF.Max(KindOf(ruin).HalfWide, KindOf(ruin).HalfDeep) : 3); } // v0.3.4 (v034-hive, B15): a ruin's mark is its size
         return n;
     }
 

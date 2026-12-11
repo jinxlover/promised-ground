@@ -611,7 +611,104 @@ def moulting_hall_ruin(k):
     moulting_parts(k, fallen=True)
 
 
-ORDER = ["bug_burrow", "psy_tower", "hive", "hive_garden", "hive_pit", "bug_hole", "turning_place", "hearth", "moulting_hall"]   # v0.3.3 (v033-ages): the grown works
+# ================================================================================================ v0.3.4 (v034-hive): the Cistern and the Listening floor
+
+def cistern_parts(k, fallen=False):
+    """The Cistern (B16; our soldiers' "Cask pit"): a grown, ribbed bowl sunk in the ground: a berm of packed earth and paste ribbed in pale shell, a resin lip round a dark pool,
+    swollen Casks (amber, see-through bellies) hanging in a ring from the lip, half in the water, drinking and filling. No metal, no orange. Fallen: the berm broken in lengths,
+    the pool drained to a black skin, the Casks burst flat, shell plates thrown out."""
+    hw, hd, H = SIZE["cistern"]; R = hw * .96; Rp = R * .62; top = min(H * .38, 1.5) * (.55 if fallen else 1)
+    # the berm: an earthen ring rising from the land to the lip, its inner face dropping to the pool
+    def berm(r, a):
+        if r <= Rp: return .22
+        if r <= Rp + .5: return .22 + (top - .22) * (r - Rp) / .5
+        q = (r - Rp - .5) / max(.01, R - Rp - .5); slump = .2 + .8 * min(1, max(0, (.55 - math.sin(a * 5 + .4)) * 3)) if fallen else 1   # fallen: breached where it slumped
+        return top * slump * (1 - q * q) + .08 * wob(5, a * 3)
+    def berm_pick(r, a, y, s):
+        return ("turf", .05, 0) if r > R * .88 else ("paste", .1 + .15 * (r - Rp) / max(.01, R - Rp), 0)
+    grow(k, 0); polar(k, berm, Rp, R, det(k, 10, 4), det(k, 56, 16), berm_pick)
+    # the pool: black water level with the berm's foot, drained to a skin when it fell
+    grow(k, .35); polar(k, lambda r, a: .2 if not fallen else .1, 0, Rp, det(k, 4, 2), det(k, 40, 12), lambda r, a, y, s: ("blackglass", .35, 0) if not fallen or r < Rp * .55 else ("paste", .3, 0))
+    # pale shell ribs over the berm's outer face, from the land to the lip
+    if k.d < 2:
+        n = det(k, 14, 7)
+        for i in range(n):
+            a = i * 2 * math.pi / n + .1; ca, sa = math.cos(a), math.sin(a)
+            if fallen and i % 3 == 1: continue
+            sweep(k, [(ca * (R - .2), .05, sa * (R - .2)), (ca * (R * .8), top * .7, sa * (R * .8)), (ca * (Rp + .8), top + .05, sa * (Rp + .8))], .22, .15, "shell", n=5, g0=.45, g1=.55)
+    # the resin lip round the pool
+    n = det(k, 48, 14); lip = [(math.cos(a) * (Rp + .35), top + .02, math.sin(a) * (Rp + .35)) for a in [i * 2 * math.pi / n for i in range(n + 1)]]
+    if fallen: lip = lip[: n // 3]
+    sweep(k, lip, .32, .3, "resin", n=6, g0=.6, g1=.62, flat=1.3)
+    # the Casks: swollen amber bellies hung from the lip by their heads, half in the water
+    m = 8
+    for i in range(m):
+        a = i * 2 * math.pi / m + .35; ca, sa = math.cos(a), math.sin(a); x, z = ca * (Rp - .9), sa * (Rp - .9)
+        if fallen:
+            blob(k, (x, .15, z), 1.0, .12, .9, "sap", g=.85, n=6, seed=120 + i, yaw=a)   # burst, flat on the drained floor
+            if k.d < 2: plate(k, (x + ca * .6, .25, z + sa * .6), (ca, .6, sa), .7, .5, "shell", bow=.2, g=.8, n=2, yaw=a)
+            continue
+        grow(k, .75); blob(k, (x, .75, z), .85, 1.0, .85, "sap", g=.75 + .02 * i, n=det(k, 12, 6), seed=100 + i, lump=.05, opt=7 if i % 4 == 3 else 0)   # the belly, half under the pool's face
+        blob(k, (ca * (Rp - .15), top - .05, sa * (Rp - .15)), .42, .32, .4, "shell", g=.8, n=det(k, 8, 5), seed=110 + i, yaw=a)   # its head, gripping the lip
+        if k.d < 2: sweep(k, [(ca * (Rp - .2), top - .2, sa * (Rp - .2)), (ca * (Rp - .6), 1.3, sa * (Rp - .6)), (x, 1.55, z)], .14, .2, "shell", n=4, g0=.78, g1=.8)   # its neck
+    # copper only where the link runs: a thin green seam in the lip's ribs at four points
+    if k.d == 0 and not fallen:
+        for i in range(4):
+            a = i * math.pi / 2 + .7; sweep(k, [(math.cos(a) * (Rp + .2), top + .2, math.sin(a) * (Rp + .2)), (math.cos(a) * (Rp + .9), top + .1, math.sin(a) * (Rp + .9))], .07, .05, "copperrib", n=4, g0=.9, g1=.92)
+    if fallen and k.d < 2:   # the berm's fallen lengths spilt outward
+        for i in range(5): a = .4 + i * 1.25; blob(k, (math.cos(a) * (R - .6), .3, math.sin(a) * (R - .6)), 1.1, .35, .7, "paste", g=.15, n=6, seed=130 + i, yaw=a)
+
+
+@build("cistern")
+def cistern(k):
+    cistern_parts(k)
+
+
+@ruin("cistern")
+def cistern_ruin(k):
+    cistern_parts(k, fallen=True)
+
+
+def listening_parts(k, fallen=False):
+    """The Listening floor (B26; our soldiers' "Feeler pit"): a shallow round floor of packed paste inside a low rim of packed earth, three rings of fine upright feeler stalks
+    (pale shell, copper-green at the tip: copper carries the link) round a sunken drum of shell stretched over the middle. It feels the ground; it never looks up.
+    Fallen: the rim trodden flat in places, the stalks snapped short, the drum split."""
+    hw, hd, H = SIZE["listening_floor"]; R = hw * .95; Ri = R * .78; rim = min(.8, H * .55) * (.6 if fallen else 1)
+    def ground(r, a):
+        if r <= Ri: return .06
+        q = (r - Ri) / max(.01, R - Ri); return rim * math.sin(math.pi * min(1, q * 1.4)) * (1 if q < .72 else max(0, (1 - q) / .28)) + .04 * wob(9, a * 4)
+    def pick(r, a, y, s):
+        if fallen and r > Ri and math.sin(a * 4 + 1) > .6: return ("earth", .05, 0)
+        return ("paste", .1, 0) if r <= Ri else ("turf", .02, 0) if r > R * .9 else ("earth", .05, 0)
+    grow(k, 0); polar(k, ground, 0, R, det(k, 10, 4), det(k, 48, 14), pick)
+    # the drum: a low dome of shell stretched over the middle, ribbed
+    grow(k, .3); dome(k, (0, .05, 0), 1.1, 1.1, .45 if not fallen else .2, "shell", seed=61, lump=.05, n=det(k, 20, 8), rings=det(k, 5, 2), g0=.3, g1=.45)
+    if fallen: plate(k, (.4, .3, .2), (.5, 1, .2), .9, .6, "shell", bow=.25, g=.5, n=2, yaw=.4)
+    # the feeler stalks, in three rings, leaning a little outward, each a thin pale stalk with a green tip
+    if k.d < 2:
+        for ring_i, (rr, many, tall) in enumerate(((1.7, 9, .9), (2.6, 13, 1.15), (3.4, 17, 1.35))):
+            nn = det(k, many, max(4, many // 2))
+            for j in range(nn):
+                a = j * 2 * math.pi / nn + ring_i * .23; ca, sa = math.cos(a), math.sin(a); t = tall * (.85 + .3 * rnd(ring_i * 17 + j, 3))
+                if fallen: t *= .25 + .3 * rnd(ring_i, j)
+                x, z = ca * rr, sa * rr; lean = .12 + .05 * ring_i
+                sweep(k, [(x, .04, z), (x + ca * lean * .4, t * .6, z + sa * lean * .4), (x + ca * lean, t, z + sa * lean)], .06, .025, "shell", n=4, g0=.55 + .1 * ring_i, g1=.6 + .1 * ring_i, opt=7 if (j + ring_i) % 7 == 3 else 0)
+                if k.d == 0 and not fallen: blob(k, (x + ca * lean, t + .03, z + sa * lean), .05, .07, .05, "copperrib", g=.9, n=5, seed=j)
+    elif not fallen:   # far: the rings as one low mass of tone
+        for rr in (1.7, 2.6, 3.4): sweep(k, [(math.cos(a) * rr, .45, math.sin(a) * rr) for a in [i * 2 * math.pi / 10 for i in range(11)]], .35, .35, "shell", n=4, g0=.6, g1=.6)
+
+
+@build("listening_floor")
+def listening_floor(k):
+    listening_parts(k)
+
+
+@ruin("listening_floor")
+def listening_floor_ruin(k):
+    listening_parts(k, fallen=True)
+
+
+ORDER = ["bug_burrow", "psy_tower", "hive", "hive_garden", "hive_pit", "bug_hole", "turning_place", "hearth", "moulting_hall", "cistern", "listening_floor"]   # v0.3.3 (v033-ages): the grown works; v0.3.4 (v034-hive): the Cistern, the Listening floor
 
 
 # ================================================================================================ writing and checking

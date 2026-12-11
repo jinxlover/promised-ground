@@ -161,10 +161,11 @@ public sealed partial class BattleSim
         if (PersonBugs) { if (!hive && p.Warren is null && p.Den is { Stands: true }) p.Warren = RaiseWarren(p); return; } // v0.2.1: the person grows pits, gardens and towers; a colony's home grows by itself, once
         var lacks = (p.Pit is null || p.Pit.Ruin) && o is { Left: > 0 } || !hive && (p.Tower is null || p.Tower.Ruin) || p.Garden is null || p.Garden.Ruin || !hive && (p.Garden2 is null || p.Garden2.Ruin);
         if (!Noticed(MendClock + k, lacks)) return; if ((_tick / 20) % 10 != 0 && p.Pit is not null && p.Tower is not null) return;
-        if ((p.Pit is null || p.Pit.Ruin) && o is { Left: > 0 }) p.Pit = Raise("hive_pit", o.X, o.Z, 0, MathF.Min(o.Radius, 40)) ?? p.Pit;
-        if (!hive && (p.Tower is null || p.Tower.Ruin)) p.Tower = Raise("psy_tower", p.X, p.Z, 25, 60) ?? p.Tower;
-        if (p.Garden is null || p.Garden.Ruin) p.Garden = Raise("hive_garden", p.X, p.Z, 40, 110) ?? p.Garden;
-        if (!hive && (p.Garden2 is null || p.Garden2.Ruin)) p.Garden2 = Raise("hive_garden", p.X, p.Z, 40, 110) ?? p.Garden2;
+        // v0.3.4 (v034-hive, B15): a fallen work that left a husk is grown again on it, for husk.share of its price, half grown (RaiseOn); else a new one as before
+        if ((p.Pit is null || p.Pit.Ruin) && o is { Left: > 0 }) p.Pit = RaiseOn(p.Pit) ?? Raise("hive_pit", o.X, o.Z, 0, MathF.Min(o.Radius, 40)) ?? p.Pit;
+        if (!hive && (p.Tower is null || p.Tower.Ruin)) p.Tower = RaiseOn(p.Tower) ?? Raise("psy_tower", p.X, p.Z, 25, 60) ?? p.Tower;
+        if (p.Garden is null || p.Garden.Ruin) p.Garden = RaiseOn(p.Garden) ?? Raise("hive_garden", p.X, p.Z, 40, 110) ?? p.Garden;
+        if (!hive && (p.Garden2 is null || p.Garden2.Ruin)) p.Garden2 = RaiseOn(p.Garden2) ?? Raise("hive_garden", p.X, p.Z, 40, 110) ?? p.Garden2;
         if (!hive && p.Warren is null && p.Den is { Stands: true }) p.Warren = RaiseWarren(p); // v0.1.2 (rooms W4, the owner): a new colony grows one Warren, once
         HiveRidges(p, k); // v0.3.4 (contract; v034-walls): a threatened place grows its ridges (the computer Hive only)
     }
@@ -224,7 +225,7 @@ public sealed partial class BattleSim
                 ref var b = ref _b[i]; if (!b.Able || b.Riding || !Worker(b) || b.Role != Role.Porter && !home) continue; ref var t = ref _task[i];
                 if (t.Duty == Duty.Carry && t.Other >= 0 && b.Carries < 0 && Fetchable(_b[t.Other]) && !MayCarry(t.Other)) { t.Duty = Duty.Rest; t.Other = -1; } // a fight came near: it waits
                 if (t.Duty == Duty.Carry && t.Other >= 0 && Fetchable(_b[t.Other])) continue; if (t.Duty == Duty.Carry && b.Carries >= 0) continue;
-                if (t.Duty == Duty.Fetch && (b.Load != 0 || (uint)t.Other < (uint)w.Buildings.Count && Ours(p, w.Buildings[t.Other]) && w.Buildings[t.Other].Stands && (b.Wait <= 0 || HasGoods(w.Buildings[t.Other])) && !(Calm() && NearOurs(who, w.Buildings[t.Other].X, w.Buildings[t.Other].Z, _d.Hive.Spare)))) continue;
+                if (t.Duty == Duty.Fetch && (b.Load != 0 || (uint)t.Other < (uint)w.Buildings.Count && Ours(p, w.Buildings[t.Other]) && (w.Buildings[t.Other].Stands || IsSpill(w.Buildings[t.Other])) /* v0.3.4 (v034-hive, B16) */ && (b.Wait <= 0 || HasGoods(w.Buildings[t.Other])) && !(Calm() && NearOurs(who, w.Buildings[t.Other].X, w.Buildings[t.Other].Z, _d.Hive.Spare)))) continue;
                 if (Errand(i) != ErrandNone) continue; var dead = FreeDead(h, i, who); if (dead >= 0) { t = new Task { Duty = Duty.Carry, Other = _hive.Dead[dead], X = _b[_hive.Dead[dead]].X, Z = _b[_hive.Dead[dead]].Z, Node = -1 }; _hive.DeadBy[dead] = i; continue; }
                 var src = Fullest(p, i, who); if (src is null) { if (t.Duty is Duty.Fetch or Duty.Carry) { t.Duty = Duty.Rest; t.Other = -1; } continue; } t = new Task { Duty = Duty.Fetch, Other = src.Slot, X = src.X, Z = src.Z, Node = -1 };
             }
@@ -237,15 +238,18 @@ public sealed partial class BattleSim
     private bool NearOurs(int who, float x, float z, float far) => NearKnown(who, x, z, far);
 
     /// <summary>A dig or garden of this place (a nest that moved to a new place leaves the old one's work).</summary>
-    private static bool Ours(HivePlace p, Structure s) => s == p.Pit || s == p.Garden || s == p.Garden2;
+    private static bool Ours(HivePlace p, Structure s) => s == p.Pit || s == p.Garden || s == p.Garden2 || s == p.Garden3 || s == p.Garden4 || s == p.Cistern && s.Ruin; // v0.3.4 (v034-hive): the third and fourth gardens; a fallen Cistern's husk holds its spill
 
     private static bool HasGoods(Structure s) { for (var g = 1; g < WarState.Goods; g++) if (s.Has[g] > 0) return true; return false; }
+    /// <summary>v0.3.4 (v034-hive, B25): what a Basket bug carries: hive.json loads.basket once the lesson "loads" (Wide baskets) is known, else hive.basket.</summary>
+    private int Basket() => Knows(Lesson.Loads) ? Math.Max(1, _d.Loads.Basket) : _d.Hive.Basket;
     private Good GoodAt(Structure s) => KindOf(s).Does == Purpose.Farm ? Good.Food : s.Patch >= 0 ? _w!.Planet.Patches[s.Patch].Good : Good.Iron;
 
     /// <summary>The dig or garden of the place with the most to carry; workers are spread over them by their number.</summary>
     private Structure? Fullest(HivePlace p, int i, int who)
     {
-        Structure? best = null; var bn = 0; var turn = i % 4; for (var k = 0; k < 4; k++) { var s = ((k + turn) % 4) switch { 0 => p.Pit, 1 => p.Garden, 2 => p.Garden2, _ => null }; if (s is null || !s.Stands || Calm() && NearOurs(who, s.X, s.Z, _d.Hive.Spare)) continue; var n = s.Has[(int)GoodAt(s)] + 1; if (n > bn) { bn = n; best = s; } } return best;
+        Structure? best = null; var bn = 0; var turn = i % 6; for (var k = 0; k < 6; k++) { var s = ((k + turn) % 6) switch { 0 => p.Pit, 1 => p.Garden, 2 => p.Garden2, 3 => p.Garden3, 4 => p.Garden4, _ => null }; if (s is null || !s.Stands || Calm() && NearOurs(who, s.X, s.Z, _d.Hive.Spare)) continue; var n = s.Has[(int)GoodAt(s)] + 1; if (n > bn) { bn = n; best = s; } } // v0.3.4 (v034-hive): six turns, the gardens 3 and 4
+        if (SpillOf(p) is { } spill && (best is null || bn <= 1)) best = spill; return best; // v0.3.4 (v034-hive, B16): a fallen Cistern's spill lies in its husk to be dug again (only when the digs and gardens have nothing better)
     }
 
     /// <summary>Every five seconds: our dead lying anywhere join the list of the dead (its own are put there when they fall).</summary>
@@ -280,7 +284,7 @@ public sealed partial class BattleSim
     {
         var w = _w!; var m = _hive; ref var v = ref _b[body]; var r = _d.Hive.Returns; m.BodiesHome++; /* v0.3.3 (contract; v033-ages): every body carried home, theirs or ours, counts toward its growth */ if (v.Side == Side.Bugs) { if (NestMake() is { } nest) { var each = r / MathF.Max(1, _d.Household.Size); for (var g = 1; g < WarState.Goods; g++) m.Owed[g] += nest.Cost[(Good)g] * each; } }
         else { m.Owed[(int)Good.Food] += 2 * r; m.Owed[(int)Good.Iron] += r; Taken(ref v); }
-        for (var g = 1; g < WarState.Goods; g++) { var whole = (int)m.Owed[g]; if (whole <= 0) continue; m.Owed[g] -= whole; if (!w.Hive.Ruin) { w.Hive.Has[g] += whole; w.In[(int)Side.Bugs, g] += whole; m.Returned += whole; } }
+        PayOwed(); // v0.3.4 (v034-hive, B12): what comes back goes in only while there is room; the rest stays owed (BattleSim.War.Housing.cs)
         m.Points += v.Side == Side.Bugs ? Math.Max(0, Bp.PointsBug) : Math.Max(0, Bp.PointsHuman); // v0.2.1: lesson points for the person who plays the bugs (only a count in any other war)
         ref var t = ref _task[bearer]; t.Duty = Duty.Rest; t.Other = -1;
     }
@@ -298,11 +302,11 @@ public sealed partial class BattleSim
         if (t.Duty != Duty.Fetch) return false; var w = _w!; float tx, tz, stop;
         if (b.Load == 0)
         {
-            if ((uint)t.Other >= (uint)w.Buildings.Count || w.Buildings[t.Other] is not { } s || !s.Stands) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return true; }
+            if ((uint)t.Other >= (uint)w.Buildings.Count || w.Buildings[t.Other] is not { } s || !s.Stands && !IsSpill(s) /* v0.3.4 (v034-hive, B16): a Cistern's husk with its spill */) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); return true; }
             // Each to its own spot round the dig or garden, so they don't queue at one corner.
             var d0 = KindOf(s); var r = MathF.Sqrt(d0.HalfWide * d0.HalfWide + d0.HalfDeep * d0.HalfDeep) + 1.5f; var a = MathF.Atan2(b.X - s.X, b.Z - s.Z); tx = s.X + r * MathF.Sin(a); tz = s.Z + r * MathF.Cos(a); stop = 1.5f; // on its own side: never round the building
         }
-        else { var a = i * 2.39996f; tx = h.HomeX + 2.5f * MathF.Sin(a); tz = h.HomeZ + 2.5f * MathF.Cos(a); stop = 2f; }
+        else { var (hx, hz) = DropAt(h, b.X, b.Z); var a = i * 2.39996f; tx = hx + 2.5f * MathF.Sin(a); tz = hz + 2.5f * MathF.Cos(a); stop = 2f; } // v0.3.4 (v034-hive, B16): the nearer of its burrow and its place's Cistern
         float dx = tx - b.X, dz = tz - b.Z, d = MathF.Max(0.01f, MathF.Sqrt(dx * dx + dz * dz));
         if (d > stop && !(d < stop + 12 && b.Held > 0.8f)) /* in a crowd, nearly there is there */ { if (b.Held > 1 && b.Over <= 0) b.Over = 4; /* shut in by sleepers: over them */ float ux = dx / d, uz = dz / d, v = k.Walk * pace * (b.Load != 0 ? 0.85f : 1); Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * v, uz * v, true); Do(ref b, b.Load != 0 ? Act.Carry : Act.Walk); return true; }
         Move(i, ref b, 0, 0, false);
@@ -318,10 +322,14 @@ public sealed partial class BattleSim
         var w = _w!; ref var b = ref _b[f.A]; if (!b.Able) return;
         if (f.B >= 0)
         {
-            if (b.Load != 0 || (uint)f.B >= (uint)w.Buildings.Count) return; var s = w.Buildings[f.B]; if (!s.Stands || s.Side != Side.Bugs) { b.Wait = 3; return; } var g = (int)GoodAt(s); var n = Math.Min(_d.Hive.Basket, s.Has[g]); if (n <= 0) { b.Wait = 5; Do(ref b, Act.Idle); return; }
+            if (b.Load != 0 || (uint)f.B >= (uint)w.Buildings.Count) return; var s = w.Buildings[f.B]; if (s.Side != Side.Bugs) { b.Wait = 3; return; } if (s.Ruin) { SpillTaken(f.A, ref b, s); return; } /* v0.3.4 (v034-hive, B16): a Cistern's husk */ if (!s.Stands) { b.Wait = 3; return; }
+            var g = (int)GoodAt(s); var n = Math.Min(Basket(), s.Has[g]); if (n <= 0) { b.Wait = 5; Do(ref b, Act.Idle); return; } // v0.3.4 (v034-hive, B25): wide baskets once "loads" is known
             s.Has[g] -= n; b.Load = (byte)g; b.Many = (ushort)n; b.Wait = 0; Do(ref b, Act.Carry); return;
         }
-        if (b.Load == 0) return; if (!w.Hive.Ruin) { w.Hive.Has[b.Load] += b.Many; _hive.Delivered += b.Many; } b.Load = 0; b.Many = 0; b.Wait = 0; Do(ref b, Act.Walk);
+        if (f.B <= -2) { StripLift(f.A, ref b, -2 - f.B); return; } // v0.3.4 (v034-hive, B15): a Biter lifts a load of our iron off a wreck or ruin (BattleSim.War.Strip.cs)
+        if (b.Load == 0) return; if (!w.Hive.Ruin && w.Hive.Has[b.Load] >= BugRoom((Good)b.Load)) { b.Wait = 5; if (b.Act != Act.Idle) Do(ref b, Act.Idle); return; } // v0.3.4 (v034-hive, B12): the Hive's room is real: a full store, the basket waits
+        if (!w.Hive.Ruin) { w.Hive.Has[b.Load] += b.Many; _hive.Delivered += b.Many; } b.Load = 0; b.Many = 0; b.Wait = 0; Do(ref b, Act.Walk);
         SalvageDelivered(f.A); // v0.3.2 (v032-field, G10): one of our mines, carried home, is iron in the Hive now (BattleSim.War.Mines.cs)
+        StripDelivered(f.A); // v0.3.4 (v034-hive, B15): our iron stripped off a wreck or ruin, carried home (BattleSim.War.Strip.cs)
     }
 }

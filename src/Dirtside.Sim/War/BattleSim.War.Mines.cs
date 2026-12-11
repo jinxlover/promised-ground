@@ -192,7 +192,7 @@ public sealed partial class BattleSim
         took = true; if (_def is not { } bk || (uint)i >= (uint)_salvage.Length) { Move(i, ref b, 0, 0, false); return; } var fx = _bodyFx[i / Piece];
         if (b.Load != 0)
         {
-            var h = _houses[b.Group]; var a = i * 2.39996f; float tx = h.HomeX + 2.5f * MathF.Sin(a), tz = h.HomeZ + 2.5f * MathF.Cos(a);
+            var h = _houses[b.Group]; var (hx, hz) = DropAt(h, b.X, b.Z); /* v0.3.4 (v034-hive, B16): the nearer of its burrow and its place's Cistern */ var a = i * 2.39996f; float tx = hx + 2.5f * MathF.Sin(a), tz = hz + 2.5f * MathF.Cos(a);
             if (!WalkTo(i, ref b, tx, tz, 2, k.Walk * pace * MathF.Max(0.1f, Mnd.CarryPace), Act.Carry)) return;
             if (b.Wait <= 0) { fx.Add(FxKind.Toil, i, -1); b.Wait = 1; } if (b.Act != Act.Idle) Do(ref b, Act.Idle); return;
         }

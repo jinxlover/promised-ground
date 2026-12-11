@@ -154,10 +154,10 @@ public sealed partial class BattleSim
             return new BuildGuess(true, "", -1, d.Seconds * LineLength(o), pay);
         }
         float px = o.X, pz = o.Z; var box = Box(d, o.X, o.Z, Faces(o));
-        if (!over && !_g.Fits(box, _d.Builders.Steep, out var why2)) return No(why2, BlockerNear(d, px, pz)); // ui-build W4: built over one of ours, its own ground is taken already
+        if (!over && !_g.Fits(box, _d.Builders.Steep, out var why2)) { var by = BlockerNear(d, px, pz); return No(Find(by) is { Ruin: true, Side: Side.Humans } ? ClearRuinFirst : why2, by); } // ui-build W4: built over one of ours, its own ground is taken already; v0.3.4 (v034-hive): on our ruin, clear it first
         foreach (var s in _w.Buildings)
         {
-            if (s.Ruin && !s.Lies || s.Number == ignore) continue; /* v0.3.4 (contract; v034-hive): our staying ruin is in the way until cleared */ var k = KindOf(s); if (Lined(k) || k.Does == Purpose.Pile) continue; /* v0.1.2 (B1 2.5): a pile never blocks a building */ var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z); if (d2 < r * r) return No(s.Ruin ? ClearRuinFirst : "Too near to another building", s.Number); if (s.Ruin) continue;
+            if (s.Ruin && (!s.Lies || s.Side == Side.Bugs) || s.Number == ignore) continue; /* v0.3.4 (contract; v034-hive): our staying ruin is in the way until cleared; a bug husk blocks nobody's building beside it (only its own low block, through Fits) */ var k = KindOf(s); if (Lined(k) || k.Does == Purpose.Pile) continue; /* v0.1.2 (B1 2.5): a pile never blocks a building */ var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z); if (d2 < r * r) return No(s.Ruin ? ClearRuinFirst : "Too near to another building", s.Number); if (s.Ruin) continue;
             if (d.Gap > 0 && s.Kind == o.What && d2 < d.Gap * d.Gap) return No($"Too near another {d.Shown.ToLowerInvariant()}: {d.Gap:0} m between them", s.Number);
         }
         { var kept = false; AgeSpot(d, o.X, o.Z, Faces(o), ref kept); if (kept) return No(LandingHere); } // v0.3.3 (contract; v033-ages): a section's landing spot is kept
@@ -184,7 +184,7 @@ public sealed partial class BattleSim
     private int BlockerNear(BattleData.BuildingData d, float x, float z)
     {
         var best = -1; var bd = float.MaxValue;
-        foreach (var s in _w!.Buildings) { if (s.Ruin) continue; var k = KindOf(s); if (Lined(k) || k.Does == Purpose.Pile) continue; var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z); if (d2 < r * r && d2 < bd) { bd = d2; best = s.Number; } }
+        foreach (var s in _w!.Buildings) { if (s.Ruin && !s.Lies) continue; /* v0.3.4 (v034-hive): a lying ruin or husk is a block that can be in the way */ var k = KindOf(s); if (Lined(k) || k.Does == Purpose.Pile) continue; var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z); if (d2 < r * r && d2 < bd) { bd = d2; best = s.Number; } }
         return best;
     }
 

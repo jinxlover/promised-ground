@@ -197,7 +197,7 @@ public sealed partial class BattleSim
         {
             ref var wr = ref w.Wrecks[r]; if (!wr.Used || !wr.Doomed) continue; var code = -2 - wr.Number; var on = HandsOn(code);
             while (on < gang) { var u = NearestHand(new(wr.X, wr.Z)); if (u < 0) break; _handDigs[u] = code; _handStretch[u] = -1; on++; }
-            var n = 0; for (var u = 0; u < WorkerSlots; u++) if (_handDigs[u] == code) { var a = n++ * MathF.Tau / gang; HandTo(u, new Vector2(wr.X + 3 * MathF.Cos(a), wr.Z + 3 * MathF.Sin(a)), WreckBase + r); }
+            var n = 0; var e = WreckEdge(r); /* v0.3.4 (v034-hive, B15): round a ruin's edge, not its middle */ for (var u = 0; u < WorkerSlots; u++) if (_handDigs[u] == code) { var a = n++ * MathF.Tau / gang; HandTo(u, new Vector2(wr.X + e * MathF.Cos(a), wr.Z + e * MathF.Sin(a)), WreckBase + r); }
         }
     }
 
@@ -214,7 +214,7 @@ public sealed partial class BattleSim
     private void WreckLabour(int place, float p)
     {
         var list = _w!.Wrecks; if ((uint)place >= (uint)list.Length || !list[place].Used || !list[place].Doomed) return; list[place].Work += p / ISimView.TicksPerSecond / Math.Max(1, _d.Builders.HandsPerGang);
-        if (list[place].Work >= _d.Wrecks.ClearSeconds) { ClearWreck(list[place].Number); _w.CoverVersion++; }
+        if (list[place].Work >= (list[place].Kind == WreckKind.Ruin ? _d.Ruins.ClearSeconds : _d.Wrecks.ClearSeconds) /* v0.3.4 (v034-hive, B15): a ruin's own time */) { ClearWreck(list[place].Number); _w.CoverVersion++; }
     }
 
     /// <summary>Workers' labour on a building marked for Deconstruct: war.json deconstruct.perThing seconds of a gang takes it down, deconstruct.share of its price back

@@ -39,7 +39,7 @@ public sealed partial class BattleSim
             var all = _d.Hive.Lessons ?? []; var k = m.Learning; var part = (uint)k < (uint)all.Length ? LessonPart(k) : 0; var ship = false; ShipSeenByBugs(ref ship);
             var g0 = Infantry + _batteries.Length; // v0.3.1 (contract; v031-regroup): the last regroup, as group numbers
             var v = new BugNow(nests, bugs, psy, coming, cut, wild, bare, places, towers, m.Points, (uint)k < (uint)all.Length ? k : -1, part, ship, w.Hive.Known,
-                m.Regroups, m.RegroupFrom >= 0 ? g0 + m.RegroupFrom : -1, m.RegroupTo1 >= 0 ? g0 + m.RegroupTo1 : -1, m.RegroupX, m.RegroupZ, Grown: m.WorksGrown, DeadHome: m.BodiesHome, Growing: m.Growing);
+                m.Regroups, m.RegroupFrom >= 0 ? g0 + m.RegroupFrom : -1, m.RegroupTo1 >= 0 ? g0 + m.RegroupTo1 : -1, m.RegroupX, m.RegroupZ, Grown: m.WorksGrown, DeadHome: m.BodiesHome, Growing: m.Growing, TakeBack: Math.Clamp(Bp.TakeBack, 0, 1) /* v0.3.4 (v034-hive) */);
             GrowthSummary(ref v); return v; // v0.3.3 (contract; v033-ages): GrowNext, DeadNeed, GrowPart
         }
     }
@@ -65,7 +65,9 @@ public sealed partial class BattleSim
         for (var k = 0; k < m.Places.Count && n < into.Length; k++)
         {
             var p = m.Places[k]; var building = k == 0 ? w.Hive.Number : p.Den?.Number ?? -1;
-            into[n++] = new PlaceNow(building, p.X, p.Z, p.State, p.Bugs, p.Room, p.Nests, p.Field, Num(p.Pit), k == 0 ? -1 : Num(p.Tower), Num(p.Garden), Num(p.Garden2), Num(p.Warren), p.QueueN, p.AwakeAt >= 0);
+            var gardens = (Num(p.Garden) >= 0 ? 1 : 0) + (Num(p.Garden2) >= 0 ? 1 : 0) + (Num(p.Garden3) >= 0 ? 1 : 0) + (Num(p.Garden4) >= 0 ? 1 : 0);
+            into[n++] = new PlaceNow(building, p.X, p.Z, p.State, p.Bugs, p.Room, p.Nests, p.Field, Num(p.Pit), k == 0 ? -1 : Num(p.Tower), Num(p.Garden), Num(p.Garden2), Num(p.Warren), p.QueueN, p.AwakeAt >= 0,
+                gardens, Math.Clamp(Bp.GardensMost, 0, 4), p.Warrens, p.WarrenRoom, Num(p.Feeler), Num(p.Cistern)); // v0.3.4 (v034-hive): gardens and their most, housing warrens and their room, Listening floor, Cistern
         }
         return n;
         static int Num(Structure? s) => s is { Ruin: false } ? s.Number : -1;

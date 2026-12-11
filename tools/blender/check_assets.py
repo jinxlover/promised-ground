@@ -801,7 +801,7 @@ def selftest_places():
 # v0.1.1 (track bugart, plan A1 4.2): the bug works. Grown, packed and resin-set: their own layers, their growth order in each
 # vertex's Spare byte (growth << 3 | optional group), one mark that is not wild ground, only thin tips past the height.
 BUG_KINDS = ("hive", "hive_pit", "hive_garden", "bug_burrow", "psy_tower", "bug_hole")
-BUG_MORE = ("warren_", "turning_place", "hearth", "moulting_hall")   # v0.1.2 (warrenart): the Warrens, their ruins, the eggs and young are bug works too (not required kinds); v0.3.3 (v033-ages): the grown works
+BUG_MORE = ("warren_", "turning_place", "hearth", "moulting_hall", "cistern", "listening_floor")   # v0.1.2 (warrenart): the Warrens, their ruins, the eggs and young are bug works too (not required kinds); v0.3.3 (v033-ages): the grown works
 BUG_LAYERS = {"turf", "paste", "shell", "copperrib", "resin", "sap", "blackglass"}
 SHARED_LAYERS = {"earth", "lumps"}   # dug earth and broken ore belong to both sides
 WILD_LAYERS = {"turf", "earth"}      # what reads as more land from far off
