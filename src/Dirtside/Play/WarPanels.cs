@@ -234,6 +234,7 @@ public sealed partial class WarPanels : IPlayPart
         var many = ChosenCount(c); if (many > 1) ui.Text(Count(many), Ui.Glow, 15); // v0.1.2 (ui-build W4): several of one kind
         if (k.Does is Purpose.Depot or Purpose.Crate or Purpose.Magazine /* v0.3.4 (contract; v034-stores) */) { Holder(c, ui, b, k); ui.EndPanel(); return; } // v0.1.1 (A2, the owner): a supply depot or an ammo crate only shows what it holds
         if (k.Means != "") ui.Text(k.Means, Ui.Dim, 14); // v0.1.3 (#35, the owner: "Trench should be very simple"): the trench says nothing more than its name
+        BurningLine(ui, b); // v0.3.5 (contract; v035-siege, C13): "Burning" while it burns (Play/WarPanels.V035.cs)
         if (b.Ruin) ui.Text("In ruins. " + WarLabels.RuinWords + ".", Amber, 14); // v0.3.4 (v034-hand for v034-hive, B15)
         else if (b.Built < 1) ui.Text($"Being built, {WarBar.Done(b.Built)}%{WarLabels.Left(b.Built, b.Gain)}{(b.Why != "" ? ". " + b.Why : "")}", Amber, 14); // v0.3.4 (v034-hand, B20): and about how long is left
         else if (b.Why != "") ui.Text(b.Why, Amber, 14);
@@ -252,7 +253,7 @@ public sealed partial class WarPanels : IPlayPart
                 default: if (k.Fixed && b.Beds > 0) Home(ui, b); break; // v0.3.4 (v034-garrison, B23): the Foundry stack and the Mast keep their beds
             }
         _lettersOn = false; _keyTile = -1;
-        if (!b.Ruin && b.Built >= 1) { CrewRow(c, ui, b, k); FlagRow(c, ui, b, k); KitRows(c, ui, b, k); } // v0.3.2 (contract; WarPanelsV032.cs): v032-workers, v032-field, v032-orbit
+        if (!b.Ruin && b.Built >= 1) { CrewRow(c, ui, b, k); RecrewRow(c, ui, b, k); /* v0.3.5 (contract; v035-orders, C11): Crew it again (Play/WarPanels.V035.cs) */ FlagRow(c, ui, b, k); KitRows(c, ui, b, k); } // v0.3.2 (contract; WarPanelsV032.cs): v032-workers, v032-field, v032-orbit
         if (k.Does is not (Purpose.Headquarters or Purpose.Home)) Store(ui, b);
         ui.Space(4); if (k.Does != Purpose.Headquarters && !k.Fixed /* v0.3.4 (contract; v034-garrison): the ship and its sections, whatever they do */ && !(k.Does == Purpose.Home && !k.CanBuild) /* v0.3.3 (v033-ages): a section of the ship is never taken down */)
         {
@@ -339,6 +340,7 @@ public sealed partial class WarPanels : IPlayPart
     /// each make's tile says how many of it wait (3-hour run issue 15).</summary>
     private void Headquarters(PlayContext c, IUi ui, in BuildingNow b)
     {
+        StudyLine(ui, b); // v0.3.5 (contract; v035-raid, C17): "Study 2:10" while a young is studied here (Play/WarPanels.V035.cs)
         var w = _war!.War; ui.Text($"Population {w.Population} / {w.PopulationCap}", w.Population >= w.PopulationCap ? Amber : Ui.Bone, 14); ui.Text($"Its bunks add {b.Beds} to the limit; homes add the rest", Ui.Dim, 13); // v0.1.8 (ui, lead's note 2): the bunks are part of the limit, not a second count
         ui.Space(4); ui.Text("Make", Ui.Bone, 15); var queued = _war.CopyQueue(b.Number, _queue);
         var making = -1; for (var i = 0; i < queued; i++) if ((uint)_queue[i].Make < (uint)_makes.Count && _makes[_queue[i].Make].Made != Made.Research) { making = _queue[i].Make; break; } // v0.3.3 (v033-panel): the one being made now is underlined, as at the works

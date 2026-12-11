@@ -120,6 +120,9 @@ public sealed partial class BattleData
             Magazine = Or<MagazineData>(r, "war.json", "magazine"), Quarry = Or<QuarryData>(r, "war.json", "quarry"), BuildPages = Or<string[]>(r, "war.json", "buildPages"),
             Warrens = Or<WarrensData>(v, "hive.json", "warrens"), Husk = Or<HuskData>(v, "hive.json", "husk"), Strip = Or<StripData>(v, "hive.json", "strip"), Cistern = Or<CisternData>(v, "hive.json", "cistern"),
             Feeling = Or<FeelingData>(v, "hive.json", "feeling"), Loads = Or<LoadsData>(v, "hive.json", "loads"), Ridges = Or<HiveRidgesData>(v, "hive.json", "ridges"),
+            // ---- v0.3.5 (contract, War/V035Data.cs)
+            Burning = Or<BurningData>(r, "war.json", "burning"), FireHere = Or<FireHereData>(r, "war.json", "fireHere"), Recrew = Or<RecrewData>(r, "war.json", "recrew"),
+            Carcass = Or<CarcassData>(r, "war.json", "carcass"), Raid = Or<RaidData>(r, "war.json", "raid"),
         };
     }
 }

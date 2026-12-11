@@ -156,6 +156,15 @@ public enum OrderKind : byte
     /// <summary>v033-ages (H02): the bug player grows the Hive's next work (Turning place, Hearth, Moulting hall). Group -1, Man -1; What = the work's building kind
     /// (<see cref="BuildingInfo.Number"/>); X, Z, ToX, ToZ as a Build (ToX, ToZ: a point it faces). The bugs' order only.</summary>
     Grow,
+
+    // ---- v0.3.5 (contract, E:/Dirtside-data/v035-prep/contract.md). Appended in this order; until the track named fills each, the rules ignore it (nothing happens).
+    /// <summary>v035-orders (C10): Group = a squad of ours; X, Z = the spot. Its able riflemen, leader and machine gunner fire at that spot for war.json fireHere.seconds (the Suppress
+    /// code); any move ends it. A squad order (Battle/BattleSim.Orders.cs keeps it out of the war orders). Not queued (Then has no meaning).</summary>
+    FireAt,
+    /// <summary>v035-orders (C11): Group = a Sky gun or Gun nest of ours (its Number) whose crew is all gone: a new crew is raised at the ship and walks to it.</summary>
+    Recrew,
+    /// <summary>v035-raid (C17): Group = a squad of ours; What = a bug Warren's Number. The squad clears it, and its first man in takes one young alive in a cradle. A war order (GiveWar).</summary>
+    TakeAlive,
 }
 
 public enum FireSize { Short, Full, UntilTold }
@@ -190,7 +199,8 @@ public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, f
     int Squads = 1, int Level = 0, float ToNext = 0, uint Kits = 0, byte Aide = 0, int Asleep = 0, int Team = 0,
     bool Carrying = false, byte Stance = 0, bool HoldFire = false, // v0.1.2 (C0)
     int Packed = 0, // v0.1.2 (artillery W2): guns of a battery out of their pits (packed up, dragged, towed): a Move to the battery drags them
-    bool Flight = false); // v0.3.3 (contract; v033-bomber): a household of the Hive raised as a flight of Mourners (its panel is the Flight panel)
+    bool Flight = false, // v0.3.3 (contract; v033-bomber): a household of the Hive raised as a flight of Mourners (its panel is the Flight panel)
+    float FireX = float.NaN, float FireZ = float.NaN); // v0.3.5 (contract; v035-orders, C10): where the squad fires here now (NaN: it doesn't)
 
 /// <summary>How well a place hides a man: in the open, behind low cover, behind high cover.</summary>
 public enum CoverLevel : byte { Open, Low, High }

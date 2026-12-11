@@ -69,6 +69,9 @@ public sealed partial class BattleSim
             case OrderKind.FallFlag: if (ours is not null) FallFlagOrder(ours, o); break; // v032-field (G15)
             case OrderKind.FireHold or OrderKind.FireWalk or OrderKind.Shell: GunsOrder(o); break; // v032-guns (G04, G21)
             case OrderKind.Call: CallOrder(o); break; // v032-orbit (G01)
+            // ---- v0.3.5 (contract; BattleSim.V035.cs hooks): each track fills its own.
+            case OrderKind.Recrew: RecrewOrder(o); break; // v035-orders (C11): Crew it again
+            case OrderKind.TakeAlive: TakeAliveOrder(o); break; // v035-raid (C17): Take alive (a squad's war order, as the Sower's FireMission)
         }
     }
 
@@ -525,6 +528,7 @@ public sealed partial class BattleSim
     /// <summary>A built building is mended by so many team-seconds (men, or a Plough); every 10 team-seconds cost builders.mendIron. One thread.</summary>
     private void MendBy(Structure s, float team)
     {
+        var beat = false; BeatOut(s, team, ref beat); if (beat) return; // v0.3.5 (contract; v035-siege, C13): a fire is beaten out first (BattleSim.V035.cs)
         if (WipeLight(s, team)) return; // v0.1.2 (defences W3): resin on a spotlight's glass is wiped first (BattleSim.War.Light.cs)
         if (WallMend(s, team)) return; // v0.3.4 (v034-walls): resin cleaned off a gate, a filled ditch dug again (BattleSim.War.Walls.cs)
         var bd = _d.Builders; var full = FullHp(s); if (s.Hp >= full) return; // v0.3.4 (contract; v034-garrison): FullHp
@@ -629,7 +633,7 @@ public sealed partial class BattleSim
     /// <summary>A building loses health. Pen against its armour decides how much of the damage counts. From: the body that did it, or -1. One thread.</summary>
     private void HurtWall(int slot, float damage, float x, float z, float pen, int from, float at)
     {
-        var w = _w!; if ((uint)slot >= (uint)w.Buildings.Count) return; var s = w.Buildings[slot]; if (s.Ruin) return; var d = KindOf(s); var mine = from >= 0 ? _b[from].Side : Side.Nobody; if (mine == s.Side) return; if (WallPieceHurt(s, damage, x, z, pen, from)) return; /* v0.3.4 (v034-walls): a wall's crib or a Ridge's piece takes it (BattleSim.War.Walls.cs) */ damage *= GateBite(s, from); /* Biters at a gate: gate.bite */ if (damage >= _d.Stacks.BreachHit) Breached(s, damage, x, z, at); /* v0.1.2 (rooms W4): explosives open a wall */ var hurt = damage * Math.Clamp(0.55f + (pen - d.Armour) * 0.25f, 0.02f, 1); s.Hp -= hurt;
+        var w = _w!; if ((uint)slot >= (uint)w.Buildings.Count) return; var s = w.Buildings[slot]; if (s.Ruin) return; var d = KindOf(s); var mine = from >= 0 ? _b[from].Side : Side.Nobody; if (mine == s.Side) return; if (WallPieceHurt(s, damage, x, z, pen, from)) return; /* v0.3.4 (v034-walls): a wall's crib or a Ridge's piece takes it (BattleSim.War.Walls.cs) */ damage *= GateBite(s, from); /* Biters at a gate: gate.bite */ if (damage >= _d.Stacks.BreachHit) Breached(s, damage, x, z, at); /* v0.1.2 (rooms W4): explosives open a wall */ var hurt = damage * Math.Clamp(0.55f + (pen - d.Armour) * 0.25f, 0.02f, 1); s.Hp -= hurt; Caught(s, _flaming); /* v0.3.5 (contract; v035-siege, C13): a hit may leave it alight (BattleSim.V035.cs) */
         if (_tick - s.HurtAt > 600 && s.Side == Side.Humans) Lost(); if (_tick - s.HurtAt > 600 && s.Side == Side.Bugs) BugsLost(); /* v0.2.1 */ s.HurtAt = _tick; Fought(x, z); _w!.Squares.Heat(x, z, _tick + 200); if (s.Side == Side.Bugs && mine == Side.Humans) WorkHurt(s); /* v0.1.1: its place wakes (BattleSim.War.HiveOpen.cs) */ if (s.Hp <= 0) Wreck(s);
     }
 

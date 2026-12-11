@@ -35,7 +35,9 @@ public sealed partial class BattleData
         /* v0.3.4 (contract): v034-stores Magazines it keeps, m from any home, Goods yards an age, Deep shafts and Ploughed farms at most (ShaftLeast, at the end: ore a mine has left before a Deep shaft goes over it); v034-walls m inside the edge and half length of its wall;
            v034-hive our ruins it clears at once; v034-thatch Sky guns it keeps, m between them, m a Thatch's spot moves before it is sent again, s a stone's spot counts */
         int Magazines = 1, float MagazineFromHomes = 40, int YardsPerAge = 1, int ShaftsMost = 3, int PloughedMost = 3, float WallIn = 10, float WallHalf = 50, int RuinsAtOnce = 2,
-        int SkyGuns = 3, float SkyGunGap = 30, float ThatchMoved = 60, float StoneWithin = 600, int ShaftLeast = 20000);
+        int SkyGuns = 3, float SkyGunGap = 30, float ThatchMoved = 60, float StoneWithin = 600, int ShaftLeast = 20000,
+        /* v0.3.5 (contract): v035-shipai a depot that won't fit steps back toward the ship by DepotBack m, DepotTries times; v035-siege walls it plates at once; v035-orders m from its buildings it plugs bug holes within */
+        float DepotBack = 10, int DepotTries = 4, int PlatesMost = 2, float PlugNear = 250);
 
     /// <summary>One entry of a humanAi list: the thing's own name in war.json (a building, recipe, make or kit; for mines the ore's Good name), and how many.</summary>
     public sealed record HumanAiPick(string Name, int Many = 0);

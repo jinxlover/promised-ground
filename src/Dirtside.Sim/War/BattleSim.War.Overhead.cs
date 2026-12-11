@@ -67,7 +67,7 @@ public sealed partial class BattleSim
     /// <summary>Why a call can't be made anywhere now ("": it can), with its price. The words are made once (consts, NotEnough).</summary>
     private string CallWhyNot(int n, out Cost price)
     {
-        price = default; if (_w is null) return CallOnlyWar; if (BugEyes) return CallNotOurs; if (CallRow(n) is not { } r) return CallUnknown; SizeCalls(); price = CallPrice(r);
+        price = default; if (_w is null) return CallOnlyWar; if (BugEyes) return CallNotOurs; if (CallRow(n) is not { CanCall: true } r) return CallUnknown; /* v0.3.5 (contract): a row not offered yet (canCall false) is refused as unknown */ SizeCalls(); price = CallPrice(r);
         if (_callReady[n] > _tick * Dt) return CallNotReady; var on = 0; foreach (ref readonly var c in _calls.AsSpan()) if (c.On && c.Stage != (byte)CallStage.Off) on++; if (on >= Math.Clamp(Oh.Most, 1, _calls.Length)) return CallTooMany;
         if (r.Kind == CallKind.Weapons && !AnyKitKnown(r)) return CallNeedsResearch; if (!Unlocked(r.Needs)) return CallNeedsResearch; // v0.3.3 (v033-ages): a call behind its age (orbital shelling: age_3)
         for (var g = 1; g < WarState.Goods; g++) if (price[(Good)g] > 0 && Stored(Side.Humans, (Good)g) < price[(Good)g]) return NotEnough[g];
@@ -449,7 +449,7 @@ public sealed partial class BattleSim
         if (_w is null || BugEyes) return 0; SizeCalls(); var now = _tick * Dt; var n = 0;
         for (var k = 0; k < _d.Calls.Length && n < into.Length; k++)
         {
-            var r = _d.Calls[k]; var why = CallWhyNot(k, out var price);
+            var r = _d.Calls[k]; if (!r.CanCall) continue; /* v0.3.5 (contract): not on the calls bar until its track offers it */ var why = CallWhyNot(k, out var price);
             into[n++] = new CallInfo(k, r.Name, r.Shown, r.Means, r.Kind, price, r.Cooldown, MathF.Max(0, _callReady[k] - now), why, r.Delay);
         }
         return n;

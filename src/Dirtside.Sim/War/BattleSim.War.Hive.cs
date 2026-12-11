@@ -33,7 +33,7 @@ public sealed partial class BattleSim
         if (second == 3) { CountHive(); LinkHive(); }
         else if (second == 9) { GrowHive(); StepGrowths(); } // v0.3.3 (contract; v033-ages): the Hive's works (BattleSim.V033.cs)
         else if (second == 14) FlightHive(); // v0.3.3 (contract; v033-bomber): raising flights, raids, the trade (BattleSim.V033.cs)
-        else if (second == 15) { WorkHive(); MasonsHive(); } // v0.1.1: builders (BattleSim.War.HiveOpen.cs)
+        else if (second == 15) { WorkHive(); MasonsHive(); HealCraters(); } // v0.1.1: builders (BattleSim.War.HiveOpen.cs). v0.3.5 (contract; v035-bugs, C16): then Masons heal craters (BattleSim.V035.cs)
         else if (second == 1) Opening(); // v0.1.1: how the war opens (BattleSim.War.HiveOpen.cs)
         else if (second == 17) WildHive();
         else if (second == 11) { MarkBodies(); if (_tick % 100 == 11) Lessons(); } // the owner's rule on bodies, and what it learns (BattleSim.War.HiveLearn.cs)

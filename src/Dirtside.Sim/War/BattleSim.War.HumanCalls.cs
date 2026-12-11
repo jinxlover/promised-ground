@@ -21,6 +21,7 @@ public sealed partial class BattleSim
                 CallKind.Shelling => HumanCrowdCall(n, r, Math.Max(1, ai.CallCrowd)),
                 CallKind.Bombing => HumanCrowdCall(n, r, Math.Max(1, ai.CallBombCrowd)),
                 CallKind.Supply => HumanAmmoCall(n),
+                CallKind.Plug => PlugCall(n), // v0.3.5 (contract; v035-orders, C12): HumanPlugCall (BattleSim.V035.cs)
                 _ => HumanKitCall(n, r, ai.CallFitFar),
             };
             if (o is { } call) { HumanDecide(KeyCall + n, call); return; }

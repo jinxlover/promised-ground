@@ -79,6 +79,11 @@ internal sealed class Structure
     /// <summary>v034-hive (B06, B15): Housing, a warren the bugs grew as housing (it adds room to its place); Price, the share of its price paid (a regrowth on a husk pays less; Take back
     /// gives back from it); Lies, our staying ruin (or a husk) stands as a low block (cover, in the way).</summary>
     public bool Housing; [Save.Starts(1f)] public float Price = 1; public bool Lies;
+    // ---- v0.3.5 (contract, E:/Dirtside-data/v035-prep/contract.md). Each owned by the track named; until it fills them they stay as set here and change nothing. Saved with the war.
+    /// <summary>v035-siege (C13): Alight, seconds it has burnt (0: not burning); Beat, team-seconds of beating the fire out so far.</summary>
+    public float Alight, Beat;
+    /// <summary>v035-raid (C17): the tick a young's study here ends (0: none). The view's BuildingNow.Study is the seconds left.</summary>
+    public int Study;
     public bool Stands => Built >= 1 && !Ruin;
 }
 
@@ -114,6 +119,15 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
     /// <summary>The age step whose section is coming (its make number, -1 none); AgeStage: 0 none, 1 its spot is kept while it is researched, 2 it falls; AgeKind: the section's building kind
     /// (-1 none); AgeX, AgeZ, AgeYaw: where it stands; AgeLands: the battle second it touches down. The age itself is worked out from Known (never saved).</summary>
     [Save.Starts(-1)] public int AgeMake = -1; public byte AgeStage; [Save.Starts(-1)] public int AgeKind = -1; public float AgeX, AgeZ, AgeYaw, AgeLands;
+    // ---- v0.3.5 (contract, E:/Dirtside-data/v035-prep/contract.md). Each owned by the track named. Saved.
+    /// <summary>v035-bugs (C16): the war's fresh craters, a ring of MostCraters (CraterN: the next slot written; the oldest is replaced): where, how wide (m), the tick it was made
+    /// (CraterAt -1: the slot is free), Mason-seconds of healing done on it, and the Masons at work on it now.</summary>
+    public const int MostCraters = 64;
+    public readonly float[] CraterX = new float[MostCraters], CraterZ = new float[MostCraters], CraterR = new float[MostCraters], CraterWork = new float[MostCraters];
+    public readonly int[] CraterAt = Free(MostCraters); public readonly byte[] CraterMasons = new byte[MostCraters]; public int CraterN;
+    /// <summary>v035-raid (C17): a study's share of research that found nothing queued at the ship; the next research takes it.</summary>
+    public float StudyOwed;
+    private static int[] Free(int n) { var a = new int[n]; Array.Fill(a, -1); return a; }
 }
 
 /// <summary>Build 5 (C11): one wreck that waits to be cleared. Used: the place is taken. IronBack: what clearing it gives back.</summary>
@@ -260,6 +274,7 @@ public sealed partial class BattleSim
     private void Wreck(Structure s, bool quiet = false)
     {
         if (s.Ruin) return; NetFell(s); /* v0.1.4 (note 9): a linked store's pooled goods aren't lost (BattleSim.War.Store.cs) */ Evict(s); var d = KindOf(s); var stood = s.Built >= 1; s.Ruin = true; s.RuinAt = stood && !quiet && d.Does != Purpose.Pile ? _tick : LongFaded; /* final pass: a pile blown apart is scattered, no ruin stands */  /* owed-rules review: LongFaded, not a tick before the fade, which was below 0 in a war's first ruins.fade seconds and so never faded */ /* Build 5 (buildings-wire W4): a ruin fades from now (RuinAge); one taken down or never finished is gone at once */ s.Doomed = false; if (stood) InfluenceMoved(s); /* Build 5: a ruin gives no influence */ s.Hp = 0; s.Busy = 0; s.Version++; MagazineFalls(s, quiet); /* v0.3.4 (contract; v034-stores): before its goods are lost */ Array.Clear(s.Has); if (stood && Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Tube >= 0) { _tubes[s.Tube].Missing = true; _tubes[s.Tube].Rounds = 0; s.Tube = -1; }
+        FellBurning(s, quiet); // v0.3.5 (contract; v035-siege, C13): a building that falls alight falls Burnt (BattleSim.V035.cs)
         if (_flaming && !quiet) s.Burnt = true; // v0.1.1 (A1 W7, W10): flame brought it down (BattleSim.War.BugRules.cs)
         if (stood && !quiet && (s.Side == Side.Bugs ? s.Burnt : d.HalfWide > 0)) if (_field.Land is { } scorched) GroundScorch(scorched, s.X, s.Z, s.Side == Side.Bugs ? MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep)) : MathF.Max(d.HalfWide, d.HalfDeep), Side.Nobody); // Build 5 (buildings-wire W4): the soil under it is burnt, and stays so when the ruin has faded; v0.1.1: under a bug work only if flame killed it
         if (d.Does == Purpose.BugHole && !quiet) BlownIn(s); // v0.1.1 (A1.10): explosives closed it (BattleSim.War.BugRules.cs)
@@ -380,7 +395,7 @@ public sealed partial class BattleSim
     /// <summary>The war's own part of a tick, one thread, always in this order. Groups have thought, nobody has moved yet.</summary>
     private void StepWar()
     {
-        StepDefences(); /* v0.1.2 (defences W3): the night, spotlights, wire and traps (BattleSim.War.Wire.cs) */ Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); StepCalls(); StepKitCrates(); /* v0.3.2 (contract; v032-orbit, BattleSim.V032.cs) */ StepPosts(); /* v0.3.4 (contract; v034-sky): the Sky guns and Gun nests, one thread */ StepAide(); if (!PlayedByPerson(Side.Humans)) StepHumanMind(); /* v0.3: whenever no person plays the ship (a far one who left too); v0.2.1 (humanai): the ship played by the computer in a war played as the bugs (BattleSim.War.HumanMind.cs) */ if (_tick % 20 == 7) { StepDigIn(); StepRepairDepots(); } /* Build 5 (C0): once a second */ StepAges(); /* v0.3.3 (contract; v033-ages): a section falls (BattleSim.V033.cs) */ } if (!Frozen(Side.Bugs)) { StepHive(); if (_tick % 5 == 3) StepVergers(); StepFlights(); /* v0.3.3 (contract): v033-hill, v033-bomber (BattleSim.V033.cs) */ } FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy(); if (_tick % ISimView.TicksPerSecond == 7) { StepMedics(); StepChrisms(); /* v0.3.1 (contract; v031-medbug, BattleSim.War.Chrism.cs) */ } StepDanger(); /* v0.3.1 (v031-bugmove): the danger maps fade and are swept (BattleSim.War.Danger.cs) */
+        StepDefences(); /* v0.1.2 (defences W3): the night, spotlights, wire and traps (BattleSim.War.Wire.cs) */ Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); StepCalls(); StepKitCrates(); /* v0.3.2 (contract; v032-orbit, BattleSim.V032.cs) */ StepPosts(); /* v0.3.4 (contract; v034-sky): the Sky guns and Gun nests, one thread */ StepAide(); if (!PlayedByPerson(Side.Humans)) StepHumanMind(); /* v0.3: whenever no person plays the ship (a far one who left too); v0.2.1 (humanai): the ship played by the computer in a war played as the bugs (BattleSim.War.HumanMind.cs) */ if (_tick % 20 == 7) { StepDigIn(); StepRepairDepots(); } /* Build 5 (C0): once a second */ StepAges(); /* v0.3.3 (contract; v033-ages): a section falls (BattleSim.V033.cs) */ } if (!Frozen(Side.Bugs)) { StepHive(); if (_tick % 5 == 3) StepVergers(); StepFlights(); /* v0.3.3 (contract): v033-hill, v033-bomber (BattleSim.V033.cs) */ } FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy(); if (_tick % ISimView.TicksPerSecond == 7) { StepMedics(); StepChrisms(); /* v0.3.1 (contract; v031-medbug, BattleSim.War.Chrism.cs) */ } StepDanger(); /* v0.3.1 (v031-bugmove): the danger maps fade and are swept (BattleSim.War.Danger.cs) */ if (_tick % ISimView.TicksPerSecond == 11) Step035(); /* v0.3.5 (contract): v035-siege fires, v035-bugs the big dead, v035-raid the young (BattleSim.V035.cs) */
     }
 
     /// <summary>Once a second everybody who has far to go says where, so the maps he walks by are kept.</summary>
@@ -394,7 +409,7 @@ public sealed partial class BattleSim
     private bool HomeGround(float x, float z) { float dx = x - _w!.Hive.X, dz = z - _w.Hive.Z; return dx * dx + dz * dz < 260 * 260; }
 
     /// <summary>The dead are gone after a while, so their places serve again.</summary>
-    private void Rot() { var lie = _d.Builders.DeadLie; for (var i = _tick % 40; i < _b.Length; i += 40) { ref var b = ref _b[i]; if (b.Act == Act.Dead && !b.Gone && b.Carrier < 0 && b.ActTime > lie) b.Gone = true; } }
+    private void Rot() { var lie = _d.Builders.DeadLie; for (var i = _tick % 40; i < _b.Length; i += 40) { ref var b = ref _b[i]; if (b.Act == Act.Dead && !b.Gone && b.Carrier < 0 && b.ActTime > lie && !IsCarcass(i) /* v0.3.5 (contract; v035-bugs, C15): a big dead bug lying as cover never rots while it holds iron */) b.Gone = true; } }
 
     private void Marks() { var w = _w!; w.Mark = (w.Mark + 1) % 12; for (var s = 0; s < 3; s++) for (var g = 0; g < WarState.Goods; g++) { w.InWas[w.Mark, s, g] = w.In[s, g]; w.OutWas[w.Mark, s, g] = w.Out[s, g]; } }
 

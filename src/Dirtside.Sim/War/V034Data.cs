@@ -52,7 +52,8 @@ public sealed partial class BattleData
     /// back in a ditch; Spill: m out a breached crib's earth spills; CribSeen, CribCut: m past its reach a bug sees a crib between it and its man, and cuts at it.</summary>
     public sealed record WallsData(float Every = 3, float Half = 0.6f, float Height = 2.2f, float Step = 1.3f, float StepAt = 1.5f, float StepWide = 1.4f, float DitchAt = 2.4f, float PieceHp = 3000,
         float VsBlast = 0.5f, float Teeth = 0.5f, float Bite = 2, float VsBlade = 1, float Need = 4, float Under = 0.35f, float Redig = 20, float JointClear = 0.3f,
-        float Clear = 0.15f, float Fill = 1.8f, float Spill = 1.2f, float CribSeen = 3, float CribCut = 2.5f);
+        float Clear = 0.15f, float Fill = 1.8f, float Spill = 1.2f, float CribSeen = 3, float CribCut = 2.5f,
+        /* v0.3.5 (contract; v035-siege, C14): a plated crib's health, the share of a bite against its armour, the share of a blast it takes */ float PlateHp = 6000, float PlateTeeth = 0.3f, float PlateBlast = 0.35f);
 
     /// <summary>v034-walls (B02). Open: m within which one of ours heading to it opens it; Shut: m within which a bug shuts it; Gap: m round its span a body holds it open; Swing: s the
     /// leaves take; Hold: s at least between two changes; Bite: times for Biters; Snap: m from a wall's axis it snaps on; Apart: m between two gates on a wall; Clean: team-seconds to clean resin; Causeway: radius of the earth under it, and how far past its leaves the ditch and step stop;
@@ -127,5 +128,6 @@ public sealed partial class BattleData
 
     /// <summary>v034-walls (B07): the computer Hive's ridges. After: s since a place was last threatened within which it grows them; Out: m from the place; Piece: m of each line; Pieces: lines;
     /// Near: m within which a Ridge already counts.</summary>
-    public sealed record HiveRidgesData(float After = 600, float Out = 75, float Piece = 30, int Pieces = 3, float Near = 150);
+    public sealed record HiveRidgesData(float After = 600, float Out = 75, float Piece = 30, int Pieces = 3, float Near = 150,
+        /* v0.3.5 (contract; v035-bugs, C09): arcs it tries for a place's ridges, each further out by OutMore m */ int Rings = 3, float OutMore = 40);
 }

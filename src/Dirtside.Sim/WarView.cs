@@ -101,6 +101,8 @@ public enum Purpose : byte
     Feeler,
     /// <summary>v034-hive (B16): the Cistern (our soldiers' "Cask pit"): a bug store and drop-off for Basket bugs.</summary>
     Cistern,
+    /// <summary>v0.3.5 (contract; v035-raid, C17): a young of the Hive taken alive, in a cradle our men carry (as a crate, never a store of goods). Never built: made by the take.</summary>
+    Cradle,
 }
 
 /// <summary>What kinds of building are lines and which are dug, so tools and rules ask one place instead of naming Bank and Trench.</summary>
@@ -186,7 +188,8 @@ public readonly record struct MakeInfo(int Number, string Name, string Shown, st
 public readonly record struct BuildingNow(int Number, int Kind, Side Side, float X, float Z, float Yaw, float Built, float Health, float HealthFull, float Busy, int Crew, int CrewFull, int Recipe, bool Ruin, float RallyX, float RallyZ, string Why, bool Known = true, float Long = 0,
     int RallyOn = -1, int Teams = 0, float Gain = 0, int Inside = 0, int Room = 0, bool Flooded = false, bool LastSeen = false, ulong Dug = 0, bool Waiting = false, bool Doomed = false, Good Short = Good.None, HoleClosed Closed = HoleClosed.Open,
     byte Takes = 7, int Pair = -1, int Beds = 0, bool Enough = false, int Secured = -1, int RoomsCleared = 0, int RoomsAll = 0, int Floors = 0, bool Cut = false, uint EggsGone = 0, bool Flag = false,
-    int CrewMost = 0, int CrewHand = 0, bool FallBack = false, float Stock = -1, byte Supply = 0, /* v0.3.4 (contract; v034-hive, B06): a warren the bugs grew as housing (adds room to its place) */ bool Housing = false); /* v0.1.2 (C0): see BuildingNow's summary */ // Build 5 (gaps): Short: what a Waiting ghost is short of now (None: the goods are there; it waits for builders). Closed (owed-rules review): how a bug hole closed, as PlaceView.Closed
+    int CrewMost = 0, int CrewHand = 0, bool FallBack = false, float Stock = -1, byte Supply = 0, /* v0.3.4 (contract; v034-hive, B06): a warren the bugs grew as housing (adds room to its place) */ bool Housing = false,
+    /* v0.3.5 (contract): v035-siege (C13) Alight, it burns now; Burnt, it fell to flame; v035-raid (C17) Study, seconds left of a young's study here (0: none) */ bool Alight = false, bool Burnt = false, float Study = 0); /* v0.1.2 (C0): see BuildingNow's summary */ // Build 5 (gaps): Short: what a Waiting ghost is short of now (None: the goods are there; it waits for builders). Closed (owed-rules review): how a bug hole closed, as PlaceView.Closed
 
 /// <summary>One kind of goods in one store. Coming: on its way there. Want: what the carriers try to keep there.
 /// Shared (v0.1.8 ui, item 23): Has and Most are every linked store's together (the ship and linked depots pool goods), not this building's own.</summary>
@@ -253,7 +256,7 @@ public readonly record struct TremorView(float X, float Z, float Radius, float S
 public readonly record struct HeaveView(float X, float Z, float Size, float Direction, float Strength = 1);
 
 /// <summary>What a wreck was (C11).</summary>
-public enum WreckKind : byte { Truck, Sower, Plough, Ox, HowitzerTank, /* v0.3.4 (contract): v034-thatch's Thatch; v034-hive's Ruin, the shadow of one of our fallen buildings (never drawn as a wreck) */ Thatch, Ruin } // v0.1.2 (C0): Belt and Inserter went with the belts; armour W4: the Ox and the howitzer tank leave wrecks
+public enum WreckKind : byte { Truck, Sower, Plough, Ox, HowitzerTank, /* v0.3.4 (contract): v034-thatch's Thatch; v034-hive's Ruin, the shadow of one of our fallen buildings (never drawn as a wreck) */ Thatch, Ruin, /* v0.3.5 (contract; v035-bugs, C15): the shadow of a big dead bug lying as cover (never drawn as a wreck: the body is) */ Carcass } // v0.1.2 (C0): Belt and Inserter went with the belts; armour W4: the Ox and the howitzer tank leave wrecks
 
 /// <summary>A wreck that stays until it is cleared (Deconstruct or workers): where, its facing, what it was, and the iron clearing it gives back. Not cover; it blocks nobody; never mended.
 /// v0.3.1 (contract; v031-melee, plan 07 A.8): Lies: how the vehicle lay when it was wrecked (0 on its wheels, 1 on its side, 2 on its roof), so the wreck is drawn lying so.</summary>
@@ -426,7 +429,7 @@ public readonly record struct AgeNow(byte Age, int Next, byte Stage, int Kind, f
 // ---- v0.3.2 views (contract). Each is answered by the track named; until then the Copy calls return nothing.
 
 /// <summary>v032-orbit (G01): what a call from orbit is: heavy shells on a circle, a bombing run along a line, an ammunition crate, a weapon drop.</summary>
-public enum CallKind : byte { Shelling, Bombing, Supply, Weapons }
+public enum CallKind : byte { Shelling, Bombing, Supply, Weapons, /* v0.3.5 (contract; v035-orders, C12): a bore charge that shuts the bug holes and tunnels under its circle */ Plug }
 /// <summary>v032-orbit: where a call is in its life: a man points it out (Marking), the marker canister falls (Falling), the smoke stands (Coming), it lands (Landing); Off: called off
 /// (the man who pointed was lost and nobody else sees the spot), shown "Called off" a short while.</summary>
 public enum CallStage : byte { Marking, Falling, Coming, Landing, Off }
@@ -461,7 +464,7 @@ public readonly record struct LightView(int Number, float X, float Z, float Heig
 /// the place head's "mountAt", and "&lt;kind name&gt;_barrels.place" pitched at "barrelsAt" when that file exists (Places/MountDraw.cs, v034-sky).</summary>
 public readonly record struct MountView(int Building, byte Kind, float Yaw, float Pitch, bool Firing);
 /// <summary>defences W3, rooms W4: one piece of a building (a length of wire, a trap, a floor, a door): the building's Number, what kind of piece, where, its facing, and its state (0 whole .. 255 gone).</summary>
-public readonly record struct PieceView(int Building, byte Kind, float X, float Z, float Yaw, byte State);
+public readonly record struct PieceView(int Building, byte Kind, float X, float Z, float Yaw, byte State, /* v0.3.5 (contract; v035-siege, C14): a plated crib of a wall */ bool Plated = false);
 /// <summary>sergeant W5: one slot of a kit: what item (data/battle/items.json, by number; 0 empty) and how many.</summary>
 public readonly record struct KitSlot(ushort Item, ushort Count);
 /// <summary>sergeant W5: things lying on the ground: where, what item, how many.</summary>

@@ -4,7 +4,7 @@ The one description of everything that travels between a game and the server, an
 (`src/Dirtside/Net/Wire.cs`) and the server (`server/src`) both follow it. The design and its reasons are in
 `E:/Dirtside-data/mp-prep/00-plan.md`; who builds what is in `E:/Dirtside-data/mp-prep/contract.md`.
 
-**Protocol number: 5** (`Wire.Protocol`; the server's `PROTOCOL`). Any change to a message, frame, field, limit or word below raises it, here first.
+**Protocol number: 6** (`Wire.Protocol`; the server's `PROTOCOL`). Any change to a message, frame, field, limit or word below raises it, here first.
 
 v0.3.1 raised it from 1 to 2, once, for everything below marked v0.3.1 (the contract, `E:/Dirtside-data/v031-prep/contract.md`): v0.3.0 and v0.3.1 never meet.
 
@@ -455,3 +455,25 @@ frame section, no new order kind.
 - **Ground ops.** Trench `Flags` bit 0: bare (a wall's ditch, no timber). A quarry's steps are Scoop ops; a Ridge is Mound ops and, when it falls, Fill ops (turf) as before.
 - **Limits.** Unchanged. Mounts and SkyRings are packer lists (at most `Wire.MostListItems`).
 
+
+## 13. v0.3.5 (protocol 6): the siege
+
+Written by the contract before any track fills it. Everything travels by the packer as before (records grow at their ends); no new message kind, no new frame section, no new
+panel, no new ground op.
+
+- **Orders** (checked on the host as before; `Fits` now takes kinds up to TakeAlive):
+  `FireAt` (v035-orders): Group one of the side's own squads, X, Z on the map; the default check (own group). A squad order, never a war order; the rules refuse it from vehicles.
+  `Recrew` (v035-orders): Group a building of the side's own (a Sky gun or Gun nest; the rules check it is silent), Man -1.
+  `TakeAlive` (v035-raid): Group one of the side's own squads, What a bug building's Number (the rules check it is a living Warren with a young left), Man -1.
+  The bugs' side gives none of the three.
+- **Call kinds.** `CallKind.Plug` (after Weapons): the Plug call (v035-orders). A call row with `canCall` false is never in the guest's call list and is refused on the host.
+- **Round kinds.** `RoundKind.Plug` (after Sky): the Plug's bore charge in the Rounds frame. Shot and Blast happenings: What 21 the Plug's bore charge.
+- **Wreck kinds.** `WreckKind.Carcass` (after Ruin): the shadow of a big dead bug lying as cover (v035-bugs); the picture never draws it as a wreck (the body is drawn).
+- **Purposes.** `Purpose.Cradle` (after Cistern): a young taken alive (v035-raid), a building of ours like a crate; it travels in Buildings and Places as any building.
+- **View fields** (each a record grown at its end):
+  `BuildingNow` Alight, Burnt (v035-siege), Study (v035-raid: seconds left of a study there, 0 none);
+  `PlaceView.Charred` (a ruin of ours that fell burning; rides the Places frame as a bool after `Open`);
+  `PieceView.Plated` (a plated wall crib, v035-siege; in the Pieces panel);
+  `GroupInfo` FireX, FireZ (v035-orders: where a squad fires here now; NaN when it doesn't).
+- **Hover words.** InspectBug code 21 "Healing" (a Builder bug at a crater, v035-bugs).
+- **Limits.** Unchanged.

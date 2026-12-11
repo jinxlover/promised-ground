@@ -25,4 +25,10 @@ internal sealed class HumanMindState
     public int Fit = -1, FitId, FitKit = -1, FitHall = -1, FitSince, FitSent;
     /// <summary>v0.3.4 (contract; v034-thatch): the tick ours first saw a flyer or a stone fell near ours (-1: not yet); where and when the last stone fell near ours.</summary>
     [Save.Starts(-1)] public int FlyerAt = -1; public float StoneX, StoneZ; [Save.Starts(-100000)] public int StoneAt = -100000;
+    // ---- v0.3.5 (contract, E:/Dirtside-data/v035-prep/contract.md). Each owned by the track named. Saved.
+    /// <summary>v035-shipai (C03): the bearing its wall faces, decided once when its first wall is placed (NaN: not yet).</summary>
+    [Save.Starts(float.NaN)] public float WallYaw = float.NaN;
+    /// <summary>v035-raid (C17): the raid errand: its Clearing squad (-1 none) and that squad's first man's Id; Stage (the raid's own numbering); since when (tick); the next tick a raid may
+    /// start; the escort squad that follows it (-1 none).</summary>
+    [Save.Starts(-1)] public int Raid = -1; public int RaidId, RaidStage, RaidSince, RaidNext; [Save.Starts(-1)] public int RaidEscort = -1;
 }

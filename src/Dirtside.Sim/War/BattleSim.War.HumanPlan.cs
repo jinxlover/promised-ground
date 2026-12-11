@@ -31,7 +31,12 @@ public sealed partial class BattleSim
         HumanDefences(n);
         // v0.3.4 (contract): each track's own thought, in its own file (BattleSim.V034.cs names them); one decision each at most, through HumanDecide like the rest
         HumanStores(n); HumanGarrison(n); HumanWalls(n); HumanRuins(n); HumanPosts(n); HumanSky(n);
+        HumanPlates(n); // v0.3.5 (contract; v035-siege, C14): it plates its walls (BattleSim.V035.cs)
     }
+
+    /// <summary>v0.3.5 (contract; v035-shipai, C02): what the computer player can pay for now. The contract's body is the store alone (as v0.3.4); v035-shipai takes off what its own
+    /// waiting outlines and seat orders are owed. Every pay test of the computer player asks this.</summary>
+    private bool HumanAfford(in Cost c) => CanPay(Side.Humans, c);
 
     // ---- Makes at the ship
 

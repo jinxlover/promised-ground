@@ -31,7 +31,8 @@ public sealed partial class BattleData
     /// (FillCartridges, FillShells, FillRockets) and Building (its war.json kind); a weapon drop's Kits, Sets of each, FitSeconds to fit a squad within Reach m.</summary>
     public sealed record CallData(string Name = "", string Shown = "", string Means = "", CallKind Kind = CallKind.Shelling, float Cooldown = 300, float Delay = 30, float Radius = 0, float Length = 0,
         int Rounds = 0, float Over = 0, float Kg = 0, float Damage = 0, float Pen = 0, float VsBuildings = 1, float Spread = 0, float FireR = 0, float FireSeconds = 0, float FireHot = 0,
-        int Iron = 0, int Shells = 0, int Coal = 0, int FillCartridges = 0, int FillShells = 0, int FillRockets = 0, string Building = "", string[]? Kits = null, int Sets = 0, float FitSeconds = 8, float Reach = 12, /* v0.3.3 (contract; v033-ages): the research (a make name) it needs first, else "Needs Research" */ string? Needs = null)
+        int Iron = 0, int Shells = 0, int Coal = 0, int FillCartridges = 0, int FillShells = 0, int FillRockets = 0, string Building = "", string[]? Kits = null, int Sets = 0, float FitSeconds = 8, float Reach = 12, /* v0.3.3 (contract; v033-ages): the research (a make name) it needs first, else "Needs Research" */ string? Needs = null,
+        /* v0.3.5 (contract): false keeps the row off the calls bar and refused (as a building row's canBuild; the Plug's row until v035-orders flips it) */ bool CanCall = true)
     {
         /// <summary>What the call costs before what a drop packs (the track adds that).</summary>
         public Cost Price => new(Iron, 0, Coal, 0, Shells: Shells);

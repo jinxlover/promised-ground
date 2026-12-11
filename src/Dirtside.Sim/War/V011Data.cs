@@ -25,7 +25,8 @@ public sealed partial class BattleData
 
     /// <summary>A6.7 (opening W1): the Builder bug (Mason). PerNest: builders a nest brings; Build: growth one builder adds each second, as a share of the work's own pace; Most: builders
     /// counted at one work; Reach: metres from the work.</summary>
-    public sealed record MasonsData(int PerNest = 2, float Build = 1, int Most = 6, float Reach = 8, /* v0.3.4 (contract; v034-hive, B14): health a second a Mason mends; sap for each 100 health; Masons at one hurt work; share of health under which it is hurt */ float Mend = 4, float MendSap = 0.5f, int MendMost = 3, float MendBelow = 0.98f);
+    public sealed record MasonsData(int PerNest = 2, float Build = 1, int Most = 6, float Reach = 8, /* v0.3.4 (contract; v034-hive, B14): health a second a Mason mends; sap for each 100 health; Masons at one hurt work; share of health under which it is hurt */ float Mend = 4, float MendSap = 0.5f, int MendMost = 3, float MendBelow = 0.98f,
+        /* v0.3.5 (contract; v035-bugs, C16): the healing a Mason adds a second; Mason-seconds to heal a crater (times its radius over 2, at least once); m from its place it heals within; s after which a crater is left; Masons at one crater */ float Heal = 1, float HealSeconds = 30, float HealReach = 150, float HealFresh = 1800, int HealMost = 2);
 
     /// <summary>A6.5 (opening W1): a Listening Post hears bugs and colonies within Hear m (red dots on the small map), asked again every Every seconds.</summary>
     public sealed record ListenData(float Hear = 6000, float Every = 5);

@@ -15,13 +15,14 @@ public sealed partial class BattleSim
     {
         HumanErrands(); HumanHandOver(); HumanAttack(); HumanCrate(); HumanScout(); HumanKits(n); HumanHold(); // v0.3.2 (v032-guns, G04): its mortars hold a line while it defends (BattleSim.War.Guns032.cs)
         HumanThatches(); // v0.3.4 (contract; v034-thatch): never handed to the AI commander
+        HumanRaid(); // v0.3.5 (contract; v035-raid, C17): Take one alive, an errand (BattleSim.V035.cs)
     }
 
     /// <summary>A fighting squad of ours: soldiers (Clearing squads too) and the vehicles with crews that fight.</summary>
     private static bool Fights(Squad q) => q.Trade is Trade.Soldiers or Trade.Armed or Trade.GunTank or Trade.Tank;
 
     /// <summary>The squad is on one of the mind's errands.</summary>
-    private bool OnErrand(int k) { var m = _humans; return k == m.Scout || k == m.Crate || k == m.Fit; }
+    private bool OnErrand(int k) { var m = _humans; return k == m.Scout || k == m.Crate || k == m.Fit || k == m.Raid || k == m.RaidEscort; /* v0.3.5 (contract; v035-raid): the raid and its escort */ }
 
     /// <summary>The squad in this place is still the one the errand took (its place is given again when it is spent).</summary>
     private bool ErrandSquad(int k, int id) => (uint)k < (uint)Infantry && _squads[k] is { Used: > 0 } q && Standing(q) > 0 && _b[q.First].Id == id;

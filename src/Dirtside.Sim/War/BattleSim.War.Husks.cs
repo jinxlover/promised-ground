@@ -70,6 +70,7 @@ public sealed partial class BattleSim
     /// <summary>A wreck left the list (cleared, evicted or stripped bare): a ruin's shadow ends its ruin. One thread.</summary>
     private void ShadowGone(in Wreck was)
     {
+        CarcassGone(was); // v0.3.5 (contract; v035-bugs, C15): a big dead bug's shadow: its block goes (BattleSim.V035.cs)
         if (was.Kind != WreckKind.Ruin || was.Of <= 0 || _w is not { } w) return; foreach (var s in w.Buildings) if (s.Number == was.Of - 1) { if (s.Ruin) RuinEnds(s); return; }
     }
 

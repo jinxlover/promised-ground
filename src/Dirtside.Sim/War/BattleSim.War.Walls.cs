@@ -45,7 +45,7 @@ public sealed partial class BattleSim
     private int WallRow { get { WallRows(); return _wallRow; } }
     private int GateRow { get { WallRows(); return _gateRow; } }
 
-    private bool IsWallLine(Structure s) => s.Long > 0 && KindOf(s).Does == Purpose.Wall;
+    private bool IsWallLine(Structure s) => s.Long > 0 && KindOf(s).Does == Purpose.Wall && s.Improves < 0; // v0.3.5 (contract; v035-siege, C14): a plating outline over a wall is not a wall
     private bool IsRidgeLine(Structure s) => s.Long > 0 && KindOf(s).Does == Purpose.Ridge;
     /// <summary>Where a man stands on the wall's fire step at metre t (walls.stepAt inside).</summary>
     private Vector2 WallStep(Structure s, float t) => LinePoint(s, t, -s.Out * Wl.StepAt);

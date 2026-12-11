@@ -16,7 +16,7 @@ namespace Dirtside.Crowd;
 public sealed partial class CrowdPart
 {
     /// <summary>By kind: its damaged model's kind and its wreck's, or -1; whether it is a wreck (drawn upright when dead). The wreck kinds by <see cref="WreckKind"/> (-1: never drawn).</summary>
-    private int[] _damagedOf = [], _wreckOf = []; private bool[] _isWreck = []; private readonly int[] _wreckKind = [-1, -1, -1, -1, -1, -1, -1]; /* v0.3.4 (contract): by WreckKind, Thatch and Ruin too (a Ruin is never drawn: -1) */
+    private int[] _damagedOf = [], _wreckOf = []; private bool[] _isWreck = []; private readonly int[] _wreckKind = [-1, -1, -1, -1, -1, -1, -1, -1]; /* v0.3.4 (contract): by WreckKind, Thatch and Ruin too (a Ruin is never drawn: -1). v0.3.5 (contract): and Carcass (never drawn: the body is) */
     /// <summary>The Sower model's rocket and legs kinds, and its damaged model's kind; -1 when the stand-in is drawn.</summary>
     private int _rocket = -1, _legs = -1, _sowerDamaged = -1;
     /// <summary>The share of its health below which a vehicle shows its damaged model (war.json vehicleLooks.damagedBelow), read each tick.</summary>
@@ -68,7 +68,7 @@ public sealed partial class CrowdPart
     }
 
     /// <summary>Build 5 (W 7.8): by crowd kind, where a truck's, a Sower's or a Plough's smoke rises (its frame); NaN for every other kind. By wreck kind, the same for its wreck.</summary>
-    private Vector3[] _smokeOf = []; private readonly Vector3[] _wreckSmoke = [new(float.NaN), new(float.NaN), new(float.NaN), new(float.NaN), new(float.NaN), new(float.NaN), new(float.NaN)]; // v0.3.4 (contract): by WreckKind
+    private Vector3[] _smokeOf = []; private readonly Vector3[] _wreckSmoke = [new(float.NaN), new(float.NaN), new(float.NaN), new(float.NaN), new(float.NaN), new(float.NaN), new(float.NaN), new(float.NaN)]; // v0.3.4 (contract): by WreckKind (v0.3.5: Carcass)
 
     /// <summary>Build 5 (W 7.8, for EffectsPart): where the smoke of a living vehicle of sim kind <paramref name="simKind"/> rises, in its own frame (models face +X). False: it is not a
     /// truck, a Sower or a Plough.</summary>

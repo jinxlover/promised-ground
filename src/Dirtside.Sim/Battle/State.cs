@@ -44,7 +44,7 @@ internal enum Role : byte { Rifleman, Leader, Medic, Gunner, Assistant, Launcher
     /// and takes one man or a vehicle's tracks; v033-hill the Verger (our men's Hill bug, kind bug_verger): fills our trench lines; v033-bomber the Mourner (our men's Bomber bug,
     /// kind bug_mourner): flies, drops a stone, carries the dead home in pairs. None of them fights as a fighter of its household.</summary>
     Lych, Verger, Mourner }
-internal enum Duty : byte { Hold, Go, Fast, Help, Fetch, Rest, Scout, Mass, Probe, Attack, Back, Carry, Leave, Build }
+internal enum Duty : byte { Hold, Go, Fast, Help, Fetch, Rest, Scout, Mass, Probe, Attack, Back, Carry, Leave, Build, /* v0.3.5 (contract; v035-bugs, C16): a Mason healing a crater (Task.Other: the crater's slot in WarState) */ Heal }
 
 /// <summary>What the group asks of one member. Written only by the group, read by the body.</summary>
 /// <remarks>Way: 1 + the number of the war's way map that leads to X, Z; 0: none, straight there.</remarks>

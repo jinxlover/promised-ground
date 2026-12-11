@@ -154,6 +154,7 @@ public sealed partial class BattleSim
             // on a supply depot of ours: into it, the rest set down beside it (B2 2.1, so a crate can be taken back)
             var d = KindOf(s); l.Into = s.Number; float ax = l.X - s.X, az = l.Z - s.Z, al = MathF.Max(0.1f, MathF.Sqrt(ax * ax + az * az)); var off = MathF.Max(d.HalfWide, d.HalfDeep) + 2.6f; x = s.X + ax / al * off; z = s.Z + az / al * off;
         }
+        else ShipUnder(k, ref x, ref z); // v0.3.5 (contract; v035-raid, C17): a cradle set down on the ship (BattleSim.V035.cs)
         l.ToX = x; l.ToZ = z; if (SpotFor(x, z, l.Yaw, out var sx, out var sz, k)) { l.ToX = sx; l.ToZ = sz; } l.Unload = true; if (l.Stage == LiftCarrying) l.Stage = LiftToSpot; l.Still = 0; l.AskedAt = _tick - 1000; return true;
     }
 

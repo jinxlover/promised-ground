@@ -34,6 +34,8 @@ internal sealed class DefenceBook
     /// <summary>v0.3.2 (v032-field, G10), mines only: Found, the bugs know where it lies (a Biter sniffed it, or one of its belt went off near it); Claim, the Biter sent to dig it out
     /// (its body Id + 1; 0 none). Arrays may be missing in an older save: <see cref="MinesReady"/>.</summary>
     public bool[] Found = new bool[MostPieces]; public int[] Claim = new int[MostPieces];
+    /// <summary>v0.3.5 (contract; v035-siege, C14): a wall's crib is plated (steel faced; walls.plateHp). Cleared where a line's pieces are freed (v035-siege).</summary>
+    public readonly bool[] Plated = new bool[MostPieces];
     /// <summary>v0.3.2 (v032-field): a mine is hashed this far round (a Biter sniffs it from there; mines.sniff), set by the war before hashing.</summary>
     [Save.Made("set from the numbers each step")] public float MineReach = 2.5f;
     /// <summary>The mine arrays are there (an older save made without them gets them now). One thread.</summary>

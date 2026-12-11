@@ -246,6 +246,7 @@ public sealed partial class BattleSim
         foreach (var e in p.F.Eggs)
         {
             var bit = 1u << e.Bit; if ((rn.EggsGone & bit) != 0 || (rn.OursIn & ~rn.BugsIn & 1u << e.Room) == 0) continue; if (_tick % each > ISimView.TicksPerSecond) return;
+            var took = false; TakeYoung(s, rn, p, e, ref took); if (took) return; // v0.3.5 (contract; v035-raid, C17): a man of a squad told Take alive takes the young instead (BattleSim.V035.cs)
             for (var k = 0; k < rn.InN; k++) { var i = rn.In[k]; ref var b = ref _b[i]; if (b.Side != Side.Humans || !b.Able || b.Room - 1 != e.Room) continue; b.Act = Act.Strike; b.ActTime = 0; var w = World(s, e.At[0], e.At[2]); b.Yaw = b.AimYaw = MathF.Atan2(w.X - b.X, w.Y - b.Z); rn.EggsGone |= bit; s.Version++; _h.Add(new Happening(HappeningKind.Hit, 0.3f, -1, b.Id, 0, w.X, w.Y, rn.Foot + e.At[1], Vector3.UnitY, 1)); return; }
         }
     }
