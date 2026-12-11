@@ -56,11 +56,10 @@ public sealed partial class BattleSim
         if (one < 0) return;
         if (!m.Attacking)
         {
-            if (many < h.AttackAt || !HumanTarget(out var t)) return; HumanBoreAim(ref t); /* v0.3.6 (contract; v036-bore, D15) */ m.Attacking = true; m.AttackX = t.X; m.AttackZ = t.Y; HumanDecide(KeyAttack, new Told(OrderKind.Auto, one, t.X, t.Y, What: 2)); return;
+            if (many < h.AttackAt || !HumanTarget(out var t)) return; m.Attacking = true; m.AttackX = t.X; m.AttackZ = t.Y; HumanDecide(KeyAttack, new Told(OrderKind.Auto, one, t.X, t.Y, What: 2)); return;
         }
         if (many <= h.HoldAt) { m.Attacking = false; HumanDecide(KeyAttack, new Told(OrderKind.Auto, one, What: 1)); return; }
-        var aimed = HumanTarget(out var to); if (aimed) HumanBoreAim(ref to); // v0.3.6 (contract; v036-bore, D15): a running bug bore's known mouth
-        if (aimed && Vector2.DistanceSquared(to, new(m.AttackX, m.AttackZ)) > h.AimMoved * h.AimMoved) { m.AttackX = to.X; m.AttackZ = to.Y; HumanDecide(KeyAttack, new Told(OrderKind.Auto, one, to.X, to.Y, What: 2)); }
+        if (HumanTarget(out var to) && Vector2.DistanceSquared(to, new(m.AttackX, m.AttackZ)) > h.AimMoved * h.AimMoved) { m.AttackX = to.X; m.AttackZ = to.Y; HumanDecide(KeyAttack, new Told(OrderKind.Auto, one, to.X, to.Y, What: 2)); }
         else if (_w!.Aide.Mode != 2) HumanDecide(KeyAttack, new Told(OrderKind.Auto, one, m.AttackX, m.AttackZ, What: 2)); // the commander forgot it (it had nobody for a while): told again
     }
 

@@ -31,8 +31,6 @@ internal sealed class HivePlace
     public readonly int[] Queue = new int[16]; public int QueueN;
     /// <summary>v0.3.2 (v032-bugs, G08, G05): patrols it has raised so far (the first patrol.each are free), when it last sent one out, and when it last answered a summons.</summary>
     public int Patrols, PatrolAt = -100000, AnsweredAt = -100000;
-    /// <summary>v0.3.6 (contract; v036-bughand, D25): the raises it repeats, a bit each (bughand maps each raise it can queue to a bit). 0: none. Saved.</summary>
-    public ulong Repeats;
     /// <summary>v0.3.4 (contract; v034-hive, B06, B16, B26). BaseRoom: its room without housing warrens (-1: not set yet, read Room); WarrenRoom: what its housing warrens add (counted each second);
     /// Feeler, Cistern: its Listening floor and Cistern (null none; a fallen one stays a ruin, as Tower and Pit).</summary>
     [Save.Starts(-1)] public int BaseRoom = -1; [Save.Made("counted each second from the standing housing warrens (v034-hive)")] public int WarrenRoom; public Structure? Feeler, Cistern;
@@ -225,10 +223,6 @@ internal sealed class HiveMind
     [Save.Starts(-100000)] public int HousingAt = -100000; [Save.Starts(-100000)] public int CisternAt = -100000; [Save.Starts(-100000)] public int FeelerAt = -100000;
     /// <summary>v034-thatch (B05): Mourners lost to sky rounds (lesson "round" counts them); SkyFeltX/Z/At: where sky rounds that hurt a linked flight came from, and when (a ring of 16; SkyFeltN next).</summary>
     public int RoundLost; public readonly float[] SkyFeltX = new float[16], SkyFeltZ = new float[16]; public readonly int[] SkyFeltAt = NewFilled(16); public int SkyFeltN;
-    // ---- v0.3.6 (contract, E:/Dirtside-data/v036-prep/contract.md). Owned by v036-legs (D21, D22). Saved.
-    /// <summary>v036-legs: by household, the person's Shift-queued orders: household h's k-th waits at [h * hive.json bugPlayer.houseOrders + k] (QueueX, QueueZ: where; QueueKind: its
-    /// OrderKind as a byte), QueueN[h] of them. Sized at the start of a war (SizeHouseQueues, Battle/BattleSim.V036.cs); an old save lacks them: read through a length check.</summary>
-    public float[] QueueX = [], QueueZ = []; public byte[] QueueKind = []; public byte[] QueueN = [];
 
     private static int[] NewFilled(int n) { var a = new int[n]; Array.Fill(a, -1); return a; }
 }
@@ -241,6 +235,4 @@ internal enum Lesson : byte { Smoke, Soak, Flame, Gas, He,
     /// ("sky"). <see cref="HiveMind.LearnAt"/> has 16 slots.</summary>
     Pits, Hill, Sky,
     /// <summary>v0.3.4 (contract): v034-thatch flying round known sky guns (hive.json lesson "round"); v034-hive Basket bugs carry wide baskets (lesson "loads", shown "Wide baskets"). 11 of 16 slots.</summary>
-    Round, Loads,
-    /// <summary>v0.3.6 (contract; v036-bore, D10): the Deep Bore for the Hive (hive.json lesson "sinking"). 12 of 16 slots.</summary>
-    Sinking }
+    Round, Loads }

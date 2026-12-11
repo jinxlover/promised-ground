@@ -16,7 +16,7 @@ public sealed partial class BattleData
     public sealed record LiquidData(int MostTiles = 1024, int StepEvery = 4, float Pipe = 1, float Loss = 0.02f, float SetsFrom = 3, float SetsAfter = 15, float SetFlow = 0.15f,
         float Pour = 3, float BleedSeconds = 40, float TornSeconds = 6, float HitLitres = 0.3f, float SoakDry = 120, float SoakHolds = 30, float SoakWet = 10, float PressedSoak = 0.3f, float ChalkSoak = 0.5f,
         float SoilDries = 5, float Dry = 50, float Film = 2, float Flooded = 0.5f, float WadeBlood = 0.6f, float WadeJuice = 0.8f, float BugsWade = 0.3f, float VehicleWade = 0.5f, float FireDries = 3,
-        float PlumeSeconds = 20, float PlumeLong = 30, float StainFades = 24, /* v0.3.6 (contract; v036-bore, D13): water (Liquid.Water) loses WaterDries mm/h and soaks at WaterSoaks of the soil's rate */ float WaterDries = 20, float WaterSoaks = 0.25f);
+        float PlumeSeconds = 20, float PlumeLong = 30, float StainFades = 24);
 
     /// <summary>The base's influence (Z5 6; place-rules W3). Each building row's own "influence" (m) is its circle. PerBuilding: metres added to every circle for each building, up to
     /// CountMost; a building finished within EdgeBand m of the edge gets EdgeBonus times its circle. EdgeStep: the commander's step outward. RingOut: the base line's distance outside the edge.</summary>

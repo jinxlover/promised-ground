@@ -480,13 +480,12 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     private readonly CallNow[] _calls = new CallNow[16]; private readonly CallInfo[] _callInfos = new CallInfo[32]; private readonly KitLeftNow[] _crateKits = new KitLeftNow[64]; private readonly FlareView[] _flares = new FlareView[64]; // v0.3.2 (contract)
     private readonly TremorView[] _cracks = new TremorView[64]; // v0.3.3 (contract; v033-pit): at most hive.json lych.most (12) are settled at once; 64 is room
     private readonly MountView[] _mounts = new MountView[Wire.MostListItems], _mountsSeen = new MountView[Wire.MostListItems]; private readonly SkyRingNow[] _skyRings = new SkyRingNow[64]; // v0.3.4 (contract): the gun mounts; the bug side's sky rings (at most 32)
-    private readonly BoreNow[] _bores = new BoreNow[4]; private readonly LegNow[] _legs = new LegNow[Wire.MostListItems]; // v0.3.6 (contract): the bores (one a side); the guest's meeting points' legs
 
     /// <summary>Section Panels: the lists that changed (all in a full frame), in order, while they fit in <paramref name="most"/> bytes (the first always goes); the rest wait.</summary>
     private void Panels(PackW w, bool full, int most)
     {
         w.U8(Sec.Panels); var at = w.BeginLength(); var start = w.Length;
-        for (var id = (byte)Panel.Head; id <= (byte)Panel.Legs /* v0.3.6: the last panel */; id++)
+        for (var id = (byte)Panel.Head; id <= (byte)Panel.SkyRings /* v0.3.4: the last panel */; id++)
         {
             _scratch.Clear(); Gather((Panel)id, _scratch); var bytes = _scratch.Written;
             if (!full && _panelSent[id] is { } was && _panelLen[id] == bytes.Length && bytes.SequenceEqual(was.AsSpan(0, bytes.Length))) continue;
@@ -515,7 +514,7 @@ public sealed class NetHost : MatchLink, IOnlineSeat
             case Panel.Head:
                 {
                     var quiet = w.Quiet(out var why); ulong seenKinds = 0; if (Far == Side.Humans) for (var k = 0; k < 64; k++) if (War.KindSeen(k)) seenKinds |= 1UL << k;
-                    s.One(new HeadNow(w.AtWar, w.War, w.WorkersGroup, b.BugSummary, b.PsybugCost, quiet, why ?? "", (byte)War.End, w.PostHears, w.InfluenceVersion, seenKinds, War.FirstHousehold, War.PlayedByPerson(Side.Humans), War.PlayedByPerson(Side.Bugs), b.ChrismCost, b.LychCost, w.Ages, w.BoreInfo)); // v0.3.3 (protocol 4): w.Ages answers through the guest's eyes (the host asks Through its side)
+                    s.One(new HeadNow(w.AtWar, w.War, w.WorkersGroup, b.BugSummary, b.PsybugCost, quiet, why ?? "", (byte)War.End, w.PostHears, w.InfluenceVersion, seenKinds, War.FirstHousehold, War.PlayedByPerson(Side.Humans), War.PlayedByPerson(Side.Bugs), b.ChrismCost, b.LychCost, w.Ages)); // v0.3.3 (protocol 4): w.Ages answers through the guest's eyes (the host asks Through its side)
                     break;
                 }
             case Panel.Names:
@@ -617,9 +616,6 @@ public sealed class NetHost : MatchLink, IOnlineSeat
                     s.List<MountView>(_mountsSeen.AsSpan(0, n)); break;
                 }
             case Panel.SkyRings: s.List<SkyRingNow>(_skyRings.AsSpan(0, Far == Side.Bugs ? Fit(b.CopySkyRings(_skyRings), _skyRings.Length) : 0)); break; // v034-thatch: the bug guest's own knowledge
-            // ---- v0.3.6 (protocol 7; contract)
-            case Panel.Bores: s.List<BoreNow>(_bores.AsSpan(0, Fit(w.CopyBores(_bores), _bores.Length))); break; // v036-bore: no fog, both sides
-            case Panel.Legs: s.List<LegNow>(_legs.AsSpan(0, Fit(w.CopyLegs(_legs), _legs.Length))); break; // v036-legs: through the guest's eyes (its own side's legs)
         }
     }
 

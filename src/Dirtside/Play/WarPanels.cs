@@ -253,7 +253,7 @@ public sealed partial class WarPanels : IPlayPart
                 default: if (k.Fixed && b.Beds > 0) Home(ui, b); break; // v0.3.4 (v034-garrison, B23): the Foundry stack and the Mast keep their beds
             }
         _lettersOn = false; _keyTile = -1;
-        if (!b.Ruin && b.Built >= 1) { CrewRow(c, ui, b, k); RecrewRow(c, ui, b, k); /* v0.3.5 (contract; v035-orders, C11): Crew it again (Play/WarPanels.V035.cs) */ BoreRow(c, ui, b, k); /* v0.3.6 (contract; v036-borelook, D19): the Bore rig's Bore (Play/WarPanels.V036.cs) */ FlagRow(c, ui, b, k); KitRows(c, ui, b, k); } // v0.3.2 (contract; WarPanelsV032.cs): v032-workers, v032-field, v032-orbit
+        if (!b.Ruin && b.Built >= 1) { CrewRow(c, ui, b, k); RecrewRow(c, ui, b, k); /* v0.3.5 (contract; v035-orders, C11): Crew it again (Play/WarPanels.V035.cs) */ FlagRow(c, ui, b, k); KitRows(c, ui, b, k); } // v0.3.2 (contract; WarPanelsV032.cs): v032-workers, v032-field, v032-orbit
         if (k.Does is not (Purpose.Headquarters or Purpose.Home or Purpose.Cradle /* v0.3.5 (v035-raid): a cradle holds no goods */)) Store(ui, b);
         ui.Space(4); if (k.Does is not (Purpose.Headquarters or Purpose.Cradle /* v0.3.5 (v035-raid): never taken down */) && !k.Fixed /* v0.3.4 (contract; v034-garrison): the ship and its sections, whatever they do */ && !(k.Does == Purpose.Home && !k.CanBuild) /* v0.3.3 (v033-ages): a section of the ship is never taken down */)
         {

@@ -15,7 +15,7 @@ public sealed partial class BattleSim
     private ReadOnlySpan<int> LessonOf()
     {
         var all = _d.Hive.Lessons ?? []; if (_lessonOf.Length == all.Length) return _lessonOf; _lessonOf = new int[all.Length];
-        for (var k = 0; k < all.Length; k++) _lessonOf[k] = all[k].CanLearn && Enum.TryParse<Lesson>(all[k].Name, true, out var l) ? (int)l : -1; /* v0.3.6 (contract): a row with canLearn false is none of them (not offered, never learnt) */ return _lessonOf;
+        for (var k = 0; k < all.Length; k++) _lessonOf[k] = Enum.TryParse<Lesson>(all[k].Name, true, out var l) ? (int)l : -1; return _lessonOf;
     }
 
     private int LessonIndex(Lesson l) { var of = LessonOf(); for (var k = 0; k < of.Length; k++) if (of[k] == (int)l) return k; return -1; }

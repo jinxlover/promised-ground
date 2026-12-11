@@ -70,7 +70,7 @@ public sealed partial class BattleSim
             if (!_w.Rides[k].Rippling) continue; var t = FirstTruck + k; if ((uint)t >= (uint)_b.Length || !_b[t].Alive) continue; ref var v = ref _b[t]; var back = r0.BackHurt * 0.55f;
             Danger(v.X - MathF.Sin(v.Yaw) * back, v.Z - MathF.Cos(v.Yaw) * back, back + 1, back + 1, now, now + 1, DangerBack); // behind the rack: the Sower fires over the cab (the owner's answer)
         }
-        if (_w is not null) { FireMarks(now, most); CallDangers(now, most); /* v0.3.2 (contract; v032-orbit): a call's ring from its smoke to its last burst */ AgeDangers(now, most); /* v0.3.3 (contract; v033-ages): a falling section's ring */ BoreDangers(now, most); /* v0.3.6 (contract; v036-bore, D11): a bore's ring in its last seconds (BattleSim.V036.cs) */ }
+        if (_w is not null) { FireMarks(now, most); CallDangers(now, most); /* v0.3.2 (contract; v032-orbit): a call's ring from its smoke to its last burst */ AgeDangers(now, most); /* v0.3.3 (contract; v033-ages): a falling section's ring */ }
         // Bucketed for the men's reads.
         _dzGen++; if (_dzGen == int.MaxValue) { _dzGen = 1; Array.Clear(_dzStamp); }
         for (var k = 0; k < _dangerN; k++)

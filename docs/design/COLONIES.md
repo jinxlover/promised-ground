@@ -229,7 +229,7 @@ A second branch of research opens if you watch, spare Carriers and listen to the
 - **Overhead is made, not given.** A **launch lift** sends shells, bombs, crates and fuel up to the Tender. Calls still have cooldowns, and now each also uses stock. Run out, and the sky goes quiet. *(The free calls in DESIGN.md 12.7 apply to stand-alone Operations only.)*
 - **Trenches and works share ground.** A belt can feed a gun pit. A spoil heap is a wall. A drain is a ditch.
 - **Field works:** a rail gun on your own rails, a repair shop that moves up, a bakery behind the line.
-- **The Deep Bore** is a Great Work that takes a country's output for a season.
+- **The Deep Bore** is a Great Work that takes a country's output for a season. **Cut by the owner, 11 December 2026** (no superweapons, wonders or game enders).
 
 ---
 

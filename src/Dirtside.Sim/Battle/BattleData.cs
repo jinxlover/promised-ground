@@ -123,8 +123,6 @@ public sealed partial class BattleData
             // ---- v0.3.5 (contract, War/V035Data.cs)
             Burning = Or<BurningData>(r, "war.json", "burning"), FireHere = Or<FireHereData>(r, "war.json", "fireHere"), Recrew = Or<RecrewData>(r, "war.json", "recrew"),
             Carcass = Or<CarcassData>(r, "war.json", "carcass"), Raid = Or<RaidData>(r, "war.json", "raid"),
-            // ---- v0.3.6 (contract, War/V036Data.cs)
-            Bore = Or<BoreData>(r, "war.json", "bore"),
         };
     }
 }
