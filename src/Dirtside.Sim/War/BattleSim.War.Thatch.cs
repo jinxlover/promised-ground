@@ -91,9 +91,14 @@ public sealed partial class BattleSim
             float x = b.X, y = _g.Walk(b.X, b.Z), z = b.Z;
             if (Steered(i))
             {
-                r.Sky.Target = -1; float yawStep = MathF.Max(0, m.Traverse) * turn * Dt, liftStep = MathF.Max(0, m.Elevate) * turn * Dt;
-                r.Sky.Yaw = MathF.IEEERemainder(r.Sky.Yaw + Math.Clamp(Angle(r.Sky.Yaw, _steer.Yaw), -yawStep, yawStep), MathF.Tau);
-                r.Sky.Pitch = Math.Clamp(r.Sky.Pitch + Math.Clamp(Math.Clamp(_steer.Pitch, least, most) - r.Sky.Pitch, -liftStep, liftStep), least, most);
+                // By hand the mount turns toward the look as the sky rule's SkyTurn does, and its two clocks (the next round, the next burst) run down here, as SkyAim runs them while
+                // its crew lay it: without them SkyShoot would refuse every round after the first for as long as the Thatch is held.
+                r.Sky.Target = -1; r.Sky.Cool = MathF.Max(0, r.Sky.Cool - Dt); r.Sky.Pause = MathF.Max(0, r.Sky.Pause - Dt);
+                float yawStep = MathF.Max(0, m.Traverse) * turn * Dt, liftStep = MathF.Max(0, m.Elevate) * turn * Dt;
+                if (!float.IsFinite(r.Sky.Yaw)) r.Sky.Yaw = b.Yaw; if (!float.IsFinite(r.Sky.Pitch)) r.Sky.Pitch = least;
+                if (float.IsFinite(_steer.Yaw)) r.Sky.Yaw = MathF.IEEERemainder(r.Sky.Yaw + Math.Clamp(Angle(r.Sky.Yaw, _steer.Yaw), -yawStep, yawStep), MathF.Tau);
+                if (float.IsFinite(_steer.Pitch)) r.Sky.Pitch += Math.Clamp(Math.Clamp(_steer.Pitch, least, most) - r.Sky.Pitch, -liftStep, liftStep);
+                r.Sky.Pitch = Math.Clamp(r.Sky.Pitch, least, most); r.Sky.Firing = _tick - r.ShotAt < ISimView.TicksPerSecond / 2;
             }
             else
             {
