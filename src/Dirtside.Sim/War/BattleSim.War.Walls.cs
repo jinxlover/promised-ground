@@ -130,7 +130,7 @@ public sealed partial class BattleSim
         var at = LinePoint(host, t, 0);
         if (d.Does == Purpose.Gate) foreach (var g in _w!.Buildings) if (!g.Ruin && g.Number != ignore && g.GateAt == host.Number && KindOf(g).Does == Purpose.Gate && Vector2.Distance(new Vector2(g.X, g.Z), at) < MathF.Max(d.HalfWide * 2, Gt.Apart)) return new BuildGuess(false, GatesApart, -1, d.Seconds, pay, Blocker: g.Number);
         var yaw = host.Yaw + host.Out * MathF.PI / 2; var snapped = o with { X = at.X, Z = at.Y, ToX = at.X + MathF.Sin(yaw) * 10, ToZ = at.Y + MathF.Cos(yaw) * 10 };
-        return CanBuild(snapped, ignore, true, true);
+        return CanBuild(snapped, ignore, true, true) with { Snapped = true, SnapX = at.X, SnapZ = at.Y, SnapYaw = yaw }; // where the host puts it (the window's ghost may stand there)
     }
     private const string SealedWords = "Sealed"; // its label while resin holds it shut (Engineers clean it)
     private const string PutOnWall = "Put it on a wall", NotAtWallEnd = "Too near the wall's end", GatesApart = "Too near another gate";
@@ -288,15 +288,16 @@ public sealed partial class BattleSim
     /// <summary>One of ours (a man on his feet or a vehicle) within reach of gate s heads for it, or stands held there (Held over half a second). Reads the table.</summary>
     private bool OursAtGate(Structure s, float reach)
     {
-        var half = _g.Half; int x0 = HashAxis(s.X - reach - 4, half), x1 = HashAxis(s.X + reach + 4, half), z0 = HashAxis(s.Z - reach - 4, half), z1 = HashAxis(s.Z + reach + 4, half);
+        var far = reach + 24; var swing = MathF.Max(0.1f, Gt.Swing); var half = _g.Half; int x0 = HashAxis(s.X - far, half), x1 = HashAxis(s.X + far, half), z0 = HashAxis(s.Z - far, half), z1 = HashAxis(s.Z + far, half);
         for (var cz = z0; cz <= z1; cz++)
             for (var cx = x0; cx <= x1;)
             {
                 var from = Along(cz, ref cx, x1, out var to);
                 for (var e = from; e < to; e++)
                 {
-                    ref var n = ref _hashAt[e]; if (n.Side != Side.Humans || n.Down || n.Up) continue; float dx = s.X - n.X, dz = s.Z - n.Z, d2 = dx * dx + dz * dz; if (d2 > reach * reach) continue;
-                    if (_b[n.I].Held > 0.5f) return true; var v2 = n.VX * n.VX + n.VZ * n.VZ; if (v2 > 0.25f && dx * n.VX + dz * n.VZ > 0.3f * MathF.Sqrt(v2 * d2)) return true;
+                    ref var n = ref _hashAt[e]; if (n.Side != Side.Humans || n.Down || n.Up) continue; float dx = s.X - n.X, dz = s.Z - n.Z, d2 = dx * dx + dz * dz; if (d2 > far * far) continue;
+                    var v2 = n.VX * n.VX + n.VZ * n.VZ; var near = reach + MathF.Min(24, MathF.Sqrt(v2) * swing); if (d2 > near * near) continue; // a fast truck is met further out: the leaves are open when it gets there
+                    if (_b[n.I].Held > 0.5f) return true; if (v2 > 0.25f && dx * n.VX + dz * n.VZ > 0.3f * MathF.Sqrt(v2 * d2)) return true;
                 }
             }
         return false;
