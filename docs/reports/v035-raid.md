@@ -26,6 +26,19 @@ Done, 11 Dec 2026. Release build: 0 errors, 22 warnings (the old ones). No tests
 - The carriers' hover says "Carrying the cradle" / "Fetching the cradle"; the squad card says what it says today (no new squad word).
 - Take alive's refusals ride `FetchWhy` (as Get crate's): "Not a warren", "No young left", "One at a time", "Too few men", "Can't go in".
 
+## Review fixes (11 Dec 2026)
+- **The study at the ship was cancelled from the broad sides** (confirmed). The cradle is set down on a ring round the ship's middle (its longer half + `raid.shipOut`),
+  because a crate never stands within a building's longer half (CrateFits). The study now holds while the cradle is within that ring plus `supply.crateSetFrom` + 1 m
+  (`AtShip`), the same reach Settle can move it; the box test (`ShipNear`, + `raid.shipReach`) is kept only for where an Unload click counts as on the ship.
+- **The computer's raid**: stage 3 (guarding the study) now refreshes its clock while studied and, if the study breaks off, goes back to stage 2, where the cradle is
+  claimed for its squad again so its team takes it up; the `raid.aiMost` give-up now applies to every stage. No raid can hold its squads forever.
+- **Deconstruct on a cradle** (confirmed): the panel shows neither Deconstruct nor Store for a cradle, and the rules never mark one (click, drag, or its guess).
+- **Numbers in code** (confirmed): six appended to `raid` with settings lines: `shipReach` 6, `shipOut` 3.5, `doorOut` 2.5, `wishSeconds` 30, `aiTell` 20, `fetchMore` 150.
+- **Not confirmed note** (men in rooms near the cradle): made sure regardless. A cradle whose squad is still inside its Warren counts as guarded, so bugs never fetch it
+  while the clear goes on.
+- Left as is: `BuildingKind`'s small closure before CradleKind is cached (once per war, not per tick).
+- Shared files touched for these: `War/BattleSim.War.Deconstruct.cs` (three conditions), `Play/WarPanels.cs` (two conditions). Release build: 0 errors, 22 warnings.
+
 ## Shared files touched (outside raid's own), each a minimal hunk
 - `War/BattleSim.War.HiveMail.cs` (bugs'): one `case ErrandCradle` line in `OnErrand` (the contract had none).
 - `War/BattleSim.War.Build.cs`: `Gnaws` never at a cradle; `HurtWall` lets our own side hurt a cradle.

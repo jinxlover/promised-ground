@@ -67,6 +67,8 @@ public sealed partial class BattleSim
         var w = _w!; return (uint)c.Slot < (uint)w.Buildings.Count && w.Buildings[c.Slot].Number == c.Number ? w.Buildings[c.Slot] : Find(c.Number);
     }
     private static bool IsYoung(RoomFile.Egg e) => e.Piece == "warren_young";
+    /// <summary>A cradle (Deconstruct never marks one: it is carried, set down, fetched or destroyed, never taken down).</summary>
+    private bool Cradled(Structure s) => KindOf(s).Does == Purpose.Cradle;
 
     /// <summary>A Warren still holding a young (its nursery's young piece not broken nor taken).</summary>
     private bool YoungLeft(Structure s)
@@ -120,7 +122,7 @@ public sealed partial class BattleSim
     {
         var kind = CradleKind; if (kind < 0 || !Room()) return false; ref var b = ref _b[man]; var d = KindOf(s);
         var exit = NearestExit(s, p, rn, b.X, b.Z); var o = exit >= 0 ? ExitOut(s, p, rn, exit) : new Vector2(s.X, s.Z + d.HalfDeep + 4);
-        float ax = o.X - s.X, az = o.Y - s.Z, al = MathF.Max(0.1f, MathF.Sqrt(ax * ax + az * az)); ax /= al; az /= al; float x = o.X + ax * 2.5f, z = o.Y + az * 2.5f; var yaw = YawAlong(-az, ax); // across the way out
+        float ax = o.X - s.X, az = o.Y - s.Z, al = MathF.Max(0.1f, MathF.Sqrt(ax * ax + az * az)); ax /= al; az /= al; var door = MathF.Max(0, Rad.DoorOut); float x = o.X + ax * door, z = o.Y + az * door; var yaw = YawAlong(-az, ax); // across the way out
         if (SpotFor(x, z, yaw, out var sx, out var sz, -1, kind)) { x = sx; z = sz; }
         var slot = -1; for (var k = 0; k < _cradles.Length; k++) if (!_cradles[k].On) { slot = k; break; } if (slot < 0) return false;
         var c = Place(kind, x, z, yaw, 0); if (c is null) return false; c.Built = 1; c.Known = true; c.BugKnown = true; c.Version++; Foot(c); // made whole at once, as a crate is (no Finish: no building done)
@@ -131,18 +133,28 @@ public sealed partial class BattleSim
 
     // ---- Carried: set down, the ship
 
-    /// <summary>The ship's ground (and 6 m round it) holds x, z.</summary>
+    /// <summary>The ship's ground (and raid.shipReach m round it) holds x, z: an Unload there is on the ship.</summary>
     private bool ShipNear(float x, float z)
     {
-        var ship = _w!.Ship; if (ship.Ruin) return false; var d = KindOf(ship); var (sn, cs) = MathF.SinCos(ship.Yaw); float dx = x - ship.X, dz = z - ship.Z;
-        return MathF.Abs(dx * cs - dz * sn) <= d.HalfWide + 6 && MathF.Abs(dx * sn + dz * cs) <= d.HalfDeep + 6;
+        var ship = _w!.Ship; if (ship.Ruin) return false; var d = KindOf(ship); var (sn, cs) = MathF.SinCos(ship.Yaw); float dx = x - ship.X, dz = z - ship.Z, reach = MathF.Max(0, Rad.ShipReach);
+        return MathF.Abs(dx * cs - dz * sn) <= d.HalfWide + reach && MathF.Abs(dx * sn + dz * cs) <= d.HalfDeep + reach;
+    }
+
+    /// <summary>How far from the ship's middle a cradle is set down for its study: past its longer half by raid.shipOut, so it stands clear of the ship's ground whichever side its team
+    /// comes from (a crate never stands within a building's longer half: CrateFits).</summary>
+    private float ShipRing(Structure ship) { var d = KindOf(ship); return MathF.Max(d.HalfWide, d.HalfDeep) + MathF.Max(0, Rad.ShipOut); }
+
+    /// <summary>A cradle at x, z is still at the ship for its study: within ShipRing and the reach Settle may move it by (supply.crateSetFrom), and a metre more.</summary>
+    private bool AtShip(float x, float z)
+    {
+        var ship = _w!.Ship; if (!ship.Stands) return false; var r = ShipRing(ship) + MathF.Max(0, _d.Supply.CrateSetFrom) + 1; float dx = x - ship.X, dz = z - ship.Z; return dx * dx + dz * dz <= r * r;
     }
 
     /// <summary>UnloadOne, no supply depot there: a cradle unloaded on the ship goes down beside it, on the side its team comes from, for its study.</summary>
     partial void ShipUnder(int lift, ref float x, ref float z)
     {
-        if ((uint)lift >= (uint)_lifts.Length) return; ref var l = ref _lifts[lift]; if (!l.Young || !ShipNear(x, z)) return; var ship = _w!.Ship; var d = KindOf(ship);
-        l.Into = ship.Number; float ax = l.X - ship.X, az = l.Z - ship.Z, al = MathF.Max(0.1f, MathF.Sqrt(ax * ax + az * az)); var off = MathF.Max(d.HalfWide, d.HalfDeep) + 3.5f;
+        if ((uint)lift >= (uint)_lifts.Length) return; ref var l = ref _lifts[lift]; if (!l.Young || !ShipNear(x, z)) return; var ship = _w!.Ship;
+        l.Into = ship.Number; float ax = l.X - ship.X, az = l.Z - ship.Z, al = MathF.Max(0.1f, MathF.Sqrt(ax * ax + az * az)); var off = ShipRing(ship); // the study holds while AtShip: the same ring
         x = ship.X + ax / al * off; z = ship.Z + az / al * off;
     }
 
@@ -178,7 +190,7 @@ public sealed partial class BattleSim
     partial void StepRaid()
     {
         if (_w is not { } w || CradleKind < 0) return; SizeRaid(); const int T = ISimView.TicksPerSecond;
-        for (var k = 0; k < _raidWant.Length; k++) if (_raidWant[k] >= 0 && (_squads[k].Used == 0 || _squads[k].Enter != _raidWant[k] && _tick - _raidWantAt[k] > 30 * T)) _raidWant[k] = -1; // told elsewhere
+        for (var k = 0; k < _raidWant.Length; k++) if (_raidWant[k] >= 0 && (_squads[k].Used == 0 || _squads[k].Enter != _raidWant[k] && _tick - _raidWantAt[k] > MathF.Max(0, Rad.WishSeconds) * T)) _raidWant[k] = -1; // told elsewhere
         GiveOwed(w); var bugs = !Frozen(Side.Bugs); var study = 0;
         for (var ci = 0; ci < _cradles.Length; ci++)
         {
@@ -189,7 +201,7 @@ public sealed partial class BattleSim
             else
             {
                 c.X = s.X; c.Z = s.Z;
-                if (s.Study > 0) { if (!w.Ship.Stands || !ShipNear(s.X, s.Z)) s.Study = 0; else if (_tick >= s.Study) { StudyDone(ref c, s, w); continue; } else study = Math.Max(study, s.Study); }
+                if (s.Study > 0) { if (!AtShip(s.X, s.Z)) s.Study = 0; else if (_tick >= s.Study) { StudyDone(ref c, s, w); continue; } else study = Math.Max(study, s.Study); }
                 if (c.Squad >= 0) TakeUpAgain(ref c, s);
                 if (bugs) Fetch(ref c, ci, s);
             }
@@ -230,7 +242,7 @@ public sealed partial class BattleSim
     /// at it, it lifts it. A man coming near, or our team going for it, ends the errand.</summary>
     private void Fetch(ref CradleOut c, int ci, Structure s)
     {
-        var guarded = CountNear(s.X, s.Z, MathF.Max(0, Rad.Guard), Side.Humans) > 0;
+        var guarded = CountNear(s.X, s.Z, MathF.Max(0, Rad.Guard), Side.Humans) > 0 || (uint)c.Squad < (uint)Infantry && _squads[c.Squad].Used > 0 && _squads[c.Squad].Enter == c.Warren && Standing(_squads[c.Squad]) > 0; // its squad still clearing the Warren keeps it
         if (c.Bug >= 0)
         {
             if (guarded || Claimed(s) || !FetcherOk(c)) { EndFetch(ref c); return; }
@@ -242,7 +254,7 @@ public sealed partial class BattleSim
         foreach (var h in _houses)
         {
             if (h.Used == 0 || h.Able == 0 || Wild(h) || own && ((uint)h.I >= (uint)m.PlaceOf.Length || m.PlaceOf[h.I] != c.Place)) continue;
-            if ((h.X - s.X) * (h.X - s.X) + (h.Z - s.Z) * (h.Z - s.Z) > (far + 150) * (far + 150)) continue; // its bugs keep near it
+            if ((h.X - s.X) * (h.X - s.X) + (h.Z - s.Z) * (h.Z - s.Z) > (far + MathF.Max(0, Rad.FetchMore)) * (far + MathF.Max(0, Rad.FetchMore))) continue; // its bugs keep near it
             for (var i = h.First; i < h.First + h.Used; i++)
             {
                 ref readonly var b = ref _b[i]; if (b.Role is not (Role.Porter or Role.Biter) || !b.Able || b.Gone || b.Riding || InRoom(b) || b.Load != 0 || b.Carries >= 0 || Errand(i) != ErrandNone) continue;
@@ -355,8 +367,8 @@ public sealed partial class BattleSim
     {
         var m = _humans; var r = Rad; const float T = ISimView.TicksPerSecond; var k = m.Raid; var w = _w!;
         if (!ErrandSquad(k, m.RaidId)) { EndRaid(false); return; } if (m.RaidEscort >= 0 && !ErrandSquad(m.RaidEscort, _raidEscortId)) m.RaidEscort = -1;
-        if (m.RaidStage != 3 && _tick - m.RaidSince > MathF.Max(1, r.AiMost) * 60 * T) { EndRaid(m.RaidStage == 1); return; } // given up (its time runs only while nothing goes on: see below)
-        var q = _squads[k]; var tell = _tick - _raidAsked >= 20 * T; // its squads are told again at most every 20 s
+        if (_tick - m.RaidSince > MathF.Max(1, r.AiMost) * 60 * T) { EndRaid(m.RaidStage == 1); return; } // given up (its time runs only while nothing goes on: carried or studied, it is kept up to now below)
+        var q = _squads[k]; var tell = _tick - _raidAsked >= MathF.Max(1, r.AiTell) * T; // its squads are told again at most every raid.aiTell s
         if (m.RaidStage == 1)
         {
             for (var ci = 0; ci < _cradles.Length; ci++) if (_cradles[ci].On && _cradles[ci].Warren == _raidWarren && _cradles[ci].Squad == k) { _raidCradle = _cradles[ci].Number; break; }
@@ -380,10 +392,12 @@ public sealed partial class BattleSim
             {
                 if (!tell) return; _raidAsked = _tick;
                 if (ours && _lifts[lift].Unload) { HumanDecide(k, new Told(OrderKind.Move, k, w.Ship.X, w.Ship.Z)); if (m.RaidEscort >= 0) HumanDecide(m.RaidEscort, new Told(OrderKind.Move, m.RaidEscort, q.X, q.Z)); return; } // the squad walks home with its team
+                if (!ours && !c.Held && !Lifted(s)) _cradles[ci2].Squad = k; // on the ground, not studied: its team takes it up once the squad is by it (TakeUpAgain)
                 if (!ours) HumanDecide(k, new Told(OrderKind.Move, k, s.X, s.Z)); if (m.RaidEscort >= 0) HumanDecide(m.RaidEscort, new Told(OrderKind.Move, m.RaidEscort, s.X, s.Z)); // to it (out of the Warren), so its team takes it up
                 return;
             }
         }
+        if (s.Study > 0) m.RaidSince = _tick; else { m.RaidStage = 2; m.RaidSince = _tick; _raidAsked = _tick - (int)(MathF.Max(1, r.AiTell) * T); return; } // studied: kept; the study broken off (moved away): back to carrying it
         if (!tell) return; _raidAsked = _tick; HumanDecide(k, new Told(OrderKind.Move, k, s.X, s.Z)); if (m.RaidEscort >= 0) HumanDecide(m.RaidEscort, new Told(OrderKind.Move, m.RaidEscort, s.X, s.Z)); // guards it while it is studied
     }
 

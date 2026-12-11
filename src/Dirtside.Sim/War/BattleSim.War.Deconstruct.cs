@@ -58,7 +58,7 @@ public sealed partial class BattleSim
         if (from is From.Everything or From.Building)
             for (var k = 0; k < w.Buildings.Count; k++)
             {
-                var s = w.Buildings[k]; if (s.Side != Side.Humans || s.Ruin || Fixed(s) || from == From.Building && s.Kind != kind || (unmark ? !s.Doomed : s.Doomed)) continue;
+                var s = w.Buildings[k]; if (s.Side != Side.Humans || s.Ruin || Fixed(s) || Cradled(s) /* v0.3.5 (v035-raid): a young in its cradle is never taken down */ || from == From.Building && s.Kind != kind || (unmark ? !s.Doomed : s.Doomed)) continue;
                 if (!Inside(s, lx, hx, lz, hz) && !(from == From.Building && Over(s, x, z))) continue; Put(at, ref n, s.X, s.Z);
                 if (doing == MarkDo.Mark) Mark(s); else if (doing == MarkDo.Unmark) Unmark(s);
             }
@@ -91,7 +91,7 @@ public sealed partial class BattleSim
         var wreck = WreckNear(x, z, 4); if (wreck >= 0) { foreach (ref readonly var r in w.Wrecks.AsSpan()) if (r.Used && r.Number == wreck) marked = r.Doomed; return From.Wrecks; }
         { var shadow = RuinShadowAt(x, z); if (shadow >= 0) { marked = w.Wrecks[shadow].Doomed; return From.Wrecks; } } // v0.3.4 (v034-hive, B15): on one of our staying ruins: its shadow, a wreck to clear
         foreach (var s in w.Buildings) if (OpenHole(s) && OnHole(s, x, z)) { marked = s.Doomed; return From.Holes; } // v0.1.1: a bug hole
-        foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && !Fixed(s) && s.Long <= 0 && Over(s, x, z)) { kind = s.Kind; marked = s.Doomed; return From.Building; }
+        foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && !Fixed(s) && !Cradled(s) /* v0.3.5 (v035-raid): a young in its cradle is never taken down */ && s.Long <= 0 && Over(s, x, z)) { kind = s.Kind; marked = s.Doomed; return From.Building; }
         foreach (var s in w.Buildings) if (s.Side == Side.Humans && !s.Ruin && !Fixed(s) && s.Long > 0 && Over(s, x, z)) { kind = s.Kind; marked = s.Doomed; return From.Building; }
         return From.Everything;
     }
@@ -114,7 +114,7 @@ public sealed partial class BattleSim
     /// Either way the AI commander leaves the line it was (a deconstructed work is never laid again).</summary>
     private void Mark(Structure s)
     {
-        if (s.Ruin || s.Side != Side.Humans || Fixed(s) /* v0.3.3 (v033-ages) */) return; LeaveAideLine(s);
+        if (s.Ruin || s.Side != Side.Humans || Fixed(s) || Cradled(s) /* v0.3.5 (v035-raid): a young in its cradle is never taken down */ /* v0.3.3 (v033-ages) */) return; LeaveAideLine(s);
         if (s.Built < 1) { TakeDown(s, 1); return; }
         if (!s.Doomed) { s.Doomed = true; s.Undo = 0; s.Version++; }
     }
