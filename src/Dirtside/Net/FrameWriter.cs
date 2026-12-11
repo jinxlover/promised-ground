@@ -210,6 +210,9 @@ public enum Panel : byte
     Calls, CallInfos, CrateKits, Flares,
     /// <summary>v0.3.3 (protocol 4; contract). Cracks: IWar.CopyCracks through the guest's eyes (a packer list of TremorView: the cracked rings over settled Lychs it sees; v033-pit).</summary>
     Cracks,
+    /// <summary>v0.3.4 (protocol 5; contract). Mounts: IWar.CopyMounts, only those on buildings the guest's Buildings list holds (a packer list of MountView: v034-sky, v034-garrison).
+    /// SkyRings: IBugWar.CopySkyRings for the bug guest only (a packer list of SkyRingNow; empty for the ship's guest; v034-thatch).</summary>
+    Mounts, SkyRings,
 }
 
 /// <summary>The war at a glance through the guest's eyes (Panel.Head): what IWar, IBugWar and BattleSim answer without a list. End: the rules' BattleEnd as a byte.

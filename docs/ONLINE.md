@@ -1,10 +1,10 @@
-# Online play: the protocol (v0.3, v0.3.1, v0.3.2, v0.3.3)
+# Online play: the protocol (v0.3, v0.3.1, v0.3.2, v0.3.3, v0.3.4)
 
 The one description of everything that travels between a game and the server, and between the two games of a war. The game
 (`src/Dirtside/Net/Wire.cs`) and the server (`server/src`) both follow it. The design and its reasons are in
 `E:/Dirtside-data/mp-prep/00-plan.md`; who builds what is in `E:/Dirtside-data/mp-prep/contract.md`.
 
-**Protocol number: 4** (`Wire.Protocol`; the server's `PROTOCOL`). Any change to a message, frame, field, limit or word below raises it, here first.
+**Protocol number: 5** (`Wire.Protocol`; the server's `PROTOCOL`). Any change to a message, frame, field, limit or word below raises it, here first.
 
 v0.3.1 raised it from 1 to 2, once, for everything below marked v0.3.1 (the contract, `E:/Dirtside-data/v031-prep/contract.md`): v0.3.0 and v0.3.1 never meet.
 
@@ -12,6 +12,9 @@ v0.3.2 raised it from 2 to 3, once, for everything below marked v0.3.2 (the cont
 
 v0.3.3 raised it from 3 to 4, once, for everything below marked v0.3.3 (the contract, `E:/Dirtside-data/v033-prep/contract.md`): v0.3.2 and v0.3.3 never meet. A track that
 finds it must send something more writes it here under v0.3.3 (nothing was released at 4) and says so in its report.
+
+v0.3.4 raised it from 4 to 5, once, for everything in section 12 (the contract, `E:/Dirtside-data/v034-prep/contract.md`): v0.3.3 and v0.3.4 never meet. A track that finds it must
+send something more writes it in section 12 (nothing was released at 5) and says so in its report. No track raises the number again.
 
 Every number of online play is in `data/online.json` (also built into the program, and built into the server: `server/src` imports
 `../../data/online.json` with `resolveJsonModule`, so a deploy carries the numbers of the commit it was made from). Names below in
@@ -399,7 +402,7 @@ with `GroundOps.Replay(earth, op)` (`TryReplay` says whether it was taken). One 
 | Kind | 0-based | X, Z | A | B | C | D | E | F | Flags |
 |---|---|---|---|---|---|---|---|---|---|
 | Crater | 0 | middle | radius | age 0..1 | | | | | 1: its slump waited (a Settle op does it later) |
-| Trench | 1 | one end | other end X | other end Z | | | | | |
+| Trench | 1 | one end | other end X | other end Z | | | | | v0.3.4: 1: bare, untimbered (a wall's ditch, v034-walls) |
 | Scoop | 2 | one end | other end X | other end Z | share of the depth (-2..2; below 0 takes it back) | | | | |
 | Mound | 3 | middle | radius | height | | | | | |
 | Spiral | 4 | middle | yaw | radius | depth | turns | steps | under | |
@@ -425,3 +428,28 @@ with `GroundOps.Replay(earth, op)` (`TryReplay` says whether it was taken). One 
   wrong size, off the map, or with a height that is no sane number.
 - **Ground happenings** (`HappeningKind.Ground`) in `FarShown` are for sound and effects only, and only where the guest's side watches;
   the guest never applies them to its ground (the ops above do that).
+
+## 12. v0.3.4 (protocol 5): the base building
+
+Written by the contract before any track fills it. Everything travels by the packer as before (records grow at their ends; a list is a packer list); no new message kind, no new
+frame section, no new order kind.
+
+- **Goods.** `Good.Stone` (12) after Steel: `Cost` gains Stone (last), so every record carrying a `Cost` (`BuildingInfo`, `MakeInfo`, `RecipeInfo`, `KitInfo`, `CallInfo`) grows; every
+  per-good list (stores, stocks) may name it. v034-stores.
+- **Purposes.** `Purpose` gains Wall, Gate, GunNest, SkyGun, Muster, Magazine, Ridge, Feeler, Cistern (in that order, after Growth). `IsLine` now holds Wall and Ridge.
+- **Round kinds.** `RoundKind.Sky` (after Stone): a 30 mm sky round in the Rounds frame (v034-sky, v034-thatch). Shot and Blast happenings: What 19 a sky round, 20 a Magazine going up.
+- **Wreck kinds.** `WreckKind` gains Thatch, Ruin (a Ruin is the shadow of one of our fallen buildings; the picture never draws it as a wreck).
+- **View fields** (each a record grown at its end):
+  `PlaceView.Open` (a gate's leaves 0..1, v034-walls; it rides the Places frame as a float after `Closed`);
+  `BuildingInfo` Eye, Page, Slot, SkyReach, Fire, FireLeast, Arc, OnWall, Digs (a list of goods), Fixed;
+  `MakeInfo.Where` (a list of building names);
+  `BuildGuess` Place, Key, Share, Snapped, SnapX, SnapZ, SnapYaw (the Ask answer);
+  `BuildingNow.Housing`; `PlaceNow` Gardens, GardensMost, Warrens, WarrenRoom, Feeler, Cistern; `BugNow.TakeBack`;
+  `SteerNow.Fuze`, and `SteerNow.Mode` 3: a sky mount by hand (a Sky gun, a Thatch).
+- **Panels** (section 7.1's list): 39 Mounts (list `MountView`: the turning gun mounts, only on buildings in the guest's own Buildings list); 40 SkyRings (list `SkyRingNow`: the sky
+  rings the bug side knows; the bug guest only, empty for the ship's guest).
+- **Orders** (checked on the host as before): `Labour` takes Dir 4 (labourers in hand go back to sleep in the ship, v034-stores); `Rally` on the bugs' own Great Comb or Burrow (the
+  existing check: own building) sets its meeting point (v034-hand). A Fire order to a Thatch is refused by the rules on the host as for the host (v034-thatch).
+- **Ground ops.** Trench `Flags` bit 0: bare (a wall's ditch, no timber). A quarry's steps are Scoop ops; a Ridge is Mound ops and, when it falls, Fill ops (turf) as before.
+- **Limits.** Unchanged. Mounts and SkyRings are packer lists (at most `Wire.MostListItems`).
+

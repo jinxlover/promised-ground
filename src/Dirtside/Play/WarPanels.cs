@@ -211,7 +211,7 @@ public sealed partial class WarPanels : IPlayPart
     {
         if (!ui.Panel("building", k.Shown, at, new Vector2(Wide, Tall(ui, at)), false)) { ui.EndPanel(); return; }
         var many = ChosenCount(c); if (many > 1) ui.Text(Count(many), Ui.Glow, 15); // v0.1.2 (ui-build W4): several of one kind
-        if (k.Does is Purpose.Depot or Purpose.Crate) { Holder(c, ui, b, k); ui.EndPanel(); return; } // v0.1.1 (A2, the owner): a supply depot or an ammo crate only shows what it holds
+        if (k.Does is Purpose.Depot or Purpose.Crate or Purpose.Magazine /* v0.3.4 (contract; v034-stores) */) { Holder(c, ui, b, k); ui.EndPanel(); return; } // v0.1.1 (A2, the owner): a supply depot or an ammo crate only shows what it holds
         if (k.Means != "") ui.Text(k.Means, Ui.Dim, 14); // v0.1.3 (#35, the owner: "Trench should be very simple"): the trench says nothing more than its name
         if (b.Ruin) ui.Text("In ruins. Engineers can mend it.", Amber, 14);
         else if (b.Built < 1) ui.Text($"Being built: {WarBar.Done(b.Built)}%{(b.Why != "" ? ". " + b.Why : "")}", Amber, 14);
@@ -226,10 +226,11 @@ public sealed partial class WarPanels : IPlayPart
                 case Purpose.Fitting: Fitting(c, ui, b, k); break;
                 case Purpose.Home: Home(ui, b); break; // v0.1.2 (economy W1)
                 case Purpose.Light: Spotlight(c, ui, b); break; // v0.1.2 (defences W3)
+                case Purpose.Muster: MusterPanel(c, ui, b, k); break; // v0.3.4 (contract; v034-garrison: Play/WarPanels.Muster.cs)
             }
         if (!b.Ruin && b.Built >= 1) { CrewRow(c, ui, b, k); FlagRow(c, ui, b, k); KitRows(c, ui, b, k); } // v0.3.2 (contract; WarPanelsV032.cs): v032-workers, v032-field, v032-orbit
         if (k.Does is not (Purpose.Headquarters or Purpose.Home)) Store(ui, b);
-        ui.Space(4); if (k.Does != Purpose.Headquarters && !(k.Does == Purpose.Home && !k.CanBuild) /* v0.3.3 (v033-ages): a section of the ship is never taken down */)
+        ui.Space(4); if (k.Does != Purpose.Headquarters && !k.Fixed /* v0.3.4 (contract; v034-garrison): the ship and its sections, whatever they do */ && !(k.Does == Purpose.Home && !k.CanBuild) /* v0.3.3 (v033-ages): a section of the ship is never taken down */)
         {
             Improve(c, ui, b, k); // v0.1.2 (ui-build W4; B13 gap 47)
             ui.Call("building.remove"); if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { var keep = b.Doomed; foreach (var n in Chosen(c)) if (_war!.Building(n, out var one)) c.Battle.Give(new Order(OrderKind.Deconstruct, n, one.X, one.Z, one.X, one.Z, Then: keep)); c.Deeds.Did(keep ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; } // Build 5 (item 11): smart Deconstruct replaces "Take it down"; v0.1.2: to every one chosen

@@ -21,10 +21,11 @@ namespace Dirtside.Play;
 /// rules have stepped). While driving the cursor is caught (raw motion), speed is 1x (pause still works: P or Pause), commands stand down, and every key but the game's own
 /// (pause, F10, F11, F12) is direct control's. A driven man thrown by a blast is followed through the air, then the view jumps to the man the rules gave the hand to.</para>
 /// </summary>
-public sealed class DirectPart : IPlayPart
+public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial, so v034-sky and v034-thatch draw their sights from their own files (DirectPart.V034.cs)
 {
     private enum Ride : byte { Man, Truck, GunTank, Tank, /* Build 5 (C4, vehicles-wire): the Plough, driven with its arm stowed: the cab's view, the chase camera */ Plough, /* v0.1.1 (item 10): a cargo truck, the same views */ Cargo,
-        /* v0.3.2 (v032-guns, G06): a gun pit by hand (the aim view, then low behind the gun); a machine gun nest (the gunner's sight at a bunker's slit or on a trench's lip) */ Pit, Nest }
+        /* v0.3.2 (v032-guns, G06): a gun pit by hand (the aim view, then low behind the gun); a machine gun nest (the gunner's sight at a bunker's slit or on a trench's lip) */ Pit, Nest,
+        /* v0.3.4 (contract): a sky mount by hand (SteerNow Mode 3): v034-sky's Sky gun, v034-thatch's Thatch (its body named "thatch") */ Sky, Thatch }
     /// <summary>The keys that still reach the game while driving: pause, hide, full screen, the developer's and the problem report.</summary>
     public static readonly string[] Through = ["P", "Pause", "F11", "F12", "F9"]; // and the hide key, whichever the player set (Update): F10 itself passes only while it hides
     /// <summary>What each key does while driving by default (CONTROLS.md, direct control): KeyMap.Direct's keys, then Esc and P. No key does two things; T (or the player's own "direct" key)
@@ -89,6 +90,7 @@ public sealed class DirectPart : IPlayPart
         {
             var per = st.Mouse * MathF.PI / 180 * _fov / MathF.Max(1, st.Fov) * (c.Prefs is { } pf ? pf.LookSpeed / 100 : 1); _yaw = Wrap(_yaw - input.MouseMoved.X * per); _pitch = Math.Clamp(_pitch - input.MouseMoved.Y * per * (c.Prefs is { InvertLook: true } ? -1 : 1), -1.3f, 1.3f); // v0.1.2 (rtsui, B13 gap 43): look speed and invert
             if (_ride == Ride.Tank) { var o = Ox(c); _pitch = Math.Clamp(_pitch, -o.PitchDown * MathF.PI / 180, o.PitchUp * MathF.PI / 180); } // the Ox's gun dips and rises only so far (the rules hold it there too)
+            if (_ride is Ride.Sky or Ride.Thatch && _now.Least > 0) _pitch = Math.Clamp(_pitch, _now.Least, 85 * MathF.PI / 180); // v0.3.4 (contract): a sky mount never lays below its least (the rules hold it there too)
             if (_ride == Ride.Nest && _now.ArcHalf > 0) { _yaw = Wrap(_now.ArcMid + Math.Clamp(Wrap(_yaw - _now.ArcMid), -_now.ArcHalf, _now.ArcHalf)); var nestPitch = Math.Clamp((st.Nest ?? Nest0).Pitch, 1, 89) * MathF.PI / 180; _pitch = Math.Clamp(_pitch, -nestPitch, nestPitch); } // v0.3.2 (v032-guns): the nest turns only across its arc (the rules hold it there too)
         }
         float Axis(string a, string b) => (input.Held.Contains(a) ? 1 : 0) - (input.Held.Contains(b) ? 1 : 0);
@@ -196,6 +198,8 @@ public sealed class DirectPart : IPlayPart
                 Hold(c, hand, PullIn(c, head, want), fwd, Lens.Direct(_fov, st.FarClamp)); break;
             }
             case (Ride.Nest, _): NestView(c, hand, st, dt, fwd, scope); break; // v0.3.2 (v032-guns, G06)
+            case (Ride.Sky, _): SkyView(c, hand, st, dt, fwd, scope); break; // v0.3.4 (contract; v034-sky): the layer's sight up the barrels, then low behind the mount
+            case (Ride.Thatch, DirectView.First): ThatchView(c, hand, st, dt, fwd, scope); break; // v0.3.4 (contract; v034-thatch): the spotter's slot; its chase view is the default
             case (Ride.Pit, DirectView.Shoulder): PitView(c, hand, st); break;
             case (_, DirectView.Aim):
                 // The howitzer tank and the Sower: the commander's own top-down picture; the marks are drawn on the ground. The Sower's launches shake it a little.
@@ -371,7 +375,7 @@ public sealed class DirectPart : IPlayPart
         if (movedOn && _body >= 0 && Find(c, _body, out var old)) { if (old.Killer >= 0) { _taken = _body; _takenFor = Taken; } else if (_flung > 0 || old.Lift > 0.3f) { _thrown = _body; _thrownFor = Thrown; } } _flung = 0; // v0.1.2 (kills W3): a bug took him: the view stays on him over the shoulder for the move
         _body = id; _index = -1; _eye = default; _gunner = -1; _ghostN = 0; _ordering = false; c.DirectBody = id; _kick = _shake = default; _shots = 0;
         if (!Find(c, id, out var b)) return; var name = c.Battle.Kinds[b.Kind].Name;
-        var was = _ride; _ride = _now.Mode == 1 ? Ride.Pit : _now.Mode == 2 ? Ride.Nest : /* v0.3.2 (v032-guns, G06): the rules say a pit or a nest first */ name == "howitzer_tank" ? Ride.GunTank : name == "truck" ? b.Look == 1 ? Ride.Truck : Ride.Cargo /* the Sower is a truck with Look 1 */ : name == "plough" ? Ride.Plough : name.StartsWith("soldier", StringComparison.Ordinal) ? Ride.Man : Ride.Tank;
+        var was = _ride; _ride = _now.Mode == 3 ? name == "thatch" ? Ride.Thatch : Ride.Sky /* v0.3.4 (contract): a sky mount */ : _now.Mode == 1 ? Ride.Pit : _now.Mode == 2 ? Ride.Nest : /* v0.3.2 (v032-guns, G06): the rules say a pit or a nest first */ name == "howitzer_tank" ? Ride.GunTank : name == "truck" ? b.Look == 1 ? Ride.Truck : Ride.Cargo /* the Sower is a truck with Look 1 */ : name == "plough" ? Ride.Plough : name.StartsWith("soldier", StringComparison.Ordinal) ? Ride.Man : Ride.Tank;
         if (!movedOn || _ride is not (Ride.Man or Ride.Pit)) { _yaw = _ride is Ride.Truck or Ride.Tank ? b.AimYaw : _ride == Ride.Pit ? _now.TurretYaw : _ride == Ride.Nest ? _now.ArcMid : b.Yaw; _pitch = _ride == Ride.Tank ? b.AimPitch : 0; } // the Ox: the look starts where its gun points
         _crouch = _prone = false; _eye = _ride == Ride.Pit ? new Vector2(_now.EyeX, _now.EyeZ) : Drawn(b, 1); _group = c.Battle.GroupOf(id); _slit = _ride == Ride.Nest && b.Within >= 0;
         if (movedOn && _ride == Ride.Pit && was == Ride.Pit) Say("The next of the crew"); // v0.3.2: the layer fell: the next man takes the sight

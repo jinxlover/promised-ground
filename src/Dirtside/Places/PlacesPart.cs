@@ -175,6 +175,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         var dayLook = (c.Sim as Dirtside.Sim.Battle.IChanging)?.Data.Look.Day; var dark = c.Renderer.Day?.Night ?? 0; var lampsLit = dark * MathF.Max(0, dayLook?.OurLamps ?? 0); _slots = Math.Clamp(dayLook?.LampSlots ?? 2, 0, FrameLighting.MaxPointLights);
         if (dark > 0.01f && dayLook is { Headlamps: > 0 }) Headlamps(c, dark * dayLook.Headlamps);
         Defences(c, dark); // v0.1.2 (defences W3): wire, traps, the spotlights' heads, pools and beams (DefenceDraw.cs)
+        Mounts(c); // v0.3.4 (contract; v034-sky: Places/MountDraw.cs): the turning gun mounts (IWar.CopyMounts)
         GroundItems(c); // v0.1.2 (sergeant W5): men's things lying on the ground (GroundItemsDraw.cs)
         for (var i = 0; i < _count; i++)
         {

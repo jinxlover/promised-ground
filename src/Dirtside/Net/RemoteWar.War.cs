@@ -21,6 +21,7 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     private NestNow[] _nests = []; private PlaceNow[] _bugPlaces = []; private LessonNow[] _lessons = []; private ShellPick[] _shells = [];
     private CallNow[] _calls = []; private CallInfo[] _callInfos = []; private readonly Dictionary<int, KitLeftNow[]> _crateKits = []; private FlareView[] _flares = []; // v0.3.2 (protocol 3; contract)
     private TremorView[] _cracks = []; // v0.3.3 (protocol 4; contract)
+    private MountView[] _mounts = []; private SkyRingNow[] _skyRings = []; // v0.3.4 (protocol 5; contract)
     private string _bugWhy = "", _fetchWhy = "", _detachWhy = ""; private int[] _made = [], _joined = []; private int _answerVersion;
     private readonly Queue<Order> _outOrders = new(); private Steer? _steerWant; private uint _orderSeq, _steerSeq; private double _outTokens, _outAt, _lastSteer;
 
@@ -98,6 +99,8 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
                 }
             case Panel.Flares: _flares = Arr<FlareView>(r); break;
             case Panel.Cracks: _cracks = Arr<TremorView>(r); break; // v0.3.3 (protocol 4; contract; v033-pit)
+            case Panel.Mounts: _mounts = Arr<MountView>(r); break; // v0.3.4 (protocol 5; contract)
+            case Panel.SkyRings: _skyRings = Arr<SkyRingNow>(r); break;
             default: break; // a panel this build doesn't know
         }
     }
@@ -303,6 +306,8 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     public int CopyFlares(Span<FlareView> into) => Copy(_flares, into);
     // ---- v0.3.3 (protocol 4; contract): the Lychs' cracked rings (a panel); the colony's age (the head).
     public int CopyCracks(Span<TremorView> into) => Copy(_cracks, into);
+    public int CopyMounts(Span<MountView> into) => Copy(_mounts, into); // v0.3.4 (protocol 5; contract)
+    public int CopySkyRings(Span<SkyRingNow> into) => Copy(_skyRings, into);
     public AgeNow Ages => _head.Ages;
     public CallGuess GuessCall(in Order call) { var w = _ask.Begin(AskMore.GuessCall); FrameWriter.OrderBody(w, call); return Read(_ask.Answer(Clock), static r => r.One<CallGuess>(), NotAnswered); }
     /// <summary>No answer from the host yet for this stroke: can't, with no words (the hand gives the call to the host, which weighs it; the aim waits for the answer).</summary>

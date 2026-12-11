@@ -479,12 +479,13 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     private readonly LessonNow[] _lessons = new LessonNow[Wire.MostListItems]; private readonly ShellPick[] _shells = new ShellPick[256]; private readonly Order[] _queued = new Order[256]; private readonly PostGuess[] _going = new PostGuess[1024];
     private readonly CallNow[] _calls = new CallNow[16]; private readonly CallInfo[] _callInfos = new CallInfo[32]; private readonly KitLeftNow[] _crateKits = new KitLeftNow[64]; private readonly FlareView[] _flares = new FlareView[64]; // v0.3.2 (contract)
     private readonly TremorView[] _cracks = new TremorView[64]; // v0.3.3 (contract; v033-pit): at most hive.json lych.most (12) are settled at once; 64 is room
+    private readonly MountView[] _mounts = new MountView[Wire.MostListItems], _mountsSeen = new MountView[Wire.MostListItems]; private readonly SkyRingNow[] _skyRings = new SkyRingNow[64]; // v0.3.4 (contract): the gun mounts; the bug side's sky rings (at most 32)
 
     /// <summary>Section Panels: the lists that changed (all in a full frame), in order, while they fit in <paramref name="most"/> bytes (the first always goes); the rest wait.</summary>
     private void Panels(PackW w, bool full, int most)
     {
         w.U8(Sec.Panels); var at = w.BeginLength(); var start = w.Length;
-        for (var id = (byte)Panel.Head; id <= (byte)Panel.Cracks /* v0.3.3: the last panel */; id++)
+        for (var id = (byte)Panel.Head; id <= (byte)Panel.SkyRings /* v0.3.4: the last panel */; id++)
         {
             _scratch.Clear(); Gather((Panel)id, _scratch); var bytes = _scratch.Written;
             if (!full && _panelSent[id] is { } was && _panelLen[id] == bytes.Length && bytes.SequenceEqual(was.AsSpan(0, bytes.Length))) continue;
@@ -607,6 +608,14 @@ public sealed class NetHost : MatchLink, IOnlineSeat
                 }
             case Panel.Flares: s.List<FlareView>(_flares.AsSpan(0, Fit(w.CopyFlares(_flares), _flares.Length))); break; // everyone sees a flare in the sky
             case Panel.Cracks: s.List<TremorView>(_cracks.AsSpan(0, Fit(w.CopyCracks(_cracks), _cracks.Length))); break; // v0.3.3 (contract; v033-pit): through the guest's eyes
+            // ---- v0.3.4 (protocol 5; contract)
+            case Panel.Mounts: // the turning gun mounts on buildings the guest's own Buildings list holds (its own, and ours it has seen)
+                {
+                    var got = Fit(w.CopyMounts(_mounts), _mounts.Length); var n = 0;
+                    for (var i = 0; i < got; i++) for (var j = 0; j < _buildingsN; j++) if (_buildings[j].Number == _mounts[i].Building) { _mountsSeen[n++] = _mounts[i]; break; }
+                    s.List<MountView>(_mountsSeen.AsSpan(0, n)); break;
+                }
+            case Panel.SkyRings: s.List<SkyRingNow>(_skyRings.AsSpan(0, Far == Side.Bugs ? Fit(b.CopySkyRings(_skyRings), _skyRings.Length) : 0)); break; // v034-thatch: the bug guest's own knowledge
         }
     }
 
