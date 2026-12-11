@@ -62,6 +62,7 @@ public sealed partial class BattleSim
         if (_sgFlareBy.Length != n) { _sgFlareAt = new int[n]; Array.Fill(_sgFlareAt, -100000); _sgFlareBy = new int[n]; Array.Fill(_sgFlareBy, -1); _sgFlareX = new float[n]; _sgFlareZ = new float[n]; } // v0.3.2 (v032-field): flares
         if (_sgPinnedSince.Length != n) { _sgPinnedSince = new int[n]; Array.Fill(_sgPinnedSince, -1); _sgPinnedSmoke = new int[n]; Array.Fill(_sgPinnedSmoke, -1); } // v0.3.2 (v032-field): smoke when pinned
         var m = FirstBug; if (_sgHurtFor.Length != m) { _sgHurtFor = new int[m]; Array.Fill(_sgHurtFor, int.MinValue); _sgSelf = new float[m]; }
+        FireHereSize(n); // v0.3.5 (v035-orders, C10): Fire here (BattleSim.War.FireHere.cs)
     }
 
     /// <summary>Whether the sergeant runs this squad now (see the file's head). v0.3.1 (plan 05 H5, the owner: "all infantry act the same"): every squad on foot, whoever commands it
@@ -257,8 +258,9 @@ public sealed partial class BattleSim
         var k = q.I; if (q.SeenN > 0)
         {
             float x = 0, z = 0, vx = 0, vz = 0; var n = 0; for (var j = 0; j < q.SeenN; j++) { ref var t = ref _s[q.Seen[j]]; if (!t.Alive) continue; x += t.X; z += t.Z; vx += t.VX; vz += t.VZ; n++; }
-            if (n >= 3) { _sgSuppX[k] = x / n; _sgSuppZ[k] = z / n; _sgSuppVX[k] = vx / n; _sgSuppVZ[k] = vz / n; _sgSuppAt[k] = (int)_tick; } return;
+            if (n >= 3) { _sgSuppX[k] = x / n; _sgSuppZ[k] = z / n; _sgSuppVX[k] = vx / n; _sgSuppVZ[k] = vz / n; _sgSuppAt[k] = (int)_tick; } FireHereLook(q); return; // v0.3.5 (v035-orders, C10): Fire here goes on past bugs seen far off (BattleSim.War.FireHere.cs)
         }
+        if (FireHereLook(q)) return; // v0.3.5 (v035-orders, C10): Fire here: at the spot the player gave (BattleSim.War.FireHere.cs)
         if (HoldsFire(q) || !Suppressing(q)) return; var men = Math.Max(0, Sg.SuppressMen); var bounding = q.Toward == 1 && q.Order is Order.Reinforce or Order.Counter && !q.Forced;
         for (var i = q.First; i < q.First + q.Count; i++)
         {
@@ -268,11 +270,11 @@ public sealed partial class BattleSim
     }
     /// <summary>A PlanTarget that means: fire where the crowd went out of sight.</summary>
     private const int Suppressed = -2;
-    private bool Suppressing(Squad q) => (uint)q.I < (uint)_sgSuppAt.Length && q.SeenN == 0 && _tick - _sgSuppAt[q.I] > 10 && (_tick - _sgSuppAt[q.I] < Sg.SuppressFor * ISimView.TicksPerSecond || HeardInSmoke(q));
+    private bool Suppressing(Squad q) => FireHereOn(q) /* v0.3.5 (v035-orders, C10) */ || (uint)q.I < (uint)_sgSuppAt.Length && q.SeenN == 0 && _tick - _sgSuppAt[q.I] > 10 && (_tick - _sgSuppAt[q.I] < Sg.SuppressFor * ISimView.TicksPerSecond || HeardInSmoke(q));
     /// <summary>v0.3.1 (plan 05 M-j): the crowd went into smoke and is still heard: keep firing where it was, up to sergeant.suppressHeard seconds, while cartridges are above squads.lowAmmo.</summary>
     private bool HeardInSmoke(Squad q) => q.Heard > 0 && _tick - _sgSuppAt[q.I] < Sg.SuppressHeard * ISimView.TicksPerSecond && q.Ammo > _d.Squads.LowAmmo && _cloudN > 0 && Smoked(q.X, q.Z, _sgSuppX[q.I], _sgSuppZ[q.I]);
     /// <summary>Where suppressing fire goes now: the last seen place, carried on the way it was going (no further than 25 m).</summary>
-    private Vector2 SuppressAt(Squad q) { var k = q.I; var t = (_tick - _sgSuppAt[k]) * Dt; var go = new Vector2(_sgSuppVX[k], _sgSuppVZ[k]) * t; if (go.Length() > 25) go = go / go.Length() * 25; return new Vector2(_sgSuppX[k], _sgSuppZ[k]) + go; }
+    private Vector2 SuppressAt(Squad q) { if (FireHereOn(q)) return FireHereSpot(q); /* v0.3.5 (v035-orders, C10) */ var k = q.I; var t = (_tick - _sgSuppAt[k]) * Dt; var go = new Vector2(_sgSuppVX[k], _sgSuppVZ[k]) * t; if (go.Length() > 25) go = go / go.Length() * 25; return new Vector2(_sgSuppX[k], _sgSuppZ[k]) + go; }
 
     // ---- settling into cover
 
