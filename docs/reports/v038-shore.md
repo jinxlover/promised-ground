@@ -2,7 +2,7 @@
 
 Branch `upstairs/v038-shore`, worktree `E:/Dirtside-data/wt/v038-shore`, GitHub issue #11. Plan: `E:/Dirtside-data/v038-prep/plan-v038-shore.md`.
 Built on the contract branch (`origin/upstairs/v038-contract`, PR #12 still open when this began): rebase on main once contract, light and ground are in.
-Not pushed, no PR yet (a checker reads it first). Nothing run: no tests, no game, no bench.
+Checker's findings fixed (below), then pushed and a PR opened (Fixes #11). Nothing run: no tests, no game, no bench.
 
 ## What is built
 - **Numbers** (`planet.json` look.shore, settings group "Water and plants"): plantSway 1, sunDiscGlow 0.5 ("Sun disc brightness"), mirrorReach 60 ("Water mirrors what stands round it within (m)"), grassThrough 0.5 ("Light through grass blades"), scum 0.6 ("Scum at the water's edge"). `LookSlots.Shore.cs` fills lookShore / lookShore2.
@@ -12,14 +12,21 @@ Not pushed, no PR yet (a checker reads it first). Nothing run: no tests, no game
 - **G21 wind**: `gustAt()` in `ground_common.glsl`; grass and glowing plants bend by it x plantSway; fronds flutter at the tips, caps nod. Kept under about 0.15 m/s (half a rendered pixel a frame at a 12 m view), so no motion vectors were added.
 - **G20**: grass blades get a back-light lobe (same shape as blood's) x grassThrough on the sun's own share (so the traced shadow takes it); plants' translucency follows the part (tops and thin edges high, stems low) for the light track's lobe.
 
+## Checker's findings (v0.3.8 adversarial check)
+1. **Seam at the ground track's 40 m near band** (fixed on this side, merge step left): the traced mirror now fades out by `frame.lookShore2.z`, the very number `GroundPass` splits the land by (`ShoreMirror.NearReach`, 2 x mirrorReach), not a second copy of the distance; pools use it too. **At the rebase on ground (G23):** one split, `NEAR_MIRROR` joins `ground_near.frag`, and the split's reach must be at least `ShoreMirror.NearReach` (max(look.soil.nearDepth, ShoreMirror.NearReach)); or keep `NEAR_MIRROR` as its own band. Then no line on the water whatever reach is picked. `ShaderLoader.cs` is now byte for byte the ground track's edit, so that file merges without a conflict.
+2. **Rays on every missed pixel** (fixed): the ray after a missed screen search is cast only where the water mirrors more than its floor (look waterMirror, 0.12) by the angle: full by a fresnel of 0.12, none under 0.03 (pitch about 40 and steeper). Seen steeply, a miss shows the sky and the search alone runs. Pools the same (juice's coloured mirror always). Still no checkerboard (a ghost at half strength under TAA). The lead still measures the half-screen lake at pitch 15 and 40.
+3. **Wide view paid fine cloud, stars and scum** (fixed): `mirrorSpread()` (sky_seen.glsl) spreads every mirror's sky past a 0.25-0.5 m pixel **and as the close-up share falls** (frame.hero.x, 0 in the wide view): no fine cloud, no stars there. Pools now have the pixel term too (they had none). The scum runs only while the close-up share is above 0 and fades with it. The far ground shader still holds skySeen's code (registers): measure the ground pass at 300 m; if it is slower than v0.3.7, the plan's way out is the compute pass.
+4. **Sun counted twice** (fixed): mirrors use `skyMirrored()` (the sky without the sun's disc); water, pools and gore draw the sun as their own highlight. The drawn sky keeps the disc (`skySeen`).
+5. **Outside the file list / statics** (kept): disclosed below. `ShoreMirror.Ready`/`NearReach` stay static (one renderer at a time; worst case one frame of sky-only water on a swap), because LookSlots is static too.
+
 ## Changed outside the plan's file list (say so at review)
-- `Gfx/ShaderLoader.cs`: an included file's own `#version` line is dropped, so `ground_mirror.frag` can include `ground.frag`. No other include has one.
+- `Gfx/ShaderLoader.cs`: an included file's own `#version` line is dropped, so `ground_mirror.frag` can include `ground.frag`. Same lines as the ground track's.
 - `Render/FrameRenderer.cs`: 4 lines (the ShoreMirror field, its creation, `Point()` before the look slots, Dispose). `Render/PostPass.cs`: `LastHistory` (4 lines) and `_recorded` in Record.
 - Plan said a checkerboard of rays; not done: with no history of its own, alternate frames of sky and hit would settle under TAA at half strength (a ghost reflection). Every pixel the search misses traces; rays into open sky leave the scene's box at once.
 - Merge: expect conflicts with ground (ground.frag's include line; GroundPass `Land`/`DrawLand`, its own near pipeline: NEAR_MIRROR is meant to join it) and light (PostPass).
 
 ## Checks
-Release build: 0 errors (20 warnings, all older). All 223 shader variants compile on the processor (a throwaway program calling `ShaderLoader.CompileAll`, fresh); it failed once on a real mistake (an include line with a comment), so it catches.
+Release build: 0 errors (22 warnings, all older). After the checker's fixes all 223 shader variants compile again (same throwaway compile; broken once on purpose, it caught it). All 223 shader variants compile on the processor (a throwaway program calling `ShaderLoader.CompileAll`, fresh); it failed once on a real mistake (an include line with a comment), so it catches.
 
 ## For the lead to capture and measure (live, quiet machine)
 - Card ms: the whole ground pass at 300 m (far water now pays skySeen and scum) against v0.3.7; close views with crater water, a lake filling half the screen at pitch 12-15 and 40, first person at a crater; pools 12 m by a fire. Report the screen-search hit share at pitch 15 and 40 if you can read it.

@@ -187,12 +187,10 @@ public static unsafe partial class ShaderLoader
         foreach (var line in File.ReadAllText(path).Replace("\r\n", "\n").Split('\n'))
         {
             var match = IncludeLine().Match(line);
-            // v0.3.8 (shore, G19b): a shader may include another whole stage file under its own defines (ground_mirror.frag: ground.frag with the traced mirror);
-            // the included file's own #version line goes, the first file's stays. No other include has one.
-            if (depth > 0 && line.TrimStart().StartsWith("#version", StringComparison.Ordinal))
-                builder.Append("// (#version of the included file)");
-            else if (match.Success)
+            if (match.Success)
                 builder.Append(Expand(Path.Combine(Path.GetDirectoryName(path)!, match.Groups[1].Value), included, depth + 1));
+            else if (depth > 0 && line.TrimStart().StartsWith("#version", StringComparison.Ordinal))
+                { } // v0.3.8 (G23): a whole shader included by a variant of it (ground_near.frag: a define, then ground.frag) keeps only the variant's own #version line
             else
                 builder.Append(line);
             builder.Append('\n');
