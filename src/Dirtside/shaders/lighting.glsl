@@ -164,6 +164,17 @@ layout(set = 0, binding = 3) uniform sampler2D ambientOcclusionMap;
 // Per volume slot light grid: r transmittance to the sun, g sky visibility, b fire glow, a blurred optical depth to the
 // sun for the multiple-scattering fill (FrameLighting.VolumeLight).
 layout(set = 0, binding = 4) uniform sampler3D volumeLight;
+
+// v0.3.8 (light, G15): the sky is brighter on the sun's side. Its fill is (1 + look.light.skySide * dot(d across, sun across)) times frame.skyColour from each
+// direction d of the sky, which averages to frame.skyColour over the whole sky (rt_ambient.comp ambSky gives the rays the same sky). What a surface facing n takes of
+// that is its share of the even sky times (1 + this): two thirds of skySide times how far n leans toward the sun across the ground (0 facing straight up). Fades
+// out as the sun sets, so at night the shade is even again.
+float skyFillSide(vec3 n)
+{
+    vec3 across = vec3(frame.sunDirection.x, 0.0, frame.sunDirection.z);
+    float len = length(across);
+    return len > 1e-4 ? frame.lookLight.z * (2.0 / 3.0) * dot(n, across / len) * smoothstep(-0.05, 0.1, frame.sunDirection.y) : 0.0;
+}
 #include "rt.glsl"
 
 // v0.1.3 (perf, playtest 13): the bits of the point lights that may reach p (lowest first, as the lights are numbered): only those are asked. Outside the grid none reaches.
@@ -488,6 +499,22 @@ vec3 oursAtNight(vec3 albedo, vec3 n, vec3 p, float fill, float rim)
     return cool * (albedo * fill * lit + rim * 0.25 * edge);
 }
 
+// v0.3.8 (light, G16): metres one rendered pixel spans at p (frame.hero.y is that at the focus, frame.hero.z the focus's distance); 0 when the frame doesn't say.
+float lightingPixelMetres(vec3 p)
+{
+    return frame.hero.y > 0.0 && frame.hero.z > 0.0 ? frame.hero.y * length(p - frame.camera.xyz) / frame.hero.z : 0.0;
+}
+
+// v0.3.8 (light, G16): the same for something about 'across' metres wide (a man: 0.5). Far off at night a man is a pixel or two, and his soft light, spread over
+// what that pixel also shows of the dark ground, averaged away to nothing: from ten pixels across down to one it grows to look.light.nightFar times (frame.lookLight.w),
+// so a far man keeps about one pixel's worth of the near look.
+vec3 oursAtNight(vec3 albedo, vec3 n, vec3 p, float fill, float rim, float across)
+{
+    float pixels = across / max(lightingPixelMetres(p), 1e-4);
+    float far = mix(1.0, max(frame.lookLight.w, 1.0), 1.0 - smoothstep(1.0, 10.0, pixels));
+    return oursAtNight(albedo, n, p, fill, rim) * far;
+}
+
 // Shadows of slow fair-weather clouds over the land.
 float cloudShade(vec3 p)
 {
@@ -614,11 +641,29 @@ float cascadeSunShadow(vec3 p, vec3 geometricNormal, float noise)
     return 1.0;
 }
 
+// v0.3.8 (light, G14): where on the sun's disc this pixel's one ray goes this frame. It was (noise, fract(noise * 61.8 + 0.37)): the second number came from the
+// first, and with the noise's own step from frame to frame the angle round the disc crept by a twentieth of a turn a frame, so the few frames TAA keeps saw only
+// part of the disc; along a thin shadow's edge (the bar across the ship's roof, e01) neighbouring pixels kept to their own side of it and the edge showed dotted.
+// Now each pixel starts from two independent values (interleaved gradient noise at the pixel and at a far offset, unmoved) and walks a two-number sequence that
+// covers the disc evenly over any few frames. Off a fragment (no pixel) it keeps the old pair.
+vec2 lightingSunSample(float noise)
+{
+#ifdef STAGE_FRAGMENT
+    vec2 pixel = gl_FragCoord.xy;
+    vec2 start = vec2(fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715)))),
+                      fract(52.9829189 * fract(dot(pixel + vec2(37.0, 113.0), vec2(0.00583715, 0.06711056)))));
+    float k = float(int(frame.jitter.z) % 1024);
+    return fract(start + k * vec2(0.7548776662, 0.5698402910));
+#else
+    return vec2(noise, fract(noise * 61.803399 + 0.37));
+#endif
+}
+
 // Sun visibility at p: one traced ray (RT: rt.glsl; the cascades above are no longer drawn) times the light let through by explosion and smoke volumes.
 float sunShadow(vec3 p, vec3 geometricNormal, float noise)
 {
 #ifdef RT
-    return rtSunShadow(p, geometricNormal, vec2(noise, fract(noise * 61.803399 + 0.37))) * volumeSunTransmittance(p) * cloudShade(p);
+    return rtSunShadow(p, geometricNormal, lightingSunSample(noise)) * volumeSunTransmittance(p) * cloudShade(p);
 #else
     return cascadeSunShadow(p, geometricNormal, noise) * volumeSunTransmittance(p) * cloudShade(p); // a card without rays: the cascades
 #endif
@@ -632,10 +677,13 @@ float distributionGgx(float nh, float a)
     return a2 / (PI * d * d);
 }
 
+// v0.3.8 (light, G10): the height-correlated Smith term (the visibility, 1 / (4 nv nl) included). The old Schlick fit (k = a / 2) let rough surfaces seen and lit
+// at grazing angles shine far more than their facets can, which is half of why the shine had been cut off everything rougher than 0.3.
 float visibilitySmith(float nv, float nl, float a)
 {
-    float k = a * 0.5;
-    return 0.25 / ((nv * (1.0 - k) + k) * (nl * (1.0 - k) + k));
+    float a2 = a * a;
+    float seen = nl * sqrt(nv * nv * (1.0 - a2) + a2), lit = nv * sqrt(nl * nl * (1.0 - a2) + a2);
+    return 0.5 / max(seen + lit, 1e-5);
 }
 
 vec3 fresnelSchlick(vec3 f0, float vh)
@@ -654,48 +702,123 @@ vec3 environmentBrdf(vec3 f0, float roughness, float nv)
     return f0 * ab.x + ab.y;
 }
 
+// v0.3.8 (light, G18): the small shadows close up (contact_shadow.comp, Render/ContactShadowPass.cs): x on the sun, y on the shade, 1 = none. Only a drawn pixel has
+// one, and only the surface the depth picture holds there (its depth is kept in b and a: water, glass and the held view drawn over it are not that surface). The
+// share of the close-up look (frame.hero.x) weighs it, so it fades out with the zoom. The 1x1 white stand-in (no pass) says "lit at any depth".
+vec2 lightingContact()
+{
+#ifdef STAGE_FRAGMENT
+    if (frame.hero.x <= 0.0 || lightingHeld)
+        return vec2(1.0);
+    vec4 c = texelFetch(contactShadow, min(ivec2(gl_FragCoord.xy), textureSize(contactShadow, 0) - 1), 0);
+    float code = floor(c.b * 255.0 + 0.5) * 256.0 + floor(c.a * 255.0 + 0.5);
+    if (code < 65534.5 && abs(code / 65534.0 * 20.0 - 6.0 - log2(max(1.0 / gl_FragCoord.w, 1e-4))) > 0.03)
+        return vec2(1.0);
+    return mix(vec2(1.0), c.rg, frame.hero.x);
+#else
+    return vec2(1.0);
+#endif
+}
+
+// v0.3.8 (light): what the sky and the ground's bounce look like mirrored along r by something this rough.
+vec3 lightingEnvironment(vec3 r, float roughness)
+{
+    vec3 environment = mix(frame.groundColour.rgb, frame.skyColour.rgb, smoothstep(-0.2, 0.3, r.y));
+    if (frame.horizon.w > 0.0) // open air: smooth things mirror the real sky
+        environment = mix(environment, mix(frame.groundColour.rgb, skyRadiance(normalize(vec3(r.x, max(r.y, 0.01), r.z))), smoothstep(-0.08, 0.04, r.y)), (1.0 - roughness) * (1.0 - roughness));
+    return environment;
+}
+
 vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
 {
     vec3 n = normalize(s.normal);
+    vec3 ng = normalize(s.geometricNormal);
     vec3 v = normalize(frame.camera.xyz - p);
     vec3 l = frame.sunDirection.xyz;
     float nv = max(dot(n, v), 1e-3);
     float roughness = clamp(s.roughness, 0.03, 1.0);
-    float a = roughness * roughness;
+    float a = roughness * roughness, spread = 0.0;
+#ifdef STAGE_FRAGMENT
+    // v0.3.8 (light, G10): a pixel that spans many facing directions (bumps far off, a plate's edge) is as rough as all of them together: its roughness rises by how
+    // much the normal turns across the pixel, so far ground and plates never sparkle under TAA now that they shine again.
+    vec3 dndx = dFdx(n), dndy = dFdy(n);
+    spread = min(0.5 * (dot(dndx, dndx) + dot(dndy, dndy)), 0.18);
+    a = sqrt(min(a * a + spread, 1.0));
+    roughness = sqrt(a);
+#endif
     vec3 f0 = mix(vec3(0.04), s.albedo, s.metallic);
     vec3 diffuseColour = s.albedo * (1.0 - s.metallic);
+    vec2 contact = lightingContact();
 
-    // Sun.
-    float shadow = sunShadow(p, normalize(s.geometricNormal), noise);
-    lightingSunShadow = shadow;
+    // Sun. v0.3.8: the surface's own relief (lightingSunOcclusion, set by the ground and the buildings) and the small shadows close up (G18) take from it too.
+    float shadow = sunShadow(p, ng, noise);
+    float sunLit = shadow * lightingSunOcclusion * contact.x;
+    lightingSunShadow = sunLit;
     float nlRaw = dot(n, l);
     float nl = max(nlRaw, 0.0);
     float wrap = s.translucency * 0.3;
     float diffuse = max((nlRaw + wrap) / (1.0 + wrap), 0.0);
     vec3 h = normalize(l + v);
-    float nh = max(dot(n, h), 0.0);
-    vec3 f = fresnelSchlick(f0, max(dot(v, h), 0.0));
-    vec3 specular = distributionGgx(nh, a) * visibilitySmith(nv, max(nl, 1e-3), a) * f * PI;
+    float nh = max(dot(n, h), 0.0), vh = max(dot(v, h), 0.0);
+    vec3 f = fresnelSchlick(f0, vh);
+    // v0.3.8 (light, G10): the sun's shine is shadowed in the small: a bump can't catch the sun from below the flat surface's own horizon (fades out as the flat
+    // surface turns 35 degrees away from the sun), and the material's own cavities (its occlusion) hide it as they hide the sky's (specularOcclusion below).
+    float horizon = clamp(1.0 + 1.6 * dot(ng, l), 0.0, 1.0);
+    float cavity = clamp(pow(nl + s.occlusion, exp2(-16.0 * a - 1.0)) - 1.0 + s.occlusion, 0.0, 1.0);
+    vec3 specular = distributionGgx(nh, a) * visibilitySmith(nv, max(nl, 1e-3), a) * f * PI * (horizon * cavity);
     // In open air the sun is looked into: rough ground and cloth, all tiny shadows, must not glare like a wet road at a low angle.
     // v0.1.6 (review of round 14): held surfaces keep the full sheen of painted iron and skin, but cloth and the roughest grips (0.65 and up) are still cut: sleeves looked
     // into a low sun must not glare either.
-    float sheen = frame.horizon.w > 0.0 ? 1.0 - 0.97 * (lightingHeld ? smoothstep(0.62, 0.85, roughness) : smoothstep(0.30, 0.58, roughness)) : 1.0;
-    vec3 colour = (diffuseColour * (1.0 - f * sheen) * diffuse + specular * nl * sheen) * frame.sunColour.rgb * shadow;
-
-    // Sky above, snow bounce below; ambient occlusion from the material and from SSAO.
-    float occlusion = s.occlusion * mix(1.0, ao, frame.groundColour.w);
-    vec3 irradiance = mix(frame.groundColour.rgb, frame.skyColour.rgb, n.y * 0.5 + 0.5);
+    // v0.3.8 (light, G10): the cut ran from 0.30 to 0.58 and took 95-97% of the shine off plate (0.58), iron (0.59) and shell (0.62) too. It now starts at
+    // look.light.sheenFrom and is whole by sheenTo (frame.lookLight.xy): only soil (the ground's textures are 0.84-0.97), cloth and paste keep it.
+    float sheen = frame.horizon.w > 0.0 ? 1.0 - 0.97 * (lightingHeld ? smoothstep(0.62, 0.85, roughness) : smoothstep(frame.lookLight.x, frame.lookLight.y, roughness)) : 1.0;
+    vec3 sun = diffuseColour * (1.0 - f * sheen) * diffuse + specular * nl * sheen;
+    // v0.3.8 (light, G25): a clear wet coat over a living shell (lightingCoat, set by the surface): a second, sharper shine (roughness 0.2, 4% at facing) that no cut
+    // takes, the light under it short by what it reflects.
+    float coatA = sqrt(min(0.0016 + spread, 1.0)), coatF = 0.0;
+    if (lightingCoat > 0.0)
+    {
+        coatF = fresnelSchlick(vec3(0.04), vh).x * lightingCoat;
+        sun = sun * (1.0 - coatF) + vec3(distributionGgx(nh, coatA) * visibilitySmith(nv, max(nl, 1e-3), coatA) * PI * horizon * nl * coatF);
+    }
+    // v0.3.8 (light, G25): a soft sheen of fine hairs or fibres seen at a grazing angle (lightingFuzz, set by the surface: turf), lighter than the surface's colour.
+    if (lightingFuzz > 0.0)
+        sun += sqrt(diffuseColour) * (lightingFuzz * pow(1.0 - nv, 5.0) * diffuse);
+    vec3 colour = sun * frame.sunColour.rgb * sunLit;
+    // v0.3.8 (light, G20): light through thin things (caps, fronds, grass, wet shells and flesh) with the sun behind them, glowing in their own colour, as tight round
+    // the sun as look.light.throughPower (frame.lookLight2), the same shape the wet liquids use (liquid_look.glsl). A thing lit from behind shades itself, so the sun's
+    // shadow is asked past it (look.light.throughDepth m on toward the sun): the far side's shadow is what counts. Close up only (frame.hero.x), within 150 m of the focus.
+    if (s.translucency > 0.0 && frame.hero.x > 0.0 && frame.lookLight2.x > 0.0)
+    {
+        float behind = pow(clamp(dot(-v, l), 0.0, 1.0), max(frame.lookLight2.y, 1.0));
+        if (behind > 1e-3)
+        {
+            float through = shadow;
+            bool near = true;
 #ifdef RT
-    colour += diffuseColour * rtAmbient(irradiance, occlusion, s.occlusion, n, normalize(s.geometricNormal)); // RT: the traced bounce light where a pixel has it (rt.glsl)
+            near = length(p.xz - rt.frame.zw) < 150.0;
+#endif
+            if (nlRaw < 0.0 && frame.lookLight2.w > 0.0 && near)
+                through = sunShadow(p + l * frame.lookLight2.w, ng, noise);
+            colour += frame.sunColour.rgb * diffuseColour * (s.translucency * through * lightingSunOcclusion * frame.lookLight2.x * behind * frame.hero.x);
+        }
+    }
+
+    // Sky above, snow bounce below; ambient occlusion from the material and from SSAO. v0.3.8 (light, G15): more of the sky's fill from the sun's side; G18: the
+    // small shadows darken the shade a little too (contact.y).
+    float occlusion = s.occlusion * mix(1.0, ao, frame.groundColour.w);
+    vec3 irradiance = mix(frame.groundColour.rgb, frame.skyColour.rgb * (1.0 + skyFillSide(n)), n.y * 0.5 + 0.5);
+#ifdef RT
+    colour += diffuseColour * rtAmbient(irradiance, occlusion, s.occlusion, n, ng) * contact.y; // RT: the traced bounce light where a pixel has it (rt.glsl)
 #else
-    colour += diffuseColour * irradiance * occlusion;
+    colour += diffuseColour * irradiance * occlusion * contact.y;
 #endif
     vec3 r = reflect(-v, n);
-    vec3 environment = mix(frame.groundColour.rgb, frame.skyColour.rgb, smoothstep(-0.2, 0.3, r.y));
-    if (frame.horizon.w > 0.0) // open air: smooth things mirror the real sky
-        environment = mix(environment, mix(frame.groundColour.rgb, skyRadiance(normalize(vec3(r.x, max(r.y, 0.01), r.z))), smoothstep(-0.08, 0.04, r.y)), (1.0 - roughness) * (1.0 - roughness));
     float specularOcclusion = clamp(pow(nv + occlusion, exp2(-16.0 * a - 1.0)) - 1.0 + occlusion, 0.0, 1.0) * occlusion;
-    colour += environment * environmentBrdf(f0, roughness, nv) * specularOcclusion * sheen;
+    float coatSeen = lightingCoat > 0.0 ? fresnelSchlick(vec3(0.04), nv).x * lightingCoat : 0.0; // what the coat reflects of the sky, gone from under it
+    colour += lightingEnvironment(r, roughness) * environmentBrdf(f0, roughness, nv) * specularOcclusion * sheen * (1.0 - coatSeen);
+    if (lightingCoat > 0.0) // the coat mirrors the sky too
+        colour += lightingEnvironment(r, 0.2) * environmentBrdf(vec3(0.04), 0.2, nv) * (specularOcclusion * lightingCoat);
 
     // Point lights: inverse square with a smooth cut at the radius. RT: the strongest cast shadows (rt.glsl, "Shadows of lights").
     int lights = int(frame.jitter.w);
