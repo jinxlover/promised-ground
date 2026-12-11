@@ -46,7 +46,7 @@ public sealed class LookTestAssets
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var terrain = LookTest.CreateTerrain();
         var scene = LookTestScene.Build(terrain, LookTest.Seed);
-        scene = scene.WithoutSoldiers().WithoutTank(); // the animated squad and the driving tank take the statues' place
+        scene = scene.WithoutTank(); // the driving tank takes the still one's place
         Startup.Step("ground and scene layout", watch);
         var modelFolder = Path.Combine(AssetFolder.Find(), "models");
         var models = scene.ModelNames.Concat(LookTestScene.Revetments).Append("duckboard").Distinct()
