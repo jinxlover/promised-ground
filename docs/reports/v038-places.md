@@ -2,7 +2,7 @@
 
 Plan: `E:/Dirtside-data/v038-prep/plan-v038-places.md`. Items G12, G22, G25 (velvet), G26. Branch `upstairs/v038-places`, worktree
 `E:/Dirtside-data/wt/v038-places`, built on `origin/upstairs/v038-contract` (PR #12 was still open): **rebase onto main once the contract merges.**
-Pushed after the checker's fixes; PR below.
+Pushed after the checker's fixes: PR #17 (needs #12 merged first).
 
 ## Done
 - **G12 texture round** (`tools/blender/humans/make_materials.py`). Ship plate: each plate its own gloss (roughness .40-.62), a 1-2 degree dish
