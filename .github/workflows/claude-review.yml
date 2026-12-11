@@ -1,5 +1,5 @@
 name: Claude review
-# Every pull request into main gets one review from Claude (the API key is the repo secret ANTHROPIC_API_KEY).
+# Every pull request into main gets one review from Claude (the owner's subscription token CLAUDE_CODE_OAUTH_TOKEN, or the API key ANTHROPIC_API_KEY).
 # The review ends with one line the agents act on: "REVIEW: CLEAN" (the agent may merge) or "REVIEW: CHANGES NEEDED" (fix, push, it reviews again).
 # See docs/TEAMWORK.md.
 on:
@@ -39,11 +39,12 @@ jobs:
 
       - uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # The owner's Claude subscription (secret CLAUDE_CODE_OAUTH_TOKEN, made with `claude setup-token`) when it is set, else the API key.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN == '' && secrets.ANTHROPIC_API_KEY || '' }}
           # GitHub's own pull-request token: no extra GitHub app to install.
           github_token: ${{ secrets.GITHUB_TOKEN }}
           track_progress: true
-          show_full_output: true
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
