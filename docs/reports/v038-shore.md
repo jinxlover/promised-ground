@@ -2,7 +2,7 @@
 
 Branch `upstairs/v038-shore`, worktree `E:/Dirtside-data/wt/v038-shore`, GitHub issue #11. Plan: `E:/Dirtside-data/v038-prep/plan-v038-shore.md`.
 Built on the contract branch (`origin/upstairs/v038-contract`, PR #12 still open when this began): rebase on main once contract, light and ground are in.
-Checker's findings fixed (below), then pushed and a PR opened (Fixes #11). Nothing run: no tests, no game, no bench.
+Checker's findings fixed (below); pushed, PR #16 (Fixes #11), not merged. Nothing run: no tests, no game, no bench.
 
 ## What is built
 - **Numbers** (`planet.json` look.shore, settings group "Water and plants"): plantSway 1, sunDiscGlow 0.5 ("Sun disc brightness"), mirrorReach 60 ("Water mirrors what stands round it within (m)"), grassThrough 0.5 ("Light through grass blades"), scum 0.6 ("Scum at the water's edge"). `LookSlots.Shore.cs` fills lookShore / lookShore2.
