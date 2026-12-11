@@ -4,27 +4,26 @@ namespace Dirtside.Sim.Battle;
 
 // v0.3.5 (v035-orders, C11; E:/Dirtside-data/v035-prep/plan-v035-orders.md section 2): Crew it again. A Sky gun or Gun nest of ours, standing, whose crew are all dead or gone: its panel's
 // "Crew it again" (OrderKind.Recrew, Group the building's Number) pays war.json recrew.food a man from the stores at once (refused when short: "Not enough food"; with no room under the
-// population cap: "Needs homes"; a crew still standing: "Still crewed") and a new crew of the post's size is raised at the ship's side nearest the post. They run to it (recrew.walk of a run;
+// population cap: "Needs homes"; a crew still standing: quietly, as the button is only offered on a silent gun) and a new crew of the post's size is raised at the ship's side nearest the post. They run to it (recrew.walk of a run;
 // PostWork) while its word is "Crew coming". The new men need free places in the post list: the post's own (its dead gone), else a free post's, which the gun takes over (the old one's
 // dead lie where they fell and its wounded go aboard as from a fallen post); with neither, the crew is owed and raised as soon as places are free. The ship's computer player does the
 // same instead of tearing the post down (HumanPosts). One thread (orders, StepPosts); nothing allocated per tick.
 public sealed partial class BattleSim
 {
-    private const byte RecrewStill = 1, RecrewHomes = 2, RecrewFood = 3;
-    private const string RecrewStillWords = "Still crewed";
+    private const byte RecrewHomes = 2, RecrewFood = 3;
 
     private BattleData.RecrewData RC => _d.Recrew;
     /// <summary>The food a new crew of this many men costs.</summary>
     private Cost RecrewCost(int crew) => new(0, 0, 0, Math.Max(0, RC.Food) * Math.Max(1, crew));
     /// <summary>The words for a refused Crew it again (the post's Why for a few seconds).</summary>
-    private static string RecrewRefused(byte why) => why switch { RecrewStill => RecrewStillWords, RecrewHomes => NeedsHomes, _ => NotEnough[(int)Good.Food] };
+    private static string RecrewRefused(byte why) => why == RecrewHomes ? NeedsHomes : NotEnough[(int)Good.Food];
 
     /// <summary>GiveWar, OrderKind.Recrew: pay for a new crew and raise it now if places are free.</summary>
     partial void RecrewOrder(in Told o)
     {
         if (_w is not { } w || w.Ship.Ruin || Find(o.Group) is not { } s || s.Side != Side.Humans || !s.Stands || s.Doomed || s.Built < 1 || (uint)s.Post >= (uint)_posts.Length) return;
         var k = s.Post; var p = _posts[k]; if (p.Missing || p.Kind == 0 || p.Owed || p.Coming) return; var q = _squads[FirstPostSquad + k];
-        if (Standing(q) > 0) { Refuse(p, RecrewStill); return; }
+        if (Standing(q) > 0) return; // still crewed (a stale press: the button shows only on a silent gun)
         var crew = Math.Clamp(KindOf(s).Crew, 1, q.Count); if (!PopRoom(crew)) { Refuse(p, RecrewHomes); return; }
         var cost = RecrewCost(crew); if (!Pay(Side.Humans, cost)) { Refuse(p, RecrewFood); return; }
         p.Owed = true; p.OwedFood = cost.Food; p.Refused = 0; RecrewStep(k, p, s);

@@ -267,7 +267,7 @@ public sealed partial class BattleSim
             var p = _posts[k]; if (p.Kind == 0) continue;
             if (p.Missing) { if (second) Aboard(p, w.Ship); continue; }
             var s = PostBuilding(p); if (s is null || !s.Stands) { p.Mount.Firing = false; continue; }
-            if (second && (p.Owed || p.Coming)) RecrewStep(k, p, s); // v0.3.5 (v035-orders, C11)
+            if (second && (p.Owed || p.Coming)) { RecrewStep(k, p, s); if (p.Missing) continue; } // v0.3.5 (v035-orders, C11): moved to a free post: this one is a fallen one's now
             if (p.Kind == PostSky) SkyPost(k, p); else NestFeed(p);
         }
     }

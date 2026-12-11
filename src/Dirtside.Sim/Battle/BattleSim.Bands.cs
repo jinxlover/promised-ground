@@ -170,16 +170,16 @@ public sealed partial class BattleSim
     /// <summary>A band's line for the player: men summed, the middle of its members, ammunition and nerve weighed by the men, its veterancy and kits from every man.</summary>
     private GroupInfo BandInfo(Squad h)
     {
-        int men = 0, full = 0, squads = 0, able = 0, asleep = 0; float x = 0, z = 0, ammo = 0, nerve = 0, xp = 0, level = 0; uint kits = 0; var officer = false;
+        int men = 0, full = 0, squads = 0, able = 0, asleep = 0; float x = 0, z = 0, ammo = 0, nerve = 0, xp = 0, level = 0; uint kits = 0; var officer = false; float fireX = float.NaN, fireZ = float.NaN;
         for (var k = 0; k < Infantry; k++)
         {
-            var m = _squads[k]; if (m.Band != h.I) continue; squads++; var s = Standing(m); men += s; full += m.Spare ? m.Used : m.Count; x += m.X; z += m.Z;
+            var m = _squads[k]; if (m.Band != h.I) continue; squads++; if (_w is not null && float.IsNaN(fireX)) FireHereAt(m, ref fireX, ref fireZ); /* v0.3.5 (v035-orders, C10): the first member firing here gives the band its cross */ var s = Standing(m); men += s; full += m.Spare ? m.Used : m.Count; x += m.X; z += m.Z;
             ammo += Math.Clamp(m.Ammo, 0, 1) * s; nerve += Math.Clamp(m.Nerve / _d.People.Nerve, 0, 1) * s; AddMen(m, ref xp, ref level, ref able, ref kits, ref asleep); if (_w is not null && Officered(m)) officer = true;
         }
         x /= Math.Max(1, squads); z /= Math.Max(1, squads); var going = men > 0 && h.Order is Order.Reinforce or Order.Counter or Order.FallBack; float tx = x, tz = z; if (going) { tx = h.PostX[0]; tz = h.PostZ[0]; if (h.Player && h.Anchor < 0) { tx = h.GoX; tz = h.GoZ; } }
         var (l, toNext, kit, sleep) = MenOf(xp, level, able, kits, asleep);
         return new GroupInfo(h.I, Side.Humans, h.Trade == Trade.Engineers ? GroupKind.Engineers : GroupKind.Squad, x, z, tx, tz, men, full, men == 0 ? 0 : ammo / men, men == 0 ? 0 : nerve / men, h.Player && h.Aide == 0, Doing(h, men),
-            _w is null ? 0 : Seasoned(h), officer, h.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(h), h.Suspended && h.HoldFire, h.QueueN, squads, l, toNext, kit, h.Aide, sleep, Stance: h.Stance, HoldFire: h.HoldFire) { Carrying = BandCarriesCrate(h.I) }; // v0.1.2 (crates W2): Unload lit
+            _w is null ? 0 : Seasoned(h), officer, h.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(h), h.Suspended && h.HoldFire, h.QueueN, squads, l, toNext, kit, h.Aide, sleep, Stance: h.Stance, HoldFire: h.HoldFire) { Carrying = BandCarriesCrate(h.I), FireX = fireX, FireZ = fireZ }; // v0.1.2 (crates W2): Unload lit
     }
 
     /// <summary>One shape over every able man of the band (<see cref="Lay"/>'s places, counted across the members, lowest first), written into each member's posts.

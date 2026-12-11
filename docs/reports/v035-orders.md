@@ -22,13 +22,23 @@ Release build: 0 errors, 22 old warnings. No tests written or run, the game not 
   "Crew coming", and the food comes back if the gun falls first.
 - Plug blows holes in by the explosives path (`Wreck`, BlownIn's crater; pairs cut by the tunnels' own step with tunnel.crushed), so `BugRules.cs` (siege's) is not edited.
 - A tunnel being dug under the circle: dies by tunnel.crushed, else turns back (the rule a blown hole already uses).
-- Fire here: bugs seen beyond fireHere.near don't end it (men with a bug shoot it, the rest keep firing at the spot); a Shift-queued order doesn't end it.
+- Fire here: bugs seen beyond fireHere.near don't end it (men with a bug shoot it, the rest keep firing at the spot). A Shift-queued order ends it when its turn comes; any fall-back ends it, the automatic ones too (gas at a port, a squad giving ground).
 - The bore charge has no glow (plan), keeps the pale orbit streak. No new sounds: the blast and the heave are existing ones.
 - Fire here is not used by the computer players: their squads are the AI commander's (parked by ruling).
 
 ## Outside my files (minimal hunks)
 - `Play/Commands.cs`: one statement, `_ctrl = input.Ctrl;` beside `_alt` (Hover has no input).
 - View: no change to View.cs/WarView.cs/SideView.cs. GroupInfo.FireX/FireZ (contract field) is now filled through the FireHereAt hook.
+- After review: `Battle/BattleSim.Hands.cs` Obey, one line (FireHereObeyed: a queued order ends Fire here at its turn); `Battle/BattleSim.Squads.cs` Give, one statement (a fall-back ends it);
+  `Battle/BattleSim.Bands.cs` BandInfo (a band's card gets the orange cross from its first member firing here).
+
+## Review fixes (all five findings taken)
+1. Fire here now ends on a Shift-queued order at its turn (Obey) and on every fall-back (Give), as CONTROLS 1k.4 says.
+2. Bands get the orange cross (BandInfo fills FireX/FireZ).
+3. Crew it again shows its food price beside the button (recrew.food x the post's crew; host's numbers, or the data files on a guest).
+4. "Still crewed" removed: the button only shows on a silent gun, so a crewed post now ignores a stale press quietly.
+5. A gun moved to a free post skips the old post for the rest of that tick.
+Build after the fixes: 0 errors, 22 old warnings.
 
 ## For the joiner and the lead
 - `make_icons.py --check` now misses only siege's and raid's cards. Remake the sheet after the last join.
