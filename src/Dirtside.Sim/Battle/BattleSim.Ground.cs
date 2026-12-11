@@ -31,7 +31,7 @@ public sealed partial class BattleSim
     /// <summary>A shell hole (Footing.Crater). whose: the side whose bodies or works made it; Nobody: a shell's or a blast's, seen only where watched.</summary>
     private void GroundCrater(float x, float z, float r, Side whose)
     {
-        if (_w is not null) CraterNoted(x, z, r); // v0.3.5 (contract; v035-bugs, C16): the war's fresh craters (BattleSim.V035.cs)
+        if (_w is not null && whose != Side.Bugs) CraterNoted(x, z, r); // v0.3.5 (contract; v035-bugs, C16): the war's fresh craters (BattleSim.V035.cs); never the bugs' own holes, pits and mouths (v035-bugs)
         if (_groundBook is null) { _g.Crater(x, z, r); return; }
         var waiting = _field.Land?.SlumpsWaiting ?? 0; _g.Crater(x, z, r); var waited = (_field.Land?.SlumpsWaiting ?? 0) > waiting;
         Record(new GroundOp(GroundOpKind.Crater, x, z, r, 0, Flags: waited ? (byte)1 : (byte)0), whose);

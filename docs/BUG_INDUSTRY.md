@@ -71,3 +71,5 @@ The circle holds: nothing is made from nothing. What they mine is added once; af
 - Every body in an attack was raised from material that was dug, carried, melted and moulted. **No free waves.**
 - Cutting a trail, killing Porters, flooding a Hearth, bringing down a Comb: all have the obvious effect, a little later.
 - The computer plays with exactly these rules, as a person will.
+- **The big dead are walls, then iron** (v0.3.5): a dead Bier or Hill bug lies where it fell as a low block, cover for both sides, until Biters strip it home load by load. Our labourers may clear it for the iron.
+- **Builder bugs heal shelled ground** (v0.3.5): in quiet times the Masons of a place walk out to fresh craters near it and fill them with turf. Never under our guns.

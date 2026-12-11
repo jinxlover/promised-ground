@@ -14,7 +14,8 @@ public sealed partial class BattleSim
     {
         if (_w is not { } w || !float.IsFinite(x + z + yaw)) return -1; var list = w.Wrecks; var at = -1;
         for (var i = 0; i < list.Length && at < 0; i++) if (!list[i].Used) at = i;
-        if (at < 0) { var oldest = int.MaxValue; for (var i = 0; i < list.Length; i++) if (list[i].Number < oldest) { oldest = list[i].Number; at = i; } w.WreckCount--; ShadowGone(list[at]); } // full: the oldest gives its place (v0.3.4, v034-hive: a ruin's shadow ends its ruin)
+        if (at < 0 && kind == WreckKind.Carcass) return -1; // v0.3.5 (v035-bugs review): a big dead bug never pushes a wreck or a ruin out; it rots as any body
+        if (at < 0) { var oldest = int.MaxValue; for (var pass = 0; pass < 2 && at < 0; pass++) for (var i = 0; i < list.Length; i++) if ((pass == 1 || list[i].Kind == WreckKind.Carcass) && list[i].Number < oldest) { oldest = list[i].Number; at = i; } w.WreckCount--; ShadowGone(list[at]); } // full: the oldest gives its place (v0.3.4, v034-hive: a ruin's shadow ends its ruin); v0.3.5 (v035-bugs review): the oldest carcass first
         list[at] = new Wreck { Used = true, Number = w.NextWreck++, X = x, Z = z, Yaw = yaw, Kind = kind, IronBack = Math.Max(0, ironBack), Lies = lies }; w.WreckCount++; return list[at].Number;
     }
 
@@ -32,8 +33,8 @@ public sealed partial class BattleSim
     /// <summary>The nearest wreck within reach of x, z: its number, or -1.</summary>
     internal int WreckNear(float x, float z, float reach)
     {
-        if (_w is not { } w) return -1; var best = -1; var most = reach * reach;
-        foreach (ref readonly var r in w.Wrecks.AsSpan()) { if (!r.Used) continue; var d = Vector2.DistanceSquared(new(r.X, r.Z), new(x, z)); if (d <= most) { most = d; best = r.Number; } }
+        if (_w is not { } w) return -1; var best = -1; var most = float.MaxValue;
+        for (var k = 0; k < w.Wrecks.Length; k++) { ref readonly var r = ref w.Wrecks[k]; if (!r.Used) continue; var d = Vector2.DistanceSquared(new(r.X, r.Z), new(x, z)); var h = CarcassHalf(k); if (d < most && d <= MathF.Max(reach * reach, h * h)) { most = d; best = r.Number; } } // v0.3.5 (v035-bugs review): a carcass anywhere on its block
         return best;
     }
 
@@ -74,7 +75,7 @@ public sealed partial class BattleSim
     public int CopyWrecks(Span<WreckView> into)
     {
         if (_w is not { } w) return 0; var n = 0;
-        foreach (ref readonly var r in w.Wrecks.AsSpan()) if (r.Used && n < into.Length) into[n++] = new WreckView(r.Number, r.X, r.Z, r.Yaw, r.Kind, r.IronBack, r.Lies);
+        for (var k = 0; k < w.Wrecks.Length && n < into.Length; k++) { ref readonly var r = ref w.Wrecks[k]; if (r.Used) into[n++] = new WreckView(r.Number, r.X, r.Z, r.Yaw, r.Kind, r.IronBack, r.Lies, CarcassHalf(k)); } // v0.3.5 (v035-bugs review): a carcass's block size
         return n;
     }
 }

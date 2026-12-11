@@ -133,7 +133,7 @@ public sealed class WarGround : ILivePart
             }
         for (var n = 0; n < 10 * Math.Clamp(c.Span, 1, 64) && _wear.TryDequeue(out var w); n++) _earth.Wear(w.X, w.Z, w.R, w.Amount);
         // Build 5 (item 32): a vehicle's wreck burns the ground under it once; clearing it later leaves the char.
-        if (c.Due(c.Sim.Tick, 20) && c.Sim is IWar { AtWar: true } war) { var n = war.CopyWrecks(_wrecks); for (var i = 0; i < n; i++) if (_wrecks[i].Number > _burntWreck) { _earth.Scorch(_wrecks[i].X, _wrecks[i].Z, 3.2f); _lastBurnt = Math.Max(_lastBurnt, _wrecks[i].Number); } _burntWreck = _lastBurnt; }
+        if (c.Due(c.Sim.Tick, 20) && c.Sim is IWar { AtWar: true } war) { var n = war.CopyWrecks(_wrecks); for (var i = 0; i < n; i++) if (_wrecks[i].Number > _burntWreck && _wrecks[i].Kind != WreckKind.Carcass /* v0.3.5 (v035-bugs, C15): a big dead bug burnt nothing where it fell */) { _earth.Scorch(_wrecks[i].X, _wrecks[i].Z, 3.2f); _lastBurnt = Math.Max(_lastBurnt, _wrecks[i].Number); } _burntWreck = _lastBurnt; }
     }
 
     /// <summary>v0.1.2 (lasers W2): a bolt that flies on to the ground (not into a wall: its end is near the ground there) scorches it when it gets there.</summary>

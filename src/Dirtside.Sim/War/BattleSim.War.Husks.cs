@@ -132,8 +132,8 @@ public sealed partial class BattleSim
         return s.X + e >= lx && s.X - e <= hx && s.Z + e >= lz && s.Z - e <= hz && (s.X >= lx && s.X <= hx && s.Z >= lz && s.Z <= hz || Over(s, x, z));
     }
 
-    /// <summary>How far from a wreck's middle its clearing gang stands: 3 m, or just outside a ruin's block (its place in the wreck list).</summary>
-    private float WreckEdge(int r) => RuinOfShadow(r) is { } s ? MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + 1.5f : 3;
+    /// <summary>How far from a wreck's middle its clearing gang stands: 3 m, or just outside a ruin's block (its place in the wreck list), or a big dead bug's (v0.3.5, v035-bugs C15).</summary>
+    private float WreckEdge(int r) => RuinOfShadow(r) is { } s ? MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + 1.5f : CarcassEdge(r) is var c and > 0 ? c : 3;
 
     /// <summary>The panel's Deconstruct on our ruin: its shadow is marked to be cleared (or the mark taken off).</summary>
     private void DoomRuin(Structure s, bool doom)
@@ -153,7 +153,7 @@ public sealed partial class BattleSim
         var w = _w!; var h = _d.HumanAi; if (IdleWorkers() <= h.IdleLabourers) return; var list = w.Wrecks; var marked = 0; var best = -1; var bd = float.MaxValue;
         for (var r = 0; r < list.Length; r++)
         {
-            if (!list[r].Used || list[r].Kind != WreckKind.Ruin) continue; if (list[r].Doomed) { marked++; continue; } if (!InInfluence(list[r].X, list[r].Z)) continue;
+            if (!list[r].Used || list[r].Kind is not (WreckKind.Ruin or WreckKind.Carcass) /* v0.3.5 (v035-bugs, C15): and a big dead bug lying in its ground */) continue; if (list[r].Doomed) { marked++; continue; } if (!InInfluence(list[r].X, list[r].Z)) continue;
             var d = (list[r].X - w.Ship.X) * (list[r].X - w.Ship.X) + (list[r].Z - w.Ship.Z) * (list[r].Z - w.Ship.Z); if (d < bd) { bd = d; best = r; }
         }
         if (best < 0 || marked >= h.RuinsAtOnce) return; float x = list[best].X, z = list[best].Z; HumanDecide(KeyRuins, new Told(OrderKind.Deconstruct, -1, x, z, x, z));

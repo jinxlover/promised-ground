@@ -504,14 +504,20 @@ public sealed partial class BattleSim
     /// metres on an arc ridges.out from it, across the way the threat came from (what it knows). Asked by Mend and every five seconds (StepRidges).</summary>
     partial void HiveRidges(HivePlace p, int k)
     {
-        if (PersonBugs || RidgeRow < 0 || !_d.Buildings[RidgeRow].CanBuild || p.State != HivePlace.Standing || (_tick - p.ThreatAt) * Dt > MathF.Max(0, Hrd.After)) return; var near = MathF.Max(1, Hrd.Near);
+        if (PersonBugs || RidgeRow < 0 || !_d.Buildings[RidgeRow].CanBuild || p.State != HivePlace.Standing || (_tick - p.ThreatAt) * Dt > MathF.Max(0, Hrd.After)) return; var rings = Math.Clamp(Hrd.Rings, 1, 8); var more = MathF.Max(0, Hrd.OutMore); var len = MathF.Max(4, Hrd.Piece);
+        // v0.3.5 (v035-bugs, C09): the ridges may stand on an arc further out (rings, outMore), so "one set a place" must look that far too, or an outer set would be grown again every 5 s.
+        var near = MathF.Max(MathF.Max(1, Hrd.Near), MathF.Max(10, Hrd.Out) + (rings - 1) * more + len);
         foreach (var s in _w!.Buildings) if (s.Side == Side.Bugs && !s.Ruin && IsRidgeLine(s) && (s.X - p.X) * (s.X - p.X) + (s.Z - p.Z) * (s.Z - p.Z) < near * near) return;
-        float dx = p.ThreatX - p.X, dz = p.ThreatZ - p.Z, l = MathF.Sqrt(dx * dx + dz * dz); if (l < 1) return; var face = MathF.Atan2(dx, dz); var r = MathF.Max(10, Hrd.Out); var len = MathF.Max(4, Hrd.Piece); var many = Math.Clamp(Hrd.Pieces, 1, 8);
-        var step = (len + 4) / r; var made = 0;
-        for (var j = 0; j < many; j++)
+        float dx = p.ThreatX - p.X, dz = p.ThreatZ - p.Z, l = MathF.Sqrt(dx * dx + dz * dz); if (l < 1) return; var face = MathF.Atan2(dx, dz); var many = Math.Clamp(Hrd.Pieces, 1, 8); var made = 0;
+        // v0.3.5 (v035-bugs, C09): a crowded place has no room on the first arc: the next arc out is tried (ridges.rings arcs, each ridges.outMore m further), the first that takes any piece wins.
+        for (var ring = 0; ring < rings && made == 0; ring++)
         {
-            var a = face + (j - (many - 1) / 2f) * step; var c = new Vector2(p.X + MathF.Sin(a) * r, p.Z + MathF.Cos(a) * r); var along = new Vector2(MathF.Cos(a), -MathF.Sin(a)) * (len / 2);
-            var o = new Told(OrderKind.Build, -1, c.X - along.X, c.Y - along.Y, c.X + along.X, c.Y + along.Y, What: RidgeRow); if (!CanBuild(o, -1, false, true).Can) continue; if (PlaceRidge(o.X, o.Z, o.ToX, o.ToZ) is not null) made++;
+            var r = MathF.Max(10, Hrd.Out) + ring * more; var step = (len + 4) / r;
+            for (var j = 0; j < many; j++)
+            {
+                var a = face + (j - (many - 1) / 2f) * step; var c = new Vector2(p.X + MathF.Sin(a) * r, p.Z + MathF.Cos(a) * r); var along = new Vector2(MathF.Cos(a), -MathF.Sin(a)) * (len / 2);
+                var o = new Told(OrderKind.Build, -1, c.X - along.X, c.Y - along.Y, c.X + along.X, c.Y + along.Y, What: RidgeRow); if (!CanBuild(o, -1, false, true).Can) continue; if (PlaceRidge(o.X, o.Z, o.ToX, o.ToZ) is not null) made++;
+            }
         }
         if (made > 0) Think($"Ridges grown in front of a threatened place ({made})", p.X, p.Z);
     }

@@ -37,7 +37,7 @@ public sealed partial class BattleSim
                 }
             }
             if (best < 0) continue; ref var c = ref _b[best]; _errand[best] = ErrandStrip; _strip[best] = r + 1; _stripTaken[r] = true; busy++; c.Job = BodyJob.Salvaging; c.Wait = 0; if (c.InTrench) { c.InTrench = false; c.Node = -1; }
-            _task[best] = new Task { Duty = Duty.Scout, X = x, Z = z, Node = -1, Other = -1 }; Think(list[r].Kind == WreckKind.Ruin ? "A Biter is sent to strip one of their ruins" : "A Biter is sent to strip one of their wrecks", x, z);
+            _task[best] = new Task { Duty = Duty.Scout, X = x, Z = z, Node = -1, Other = -1 }; Think(list[r].Kind == WreckKind.Ruin ? "A Biter is sent to strip one of their ruins" : list[r].Kind == WreckKind.Carcass ? "A Biter is sent to strip one of the big dead" /* v0.3.5 (v035-bugs, C15) */ : "A Biter is sent to strip one of their wrecks", x, z);
         }
     }
 
@@ -60,7 +60,7 @@ public sealed partial class BattleSim
             if (b.Wait <= 0) { fx.Add(FxKind.Toil, i, -1); b.Wait = 1; } if (b.Act != Act.Idle) Do(ref b, Act.Idle); return;
         }
         var r = _strip[i] - 1; if ((uint)r >= (uint)w.Wrecks.Length || !w.Wrecks[r].Used || w.Wrecks[r].IronBack <= 0) { Move(i, ref b, 0, 0, false); if (b.Act != Act.Idle) Do(ref b, Act.Idle); return; } // StripErrands ends it
-        ref readonly var wr = ref w.Wrecks[r]; var edge = wr.Kind == WreckKind.Ruin ? WreckEdge(r) : 2.5f; // a ruin: its longer half and a step, as the labourers' gangs (reachable from every face)
+        ref readonly var wr = ref w.Wrecks[r]; var edge = wr.Kind is WreckKind.Ruin or WreckKind.Carcass ? WreckEdge(r) : 2.5f; // a ruin: its longer half and a step, as the labourers' gangs (reachable from every face); v0.3.5 (v035-bugs, C15): a big dead bug's block too
         if (!WalkTo(i, ref b, wr.X, wr.Z, edge + k.Radius, k.Walk * pace, Act.Walk)) return;
         b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(wr.X - b.X, wr.Z - b.Z), k.Turn * Dt);
         if (b.Act != Act.Work) { Do(ref b, Act.Work); b.Work = 0; b.Wait = MathF.Max(0.5f, _d.Strip.Seconds) * b.Dice.Range(0.85f, 1.15f); return; } // cuts it loose (a Work with no Work left: never a mound)
@@ -87,6 +87,7 @@ public sealed partial class BattleSim
     private void HiveDoing034(int i, byte errand, ref byte doing)
     {
         ref readonly var b = ref _b[i]; if (errand == ErrandStrip) { doing = b.Load != 0 ? BugCarries : BugStrips; return; }
+        if (b.Role == Role.Mason && _task[i].Duty == Duty.Heal) { doing = BugHeals; return; } // v0.3.5 (v035-bugs, C16): a Mason healing a crater
         if (b.Role == Role.Mason && _task[i].Duty == Duty.Build && _w is { } w && (uint)_task[i].Other < (uint)w.Buildings.Count && w.Buildings[_task[i].Other] is { Built: >= 1, Ruin: false }) doing = BugMends;
     }
 }

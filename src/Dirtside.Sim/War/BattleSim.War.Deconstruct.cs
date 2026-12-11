@@ -137,7 +137,7 @@ public sealed partial class BattleSim
     {
         if (_w is not { } w) return 0; var n = 0;
         foreach (var s in w.Buildings) { if (n >= into.Length) return n; if (s.Doomed && !s.Ruin && s.Side == Side.Humans) { var d = KindOf(s); into[n++] = new Vector3(s.X, s.Z, s.Long > 0 ? s.Long / 2 : MathF.Max(d.HalfWide, d.HalfDeep)); } else if (HoleToFill(s)) into[n++] = new Vector3(s.X, s.Z, HoleRadius); } // v0.1.1: a marked bug hole
-        for (var k = 0; k < w.Wrecks.Length; k++) { ref readonly var r = ref w.Wrecks[k]; if (r.Used && r.Doomed && n < into.Length) into[n++] = new Vector3(r.X, r.Z, r.Kind == WreckKind.Ruin && RuinOfShadow(k) is { } ruin ? MathF.Max(KindOf(ruin).HalfWide, KindOf(ruin).HalfDeep) : 3); } // v0.3.4 (v034-hive, B15): a ruin's mark is its size
+        for (var k = 0; k < w.Wrecks.Length; k++) { ref readonly var r = ref w.Wrecks[k]; if (r.Used && r.Doomed && n < into.Length) into[n++] = new Vector3(r.X, r.Z, r.Kind == WreckKind.Ruin && RuinOfShadow(k) is { } ruin ? MathF.Max(KindOf(ruin).HalfWide, KindOf(ruin).HalfDeep) : r.Kind == WreckKind.Carcass ? MathF.Max(3, CarcassHalf(k)) /* v0.3.5 (v035-bugs review) */ : 3); } // v0.3.4 (v034-hive, B15): a ruin's mark is its size
         return n;
     }
 

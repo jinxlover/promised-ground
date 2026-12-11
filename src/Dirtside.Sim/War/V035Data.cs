@@ -33,8 +33,8 @@ public sealed partial class BattleData
     public sealed record RecrewData(int Food = 10, float Walk = 1);
 
     /// <summary>v035-bugs (C15). LeastMass: a dead bug at least this heavy lies as a block; Wide, High: the block across (share of its size) and high (share of its height);
-    /// IronPerMass: iron in it for each unit of weight.</summary>
-    public sealed record CarcassData(float LeastMass = 50, float Wide = 0.8f, float High = 0.45f, float IronPerMass = 0.5f);
+    /// IronPerMass: iron in it for each unit of weight; Lies: s it lies at most before it rots with what iron is left (v0.3.5 review: a body never gone holds its nest's places).</summary>
+    public sealed record CarcassData(float LeastMass = 50, float Wide = 0.8f, float High = 0.45f, float IronPerMass = 0.5f, float Lies = 1200);
 
     /// <summary>v035-raid (C17). Most: young out of their nursery at once; CallEvery: s between the young's calls; CallReach: m within which Psybugs answer; Guard: bugs take it back with none
     /// of ours within this many m; StudySeconds: s it is studied at the ship; StudyShare: share of the head research the study gives; Pace: carried at this share of a walk; AiEvery: minutes
