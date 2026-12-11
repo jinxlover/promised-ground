@@ -26,6 +26,19 @@ layout(location = 0) out vec4 outColour;
 
 const vec3 LAMP = vec3(1.0, 0.52, 0.17);  // about 2000 K
 const vec3 FIRE = vec3(1.0, 0.33, 0.06);  // about 1700 K
+// v0.3.8 (places G12): bug turf's second copy, turned 1.1 radians and moved, so its 4 m tile does not repeat as a grid (cos and sin of 1.1).
+const mat2 TURF_TURN = mat2(0.4535961, 0.8912074, -0.8912074, 0.4535961);
+const vec2 TURF_MOVE = vec2(0.37, 0.61);
+
+// v0.3.8 (places G22): how far below its top the layer's surface lies at `at` (0 to 1). Turf blends its turned copy by w2 exactly as its colour and
+// normal do, so the march and its shadow follow the cushions on screen; each copy is read only where it shows (w2 changes slowly across the world).
+float placeBelow(vec2 at, int layer, vec2 gx, vec2 gy, float w2)
+{
+    float h = 0.0;
+    if (w2 < 0.999) h = textureGrad(heightMap, vec3(at, layer), gx, gy).r;
+    if (w2 > 0.001) h = mix(h, textureGrad(heightMap, vec3(TURF_TURN * at + TURF_MOVE, layer), TURF_TURN * gx, TURF_TURN * gy).r, w2 < 0.999 ? w2 : 1.0);
+    return 1.0 - h;
+}
 
 void main()
 {
@@ -44,65 +57,79 @@ void main()
     vec3 t0 = normalize(worldTangent.xyz - n0 * dot(n0, worldTangent.xyz) + vec3(1e-5, 0, 0)), b0 = cross(n0, t0) * (worldTangent.w < 0.0 ? -1.0 : 1.0);
     vec3 g = normalize(cross(pDx, pDy)); if (dot(g, n0) < 0.0) g = -g;
     vec4 info = table.layer[layer]; float footprint = max(min(length(pDx), length(pDy)), 1e-5), hero = frame.hero.x;
-    vec4 c = texture(colourMap, vec3(uv, layer)), d = texture(detailMap, vec3(uv, layer)); // the wide view reads exactly as before
+    // v0.3.8 (places G12): where turf shows its turned copy, by a slow world noise; known before the march, which follows the same blend.
+    float w2 = layer == 18 ? smoothstep(0.30, 0.70, placeNoise(worldPosition * 0.35 + 13.0)) : 0.0;
 
     // v0.3.8 (places G22): real depth up close. Where a rendered pixel covers less than look.walls.placeNear (1.5 cm) the eye's ray is marched into the
     // layer's height (its depth in metres from layers.json, so a rivet stands 1.15 cm and a paste course bulges 3 cm); one offset step up to twice that,
     // fading out; nothing beyond, on Low (hero.w 0) or in the wide view (hero.x 0). The uv's own slope across the surface is found from the screen
     // derivatives, so the march needs no tangent convention and follows any stretch in the model's uvs. Not on the insides, glass or fire.
+    // The colour and detail maps are read once: plainly where there is no relief (the same across a whole triangle, so the reads keep their own slopes;
+    // the wide view reads exactly as before), else at the uv where the ray landed (zHit 0 beyond the relief's reach).
     lightingSunOcclusion = 1.0;
-    float reliefDepth = info.x * frame.lookWalls.x * min(1.0, hero * 2.0), reach = frame.lookWalls.y;
-    if (reliefDepth > 1e-5 && footprint < 2.0 * reach && !inside && layer != 15 && layer != 16)
+    float reliefDepth = info.x * frame.lookWalls.x * min(1.0, hero * 2.0), reach = frame.lookWalls.y; vec4 c, d;
+    if (!(reliefDepth > 1e-5 && !inside && layer != 15 && layer != 16)) { c = texture(colourMap, vec3(uv, layer)); d = texture(detailMap, vec3(uv, layer)); }
+    else
     {
-        vec3 across2 = cross(pDy, g), across1 = cross(g, pDx); float det = dot(pDx, across2);
-        if (abs(det) > 1e-14)
+        vec2 step1 = vec2(0.0); float zHit = 0.0;
+        if (footprint < 2.0 * reach)
         {
-            vec3 gradU = (uvDx.x * across2 + uvDy.x * across1) / det, gradV = (uvDx.y * across2 + uvDy.y * across1) / det; // uv per metre along the surface
-            vec3 toEye = normalize(frame.camera.xyz - worldPosition); float vn = max(dot(toEye, g), 0.25);
-            vec3 down = -(toEye - g * dot(toEye, g)) / vn; vec2 step1 = vec2(dot(gradU, down), dot(gradV, down)); // uv moved a metre down the ray
-            int steps = int(round(8.0 * frame.hero.w * hero)); float zHit;
-            if (footprint < reach && steps >= 2)
+            vec3 across2 = cross(pDy, g), across1 = cross(g, pDx); float det = dot(pDx, across2);
+            if (abs(det) > 1e-14)
             {
-                // The full march, jittered for TAA, refined once between the last two steps.
-                float dz = reliefDepth / float(steps), z = dz * lightingNoise(gl_FragCoord.xy), lastZ = 0.0, lastD = (1.0 - textureGrad(heightMap, vec3(uv, layer), uvDx, uvDy).r) * reliefDepth;
-                zHit = lastZ;
-                if (lastD > 0.0)
+                vec3 gradU = (uvDx.x * across2 + uvDy.x * across1) / det, gradV = (uvDx.y * across2 + uvDy.y * across1) / det; // uv per metre along the surface
+                vec3 toEye = normalize(frame.camera.xyz - worldPosition); float vn = max(dot(toEye, g), 0.25);
+                vec3 down = -(toEye - g * dot(toEye, g)) / vn; step1 = vec2(dot(gradU, down), dot(gradV, down)); // uv moved a metre down the ray
+                int steps = int(round(8.0 * frame.hero.w * hero));
+                if (footprint < reach && steps >= 2)
                 {
-                    zHit = reliefDepth;
-                    for (int i = 0; i < 16; i++)
+                    // The full march, jittered for TAA, refined once between the last two steps.
+                    float dz = reliefDepth / float(steps), z = dz * lightingNoise(gl_FragCoord.xy), lastZ = 0.0, lastD = placeBelow(uv, layer, uvDx, uvDy, w2) * reliefDepth;
+                    zHit = lastZ;
+                    if (lastD > 0.0)
                     {
-                        if (i > steps) break;
-                        float below = (1.0 - textureGrad(heightMap, vec3(uv + step1 * z, layer), uvDx, uvDy).r) * reliefDepth;
-                        if (z >= below) { float a = lastD - lastZ, b = below - z; zHit = mix(lastZ, z, a / max(a - b, 1e-6)); break; }
-                        lastZ = z; lastD = below; z = min(z + dz, reliefDepth);
+                        zHit = reliefDepth;
+                        for (int i = 0; i < 16; i++)
+                        {
+                            if (i > steps) break;
+                            float below = placeBelow(uv + step1 * z, layer, uvDx, uvDy, w2) * reliefDepth;
+                            if (z >= below) { float a = lastD - lastZ, b = below - z; zHit = mix(lastZ, z, a / max(a - b, 1e-6)); break; }
+                            lastZ = z; lastD = below; z = min(z + dz, reliefDepth);
+                        }
+                    }
+                    // Its own shadow: four steps back up toward the sun (lightingSunOcclusion, which the light track multiplies into the sun).
+                    vec3 sun = frame.sunDirection.xyz; float sn = dot(sun, g);
+                    if (sn > 0.02 && zHit > 1e-4)
+                    {
+                        vec3 rise = (sun - g * sn) / sn; vec2 stepUp = vec2(dot(gradU, rise), dot(gradV, rise)); float shade = 0.0; vec2 at = uv + step1 * zHit;
+                        for (int k = 1; k <= 4; k++)
+                        {
+                            float lift = zHit * float(k) * 0.25, ray = zHit - lift, below = placeBelow(at + stepUp * lift, layer, uvDx, uvDy, w2) * reliefDepth;
+                            shade = max(shade, clamp((ray - below) / max(0.2 * reliefDepth, 1e-4), 0.0, 1.0) * (1.0 - 0.15 * float(k - 1)));
+                        }
+                        lightingSunOcclusion = 1.0 - 0.85 * shade;
                     }
                 }
-                // Its own shadow: four steps back up toward the sun (lightingSunOcclusion, which the light track multiplies into the sun).
-                vec3 sun = frame.sunDirection.xyz; float sn = dot(sun, g);
-                if (sn > 0.02 && zHit > 1e-4)
-                {
-                    vec3 rise = (sun - g * sn) / sn; vec2 stepUp = vec2(dot(gradU, rise), dot(gradV, rise)); float shade = 0.0; vec2 at = uv + step1 * zHit;
-                    for (int k = 1; k <= 4; k++)
-                    {
-                        float lift = zHit * float(k) * 0.25, ray = zHit - lift, below = (1.0 - textureGrad(heightMap, vec3(at + stepUp * lift, layer), uvDx, uvDy).r) * reliefDepth;
-                        shade = max(shade, clamp((ray - below) / max(0.2 * reliefDepth, 1e-4), 0.0, 1.0) * (1.0 - 0.15 * float(k - 1)));
-                    }
-                    lightingSunOcclusion = 1.0 - 0.85 * shade;
-                }
+                else zHit = placeBelow(uv, layer, uvDx, uvDy, w2) * reliefDepth * (1.0 - smoothstep(reach, 2.0 * reach, footprint)); // one offset step
             }
-            else zHit = (1.0 - textureGrad(heightMap, vec3(uv, layer), uvDx, uvDy).r) * reliefDepth * (1.0 - smoothstep(reach, 2.0 * reach, footprint)); // one offset step
-            uv += step1 * zHit; c = textureGrad(colourMap, vec3(uv, layer), uvDx, uvDy); d = textureGrad(detailMap, vec3(uv, layer), uvDx, uvDy); // read again where the ray landed
         }
+        uv += step1 * zHit; c = textureGrad(colourMap, vec3(uv, layer), uvDx, uvDy); d = textureGrad(detailMap, vec3(uv, layer), uvDx, uvDy); // where the ray landed
     }
 
     vec2 nxy = d.xy * 2.0 - 1.0;
     // v0.3.8 (places G12): bug turf's 4 m tile no longer repeats as a soft grid of blotches across a dome at 60 m: it is read a second time, turned and
-    // moved, and the two blended by a slow world noise (one more read, turf only). Its normal is turned back with it.
+    // moved, and the two blended by w2. The wide view (hero 0) reads only the second colour (one more read, turf only); closer, its normal and cavity
+    // come in too, turned back with it, eased in with the zoom so nothing pops.
     if (layer == 18)
     {
-        const float turn = 1.1; mat2 R = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)); vec2 uv2 = R * uv + vec2(0.37, 0.61);
-        vec4 c2 = textureGrad(colourMap, vec3(uv2, layer), R * uvDx, R * uvDy), d2 = textureGrad(detailMap, vec3(uv2, layer), R * uvDx, R * uvDy);
-        float w2 = smoothstep(0.30, 0.70, placeNoise(worldPosition * 0.35 + 13.0)); c = mix(c, c2, w2); nxy = mix(nxy, R * (d2.xy * 2.0 - 1.0), w2); d.zw = mix(d.zw, d2.zw, w2);
+        vec2 uv2 = TURF_TURN * uv + TURF_MOVE; vec4 c2;
+        if (hero > 0.0)
+        {
+            c2 = textureGrad(colourMap, vec3(uv2, layer), TURF_TURN * uvDx, TURF_TURN * uvDy); vec4 d2 = textureGrad(detailMap, vec3(uv2, layer), TURF_TURN * uvDx, TURF_TURN * uvDy);
+            float wn = w2 * min(1.0, hero * 4.0); nxy = mix(nxy, TURF_TURN * (d2.xy * 2.0 - 1.0), wn); d.zw = mix(d.zw, d2.zw, wn);
+        }
+        else c2 = texture(colourMap, vec3(uv2, layer)); // uv was not moved in the wide view, so its own slopes are right
+        c = mix(c, c2, w2);
     }
     // v0.3.8 (places G26): close-up detail (paint, cast skin, felt, grit...) where a pixel covers less than look.walls.detailNear (1 cm), full at half of it,
     // a picture every 0.25-0.4 m, the kind and strength layers.json gives the layer.
@@ -113,12 +140,12 @@ void main()
         float k = info.y / table.detail[kind].x; vec4 e = textureGrad(closeMap, vec3(uv * k, kind), uvDx * k, uvDy * k);
         nxy += (e.xy * 2.0 - 1.0) * dw; detailRough = (e.z * 2.0 - 1.0) * 0.25 * dw;
     }
-    float bigW = isGrown ? placeNoise(worldPosition * 0.3 + 5.0) : 0.5;
+    float big = placeNoise(worldPosition * 0.21 + 7.0), bigW = isGrown ? big : 0.5; // the one broad world noise, no second one (G12)
     if (isGrown) nxy *= 0.7 + 0.6 * bigW; // v0.3.8 (G12): a grown work's relief reads stronger and weaker across it in world space, not once a tile
     vec3 n = normalize(t0 * nxy.x + b0 * nxy.y + n0 * sqrt(max(0.05, 1.0 - dot(nxy, nxy))));
     vec3 albedo = c.rgb; float rough = c.a + detailRough, metal = d.a, occlusion = d.b * mix(0.40, 1.0, colour.b), up = local.y, wear = 1.0 - colour.a;
     bool stone = layer == 0 || layer == 6, iron = layer == 1 || layer == 2 || layer == 4 || layer == 7, wood = layer == 8 || layer == 9, loose = layer == 10 || layer == 17, glass = layer == 15, fire = layer == 16;
-    float big = placeNoise(worldPosition * 0.21 + 7.0), mid = placeNoise(worldPosition * 1.7), steep = 1.0 - abs(n0.y);
+    float mid = placeNoise(worldPosition * 1.7), steep = 1.0 - abs(n0.y);
     if (layer == 10) albedo *= tint.rgb * 1.7;
     if (layer == 11) albedo *= vec3(0.80, 0.74, 0.72);
 

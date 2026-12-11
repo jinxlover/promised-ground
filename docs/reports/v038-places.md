@@ -2,7 +2,7 @@
 
 Plan: `E:/Dirtside-data/v038-prep/plan-v038-places.md`. Items G12, G22, G25 (velvet), G26. Branch `upstairs/v038-places`, worktree
 `E:/Dirtside-data/wt/v038-places`, built on `origin/upstairs/v038-contract` (PR #12 was still open): **rebase onto main once the contract merges.**
-Not pushed, no PR yet (a checker reads it first).
+Pushed after the checker's fixes; PR below.
 
 ## Done
 - **G12 texture round** (`tools/blender/humans/make_materials.py`). Ship plate: each plate its own gloss (roughness .40-.62), a 1-2 degree dish
@@ -18,7 +18,7 @@ Not pushed, no PR yet (a checker reads it first).
 - **G22 relief**: every layer's height `NN_name.h.png` (photo layers from their normals, broad swell removed) with its depth in `layers.json`;
   loaded as an R8 array (**set 1 binding 3**). `place.frag` marches below `placeNear` 1.5 cm a pixel (8 steps Normal, 12 High, x hero share,
   jittered, one refine), one offset step to 3 cm, nothing beyond or on Low; 4-step sun self-shadow into `lightingSunOcclusion`. Skips insides,
-  glass, fire. The wide view reads its textures exactly as before.
+  glass, fire. Colour and detail are read once (plainly, or where the ray landed).
 - **G25**: turf sets `lightingFuzz = look.walls.turfFuzz` (0 elsewhere, every path) and lets light through (0.35).
 - **G26 detail**: `tools/textures/make_detail.py` makes 8 kinds at 512 (paint, cast, felt, scratch, soil, grain, pores, grit) and `detail.json`;
   `layers.json` names each layer's kind and strength. Array at **binding 4**, a per-layer table (depth, tile, kind, strength) as a uniform at
@@ -26,6 +26,14 @@ Not pushed, no PR yet (a checker reads it first).
 - Numbers: `look.walls` placeDepth 1, placeNear 0.015, detailNear 0.01, turfFuzz 0.5, each with a "Building surfaces" settings line.
 - `tools/release_needs.d/v038-places.txt`: the 25 heights, 8 detail pictures and detail.json (fold into the list).
 - VRAM added: heights about 35 MB, detail about 11 MB, table 640 bytes.
+
+## Checker's fixes
+- Turf relief and self-shadow now march the same blend of the two copies the colour and normal show (`placeBelow`, each copy read only where
+  it shows), so up close the cushions no longer slide or shadow beside themselves.
+- Wide view (hero 0): turf reads only the second colour (+1 read, as planned); its normal and cavity ease in with the zoom (no pop). The grown
+  works' gloss and relief strength use the existing `big` noise (as planned), so no extra noise on bug works. Wide view cost against v0.3.6:
+  +1 colour read and 1 noise on turf pixels only, nothing elsewhere.
+- No double reads up close: colour and detail are read once per pixel.
 
 ## Answers
 - e08's pale wedges: **not the texture.** Paste faces on the Warrens whose UVs collapse to one row (v = -3.3 on all three corners), so one row is
