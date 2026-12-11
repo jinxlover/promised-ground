@@ -357,7 +357,7 @@ public sealed partial class PlayApp : IKeysHost
     private void PacedAhead()
     {
         var t = Stopwatch.GetTimestamp(); _tape?.Feed(); var n = ((IWar)_sim!).Batch(_pacedAsk); _tape?.Stepped(); var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds;
-        _stepMs += ms; RulesMs += ms; RulesTicks += n; _pacedDone = n; _fastMs = ms;
+        _stepMs += ms; RulesMs += ms; RulesTicks += n; _pacedDone = n; _fastMs = ms; Measure(_pacedAsk, n, ms);
     }
 
     /// <summary>v0.3.3 (v033-perf 4a): a 2x/4x frame. What was stepped beside the card is shown once (a fast batch left from a speed change as fast time shows it; the paced batch
@@ -377,7 +377,21 @@ public sealed partial class PlayApp : IKeysHost
     private void FastAhead()
     {
         var t = Stopwatch.GetTimestamp(); _tape?.Feed(); var n = ((IWar)_sim!).Run(_fastAsk, out var why); _tape?.Stepped(); var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds;
-        _stepMs += ms; _fastDone = n; _fastWhy = why; _fastMs = ms;
+        _stepMs += ms; _fastDone = n; _fastWhy = why; _fastMs = ms; Measure(_fastAsk, n, ms);
+    }
+    /// <summary>v0.3.7 (pace, F19): measuring only, nothing decides by these. The last batch's ticks asked and done, batches and their ticks since the start, and the ms a tick in
+    /// a batch without its one Show (the guess fast time once steered by).</summary>
+    private int _lastAsk, _lastDone; private long _batches, _batchTicks;
+    private void Measure(int asked, int done, double ms)
+    {
+        _lastAsk = asked; _lastDone = done; _batches++; _batchTicks += done; if (done <= 0) return; var tick = Math.Max(0, ms - (Real?.ShowMs ?? 0)) / done; _msPerTick = _msPerTick <= 0 ? tick : _msPerTick * 0.7 + tick * 0.3;
+    }
+    /// <summary>v0.3.7 (pace, F19): fast time, the uploads and the card's waits in words, for the smoke script's state line. Made only when asked.</summary>
+    public string Measures()
+    {
+        var stall = _gpu.LastStall; var r = Real;
+        return FormattableString.Invariant($"fast time: {_effective}x asked, {RealSpeed:0.0}x real; last batch asked {_lastAsk}, did {_lastDone} ticks in {_fastMs:0.00} ms (Show {r?.ShowMs ?? 0:0.000} ms), {_msPerTick:0.00} ms a tick; since the start {_batches} batches, {_batchTicks} ticks ({(_batches > 0 ? _batchTicks / (double)_batches : 0):0.0} a batch), {r?.ClockStops ?? 0} ended by the clock; the main thread {_mainMs:0.0} ms a frame")
+            + $"\n  uploads: {_gpu.UploadTop(5)}\n  " + FormattableString.Invariant($"waited for the card outside a frame's turn {_gpu.MidFrameWaits} times{(stall == "" ? "" : $", the last at {stall}")}");
     }
     private int _fastAsk, _fastDone; private string _fastWhy = ""; private double _fastMs, _mainMs; private long _workAt; private readonly Action _fastStep;
     /// <summary>The rules' share beside the card in fast time: what is left of one frame at app.fastFps after the frame's own work, at least 4 ms, at most the frame budget.</summary>
@@ -446,7 +460,6 @@ public sealed partial class PlayApp : IKeysHost
     {
         var span = (int)Math.Max(1, _sim!.Tick - _told); var batch = _pacedDone; _pacedDone = 0; _told = _sim.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick; c.Live.Span = span;
         _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
-        if (batch > 0) _msPerTick = _msPerTick <= 0 ? _fastMs / batch : _msPerTick * 0.7 + _fastMs / batch * 0.3;
     }
 
     /// <summary>On by this frame's time at the chosen speed. If the rules take too long for that, less: the battle slows down, it never jumps.</summary>
@@ -498,7 +511,7 @@ public sealed partial class PlayApp : IKeysHost
     {
         var batch = _fastDone; why = _fastWhy; _fastDone = 0; _fastWhy = ""; _pacedDone = 0; _told = _sim!.Tick; GameLog.Tick = _told; c.Live.TickTime = (_told - 1) * Tick; c.Live.Span = 1; /* fast time keeps its picture (v0.3.3) */
         _watch.Lap("rules (the picture waits)"); _picture!.Tick(_watch); _sound!.Tick(c.Live); Warm(); foreach (var p in _parts) { p.OnTick(c); _watch.Lap(p.Name); }
-        if (batch > 0) _msPerTick = _msPerTick <= 0 ? _fastMs / batch : _msPerTick * 0.7 + _fastMs / batch * 0.3; return batch;
+        return batch;
     }
     /// <summary>The rules stopped fast time by themselves: 1x, and the reason on the screen a while.</summary>
     /// <summary>v0.3.2 (playtest, item 6): the speed the player had chosen before the rules slowed it to 1x by themselves, and why in two words for the speed buttons ("Slowed: fighting").

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Dirtside.Sim.Battle;
 
 /// <summary>
@@ -21,15 +23,18 @@ internal sealed class Crew : IDisposable
     }
 
     public int Workers { get; }
+    /// <summary>v0.3.7 (pace, F19): measuring only, written by the calling thread. Runs handed out to the threads; how many of them had to wake sleeping threads, and how many
+    /// were woken; Stopwatch ticks in all runs, and in the caller's wait at a run's end for the others (its join).</summary>
+    public long Runs, Wakes, Woken, RunTicks, JoinTicks;
 
     /// <summary>Runs job(piece, worker) for every piece below count. Keep the delegate in a field: making one each time allocates.</summary>
     public void Run(Action<int, int> job, int count)
     {
         if (count <= 0) return; ArgumentOutOfRangeException.ThrowIfGreaterThan(count, 0xFFFF);
         if (Workers == 1 || count == 1) { for (var i = 0; i < count; i++) job(i, 0); return; }
-        var number = Job(Volatile.Read(ref _ticket)) + 1 & 0xFFFFFFFF; _job = job; Volatile.Write(ref _left, count); Interlocked.Exchange(ref _ticket, Ticket(number, count));
-        var asleep = Math.Min(Volatile.Read(ref _sleeping), count - 1); if (asleep > 0) _wake.Release(asleep);
-        Take(number, 0); var spin = new SpinWait(); while (Volatile.Read(ref _left) > 0) spin.SpinOnce(-1);
+        var began = Stopwatch.GetTimestamp(); var number = Job(Volatile.Read(ref _ticket)) + 1 & 0xFFFFFFFF; _job = job; Volatile.Write(ref _left, count); Interlocked.Exchange(ref _ticket, Ticket(number, count));
+        var asleep = Math.Min(Volatile.Read(ref _sleeping), count - 1); if (asleep > 0) { _wake.Release(asleep); Wakes++; Woken += asleep; } Runs++;
+        Take(number, 0); var joined = Stopwatch.GetTimestamp(); var spin = new SpinWait(); while (Volatile.Read(ref _left) > 0) spin.SpinOnce(-1); var end = Stopwatch.GetTimestamp(); JoinTicks += end - joined; RunTicks += end - began;
         if (_broke is { } e) { _broke = null; throw new InvalidOperationException("A piece of the battle failed.", e); }
     }
 

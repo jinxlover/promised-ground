@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Brutal;
 using Brutal.VulkanApi;
@@ -48,13 +49,17 @@ public sealed unsafe class UploadBuffer : IDisposable
 
     /// <param name="mostRanges">How many separate changed ranges are kept before they are merged (more: fewer bytes copied when many small
     /// pieces far apart change, as the liquid's tiles do).</param>
-    public UploadBuffer(GpuContext gpu, VkBufferUsageFlags usage, int mostRanges = 32)
+    /// <param name="file">v0.3.7 (pace, F19): filled in by the compiler with the maker's file and member, so the bytes each buffer sends can be told apart (<see cref="Name"/>).</param>
+    public UploadBuffer(GpuContext gpu, VkBufferUsageFlags usage, int mostRanges = 32, [CallerFilePath] string file = "", [CallerMemberName] string member = "")
     {
-        _gpu = gpu; _usage = usage | VkBufferUsageFlags.TransferDstBit; MostRanges = Math.Max(1, mostRanges); From = new long[MostRanges]; To = new long[MostRanges];
+        _gpu = gpu; _usage = usage | VkBufferUsageFlags.TransferDstBit; MostRanges = Math.Max(1, mostRanges); From = new long[MostRanges]; To = new long[MostRanges]; Name = $"{System.IO.Path.GetFileNameWithoutExtension(file)}.{member}";
     }
 
     /// <summary>A buffer of a fixed size, made now.</summary>
-    public UploadBuffer(GpuContext gpu, long bytes, VkBufferUsageFlags usage, int mostRanges = 32) : this(gpu, usage, mostRanges) => Make(bytes);
+    public UploadBuffer(GpuContext gpu, long bytes, VkBufferUsageFlags usage, int mostRanges = 32, [CallerFilePath] string file = "", [CallerMemberName] string member = "") : this(gpu, usage, mostRanges, file, member) => Make(bytes);
+
+    /// <summary>v0.3.7 (pace, F19): who made it ("CrowdPass..ctor"), for the bytes sent by buffer (measuring only).</summary>
+    public string Name { get; }
 
     /// <summary>At least <paramref name="bytes"/> (rounded up to a power of two, at least 4 KB). True when a new card buffer was made (point
     /// descriptors at it again); its contents are then the processor's copy's only once written and flushed again.</summary>
@@ -123,6 +128,9 @@ internal sealed unsafe class Uploads : IDisposable
     private VkBufferCopy[] _copies = new VkBufferCopy[64];
     /// <summary>Bytes copied at the last submit (for the log).</summary>
     public long LastBytes { get; private set; }
+    /// <summary>v0.3.7 (pace, F19): bytes sent by each maker of buffers (<see cref="UploadBuffer.Name"/>) since the start, and when <see cref="Top"/> was last asked. Measuring only;
+    /// a name is added once, the first time its buffer sends.</summary>
+    private readonly Dictionary<string, long> _sent = []; private readonly Dictionary<string, long> _sentWas = []; private long _framesWas;
 
     public Uploads(GpuContext gpu) => _gpu = gpu;
 
@@ -172,6 +180,7 @@ internal sealed unsafe class Uploads : IDisposable
                         at += (n + 15) & ~15L;
                     }
                     if (b.Ranges > 0) commands.CopyBuffer(_space[slot], b.Buffer, new ReadOnlySpan<VkBufferCopy>(_copies, 0, b.Ranges));
+                    long mine = 0; for (var r = 0; r < b.Ranges; r++) mine += b.To[r] - b.From[r]; if (mine > 0) CollectionsMarshal.GetValueRefOrAddDefault(_sent, b.Name, out _) += mine; // v0.3.7 (pace, F19)
                 }
                 var flushed = _gpu.Allocator.FlushAllocation(_spaceMemory[slot], ByteSize.Zero, (ByteSize)total);
                 if (flushed != VkResult.Success) throw new InvalidOperationException($"Could not flush the upload space: {flushed}");
@@ -182,6 +191,19 @@ internal sealed unsafe class Uploads : IDisposable
             _changed.Clear();
         }
         commands.End();
+    }
+
+    /// <summary>v0.3.7 (pace, F19): the <paramref name="most"/> makers of buffers that sent the most bytes since the last time this was asked, in MB a frame (frames: the card's count now).
+    /// Made only when asked (the smoke script's state line).</summary>
+    public string Top(int most, long frames)
+    {
+        lock (_lock)
+        {
+            var n = Math.Max(1, frames - _framesWas); _framesWas = frames; var list = new List<(string Name, long Bytes)>(_sent.Count);
+            foreach (var (name, bytes) in _sent) { var d = bytes - _sentWas.GetValueOrDefault(name); if (d > 0) list.Add((name, d)); _sentWas[name] = bytes; }
+            list.Sort((a, b) => b.Bytes.CompareTo(a.Bytes)); var all = 0L; foreach (var x in list) all += x.Bytes;
+            return FormattableString.Invariant($"{all / (double)n / 1048576:F2} MB a frame over {n} frames: ") + string.Join(", ", list.Take(most).Select(x => FormattableString.Invariant($"{x.Name} {x.Bytes / (double)n / 1048576:F3}")));
+        }
     }
 
     /// <summary>The slot's upload space holds at least <paramref name="bytes"/> (the card no longer reads it).</summary>

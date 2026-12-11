@@ -395,9 +395,21 @@ public sealed partial class BattleSim
     // ---- In the step
 
     /// <summary>The war's own part of a tick, one thread, always in this order. Groups have thought, nobody has moved yet.</summary>
+    /// <remarks>v0.3.7 (pace, F19): each part has its own clock (W, BattleSim.cs WarParts), measuring only; the order is as before.</remarks>
     private void StepWar()
     {
-        StepDefences(); /* v0.1.2 (defences W3): the night, spotlights, wire and traps (BattleSim.War.Wire.cs) */ Survey(); Ask(); StepRides(); if (!Frozen(Side.Humans)) { StepSupply(); StepBuilding(); StepMaking(); StepCalls(); StepKitCrates(); /* v0.3.2 (contract; v032-orbit, BattleSim.V032.cs) */ StepPosts(); /* v0.3.4 (contract; v034-sky): the Sky guns and Gun nests, one thread */ StepAide(); if (!PlayedByPerson(Side.Humans)) StepHumanMind(); /* v0.3: whenever no person plays the ship (a far one who left too); v0.2.1 (humanai): the ship played by the computer in a war played as the bugs (BattleSim.War.HumanMind.cs) */ if (_tick % 20 == 7) { StepDigIn(); StepRepairDepots(); } /* Build 5 (C0): once a second */ StepAges(); /* v0.3.3 (contract; v033-ages): a section falls (BattleSim.V033.cs) */ } if (!Frozen(Side.Bugs)) { StepHive(); if (_tick % 5 == 3) StepVergers(); StepFlights(); /* v0.3.3 (contract): v033-hill, v033-bomber (BattleSim.V033.cs) */ } FindOre(); StepSight(); Rot(); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); _g.Tidy(_tick); ChooseEyes(); if (_tick % 1200 == 0) _field.Land!.Tidy(); if (_tick % ISimView.TicksPerSecond == 7) { StepMedics(); StepChrisms(); /* v0.3.1 (contract; v031-medbug, BattleSim.War.Chrism.cs) */ } StepDanger(); /* v0.3.1 (v031-bugmove): the danger maps fade and are swept (BattleSim.War.Danger.cs) */ if (_tick % ISimView.TicksPerSecond == 11) Step035(); /* v0.3.5 (contract): v035-siege fires, v035-bugs the big dead, v035-raid the young (BattleSim.V035.cs) */
+        var t = System.Diagnostics.Stopwatch.GetTimestamp();
+        StepDefences(); /* v0.1.2 (defences W3): the night, spotlights, wire and traps (BattleSim.War.Wire.cs) */ W(0, ref t); Survey(); W(1, ref t); Ask(); W(2, ref t); StepRides(); W(3, ref t);
+        if (!Frozen(Side.Humans))
+        {
+            StepSupply(); W(4, ref t); StepBuilding(); W(5, ref t); StepMaking(); W(6, ref t); StepCalls(); W(7, ref t); StepKitCrates(); /* v0.3.2 (contract; v032-orbit, BattleSim.V032.cs) */ W(8, ref t); StepPosts(); /* v0.3.4 (contract; v034-sky): the Sky guns and Gun nests, one thread */ W(9, ref t); StepAide(); W(10, ref t);
+            if (!PlayedByPerson(Side.Humans)) StepHumanMind(); /* v0.3: whenever no person plays the ship (a far one who left too); v0.2.1 (humanai): the ship played by the computer in a war played as the bugs (BattleSim.War.HumanMind.cs) */ W(11, ref t);
+            if (_tick % 20 == 7) { StepDigIn(); StepRepairDepots(); } /* Build 5 (C0): once a second */ W(12, ref t); StepAges(); /* v0.3.3 (contract; v033-ages): a section falls (BattleSim.V033.cs) */ W(13, ref t);
+        }
+        if (!Frozen(Side.Bugs)) { StepHive(); W(14, ref t); if (_tick % 5 == 3) StepVergers(); W(15, ref t); StepFlights(); /* v0.3.3 (contract): v033-hill, v033-bomber (BattleSim.V033.cs) */ W(16, ref t); }
+        FindOre(); W(17, ref t); StepSight(); W(18, ref t); Rot(); W(19, ref t); if (_tick % 200 == 0) Marks(); _w!.Ways.Turn(_tick); W(20, ref t); _g.Tidy(_tick); W(21, ref t); ChooseEyes(); W(22, ref t); if (_tick % 1200 == 0) _field.Land!.Tidy(); W(23, ref t);
+        if (_tick % ISimView.TicksPerSecond == 7) { StepMedics(); StepChrisms(); /* v0.3.1 (contract; v031-medbug, BattleSim.War.Chrism.cs) */ } W(24, ref t); StepDanger(); /* v0.3.1 (v031-bugmove): the danger maps fade and are swept (BattleSim.War.Danger.cs) */ W(25, ref t);
+        if (_tick % ISimView.TicksPerSecond == 11) Step035(); /* v0.3.5 (contract): v035-siege fires, v035-bugs the big dead, v035-raid the young (BattleSim.V035.cs) */ W(26, ref t);
     }
 
     /// <summary>Once a second everybody who has far to go says where, so the maps he walks by are kept.</summary>
