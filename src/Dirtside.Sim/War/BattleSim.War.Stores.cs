@@ -40,7 +40,7 @@ public sealed partial class BattleSim
     private void MagazineBlasts()
     {
         var n = _magN; if (n <= 0) return; var kg = MathF.Max(0.1f, _d.Magazine.BlastKg);
-        for (var k = 0; k < n; k++) Blast(_magX[k], _magZ[k], 0.5f, MagazineBlast, 0, -1, 0, kg); // by: body 0 (ours); OursBurst counts it ours whoever brought it down
+        for (var k = 0; k < n; k++) Blast(_magX[k], _magZ[k], 0.5f, MagazineBlast, 0, -1, 0, kg); // by: body 0 (ours; Blast needs a body); OursBurst counts it ours whoever brought it down; like a mine's it points at nobody and earns nobody anything (Stung, Earned, FarKilled)
         var left = _magN - n; for (var k = 0; k < left; k++) { _magX[k] = _magX[n + k]; _magZ[k] = _magZ[n + k]; } _magN = left;
     }
 

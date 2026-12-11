@@ -234,7 +234,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
                 try { var good = CrowdKind.Load(new KindInfo(file, Side.Nobody, false, 0.5f, 0.5f, ["plain"], []), Say); _goodsProp[g] = kinds.Count; kinds.Add(good); }
                 catch (Exception e) when (e is AssetException or IOException or InvalidOperationException) { Say($"BROKEN FILE {file}: the coloured heap stands in ({e.Message})"); }
             }
-        _plainLoad = PlainLoads(_goodsProp.Length); // v0.3.4 (v034-stores, B24)
+        _plainLoad = PlainLoads(_goodsProp.Length, c.Sim is Sim.Battle.IChanging { Data: { } live } ? live : null); // v0.3.4 (v034-stores, B24)
         _resin = MarkKind(kinds, "resin_boots", Say); _paste = MarkKind(kinds, "paste_gob", Say); // v0.1.2 (kills W3): the Glue bug's resin, the Builder bug's paste (CrowdKills.cs)
         _idles = IdleTable.Load(Path.Combine(AssetFolder.Find(), "anim", "idles.json"), Say);
         var pieceOf = AddPieces(kinds); /* Build 4: the Ox's turret and gun (CrowdPieces.cs) */ Variants(kinds, ref pieceOf); Wheels(kinds); var before = pieceOf.Length; Array.Resize(ref pieceOf, kinds.Count); for (var k = before; k < pieceOf.Length; k++) pieceOf[k] = -1; _pieceOf = pieceOf; // Build 5: damaged models, wrecks, the Sower's rockets and legs (CrowdVehicles.cs); v0.1.2: the wheel models (CrowdRiding.cs)
@@ -317,10 +317,18 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private int[] _goodsProp = [];
     /// <summary>v0.3.4 (v034-stores, B24): by good, what one labourer carries before "Extra carry weight" (war.json carry): a load over it is drawn as two, the second on top.</summary>
     private int[] _plainLoad = [];
-    private static int[] PlainLoads(int n)
+    /// <summary>The numbers <see cref="_plainLoad"/> was filled from: the war's own (Settings may change them), else the data file's.</summary>
+    private Sim.Battle.BattleData? _plainOf;
+    private int[] PlainLoads(int n, Sim.Battle.BattleData? live)
     {
-        var a = new int[n]; Array.Fill(a, int.MaxValue); try { var c = Sim.Battle.BattleData.Load().Carry; foreach (var (g, many) in (ReadOnlySpan<(Good, int)>)[(Good.IronOre, c.IronOre), (Good.Iron, c.Iron), (Good.Copper, c.Copper), (Good.Coal, c.Coal), (Good.Food, c.Food), (Good.Steel, c.Steel), (Good.Stone, c.Stone)]) if ((int)g < n) a[(int)g] = Math.Max(1, many); }
+        var a = new int[n]; Array.Fill(a, int.MaxValue); try { var d = live ?? Sim.Battle.BattleData.Load(); FillPlain(a, d.Carry); _plainOf = live; }
         catch (Exception) { } return a; // without the data: never drawn doubled
+    }
+    /// <summary>Each frame: the war's numbers changed (Settings) since the plain loads were filled: filled again in place, nothing made.</summary>
+    private void PlainLoadsLive(object sim) { if (sim is Sim.Battle.IChanging { Data: { } d } && !ReferenceEquals(d, _plainOf)) { _plainOf = d; FillPlain(_plainLoad, d.Carry); } }
+    private static void FillPlain(int[] a, Sim.Battle.BattleData.LabourCarryData c)
+    {
+        foreach (var (g, many) in (ReadOnlySpan<(Good, int)>)[(Good.IronOre, c.IronOre), (Good.Iron, c.Iron), (Good.Copper, c.Copper), (Good.Coal, c.Coal), (Good.Food, c.Food), (Good.Steel, c.Steel), (Good.Stone, c.Stone)]) if ((int)g < a.Length) a[(int)g] = Math.Max(1, many);
     }
     private static string GoodFile(Good g) => g switch { Good.IronOre => "iron_ore", Good.Howitzer => "howitzer", Good.Mortar => "mortar", _ => g.ToString().ToLowerInvariant() };
     /// <summary>Carried on the shoulder (sacks and the mortar), not at the chest.</summary>
@@ -368,6 +376,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (_ticks == 0) _gore = c.Renderer.Opaque.Any(p => p.GetType().Namespace == "Dirtside.Gore");
         Dt = OneTick * Math.Clamp(c.Span, 1, 64); _paceEase = 1f - MathF.Pow(0.6f, Math.Clamp(c.Span, 1, 64)); _accEase = 1f - MathF.Pow(0.65f, Math.Clamp(c.Span, 1, 64)); _sagEase = 1f - MathF.Pow(0.75f, Math.Clamp(c.Span, 1, 64)); // v0.3.3 (v033-perf 4a): a tick's easing over a batch
         LiveJoin(); // v0.3.3 (v033-perf C1): bodies come and go below (a live slot is let go): the ragdolls' step is done first
+        PlainLoadsLive(c.Sim); // v0.3.4 (v034-stores): the war's carry numbers as they are now
         _watch.Restart(); var bodies = c.Sim.Bodies; _bodyCount = bodies.Length; _liftedCount = 0; _shedCount = 0; _goreLevel = _gore ? Gore.GorePart.Level : 0; _heaps.Begin(c.Camera.Focus.X + c.OriginX, c.Camera.Focus.Z + c.OriginZ); _stirredCount = 0; if (_slotOfBody.Length < _bodyCount) Array.Resize(ref _slotOfBody, _bodyCount * 2);
         foreach (ref readonly var m in MovedNow.Of(c.Sim)) { var was = Find(m.Was); if (was >= 0 && Find(m.Now) < 0) Rekey(was, m.Now); } // v0.3.1 (v031-regroup): a body moved to another place keeps its slot
         for (var i = 0; i < _bodyCount; i++)

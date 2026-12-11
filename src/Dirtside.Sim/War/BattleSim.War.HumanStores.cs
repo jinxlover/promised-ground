@@ -12,9 +12,6 @@ public sealed partial class BattleSim
 {
     /// <summary>Seat keys of these decisions (beside HumanMind.cs's).</summary>
     private const int KeyMagazine = 10741, KeyYard = 10742, KeyPloughed = 10743, KeyShaft = 10744;
-    /// <summary>A mine with less ore than this left isn't worth a Deep shaft.</summary>
-    private const int ShaftLeast = 20000;
-
     /// <summary>The kinds it builds, found once by name (and again when the numbers change): -1 when the data lacks one or it can't be built.</summary>
     [Save.Made("found again from the numbers after a load, and when they change")] private BattleData? _storesOf;
     [Save.Made("found again from the numbers after a load, and when they change")] private int _quarryKind = -1, _magazineKind = -1, _yardKind = -1, _shaftKind = -1, _ploughedKind = -1;
@@ -37,7 +34,7 @@ public sealed partial class BattleSim
         if (HumanMagazine(h)) return;
         if (HumanYard(h)) return;
         if (HumanImproveOne(KeyPloughed, _ploughedKind, Math.Max(0, h.PloughedMost), 0)) return;
-        HumanImproveOne(KeyShaft, _shaftKind, Math.Max(0, h.ShaftsMost), ShaftLeast);
+        HumanImproveOne(KeyShaft, _shaftKind, Math.Max(0, h.ShaftsMost), Math.Max(0, h.ShaftLeast)); // humanAi.shaftLeast: a mine with less ore left isn't worth one
     }
 
     /// <summary>One Magazine (humanAi.magazines) beside the works that make ammunition, humanAi.magazineFromHomes from every home of ours. True: decided.</summary>

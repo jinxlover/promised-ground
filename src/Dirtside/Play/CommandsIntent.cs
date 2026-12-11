@@ -118,7 +118,7 @@ public sealed partial class Commands
             var k = s.Kinds[x.Kind]; _wantHouse = x.Number; _wantDir = 0; _wantWhat = x.Number;
             if (x.Doomed) { _wantHammer = true; _wantWords = "Take it down"; return; }
             if (x.Built < 1) { _wantHammer = true; _wantWords = k.Does.IsDug() ? "Dig this" : "Build this"; return; }
-            if (!k.Does.IsLine() && x.HealthFull > 0 && x.Health < x.HealthFull * 0.98f) { _wantHammer = true; _wantWords = "Mend this"; return; } // v0.3.4 (v034-stores, B28): labourers mend a hurt building (Labour Dir 0)
+            if (!k.Does.IsLine() && x.HealthFull > 0 && x.Health < x.HealthFull * (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Builders.Hurt : 0.98f)) { _wantHammer = true; _wantWords = "Mend this"; return; } // v0.3.4 (v034-stores, B28): labourers mend a hurt building (Labour Dir 0), under the rules' builders.hurt
             if (k.Does is Purpose.Mine or Purpose.Farm or Purpose.HandFurnace or Purpose.AdvancedFurnace or Purpose.Works) { _wantWords = "Work here"; return; }
             if (k.Does is Purpose.Headquarters or Purpose.Depot or Purpose.RepairDepot or Purpose.Magazine /* v0.3.4 (v034-stores) */) { _wantWords = "Carry here"; return; }
         }
