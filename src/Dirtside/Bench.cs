@@ -24,7 +24,7 @@ public static class Bench
         var canary = Stopwatch.StartNew();
         LookTestScene.Build(LookTest.CreateTerrain(), LookTest.Seed);
         var canarySeconds = canary.Elapsed.TotalSeconds;
-        Console.WriteLine(FormattableString.Invariant($"Processor canary (ground and scene layout, made once before the load): {canarySeconds:F2} s"));
+        Console.WriteLine(FormattableString.Invariant($"Processor canary (ground and scene layout, made once before the load): {canarySeconds:F2} s; the load's own \"ground and scene layout\" line comes after it, warm: compare this canary line across builds, not that one"));
         var dirty = new List<string>();
         if (gpuBefore > 5) dirty.Add(FormattableString.Invariant($"the card was {gpuBefore:F0}% busy before (over 5%)"));
         if (cpuBefore > 10) dirty.Add(FormattableString.Invariant($"the processor was {cpuBefore:F0}% busy before (over 10%)"));

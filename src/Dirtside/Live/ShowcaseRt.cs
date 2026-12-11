@@ -90,5 +90,5 @@ public static class ShowcaseRt
     }
 
     public static string Numbers(RayBudget b) => string.Create(CultureInfo.InvariantCulture,
-        $"sun rays {b.SunDistance:0} m (moving things within {b.SunStillBeyond:0} m of the focus), AO {b.AoDistance:0.0} m x {b.AoRays}, bounce {b.GiDistance:0} m on {(b.GiEvery <= 1 ? "every pixel" : "every other pixel")}, {b.LightShadows} shadowed light(s) a pixel (bolts within {b.BoltShadowRange:0} m), close-up bodies {b.HeroTriangles} triangles, off-screen bodies cast within {b.CrowdRange:0} m");
+        $"sun rays {b.SunDistance:0} m (moving things within {b.SunStillBeyond:0} m of the focus), AO {b.AoDistance:0.0} m x {b.AoRays}, bounce {b.GiDistance:0} m on {(b.GiEvery <= 1 ? "every pixel (every other pixel in a view wider than look.frames.bounceWideFrom)" : "every other pixel")}, {b.LightShadows} shadowed light(s) a pixel (bolts within {b.BoltShadowRange:0} m), close-up bodies {b.HeroTriangles} triangles, off-screen bodies cast within {b.CrowdRange:0} m");
 }

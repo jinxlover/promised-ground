@@ -1,7 +1,7 @@
 # v0.3.8 speed track (G01-G06, G28, G09 measure)
 
 Branch `upstairs/v038-speed`, worktree `E:/Dirtside-data/wt/v038-speed`. Based on the contract branch (PR #12 was still open when this
-started). Not pushed: a checker reads it first. Release build: 0 errors, 22 warnings (all older). All 221 shaders compiled fresh in both
+started). Checked by the checker, its findings handled (below), then pushed as a PR. Release build: 0 errors, 22 warnings (all older). All 221 shaders compiled fresh in both
 variants without the card (broken once on purpose: caught). No game run.
 
 ## Done
@@ -20,7 +20,7 @@ variants without the card (broken once on purpose: caught). No game run.
   look choice for the owner, not a hidden cut).
 - **G28.** Within 30 m of a low camera grass keeps full density (it was cut to about 0.68), times the close-up share. Not checked against
   blade colour (needs a run): if d07 still reads as bare soil with `LastTufts` up, the blades' colour is the ground track's question.
-- **G06.** The farthest ground (0.6 m a pixel and more) shaded once per 4x4 pixels, where the card lists 4x4 (else 2x2 stays). The soft band
+- **G06.** The farthest ground (0.9 m a pixel and more) shaded once per 4x4 pixels, where the card lists 4x4 (else 2x2 stays). The soft band
   between rates is not built: the plan builds it only if a far day shot shows squares; nobody has taken that shot yet.
 - **G02, changed (premise did not hold).** Every kind the war can field has its own set loaded at battle load, in CrowdPass's constructor.
   The "own sets 0 in 0" seen in the look-test bench is because that bench has no crowd. So the first-sight preload queue and its preloadMB
@@ -31,7 +31,7 @@ variants without the card (broken once on purpose: caught). No game run.
 - **A7 (hitch suspects):** left alone until the lead's quiet pair, as the plan says.
 
 ## Numbers (look.frames, each with a settings line in "Frame rate")
-bounceWideFrom 100, grassWide 150, grassNear 30, groundCoarser 0.6.
+bounceWideFrom 100, grassWide 150, grassNear 30, groundCoarser 0.9 (was 0.6; see the checker).
 
 ## Touched outside the plan's list (small)
 - `GroundPass.cs`: a `Zoom` property beside `GrassDensity`, set by FrameRenderer (the grass line needs the view and the share).
@@ -45,3 +45,13 @@ bounceWideFrom 100, grassWide 150, grassNear 30, groundCoarser 0.6.
 - The VRAM line after the first battle frame (over about 4.5 GB makes G09 needed for 6 GB cards); battle load time before and after.
 - G04 e02/e12 crops (no blotch); G06 d12 and a far day shot at 200% (squares?); G28 d07 at 12 m; G05 d12/e02 (no visible change).
 - A scripted war: any "own textures were loaded on first sight" line.
+
+## The checker's findings
+- **1, 4x4 squares (taken).** Between 0.6 and 0.9 m a pixel the ground still shows full detail (it fades into the far map from 0.9,
+  ground.frag `away`), so a 4x4 block would be one sample of fine detail over 16 pixels. groundCoarser raised to 0.9 (data and the code
+  default). Detail is still only partly faded just past 0.9, so the far day shot at 200% still decides; the soft band is built only if it shows squares.
+- **2, Vulkan error at start-up (fixed).** The shading-rate query's catch also takes `VkResultError`: it falls back to the largest fragment size.
+- **3, warm load line (fixed in the print).** The canary line now says the load's "ground and scene layout" line after it is warm: compare the canary across builds.
+- **4, film log line (fixed).** "every pixel" now adds "(every other pixel in a view wider than look.frames.bounceWideFrom)".
+- **5, mid-play false alarm (rejected).** A MeshPass is made per battle (Play/Picture.cs, made new by PlayApp for each battle; LiveRun, ShowcaseRun
+  and Inspect make their own), and its own sets live in it, so a second battle starts at 0 frames and loads its sets at battle load again.

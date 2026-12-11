@@ -554,7 +554,7 @@ public sealed unsafe class GpuContext : IDisposable
             card.GetFragmentShadingRatesKHR_Write(rates);
             if (rates.Length > 0) four = rates.Any(r => r.FragmentSize.Width == 4 && r.FragmentSize.Height == 4 && (r.SampleCounts & VkSampleCountFlags._1Bit) != 0);
         }
-        catch (Exception e) when (e is InvalidOperationException or NotSupportedException or EntryPointNotFoundException) { } // the largest fragment size decides
+        catch (Exception e) when (e is VkResultError or InvalidOperationException or NotSupportedException or EntryPointNotFoundException) { } // the largest fragment size decides
         return (texel, true, four);
     }
 
