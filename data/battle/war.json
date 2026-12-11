@@ -97,7 +97,8 @@
     { "name": "rockets",  "shown": "Rockets",   "at": "ammo_works", "makes": "rockets",  "many": 4, "seconds": 20, "iron": 2,  "copper": 0,  "coal": 2, "needs": "rocketry" },
     { "name": "gun_truck", "shown": "Sower", "at": "gun_works",  "makes": "none",     "many": 1, "seconds": 60, "iron": 30, "copper": 6,  "coal": 0, "raises": "gun_truck", "needs": "rocketry", "pop": 3 },
     { "name": "gun_tank", "shown": "Howitzer tank", "at": "gun_works", "makes": "none", "many": 1, "seconds": 120, "iron": 70, "copper": 25, "coal": 0, "raises": "howitzer_tank", "needs": "howitzer_tank", "steel": 25, "pop": 4 },
-    { "name": "ox", "shown": "Battle tank (Ox)", "at": "gun_works", "makes": "none", "many": 1, "seconds": 150, "iron": 120, "copper": 40, "coal": 20, "raises": "ox", "needs": "tanks", "steel": 20, "pop": 4 }
+    { "name": "ox", "shown": "Battle tank (Ox)", "at": "gun_works", "makes": "none", "many": 1, "seconds": 150, "iron": 120, "copper": 40, "coal": 20, "raises": "ox", "needs": "tanks", "steel": 20, "pop": 4 },
+    { "name": "thatch", "shown": "Thatch", "at": "gun_works", "makes": "none", "many": 1, "seconds": 120, "iron": 70, "copper": 25, "coal": 0, "raises": "thatch", "needs": "sky_guns", "steel": 20, "pop": 3 }
   ],
   "makes": [
     { "name": "squad",     "shown": "Rifle squad",    "at": "ship", "also": ["muster_hall", "section_quarters"], "made": "squad",     "means": "One is an engineer.", "seconds": 40, "iron": 0, "copper": 0, "coal": 0, "food": 18, "pop": 9 },
@@ -229,6 +230,7 @@
     "kits": [ { "name": "kit_gun", "many": 6 }, { "name": "kit_basket", "many": 6 }, { "name": "kit_smoke", "many": 6 }, { "name": "kit_stretcher", "many": 6 }, { "name": "kit_plate", "many": 6 },
               { "name": "kit_charges", "many": 4 }, { "name": "kit_burner", "many": 4 }, { "name": "kit_launcher", "many": 4 }, { "name": "kit_marksman", "many": 4 }, { "name": "kit_short_guns", "many": 2 } ],
     "callBehind": 10, "callClear": 60, "callBeside": 8,
+    "skyAloft": 2, "skyGunOut": 40, "thatchOut": 30, "thatchApart": 25, "stoneNear": 30,
     "research": [ "field_kit", "smoke_tins", "stretchers", "listening", "age_2", "gun_towers", "artillery", "deeper_mines", "extra_carry", "repair_depot", "second_gun", "charges", "officers", "marksmen",
                   "short_guns", "baskets", "age_3", "steelmaking", "plating", "rocketry", "burners", "second_launcher", "ploughs", "age_4", "howitzer_tank", "tanks", "shell_plate" ], "wireOut": 50,
     "holdOut": 40, "holdMortars": 2, "callCrowd": 30, "callBombCrowd": 12, "callFitFar": 500, "minesOut": 80, "flagEvery": 30, "magazines": 1, "magazineFromHomes": 40, "yardsPerAge": 1, "shaftsMost": 3, "ploughedMost": 3, "wallIn": 10, "wallHalf": 50, "ruinsAtOnce": 2,
@@ -260,9 +262,9 @@
   "skyRound": { "_": "v0.3.4 (contract; v034-sky): a sky round's burst, as Blast's size: kg, damage, pen. It reaches only what flies", "kg": 0.08, "damage": 140, "pen": 2 },
   "gunNest": { "_": "v0.3.4 (contract; v034-sky, B17): arc: degrees of its fire, centred on its facing; rounds: belts' rounds by the gun at most; muzzle: the gun's height (m); posts: [left, ahead, turn degrees] of gunner and loader in the gun's frame (they turn with it); magazine: rounds in one belt; out: m from the post to the muzzle",
     "arc": 120, "rounds": 2400, "muzzle": 1.15, "posts": [[0, -0.85, 0], [0.85, -0.7, 35]], "magazine": 200, "out": 1.0 },
-  "thatch": { "_": "v0.3.4 (contract; v034-thatch, B04): most: at once; crew; rounds aboard at most; perShell: rounds in one shells good; crateEvery: s between refills from a store in reach; moving: share of the mount's turning while it moves; mount: its three-barrel mount (as skyGun.mount)",
-    "most": 4, "crew": 3, "rounds": 450, "perShell": 10, "crateEvery": 10, "moving": 0.6,
-    "mount": { "reach": 350, "least": 5, "most": 85, "lowest": 12, "traverse": 1.0, "elevate": 0.8, "rate": 6, "burst": 12, "pause": 1.5, "speed": 900, "aimError": 0.8, "fuzeError": 0.04, "barrels": 3, "fan": 1.5, "muzzleUp": 2.9, "muzzleOut": 1.6, "look": 0.25, "onBearing": 1.5, "handCone": 4 } },
+  "thatch": { "_": "v0.3.4 (contract; v034-thatch, B04): most: at once; crew; rounds aboard at most; perShell: rounds in one shells good; crateEvery: s between refills from a store in reach; moving: share of the mount's turning while it moves; mount: its three-barrel mount (as skyGun.mount; gap: m between barrels side by side, the model's); health: what it is made with (its plate: bodies.json thatch); road, ground: m/s on roads and off them; followGap: m short of the squad it follows where it stops",
+    "most": 4, "crew": 3, "rounds": 450, "perShell": 10, "crateEvery": 10, "moving": 0.6, "health": 2400, "road": 7.5, "ground": 5, "followGap": 18,
+    "mount": { "reach": 350, "least": 5, "most": 85, "lowest": 12, "traverse": 1.0, "elevate": 0.8, "rate": 6, "burst": 12, "pause": 1.5, "speed": 900, "aimError": 0.8, "fuzeError": 0.04, "barrels": 3, "fan": 1.5, "muzzleUp": 2.85, "muzzleOut": 2.4, "look": 0.25, "onBearing": 1.5, "handCone": 4, "gap": 0.36 } },
   "muster": { "_": "v0.3.4 (contract; v034-garrison, B10): out: m past a line building's front its men come out; yard: radius (m) of ground each squad made there wears bare; wear: how much each squad wears it; rally: m past the front a new line's meeting point stands; plateKeep: steel the computer player keeps over a Plated bunker's price before it plates one", "out": 4, "yard": 3, "wear": 0.25, "rally": 14, "plateKeep": 30 },
   "magazine": { "_": "v0.3.4 (contract; v034-stores, B13): its room of cartridges, shells, rockets; blowsAt: share of its whole room over which it goes up when it falls; blastKg, blastDamage, blastPen: the blast; vsBuildings: times against buildings",
     "cartridges": 1200, "shells": 600, "rockets": 200, "blowsAt": 0.25, "blastKg": 60, "blastDamage": 2100, "blastPen": 5, "vsBuildings": 2 },

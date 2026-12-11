@@ -1,0 +1,33 @@
+# v0.3.4 (v034-thatch, B04): every new file the game opens: the Thatch's hull, hood, barrels, damaged hull and wreck, their sidecars and maps (tools/blender/build_thatch.py).
+# Its card (assets/ui/cards/recipe.thatch.png) is cut onto the icon sheet (already listed) when the joiner remakes the sheet.
+assets/models/thatch.vehicle.json
+assets/models/thatch_barrels.body.json
+assets/models/thatch_barrels.glb
+assets/models/thatch_hood.body.json
+assets/models/thatch_hood.glb
+assets/models/thatch_hull.body.json
+assets/models/thatch_hull.glb
+assets/models/thatch_hull_damaged.body.json
+assets/models/thatch_hull_damaged.glb
+assets/models/thatch_wreck.body.json
+assets/models/thatch_wreck.glb
+assets/textures/models/thatch_barrels/body/Diffuse.png
+assets/textures/models/thatch_barrels/body/arm.png
+assets/textures/models/thatch_barrels/body/nor_gl.png
+assets/textures/models/thatch_barrels/body/paint.png
+assets/textures/models/thatch_hood/body/Diffuse.png
+assets/textures/models/thatch_hood/body/arm.png
+assets/textures/models/thatch_hood/body/nor_gl.png
+assets/textures/models/thatch_hood/body/paint.png
+assets/textures/models/thatch_hull/body/Diffuse.png
+assets/textures/models/thatch_hull/body/arm.png
+assets/textures/models/thatch_hull/body/nor_gl.png
+assets/textures/models/thatch_hull/body/paint.png
+assets/textures/models/thatch_hull_damaged/body/Diffuse.png
+assets/textures/models/thatch_hull_damaged/body/arm.png
+assets/textures/models/thatch_hull_damaged/body/nor_gl.png
+assets/textures/models/thatch_hull_damaged/body/paint.png
+assets/textures/models/thatch_wreck/body/Diffuse.png
+assets/textures/models/thatch_wreck/body/arm.png
+assets/textures/models/thatch_wreck/body/nor_gl.png
+assets/textures/models/thatch_wreck/body/paint.png

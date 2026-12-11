@@ -286,7 +286,7 @@ public sealed partial class Commands
     private string KindPicture(PlayContext c, in GroupInfo g) => g.Kind switch
     {
         GroupKind.Squad => "card.make.squad", GroupKind.Household => "card.bug.hurrier" /* v0.2.1: the bug player's nests */, GroupKind.Engineers => "card.make.engineers", GroupKind.Plough => "card.make.plough", GroupKind.Howitzers => "good.howitzer", GroupKind.Mortars => "good.mortar",
-        GroupKind.Vehicle => VehicleOf(c, g.Number) switch { 1 => "card.recipe.gun_truck", 2 => "card.recipe.gun_tank", 3 => "card.recipe.ox", _ => "card.make.transport" }, _ => "",
+        GroupKind.Vehicle => VehicleOf(c, g.Number) switch { 1 => "card.recipe.gun_truck", 2 => "card.recipe.gun_tank", 3 => "card.recipe.ox", 4 => "card.recipe.thatch" /* v0.3.4 (v034-thatch) */, _ => "card.make.transport" }, _ => "",
     };
     private static readonly string[] GtNames = Enumerable.Range(1, 256).Select(n => $"GT{n}").ToArray(), PlNames = Enumerable.Range(1, 256).Select(n => $"CV{n}").ToArray(), Times = Enumerable.Range(0, 129).Select(n => $"x{n}").ToArray(), PloughNames = Enumerable.Range(1, 256).Select(n => $"Construction Vehicle {n}").ToArray();
     private static string Pick(string[] names, int n) => names[Math.Clamp(n, 0, names.Length - 1)];

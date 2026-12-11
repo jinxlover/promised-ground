@@ -106,7 +106,20 @@
         { "name": "driver",       "does": "driver",       "at": [2.4, 0.6, 1.3],  "size": [0.7, 0.6, 0.8] },
         { "name": "gunner",       "does": "gunner",       "at": [0.5, 0.6, 2.0],  "size": [0.6, 0.5, 0.9] },
         { "name": "loader",       "does": "loader",       "at": [0.2, -0.7, 2.0], "size": [0.6, 0.5, 0.9] },
-        { "name": "commander",    "does": "commander",    "at": [-0.4, 0.6, 2.45], "size": [0.6, 0.5, 0.8] } ] }
+        { "name": "commander",    "does": "commander",    "at": [-0.4, 0.6, 2.45], "size": [0.6, 0.5, 0.8] } ] },
+      { "name": "thatch", "body": "thatch", "box": [6.0, 3.0, 3.2], "smoke": 2, "rackKg": 4, "modules": [
+        { "name": "engine", "does": "engine", "at": [-2.2, 0, 1.0], "size": [1.4, 2.2, 0.9] },
+        { "name": "transmission", "does": "transmission", "at": [-2.85, 0, 0.75], "size": [0.5, 2.0, 0.6] },
+        { "name": "left track", "does": "tracks", "at": [0, -1.25, 0.5], "size": [5.8, 0.6, 1.0] },
+        { "name": "right track", "does": "tracks", "at": [0, 1.25, 0.5], "size": [5.8, 0.6, 1.0] },
+        { "name": "hood ring", "does": "turret", "at": [0.3, 0, 1.45], "size": [2.2, 2.2, 0.3] },
+        { "name": "feed", "does": "breech", "at": [0.1, 0, 2.1], "size": [0.9, 0.7, 0.5] },
+        { "name": "barrels", "does": "barrel", "at": [1.6, 0, 2.6], "size": [2.2, 0.9, 0.5] },
+        { "name": "spotter's slot", "does": "optics", "at": [-0.2, 0, 3.0], "size": [0.4, 0.6, 0.3] },
+        { "name": "round boxes", "does": "rack", "at": [-0.8, 0, 1.7], "size": [0.8, 1.6, 0.5] },
+        { "name": "driver", "does": "driver", "at": [2.0, -0.55, 1.1], "size": [0.7, 0.6, 0.8] },
+        { "name": "layer", "does": "gunner", "at": [0.0, 0.45, 1.9], "size": [0.6, 0.5, 0.9] },
+        { "name": "spotter", "does": "commander", "at": [-0.3, -0.45, 2.4], "size": [0.6, 0.5, 0.9] } ] }
     ]
   },
   "oxShells": { "_": "v0.3.2 (contract; v032-guns): the Ox's three shell kinds, all from its shells aboard. swap: share of a reload to change the round in the breech. pierce: damage and penetration of the slug, how many more bodies it goes through after a kill (through), what it keeps each time (keep), how far behind one it still finds the next (reach, m), its small burst on the ground (kg). smoke: the cloud's width (m)",

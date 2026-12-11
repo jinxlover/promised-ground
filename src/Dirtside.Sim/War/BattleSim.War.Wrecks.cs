@@ -40,7 +40,7 @@ public sealed partial class BattleSim
     /// <summary>What a truck place's body leaves when it is destroyed: a truck, a Sower (its Shell), a Plough, and (v0.1.2, armour W4; B13 gap 12) the Ox and the howitzer tank; -1: nothing.</summary>
     private int WreckOf(in Body b) => b.Shell == SowerShell ? (int)WreckKind.Sower : _d.Kinds[b.Kind].Name switch
     {
-        "truck" => (int)WreckKind.Truck, "plough" => (int)WreckKind.Plough, "battle_tank" => (int)WreckKind.Ox, "howitzer_tank" => (int)WreckKind.HowitzerTank, _ => -1,
+        "truck" => (int)WreckKind.Truck, "plough" => (int)WreckKind.Plough, "battle_tank" => (int)WreckKind.Ox, "howitzer_tank" => (int)WreckKind.HowitzerTank, "thatch" => (int)WreckKind.Thatch /* v0.3.4 (v034-thatch) */, _ => -1,
     };
 
     /// <summary>The iron clearing a wreck of this kind gives back: war.json wrecks.ironBack of the iron it cost (the truck and Plough at the ship, the Sower at the gun works).</summary>
@@ -49,7 +49,7 @@ public sealed partial class BattleSim
         var iron = kind switch
         {
             WreckKind.Truck => MakeOf(Made.Transport)?.Iron ?? 0, WreckKind.Plough => MakeOf(Made.Plough)?.Iron ?? 0,
-            WreckKind.Sower => RecipeIron("gun_truck"), WreckKind.Ox => RecipeIron("ox"), WreckKind.HowitzerTank => RecipeIron("gun_tank"), _ => 0,
+            WreckKind.Sower => RecipeIron("gun_truck"), WreckKind.Ox => RecipeIron("ox"), WreckKind.HowitzerTank => RecipeIron("gun_tank"), WreckKind.Thatch => RecipeIron("thatch") /* v0.3.4 (v034-thatch) */, _ => 0,
         };
         return (int)MathF.Round(iron * Math.Clamp(_d.Wrecks.IronBack, 0, 1));
     }

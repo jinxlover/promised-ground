@@ -49,9 +49,9 @@ public sealed partial class BattleSim
     /// <summary>Twice a second, one thread. Every tick first: bunkers and trucks entered by order (BattleSim.War.Garrison.cs).</summary>
     private void StepRides()
     {
-        StepDrive(); /* v0.1.2 (drive W3): hits, plans, ruts (War/BattleSim.War.Drive.cs) */ StepGarrison(); StepGunTanks(); /* every tick: turrets turn, guns load and fire (BattleSim.War.GunTank.cs) */ StepOxen(); /* and the Ox's (BattleSim.War.Tank.cs) */ StepSowers(); /* Build 5: the Sowers' legs, racks, ripples and loading (BattleSim.War.Armed.cs) */ StepArmour(); /* v0.1.2 (armour W4): parts, seats, fires, smoke and mending (BattleSim.War.Armour.cs) */ if (_tick % 10 != 3) return; WreckWorn(); /* Build 5: worn to a wreck (war.json vehicleLooks.wreckAt) */ var w = _w!; var m = _d.March; var first = FirstTruck; for (var t = 0; t < TruckSlots; t++)
+        StepDrive(); /* v0.1.2 (drive W3): hits, plans, ruts (War/BattleSim.War.Drive.cs) */ StepGarrison(); StepGunTanks(); /* every tick: turrets turn, guns load and fire (BattleSim.War.GunTank.cs) */ StepOxen(); /* and the Ox's (BattleSim.War.Tank.cs) */ StepThatches(); /* v0.3.4 (v034-thatch): the Thatches' sky mounts (BattleSim.War.Thatch.cs) */ StepSowers(); /* Build 5: the Sowers' legs, racks, ripples and loading (BattleSim.War.Armed.cs) */ StepArmour(); /* v0.1.2 (armour W4): parts, seats, fires, smoke and mending (BattleSim.War.Armour.cs) */ if (_tick % 10 != 3) return; WreckWorn(); /* Build 5: worn to a wreck (war.json vehicleLooks.wreckAt) */ var w = _w!; var m = _d.March; var first = FirstTruck; for (var t = 0; t < TruckSlots; t++)
         {
-            ref var r = ref w.Rides[t]; ref var b = ref _b[first + t]; /* v0.1.2 (drive W3): roads and ruts are worn in the ruts pass (Drive.cs) */ if (r.Lift == Lift.None) continue; var q = _squads[r.Squad]; if (!b.Able || q.Truck != first + t) { Out(t); continue; } if (r.Armed) { Armed(t, q); continue; } if (r.GunTank) { GunTank(t, q); continue; } if (r.BattleTank) { Ox(t, q); continue; } if (r.Plough) { Plough(t, q); continue; } if (r.Holds >= 0) { Ferry(t, q); continue; } // boarded by order: it goes where they are told
+            ref var r = ref w.Rides[t]; ref var b = ref _b[first + t]; /* v0.1.2 (drive W3): roads and ruts are worn in the ruts pass (Drive.cs) */ if (r.Lift == Lift.None) continue; var q = _squads[r.Squad]; if (!b.Able || q.Truck != first + t) { Out(t); continue; } if (r.Armed) { Armed(t, q); continue; } if (r.GunTank) { GunTank(t, q); continue; } if (r.BattleTank) { Ox(t, q); continue; } if (r.Thatch) { Thatch(t, q); continue; } /* v0.3.4 (v034-thatch) */ if (r.Plough) { Plough(t, q); continue; } if (r.Holds >= 0) { Ferry(t, q); continue; } // boarded by order: it goes where they are told
             float dx = q.GoX - b.X, dz = q.GoZ - b.Z, left = MathF.Sqrt(dx * dx + dz * dz), sx = q.X - b.X, sz = q.Z - b.Z, off = MathF.Sqrt(sx * sx + sz * sz); if (q.Able == 0 || q.Order != Order.Reinforce || !CalmAt(b.X, b.Z, Side.Humans)) { Out(t); continue; }
             switch (r.Lift)
             {
@@ -88,7 +88,7 @@ public sealed partial class BattleSim
         if (_w!.Rides[truck - FirstTruck].Lift != Lift.None)
         {
             var q = _squads[_w.Rides[truck - FirstTruck].Squad];
-            if (_w.Rides[truck - FirstTruck].BattleTank) OxBailOut(truck, q); /* the Ox: its crew get out (BattleSim.War.Tank.cs) */
+            if (_w.Rides[truck - FirstTruck].BattleTank || _w.Rides[truck - FirstTruck].Thatch) OxBailOut(truck, q); /* the Ox (and v0.3.4's Thatch): its crew get out (BattleSim.War.Tank.cs) */
             else
             {
                 for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Riding && _b[i].Carrier == truck) { Down(i, _b[truck].X, _b[truck].Z, _b[truck].Yaw); HurtPerson(i, _b[i].Full * _b[i].Dice.Range(0.1f, 1.2f), new Vector3(0, 3, 0), 0.1f, 0.5f, _d.People.DownBlast, 0, LossCause.Vehicles); }

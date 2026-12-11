@@ -388,7 +388,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         }
     }
     /// <summary>The bodies that drive: the transport (and the Sower on its chassis), the Construction Vehicle, the howitzer tank and the Ox.</summary>
-    public static bool IsVehicle(string kind) => kind is "truck" or "plough" or "howitzer_tank" or "battle_tank";
+    public static bool IsVehicle(string kind) => kind is "truck" or "plough" or "howitzer_tank" or "battle_tank" or "thatch" /* v0.3.4 (v034-thatch) */;
 
     public void Dispose() { if (Current == this) Current = null; CutAway.Table = CutTable.Empty; _ghosts?.Dispose(); _beams?.Dispose(); _smoke.Dispose(); _pass.Dispose(); }
 }

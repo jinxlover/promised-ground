@@ -103,7 +103,7 @@ public sealed partial class BattleSim
 
     partial void FlightHive()
     {
-        if (_w is null || MournerKind < 0 || _hive.PlaceOf.Length == 0) return; SizeFlights(); Pairs();
+        if (_w is null || MournerKind < 0 || _hive.PlaceOf.Length == 0) return; SizeFlights(); SkyRings(); /* v0.3.4 (v034-thatch, B05): what the bugs know of our sky guns (SkyLesson.cs), both hands */ Pairs();
         if (PersonBugs || On(CheatKind.CommandBugs) || !Knows(Lesson.Sky)) return; // the computer's own flights only: raising and raids
         RaiseFlight(); Raids();
     }
@@ -224,19 +224,21 @@ public sealed partial class BattleSim
     /// then on along that way half of mourner.seekMost), else the nearest gun building of ours it knows within raidReach.</summary>
     private bool RaidPoint(float rx, float rz, out float x, out float z, out string why)
     {
-        var m = _hive; var mo = Mo; x = z = 0; why = ""; var reach = mo.RaidReach * mo.RaidReach; var best = -1; var newest = int.MinValue; var edge = _g.Half - 60;
+        var m = _hive; var mo = Mo; x = z = 0; why = ""; var reach = mo.RaidReach * mo.RaidReach; var best = -1; var newest = int.MinValue; var edge = _g.Half - 60; var round = _skyRingN > 0 && Knows(Lesson.Round); // v0.3.4 (v034-thatch, B05)
         for (var k = 0; k < m.SkyLeadAt.Length; k++)
         {
-            var at = m.SkyLeadAt[k]; if (at <= 0 || (_tick - at) * Dt > mo.LeadAge || at <= newest) continue; float dx = m.SkyLeadX[k] - rx, dz = m.SkyLeadZ[k] - rz; if (dx * dx + dz * dz > reach) continue; newest = at; best = k;
+            var at = m.SkyLeadAt[k]; if (at <= 0 || (_tick - at) * Dt > mo.LeadAge || at <= newest) continue; float dx = m.SkyLeadX[k] - rx, dz = m.SkyLeadZ[k] - rz; if (dx * dx + dz * dz > reach) continue;
+            if (round && InSkyRing(m.SkyLeadX[k] + MathF.Sin(m.SkyLeadYaw[k]) * MathF.Max(0, mo.SeekMost) * 0.5f, m.SkyLeadZ[k] + MathF.Cos(m.SkyLeadYaw[k]) * MathF.Max(0, mo.SeekMost) * 0.5f)) continue; // v0.3.4 (v034-thatch): not into a sky ring it knows
+            newest = at; best = k;
         }
         if (best >= 0)
         {
             var on = MathF.Max(0, mo.SeekMost) * 0.5f; x = Math.Clamp(m.SkyLeadX[best] + MathF.Sin(m.SkyLeadYaw[best]) * on, -edge, edge); z = Math.Clamp(m.SkyLeadZ[best] + MathF.Cos(m.SkyLeadYaw[best]) * on, -edge, edge);
-            why = "Mourners fly out the way the far guns fired from"; return true;
+            why = SkyCrossed(rx, rz, x, z) ? RoundWhy : "Mourners fly out the way the far guns fired from"; return true;
         }
         var known = m.Mind.Buildings; var bd = reach; var pick = -1;
-        for (var q = 0; q < known.Count; q++) { var kn = known[q]; if (kn.Gone || (uint)kn.Kind >= (uint)_d.Buildings.Length || !IsGunPost(_d.Buildings[kn.Kind].Does) /* v0.3.4 (contract; v034-sky) */) continue; float dx = kn.X - rx, dz = kn.Z - rz, d2 = dx * dx + dz * dz; if (d2 < bd) { bd = d2; pick = q; } }
-        if (pick < 0) return false; x = known[pick].X; z = known[pick].Z; why = "Mourners fly out to a gun it knows"; return true;
+        for (var q = 0; q < known.Count; q++) { var kn = known[q]; if (kn.Gone || (uint)kn.Kind >= (uint)_d.Buildings.Length || !IsGunPost(_d.Buildings[kn.Kind].Does) /* v0.3.4 (contract; v034-sky) */ || round && InSkyRing(kn.X, kn.Z) /* v0.3.4 (v034-thatch): not inside a sky ring it knows */) continue; float dx = kn.X - rx, dz = kn.Z - rz, d2 = dx * dx + dz * dz; if (d2 < bd) { bd = d2; pick = q; } }
+        if (pick < 0) return false; x = known[pick].X; z = known[pick].Z; why = SkyCrossed(rx, rz, x, z) ? RoundWhy : "Mourners fly out to a gun it knows"; return true;
     }
 
     // ---- What it learns and where shots came from.

@@ -416,7 +416,7 @@ public sealed class Hearing
         for (var i = 0; i < kinds.Count; i++)
         {
             var n = kinds[i].Name; var place = kinds[i].IsPlace;
-            _kindEngine[i] = place ? null : n switch { "truck" or "gun_truck" => _truck, "plough" => _plough, "howitzer_tank" or "battle_tank" or "ox" or "gun_tank" => _tankEngine, _ => null };
+            _kindEngine[i] = place ? null : n switch { "truck" or "gun_truck" => _truck, "plough" => _plough, "howitzer_tank" or "battle_tank" or "ox" or "gun_tank" or "thatch" /* v0.3.4 (v034-thatch): no new sound */ => _tankEngine, _ => null };
             _kindBeadle[i] = !place && n == "bug_beadle";
             _kindLink[i] = place && n is "psy_tower" or "hive";
         }

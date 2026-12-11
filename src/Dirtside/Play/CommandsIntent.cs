@@ -157,7 +157,7 @@ public sealed partial class Commands
     private static int HurtVehicle(PlayContext c, Vector2 mouse)
     {
         var body = c.Pick(mouse, 16); if (body < 0) return -1; var kinds = c.Battle.Kinds;
-        foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) return b.Side == Side.Humans && b.Act != Act.Dead && b.Health > 0 && b.Health < 0.98f && b.Kind < kinds.Count && kinds[b.Kind].Name is "truck" or "plough" or "howitzer_tank" or "battle_tank" ? body : -1;
+        foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) return b.Side == Side.Humans && b.Act != Act.Dead && b.Health > 0 && b.Health < 0.98f && b.Kind < kinds.Count && kinds[b.Kind].Name is "truck" or "plough" or "howitzer_tank" or "battle_tank" or "thatch" /* v0.3.4 (v034-thatch) */ ? body : -1;
         return -1;
     }
 

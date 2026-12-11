@@ -78,6 +78,11 @@ public sealed partial class CrowdKind
     public bool HasGunner { get; private set; }
     public Vector3 GunnerAt { get; private set; }
     public float GunnerTurn { get; private set; }
+    /// <summary>v0.3.4 (v034-thatch): the Thatch's spotter, the crew's leader, is drawn too: kneeling at SpotterAt (feet, in the turret's frame: he turns with the hood) turned
+    /// SpotterTurn about up, his head at the hood's slot (the sidecar's crew.spotter).</summary>
+    public bool HasSpotter { get; private set; }
+    public Vector3 SpotterAt { get; private set; }
+    public float SpotterTurn { get; private set; }
     /// <summary>Exhaust pipes' mouths and the way their smoke leaves (this kind's frame), and its two headlamps; empty when the sidecar gives none.</summary>
     public Vector3[] Exhausts { get; private set; } = [];
     public Vector3 ExhaustDir { get; private set; } = Vector3.UnitY;
@@ -128,6 +133,10 @@ public sealed partial class CrowdKind
                 if (crew.TryGetProperty("gunner"u8, out var gn) && gn.ValueKind == JsonValueKind.Object)
                 {
                     var f = gn.TryGetProperty("face"u8, out var gf) ? V(gf) : new Vector3(-1, 0, 0); kind.GunnerAt = V(gn.GetProperty("at"u8)); kind.GunnerTurn = MathF.Atan2(-f.Z, f.X); kind.HasGunner = true;
+                }
+                if (crew.TryGetProperty("spotter"u8, out var sp) && sp.ValueKind == JsonValueKind.Object) // v0.3.4 (v034-thatch): the Thatch's spotter at the hood's slot
+                {
+                    var f = sp.TryGetProperty("face"u8, out var sf) ? V(sf) : new Vector3(1, 0, 0); kind.SpotterAt = V(sp.GetProperty("at"u8)); kind.SpotterTurn = MathF.Atan2(-f.Z, f.X); kind.HasSpotter = true;
                 }
             }
             // The Sower's rockets and legs.
@@ -184,6 +193,7 @@ public sealed partial class CrowdKind
         WheelPieces = hull.WheelPieces; WheelModel = hull.WheelModel; FlatWheelModel = hull.FlatWheelModel; WheelRadius = hull.WheelRadius; FlatRadius = hull.FlatRadius; RidePoints = hull.RidePoints; Tracked = hull.Tracked;
         HalfTrack = hull.HalfTrack; Springs = hull.Springs; TrackStrips = hull.TrackStrips; TrackStripsV = hull.TrackStripsV; TrackPeriod = hull.TrackPeriod; TrackLink = hull.TrackLink; SeatsOnTurret = hull.SeatsOnTurret; Exhausts = hull.Exhausts;
         CrewInside = hull.CrewInside; HasGunner = hull.HasGunner; GunnerAt = hull.GunnerAt; GunnerTurn = hull.GunnerTurn; // v0.1.6 (crews)
+        HasSpotter = hull.HasSpotter; SpotterAt = hull.SpotterAt; SpotterTurn = hull.SpotterTurn; // v0.3.4 (v034-thatch)
         ExhaustDir = hull.ExhaustDir; Lamps = hull.Lamps; SmokeAt = hull.SmokeAt;
     }
 
@@ -248,9 +258,9 @@ public sealed partial class CrowdKind
     {
         (string Material, Vector4 Tint)[] paints = [("metal", new(0.035f, 0.032f, 0.03f, 1)), ("metal", new(0.16f, 0.075f, 0.04f, 1)), ("metal", new(0.38f, 0.36f, 0.33f, 1))];
         List<(Vector3, Vector3)> black, rust, pale; Vector3 min, max; string name;
-        if (what is WreckKind.Ox or WreckKind.HowitzerTank) // v0.1.2 (armour W4): a tank burnt out on its tracks, the turret jammed askew (until vehicle-look's wreck models)
+        if (what is WreckKind.Ox or WreckKind.HowitzerTank or WreckKind.Thatch /* v0.3.4 (v034-thatch) */) // v0.1.2 (armour W4): a tank burnt out on its tracks, the turret jammed askew (until vehicle-look's wreck models)
         {
-            name = what == WreckKind.Ox ? "ox_wreck" : "howitzer_tank_wreck"; var ox = what == WreckKind.Ox; float hl = ox ? 3.8f : 3.6f, hw = ox ? 1.8f : 1.7f;
+            name = what == WreckKind.Ox ? "ox_wreck" : what == WreckKind.Thatch ? "thatch_wreck" : "howitzer_tank_wreck"; var ox = what == WreckKind.Ox; float hl = ox ? 3.8f : what == WreckKind.Thatch ? 3.0f : 3.6f, hw = ox ? 1.8f : what == WreckKind.Thatch ? 1.5f : 1.7f;
             black = [(new(0, 0.5f, hw - 0.33f), new(hl, 0.5f, 0.33f)), (new(0, 0.5f, -hw + 0.33f), new(hl, 0.5f, 0.33f)), (new(0, 1.25f, 0), new(hl * 0.9f, 0.3f, hw * 0.75f))];
             rust = [(new(ox ? 0.2f : -0.8f, ox ? 1.85f : 2.0f, 0.15f), new(1.2f, 0.35f, 1.1f))]; pale = [(new(ox ? 2.6f : 1.4f, ox ? 1.95f : 2.3f, 0.5f), new(2.2f, 0.14f, 0.14f))]; // the barrel, dropped and askew
             min = new(-hl, 0, -hw); max = new(hl + 2.5f, 2.6f, hw);

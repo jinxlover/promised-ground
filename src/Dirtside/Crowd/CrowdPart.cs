@@ -932,7 +932,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         ref var s = ref _slots[i]; var legs = HeldView.Hands.On && s.Id == HeldView.Hands.Body && s.Act != Act.Dead;
         if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Id == HiddenBody && !legs || HidesTorn(s.Torn, s.Act == Act.Dead, s.Carrier >= 0, _goreLevel)
-            || s.InRoom && Dirtside.Places.CutAway.Room(s.RoomOf, s.RoomLift, out _, out var aboveCut) && aboveCut || s.Carrier >= 0 && Inside(s.Carrier) && !(s.Role == RoleGunner && _kinds[_slots[s.Carrier].Kind].HasGunner)) { _pass.Skip(i); return; } // v0.1.6 (crews): inside the Ox, out of sight // v0.1.2 (cutaway W3): above a building's cut, not drawn
+            || s.InRoom && Dirtside.Places.CutAway.Room(s.RoomOf, s.RoomLift, out _, out var aboveCut) && aboveCut || s.Carrier >= 0 && Inside(s.Carrier) && !ShownInside(in s) /* v0.3.4 (v034-thatch): the gunner, the Thatch's spotter */) { _pass.Skip(i); return; } // v0.1.6 (crews): inside the Ox, out of sight // v0.1.2 (cutaway W3): above a building's cut, not drawn
         if ((s.Carrier >= 0 || s.Holder >= 0) && !riders) return; // after those they ride (v0.1.2: or the bug that holds him)
         var kind = _kinds[s.Kind]; var b = _blend; var (at, turn) = Where(ref s); var pose = PoseOf(kind, in s, b);
         if (s.Carrier >= 0) (at, turn) = Riding(ref s, turn);
@@ -1021,6 +1021,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         ref var on = ref _slots[s.Carrier]; if (on.Kind == ushort.MaxValue || on.Seen == 0) return Where(ref s);
         var kind = _kinds[on.Kind]; if (s.Kind == _medbug && _medbug >= 0) return Clinging(ref s, ref on, kind, own); // v0.3.1 (v031-medbug): a Medbug on a back
         if (OnBench(ref s, ref on, kind, out var benchAt, out var benchTurn)) return (benchAt, benchTurn); // Build 5: on the truck's benches (CrowdVehicles.cs)
+        if (kind.CrewInside && Spotting(ref s, ref on, kind, out var spotAt, out var spotTurn)) return (spotAt, spotTurn); // v0.3.4 (v034-thatch): the Thatch's spotter at the hood's slot (CrowdVehicles.cs)
         if (kind.CrewInside && kind.HasGunner) return (on.WasAt + Vector3.Transform(kind.GunnerAt * on.Size, on.WasTurn), Quaternion.Normalize(on.WasTurn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, kind.GunnerTurn))); // v0.1.6 (crews): the Ox's gunner behind his gun (the rest are not drawn)
         var place = SeatAt(on.Kind, s.Seat, out var joint); var at = on.WasAt + Vector3.Transform(kind.At(on.WasPose.X, joint, place) * on.Size, on.WasTurn);
         return (at, Quaternion.Normalize(on.WasTurn * kind.TurnOf(on.WasPose.X, joint) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, (Hash(s.Born, 6) - 0.5f) * 0.9f)));

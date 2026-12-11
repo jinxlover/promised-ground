@@ -294,7 +294,7 @@ public sealed partial class BattleSim
     // ---- The crew and the step (one thread)
 
     /// <summary>The squad crewing truck slot t (the Ox, howitzer tank, Sower, Construction Vehicle), or null: a transport, or nobody.</summary>
-    private Squad? CrewOf(int t) { ref readonly var r = ref _w!.Rides[t]; return r.Lift != Lift.None && (r.BattleTank || r.GunTank || r.Armed || r.Plough) && (uint)r.Squad < (uint)Infantry && _squads[r.Squad].Truck == FirstTruck + t ? _squads[r.Squad] : null; }
+    private Squad? CrewOf(int t) { ref readonly var r = ref _w!.Rides[t]; return r.Lift != Lift.None && (r.BattleTank || r.GunTank || r.Armed || r.Plough || r.Thatch /* v0.3.4 (v034-thatch) */) && (uint)r.Squad < (uint)Infantry && _squads[r.Squad].Truck == FirstTruck + t ? _squads[r.Squad] : null; }
 
     /// <summary>Every tick, one thread (from StepRides): racks that blow now, and twice a second the seats; once a second fires, smoke and mending.</summary>
     private void StepArmour()
@@ -313,7 +313,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A vehicle that has a crew squad of its own (the Ox, howitzer tank, Sower, Construction Vehicle), by its ride, even before they are aboard.</summary>
-    private bool IsCrewed(int t) { ref readonly var r = ref _w!.Rides[t]; return r.BattleTank || r.GunTank || r.Armed || r.Plough; }
+    private bool IsCrewed(int t) { ref readonly var r = ref _w!.Rides[t]; return r.BattleTank || r.GunTank || r.Armed || r.Plough || r.Thatch /* v0.3.4 (v034-thatch) */; }
     /// <summary>A troop transport: its own driver drives it (no crew squad).</summary>
     private bool IsTransport(int t) { ref readonly var b = ref _b[FirstTruck + t]; return b.Shell != SowerShell && _d.Kinds[b.Kind].Name == "truck" && !IsCrewed(t); }
 
@@ -469,7 +469,7 @@ public sealed partial class BattleSim
                 var s = PartState(t, l, p); if (s != 2) works |= 1u << p; if (s == 1) damaged |= 1u << p; if (a.Burn > 0 && a.BurnAt == p) burning |= 1u << p;
             }
             int able = 0, full = 0; for (var s = 0; s < SeatsMost; s++) { if (l.SeatPart[s] < 0) continue; full++; if (SeatTaken(t, s)) able++; }
-            int shells = -1, most = 0; if (r.Lift != Lift.None) { if (r.BattleTank) { shells = r.Shells; most = _d.BattleTank.Shells; } else if (r.GunTank) { shells = r.Shells; most = _d.GunTank.Shells; } else if (r.Armed) { shells = r.RocketsLeft; most = _d.RocketTruck.Rockets; } }
+            int shells = -1, most = 0; if (r.Lift != Lift.None) { if (r.BattleTank) { shells = r.Shells; most = _d.BattleTank.Shells; } else if (r.GunTank) { shells = r.Shells; most = _d.GunTank.Shells; } else if (r.Thatch) { shells = r.Shells; most = _d.Thatch.Rounds; } /* v0.3.4 (v034-thatch): its rounds */ else if (r.Armed) { shells = r.RocketsLeft; most = _d.RocketTruck.Rockets; } }
             into[n++] = new VehicleNow(b.Id, works, able, full, _drive[t].V < -0.2f, damaged, burning, a.Layout, b.Hp, b.Full, shells, most, a.Smoke, l.Smoke, ArmourSays(first + t) ?? "",
                 _w.Rides[t].BattleTank ? _w.Rides[t].ShellWant : (byte)0, _w.Rides[t].BattleTank && !(_w.Rides[t].Swapping && _w.Rides[t].Cool > 0 && _w.Rides[t].Shells > 0) ? OxLoadedKind(_w.Rides[t]) : (byte)0); // v0.3.2 (v032-guns, G21): the Ox's shell kinds (Loaded 0 while the round is changed: as the sight's word, Tank.cs)
         }

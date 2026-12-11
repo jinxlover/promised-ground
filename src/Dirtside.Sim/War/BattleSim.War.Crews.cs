@@ -30,7 +30,7 @@ public sealed partial class BattleSim
         for (var i = 0; i < end; i++)
         {
             ref var b = ref _b[i]; if (b.Side != Side.Humans || b.Act == Act.Dead || b.Gone) continue;
-            if (b.Role == Role.Driver && (uint)(i - first) < TruckSlots && w.Rides[i - first] is { } r && (r.Armed || r.Plough || r.GunTank || r.BattleTank)) continue; // a vehicle with a crew counts its crew (its row's pop); only the transport's driver counts himself
+            if (b.Role == Role.Driver && (uint)(i - first) < TruckSlots && w.Rides[i - first] is { } r && (r.Armed || r.Plough || r.GunTank || r.BattleTank || r.Thatch /* v0.3.4 (v034-thatch) */)) continue; // a vehicle with a crew counts its crew (its row's pop); only the transport's driver counts himself
             n++;
         }
         return n;

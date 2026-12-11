@@ -14,7 +14,7 @@ public sealed partial class BattleSim
     {
         var p = _d.People; var q = _squads[b.Group]; ref var t = ref _task[i]; if (b.Job is BodyJob.Runner && t.Duty != Duty.Fetch || b.Job == BodyJob.PullingBack && t.Duty != Duty.Help || b.Job == BodyJob.Reloading && b.Reload <= 0) b.Job = BodyJob.None; /* v0.1.2 (sergeant W5): the hover's words follow what he does */ b.Press = MathF.Max(0, b.Press - p.PressFade * Dt * ((uint)i < (uint)_fadeFast.Length && _fadeFast[i] != 0 ? 1 + MathF.Max(0, p.LedFade) : 1)); /* v0.3.1 (plan 05 M-h): his leader near, or a mate firing close by, frees the pinned sooner */ b.Hurt = MathF.Max(0, b.Hurt - Dt); b.Grenade -= Dt; b.Wait -= Dt;
         if (i == _steerI && b.Able) { if (_steerMode == SteerMode.Man && !b.Riding && b.Within < 0) { Steered(i, ref b, q, fx); return; } if (_steerMode == SteerMode.Nest && b.Within < 0) { NestSteered(i, ref b); return; } if (_steerMode is not (SteerMode.Man or SteerMode.Pit or SteerMode.Nest)) { Driven(i, ref b); return; } } // driven by hand (BattleSim.Steer.cs); v0.3.2 (v032-guns, G06): a pit's layer goes on with his crew work, a nest's gunner is posed in Garrisoned or on the lip (War/BattleSim.War.HandGuns.cs)
-        if (b.Riding) { if (b.Role == Role.Gunner && q.Trade is Trade.Armed or Trade.Tank) Mans(i, ref b, q, fx); else if (BenchShooter(i, b, q)) BenchFire(i, ref b, q, fx); else if (q.Trade == Trade.GunTank && _w is not null) GunTankCrew(ref b); /* v0.1.6 (crews) */ else RidesAlong(ref b); return; } // the Ox's gunner works its rail gun (BattleSim.War.Tank.cs); v0.1.2 (armour W4): the men by the transport's flap shoot
+        if (b.Riding) { if (b.Role == Role.Gunner && q.Trade is Trade.Armed or Trade.Tank or Trade.Thatch /* v0.3.4 (v034-thatch): the Thatch's back gun */) Mans(i, ref b, q, fx); else if (BenchShooter(i, b, q)) BenchFire(i, ref b, q, fx); else if (q.Trade == Trade.GunTank && _w is not null) GunTankCrew(ref b); /* v0.1.6 (crews) */ else RidesAlong(ref b); return; } // the Ox's gunner works its rail gun (BattleSim.War.Tank.cs); v0.1.2 (armour W4): the men by the transport's flap shoot
         if (b.Where == 4) { b.Where = 0; b.Within = -1; } /* off a truck by any way (BattleSim.War.Garrison.cs keeps Where 4 only while he rides) */
         if (b.Within >= 0 && InBuilding(b) && q.Enter == b.Within && _w is not null) { Garrisoned(i, ref b, q, fx); return; } // inside a bunker: at his port (BattleSim.War.Garrison.cs)
         if (b.Down) { Wounded(i, ref b, q, fx); return; }
@@ -320,7 +320,7 @@ public sealed partial class BattleSim
     /// <summary>Whether this rider is one of those who shoot from the transport: a fighting squad's man in one of the transport.flapShooters seats nearest the flap, sat down (not climbing in).</summary>
     private bool BenchShooter(int i, in Body b, Squad q)
     {
-        if (_w is null || !IsVehicle(b.Carrier) || b.Act == Act.Board || q.Trade is Trade.Tank or Trade.GunTank or Trade.Armed or Trade.Plough or Trade.Trucks or Trade.Workers) return false;
+        if (_w is null || !IsVehicle(b.Carrier) || b.Act == Act.Board || q.Trade is Trade.Tank or Trade.GunTank or Trade.Armed or Trade.Plough or Trade.Trucks or Trade.Workers or Trade.Thatch /* v0.3.4 (v034-thatch) */) return false;
         ref readonly var v = ref _b[b.Carrier]; if (v.Shell == SowerShell || _d.Kinds[v.Kind].Name != "truck" || _w.Rides[b.Carrier - FirstTruck].Armed) return false;
         var flap = _flapSeat; return (uint)b.Slot < (uint)flap.Length && flap[b.Slot];
     }

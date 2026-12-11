@@ -147,6 +147,7 @@ public sealed partial class CrowdKind
         // Crash guards only, never a look: drawn when the howitzer tank's or the Ox's files are missing (v0.1.2: both have real models, tools/blender/build_howitzer_tank.py and build_ox.py).
         if (info.Name == "howitzer_tank" && !File.Exists(glb)) return Bake(info, Tank(info.Name, 7.2f, 3.4f, 2.4f, 1.3f, 6.5f, true), say);
         if (info.Name == "battle_tank" && !File.Exists(glb)) return Bake(info, Tank(info.Name, 7.6f, 3.6f, 2.2f, 1.1f, 4.8f, false), say);
+        if (info.Name == "thatch" && !File.Exists(glb)) return Bake(info, Tank(info.Name, 6.0f, 3.0f, 2.0f, 1.2f, 2.2f, false), say); // v0.3.4 (v034-thatch): crash guard only (its model: tools/blender/build_thatch.py)
         if (File.Exists(glb))
         {
             try { return Bake(info, FromFiles(info, assets, glb), say); }
@@ -260,7 +261,7 @@ public sealed partial class CrowdKind
     }
 
     /// <summary>Kinds drawn with another kind's files when they have none of their own.</summary>
-    public static readonly IReadOnlyDictionary<string, string> DrawnAs = new Dictionary<string, string> { ["colonist"] = "worker", ["battle_tank"] = "ox_hull", ["howitzer_tank"] = "howitzer_tank_hull",
+    public static readonly IReadOnlyDictionary<string, string> DrawnAs = new Dictionary<string, string> { ["colonist"] = "worker", ["battle_tank"] = "ox_hull", ["howitzer_tank"] = "howitzer_tank_hull", ["thatch"] = "thatch_hull" /* v0.3.4 (v034-thatch) */,
         ["soldier_marksman"] = "soldier_rifle", ["soldier_shortgun"] = "soldier_rifle", ["soldier_launcher"] = "soldier_rifle" }; // v0.1.2 (humans W5): riflemen with another weapon // Build 4: the Ox is the b4-tankmodel model (its turret and gun ride it: Pieces); v0.1.2 (vehiclelook): the howitzer tank is its own model the same way. The Plough has its own loader (CrowdPlough.cs)
 
     /// <summary>A person without files of his own wears the rifleman. Nothing falls back to WinterLine's soldiers.</summary>

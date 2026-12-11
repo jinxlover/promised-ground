@@ -1,0 +1,349 @@
+{
+ "_": "The Thatch (v0.3.4, v034-thatch; tools/blender/build_thatch.py; GAME_BIBLE 8.49). Three bodies like the Ox: the hull (origin on the ground under its middle), the hood riding it at turret_at (hull frame, game axes: X front, Y up, Z right) and the barrels at gun_at in the hood's frame, pitching about its Z: from gun_pitch.down (negative: it never lays below 5 degrees up) to gun_pitch.up. muzzles are the three brakes' mouths in the barrels' frame (right, middle, left, as the rules fire them); rear_gun is in the hull's. The hood and the barrels are the sky mount (tools/blender/sky_mount.py, three barrels, on its turret ring) with the Thatch's skirts. The crew ride inside under the hood; the back gunner is drawn kneeling on the shelf at his gun, the spotter kneeling on his step with his head at the slot.",
+ "kind": "tracked",
+ "sink": 0.03,
+ "pieces": {
+  "Hull": "thatch_hull",
+  "Turret": "thatch_hood",
+  "Gun": "thatch_barrels"
+ },
+ "turret": "Turret",
+ "gun": "Gun",
+ "turret_at": [
+  0.15,
+  1.25,
+  -0.0
+ ],
+ "gun_at": [
+  0.0,
+  1.6,
+  -0.0
+ ],
+ "gun_pitch": {
+  "down": -5.0,
+  "up": 85.0
+ },
+ "muzzle": [
+  2.4,
+  0.0,
+  -0.0
+ ],
+ "muzzles": [
+  [
+   2.3992,
+   0.0,
+   0.4176
+  ],
+  [
+   2.4,
+   0.0,
+   -0.0
+  ],
+  [
+   2.3992,
+   0.0,
+   -0.4176
+  ]
+ ],
+ "rear_gun": {
+  "piece": "Hull",
+  "at": [
+   -3.35,
+   1.86,
+   0
+  ],
+  "pivot": [
+   -2.55,
+   1.78,
+   -0.0
+  ],
+  "dir": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "gunner_seat": 0,
+  "_": "A machine gun on a post at the shelf's middle, looking back (as the Ox's rail gun). at: its muzzle; pivot: where it turns on the post. Fixed to the hull mesh. The crew's machine gunner works it."
+ },
+ "crew": {
+  "inside": true,
+  "gunner": {
+   "at": [
+    -1.85,
+    1.0,
+    -0.0
+   ],
+   "face": [
+    -1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "spotter": {
+   "at": [
+    0.15,
+    0.65,
+    -0.92
+   ],
+   "face": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  "_": "The crew ride inside, under the hood. Drawn: the back gunner kneeling on the shelf at his gun's grips (gunner; at: his feet, hull frame; face: the way he looks) and the spotter, the crew's leader, kneeling on his step with his head at the slot low on the hood's left (spotter; at: his feet, hood frame: he turns with it). The rest are not drawn."
+ },
+ "variants": {
+  "repaired": "thatch_hull",
+  "damaged": "thatch_hull_damaged",
+  "wreck": "thatch_wreck",
+  "_": "The damaged hull (its hood and barrels ride it) below war.json vehicleLooks.damagedBelow; a dead one is drawn as the wreck (one burnt file: the slats bent open, one barrel snapped)."
+ },
+ "smoke": {
+  "at": [
+   -2.4,
+   1.4,
+   -0.0
+  ],
+  "_": "over the engine's louvres on the shelf"
+ },
+ "exhaust": [
+  [
+   -3.1,
+   1.4,
+   -1.2
+  ],
+  [
+   -3.1,
+   1.4,
+   1.2
+  ]
+ ],
+ "exhaust_dir": [
+  -0.3,
+  0.6,
+  0.0
+ ],
+ "headlamps": [
+  [
+   2.58,
+   1.05,
+   -1.18
+  ],
+  [
+   2.58,
+   1.05,
+   1.18
+  ]
+ ],
+ "contacts": [
+  [
+   -2.0901,
+   0.0,
+   -1.13
+  ],
+  [
+   -1.3988,
+   0.0,
+   -1.13
+  ],
+  [
+   -0.7076,
+   0.0,
+   -1.13
+  ],
+  [
+   -0.0163,
+   0.0,
+   -1.13
+  ],
+  [
+   0.6749,
+   0.0,
+   -1.13
+  ],
+  [
+   1.3661,
+   0.0,
+   -1.13
+  ],
+  [
+   2.0574,
+   0.0,
+   -1.13
+  ],
+  [
+   -2.0901,
+   0.0,
+   1.13
+  ],
+  [
+   -1.3988,
+   0.0,
+   1.13
+  ],
+  [
+   -0.7076,
+   0.0,
+   1.13
+  ],
+  [
+   -0.0163,
+   0.0,
+   1.13
+  ],
+  [
+   0.6749,
+   0.0,
+   1.13
+  ],
+  [
+   1.3661,
+   0.0,
+   1.13
+  ],
+  [
+   2.0574,
+   0.0,
+   1.13
+  ]
+ ],
+ "wheels": {},
+ "tracks": [],
+ "track_y": 1.13,
+ "track_width": 0.55,
+ "track_uv": {
+  "left": [
+   0.882,
+   0.062,
+   0.926,
+   0.278
+  ],
+  "right": [
+   0.934,
+   0.062,
+   0.978,
+   0.278
+  ],
+  "period_v": 0.072,
+  "link": 0.1557,
+  "_": "The links of each track are drawn on its strip of the hull's texture (u0, v0, u1, v1 in the game's UVs, v down). The game slides a track's strip by period_v for every link (link m) the track runs: crowd.vert, CrowdVehicles.cs."
+ },
+ "springs": {
+  "bogies": [
+   -2.0,
+   -1.0,
+   0.0,
+   1.0,
+   2.0
+  ],
+  "track_y": 1.13,
+  "wheel_r": 0.32,
+  "travel": 0.15,
+  "springHz": 1.5,
+  "damping": 0.55,
+  "pitchPerAccel": 0.024,
+  "rollPerSide": 0.014,
+  "jolt": 0.05,
+  "_": "Picture only: the road wheels' x along each track (m, hull frame) on their own springs: travel (m), frequency (Hz), damping (share of critical), the hull's nose-up per m/s2 of braking and lean per m/s2 sideways (radians), the jolt (m/s) off a lip."
+ },
+ "size": {
+  "long": 6.0,
+  "wide": 2.95,
+  "high": 3.72,
+  "gun_out": -0.45
+ },
+ "paint": {
+  "zones": "machine",
+  "the plate on the hood's back edge": "accent (blue): orange in the default scheme",
+  "number plate on the nose": "panel (green)",
+  "skirts": "coat (red)",
+  "back plate's stripe, the hood skirts' back edges": "band (alpha)",
+  "everything else painted": "plates",
+  "barrels, back gun, chute, case box, the hood's arches and wheels": "iron, unpainted",
+  "spent cases, the clips": "brass, unpainted",
+  "the clip rack": "wood, unpainted",
+  "wreck": "no paint at all"
+ },
+ "triangles": {
+  "thatch_hull": [
+   15336,
+   8052
+  ],
+  "thatch_hull_damaged": [
+   16480,
+   7940
+  ],
+  "thatch_hood": [
+   1928,
+   1664
+  ],
+  "thatch_barrels": [
+   764,
+   764
+  ],
+  "thatch_wreck": [
+   13108,
+   9636
+  ]
+ },
+ "collision": [
+  {
+   "node": "Hull",
+   "centre": [
+    0.0,
+    0.83,
+    -0.0
+   ],
+   "half": [
+    3.0,
+    0.43,
+    1.45
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "node": "Turret",
+   "centre": [
+    -0.1,
+    2.49,
+    -0.0
+   ],
+   "half": [
+    1.2,
+    1.24,
+    1.1700000000000002
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "node": "Gun",
+   "centre": [
+    1.4,
+    2.85,
+    -0.0
+   ],
+   "half": [
+    1.15,
+    0.12,
+    0.45
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ ]
+}

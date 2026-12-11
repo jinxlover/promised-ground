@@ -51,6 +51,7 @@ public sealed partial class CrowdPart
         // v0.1.2 (armour W4, B13 gap 12): the Ox and the howitzer tank leave wrecks too (their own wreck models when the sidecar names them, vehicle-look W4).
         var ox = Array.FindIndex(_infos, k => k.Name == "battle_tank" && !k.IsPlace); var gunTank = Array.FindIndex(_infos, k => k.Name == "howitzer_tank" && !k.IsPlace);
         Wrecks(WreckKind.Ox, ox >= 0 ? _kindOf[ox] : -1, ox); Wrecks(WreckKind.HowitzerTank, gunTank >= 0 ? _kindOf[gunTank] : -1, gunTank);
+        var thatch = Array.FindIndex(_infos, k => k.Name == "thatch" && !k.IsPlace); Wrecks(WreckKind.Thatch, thatch >= 0 ? _kindOf[thatch] : -1, thatch); // v0.3.4 (v034-thatch): the Thatch's wreck
         // Build 5 (W 7.8, the gaps track): each family's smoke point, from its sidecar or over the front of the stand-in; its wreck smokes from the same point.
         _smokeOf = new Vector3[kinds.Count]; Array.Fill(_smokeOf, new Vector3(float.NaN));
         void Smoke(WreckKind what, int kind, int info)
@@ -58,7 +59,7 @@ public sealed partial class CrowdPart
             if (kind < 0 || info < 0) return; var at = kinds[kind].SmokeAt; if (!float.IsFinite(at.X + at.Y + at.Z)) at = new Vector3(_infos[info].Radius * 0.75f, _infos[info].Height * 0.85f, 0);
             _smokeOf[kind] = at; _wreckSmoke[(int)what] = at;
         }
-        Smoke(WreckKind.Truck, truck >= 0 ? _kindOf[truck] : -1, truck); Smoke(WreckKind.Sower, _sower, _sowerOf); Smoke(WreckKind.Plough, plough >= 0 ? _kindOf[plough] : -1, plough); Smoke(WreckKind.Ox, ox >= 0 ? _kindOf[ox] : -1, ox); Smoke(WreckKind.HowitzerTank, gunTank >= 0 ? _kindOf[gunTank] : -1, gunTank);
+        Smoke(WreckKind.Truck, truck >= 0 ? _kindOf[truck] : -1, truck); Smoke(WreckKind.Sower, _sower, _sowerOf); Smoke(WreckKind.Plough, plough >= 0 ? _kindOf[plough] : -1, plough); Smoke(WreckKind.Ox, ox >= 0 ? _kindOf[ox] : -1, ox); Smoke(WreckKind.HowitzerTank, gunTank >= 0 ? _kindOf[gunTank] : -1, gunTank); Smoke(WreckKind.Thatch, thatch >= 0 ? _kindOf[thatch] : -1, thatch); /* v0.3.4 (v034-thatch) */
         for (var k = 0; k < bodies; k++) if (float.IsNaN(_smokeOf[k].X) && float.IsFinite(kinds[k].SmokeAt.X + kinds[k].SmokeAt.Y + kinds[k].SmokeAt.Z)) _smokeOf[k] = kinds[k].SmokeAt; // v0.1.2 (vehiclelook): the Ox and the howitzer tank smoke from their sidecars' points when hurt
         _sowerDamaged = _sower >= 0 ? _damagedOf[_sower] : -1;
         Array.Resize(ref _damagedOf, kinds.Count); Array.Resize(ref _wreckOf, kinds.Count); _isWreck = new bool[kinds.Count]; foreach (var w in _wreckKind) if (w >= 0) _isWreck[w] = true; foreach (var (_, at) in wrecks) _isWreck[at] = true; // v0.1.2 (vehiclelook): the Ox's and the howitzer tank's wrecks too (drawn for their dead bodies)
@@ -121,6 +122,19 @@ public sealed partial class CrowdPart
     {
         var k = _slots[carrier].Kind; if (k == ushort.MaxValue || (uint)place >= 64) return -1; var seats = _kinds[k].Seats.Length;
         return place < seats && (_seats[carrier] & 1ul << place) == 0 ? place : -1;
+    }
+
+    /// <summary>v0.3.4 (v034-thatch): a man riding inside who is drawn all the same: the back gunner at his gun (crew.gunner), and the Thatch's spotter, the crew's leader, at the
+    /// hood's slot (crew.spotter). Every other man inside rides out of sight.</summary>
+    private bool ShownInside(in Slot s) { var k = _slots[s.Carrier].Kind; if (k == ushort.MaxValue || k >= _kinds.Length) return false; var kind = _kinds[k]; return s.Role == RoleGunner && kind.HasGunner || s.Role == RoleSergeant && kind.HasSpotter; }
+
+    /// <summary>v0.3.4 (v034-thatch): the Thatch's spotter kneels on his step under the hood's slot and turns with the hood, as the howitzer tank's crew turn with its turret
+    /// (the turret's steadied frame, OnBench). False: he is not the spotter, or the kind has none.</summary>
+    private bool Spotting(ref Slot s, ref Slot on, CrowdKind kind, out Vector3 at, out Quaternion turn)
+    {
+        at = default; turn = Quaternion.Identity; if (!kind.HasSpotter || s.Role != RoleSergeant) return false;
+        var hood = Quaternion.Normalize((on.SteadyWas.LengthSquared() > 0.5f ? on.SteadyWas : on.WasTurn) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, on.WasRel));
+        at = on.WasAt + Vector3.Transform(kind.TurretAt * on.Size, on.WasTurn) + Vector3.Transform(kind.SpotterAt * on.Size, hood); turn = Quaternion.Normalize(hood * Quaternion.CreateFromAxisAngle(Vector3.UnitY, kind.SpotterTurn)); return true;
     }
 
     /// <summary>A rider of a kind with bench seats: on his seat (feet on the bed's floor), facing across the bed. False: the kind has none (the old way: on its back).</summary>
