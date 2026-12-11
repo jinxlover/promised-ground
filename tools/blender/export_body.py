@@ -17,9 +17,9 @@ Checks (each one fails the export; the file only replaces the old one after it p
 
 Use inside Blender (build_soldier_1944.py):
     import export_body
-    export_body.export_body(mesh_obj, armature_obj, "soldier_us_jacket")
+    export_body.export_body(mesh_obj, armature_obj, "soldier_rifle")
 Use with any Python 3 (no Blender, no numpy):
-    python tools/blender/export_body.py --check assets/models/soldier_us_jacket.glb [...]
+    python tools/blender/export_body.py --check assets/models/soldier_rifle.glb [...]
     python tools/blender/export_body.py --selftest      (breaks a body on purpose for each rule; exit 1 if missed)
 """
 import copy

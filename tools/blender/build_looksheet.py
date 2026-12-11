@@ -27,6 +27,7 @@ OUT = "E:/Dirtside-data/build5-prep/look-renders"
 ART_LOOK = "E:/Dirtside-data/wt/b5-look-sheet-art/data/battle/planet.json"
 BLENDER = "E:/Blender/4.2/blender.exe"
 # Where each square of land stands and how fine it is: (--at, across m, step m)
+MAN = "soldier_rifle"  # v0.3.7: the old posed soldier statues (WinterLine leftovers) are deleted; the rifleman stands in, in his rest pose
 LAND = {"A": ("wild", 6000, 10), "B": ("front", 320, 0.5), "C": ("ship", 480, 1), "D": ("wild", 100, 0.25), "I": ("ship", 20, 0.5)}
 NAMES = {"A": "A_wild", "B": "B_front", "C": "C_base", "D": "D_close", "I": "inset"}
 
@@ -275,17 +276,17 @@ def blender_main(argv):
             H += -0.95 * np.clip(1 - (q / 0.75) ** 2, 0, 1) + 0.35 * np.exp(-((q - 1.15) ** 2) / 0.12)
             dug = np.maximum(dug, smooth(1.9, 0.9, q))
             trodden = np.maximum(trodden, smooth(4, 1.5, q) * 0.7)
-            things.append(("soldier_kneel_aim", fx, fz, math.atan2(to_hive[0], to_hive[1]), 1.0, 0.35))
+            things.append((MAN, fx, fz, math.atan2(to_hive[0], to_hive[1]), 1.0, 0.35))
         # men in the trench, facing the Hive
         for k in range(len(pts) - 1):
             (ax, az), (bx, bz) = pts[k], pts[k + 1]
             for t in (0.25, 0.75):
                 x, z = ax + (bx - ax) * t, az + (bz - az) * t
                 if abs(x * across_dir[0] + z * across_dir[1]) < 75:
-                    things.append(("soldier_kneel_aim" if rng.random() < 0.7 else "soldier_crouch_walk", x, z, math.atan2(to_hive[0], to_hive[1]) + rng.normal(0, 0.2), 1.0, 0.9))
+                    things.append((MAN, x, z, math.atan2(to_hive[0], to_hive[1]) + rng.normal(0, 0.2), 1.0, 0.9))
         for k in range(10):  # a few behind, walking up
             x, z = across_dir * rng.uniform(-40, 40) + to_hive * rng.uniform(-30, -8)
-            things.append(("soldier_run", x, z, math.atan2(to_hive[0], to_hive[1]) + rng.normal(0, 0.3), 1.0, 0.0))
+            things.append((MAN, x, z, math.atan2(to_hive[0], to_hive[1]) + rng.normal(0, 0.3), 1.0, 0.0))
         # the bug crowd, coming in over the fungus
         kinds = ["bug_biter", "bug_biter", "bug_hurrier", "bug_porter", "bug_beadle", "bug_shoveller"]
         for k in range(230):
@@ -336,7 +337,7 @@ def blender_main(argv):
         trodden = np.maximum(trodden, smooth(4, 1.5, np.abs(X - 1.0)))
         living *= smooth(1.0, 2.5, np.hypot(X - 3.2, Z - 6.5))
         H = H * 0.6
-        things.append(("soldier_crouch_walk", 0.6, 9.0, math.pi * 0.95, 1.0, 0.0))
+        things.append((MAN, 0.6, 9.0, math.pi * 0.95, 1.0, 0.0))
         things.append(("bug_biter", 4.5, 13.0, math.pi * 1.4, 1.0, 0.0))
         smokes = [(np.array([-300.0, 1200.0]), 1.6), (np.array([500.0, 1600.0]), 1.4)]
     elif shot == "I":
@@ -1223,7 +1224,7 @@ def insets(bpy, scn, lib, look, S, ground_at):
         m.update()
         if "insetmen" not in bpy.data.objects:
             import numpy as np
-            lib.scatter("insetmen", np.array([-0.85]), np.array([0.0]), np.array([0.0]), np.array([2.7]), np.array([1.0]), [lib.model("soldier_crouch_walk")])
+            lib.scatter("insetmen", np.array([-0.85]), np.array([0.0]), np.array([0.0]), np.array([2.7]), np.array([1.0]), [lib.model(MAN)])
             lib.scatter("insetbug", np.array([0.95]), np.array([0.2]), np.array([0.0]), np.array([-1.9]), np.array([1.0]), [lib.model("bug_biter")])
             for o in bpy.data.objects:
                 if o.name.startswith("fungus") and o.type == "MESH" and o.users_collection and o.users_collection[0].name != "library" and o.name == "fungus":

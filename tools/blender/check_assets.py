@@ -1385,9 +1385,9 @@ def selftest_truck(lib):
         truck("unknown state suffix", names + ["Hood_Wrecked"], "mesh node 'Hood_Wrecked' is not named")
         truck("missing hood", [n for n in names if n != "Hood"], "part 'Hood' appears 0 times")
         truck("truck variant without its sidecar", names, "vehicle sidecar", name="truck_cckw")
-    expect = {("truck_cckw", "LOD0"): 40000, ("truck", "LOD1"): 12000, ("soldier_us_rifleman", "LOD0"): 30000,
-              ("soldier_de_rifleman", "LOD1"): 8000, ("weapon_m1", "LOD0"): 6000, ("cargo_jerrycan", "LOD0"): 2000,
-              ("debris_truck_hood", "LOD0"): 2000, ("tank", "LOD0"): 80000, ("power_pole", "LOD0"): 3000}
+    expect = {("truck_cckw", "LOD0"): 40000, ("truck", "LOD1"): 12000, ("soldier_rifle", "LOD0"): 30000,
+              ("soldier_gunner", "LOD1"): 8000, ("weapon_laser_rifle", "LOD0"): 6000, ("cargo_jerrycan", "LOD0"): 2000,
+              ("debris_scrap", "LOD0"): 2000, ("tank", "LOD0"): 80000, ("power_pole", "LOD0"): 3000}
     wrong = {k: budget(*k) for k, v in expect.items() if budget(*k) != v}
     print(f"{'passed' if not wrong else 'FAILED'}: budget table -> {wrong}")
     out.append(not wrong)
