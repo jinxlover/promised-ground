@@ -53,7 +53,7 @@ public sealed class WarBar : IPlayPart
     private readonly CopyTool _copy = new(); private readonly UndoRing _undo = new(); private int _page; private Vector2? _leftAt; private int _over = -1; private string _layoutName = "";
     private readonly UndoRing.Spot[] _one = new UndoRing.Spot[1];
     // v0.3.4 (v034-hand, B19): the build list that never moves. Every kind has its square (war.json page and slot: page 1.., slot 1..12 is the letter R T F G H J Z X C V N M); a kind
-    // not yet researched keeps a dark square (no picture, name or letter), as an empty slot does; research landing moves nothing. _pageOf: the pages that hold any kind of this list.
+    // not yet researched keeps a dark square (no picture, name or letter) that says Needs Research (v0.3.5, v035-hand C07); an empty slot is a plain dark square; research landing moves nothing. _pageOf: the pages that hold any kind of this list.
     // A rifle squad's short list stays packed (one page, no gaps). A kind with no square, or a clash, takes the first free square after the fixed ones (and a log line).
     private const int MostPages = 6; private readonly BuildingInfo?[] _lay = new BuildingInfo?[MostPages * 12]; private readonly bool[] _dark = new bool[MostPages * 12];
     private readonly int[] _pageOf = new int[MostPages]; private int _pagesN = 1; private readonly List<BuildingInfo> _late = []; private readonly HashSet<int> _logged = [];
@@ -116,6 +116,15 @@ public sealed class WarBar : IPlayPart
         for (var p = 0; p < MostPages; p++) for (var j = 0; j < Letters.Length; j++) if (_lay[p * Letters.Length + j] is not null) { _pageOf[_pagesN++] = p; break; }
         if (_pagesN == 0) _pageOf[_pagesN++] = 0; if (_page >= _pagesN) _page = 0;
     }
+    /// <summary>v0.3.5 (v035-hand, C07): a locked square's words, small and dim in its middle: "Needs Research" on one line where it fits, else on two. No picture, name or letter
+    /// (the owner: the list shows what is available, v0.1.1 item 19; every lock reads Needs Research, v0.1.3 #21). Measured at the size drawn, so it never leaves a small square.</summary>
+    private static void Locked(Ui d, Vector2 at, Vector2 size)
+    {
+        const float Size = 11, Tall = 14; var one = d.Measure(WarPanels.NeedsResearch, Size);
+        if (one + 8 <= size.X) { d.TextAt(at + new Vector2((size.X - one) / 2, (size.Y - Tall) / 2), WarPanels.NeedsResearch, Ui.Dim, Size); return; }
+        var top = at.Y + (size.Y - 2 * Tall) / 2; d.TextAt(new Vector2(at.X + (size.X - d.Measure(LockedTop, Size)) / 2, top), LockedTop, Ui.Dim, Size); d.TextAt(new Vector2(at.X + (size.X - d.Measure(LockedFoot, Size)) / 2, top + Tall), LockedFoot, Ui.Dim, Size);
+    }
+    private static readonly string LockedTop = WarPanels.NeedsResearch[..WarPanels.NeedsResearch.IndexOf(' ')], LockedFoot = WarPanels.NeedsResearch[(WarPanels.NeedsResearch.IndexOf(' ') + 1)..];
     /// <summary>For the tests: the names in the menu, in order.</summary>
     public string[] ShownNames => [.. _shown.Select(k => k.Name)];
     /// <summary>The menu opens: what is available is asked again at once (a kind researched a moment ago is there).</summary>
@@ -514,7 +523,7 @@ public sealed class WarBar : IPlayPart
         var room = MathF.Max(160, bottom.Y - 60); var tall = _barH > 0 ? MathF.Min(_barH, room) : 380; var at = new Vector2(bottom.X, bottom.Y - tall);
         if (ui.Panel("build", Bugs ? BugUi.Word("bar.title", "Grow") : _for switch { "plough" => "Build: Construction Vehicle", "workers" => "Build: labourers", "squad" => "Build: rifle squad", _ => "Build" }, at, new Vector2(wide, _barH > room ? room : 0), false))
         {
-            // v0.1.1 (item 19, A3 note 13, the owner): one list, no tabs, nothing locked shown, no Make list (units are made at the ship, recipes at each works).
+            // v0.1.1 (item 19, A3 note 13, the owner): one list, no tabs, nothing locked shown (v0.3.4: a locked kind's square stays dark; v0.3.5: it says Needs Research, nothing more), no Make list (units are made at the ship, recipes at each works).
             if (!Bugs && _for is "engineers" or "plough" or "workers") { ui.Call("build.takeup"); if (ui.Button(_takeUp ? "Deconstructing" : "Deconstruct", 176)) Deconstruct(c); } // Build 5 (item 11, the owner): one Deconstruct for everything
             if (!Bugs && _for is "engineers" or "plough") Tools(c, ui); // v0.1.2 (ui-build W4): Copy, Undo, the pages, saved layouts
             ui.Text(Help(c), Ui.Dim, 14);
@@ -525,7 +534,7 @@ public sealed class WarBar : IPlayPart
             for (var j = 0; j < Letters.Length; j++)
             {
                 var sq = Square(j); var on = _lay[sq]; if (squad && on is null) break; // v0.3.4 (v034-hand, B19): every square of the page; a rifle squad's list packed
-                if (on is not { } k || _dark[sq]) { if (ui is not Ui d) continue; if (drawn++ % across != 0) ui.SameLine(); var box = d.Reserve(tile, CostCard.TileTall(tile, 1, 0)); ui.Box(box.At, box.Size, DarkSquare, 4); continue; } // locked or empty: a dark square, nothing in it
+                if (on is not { } k || _dark[sq]) { if (ui is not Ui d) continue; if (drawn++ % across != 0) ui.SameLine(); var box = d.Reserve(tile, CostCard.TileTall(tile, 1, 0)); ui.Box(box.At, box.Size, DarkSquare, 4); if (on is not null) Locked(d, box.At, box.Size); continue; } // empty: a dark square, nothing in it; locked: the same square, saying Needs Research
                 if (drawn++ % across != 0) ui.SameLine(); ui.Call("build." + k.Name); var picture = CostCard.BuildingPicture(k.Name);
                 if (ui is not Ui t) { if (ui.Tile(picture, Shown(k), tile)) Pick(c, k); continue; }
                 if (t.Tile(picture, Shown(k), tile, null, k.Cost, _have.Have)) Pick(c, k);

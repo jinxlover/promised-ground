@@ -199,6 +199,7 @@ public sealed class WarMarks : IPlayPart, IMarks
 
     private void AideLines(PlayContext c, IUi ui)
     {
+        if (BugUi.Playing(c)) { _aideN = 0; return; } // v0.3.5 (v035-hand, C05): the ship commander's planned lines are the humans' own; the bug player never sees them (as the big map, WarMap _aideN)
         if (c.MapOpen || c.War is not { } war) return; if (war.Tick - _aideAt >= 10) { _aideAt = war.Tick; _aideN = war.CopyAideLines(_aide); } if (_aideN == 0) return;
         var wide = c.Camera.ViewWidthMetres; var w = wide > 480 ? 3f : 2.2f; var lift = MathF.Max(2, wide / 80);
         for (var i = 0; i < _aideN; i++)

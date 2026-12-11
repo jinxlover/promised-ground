@@ -600,7 +600,7 @@ No new key otherwise. Mouse only: a **gate** in hand jumps onto the nearest wall
 too, and takes a piece's end within 3 m (a joint). A free building in hand within drawing.edgeSnap 2.5 m of standing flush beside one of ours turns to its facing and lines up (move on to let go; R still
 turns it). With a kind in hand its **reach** is drawn (guns' fire reach and least range, a fan where they turn only so far; the Sky gun's dashed sky ring; the spotlight's beam; stores, posts, the
 fitting hall, the bugs' towers, floors and cisterns), and every one of that kind already ours draws it faintly. The build list keeps every kind on its own square (pages Work, Army, Defences; the
-bugs' Places, Growths): a kind not researched yet is a dark square, so no letter ever moves. A site's label and panel say "Being built, 40%, about 35 s" and the label's bar fills. The building panel
+bugs' Places, Growths): a kind not researched yet is a dark square that says Needs Research (v0.3.5), so no letter ever moves. A site's label and panel say "Being built, 40%, about 35 s" and the label's bar fills. The building panel
 says **Cancel** on a site not built yet (all paid back). The Keys page lists Mend under Building and the new fixed lines.
 
 ## 1k. v0.3.5
@@ -647,6 +647,9 @@ No new keys or buttons. A dead Bier or Hill bug lies as a low wall (cover for bo
 - Left with none of ours near, the bugs come for it and carry it home. It can be destroyed, by them or by us. Nothing else on screen says any of this.
 
 ### 1k.6 v035-hand: the commander's lines, the map key, locked squares
+No new keys or clicks. Playing the bugs, the ship commander's planned lines are no longer drawn on the ground. The map's key names stone, and every ore mark in it has a
+pale rim, so coal shows. On the map, grey stone gets the pale rim coal has, and the found fields next to the Ship mark are drawn over it. A locked square on the build list says
+Needs Research (still dark, no picture, name or letter; its letter does nothing).
 
 ## 2. Two layouts, and no clashes
 **The first start asks** under "Camera control:", with two key pictures to click: the four arrow keys, or W A S D (v0.1.1). The game doesn't choose for you.
