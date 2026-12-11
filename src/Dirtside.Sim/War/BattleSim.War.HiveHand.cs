@@ -13,6 +13,8 @@ public sealed partial class BattleSim
     /// <summary>v0.3.3 (contract): GrowClock (one clock: the computer Hive putting down its next work, v033-ages); FlightClock + k (raising a flight at place k, v033-bomber). The seat has
     /// 5 x places clocks (SizeMind); an old save's 3 x places: Noticed answers "holds" for a clock past the end (Seat.Noticed), so a loaded war decides those at once.</summary>
     private int GrowClock => 3 * PlacesMost; private int FlightClock => 4 * PlacesMost;
+    /// <summary>v0.3.4 (contract; v034-hive): one clock each, in GrowClock's free block (PlacesMost is at least 8): the computer Hive growing a housing warren, a Cistern, a Listening floor.</summary>
+    private int HousingClock => 3 * PlacesMost + 1; private int CisternClock => 3 * PlacesMost + 2; private int FeelerClock => 3 * PlacesMost + 3;
 
     /// <summary>The Hive decides an order for one nest. It lands hive.delay seconds from now (at once on Expert), when the hand allows. v0.1.2 (bugs W1): out of the Hive's own circle it then waits
     /// in the mailbox of the nest's place until a Psybug brings it (BattleSim.War.HiveMail.cs).</summary>

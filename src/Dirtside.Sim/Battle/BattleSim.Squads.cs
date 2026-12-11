@@ -268,7 +268,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Squads come first, then the gun crews, then (in a war) the trucks and workers.</summary>
-    private int Infantry => _squads.Length - _tubes.Length - _gangs;
+    private int Infantry => _squads.Length - _tubes.Length - _gangs - _postSquads; // v0.3.4 (contract; v034-sky): the post crews come after the gangs
 
     /// <summary>The commander, once a second, from what squads tell: closes gaps, sends reserves where the line bends, orders the line back, and takes it again when it is quiet.</summary>
     private void Command()

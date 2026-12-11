@@ -8,8 +8,9 @@ namespace Dirtside.Sim;
 /// <summary>What is dug, made, carried and used. The number is also the place in <see cref="ISimView.Items"/>, so it is what <see cref="Cargo.Item"/> means. Food: bread for us, sap for them.
 /// IronOre (Build 4): dug iron that a furnace smelts into Iron; at the end, so the older numbers stay. Rockets (Build 5, item 20): the Sower's own good, made at the ammunition works after
 /// Rocketry and carried like shells to supply depots and the repair depot; at the end too. Arrays with a place for each good are marked [Grows].
-/// Steel (v0.1.1, A5): iron smelted again with a little coal at the advanced furnace; the Construction Vehicle and the tanks cost it. At the end.</summary>
-public enum Good : byte { None, Cartridges, Shells, Iron, Copper, Coal, Food, Howitzer, Mortar, IronOre, Rockets, Steel }
+/// Steel (v0.1.1, A5): iron smelted again with a little coal at the advanced furnace; the Construction Vehicle and the tanks cost it. At the end.
+/// v0.3.4 (contract; v034-stores, B11): Stone, quarried rock for concrete and crib fill (walls, gates, towers, the Magazine pay in it); bugs never take it. At the end.</summary>
+public enum Good : byte { None, Cartridges, Shells, Iron, Copper, Coal, Food, Howitzer, Mortar, IronOre, Rockets, Steel, Stone }
 
 /// <summary>What a kind of building is for. The rules ask this, never the name.</summary>
 public enum Purpose : byte
@@ -81,26 +82,53 @@ public enum Purpose : byte
     /// <summary>v033-ages (H02): one of the Hive's grown works (the Turning place, the Hearth, the Moulting hall; our soldiers' Meat pile, Smoke hole, Cocoon shed): raised by Masons as an
     /// outline beside the Great Comb, it counts as a growth once it stands. Not a home, no rooms, never taken back.</summary>
     Growth,
+    // ---- v0.3.4 (contract, E:/Dirtside-data/v034-prep/contract.md). Until the track named fills it, no building of that purpose can be built (its war.json row has canBuild false).
+    /// <summary>v034-walls (B01): an iron-crib wall along a drawn line (a line of pieces, as wire): a bare ditch outside, a fire step inside; men stand on its step.</summary>
+    Wall,
+    /// <summary>v034-walls (B02): a gate set across a wall: opens for ours, shuts when bugs come near (PlaceView.Open).</summary>
+    Gate,
+    /// <summary>v034-sky (B17): a sack ring with one heavy machine gun and its own crew of two (the post-crew list).</summary>
+    GunNest,
+    /// <summary>v034-sky (B03): a crewed pit with a twin 30 mm mount under a turning hood; fires only at flyers.</summary>
+    SkyGun,
+    /// <summary>v034-garrison (B10): the Muster hall, a drill hall with its own line for soldiers, as the ship's.</summary>
+    Muster,
+    /// <summary>v034-stores (B13): holds ammunition only; goes up when it falls more than a share full.</summary>
+    Magazine,
+    /// <summary>v034-walls (B07): the bugs' grown bank of spoil and paste along a drawn line (a line of pieces). Wheels can't cross; men climb it slowly.</summary>
+    Ridge,
+    /// <summary>v034-hive (B26): the Listening floor (our soldiers' "Feeler pit"): a bug work that feels our wheels, digging and marching within its reach.</summary>
+    Feeler,
+    /// <summary>v034-hive (B16): the Cistern (our soldiers' "Cask pit"): a bug store and drop-off for Basket bugs.</summary>
+    Cistern,
 }
 
 /// <summary>What kinds of building are lines and which are dug, so tools and rules ask one place instead of naming Bank and Trench.</summary>
 public static class Purposes
 {
     /// <summary>Drawn along a line with the line tool: banks and trenches; v0.1.2 (defences W3): barbed wire and tank traps.</summary>
-    public static bool IsLine(this Purpose p) => p is Purpose.Bank or Purpose.Trench or Purpose.Wire or Purpose.Traps or Purpose.Mines; // v0.3.2 (contract; v032-field): land mines
+    public static bool IsLine(this Purpose p) => p is Purpose.Bank or Purpose.Trench or Purpose.Wire or Purpose.Traps or Purpose.Mines or Purpose.Wall or Purpose.Ridge; // v0.3.2 (contract; v032-field): land mines. v0.3.4 (contract; v034-walls): walls and ridges
     /// <summary>Dug into the ground (cover, labour only): banks and trenches.</summary>
     public static bool IsDug(this Purpose p) => p is Purpose.Bank or Purpose.Trench;
+    /// <summary>v0.3.4 (contract; v034-walls): a line whose standing pieces are blocks in the ground grid (the wall's cribs). The Ridge is raised earth, not a block (LineBlocks covers its wheels).</summary>
+    public static bool IsSolidLine(this Purpose p) => p is Purpose.Wall;
 }
 
 /// <summary>What something costs. Only what is above 0 counts. v0.3.2 (contract; v032-orbit, G01): Cartridges and Shells, for the calls from orbit (paid from the colony's stock).</summary>
-public readonly record struct Cost(int Iron, int Copper, int Coal, int Food, int Howitzer = 0, int Mortar = 0, int IronOre = 0, int Rockets = 0, int Steel = 0, int Cartridges = 0, int Shells = 0)
+public readonly record struct Cost(int Iron, int Copper, int Coal, int Food, int Howitzer = 0, int Mortar = 0, int IronOre = 0, int Rockets = 0, int Steel = 0, int Cartridges = 0, int Shells = 0, int Stone = 0) // v0.3.4 (contract; v034-stores): Stone
 {
-    public int this[Good g] => g switch { Good.Iron => Iron, Good.Copper => Copper, Good.Coal => Coal, Good.Food => Food, Good.Howitzer => Howitzer, Good.Mortar => Mortar, Good.IronOre => IronOre, Good.Rockets => Rockets, Good.Steel => Steel, Good.Cartridges => Cartridges, Good.Shells => Shells, _ => 0 };
+    public int this[Good g] => g switch { Good.Iron => Iron, Good.Copper => Copper, Good.Coal => Coal, Good.Food => Food, Good.Howitzer => Howitzer, Good.Mortar => Mortar, Good.IronOre => IronOre, Good.Rockets => Rockets, Good.Steel => Steel, Good.Cartridges => Cartridges, Good.Shells => Shells, Good.Stone => Stone, _ => 0 };
 }
 
 /// <summary>One kind of building, for the build bar. Number: what an order calls it. Locked: "" or what must be researched first. The size is in <see cref="KindInfo"/>. Room: men it takes inside (bunkers, hospitals), 0 none.</summary>
-public readonly record struct BuildingInfo(int Number, string Name, string Shown, string Means, Side Side, Purpose Does, Cost Cost, float Seconds, int Crew, float Reach, float HalfWide, float HalfDeep, float Height, bool CanBuild, string Locked, int Room = 0, string[]? BuiltBy = null, string Improves = "") // v0.1.2 (ui-build W4): Improves, the kind this one is built over in place (war.json "improves"; "": none)
+public readonly record struct BuildingInfo(int Number, string Name, string Shown, string Means, Side Side, Purpose Does, Cost Cost, float Seconds, int Crew, float Reach, float HalfWide, float HalfDeep, float Height, bool CanBuild, string Locked, int Room = 0, string[]? BuiltBy = null, string Improves = "", // v0.1.2 (ui-build W4): Improves, the kind this one is built over in place (war.json "improves"; "": none)
+    float Eye = 0, byte Page = 0, byte Slot = 0, float SkyReach = 0, float Fire = 0, float FireLeast = 0, float Arc = 0, byte OnWall = 0, Good[]? Digs = null, bool Fixed = false) // v0.3.4 (contract): see the remarks
 {
+    // v0.3.4 (contract, E:/Dirtside-data/v034-prep/contract.md; filled in BuildingKinds, BattleSim.War.View.cs, from the war.json row): Eye (v034-garrison): the squad's lookout height inside, m above
+    // its foot (0: the old rule). Page, Slot (v034-hand, B19): its fixed square on the build list (page 1.., slot 1..12; 0: none, the hand packs it after the fixed ones). SkyReach (v034-sky): how far its
+    // sky gun reaches (m; 0 none). Fire, FireLeast (v034-hand, B18): how far its gun reaches and its least range (m; from weapons.json by the row's "fires"); Arc: degrees either side of its
+    // front its gun turns (0: all round). OnWall (v034-hand, B21; v034-walls): 2 must stand on a wall (the gate), 1 may (the gun tower), 0 no. Digs (v034-stores): the goods a mine row digs
+    // (null: every good but stone). Fixed (v034-garrison): the ship and its sections (never rebuilt, never taken down).
     /// <summary>Build 5 (item 4, select W1): who may build it: "engineers", "plough", "workers", "squad" (a rifle squad's own engineer). war.json "builtBy"; none given: Engineers only.
     /// v0.1.1 (A5): the Construction Vehicle ("plough") builds everything Engineers may build, as well as the lines it already digs.
     /// v0.3.2 (v032-workers, G02): labourers sent by hand build everything Engineers may build, as well as the lines given to them ("workers").</summary>
@@ -139,6 +167,8 @@ public readonly record struct MakeInfo(int Number, string Name, string Shown, st
     public int Crew { get; init; }
     /// <summary>v0.3.3 (contract; v033-ages): the age a research belongs to (war.json makes "age"; 0 for anything else, read as 1 on the research tree).</summary>
     public int Age { get; init; }
+    /// <summary>v0.3.4 (contract; v034-garrison, B10): the building kinds (war.json names) where it may be made: its "at" and its "also" (the Muster hall, the Quarters).</summary>
+    public IReadOnlyList<string> Where { get; init; } = [];
 }
 
 /// <summary>A building as it stands. Number: what orders call it, never used again in one war. Why: why it doesn't work, "" when it does. Crew: who is there, of how many. Known: our side has seen it; what isn't known is not to be shown or named.
@@ -156,7 +186,7 @@ public readonly record struct MakeInfo(int Number, string Name, string Shown, st
 public readonly record struct BuildingNow(int Number, int Kind, Side Side, float X, float Z, float Yaw, float Built, float Health, float HealthFull, float Busy, int Crew, int CrewFull, int Recipe, bool Ruin, float RallyX, float RallyZ, string Why, bool Known = true, float Long = 0,
     int RallyOn = -1, int Teams = 0, float Gain = 0, int Inside = 0, int Room = 0, bool Flooded = false, bool LastSeen = false, ulong Dug = 0, bool Waiting = false, bool Doomed = false, Good Short = Good.None, HoleClosed Closed = HoleClosed.Open,
     byte Takes = 7, int Pair = -1, int Beds = 0, bool Enough = false, int Secured = -1, int RoomsCleared = 0, int RoomsAll = 0, int Floors = 0, bool Cut = false, uint EggsGone = 0, bool Flag = false,
-    int CrewMost = 0, int CrewHand = 0, bool FallBack = false, float Stock = -1, byte Supply = 0); /* v0.1.2 (C0): see BuildingNow's summary */ // Build 5 (gaps): Short: what a Waiting ghost is short of now (None: the goods are there; it waits for builders). Closed (owed-rules review): how a bug hole closed, as PlaceView.Closed
+    int CrewMost = 0, int CrewHand = 0, bool FallBack = false, float Stock = -1, byte Supply = 0, /* v0.3.4 (contract; v034-hive, B06): a warren the bugs grew as housing (adds room to its place) */ bool Housing = false); /* v0.1.2 (C0): see BuildingNow's summary */ // Build 5 (gaps): Short: what a Waiting ghost is short of now (None: the goods are there; it waits for builders). Closed (owed-rules review): how a bug hole closed, as PlaceView.Closed
 
 /// <summary>One kind of goods in one store. Coming: on its way there. Want: what the carriers try to keep there.
 /// Shared (v0.1.8 ui, item 23): Has and Most are every linked store's together (the ship and linked depots pool goods), not this building's own.</summary>
@@ -184,8 +214,10 @@ public readonly record struct PatchNow(int Number, Good Good, float X, float Z, 
 public readonly record struct KnownBugs(int Group, int Able, float X, float Z, int Tick, bool Now);
 
 /// <summary>Whether a building may be put there. Why: what is wrong, or "" ; Patch: the ore it would dig, or -1. Seconds: building time for one team, the way there not counted.
-/// Build 5 (C0): Blocker: the building (Number) in the way, or -1. Outside: refused only because the place is outside our influence (place-rules W3; the edge is drawn then).</summary>
-public readonly record struct BuildGuess(bool Can, string Why, int Patch, float Seconds, bool CanPay, int Blocker = -1, bool Outside = false);
+/// Build 5 (C0): Blocker: the building (Number) in the way, or -1. Outside: refused only because the place is outside our influence (place-rules W3; the edge is drawn then).
+/// v0.3.4 (contract): Place, Key (v034-hive fills, v034-hand reads, B22): the bug place (the Hive or a colony's burrow, by Number; -1 none) a growing would join, and the refusal's bug-words key
+/// ("noplace", "taken", ...; "" none). Share, Snapped, SnapX, SnapZ, SnapYaw (v034-hive, B15): grown on an unburnt husk of its kind: the share of the price paid, and the husk's spot and facing.</summary>
+public readonly record struct BuildGuess(bool Can, string Why, int Patch, float Seconds, bool CanPay, int Blocker = -1, bool Outside = false, int Place = -1, string Key = "", float Share = 1, bool Snapped = false, float SnapX = 0, float SnapZ = 0, float SnapYaw = 0);
 
 /// <summary>v0.1.2 (C0; was News, which is gone from the game): one thing the Hive thinks, for the developer panel only (<see cref="IWar.CopyThoughts"/>). Plain words with a place.</summary>
 public readonly record struct Thought(int Tick, string Words, float X, float Z);
@@ -221,7 +253,7 @@ public readonly record struct TremorView(float X, float Z, float Radius, float S
 public readonly record struct HeaveView(float X, float Z, float Size, float Direction, float Strength = 1);
 
 /// <summary>What a wreck was (C11).</summary>
-public enum WreckKind : byte { Truck, Sower, Plough, Ox, HowitzerTank } // v0.1.2 (C0): Belt and Inserter went with the belts; armour W4: the Ox and the howitzer tank leave wrecks
+public enum WreckKind : byte { Truck, Sower, Plough, Ox, HowitzerTank, /* v0.3.4 (contract): v034-thatch's Thatch; v034-hive's Ruin, the shadow of one of our fallen buildings (never drawn as a wreck) */ Thatch, Ruin } // v0.1.2 (C0): Belt and Inserter went with the belts; armour W4: the Ox and the howitzer tank leave wrecks
 
 /// <summary>A wreck that stays until it is cleared (Deconstruct or workers): where, its facing, what it was, and the iron clearing it gives back. Not cover; it blocks nobody; never mended.
 /// v0.3.1 (contract; v031-melee, plan 07 A.8): Lies: how the vehicle lay when it was wrecked (0 on its wheels, 1 on its side, 2 on its roof), so the wreck is drawn lying so.</summary>
@@ -341,6 +373,8 @@ public interface IWar : ICommanded
     string FetchWhy => "";
     /// <summary>defences W3: our spotlights and their pools of light.</summary>
     int CopyLights(Span<LightView> into) => 0;
+    /// <summary>v0.3.4 (contract): the turning gun mounts of ours standing now (v034-sky: Sky guns and Gun nests; v034-garrison: the gun tower's ring). Default: none.</summary>
+    int CopyMounts(Span<MountView> into) => 0;
     /// <summary>defences, rooms: pieces that belong to a building (wire, traps, a Warren's floors and doors) with their own state.</summary>
     int CopyPieces(Span<PieceView> into) => 0;
     /// <summary>sergeant W5: things lying on the ground that men can pick up.</summary>
@@ -421,6 +455,11 @@ public readonly record struct LiftNow(float X, float Y, float Z, float Yaw, floa
 }
 /// <summary>defences W3: a spotlight: its number, where it stands, how high its lamp is, the middle and radius of its pool on the ground, whether it shines, whether resin blinded it, and its shutters (0..1 shut).</summary>
 public readonly record struct LightView(int Number, float X, float Z, float Height, float PoolX, float PoolZ, float Radius, bool On, bool Blinded, float Shutters);
+
+/// <summary>v0.3.4 (contract): one turning gun mount on a building of ours. Building: its Number; Kind: 1 a Sky gun's hood and barrels (v034-sky), 2 a Gun nest's gun (v034-sky), 3 a gun tower's ring
+/// (v034-garrison); Yaw: the mount's facing (radians, as PlaceView.Yaw, world); Pitch: the barrels' raise (radians, 0 level); Firing: it fires now. The picture draws "&lt;kind name&gt;_mount.place" turned by Yaw at
+/// the place head's "mountAt", and "&lt;kind name&gt;_barrels.place" pitched at "barrelsAt" when that file exists (Places/MountDraw.cs, v034-sky).</summary>
+public readonly record struct MountView(int Building, byte Kind, float Yaw, float Pitch, bool Firing);
 /// <summary>defences W3, rooms W4: one piece of a building (a length of wire, a trap, a floor, a door): the building's Number, what kind of piece, where, its facing, and its state (0 whole .. 255 gone).</summary>
 public readonly record struct PieceView(int Building, byte Kind, float X, float Z, float Yaw, byte State);
 /// <summary>sergeant W5: one slot of a kit: what item (data/battle/items.json, by number; 0 empty) and how many.</summary>

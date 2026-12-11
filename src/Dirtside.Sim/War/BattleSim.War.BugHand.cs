@@ -61,6 +61,7 @@ public sealed partial class BattleSim
             case OrderKind.Patrol: { if (NestOrder(o, true) is { } h) BugPatrol(h, o); break; } // v0.3.2 (v032-bugs, G08): to and fro, fighting what it meets
             case OrderKind.Lych or OrderKind.Pit: LychOrder(o); break; // v0.3.3 (contract; v033-pit, H06): grow a Lych; send one to lie in wait (BattleSim.V033.cs)
             case OrderKind.Grow: GrowOrder(o); break; // v0.3.3 (contract; v033-ages, H02): the Hive's next work (BattleSim.V033.cs)
+            case OrderKind.Rally: BugRally(o); break; // v0.3.4 (contract; v034-hand, B22): the Great Comb's or a Burrow's meeting point
             default: break; // anything else (our squads, buildings, crates, vehicles, Fire, Steer...) is not the bugs' to give
         }
     }
@@ -264,7 +265,7 @@ public sealed partial class BattleSim
     private void BugRemove(in Told o)
     {
         var w = _w!; if (Find(o.Group) is not { } s || s.Side != Side.Bugs || s.Ruin) { _bugWhy = "kind"; return; } if (s == w.Hive || KindOf(s).Does is Purpose.BugHole or Purpose.Headquarters or Purpose.Growth /* v0.3.3 (contract; v033-ages): a grown work is never taken back */) { _bugWhy = "kind"; return; }
-        PayBack(Side.Bugs, KindOf(s).Cost, s.Built < 1 ? 1 : 0.5f); Wreck(s, quiet: true); w.CoverVersion++;
+        BugTakenBack(s); /* v0.3.4 (contract; v034-walls): a Ridge laid back as turf */ PayBack(Side.Bugs, KindOf(s).Cost, s.Built < 1 ? 1 : 0.5f); Wreck(s, quiet: true); w.CoverVersion++;
     }
 
     // ---- Raising nests: each place's queue.
@@ -311,7 +312,7 @@ public sealed partial class BattleSim
             var got = RaiseNest(sz, seam, spot.X, spot.Y, k == 0 ? -1 : p.Burrow, kind == NestFire && !Knows(Lesson.Flame) ? NestMixed : kind); if (got < 0) { PayBack(Side.Bugs, make.Cost); break; }
             for (var q = 0; q < p.QueueN - 1; q++) p.Queue[q] = p.Queue[q + 1]; p.QueueN--;
             var h = _houses[got]; m.Seat.Forget(got); m.PlaceOf[got] = k; SetDoing(got, HiveMind.Home); m.Wild[got] = false; m.Cut[got] = -1; if (PlaceAwake(got)) h.Awake = true;
-            p.LastRaise = _tick; p.Bugs += h.Able; p.Nests++; m.Raised++; m.PaidNests++; for (var i = h.First; i < h.First + h.Used; i++) m.Grown[_b[i].Shell]++; break;
+            p.LastRaise = _tick; p.Bugs += h.Able; p.Nests++; m.Raised++; m.PaidNests++; for (var i = h.First; i < h.First + h.Used; i++) m.Grown[_b[i].Shell]++; NestRaisedAt(k, got); /* v0.3.4 (contract; v034-hand): to the place's meeting point */ break;
         }
     }
 

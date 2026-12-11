@@ -299,7 +299,7 @@ public sealed partial class BattleSim
     {
         var w = _w!; for (var k = 0; k < w.Buildings.Count; k++)
         {
-            var s = w.Buildings[k]; var rn = _rooms[k]; if (rn is null || rn.Number != s.Number || rn.Collapsed || s.Ruin) continue; var d = KindOf(s); if (s.Hp > d.Health * St.CollapseAt) continue; var p = PlanOf(rn); if (p is null || p.Floors < 2) continue;
+            var s = w.Buildings[k]; var rn = _rooms[k]; if (rn is null || rn.Number != s.Number || rn.Collapsed || s.Ruin) continue; var d = KindOf(s); if (s.Hp > FullHp(s) * St.CollapseAt) continue; /* v0.3.4 (contract; v034-garrison): FullHp */ var p = PlanOf(rn); if (p is null || p.Floors < 2) continue;
             rn.Collapsed = true; rn.Fallen |= p.Top; s.Version++; _h.Add(new Happening(HappeningKind.Wrecked, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, p.Height, default, p.Radius * 0.5f));
             for (var j = 0; j < rn.InN; j++)
             {

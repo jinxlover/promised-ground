@@ -117,7 +117,7 @@ public sealed partial class BattleSim
             case OrderKind.Join: return OwnGroup(side, o.Group) && OwnGroup(side, o.What);
             case OrderKind.Post: return OwnGroup(side, o.Group) && o.What >= 0 && o.What < 1024;
             // ---- v0.3.2 (contract, contract.md section 6)
-            case OrderKind.Labour: return o.Group >= 0 && o.Group < 2048 && o.Dir <= 3 && (o.Dir != 0 || o.What == -1 || OwnBuilding(side, o.What)); // v032-workers: a block of slots and its mask
+            case OrderKind.Labour: return o.Group >= 0 && o.Group < 2048 && o.Dir <= 4 /* v0.3.4 (contract; v034-stores): Dir 4, back to the ship */ && (o.Dir != 0 || o.What == -1 || OwnBuilding(side, o.What)); // v032-workers: a block of slots and its mask
             case OrderKind.Crew: return OwnBuilding(side, o.Group) && o.What >= 0 && o.What <= 64; // v032-workers
             case OrderKind.FallFlag: return OwnBuilding(side, o.Group) && o.What is 0 or 1; // v032-field
             case OrderKind.FireHold or OrderKind.FireWalk: return OwnGroup(side, o.Group) && o.What >= -1 && o.What <= 64; // v032-guns: a battery, a Sower's or a howitzer tank's squad

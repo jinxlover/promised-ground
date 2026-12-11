@@ -298,7 +298,7 @@ public sealed partial class BattleSim
         var best = -1; var bs = float.MaxValue; var shot = _shotAt; float fwx = MathF.Sin(b.Yaw), fwz = MathF.Cos(b.Yaw);
         if (shot.Length >= n) for (var j = 0; j < n; j++)
         {
-            if (shot[j] < since) continue; ref readonly var s = ref _s[j]; if (!s.Alive || s.Gone || s.Inside || s.Side != Side.Humans) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d2 = dx * dx + dz * dz; if (d2 > sight2) continue;
+            if (shot[j] < since || HoodHides(j) /* v0.3.4 (contract; v034-sky) */) continue; ref readonly var s = ref _s[j]; if (!s.Alive || s.Gone || s.Inside || s.Side != Side.Humans) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d2 = dx * dx + dz * dz; if (d2 > sight2) continue;
             var d = MathF.Sqrt(d2); var score = d + (1 - (dx * fwx + dz * fwz) / MathF.Max(1, d)) * mo.AheadWeight; if (score < bs) { bs = score; best = j; }
         }
         if (best >= 0 && Markable(best, b.X, b.Z, eye, sight2)) { w.Target = best; return true; }
@@ -313,7 +313,7 @@ public sealed partial class BattleSim
         var known = _hive.Mind.Buildings; var reach = mo.SeekMost * mo.SeekMost; var bd = float.MaxValue; var pick = -1;
         for (var q = 0; q < known.Count; q++)
         {
-            var kn = known[q]; if (kn.Gone || (uint)kn.Kind >= (uint)_d.Buildings.Length || _d.Buildings[kn.Kind].Does != Purpose.Gun) continue; float ex = kn.X - f.X, ez = kn.Z - f.Z; if (ex * ex + ez * ez > reach) continue;
+            var kn = known[q]; if (kn.Gone || (uint)kn.Kind >= (uint)_d.Buildings.Length || !IsGunPost(_d.Buildings[kn.Kind].Does) /* v0.3.4 (contract; v034-sky) */) continue; float ex = kn.X - f.X, ez = kn.Z - f.Z; if (ex * ex + ez * ez > reach) continue;
             float dx = kn.X - b.X, dz = kn.Z - b.Z, d2 = dx * dx + dz * dz; if (d2 > sight2 || d2 >= bd || !_g.Clear(b.X, eye, b.Z, kn.X, _g.Walk(kn.X, kn.Z) + 1.5f, kn.Z)) continue; bd = d2; pick = q;
         }
         if (pick < 0) return false; w.Target = -2 - known[pick].Number; w.TargetX = known[pick].X; w.TargetZ = known[pick].Z; return true;
@@ -341,8 +341,9 @@ public sealed partial class BattleSim
     partial void Fired(int by, int what)
     {
         if (_w is null || (uint)by >= (uint)_b.Length) return; ref readonly var m = ref _b[by]; if (m.Side != Side.Humans) return;
-        if (what >= 0 && what is not (Howitzer or Mortar or Grenade or Rocket or SmokeShell or SalvoRocket or OxPierce)) return; // fired, not set off (mines, the dead's bursts, calls from orbit)
+        if (what >= 0 && what is not (Howitzer or Mortar or Grenade or Rocket or SmokeShell or SalvoRocket or OxPierce or SkyShot /* v0.3.4 (contract; v034-sky) */)) return; // fired, not set off (mines, the dead's bursts, calls from orbit)
         if (_shotAt.Length != _b.Length) { _shotAt = new int[_b.Length]; Array.Fill(_shotAt, -100000); } // once
+        { var marked = false; HoodFired(by, ref marked); if (marked) return; } // v0.3.4 (contract; v034-sky): a Sky gun crewman marks his hood, not himself
         _shotAt[by] = _tick; if (m.Where == 4 && (uint)m.Within < (uint)_b.Length) _shotAt[m.Within] = _tick; // riding a vehicle: the vehicle
         if (m.Within >= 0 && InBuilding(m) && Find(m.Within) is { Stands: true } s)
         {

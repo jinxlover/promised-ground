@@ -89,8 +89,10 @@ public sealed partial class BattleSim
     {
         var d = _d.Buildings[k.Kind]; switch (d.Does)
         {
-            case Purpose.Depot: { var lone = true; foreach (var o in _hive.Mind.Buildings) if (!o.Gone && o.Number != k.Number && (o.X - k.X) * (o.X - k.X) + (o.Z - k.Z) * (o.Z - k.Z) < 400 * 400) { lone = false; break; } return lone ? 6 : 3; }
+            case Purpose.Depot or Purpose.Magazine /* v0.3.4 (contract; v034-stores): a Magazine as a depot */: { var lone = true; foreach (var o in _hive.Mind.Buildings) if (!o.Gone && o.Number != k.Number && (o.X - k.X) * (o.X - k.X) + (o.Z - k.Z) * (o.Z - k.Z) < 400 * 400) { lone = false; break; } return lone ? 6 : 3; }
             case Purpose.Mine: return 2.5f; case Purpose.Works: return 2; case Purpose.Farm: return 1.5f; case Purpose.Gun: return 2;
+            case Purpose.GunNest or Purpose.Muster: return 2; // v0.3.4 (contract): v034-sky a Gun nest as a gun; v034-garrison where the soldiers come from
+            case Purpose.SkyGun: { var worth = 2f; SkyWorth(k, ref worth); return worth; } // v0.3.4 (contract; v034-sky, v034-thatch fills SkyWorth)
             case Purpose.Headquarters: return strength >= _d.Hive.Strong ? 7 : 0;
             case Purpose.Crate: return 0.5f; // v0.1.1: an ammo crate is a small building of low worth
             case Purpose.Light: return _dark >= Ld.On ? Ld.Worth : 0.5f; // v0.1.2 (defences W3, B10 3): a spotlight is worth putting out at night (light.worth), little by day
@@ -98,7 +100,7 @@ public sealed partial class BattleSim
         }
     }
 
-    private int GunsNear(float x, float z, float far) { var n = 0; foreach (var k in _hive.Mind.Buildings) if (!k.Gone && _d.Buildings[k.Kind].Does == Purpose.Gun && (k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z) < far * far) n++; return n; }
+    private int GunsNear(float x, float z, float far) { var n = 0; foreach (var k in _hive.Mind.Buildings) if (!k.Gone && IsGroundGun(_d.Buildings[k.Kind].Does) /* v0.3.4 (contract) */ && (k.X - x) * (k.X - x) + (k.Z - z) * (k.Z - z) < far * far) n++; return n; }
 
     [Save.Made("scratch of one choice, sized from hive.json places at the start")] private int[] _placeUse = new int[64], _placeMost = new int[64];
 

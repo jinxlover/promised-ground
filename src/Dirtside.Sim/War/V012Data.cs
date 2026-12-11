@@ -26,7 +26,7 @@ public sealed partial class BattleData
     /// PileJoin: metres within which goods set down join a pile; PilesMost: the most piles at once.</summary>
     public sealed record LabourCarryData(int Ore = 10, int IronOre = 10, int Coal = 10, int Food = 10, int Iron = 10, int Copper = 10, int Steel = 5, int Cartridges = 1, int Shells = 4, int Rockets = 2,
         int HowitzerTeam = 4, int MortarTeam = 1, float LiftSeconds = 1.0f, float SetSeconds = 1.0f, float FeedSeconds = 1.4f, float PileJoin = 6, int PilesMost = 60,
-        float StuckAfter = 20, float StuckGain = 1, int PickupFails = 2, float ShunFor = 60, float EdgeGap = 1.5f, float EdgeSpread = 1.3f); // v0.1.4 (note 4): a stuck carrier gives up; carriers aim at a wall, spread
+        float StuckAfter = 20, float StuckGain = 1, int PickupFails = 2, float ShunFor = 60, float EdgeGap = 1.5f, float EdgeSpread = 1.3f, /* v0.3.4 (contract; v034-stores) */ int Stone = 10); // v0.1.4 (note 4): a stuck carrier gives up; carriers aim at a wall, spread
 
     /// <summary>artillery W2 (B1 2.9, board q4): a gun turns at Turn (rad/s) with a full crew, never slower than TurnLeast of that with fewer (vehicle turrets: their own rate by the same
     /// share). Gun pits move (B13 gap 14, board q44; War/BattleSim.War.Tow.cs): PackSeconds to pack one up, SetSeconds to set it up again; its crew drag it at DragPace (m/s), at least
@@ -75,7 +75,7 @@ public sealed partial class BattleData
 
     /// <summary>economy W1 (B1, 3-hour run issue 6): a works stands down while the side holds this much of what it makes (by good), and starts again below.</summary>
     public sealed record EnoughData(int Cartridges = 400, int Shells = 400, int Iron = 400, int Copper = 300, int Coal = 300, int Food = 600, int Howitzer = 4, int Mortar = 4, int IronOre = 400,
-        int Rockets = 100, int Steel = 100);
+        int Rockets = 100, int Steel = 100, /* v0.3.4 (contract; v034-stores) */ int Stone = 0);
 
     /// <summary>night W1 (B4 5): the day. Length: seconds of war a whole day (0 or less: no night); Night: the share of the day the sun is down; Start: the share of the day the war begins at
     /// (0 midnight, 0.5 noon); NoonHeight: the sun's height at noon (degrees); Step: the light moves in steps of this (degrees); OurLamps: our lamps' glow at night; LampSlots: point lights;

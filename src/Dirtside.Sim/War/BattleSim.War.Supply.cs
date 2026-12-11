@@ -18,7 +18,7 @@ public sealed partial class BattleSim
             Purpose.Headquarters => s.Side == Side.Humans && Pooled(g) ? NetCap(g) : d.Holds, Purpose.RepairDepot => g == Good.Rockets ? Math.Max(0, _d.RepairDepot.RocketsRoom) : 0, Purpose.Depot => Ammo(g) ? d.Holds / AmmoKinds() : !Pooled(g) ? 0 : NetOn(s) ? NetCap(g) : DepotRoom.Of(g), /* v0.1.4 (note 9): the network's room, or its own when not linked */ Purpose.Mine => s.Patch >= 0 && DugAt(s) == g ? d.Holds : 0, Purpose.Farm => g == Good.Food ? d.Holds : 0,
             Purpose.Works => s.Recipe >= 0 && (_d.Recipes[s.Recipe].Makes == g || _d.Recipes[s.Recipe].Cost[g] > 0) ? d.Holds : 0, Purpose.HandFurnace => g is Good.IronOre or Good.Coal or Good.Iron ? d.Holds : 0,
             Purpose.AdvancedFurnace => g is Good.Iron or Good.Coal or Good.Steel ? d.Holds : 0, // v0.1.1 (A5): iron and coal in, steel out
-            Purpose.Crate => Ammo(g) && (s.Takes & Bit(g)) != 0 ? CrateRoom(g) : 0, Purpose.Gun => g == Good.Shells ? GunStack() : 0, _ => 0, // v0.1.1 (A2): an ammo crate holds every kind of ammunition; v0.1.2 (crates W2): only the kinds switched on; a gun its stack of shells
+            Purpose.Crate => Ammo(g) && (s.Takes & Bit(g)) != 0 ? CrateRoom(g) : 0, Purpose.Gun => g == Good.Shells ? GunStack() : 0, Purpose.SkyGun or Purpose.GunNest => PostRoom(s, g) /* v0.3.4 (contract; v034-sky) */, _ => 0, // v0.1.1 (A2): an ammo crate holds every kind of ammunition; v0.1.2 (crates W2): only the kinds switched on; a gun its stack of shells
         };
     }
     /// <summary>v0.1.1 (A2): what an ammo crate holds of each kind (war.json supply.crateCartridges, crateShells, crateRockets; v0.1.2: ten times as much, in the same box).</summary>
@@ -150,6 +150,7 @@ public sealed partial class BattleSim
                 case Purpose.AdvancedFurnace: if (_d.Works.AdvancedFurnace is { } af) Smelt(s, d, share, af, Good.Iron, Good.Coal, Good.Steel); else { s.Busy = 0; s.Why = ""; } break; // v0.1.2 (C0): coal-fired, crewed by labourers
                 case Purpose.Depot: s.Why = s.Side == Side.Humans && !NetOn(s) ? NotConnected : ""; break; // v0.1.4 (note 9): a depot not linked keeps its own stock
                 case Purpose.Home: s.Busy = lit; break; // v0.1.2 (economy W1): its windows glow with how full the side's beds are (an emissive value, PlacesPart)
+                case Purpose.SkyGun or Purpose.GunNest: PostStack(s); break; // v0.3.4 (contract; v034-sky): a post's stack loads its gun
                 case Purpose.Gun when s.Tube >= 0: // v0.1.1 (A2, the owner): the gun is loaded from the stack of shells beside it, which a man of its crew carries there (PlanRuns)
                 {
                     var t = _tubes[s.Tube]; var one = t.Mortar ? _d.Supply.BombsPerShell : 1; if (t.Rounds + one > (t.Mortar ? _d.Mortar.Rounds : _d.Howitzer.Rounds)) { s.Why = ""; break; }
@@ -208,7 +209,7 @@ public sealed partial class BattleSim
             MakerUses(s, input, ore); w.Out[1, i] += ore; if (coal > 0) { MakerUses(s, fuel, coal); w.Out[1, c] += coal; } s.Work = 0.001f;
         }
         s.Enough = false; if (share <= 0) { s.Busy = 0; s.Why = CrewWhy(s); return; }
-        s.Busy = share; s.Why = share < 1 ? CrewWhy(s) : ""; s.Work += share / MathF.Max(0.1f, f.Seconds); Burns(s, share); if (s.Work < 1) return; s.Work = 0; MakerMade(s, output, makes); w.In[1, o] += makes;
+        s.Busy = share; s.Why = share < 1 ? CrewWhy(s) : ""; s.Work += share * MathF.Max(1, d.Rate) / MathF.Max(0.1f, f.Seconds); /* v0.3.4 (contract; v034-garrison): a row's rate (the Foundry stack: 2) is so many furnaces; 0 is one */ Burns(s, share); if (s.Work < 1) return; s.Work = 0; MakerMade(s, output, makes); w.In[1, o] += makes;
     }
 
     /// <summary>Humans burn: every so many seconds of work a mine or works scorches and wears another patch of its yard, and that stays.</summary>

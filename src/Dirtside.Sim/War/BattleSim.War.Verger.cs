@@ -153,7 +153,7 @@ public sealed partial class BattleSim
     private Structure? HillPitAhead(ref Body b, BattleData.VergerData v)
     {
         Structure? best = null; var bd = v.Seek * v.Seek; var arc = v.Ahead * MathF.PI / 180;
-        foreach (var s in _w!.Buildings) { if (s.Ruin || s.Side != Side.Humans || KindOf(s).Does != Purpose.Gun) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = dx * dx + dz * dz; if (d >= bd || MathF.Abs(Angle(b.Yaw, MathF.Atan2(dx, dz))) > arc) continue; bd = d; best = s; }
+        foreach (var s in _w!.Buildings) { if (s.Ruin || s.Side != Side.Humans || !IsGunPost(KindOf(s).Does) /* v0.3.4 (contract; v034-sky) */) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = dx * dx + dz * dz; if (d >= bd || MathF.Abs(Angle(b.Yaw, MathF.Atan2(dx, dz))) > arc) continue; bd = d; best = s; }
         return best;
     }
 
@@ -241,7 +241,7 @@ public sealed partial class BattleSim
             var s = w.Buildings[slot]; if (s.Ruin || s.Side != Side.Humans) continue; var d = KindOf(s); if (d.Does.IsLine()) continue; var big = MathF.Max(d.HalfWide, d.HalfDeep);
             if (MathF.Abs(s.X - mid.X) > half + deep + big || MathF.Abs(s.Z - mid.Y) > half + deep + big || !In(s.X, s.Z, 0, big, out _)) continue;
             HurtWall(slot, v.Blade * spent, s.X, s.Z, v.BladePen, i, 0.5f); worked = true;
-            if (s.Ruin && (d.Does is Purpose.Gun or Purpose.Crate or Purpose.Pile or Purpose.Light or Purpose.Post or Purpose.KitCrate) && !CutManNear(s.X, s.Z, big + 1.3f)) { var rr = big + 1; GroundFill(s.X, s.Z, rr, Side.Bugs, turf: true); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, s.X, s.Z, 0, new Vector3(hx, 1, hz), rr)); }
+            if (s.Ruin && (d.Does is Purpose.Gun or Purpose.Crate or Purpose.Pile or Purpose.Light or Purpose.Post or Purpose.KitCrate or Purpose.SkyGun or Purpose.GunNest /* v0.3.4 (contract; v034-sky) */) && !IsSection(s) /* v0.3.4 (contract; v034-garrison): the Mast is a post now */ && !CutManNear(s.X, s.Z, big + 1.3f)) { var rr = big + 1; GroundFill(s.X, s.Z, rr, Side.Bugs, turf: true); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, s.X, s.Z, 0, new Vector3(hx, 1, hz), rr)); }
         }
 
         // ---- Vehicles of ours in its way: its blow, once a pause.

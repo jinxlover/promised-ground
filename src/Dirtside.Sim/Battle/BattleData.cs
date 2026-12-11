@@ -114,6 +114,12 @@ public sealed partial class BattleData
             Hold = Or<HoldData>(w, "weapons.json", "hold"), Walk = Or<WalkData>(w, "weapons.json", "walk"), OxShells = Or<OxShellsData>(read("armour.json"), "armour.json", "oxShells"),
             // ---- v0.3.3 (contract, War/V033Data.cs)
             Verger = Or<VergerData>(t, "tactics.json", "verger"), Mourner = Or<MournerData>(t, "tactics.json", "mourner"), Ages = Or<AgesData>(r, "war.json", "ages"), Growths = Or<GrowthsData>(v, "hive.json", "growths"),
+            // ---- v0.3.4 (contract, War/V034Data.cs)
+            Walls = Or<WallsData>(r, "war.json", "walls"), Gate = Or<GateData>(r, "war.json", "gate"), Ridge = Or<RidgeData>(r, "war.json", "ridge"), SkyGun = Or<SkyGunData>(r, "war.json", "skyGun"),
+            SkyRound = Or<SkyRoundData>(r, "war.json", "skyRound"), GunNest = Or<GunNestData>(r, "war.json", "gunNest"), Thatch = Or<ThatchData>(r, "war.json", "thatch"), Muster = Or<MusterData>(r, "war.json", "muster"),
+            Magazine = Or<MagazineData>(r, "war.json", "magazine"), Quarry = Or<QuarryData>(r, "war.json", "quarry"), BuildPages = Or<string[]>(r, "war.json", "buildPages"),
+            Warrens = Or<WarrensData>(v, "hive.json", "warrens"), Husk = Or<HuskData>(v, "hive.json", "husk"), Strip = Or<StripData>(v, "hive.json", "strip"), Cistern = Or<CisternData>(v, "hive.json", "cistern"),
+            Feeling = Or<FeelingData>(v, "hive.json", "feeling"), Loads = Or<LoadsData>(v, "hive.json", "loads"), HiveRidges = Or<HiveRidgesData>(v, "hive.json", "ridges"),
         };
     }
 }

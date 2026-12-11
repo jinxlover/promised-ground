@@ -43,7 +43,7 @@ public sealed partial class BattleSim
         foreach (var k in m.Mind.Buildings) // v0.1.2 (bugs W1): only what reached the Hive
         {
             if (k.Gone) continue; var n = SectorAt(k.X, k.Z, true); if (n < 0) continue; ref var s = ref b[n]; var d = _d.Buildings[k.Kind];
-            if (d.Does == Purpose.Gun) s.Guns++; if (d.Does.IsLine()) s.Lines++;
+            if (IsGroundGun(d.Does) /* v0.3.4 (contract; v034-sky, v034-thatch): a Gun nest too, never a Sky gun */) s.Guns++; if (d.Does.IsLine()) s.Lines++;
             var w = WorthOf(k, strength); if (w > s.Worth) { s.Worth = w; s.Best = k.Number; s.HasBest = true; }
             if (_tick - k.Tick < fresh) s.Fresh++; s.SeenAt = Math.Max(s.SeenAt, k.Tick);
         }

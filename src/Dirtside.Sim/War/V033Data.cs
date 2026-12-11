@@ -77,7 +77,8 @@ public sealed partial class BattleData
         float OverSmoke = 10, float CarryReach = 2500, float LiftTime = 2, float PairGap = 1.6f, float PairUp = 0.3f, float Hang = 1.2f, int FlightSize = 5, int FlightsPerPlace = 1, int FlightsMost = 6,
         float FarFrom = 400, float RunProbe = 20, float RunStuck = 4, float RunSlack = 3, float LiftMost = 32, float HomeNear = 3, float GlideSpeed = 0.75f, float TouchNear = 3, float TouchHigh = 1.5f,
         float CircleMost = 15, float FleeClear = 1.5f, float SeekRing = 80, float GlideSlack = 10, float FileCatch = 40, float FileSlow = 0.8f, float FileFast = 1.3f, float FileLead = 20, float GlideTurn = 1.6f,
-        float SpiralDrag = 0.3f, float AheadWeight = 60, float RaidGap = 30, float CallHome = 240, float LineStep = 4, float LineHeld = 15, StoneData? Stone = null);
+        float SpiralDrag = 0.3f, float AheadWeight = 60, float RaidGap = 30, float CallHome = 240, float LineStep = 4, float LineHeld = 15, StoneData? Stone = null,
+        /* v0.3.4 (contract; v034-thatch, B05): m past a known sky gun's reach a flight bends round; s a felt place counts; how far out of the ring the bent goal lies (times its reach) */ float GunMargin = 60, float FeltAge = 120, float BendOut = 1.15f);
     /// <summary>tactics.json mourner.stone (v033-bomber): the stone's Blast numbers (near 1.1 m, far 3.6 m at 0.12 kg).</summary>
     public sealed record StoneData(float Kg = 0.12f, float Damage = 260, float Pen = 4, float VsBuildings = 0.5f);
 

@@ -40,7 +40,7 @@ public sealed partial class BattleSim
             {
                 if (ours is not null && KindOf(ours).Does == Purpose.Fitting) { OrderKit(ours, o); return; } // kit for a squad (BattleSim.War.Kit.cs)
                 if (o.Force) { RepeatOrder(ours, o.What); break; } // v0.1.2 (ui-build W4; B13 gap 45): keep making it, or stop repeating (BattleSim.War.BuildUi.cs)
-                if (ours is null || KindOf(ours).Does != Purpose.Headquarters || (uint)o.What >= (uint)_d.Makes.Length || _d.Makes[o.What].At != KindOf(ours).Name || ours.Queue.Count >= MostQueued || !Unlocked(_d.Makes[o.What].Needs)) return;
+                if (ours is null || !HasLine(KindOf(ours)) || (uint)o.What >= (uint)_d.Makes.Length || !MakesAt(_d.Makes[o.What], KindOf(ours)) || _d.Makes[o.What].Made == Made.Research && KindOf(ours).Does != Purpose.Headquarters || ours.Queue.Count >= MostQueued || !Unlocked(_d.Makes[o.What].Needs)) return; // v0.3.4 (contract; v034-garrison): a line building makes what names it; research only at a headquarters
                 if (_d.Makes[o.What].Made == Made.Research && (w.Known.Contains(_d.Makes[o.What].Name) || ours.Queue.Contains(o.What))) return; ours.Queue.Add(o.What); ours.For.Add(-1); break;
             }
             case OrderKind.Research: ResearchOrder(o); break; // Build 4: the research queue (War/BattleSim.War.Research.cs)
@@ -115,10 +115,10 @@ public sealed partial class BattleSim
     /// <summary>Dug into the ground, labour only: what squads and Ploughs dig and the AI commander may lay (<see cref="Purposes.IsDug"/>).</summary>
     private static bool Dug(BattleData.BuildingData d) => d.Does.IsDug();
     private float LineLength(in Told o) => Math.Clamp(Vector2.Distance(new(o.X, o.Z), new(o.ToX, o.ToZ)), 2, MathF.Max(2, _d.Builders.Longest));
-    private Cost LineCost(BattleData.BuildingData d, float length) { var n = Math.Max(1, (int)MathF.Ceiling(length / MathF.Max(1, _d.Builders.LineStep) - 0.001f)); return new Cost(d.Iron * n, d.Copper * n, d.Coal * n, d.Food * n); }
+    private Cost LineCost(BattleData.BuildingData d, float length) { var n = Math.Max(1, (int)MathF.Ceiling(length / MathF.Max(1, _d.Builders.LineStep) - 0.001f)); return new Cost(d.Iron * n, d.Copper * n, d.Coal * n, d.Food * n, Steel: d.Steel * n, Stone: d.Stone * n); } // v0.3.4 (contract; v034-stores): walls are priced in stone per lineStep
     private Squad? TeamOf(int group) => (uint)group < (uint)Infantry && _squads[group] is { Trade: Trade.Engineers or Trade.Plough, Able: > 0 } q ? q : null; // a Plough takes Build and Mend as Engineers do
 
-    private const string OnOreWords = "Not on ore";
+    private const string OnOreWords = "Not on ore", NoStoneWords = "No stone here", ClearRuinFirst = "Clear the ruin first"; // v0.3.4 (contract): v034-stores, v034-hive
     public BuildGuess CanBuild(in Told o) => o.Force ? CanImprove(o) : BugWar && GrowKind(o.What) ? CanGrow(o) : BugWar && GrowthKind(o.What) ? CanGrowWork(o) /* v0.3.3 (v033-ages): the Hive's next work (BattleSim.War.HiveAges.cs) */ : CanBuild(o, -1); // v0.2.1: in a war played as the bugs their kinds follow the bug player's rules (War/BattleSim.War.BugHand.cs)
     /// <summary>ignore: one building (its Number) left out of the "too near" test: an outline being turned (Turn) or the one an improved kind replaces; -1: none.</summary>
     private BuildGuess CanBuild(in Told o, int ignore, bool over = false)
@@ -139,13 +139,14 @@ public sealed partial class BattleSim
         if (!over && !_g.Fits(box, _d.Builders.Steep, out var why2)) return No(why2, BlockerNear(d, px, pz)); // ui-build W4: built over one of ours, its own ground is taken already
         foreach (var s in _w.Buildings)
         {
-            if (s.Ruin || s.Number == ignore) continue; var k = KindOf(s); if (Lined(k) || k.Does == Purpose.Pile) continue; /* v0.1.2 (B1 2.5): a pile never blocks a building */ var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z); if (d2 < r * r) return No("Too near to another building", s.Number);
+            if (s.Ruin && !s.Lies || s.Number == ignore) continue; /* v0.3.4 (contract; v034-hive): our staying ruin is in the way until cleared */ var k = KindOf(s); if (Lined(k) || k.Does == Purpose.Pile) continue; /* v0.1.2 (B1 2.5): a pile never blocks a building */ var r = MathF.Max(k.HalfWide, k.HalfDeep) + MathF.Max(d.HalfWide, d.HalfDeep) + 1.5f; var d2 = (s.X - o.X) * (s.X - o.X) + (s.Z - o.Z) * (s.Z - o.Z); if (d2 < r * r) return No(s.Ruin ? ClearRuinFirst : "Too near to another building", s.Number); if (s.Ruin) continue;
             if (d.Gap > 0 && s.Kind == o.What && d2 < d.Gap * d.Gap) return No($"Too near another {d.Shown.ToLowerInvariant()}: {d.Gap:0} m between them", s.Number);
         }
         { var kept = false; AgeSpot(d, o.X, o.Z, Faces(o), ref kept); if (kept) return No(LandingHere); } // v0.3.3 (contract; v033-ages): a section's landing spot is kept
         if (d.Does == Purpose.Gun) { var mortar = d.Mortar > 0; var used = 0; foreach (var t in _tubes) if (t.Mortar == mortar && !(t.Missing && Empty(t.First, t.Count))) used++; if (used >= _tubes.Length / 2) return No($"Most {(mortar ? "mortars" : "howitzers")}: {used} of {_tubes.Length / 2}"); }
+        { var full = ""; PostsFull(d, ref full); if (full.Length > 0) return No(full); } // v0.3.4 (contract; v034-sky): every post taken
         if (!over && d.Does == Purpose.Home && d.Whose == Side.Humans && FootOnOre(d, px, pz, Faces(o))) return No(OnOreWords); // v0.1.8 (item 15): homes keep off the ore, so the fields stay free for mines (the starter kit asks here too)
-        var patch = -1; if (d.Does is Purpose.Mine) { patch = PatchAt(px, pz, d.Whose == Side.Humans ? 0 : d.Reach); if (patch < 0) return No("No ore here"); } return new BuildGuess(true, "", patch, d.Seconds, pay); // v0.1.1 (item 12, the owner): our mine stands on its ore (its middle inside the field's ring), never beside it; the Hive's digs keep their reach
+        var patch = -1; if (d.Does is Purpose.Mine) { patch = PatchAt(px, pz, d.Whose == Side.Humans ? 0 : d.Reach, d); if (patch < 0) return No(Digs(d, Good.Stone) ? NoStoneWords : "No ore here"); } /* v0.3.4 (contract; v034-stores): only a field of what the row digs */ return new BuildGuess(true, "", patch, d.Seconds, pay); // v0.1.1 (item 12, the owner): our mine stands on its ore (its middle inside the field's ring), never beside it; the Hive's digs keep their reach
     }
 
     /// <summary>v0.1.8 (item 15): some of d's footprint, put at x, z turned to yaw, lies on an ore field still holding ore (the nearest point of the whole rectangle to the field's
@@ -261,7 +262,7 @@ public sealed partial class BattleSim
     private float Seconds(Structure s) => KindOf(s).Seconds * (s.Long > 0 ? s.Long : 1);
     private bool EngineersLeft() { for (var k = 0; k < Infantry; k++) if (_squads[k] is { Trade: Trade.Engineers, Able: > 0 }) return true; return false; }
     /// <summary>Ours, still to be built, or hurt enough to mend.</summary>
-    private bool Wants(Structure s) => s.Side == Side.Humans && !s.Ruin && !s.Doomed && s.Fox < 0 && (s.Built < 1 || s.Hp < KindOf(s).Health * _d.Builders.Hurt || LightWantsWiping(s)); // v0.1.2 (defences W3): a blinded spotlight wants wiping // Build 5: never what is marked for Deconstruct, never a squad's own foxhole
+    private bool Wants(Structure s) => s.Side == Side.Humans && !s.Ruin && !s.Doomed && s.Fox < 0 && (s.Built < 1 || s.Hp < FullHp(s) * _d.Builders.Hurt || LightWantsWiping(s)); /* v0.3.4 (contract; v034-garrison): FullHp */ // v0.1.2 (defences W3): a blinded spotlight wants wiping // Build 5: never what is marked for Deconstruct, never a squad's own foxhole
     private Structure? NearestHurt(float x, float z) { Structure? best = null; var bd = float.MaxValue; foreach (var s in _w!.Buildings) { if (!Wants(s) || s.Built < 1) continue; var d = (s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z); if (d < bd) { bd = d; best = s; } } return best; }
     private static Vector2 Along(Structure s) => new(MathF.Sin(s.Yaw), MathF.Cos(s.Yaw));
     private static Vector2 LineStart(Structure s) => new Vector2(s.X, s.Z) - Along(s) * (s.Long / 2);
@@ -434,7 +435,7 @@ public sealed partial class BattleSim
         float lx, lz; Structure? site = null; if (t.Other >= RepairBase) { if (!CodeAt(t.Other, out lx, out lz)) return false; } // Build 5: a vehicle being repaired, a wreck being cleared
         else if (t.Other >= 0)
         {
-            var all = _w!.Buildings; if (t.Other >= all.Count) return false; var s = site = all[t.Other]; if (s.Ruin || !s.Doomed && s.Built >= 1 && s.Hp >= KindOf(s).Health) return false;
+            var all = _w!.Buildings; if (t.Other >= all.Count) return false; var s = site = all[t.Other]; if (s.Ruin || !s.Doomed && s.Built >= 1 && s.Hp >= FullHp(s)) return false;
             if (s.Long > 0 && s.Fox >= 0) { var yaw = PostYawOf(i, q, b.Slot); if (float.IsNaN(yaw)) yaw = q.Arc; lx = t.X + MathF.Sin(yaw); lz = t.Z + MathF.Cos(yaw); } // dug in (v0.1.2): he digs facing his own place's way (the formation's; a ring outward; a lone man his own)
             else if (s.Long > 0) { var p = LinePoint(s, Metre(s, t.X, t.Z), 0); lx = p.X; lz = p.Y; } else { lx = s.X; lz = s.Z; } // a line: across it at his own piece (Build 5, item 6)
         }
@@ -506,9 +507,9 @@ public sealed partial class BattleSim
     private void MendBy(Structure s, float team)
     {
         if (WipeLight(s, team)) return; // v0.1.2 (defences W3): resin on a spotlight's glass is wiped first (BattleSim.War.Light.cs)
-        var bd = _d.Builders; var d = KindOf(s); if (s.Hp >= d.Health) return;
+        var bd = _d.Builders; var full = FullHp(s); if (s.Hp >= full) return; // v0.3.4 (contract; v034-garrison): FullHp
         if (s.Mended <= 0) { if (bd.MendIron > 0 && !Pay(Side.Humans, new Cost(bd.MendIron, 0, 0, 0))) { s.Why = MendWaits; return; } s.Mended = 10; if (ReferenceEquals(s.Why, MendWaits)) s.Why = ""; }
-        s.Mended -= team; if (MendPieces(s, team)) return; /* v0.1.2 (defences W3): wire and traps piece by piece (BattleSim.War.Wire.cs) */ s.Hp = MathF.Min(d.Health, s.Hp + bd.Mend * team);
+        s.Mended -= team; if (MendPieces(s, team)) return; /* v0.1.2 (defences W3): wire and traps piece by piece (BattleSim.War.Wire.cs) */ s.Hp = MathF.Min(full, s.Hp + bd.Mend * team);
     }
     private const string MendWaits = "Waiting for iron";
 
@@ -553,7 +554,7 @@ public sealed partial class BattleSim
 
     // ---- People, vehicles, research: two lines at the ship
 
-    private static readonly string[] NotEnough = ["", "Not enough laser cartridges", "Not enough shells", "Not enough iron", "Not enough copper", "Not enough coal", "Not enough food", "Not enough howitzers", "Not enough mortars", "Not enough iron ore", "Not enough rockets", "Not enough steel"];
+    private static readonly string[] NotEnough = ["", "Not enough laser cartridges", "Not enough shells", "Not enough iron", "Not enough copper", "Not enough coal", "Not enough food", "Not enough howitzers", "Not enough mortars", "Not enough iron ore", "Not enough rockets", "Not enough steel", "Not enough stone"]; // v0.3.4 (contract): Good.Stone
     private static readonly string MostWorkers = $"Most labourers: {WorkerSlots} of {WorkerSlots}";
     [Save.Made("words made from a constant")] private string? _mostSquads;
 
@@ -572,21 +573,21 @@ public sealed partial class BattleSim
     /// <summary>The first thing waiting in one line: research, or everything else. -1: none.</summary>
     private int Head(Structure s, bool research) { for (var k = 0; k < s.Queue.Count; k++) if ((_d.Makes[s.Queue[k]].Made == Made.Research) == research) return k; return -1; }
 
-    private void StepMaking() { StepFitting(); /* kit at the fitting halls (BattleSim.War.Kit.cs) */ var s = _w!.Ship; if (s.Ruin) return; StepLine(s, false); StepLine(s, true); }
+    private void StepMaking() { StepFitting(); /* kit at the fitting halls (BattleSim.War.Kit.cs) */ StepLines(); /* v0.3.4 (contract; v034-garrison): the Muster halls and the Quarters */ var s = _w!.Ship; if (s.Ruin) return; StepLine(s, false); StepLine(s, true); }
 
     private void StepLine(Structure s, bool research)
     {
         var at = Head(s, research); if (at < 0) return; var make = s.Queue[at]; var m = _d.Makes[make]; if (research) ResearchSized(); var w = _w!; // v0.3.2 (v032-workers, G20): each research keeps its own progress (Research.cs)
         ref var paid = ref research ? ref w.ResearchPaid[make] : ref s.Paid; ref var part = ref research ? ref w.ResearchPart[make] : ref s.Part;
         if (!paid) { if (_tick % 10 != 0 || WhyNot(make) != "" || !Pay(s.Side, m.Cost)) return; paid = true; part = 0; if (research && m.Wing is { Length: > 0 }) AgePaid(make); /* v0.3.3 (contract; v033-ages): an age step's landing spot is kept */ } // v0.1.2: its population room is held from now (PopReserved)
-        part += Dt / MathF.Max(0.1f, m.Seconds); if (part < 1) return; s.Queue.RemoveAt(at); if (at < s.For.Count) s.For.RemoveAt(at); paid = false; part = 0; float x = s.X - 30, z = s.Z;
+        part += Dt / MathF.Max(0.1f, m.Seconds); if (part < 1) return; s.Queue.RemoveAt(at); if (at < s.For.Count) s.For.RemoveAt(at); paid = false; part = 0; float x = s.X - 30, z = s.Z; if (s != w.Ship) MadeAt(s, ref x, ref z); /* v0.3.4 (contract; v034-garrison): in front of a hall's doors */
         if (!research && s.Repeats.Contains(make) && s.Queue.Count < MostQueued) { s.Queue.Add(make); s.For.Add(-1); } // v0.1.2 (ui-build W4; B13 gap 45): it goes round again, and waits at the head while goods are short
         switch (m.Made)
         {
             case Made.Squad or Made.Engineers or Made.ClearingSquad:
             {
                 var k = RaiseSquad(m.Made == Made.Engineers ? Trade.Engineers : Trade.Soldiers, Math.Max(1, m.Makeup is { Length: > 0 } list ? list.Length : MenOf(m.Made)), x, z); /* crews.engineers, squads.size, or the makeup's men */
-                if (k >= 0) { var q = _squads[k]; if (m.Makeup is { Length: > 0 }) MadeUp(q, m.Makeup); q.Site = -1; q.JoinWay = 0; q.Heaped = 0; q.Hand = m.Made == Made.Engineers ? 1 : 0; Muster(q, s); }
+                if (k >= 0) { var q = _squads[k]; if (m.Makeup is { Length: > 0 }) MadeUp(q, m.Makeup); q.Site = -1; q.JoinWay = 0; q.Heaped = 0; q.Hand = m.Made == Made.Engineers ? 1 : 0; Muster(q, s); SquadMade(s, q); /* v0.3.4 (contract; v034-garrison) */ }
                 break;
             }
             case Made.Labourers: // v0.3.2 (v032-workers, G02): the ship's meeting point on a site, a store or an outline: new labourers go straight to that work (BattleSim.War.HandJobs.cs)

@@ -27,7 +27,8 @@ public interface ISideWar
 /// war (both sides), DeadNeed: what the next work needs; Growing: the outline growing now (its building Number, -1 none), GrowPart: how far it stands (0..1).</summary>
 public readonly record struct BugNow(int Nests, int Bugs, int Psybugs, int Coming, int Cut, int Wild, int Bare, int Places, int Towers, int Points, int Learning, float Part, bool ShipKnown, bool HiveFound,
     int Regroups = 0, int RegroupFrom = -1, int RegroupTo = -1, float RegroupX = 0, float RegroupZ = 0,
-    int Grown = 0, int GrowNext = -1, int DeadHome = 0, int DeadNeed = 0, int Growing = -1, float GrowPart = 0);
+    int Grown = 0, int GrowNext = -1, int DeadHome = 0, int DeadNeed = 0, int Growing = -1, float GrowPart = 0,
+    /* v0.3.4 (contract; v034-hive, B22): the share of a grown work's price Take back gives (hive.json bugPlayer.takeBack) */ float TakeBack = 0.5f);
 
 /// <summary>One nest of the Hive. Group: its group number (as GroupInfo.Number). Psybugs: with it; Coming: walking to it. InRange: its middle is inside a circle. Cut: wavering. Wild.
 /// Held: the player's last order stands (the swarm's own reflexes leave it be). Place: the building number of its place (the Hive, or a colony's burrow), -1 none. Doing: what it does for the
@@ -38,8 +39,14 @@ public readonly record struct NestNow(int Group, float X, float Z, int Able, int
     int Joining = 0, int Chrisms = 0, int ChrismsComing = 0, int Lychs = 0, int LychsBelow = 0);
 
 /// <summary>A place of the Hive. Building: the Hive's number, or the colony's burrow (-1 while its party walks there). State: 0 going, 1 standing, 2 lost. Bugs, Room, Nests.
-/// Field: the ore field it digs (PatchNow.Number), -1 none. Pit, Tower, Garden, Garden2, Warren: its buildings' numbers, -1 none. Queued: nests waiting to be raised. Awake.</summary>
-public readonly record struct PlaceNow(int Building, float X, float Z, byte State, int Bugs, int Room, int Nests, int Field, int Pit, int Tower, int Garden, int Garden2, int Warren, int Queued, bool Awake);
+/// Field: the ore field it digs (PatchNow.Number), -1 none. Pit, Tower, Garden, Garden2, Warren: its buildings' numbers, -1 none. Queued: nests waiting to be raised. Awake.
+/// v0.3.4 (contract): Gardens, GardensMost (v034-hive fills, v034-hand reads): its standing or growing gardens and how many it may hold; Warrens, WarrenRoom (v034-hive, B06): its housing warrens
+/// and the room they add; Feeler, Cistern (v034-hive, B16, B26): its Listening floor's and Cistern's numbers, -1 none.</summary>
+public readonly record struct PlaceNow(int Building, float X, float Z, byte State, int Bugs, int Room, int Nests, int Field, int Pit, int Tower, int Garden, int Garden2, int Warren, int Queued, bool Awake,
+    int Gardens = 0, int GardensMost = 2, int Warrens = 0, int WarrenRoom = 0, int Feeler = -1, int Cistern = -1);
+
+/// <summary>v0.3.4 (contract; v034-thatch, B05): a sky gun's reach as the bug side knows it: a Sky gun it has seen (Felt false) or a place sky rounds came from (Felt true). X, Z, Reach (m).</summary>
+public readonly record struct SkyRingNow(float X, float Z, float Reach, bool Felt);
 
 /// <summary>One lesson (hive.json "lessons"; Index: its place there). Name: as in the data (the window words it: bug_names.json "lesson.Name", else Shown). Points: its price.
 /// After: the lesson it needs first (-1 none). Known. Learning now, Part 0..1. Why: 0 it may be picked now, 1 known, 2 being learnt, 3 its After is not known yet,
@@ -58,6 +65,8 @@ public interface IBugWar
     int CopyPlaces(Span<PlaceNow> into) => 0;
     int CopyLessons(Span<LessonNow> into) => 0;
     int CopyNestShells(Span<ShellPick> into) => 0;
+    /// <summary>v0.3.4 (contract; v034-thatch, B05): the sky rings the bug side knows (at most 32). Default: none.</summary>
+    int CopySkyRings(Span<SkyRingNow> into) => 0;
     /// <summary>Inside a circle: within the Hive's link of the standing Hive, or within the reach of a standing psy tower. Where a nest with no Psybug takes orders.</summary>
     bool InNestRange(float x, float z) => true;
     /// <summary>Why the last bug order was refused, as a key ("": it was taken). Keys: reach, wild, room, pay, place, field, far, kind, flame, known, busy, full.

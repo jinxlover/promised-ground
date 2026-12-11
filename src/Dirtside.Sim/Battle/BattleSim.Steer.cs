@@ -18,7 +18,7 @@ namespace Dirtside.Sim.Battle;
 // fallen man; then the driven body moves in its own Man() on the body threads (Steered, Driven); StepGunTanks turns a howitzer tank's turret and loads it (BattleSim.War.GunTank.cs).
 public sealed partial class BattleSim
 {
-    private enum SteerMode : byte { None, Man, Truck, GunTank, Tank, /* Build 5 (C4, vehicles-wire): the Plough, driven with its arm stowed */ Plough, /* v0.1.1 (item 10): a cargo truck */ Cargo, /* v0.3.2 (contract; v032-guns, G06): a gun pit taken by hand, a machine gun nest (a bunker's slit or a trench's lip); nothing sets them until v032-guns */ Pit, Nest }
+    private enum SteerMode : byte { None, Man, Truck, GunTank, Tank, /* Build 5 (C4, vehicles-wire): the Plough, driven with its arm stowed */ Plough, /* v0.1.1 (item 10): a cargo truck */ Cargo, /* v0.3.2 (contract; v032-guns, G06): a gun pit taken by hand, a machine gun nest (a bunker's slit or a trench's lip); nothing sets them until v032-guns */ Pit, Nest, /* v0.3.4 (contract): v034-sky a Sky gun taken by hand (the sky sight, SteerNow.Mode 3); v034-thatch the Thatch driven and its mount aimed */ Sky, Thatch }
 
     private const string SteerNobody = "Nobody there", SteerBug = "Only our own can be driven", SteerDown = "He is down", SteerInside = "Inside: leave it first", SteerOnTruck = "Aboard: get off first",
         SteerPlough = "Construction Vehicles build by themselves", SteerPloughDriven = "Scoop stowed", SteerCargo = "It can't be driven", SteerWorker = "Labourers work by themselves", SteerCrew = "Gun crews serve their gun",
@@ -89,6 +89,8 @@ public sealed partial class BattleSim
             case SteerMode.Tank: return OxNow(_steerI);
             case SteerMode.Pit: return PitNow(); // v0.3.2 (v032-guns, G06): a gun pit by hand (War/BattleSim.War.HandGuns.cs)
             case SteerMode.Nest: return NestNow(); // v0.3.2: a machine gun nest by hand
+            case SteerMode.Sky: return SkyNow(); // v0.3.4 (contract; v034-sky): a Sky gun by hand (War/BattleSim.War.SkyGun.cs)
+            case SteerMode.Thatch: return ThatchNow(_steerI); // v0.3.4 (contract; v034-thatch): the Thatch (War/BattleSim.War.Thatch.cs)
             default: return new SteerNow(b.Id, true, "", HullYaw: b.Yaw, TurretYaw: b.AimYaw, TurretPitch: b.AimPitch, Speed: MathF.Sqrt(b.VX * b.VX + b.VZ * b.VZ), Word: _steerWord);
         }
     }
@@ -100,7 +102,7 @@ public sealed partial class BattleSim
         ReleaseGun(); /* v0.3.2 (v032-guns): a gun in hand before goes back to its crew */ _steerI = at; _steerId = _b[at].Id; _steerMode = mode; _steerGroup = group; _steerWhy = _steerWord = ""; _steerStay = false; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN; _steerReArm = 0;
         _steer = new Sim.Steer(_steerId, Vector2.Zero, _b[at].Yaw, 0, SteerKeys.None, _b[at].X, _b[at].Z, 1);
         if (mode == SteerMode.Man) { ref var b = ref _b[at]; b.Broken = false; b.Target = -1; b.Burst = 0; }
-        if (mode is SteerMode.Pit or SteerMode.Nest) { HoldGun(at); ref var b = ref _b[at]; b.Broken = false; b.Target = -1; b.Burst = 0; } // v0.3.2 (v032-guns, G06)
+        if (mode is SteerMode.Pit or SteerMode.Nest or SteerMode.Sky /* v0.3.4 (contract; v034-sky) */) { HoldGun(at); ref var b = ref _b[at]; b.Broken = false; b.Target = -1; b.Burst = 0; } // v0.3.2 (v032-guns, G06)
         if (_w is not null && (uint)group < (uint)Infantry) { TakeBack(group); if (mode is SteerMode.GunTank or SteerMode.Truck && _squads[group].Truck >= 0) { ref var r = ref _w.Rides[_squads[group].Truck - FirstTruck]; if (r.Armed) { r.Mission = r.Rippling = r.Holding = false; r.Shells = 0; } } } // only the Sower: Shells is its own count there; a howitzer tank keeps its shells (gaps)
     }
 
@@ -119,7 +121,7 @@ public sealed partial class BattleSim
         mode = SteerMode.None; at = -1; group = -1; if (i < 0) return SteerNobody; ref var b = ref _b[i];
         if (b.Side != Side.Humans) return SteerBug; if (!b.Able || b.Asleep) return SteerDown;
         if (b.Role == Role.Driver) return Vehicle(i, out mode, out at, out group);
-        if (b.Role == Role.Hand) return SteerWorker; if (b.Role == Role.Crew && PitFor(i, out mode, out at, out group) is { } pit) return pit; /* v0.3.2 (v032-guns, G06): a gun pit's crewman: the pit by hand */ if (b.Role == Role.Crew) return SteerCrew;
+        if (b.Role == Role.Hand) return SteerWorker; if (b.Role == Role.Crew && PostFor(i, out mode, out at, out group) is { } post) return post; /* v0.3.4 (contract; v034-sky): a Sky gun's or a Gun nest's crewman */ if (b.Role == Role.Crew && PitFor(i, out mode, out at, out group) is { } pit) return pit; /* v0.3.2 (v032-guns, G06): a gun pit's crewman: the pit by hand */ if (b.Role == Role.Crew) return SteerCrew;
         if (b.Riding) { if (b.Carrier >= 0 && _b[b.Carrier].Role == Role.Driver && Vehicle(b.Carrier, out mode, out at, out group) is { Length: 0 } ok) return ok; mode = SteerMode.None; at = group = -1; return SteerOnTruck; }
         if (b.Within >= 0 && NestFor(i, out mode, out at, out group) is { } nest) return nest; // v0.3.2 (v032-guns, G06): in a bunker: its machine gunner at the slit
         if (b.Within >= 0 || InBuilding(b) || b.Where == 4) return SteerInside; if (b.Group >= Infantry) return SteerCrew;
@@ -132,10 +134,10 @@ public sealed partial class BattleSim
     {
         mode = SteerMode.None; at = group = -1; if (_w is null || truck < FirstTruck || truck >= FirstTruck + TruckSlots) return SteerCargo; ref readonly var r = ref _w.Rides[truck - FirstTruck];
         if (r.Plough) { if (r.Lift == Lift.None) return SteerPlough; if (!_b[truck].Able) return SteerLost; mode = SteerMode.Plough; at = truck; group = r.Squad; return ""; } // Build 5 (C4): driven by hand, its arm stowed; it digs nothing while driven
-        if (r.Armed || r.GunTank || r.BattleTank)
+        if (r.Armed || r.GunTank || r.BattleTank || r.Thatch /* v0.3.4 (contract; v034-thatch) */)
         {
             if (r.Lift == Lift.None || !_b[truck].Able) return SteerLost;
-            mode = r.GunTank ? SteerMode.GunTank : r.BattleTank ? SteerMode.Tank : SteerMode.Truck; at = truck; group = r.Squad; return "";
+            mode = r.GunTank ? SteerMode.GunTank : r.BattleTank ? SteerMode.Tank : r.Thatch ? SteerMode.Thatch : SteerMode.Truck; at = truck; group = r.Squad; return "";
         }
         // v0.1.1 (item 10): a cargo truck, empty, hauling or carrying a squad. No squad of its own: the one riding it may get off without the hand letting go.
         if (!Hauler(_b[truck])) return SteerCargo; if (!_b[truck].Able) return SteerLost; mode = SteerMode.Cargo; at = truck; group = -1; return "";
@@ -157,6 +159,7 @@ public sealed partial class BattleSim
             ManHands(_steerI); RoomYaw(); if (_tick % 10 == 0) Follow(_steerI); if (_w is not null) SteerReArms(_steerI); // v031-melee (review): a snapped weapon is replaced at a store in first person too
         }
         else if (_steerMode is SteerMode.Pit or SteerMode.Nest) GunHands(); // v0.3.2 (v032-guns, G06): a gun pit or a machine gun nest by hand (War/BattleSim.War.HandGuns.cs)
+        else if (_steerMode == SteerMode.Sky) SkyHands(); // v0.3.4 (contract; v034-sky): a Sky gun by hand
         else
         {
             if (b.Id != _steerId || !b.Able || _w is null || Vehicle(_steerI, out var mode, out _, out var group) is { Length: > 0 } || mode != _steerMode || group != _steerGroup) { LetGo(SteerLost); return; }
@@ -221,6 +224,7 @@ public sealed partial class BattleSim
         switch (_steerMode)
         {
             case SteerMode.Truck: SowerHands(i); return; // Build 5: the Sower: aim, legs, held left ripples (BattleSim.War.Armed.cs)
+            case SteerMode.Thatch: ThatchHands(i); return; // v0.3.4 (contract; v034-thatch): drive, the hood follows the look, held left fires
             case SteerMode.Plough: { ref var r = ref _w!.Rides[i - FirstTruck]; r.AimYaw = r.AimPitch = float.NaN; r.ArmPhase = 0; _steerWord = SteerPloughDriven; return; } // Build 5 (C4): no guns; the arm stays stowed while driven
             case SteerMode.Cargo: _steerWord = ""; return; // v0.1.1 (item 10): no guns. An errand it had waits (its load stays aboard) and goes on once let go; a free one is given no work while driven (Haul.cs Assign)
             case SteerMode.GunTank:

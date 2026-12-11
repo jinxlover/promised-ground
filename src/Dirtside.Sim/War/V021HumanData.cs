@@ -31,7 +31,11 @@ public sealed partial class BattleData
         float CallBehind = 10, float CallClear = 60, float CallBeside = 8,
         /* v0.3.2 (contract): v032-guns: m outside the influence edge its mortars hold a line, and the mortar pits it needs first; v032-orbit: the reported crowd it calls orbital shelling and a
            bombing run on, and m from every fitting hall beyond which a squad gets a weapon drop; v032-field: m out its mine belts lie, s between looks at its fall-back flag */
-        float HoldOut = 40, int HoldMortars = 2, int CallCrowd = 30, int CallBombCrowd = 12, float CallFitFar = 500, float MinesOut = 80, float FlagEvery = 30);
+        float HoldOut = 40, int HoldMortars = 2, int CallCrowd = 30, int CallBombCrowd = 12, float CallFitFar = 500, float MinesOut = 80, float FlagEvery = 30,
+        /* v0.3.4 (contract): v034-stores Magazines it keeps, m from any home, Goods yards an age, Deep shafts and Ploughed farms at most; v034-walls m inside the edge and half length of its wall;
+           v034-hive our ruins it clears at once; v034-thatch Sky guns it keeps, m between them, m a Thatch's spot moves before it is sent again, s a stone's spot counts */
+        int Magazines = 1, float MagazineFromHomes = 40, int YardsPerAge = 1, int ShaftsMost = 3, int PloughedMost = 3, float WallIn = 10, float WallHalf = 50, int RuinsAtOnce = 2,
+        int SkyGuns = 3, float SkyGunGap = 30, float ThatchMoved = 60, float StoneWithin = 600);
 
     /// <summary>One entry of a humanAi list: the thing's own name in war.json (a building, recipe, make or kit; for mines the ore's Good name), and how many.</summary>
     public sealed record HumanAiPick(string Name, int Many = 0);

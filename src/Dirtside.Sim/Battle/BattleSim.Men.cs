@@ -312,6 +312,7 @@ public sealed partial class BattleSim
     {
         if (_w is not null && (uint)q.I < (uint)_haul.Runs.Length && _haul.Runs[q.I] is { Stage: not 0 } run && run.Man == i) { RunWalk(i, ref b, run, _d.Kinds[b.Kind].Run * b.Pace, fx); return; } // v0.1.1 (A2): shells for the stack by the gun
         if (_w is not null && GunCrewMoves(i, ref b, q)) return; // v0.1.2 (artillery W2): packing up, dragging, following a towed gun, setting up (War/BattleSim.War.Tow.cs)
+        if (_w is not null && IsPostCrew(q)) { PostWork(i, ref b, q, fx); return; } // v0.3.4 (contract; v034-sky): a Sky gun's or a Gun nest's crew (never a tube index)
         CrewWork(i, ref b, q, _tubes[q.I - Infantry]); /* gun crews stand at Infantry + k; in a war the gangs of workers and trucks come after them. v0.1.6 (crews): posts and work, BattleSim.GunCrew.cs */
     }
     // ---- v0.1.2 (armour W4; board q43, the owner: "men on the transport's benches shoot, worse while moving, only those nearest the exit flap")

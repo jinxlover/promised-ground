@@ -303,7 +303,7 @@ public sealed partial class BattleSim
     [Save.Made("scratch of one order")] private readonly int[] _mendAll = new int[WarState.Most], _mendMine = new int[WarState.Most];
 
     /// <summary>A building the Mend box takes: ours, standing, not a line, not marked to go, not a squad's foxhole, hurt (under builders.hurt of its health, as Engineers mend).</summary>
-    private bool BoxMends(Structure s) { var d = KindOf(s); return s.Side == Side.Humans && !s.Ruin && !s.Doomed && s.Built >= 1 && s.Long <= 0 && s.Fox < 0 && d.Health > 0 && s.Hp < d.Health * _d.Builders.Hurt; }
+    private bool BoxMends(Structure s) { var d = KindOf(s); return s.Side == Side.Humans && !s.Ruin && !s.Doomed && s.Built >= 1 && s.Long <= 0 && s.Fox < 0 && d.Health > 0 && s.Hp < FullHp(s) * _d.Builders.Hurt; } // v0.3.4 (contract; v034-garrison): FullHp
 
     /// <summary>Mend Dir 1: every hurt building of ours whose middle lies in the box X, Z to ToX, ToZ, shared among the teams of the order (What = this team's place k among n as
     /// k + 1000 * n): one order nearest-next from where the box began, item j to the team with j % n == k; each team's share nearest-next from where it stands. The first is its job now

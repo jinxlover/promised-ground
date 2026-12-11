@@ -37,9 +37,9 @@ public sealed partial class BattleData
     /// <summary>Wrecks (C11): seconds a team of workers takes to clear one; IronBack: the share of the vehicle's iron that clearing gives back.</summary>
     public sealed record WrecksData(float ClearSeconds = 30, float IronBack = 0.25f);
     /// <summary>Building ruins fade (owner): Fade, seconds until a ruin is gone.</summary>
-    public sealed record RuinsData(float Fade = 120);
+    public sealed record RuinsData(float Fade = 120, /* v0.3.4 (contract; v034-hive, B15): share of its iron price left in our ruin; s to clear one; a ruin's block is so much of its height, at least so many m */ float IronBack = 0.25f, float ClearSeconds = 40, float CoverShare = 0.35f, float CoverLeast = 1.2f);
     /// <summary>Crews from idle workers (owner's Q3): Engineers, a Plough, the Sower. A rifle squad takes tactics squads.size.</summary>
-    public sealed record CrewsData(int Engineers = 4, int Plough = 2, int Sower = 3, int Transport = 1, string[]? Priority = null, float FreeAfter = 10); // v0.1.2 (C0): Transport: its driver (drive W3); Priority: building kinds crewed first, in order; FreeAfter: seconds a building stands stalled before its labourers are freed (economy W1)
+    public sealed record CrewsData(int Engineers = 4, int Plough = 2, int Sower = 3, int Transport = 1, string[]? Priority = null, float FreeAfter = 10, /* v0.3.4 (contract; v034-sky): post crews in the war (squads after the gangs) and the men in each */ int Posts = 32, int PostSize = 3); // v0.1.2 (C0): Transport: its driver (drive W3); Priority: building kinds crewed first, in order; FreeAfter: seconds a building stands stalled before its labourers are freed (economy W1)
     /// <summary>Ctrl+number on selected men (AA 4): the most men one Detach takes.</summary>
     public sealed record DetachData(int MostMen = 64);
     /// <summary>Entrench (v0.1.2, entrench W2; was: dig in on arrival): a lone man's foxhole is Foxhole metres of trench; Most: most dug-in pieces in the war at once.

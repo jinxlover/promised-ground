@@ -29,6 +29,8 @@ public sealed partial class BattleSim
         for (var i = 0; i < n.Makes.Length && people < most; i++) { var m = n.Makes[i]; if (m < 0 || Standing(n, _d.Makes[m].Made) >= n.MakesMany[i]) continue; if (HumanMake(KeyMake + i, m)) people++; }
         HumanGuns(n); // h.
         HumanDefences(n);
+        // v0.3.4 (contract): each track's own thought, in its own file (BattleSim.V034.cs names them); one decision each at most, through HumanDecide like the rest
+        HumanStores(n); HumanGarrison(n); HumanWalls(n); HumanRuins(n); HumanPosts(n); HumanSky(n);
     }
 
     // ---- Makes at the ship
@@ -73,6 +75,7 @@ public sealed partial class BattleSim
     private void HumanResearch(HumanNameTable n)
     {
         var w = _w!; var ship = w.Ship; if (Head(ship, true) >= 0) return;
+        { var asked = false; HumanSkyResearch(ref asked); if (asked) return; } // v0.3.4 (contract; v034-thatch): sky guns first once a flyer was seen
         foreach (var r in n.Research) { if (r < 0 || w.Known.Contains(_d.Makes[r].Name)) continue; HumanDecide(KeyResearch, new Told(OrderKind.Research, -1, What: r)); return; } // ResearchOrder queues what it needs first
     }
 
@@ -88,7 +91,7 @@ public sealed partial class BattleSim
             if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does != Purpose.Works) continue; var at = KindOf(s).Name; int pick = -1, first = -1;
             for (var i = 0; i < n.Recipes.Length; i++)
             {
-                var r = n.Recipes[i]; if (r < 0) continue; var rd = _d.Recipes[r]; if (rd.At != at || !Unlocked(rd.Needs) || Have(rd) >= n.RecipesMany[i]) continue;
+                var r = n.Recipes[i]; if (r < 0) continue; var rd = _d.Recipes[r]; if (rd.At != at || !Unlocked(rd.Needs) || Have(rd) >= n.RecipesMany[i]) continue; { var held = false; RecipeHeld(r, ref held); if (held) continue; } /* v0.3.4 (contract; v034-thatch) */
                 if (first < 0) first = r; if (!OtherMakes(s, r)) { pick = r; break; }
             }
             if (pick < 0) pick = first; if (s.Recipe == pick) continue;

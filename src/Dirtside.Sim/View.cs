@@ -165,6 +165,8 @@ public struct PlaceView
     public bool Waiting; public Good Short;
     /// <summary>v0.1.1 (owed-rules): how a bug hole was closed, for its picture (the shovelled-shut model or the blown-in ruin). <see cref="HoleClosed.Open"/> while it stands, and for anything not a hole.</summary>
     public HoleClosed Closed;
+    /// <summary>v0.3.4 (contract; v034-walls, B02): a gate's leaves, 0 shut .. 1 open (the picture swings them 100 degrees). 0 for anything else.</summary>
+    public float Open;
 }
 
 /// <summary>v0.1.1 (owed-rules): how a bug hole was closed. BlownIn: explosives brought it down; Filled: our Engineers shovelled it shut.</summary>
@@ -284,7 +286,7 @@ public readonly record struct Moved(int Was, int Now);
 /// (smoke, gas, crude for a blast, resin thrown at a spotlight). None: not a round anyone sees in flight (a hand grenade, a bug bursting, a cheat).
 /// v0.3.2 (contract; v032-orbit, G01), appended after the bugs' pods (Pod..PodResin are the bugs' and only those): OrbitShell, the ship's shell from orbit; FlightBomb, a bombing craft's
 /// bomb; Marker, the orange marker canister; DropCrate and KitCrate, an ammunition drop and a weapon drop falling.</summary>
-public enum RoundKind : byte { None, Shell, ShellSmoke, Bomb, BombSmoke, Pod, PodGas, PodCrude, PodResin, OrbitShell, FlightBomb, Marker, DropCrate, KitCrate, /* v0.3.3 (contract; v033-bomber): a Mourner's stone falling */ Stone }
+public enum RoundKind : byte { None, Shell, ShellSmoke, Bomb, BombSmoke, Pod, PodGas, PodCrude, PodResin, OrbitShell, FlightBomb, Marker, DropCrate, KitCrate, /* v0.3.3 (contract; v033-bomber): a Mourner's stone falling */ Stone, /* v0.3.4 (contract; v034-sky): a 30 mm sky round (a Sky gun's, a Thatch's): a tracer streak only, no model */ Sky }
 
 /// <summary>v0.1.6 (shells): one artillery round in the air (<see cref="ISimView.CopyRounds"/>). It left the muzzle at From (Y: metres above sea level, as the ground) at Left
 /// (seconds of battle: a happening's moment, tick - 1 plus its At, over 20) and bursts at To at Lands, the moment and place of its Blast, puff or splash. Between, it flies

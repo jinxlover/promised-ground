@@ -235,7 +235,7 @@ public sealed partial class BattleSim
             why = "Mourners fly out the way the far guns fired from"; return true;
         }
         var known = m.Mind.Buildings; var bd = reach; var pick = -1;
-        for (var q = 0; q < known.Count; q++) { var kn = known[q]; if (kn.Gone || (uint)kn.Kind >= (uint)_d.Buildings.Length || _d.Buildings[kn.Kind].Does != Purpose.Gun) continue; float dx = kn.X - rx, dz = kn.Z - rz, d2 = dx * dx + dz * dz; if (d2 < bd) { bd = d2; pick = q; } }
+        for (var q = 0; q < known.Count; q++) { var kn = known[q]; if (kn.Gone || (uint)kn.Kind >= (uint)_d.Buildings.Length || !IsGunPost(_d.Buildings[kn.Kind].Does) /* v0.3.4 (contract; v034-sky) */) continue; float dx = kn.X - rx, dz = kn.Z - rz, d2 = dx * dx + dz * dz; if (d2 < bd) { bd = d2; pick = q; } }
         if (pick < 0) return false; x = known[pick].X; z = known[pick].Z; why = "Mourners fly out to a gun it knows"; return true;
     }
 

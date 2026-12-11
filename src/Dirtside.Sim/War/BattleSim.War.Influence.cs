@@ -13,7 +13,7 @@ public sealed partial class BattleSim
     internal const string OutsideWords = "This area is outside your influence, build more buildings nearby to expand influence";
 
     /// <summary>Whether this kind of building needs influence where it stands (works go anywhere: trench, bank, spoil, bunker, gun pits).</summary>
-    internal static bool NeedsInfluence(BattleData.BuildingData d) => d.Whose == Side.Humans && d.Does is not (Purpose.Trench or Purpose.Bank or Purpose.Bunker or Purpose.Gun or Purpose.Crate); // v0.1.1 (A2): an ammo crate may stand outside the border
+    internal static bool NeedsInfluence(BattleData.BuildingData d) => d.Whose == Side.Humans && d.Does is not (Purpose.Trench or Purpose.Bank or Purpose.Bunker or Purpose.Gun or Purpose.Crate or Purpose.SkyGun or Purpose.GunNest); /* v0.3.4 (contract; v034-sky): posts stand outside it as pits */ // v0.1.1 (A2): an ammo crate may stand outside the border
 
     /// <summary>Grows whenever a building of ours that gives influence finishes or falls. Saved, so it only ever grows; the circles themselves are formed again after a load.</summary>
     private int _influenceVersion;

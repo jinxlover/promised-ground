@@ -41,7 +41,7 @@ public sealed partial class BattleSim
     /// Research never repeats.</summary>
     private void RepeatOrder(Structure? s, int make)
     {
-        if (s is null || s.Side != Side.Humans || KindOf(s).Does != Purpose.Headquarters || (uint)make >= (uint)_d.Makes.Length || _d.Makes[make].At != KindOf(s).Name || _d.Makes[make].Made == Made.Research) return;
+        if (s is null || s.Side != Side.Humans || !HasLine(KindOf(s)) || (uint)make >= (uint)_d.Makes.Length || !MakesAt(_d.Makes[make], KindOf(s)) || _d.Makes[make].Made == Made.Research) return; // v0.3.4 (contract; v034-garrison): any building with a line
         if (s.Repeats.Remove(make)) return; if (!Unlocked(_d.Makes[make].Needs) || s.Repeats.Count >= _d.Makes.Length) return;
         s.Repeats.Add(make); if (!s.Queue.Contains(make) && s.Queue.Count < MostQueued) { s.Queue.Add(make); s.For.Add(-1); }
     }

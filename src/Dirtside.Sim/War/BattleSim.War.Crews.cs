@@ -19,7 +19,7 @@ public sealed partial class BattleSim
     /// <summary>The population cap: the ship's bunks while it stands, and the beds of every standing home of ours, at most population.most.</summary>
     internal int PopCap()
     {
-        if (_w is not { } w) return 0; var n = w.Ship.Ruin ? 0 : Math.Max(0, _d.Population.ShipBeds); foreach (var s in w.Buildings) if (s.Side == Side.Humans && s.Stands && KindOf(s).Does == Purpose.Home) n += Math.Max(0, KindOf(s).Beds);
+        if (_w is not { } w) return 0; var n = w.Ship.Ruin ? 0 : Math.Max(0, _d.Population.ShipBeds); foreach (var s in w.Buildings) if (s.Side == Side.Humans && s.Stands && (KindOf(s).Does == Purpose.Home || KindOf(s).Beds > 0) /* v0.3.4 (contract; v034-garrison): any row with beds */) n += Math.Max(0, KindOf(s).Beds);
         return Math.Min(n, Math.Max(0, _d.Population.Most));
     }
 
@@ -43,7 +43,8 @@ public sealed partial class BattleSim
         foreach (var s in w.Buildings)
         {
             if (s.Side != Side.Humans || s.Ruin) continue; var d = KindOf(s);
-            if (d.Does == Purpose.Gun && !s.Waiting && s.Built < 1) n += Math.Max(0, d.Pop); else if (d.Does == Purpose.Works && s.Stands && s.Recipe >= 0 && s.Work > 0 && _d.Recipes[s.Recipe].Raises is not null) n += Math.Max(0, _d.Recipes[s.Recipe].Pop);
+            if (s != ship && s.Stands && s.Paid && HasLine(d) && Head(s, false) is var made and >= 0) n += Math.Max(0, _d.Makes[s.Queue[made]].Pop); // v0.3.4 (contract; v034-garrison): every line building's paid head
+            if (d.Does is Purpose.Gun or Purpose.SkyGun or Purpose.GunNest /* v0.3.4 (contract; v034-sky) */ && !s.Waiting && s.Built < 1) n += Math.Max(0, d.Pop); else if (d.Does == Purpose.Works && s.Stands && s.Recipe >= 0 && s.Work > 0 && _d.Recipes[s.Recipe].Raises is not null) n += Math.Max(0, _d.Recipes[s.Recipe].Pop);
         }
         return n;
     }

@@ -271,13 +271,15 @@ public enum SteerKeys : ushort { None = 0, Fire = 1, Scope = 2, Sprint = 4, Crou
 /// Slide: the share of a slide still to go (0 none). Tube (v0.1.8 ui, item 18): the driven launcher has his tube up; Rounds is then his rockets and Word stays his stance.</param>
 /// <param name="Mode">v0.3.2 (contract; v032-guns, G06): 0 as before, 1 a gun pit taken by hand (the howitzer tank's aim view), 2 a machine gun nest (a bunker's slit, or a gunner's
 /// gun set on a trench's lip). Smoke: the pit's next shell is smoke. ArcMid, ArcHalf: the nest's arc (radians, as Yaw). EyeX, EyeY, EyeZ: the slit or the lip (Y above sea level, as the
-/// ground). ShellKind, Loaded (G21, the Ox): the kind wanted (0 the crew's choice, 1 piercing, 2 blast, 3 smoke) and the kind in the breech.</param>
+/// ground). ShellKind, Loaded (G21, the Ox): the kind wanted (0 the crew's choice, 1 piercing, 2 blast, 3 smoke) and the kind in the breech.
+/// v0.3.4 (contract): Mode 3 a sky mount (v034-sky's Sky gun, v034-thatch's Thatch): TurretYaw, TurretPitch the mount, Least the lowest it lays (radians), Reach (m), Shells the rounds
+/// ready, Fuze the range (m) the next round bursts at (v034-thatch, v034-sky).</param>
 public readonly record struct SteerNow(int Body = -1, bool Able = false, string Why = "", int Rounds = 0, int Magazines = 0, float Reload = 0, float Spread = 0,
     float HullYaw = 0, float TurretYaw = 0, float TurretPitch = 0, float Speed = 0, int Shells = 0, bool Settled = false,
     float Least = 0, float Reach = 0, float LandX = 0, float LandZ = 0, float Flight = 0, bool OnBearing = false, string Word = "",
     int Rockets = 0, byte Legs = 0, float RackPitch = 0, float SpreadLong = 0, float SpreadWide = 0, bool Rippling = false,
     float KickPitch = 0, float KickYaw = 0, float Slide = 0, bool Tube = false,
-    byte Mode = 0, bool Smoke = false, float ArcMid = 0, float ArcHalf = 0, float EyeX = 0, float EyeY = 0, float EyeZ = 0, byte ShellKind = 0, byte Loaded = 0)
+    byte Mode = 0, bool Smoke = false, float ArcMid = 0, float ArcHalf = 0, float EyeX = 0, float EyeY = 0, float EyeZ = 0, byte ShellKind = 0, byte Loaded = 0, /* v0.3.4 (contract) */ float Fuze = 0)
 {
     public static SteerNow Nobody => new(-1);
 }

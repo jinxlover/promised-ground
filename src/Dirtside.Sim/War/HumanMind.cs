@@ -23,4 +23,6 @@ internal sealed class HumanMindState
     public int Crate = -1, CrateId, CrateStage, CrateSince; public float CrateX, CrateZ;
     /// <summary>The kit fitting: its squad (-1 none) and Id; the kit (its place in war.json kits); the fitting hall (its Number); since when; when it was last sent to the hall.</summary>
     public int Fit = -1, FitId, FitKit = -1, FitHall = -1, FitSince, FitSent;
+    /// <summary>v0.3.4 (contract; v034-thatch): the tick ours first saw a flyer or a stone fell near ours (-1: not yet); where and when the last stone fell near ours.</summary>
+    [Save.Starts(-1)] public int FlyerAt = -1; public float StoneX, StoneZ; [Save.Starts(-100000)] public int StoneAt = -100000;
 }

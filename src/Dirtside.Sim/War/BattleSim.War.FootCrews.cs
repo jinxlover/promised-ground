@@ -20,7 +20,7 @@ public sealed partial class BattleSim
 
     private bool IsTubeCrew(Squad q) => (uint)(q.I - Infantry) < (uint)_tubes.Length;
     /// <summary>Gun crews and labour gangs look with the side's eyes (plan 05 H3 review).</summary>
-    private bool SeesWithSide(Squad q) => _w is not null && (IsTubeCrew(q) || q.Trade == Trade.Workers);
+    private bool SeesWithSide(Squad q) => _w is not null && (IsTubeCrew(q) || IsPostCrew(q) /* v0.3.4 (contract; v034-sky) */ || q.Trade == Trade.Workers);
 
     // ---- gun crews (one thread, once a second, from SelfCareTick)
 
@@ -45,6 +45,7 @@ public sealed partial class BattleSim
                 t.Broken = false; q.RallyX = q.RallyZ = float.NaN; Log(_b[q.First].Id, false, Side.Humans, Choice.Rally, Why.Calm, t.X, t.Z, -1);
             }
         }
+        PostCrewTick(); // v0.3.4 (contract; v034-sky): the post crews by the same rule
     }
 
     /// <summary>Where a broken crew runs: the nearer of the nearest sound squad of ours (able, not broken, not a gun crew) and cover behind the gun (<see cref="BackTo"/>), skipping either if its
@@ -70,12 +71,12 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A crewman of a crew that broke as one: he doesn't rally by nerve until the crew is steadied (CrewTick).</summary>
-    private bool CrewBroken(Squad q) => IsTubeCrew(q) && _tubes[q.I - Infantry].Broken;
+    private bool CrewBroken(Squad q) => IsTubeCrew(q) && _tubes[q.I - Infantry].Broken || PostBroken(q); // v0.3.4 (contract; v034-sky): a post crew
 
     /// <summary>The crew's own think (from ThinkSquad, its own thread, writes only its men's tasks): while calm, one crewman pulls a wounded mate out to the gun's rear.</summary>
     private void CrewRescue(Squad q)
     {
-        if (!IsTubeCrew(q)) return; var t = _tubes[q.I - Infantry]; var helpers = 0;
+        if (!IsTubeCrew(q)) { PostRescue(q); return; } /* v0.3.4 (contract; v034-sky) */ var t = _tubes[q.I - Infantry]; var helpers = 0;
         for (var i = q.First; i < q.First + q.Count; i++)
         {
             ref var tk = ref _task[i]; if (tk.Duty != Duty.Help) continue; ref var b = ref _b[i]; var v = tk.Other;
@@ -131,7 +132,7 @@ public sealed partial class BattleSim
         var best = new Vector2(w.Ship.X, w.Ship.Z); var bd = float.MaxValue;
         foreach (var s in w.Buildings)
         {
-            if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Bunker or Purpose.Headquarters or Purpose.Home)) continue; var at = new Vector2(s.X, s.Z); if (Vector2.Dot(at - here, away) < -5 || InGas(at.X, at.Y)) continue;
+            if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Bunker or Purpose.Headquarters or Purpose.Home) && KindOf(s).Beds <= 0 /* v0.3.4 (contract; v034-garrison): any row with beds */) continue; var at = new Vector2(s.X, s.Z); if (Vector2.Dot(at - here, away) < -5 || InGas(at.X, at.Y)) continue;
             var d = Vector2.DistanceSquared(at, here); if (d < bd) { bd = d; best = at + away * (MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + 2); }
         }
         return best;

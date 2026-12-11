@@ -16,8 +16,9 @@ public sealed partial class BattleData
     /// <param name="Gap">Metres to the next building of the same kind (mines: 25). 0: none.</param>
     /// <param name="Room">Men it takes inside (bunker, hospital). Ports: where they stand inside a bunker, in its own metres (+Z its front).</param>
     public sealed record BuildingData(string Name, string Shown, string Side, Purpose Does, string Means, float HalfWide, float HalfDeep, float Height, float Health, float Armour, float Seconds, int Crew, int Holds, float Reach, float Rate,
-        int Iron, int Copper, int Coal, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs, float Gap = 0, int Room = 0, PortData[]? Ports = null, int GoodsRoom = 0, float Influence = 0, string[]? BuiltBy = null, int Steel = 0, int Beds = 0, int Pop = 0, string? Improves = null) // v0.1.2 (C0; economy W1): Beds: what a home adds to the population cap; Pop: population a gun pit's crew takes. ui-build W4: Improves: the kind this one is built over in place (Improve)
-    { public Cost Cost => new(Iron, Copper, Coal, Food, Howitzer, Mortar, Steel: Steel); public Side Whose => Side == "bugs" ? Sim.Side.Bugs : Sim.Side.Humans; }
+        int Iron, int Copper, int Coal, int Food, int Howitzer, int Mortar, bool CanBuild, string? Needs, float Gap = 0, int Room = 0, PortData[]? Ports = null, int GoodsRoom = 0, float Influence = 0, string[]? BuiltBy = null, int Steel = 0, int Beds = 0, int Pop = 0, string? Improves = null,
+        /* v0.3.4 (contract, V034Data.cs says each): */ int Stone = 0, Good[]? Digs = null, float Scorch = 0, StoreRoomData? Stores = null, float Eye = 0, float Sky = 0, string? Fires = null, float Arc = 0, int OnWall = 0, int Page = 0, int Slot = 0) // v0.1.2 (C0; economy W1): Beds: what a home adds to the population cap; Pop: population a gun pit's crew takes. ui-build W4: Improves: the kind this one is built over in place (Improve)
+    { public Cost Cost => new(Iron, Copper, Coal, Food, Howitzer, Mortar, Steel: Steel, Stone: Stone); public Side Whose => Side == "bugs" ? Sim.Side.Bugs : Sim.Side.Humans; }
 
     /// <param name="Raises">Not goods but a vehicle with its crew: "gun_truck". Then Makes is none.</param>
     /// <param name="Needs">Build 4: research that must be known before the works may make it ("" or null: none).</param>
@@ -33,7 +34,7 @@ public sealed partial class BattleData
     /// <param name="Needs">Research that must be known before it can be ordered: all of them (Build 4: a list, for the research tree's several prerequisites).</param>
     /// <param name="Icon">The research tree's picture for its card ("": none yet; the research track draws them).</param>
     /// <param name="Raises">Research only: the number it raises ("supply.truckCarries", "mines.rate"), by the share By (0.5: half as much again).</param>
-    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Coal, int Food, string[]? Needs = null, string? Raises = null, float By = 0, string? Icon = null, int Steel = 0, int Pop = 0, string[]? Makeup = null, /* v0.3.3 (contract; v033-ages): the age a research belongs to (0 none); an age step's section (a war.json building name) */ int Age = 0, string? Wing = null) { public Cost Cost => new(Iron, Copper, Coal, Food, Steel: Steel); } // v0.1.2 (C0; economy W1): Pop: population it takes; Makeup: a squad made from a list in data, one man each ("role" or "role:kit", economy W1: the Clearing squad)
+    public sealed record MakeData(string Name, string Shown, string At, Made Made, string Means, float Seconds, int Iron, int Copper, int Coal, int Food, string[]? Needs = null, string? Raises = null, float By = 0, string? Icon = null, int Steel = 0, int Pop = 0, string[]? Makeup = null, /* v0.3.3 (contract; v033-ages): the age a research belongs to (0 none); an age step's section (a war.json building name) */ int Age = 0, string? Wing = null, /* v0.3.4 (contract; v034-garrison, B10): more building kinds where it may be made (the Muster hall, the Quarters) */ string[]? Also = null) { public Cost Cost => new(Iron, Copper, Coal, Food, Steel: Steel); } // v0.1.2 (C0; economy W1): Pop: population it takes; Makeup: a squad made from a list in data, one man each ("role" or "role:kit", economy W1: the Clearing squad)
 
     /// <param name="Fetch">How far a squad's runner goes for a crate.</param>
     /// <param name="CutFor">Seconds a walk is drawn red after a man carrying on it was lost (v0.1.2, economy W1: trucks carry no goods; labourers carry on foot, war.json carry).</param>
@@ -65,12 +66,13 @@ public sealed partial class BattleData
     // StretchLeast joins the one before; TeamsPerStretch teams each, HelpersMost more on the stretch with most left; workers in gangs of HandsPerGang; men ManGap apart, DigSide aside.
 
     /// <summary>One place inside a bunker. X, Z: metres from its middle (+Z the front); Yaw: the way he looks, radians from the front; Arc: degrees he may shoot across. Kind: "mg", "rifle", "door" or "wait".</summary>
-    public sealed record PortData(string Name, float X, float Z, float Yaw, float Arc, string Kind);
+    /// v0.3.4 (contract; v034-garrison, B09): Y, the floor of that place above the building's foot (m); Kind "ring": a turning gun ring (the gun tower).
+    public sealed record PortData(string Name, float X, float Z, float Yaw, float Arc, string Kind, float Y = 0);
 
     /// <param name="EnterEach">Seconds for one man to go in at the door (two at a time).</param>
     /// <param name="Blast">Share of a blast that reaches men inside; PortBlast: when it bursts within PortNear metres of his port. SwapAfter: seconds before a man with nothing to shoot moves to a free port that has.</param>
     /// <param name="RunnerWait">Build 4: seconds since the bunker was last struck during which its runner waits inside; he goes out otherwise, even with bugs near the walls (the owner).</param>
-    public sealed record BunkerData(float EnterEach = 0.6f, float Blast = 0.1f, float PortBlast = 0.5f, float PortNear = 1.5f, float SwapAfter = 2, float RunnerWait = 5);
+    public sealed record BunkerData(float EnterEach = 0.6f, float Blast = 0.1f, float PortBlast = 0.5f, float PortNear = 1.5f, float SwapAfter = 2, float RunnerWait = 5, /* v0.3.4 (contract; v034-garrison): ports this high (m) are above gas and ground fire */ float GasHigh = 2);
     /// <summary>Squads boarding a truck by order. Each: seconds for one man; Reach: metres from which they get on.</summary>
     public sealed record BoardData(float Each = 0.6f, float Reach = 8);
     /// <summary>A rally on a building: they stand round it, this many metres out from its walls.</summary>
@@ -96,7 +98,7 @@ public sealed partial class BattleData
     /// <summary>One level: from Xp on. Nerve: added; Reload, Walk: times; Armour: added front and side.</summary>
     public sealed record LevelData(string Name, string Shown, float Xp, float Nerve, float Reload, float Armour, float Walk);
     /// <summary>Drawing lines (banks, trenches). Snap: an end snaps onto another line's end this near (m), or SnapPixels on screen if more; MiddleSnap: onto a line's middle; AngleStep: degrees of a straight line with Shift.</summary>
-    public sealed record DrawingData(float Snap = 6, float SnapPixels = 14, float MiddleSnap = 3, float AngleStep = 15, float Grid = 1, float RowGap = 1.5f); // Build 5 (b5-ghosts): Grid: free buildings snap to a world grid of so many metres; RowGap: metres between buildings laid in a dragged row
+    public sealed record DrawingData(float Snap = 6, float SnapPixels = 14, float MiddleSnap = 3, float AngleStep = 15, float Grid = 1, float RowGap = 1.5f, /* v0.3.4 (contract; v034-hand): EdgeSnap m a free building snaps flush to ours; WallSnap m a gate or tower finds a wall; DragPixels a press moved further is a drag */ float EdgeSnap = 2.5f, float WallSnap = 6, float DragPixels = 9); // Build 5 (b5-ghosts): Grid: free buildings snap to a world grid of so many metres; RowGap: metres between buildings laid in a dragged row
     /// <summary>The AI commander (plan I 4.5). It never makes troops and never spends. Metres and seconds.</summary>
     public sealed record CommanderData(float Gap = 150, float PerSquad = 25, float LineMin = 40, float LineMost = 300, float Pause = 90, float Alarm = 300, float ScreenAhead = 60, int Screen = 1, float FrontShare = 0.6f,
         int ReserveEvery = 5, int KeepLines = 2, int KeepPerLine = 1, float ReserveBack = 40, float AmmoGo = 0.5f, int RoundsGo = 6, float BreakShare = 0.34f, float Retake = 30, float StopShort = 1000, float StartReach = 200,
@@ -108,7 +110,7 @@ public sealed partial class BattleData
     // gates, reserve, outlines); threats from bugs only, sticky (sideMargin, reassignEvery), re-planned at most every replanEvery s, the alarm off only after calmFor s quiet;
     // on Advance a garrison (garrisonShare, at least garrisonMin) stays; its Sowers fire only at seen bugs sowerBeyond m past the base line.
 
-    public sealed record StartData(int Iron, int Copper, int Coal, int Food, int Cartridges, int Shells, int Engineers, int Workers, int Transports, int Mortars, int Howitzers, int PatchNear, int PatchFar);
+    public sealed record StartData(int Iron, int Copper, int Coal, int Food, int Cartridges, int Shells, int Engineers, int Workers, int Transports, int Mortars, int Howitzers, int PatchNear, int PatchFar, /* v0.3.4 (contract; v034-stores) */ int Stone = 0);
 
     /// <param name="Far">Times the ordinary range at which green soldiers open fire; Near: the same for veterans.</param>
     /// <param name="Aim">How much better veterans hit: this share less spread.</param>
@@ -152,12 +154,13 @@ public sealed partial class BattleData
         float Guard = 1200, float Hear = 1000, float Gather = 800, float Long = 1200, int Strong = 4000, float Scout = 600, float Change = 0.5f, float Guess = 2500,
         float Delay = 2.5f, int Orders = 22, int OrdersPer = 5, float Eyes = 350, float SoakShare = 0.4f, float BreachAt = 60, float SoakSpent = 0.35f, float MainWait = 120, float FireNests = 0.3f, LessonData[]? Lessons = null, CarryData? Carry = null, TunnelData? Tunnel = null, ProbeData? Probe = null,
         OpeningData? Opening = null, ColoniesData? Colonies = null, MasonsData? Masons = null, ListenData? Listen = null, HoleData? Hole = null, BurrowHeapData? BurrowHeap = null, DigCutData? DigCut = null,
-        MessengerData? Messenger = null, int Places = 128, /* v0.3.1 (contract) */ RegroupData? Regroup = null, /* v0.3.2 (contract; v032-bugs, V032Data.cs) */ SummonData? Summon = null, PatrolData? Patrol = null, /* v0.3.3 (contract, V033Data.cs): v033-pit hive.lych, v033-hill hive.verger */ LychData? Lych = null, HillData? Verger = null); // v0.1.1 (V011Data.cs); DigCut: track bugrules. v0.1.2 (C0; bugs W1): Messenger (Psybug runners), Places: the most places the Hive keeps in mind
+        MessengerData? Messenger = null, int Places = 128, /* v0.3.1 (contract) */ RegroupData? Regroup = null, /* v0.3.2 (contract; v032-bugs, V032Data.cs) */ SummonData? Summon = null, PatrolData? Patrol = null, /* v0.3.3 (contract, V033Data.cs): v033-pit hive.lych, v033-hill hive.verger */ LychData? Lych = null, HillData? Verger = null,
+        /* v0.3.4 (contract; v034-thatch, B05): what a known Sky gun adds to its worth once Mourners were lost to sky rounds */ float SkyWorth = 3); // v0.1.1 (V011Data.cs); DigCut: track bugrules. v0.1.2 (C0; bugs W1): Messenger (Psybug runners), Places: the most places the Hive keeps in mind
 
     /// <summary>One thing the Hive can learn (<see cref="Lesson"/>), once After is known and MeleeLost, Bill (its melee dead for each of ours) or HumansHome are reached; Settle: seconds until it uses it.</summary>
     /// <remarks>v0.3.3 (contract): TrenchLost: its bugs killed by men firing from a trench (v033-hill); FarLost: by bursts fired from far off (v033-bomber); Growth: the Hive's growth it needs
     /// first (v033-ages; 0 and 1: from the start).</remarks>
-    public sealed record LessonData(string Name, string Shown, string? After = null, int MeleeLost = 0, float Bill = 0, int HumansHome = 0, float Settle = 0, int BreachLost = 0, int Points = 0, int TrenchLost = 0, int FarLost = 0, int Growth = 0);
+    public sealed record LessonData(string Name, string Shown, string? After = null, int MeleeLost = 0, float Bill = 0, int HumansHome = 0, float Settle = 0, int BreachLost = 0, int Points = 0, int TrenchLost = 0, int FarLost = 0, int Growth = 0, /* v0.3.4 (contract): SkyLost, Mourners lost to sky rounds (v034-thatch, lesson "round"); BodiesHome, the dead carried home (v034-hive, lesson "loads") */ int SkyLost = 0, int BodiesHome = 0);
     /// <summary>Bugs mark bodies in a fight and carry them off after. MarkReach: how near a bug marks one; QuietReach: no fight this near; Calm: for so many seconds.</summary>
     public sealed record CarryData(float MarkReach = 30, float QuietReach = 120, float Calm = 20);
 }

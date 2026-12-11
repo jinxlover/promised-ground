@@ -102,7 +102,7 @@ public sealed partial class BattleSim
     private bool AsSeen(Structure s) => BugEyes ? s.Side == Side.Humans && !ShowAllNow && s.BugSeenAt >= 0 : s.Side == Side.Bugs && !ShowAllNow && s.SeenAt >= 0;
     private float BuiltSeen(Structure s) => AsSeen(s) ? BugEyes ? s.BugSeenBuilt : s.SeenBuilt : s.Built;
     private bool RuinSeen(Structure s) => AsSeen(s) ? BugEyes ? s.BugSeenRuin : s.SeenRuin : s.Ruin;
-    private float HealthSeen(Structure s) => AsSeen(s) ? (BugEyes ? s.BugSeenRuin : s.SeenRuin) ? 0 : Math.Clamp((BugEyes ? s.BugSeenHp : s.SeenHp) / MathF.Max(1, KindOf(s).Health), 0, 1) : HealthOf(s);
+    private float HealthSeen(Structure s) => AsSeen(s) ? (BugEyes ? s.BugSeenRuin : s.SeenRuin) ? 0 : Math.Clamp((BugEyes ? s.BugSeenHp : s.SeenHp) / MathF.Max(1, FullHp(s)), 0, 1) : HealthOf(s); // v0.3.4 (contract; v034-garrison): FullHp
     private bool StandsSeen(Structure s) => BuiltSeen(s) >= 1 && !RuinSeen(s);
 
     /// <summary>Bugs walking where nobody watches leave their wear here (x, z, radius), laid on the ground when somebody next watches the place: the ground never shows a path we didn't see.
@@ -183,6 +183,7 @@ public sealed partial class BattleSim
             if (n == into.Length) break; if (t.State is not (TunnelDigging or TunnelWaiting)) continue;
             if (ShowAllNow || BugEyes) into[n++] = new TremorView(t.X, t.Z, 2, 1); /* v0.2.1: the bugs know their own tunnels truly */ else if (t.Felt) into[n++] = new TremorView(t.MarkX, t.MarkZ, t.MarkR, t.Post ? 1 : 0.6f);
         }
-        return LychTremors(into, n); // v0.3.3 (v033-pit): and the Lychs digging in and travelling under ground, felt as tunnels are (BattleSim.War.Lych.cs)
+        n = LychTremors(into, n); // v0.3.3 (v033-pit): and the Lychs digging in and travelling under ground, felt as tunnels are (BattleSim.War.Lych.cs)
+        FeltTremors(into, ref n); return n; // v0.3.4 (contract; v034-hive): the Listening floors' felt rings (the bug player's eyes)
     }
 }

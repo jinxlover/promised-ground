@@ -643,6 +643,7 @@ public sealed partial class BattleSim
             ref var r = ref h.Runs[k]; r = new Run { Stage = 1, Man = man, From = from.Number, FromSlot = from.Slot, To = s.Number, ToSlot = s.Slot, Shells = many }; from.Going[(int)Good.Shells] += many; s.Coming[(int)Good.Shells] += many;
             r.Way = WayTo(man, from); _task[man].Way = r.Way;
         }
+        PostRuns(); // v0.3.4 (contract; v034-sky): a Sky gun's or a Gun nest's crewman fetches
     }
 
     /// <summary>Asks the war's way maps for a way there (their own; warmed as each is first asked): what they make is not the economy's, so the measuring leaves it out.</summary>

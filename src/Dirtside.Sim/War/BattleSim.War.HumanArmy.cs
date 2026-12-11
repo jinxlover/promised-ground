@@ -14,6 +14,7 @@ public sealed partial class BattleSim
     private void HumanArmy(HumanNameTable n)
     {
         HumanErrands(); HumanHandOver(); HumanAttack(); HumanCrate(); HumanScout(); HumanKits(n); HumanHold(); // v0.3.2 (v032-guns, G04): its mortars hold a line while it defends (BattleSim.War.Guns032.cs)
+        HumanThatches(); // v0.3.4 (contract; v034-thatch): never handed to the AI commander
     }
 
     /// <summary>A fighting squad of ours: soldiers (Clearing squads too) and the vehicles with crews that fight.</summary>

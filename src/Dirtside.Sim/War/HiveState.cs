@@ -31,6 +31,9 @@ internal sealed class HivePlace
     public readonly int[] Queue = new int[16]; public int QueueN;
     /// <summary>v0.3.2 (v032-bugs, G08, G05): patrols it has raised so far (the first patrol.each are free), when it last sent one out, and when it last answered a summons.</summary>
     public int Patrols, PatrolAt = -100000, AnsweredAt = -100000;
+    /// <summary>v0.3.4 (contract; v034-hive, B06, B16, B26). BaseRoom: its room without housing warrens (-1: not set yet, read Room); WarrenRoom: what its housing warrens add (counted each second);
+    /// Feeler, Cistern: its Listening floor and Cistern (null none; a fallen one stays a ruin, as Tower and Pit).</summary>
+    [Save.Starts(-1)] public int BaseRoom = -1; [Save.Made("counted each second from the standing housing warrens (v034-hive)")] public int WarrenRoom; public Structure? Feeler, Cistern;
 }
 
 /// <summary>v0.1.2 (bugs W1, B3 3): what bodies of the Hive have seen of us, square by square (256 m) and building by building. Two of these: what any of its bodies saw, each sighting
@@ -209,6 +212,11 @@ internal sealed class HiveMind
     /// <summary>v033-ages (H02): the Hive's works that have stood (WorksGrown, 0..3: its growth is 1 + WorksGrown; Grown above is the bugs raised by shell), the bodies carried home this war (either side), the outline growing now (its building
     /// Number, -1 none), when a growing one was last brought down, and by row the Number of the work that stood (-1 none; an old save: read through a length check).</summary>
     public int WorksGrown, BodiesHome; [Save.Starts(-1)] public int Growing = -1; [Save.Starts(-100000)] public int GrowLostAt = -100000; public int[] GrowthWork = [-1, -1, -1];
+    // ---- v0.3.4 (contract, E:/Dirtside-data/v034-prep/contract.md). Each owned by the track named. Saved.
+    /// <summary>v034-hive (B26): what its Listening floors felt for the bug player's rough rings: where, how wide (m), when (tick); FeltN the next to reuse (a ring of 32).</summary>
+    public readonly float[] FeltX = new float[32], FeltZ = new float[32], FeltR = new float[32]; public readonly int[] FeltAt = NewFilled(32); public int FeltN;
+    /// <summary>v034-thatch (B05): Mourners lost to sky rounds (lesson "round" counts them); SkyFeltX/Z/At: where sky rounds that hurt a linked flight came from, and when (a ring of 16; SkyFeltN next).</summary>
+    public int RoundLost; public readonly float[] SkyFeltX = new float[16], SkyFeltZ = new float[16]; public readonly int[] SkyFeltAt = NewFilled(16); public int SkyFeltN;
 
     private static int[] NewFilled(int n) { var a = new int[n]; Array.Fill(a, -1); return a; }
 }
@@ -219,4 +227,6 @@ internal enum Lesson : byte { Smoke, Soak, Flame, Gas, He,
     Beneath,
     /// <summary>v0.3.3 (contract): v033-pit the Lych under worn ground (hive.json lesson "pits"); v033-hill the Verger that fills trench lines ("hill"); v033-bomber the Mourners' stones
     /// ("sky"). <see cref="HiveMind.LearnAt"/> has 16 slots.</summary>
-    Pits, Hill, Sky }
+    Pits, Hill, Sky,
+    /// <summary>v0.3.4 (contract): v034-thatch flying round known sky guns (hive.json lesson "round"); v034-hive Basket bugs carry wide baskets (lesson "loads", shown "Wide baskets"). 11 of 16 slots.</summary>
+    Round, Loads }

@@ -34,6 +34,8 @@ public sealed partial class BattleSim
         /// <summary>v0.3.2 (v032-guns, G21): the Ox's shells: ShellWant 0 the crew's choice, 1 piercing, 2 blast, 3 smoke; Loaded the kind in the breech (0 read as blast); MissionKind the kind a
         /// fire order asked for (0 the chosen one, 3 smoke from Shift+G); Swapping: the round in the breech is being changed (the word "Changing shells").</summary>
         public byte ShellWant, Loaded, MissionKind; public bool Swapping;
+        /// <summary>v0.3.4 (contract; v034-thatch, B04): Thatch: the anti-air vehicle; Sky: its mount (the sky mount rule, BattleSim.War.SkyGun.cs). Its rounds aboard are Shells.</summary>
+        public bool Thatch; public SkyMount Sky = new();
         public Ride() { }
         public static Ride[] Many(int n) { var a = new Ride[n]; Array.Fill(a, new Ride()); return a; }
     }

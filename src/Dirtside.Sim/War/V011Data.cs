@@ -25,7 +25,7 @@ public sealed partial class BattleData
 
     /// <summary>A6.7 (opening W1): the Builder bug (Mason). PerNest: builders a nest brings; Build: growth one builder adds each second, as a share of the work's own pace; Most: builders
     /// counted at one work; Reach: metres from the work.</summary>
-    public sealed record MasonsData(int PerNest = 2, float Build = 1, int Most = 6, float Reach = 8);
+    public sealed record MasonsData(int PerNest = 2, float Build = 1, int Most = 6, float Reach = 8, /* v0.3.4 (contract; v034-hive, B14): health a second a Mason mends; sap for each 100 health; Masons at one hurt work; share of health under which it is hurt */ float Mend = 4, float MendSap = 0.5f, int MendMost = 3, float MendBelow = 0.98f);
 
     /// <summary>A6.5 (opening W1): a Listening Post hears bugs and colonies within Hear m (red dots on the small map), asked again every Every seconds.</summary>
     public sealed record ListenData(float Hear = 6000, float Every = 5);

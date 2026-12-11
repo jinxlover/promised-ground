@@ -166,6 +166,7 @@ public sealed partial class BattleSim
         if (p.Garden is null || p.Garden.Ruin) p.Garden = Raise("hive_garden", p.X, p.Z, 40, 110) ?? p.Garden;
         if (!hive && (p.Garden2 is null || p.Garden2.Ruin)) p.Garden2 = Raise("hive_garden", p.X, p.Z, 40, 110) ?? p.Garden2;
         if (!hive && p.Warren is null && p.Den is { Stands: true }) p.Warren = RaiseWarren(p); // v0.1.2 (rooms W4, the owner): a new colony grows one Warren, once
+        HiveRidges(p, k); // v0.3.4 (contract; v034-walls): a threatened place grows its ridges (the computer Hive only)
     }
 
     /// <summary>v0.1.2 (rooms W4): a low Warren as an outline beside a colony founded in the war; its Builder bugs grow it like any bug work. Null: no spot.</summary>
