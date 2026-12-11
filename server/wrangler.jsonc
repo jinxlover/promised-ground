@@ -28,7 +28,7 @@
 
   "vars": {
     // The game builds that may play online, newest first (GameVersion.Build: number + commit). Keep the previous build here for a while after a release.
-    "GAME_BUILDS": ["0.3.4+5306421901a13af59f0c2093633590d2dea9e5be", "0.3.3+1fd334134c2270f9411cc280a400cbc857a43a6c", "0.3.2+3fdbdc7f307be148a32ef35aab74ef437df963c5", "0.3.1+a27b9081ce67b7aad909c8911ed22d86cdd5acef", "0.3.0+de25a48b5f9f35983b07cffa0e9116c40754beb3"]
+    "GAME_BUILDS": ["0.3.5+5b2a7a4d0ef553ad89696386f74391aa41357777", "0.3.4+5306421901a13af59f0c2093633590d2dea9e5be", "0.3.3+1fd334134c2270f9411cc280a400cbc857a43a6c", "0.3.2+3fdbdc7f307be148a32ef35aab74ef437df963c5", "0.3.1+a27b9081ce67b7aad909c8911ed22d86cdd5acef", "0.3.0+de25a48b5f9f35983b07cffa0e9116c40754beb3"]
   },
 
   "observability": { "enabled": false }
