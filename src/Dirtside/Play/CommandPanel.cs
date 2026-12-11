@@ -120,10 +120,10 @@ public sealed partial class Commands
             _rideGroup[n] = g; _rideBody[n++] = b.Within;
         }
         _ridePairs = n;
-        if (n > 0) foreach (ref readonly var v in c.Battle.Bodies) { var k = Array.IndexOf(_rideBody, v.Id, 0, n); if (k >= 0) _vehicle[_rideGroup[k]] = c.Battle.Kinds[v.Kind].Name switch { "truck" => 1, "howitzer_tank" => 2, "battle_tank" => 3, _ => 0 }; }
+        if (n > 0) foreach (ref readonly var v in c.Battle.Bodies) { var k = Array.IndexOf(_rideBody, v.Id, 0, n); if (k >= 0) _vehicle[_rideGroup[k]] = c.Battle.Kinds[v.Kind].Name switch { "truck" => 1, "howitzer_tank" => 2, "battle_tank" => 3, "thatch" => 4 /* v0.3.4 (v034-thatch) */, _ => 0 }; }
         return _vehicle[group];
     }
-    private string VehicleName(PlayContext c, in GroupInfo g) => VehicleOf(c, g.Number) switch { 1 => $"Sower {g.Number + 1}", 2 => $"Howitzer tank {g.Number + 1}", 3 => $"Ox {g.Number + 1}", _ => NameOf(g) };
+    private string VehicleName(PlayContext c, in GroupInfo g) => VehicleOf(c, g.Number) switch { 1 => $"Sower {g.Number + 1}", 2 => $"Howitzer tank {g.Number + 1}", 3 => $"Ox {g.Number + 1}", 4 => $"Thatch {g.Number + 1}" /* v0.3.4 (v034-thatch) */, _ => NameOf(g) };
 
     /// <summary>The header: only the name (the owner: no reach, no counts).</summary>
     private string _header = ""; private int _headerKey = int.MinValue;
@@ -230,6 +230,10 @@ public sealed partial class Commands
         var any = false; for (var i = 0; i < _n; i++) { if (!_chosen.Contains(_g[i].Number) || Guns(_g[i])) continue; if (!_g[i].HoldsFire) return false; any = true; } return any;
     }
 
+    /// <summary>v0.3.4 (v034-thatch): a Thatch is among the vehicles in hand (its Fire and shell switches are off: it fires only at flyers, by itself or by hand).</summary>
+    private bool ThatchInHand(PlayContext c) { for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind == GroupKind.Vehicle && VehicleOf(c, _g[i].Number) == 4) return true; return false; }
+    private const string ThatchSkyOnly = "Fires only at flyers";
+
     /// <summary>Why a button of the panel can't be pressed now, or null.</summary>
     private string? Off(PlayContext c, in Cell cell) => cell.Name switch
     {
@@ -239,6 +243,7 @@ public sealed partial class Commands
         "order.join" => JoinWhy(), "order.part" => PartWhy(), "order.commander" => !_atWar ? "Only in a war" : null,
         "order.fire" or "order.walk" or "order.holdline" when _kind == PanelKind.Guns => AnyGuns() ? null : "No guns left", // v0.3.2 (v032-guns): Walk and Hold line too
         "order.getcrate" or "order.unload" when _kind == PanelKind.Squad => CrateOff(c, cell.Name), // v0.1.2 (crates W2, CommandsCrates.cs)
+        "order.fire" or "order.shell_pierce" or "order.shell_blast" or "order.shell_smoke" when _kind == PanelKind.Tank && ThatchInHand(c) => ThatchSkyOnly, // v0.3.4 (v034-thatch): the Thatch's crew fire at flyers by themselves
         _ => null,
     };
 

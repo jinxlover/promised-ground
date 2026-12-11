@@ -46,7 +46,7 @@ public sealed partial class CrowdPart
             if (MathF.Abs(s.Rel0) > 8 * MathF.PI) { var whole = MathF.Round(s.Rel0 / MathF.Tau) * MathF.Tau; s.Rel0 -= whole; s.Rel1 -= whole; s.WasRel -= whole; }
             return;
         }
-        var pitch = float.IsFinite(b.AimPitch) ? Math.Clamp(b.AimPitch, -1.2f, 1.2f) : 0;
+        var pitch = float.IsFinite(b.AimPitch) ? Math.Clamp(b.AimPitch, -1.2f, 1.5f) : 0; // v0.3.4 (v034-thatch): the Thatch lays up to 85 degrees (the rules hold every gun to its own limits)
         if (fresh) { s.Rel0 = s.Rel1 = s.WasRel = rel; s.Pitch0 = s.Pitch1 = s.WasPitch = pitch; s.Feed0 = s.Feed1 = s.Feed; return; }
         s.Rel0 = s.Rel1; s.Rel1 = s.Rel0 + MathF.IEEERemainder(rel - s.Rel0, MathF.Tau); s.Pitch0 = s.Pitch1; s.Pitch1 = pitch;
         s.Feed0 = s.Feed1; s.Feed1 = s.Feed; if (s.Feed0 > 4096) { s.Feed -= 4096; s.Feed0 -= 4096; s.Feed1 -= 4096; } // the belt: whole rounds look the same

@@ -16,14 +16,14 @@ public sealed partial class CrowdPart
     private BattleData.DriveKind? DriveOf(int simKind)
     {
         if (_c.Sim is not IChanging { Data: { } d } || (uint)simKind >= (uint)d.Kinds.Length) return null; var dd = d.Drive;
-        return d.Kinds[simKind].Name switch { "truck" => dd.Truck, "plough" => dd.Plough, "howitzer_tank" => dd.Howitzer_tank, "battle_tank" => dd.Battle_tank, _ => null };
+        return d.Kinds[simKind].Name switch { "truck" => dd.Truck, "plough" => dd.Plough, "howitzer_tank" => dd.Howitzer_tank, "battle_tank" => dd.Battle_tank, "thatch" => dd.Thatch /* v0.3.4 (v034-thatch) */, _ => null };
     }
 
     /// <summary>The drive numbers of a wreck's kind.</summary>
     private BattleData.DriveKind? WreckDrive(WreckKind kind)
     {
         if (_c.Sim is not IChanging { Data: { } d }) return null; var dd = d.Drive;
-        return kind switch { WreckKind.Truck or WreckKind.Sower => dd.Truck, WreckKind.Plough => dd.Plough, WreckKind.HowitzerTank => dd.Howitzer_tank, WreckKind.Ox => dd.Battle_tank, _ => null };
+        return kind switch { WreckKind.Truck or WreckKind.Sower => dd.Truck, WreckKind.Plough => dd.Plough, WreckKind.HowitzerTank => dd.Howitzer_tank, WreckKind.Ox => dd.Battle_tank, WreckKind.Thatch => dd.Thatch /* v0.3.4 (v034-thatch) */, _ => null };
     }
 
     /// <summary>A hull rolled by <paramref name="tip"/> radians (+ to its right) about its far edge, in its own frame (+X ahead, +Y up, +Z its right): a point p is drawn at roll x p + offset.
