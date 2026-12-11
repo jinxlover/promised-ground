@@ -221,7 +221,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
 
     private void Store(int i, double start, in Event e)
     {
-        _start[i] = start; _events[i] = e; _events[i].At.W = (float)(start - _epoch); ((Event*)_mapped[0])[i] = _events[i];
+        _start[i] = start; _events[i] = e; _events[i].At.W = (float)(start - _epoch); ((Event*)_mapped[0])[i] = _events[i]; _up[0]!.Flush((long)i * sizeof(Event), sizeof(Event)); // v0.3.7 (F41): only this event goes to the card
     }
 
     /// <summary>A burst of size <paramref name="k"/> (1 = 6.8 kg) with earth of this colour thrown along <paramref name="lean"/>.
@@ -232,7 +232,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
         var i = _nextBlast; _nextBlast = (_nextBlast + 1) % MaxBlasts; _asPuffs[i] = asPuffs; _surface[i] = surface;
         var half = 3f + 13f * k; var g = _ground.AsSpan(i * Patch, Patch);
         for (var n = 0; n < GroundN * GroundN; n++) g[n / 4][n % 4] = ground(at.X + (n % GroundN / (GroundN - 1f) * 2 - 1) * half, at.Z + (n / GroundN / (GroundN - 1f) * 2 - 1) * half);
-        g[9] = new Vector4(at.X, at.Z, half, 0); g.CopyTo(new Span<Vector4>((Vector4*)_mapped[2] + i * Patch, Patch));
+        g[9] = new Vector4(at.X, at.Z, half, 0); g.CopyTo(new Span<Vector4>((Vector4*)_mapped[2] + i * Patch, Patch)); _up[2]!.Flush((long)i * Patch * 16, Patch * 16L); /* v0.3.7 (F41) */
         Store(i, start, new Event { At = new Vector4(at, 0), Dir = new Vector4(lean, k), More = new Vector4(i, d.Range(1, 900), (asPuffs ? 14f : 18f) * Math.Clamp(MathF.Sqrt(k), 0.75f, 1.5f), 0), Tint = new Vector4(earth, 1) });
     }
 
@@ -288,7 +288,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
         {
             for (var n = 0; n < 9; n++) _ground[i * Patch + n] += new Vector4(by.Y); _ground[i * Patch + 9] += new Vector4(by.X, by.Z, 0, 0);
         }
-        _ground.CopyTo(new Span<Vector4>((void*)_mapped[2], _ground.Length));
+        _ground.CopyTo(new Span<Vector4>((void*)_mapped[2], _ground.Length)); _up[0]!.FlushAll(); _up[2]!.FlushAll(); // v0.3.7 (F41): everything moved
     }
 
     private bool Seen(Vector3 p, float radius) { foreach (var s in _planes) if (Plane.DotCoordinate(s, p) < -radius) return false; return true; }
@@ -302,7 +302,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
     public void Prepare(in FrameInfo frame)
     {
         // Seconds are kept small enough for a float.
-        if (Now - _epoch > 900) { _epoch = Math.Floor(Now) - 60; for (var i = 0; i < _events.Length; i++) if (_start[i] > double.NegativeInfinity) { _events[i].At.W = (float)(_start[i] - _epoch); ((Event*)_mapped[0])[i] = _events[i]; } for (var i = 0; i < FxRockets.Max; i++) if (Rockets[i].Used) WriteRocket(i); }
+        if (Now - _epoch > 900) { _epoch = Math.Floor(Now) - 60; for (var i = 0; i < _events.Length; i++) if (_start[i] > double.NegativeInfinity) { _events[i].At.W = (float)(_start[i] - _epoch); ((Event*)_mapped[0])[i] = _events[i]; } _up[0]!.FlushAll(); /* v0.3.7 (F41): every start re-timed */ for (var i = 0; i < FxRockets.Max; i++) if (Rockets[i].Used) WriteRocket(i); }
         var m = frame.ViewProj; var eye = frame.CameraPosition; var pixels = frame.PixelsPerRadian;
         Vector4 c1 = new(m.M11, m.M21, m.M31, m.M41), c2 = new(m.M12, m.M22, m.M32, m.M42), c4 = new(m.M14, m.M24, m.M34, m.M44);
         Set(0, c4 + c1); Set(1, c4 - c1); Set(2, c4 + c2); Set(3, c4 - c2); void Set(int i, Vector4 v) => _planes[i] = Plane.Normalize(new Plane(v));
@@ -366,7 +366,7 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
         if (_count == MaxBlocks) Skipped++;
         MostBlocks = Math.Max(MostBlocks, _count); MostRocketBlocks = Math.Max(MostRocketBlocks, RocketBlocks);
         _blocks.AsSpan(0, _count).CopyTo(new Span<Block>((void*)_mapped[1], MaxBlocks)); _list.AsSpan(0, drawn).CopyTo(new Span<uint>((void*)_mapped[4], MaxSmallDrawn));
-        _up[0]!.FlushAll(); _up[1]!.Flush(_count * 16L); _up[2]!.FlushAll(); _up[4]!.Flush(drawn * 4L); // v0.2 (frames): the events and ground kept whole; this frame's lists
+        _up[1]!.Flush(_count * 16L); _up[4]!.Flush(drawn * 4L); // v0.2 (frames): this frame's lists. v0.3.7 (F41): the events and ground go as they are written (Store, Blast, Shift), not whole every frame
         // B.w: seconds since the last frame, so fx.comp can place every solid particle where it was then too (its motion for TAA); 0 after a cut.
         var since = frame.Cut || double.IsNaN(_lastNow) ? 0 : Math.Clamp(Now - _lastNow, 0, 0.25); _lastNow = Now;
         _push = new Push { A = new Vector4((float)(Now - _epoch), _count, pixels, 0.55f), B = new Vector4(Wind, (float)since) };

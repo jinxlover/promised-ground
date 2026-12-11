@@ -7,7 +7,7 @@ Fails on: triangle budget (trees 60k / LOD1 20k, bushes 8k / 3k, the tank 80k / 
 40k / 12k, soldiers 30k / 8k, weapon_* 6k, cargo_* and debris_* 2k, everything else 3k), loose (unused) vertices,
 non-unit scale or any node transform other than identity (named parts of a model in PARTS may be translated to their
 pivot, never rotated or scaled; they must sit under LOD0; a skin's joints carry their bind pose), missing or non-unit
-normals, missing or non-finite UVs, a primitive that is not indexed triangles, node names other than LOD0/LOD1,
+normals, missing or non-finite UVs, a primitive that is not indexed triangles, node names other than LOD0/LOD1 (LOD2 too for men and vehicles),
 materials outside the game's library (or without their three texture maps), and a library that differs from
 MeshPass.MaterialLibrary.
 Own texture sets (material own.<set>, docs/asset-conventions.md): the three maps exist in
@@ -55,6 +55,8 @@ PART_NAMES = {"tank": re.compile(r"^(Hull|Turret|Gun|Track[LR]|Wheel_[LR]\d+|Lin
               "truck": re.compile(rf"^({_TRUCK})(_(Damaged|Burnt))?$")}
 # Vehicles ship a sidecar <name>.vehicle.json: collision boxes (on existing nodes, positive sizes), wheel radii.
 VEHICLES = ("tank", "carrier", "truck")
+# v0.3.7 (F33): the crowd's vehicles whose bodies, wrecks and larger pieces (far level over 1,000 triangles) ship a LOD2 (vehicle_kit.lod2, build_ox.py).
+VEHICLE_FAR = re.compile(r"^(truck|truck_damaged|truck_wreck|sower_hull|sower_hull_damaged|sower_wreck|thatch_hull|thatch_hull_damaged|thatch_wreck|howitzer_tank_hull|howitzer_tank_hull_damaged|howitzer_tank_wreck|plough_hull|plough_wreck|ox_hull|ox_hull_damaged|ox_wreck|ox_turret|howitzer_tank_turret|thatch_hood|sower_rack)$")
 
 # Own texture sets: material own.<set>, maps in assets/textures/models/<model>/<set>/.
 OWN_PREFIX = "own."
@@ -344,6 +346,7 @@ def check_model(name, js, binary, lib, textures=TEXTURES, vehicle_folder=None):
             parent[c] = i
 
     lod_ok = BODY_LODS if body_of(name) in BODY_BUDGET or body_of(name) in CROWD_MEN or name.startswith("held_laser_") else ("LOD0", "LOD1")  # v0.1.2 humans: the crowd draws men and their lasers at three levels
+    if VEHICLE_FAR.match(name): lod_ok = BODY_LODS  # v0.3.7 (F33): hulls and wrecks have a third, farthest level (tools/blender/vehicle_kit.py lod2)
 
     def lod_of(i):
         """The LOD node a node belongs to (itself or an ancestor), or None."""

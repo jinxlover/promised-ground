@@ -634,6 +634,38 @@ def lod1(obj, cap):
     return far
 
 
+# v0.3.7 (F33): a hull or wreck seen from far off (a few dozen pixels across) is drawn from a third level this small. The crowd picks it by its
+# triangle count (CrowdPass: sqrt(triangles / detail) pixels), so it only shows where the second level's detail can't be seen anyway.
+LOD2_CAP = 500
+
+
+def lod2(far, cap=LOD2_CAP):
+    """v0.3.7 (F33): the farthest level: the far level (no detail faces) thinned to about `cap` triangles: the silhouette, the wheels or tracks
+    as lumps, the paint and its orange plate on the same texture. None when the far level is already small (wheels, guns): it is enough."""
+    tris = common.triangle_count(far)
+    if tris <= cap * 2:
+        return None
+    out = far.copy()
+    out.data = far.data.copy()
+    out.name = far.name + "2"
+    bpy.context.scene.collection.objects.link(out)
+    mod = out.modifiers.new("thin", "DECIMATE")
+    mod.ratio = cap * 0.92 / tris
+    bpy.ops.object.select_all(action="DESELECT")
+    out.select_set(True)
+    bpy.context.view_layer.objects.active = out
+    bpy.ops.object.modifier_apply(modifier="thin")
+    # The thinning moves the vertices it keeps to where they best stand for the ones it took away, and on a corner that can be outside the shape
+    # (up to 0.4 m on the Thatch, 0.7 m under the Ox's wreck). The far level never reaches past the level it was thinned from: each vertex is held
+    # inside its bounds, so the silhouette and the culling sphere stay those of the real model.
+    lo = Vector((min(v.co.x for v in far.data.vertices), min(v.co.y for v in far.data.vertices), min(v.co.z for v in far.data.vertices)))
+    hi = Vector((max(v.co.x for v in far.data.vertices), max(v.co.y for v in far.data.vertices), max(v.co.z for v in far.data.vertices)))
+    for v in out.data.vertices:
+        v.co = Vector((min(max(v.co.x, lo.x), hi.x), min(max(v.co.y, lo.y), hi.y), min(max(v.co.z, lo.z), hi.z)))
+    out.data.update()
+    return out
+
+
 def to_own(obj):
     mat = common.own_material("body")
     obj.data.materials.clear()
@@ -651,10 +683,14 @@ def make_model(obj, name, seed, lift, cap, budget, markers=None, tex=TEX, soot=(
     paint_maps(obj, name, seed, lift, tex, soot)
     vertex_masks(obj, lift)
     far = lod1(obj, cap)
-    for o in (obj, far):
+    far2 = lod2(far)   # v0.3.7 (F33)
+    levels = (obj, far) + ((far2,) if far2 else ())
+    for o in levels:
         to_own(o)
         common.triangulate_ngons(o)
     obj.name, far.name = "LOD0", "LOD1"
+    if far2:
+        far2.name = "LOD2"
     path = os.path.join(common.MODELS, name + ".glb")
     near_t, far_t = common.triangle_count(obj), common.triangle_count(far)
     if near_t > budget[0] or far_t > budget[1]:
@@ -669,7 +705,7 @@ def make_model(obj, name, seed, lift, cap, budget, markers=None, tex=TEX, soot=(
     common.check_own_uvs([obj, far], path)
     common.texel_density([obj], name)
     bpy.ops.object.select_all(action="DESELECT")
-    for o in [obj, far] + empties:
+    for o in list(levels) + empties:
         o.select_set(True)
     bpy.context.view_layer.objects.active = obj
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -679,9 +715,11 @@ def make_model(obj, name, seed, lift, cap, budget, markers=None, tex=TEX, soot=(
         export_image_format="NONE", export_vertex_color="ACTIVE", export_all_vertex_colors=False,
         export_animations=False, export_skins=False, export_morph=False, export_cameras=False, export_lights=False,
         export_extras=False)
-    print(f"  {os.path.basename(path)} LOD0: {near_t}, LOD1: {far_t} triangles; markers {list((markers or {}).keys())}")
+    print(f"  {os.path.basename(path)} LOD0: {near_t}, LOD1: {far_t}{f', LOD2: {common.triangle_count(far2)}' if far2 else ''} triangles; markers {list((markers or {}).keys())}")
     for e in empties:
         bpy.data.objects.remove(e)
+    if far2:
+        bpy.data.objects.remove(far2)
     obj.name, far.name = name, name + "_far"
     far.hide_render = True
     return near_t, far_t

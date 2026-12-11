@@ -1173,7 +1173,7 @@ def to_own(obj):
             obj.data.attributes.remove(obj.data.attributes[name])
 
 
-def export_with_belt(lod0, belt, far, path):
+def export_with_belt(lod0, belt, far, path, far2=None):
     """Like common.export_glb, with the belt as its own mesh node `belt` under LOD0 (hull frame, no offset), so the
     game finds it by name and draws it with LOD0."""
     belt.parent = lod0
@@ -1185,7 +1185,7 @@ def export_with_belt(lod0, belt, far, path):
     common.check_own_uvs([lod0, belt, far], path)
     common.texel_density([lod0, belt], os.path.splitext(os.path.basename(path))[0])
     bpy.ops.object.select_all(action="DESELECT")
-    for o in (lod0, belt, far):
+    for o in (lod0, belt, far) + ((far2,) if far2 else ()):
         o.select_set(True)
     bpy.context.view_layer.objects.active = lod0
     bpy.ops.export_scene.gltf(
@@ -1326,16 +1326,21 @@ def build():
             bpy.data.objects.remove(obj)
             obj = body
         far = lod1(obj, LOD1_CAP[name])
-        for o in (obj, far) + ((belt,) if belt else ()):
+        far2 = vk.lod2(far)   # v0.3.7 (F33): the hull's third, farthest level (None for the turret and gun: their far level is small already)
+        for o in (obj, far) + ((belt,) if belt else ()) + ((far2,) if far2 else ()):
             to_own(o)
             common.triangulate_ngons(o)
         obj.name, far.name = "LOD0", "LOD1"
+        if far2:
+            far2.name = "LOD2"
         path = os.path.join(common.MODELS, name + ".glb")
         if belt:
-            export_with_belt(obj, belt, far, path)
+            export_with_belt(obj, belt, far, path, far2)
             belt.name = "belt"
         else:
-            common.export_glb([obj, far], path, BUDGET[0], BUDGET[1])
+            common.export_glb([obj, far] + ([far2] if far2 else []), path, BUDGET[0], BUDGET[1])
+        if far2:
+            bpy.data.objects.remove(far2)
         if name != "ox_hull_damaged":   # the whole tank: one hull at a time
             total[0] += common.triangle_count(obj) + (common.triangle_count(belt) if belt else 0)
             total[1] += common.triangle_count(far)

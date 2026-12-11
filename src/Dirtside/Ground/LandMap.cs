@@ -6,8 +6,9 @@ namespace Dirtside.Ground;
 /// <summary>
 /// The whole land as one small picture, for the minimap, the map and the ground itself seen from very far (where its own patterns would repeat and a river falls between the
 /// grid points). Made from the land alone, beside the game, coarse at first.
-/// Build 5 (item 32, look-wire W4): dead ground (ash) takes the look's ash colour as the near ground does (<see cref="Living"/>), and the alpha carries where cracks glow
-/// (<see cref="GlowField"/>; 0 nowhere), kept up to date with our influence by <see cref="Keep"/>.
+/// Build 5 (item 32, look-wire W4): dead ground (ash) takes the look's ash colour as the near ground does (<see cref="Living"/>). Where cracks glow
+/// (<see cref="GlowField"/>; 0 nowhere) is kept up to date with our influence by <see cref="Keep"/>: v0.3.7 (F21) in its own small picture (<see cref="Glow"/>, 64 KB), no longer in
+/// this picture's alpha, so a building finishing or falling no longer rewrites, shrinks and sends the whole 2048 map (22 MB) twice.
 /// </summary>
 public sealed class LandMap
 {
@@ -17,6 +18,10 @@ public sealed class LandMap
     public double Half { get; }
     /// <summary>Grows when the picture has become better.</summary>
     public int Version { get; private set; }
+    /// <summary>v0.3.7 (F21): grows when <see cref="Glow"/> changed.</summary>
+    public int GlowVersion { get; private set; }
+    /// <summary>v0.3.7 (F21): where cracks glow now, <see cref="GlowField.Side"/> squared, row 0 the north edge (0 nowhere, 255 most).</summary>
+    public ReadOnlySpan<byte> Glow => _glow;
     private readonly CancellationTokenSource _stop = new(); private readonly Task _making; private readonly ILand _land;
     private readonly byte[] _glow = new byte[GlowField.Side * GlowField.Side], _glowNew = new byte[GlowField.Side * GlowField.Side]; private readonly Vector3[] _districts = new Vector3[GlowField.MostDistricts];
     private readonly GlowField.Start[] _starts = new GlowField.Start[2]; private int _districtsN = -1, _influence = int.MinValue; private bool _shipKnown;
@@ -68,15 +73,7 @@ public sealed class LandMap
         }
         if (war.InfluenceVersion == _influence) return; _influence = war.InfluenceVersion;
         Glowing = GlowField.Make(_land, Half, g, _districts.AsSpan(0, _districtsN), _starts, war.EdgeDepth, _glowNew);
-        if (_glowNew.AsSpan().SequenceEqual(_glow)) return; _glowNew.CopyTo(_glow, 0); Glow(); Version++;
-    }
-
-    /// <summary>Writes the glow into the picture's alpha and its smaller copies.</summary>
-    private void Glow()
-    {
-        const int k = Side / GlowField.Side; var all = Pixels;
-        for (var y = 0; y < Side; y++) { var row = y / k * GlowField.Side; for (var x = 0; x < Side; x++) all[y * Side + x] = all[y * Side + x] & 0x00FFFFFFu | (uint)_glow[row + x / k] << 24; }
-        Smaller();
+        if (_glowNew.AsSpan().SequenceEqual(_glow)) return; _glowNew.CopyTo(_glow, 0); GlowVersion++; /* v0.3.7 (F21): only the small glow picture changes */
     }
 
     private void Make(ILand land, int step, int threads)
@@ -100,7 +97,7 @@ public sealed class LandMap
                 var light = Math.Clamp(1 + (dx * 0.75f + dz * 0.95f) * 4.2f, 0.45f, 1.55f); c *= light;
                 // A river is hardly wider than a point: it is drawn a point wider on both sides, and half a point from its middle the point still has it, so it never breaks.
                 var water = 0f; for (var y = -1; y <= 1; y++) for (var x = -1; x <= 1; x++) water = MathF.Max(water, Wet(kinds[at + y * (n + 2) + x]) * (x == 0 && y == 0 ? 1 : 0.75f)); c = Vector3.Lerp(c, waterC, water);
-                var p = B(c.X) | B(c.Y) << 8 | B(c.Z) << 16 | (uint)_glow[(j * step) * GlowField.Side / Side * GlowField.Side + i * step * GlowField.Side / Side] << 24; for (var y = 0; y < step; y++) for (var x = 0; x < step; x++) Pixels[(j * step + y) * Side + i * step + x] = p;
+                var p = B(c.X) | B(c.Y) << 8 | B(c.Z) << 16 | 0xFF000000u; /* v0.3.7 (F21): the glow is its own picture now */ for (var y = 0; y < step; y++) for (var x = 0; x < step; x++) Pixels[(j * step + y) * Side + i * step + x] = p;
             }
         });
         float Wet(in LandKind q) => Smooth(0.5f - (float)metre * 0.011f, 0.56f - (float)metre * 0.005f, q.Water);

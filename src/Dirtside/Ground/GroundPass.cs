@@ -83,7 +83,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         _gpu = gpu; _frame = frame; Earth = earth; var device = gpu.Device;
         try
         {
-            Map = new LandMapGpu(gpu); Tiles = new GroundTiles(gpu, earth); Trenches = new TrenchWorks(gpu, earth); Liquid = new Dirtside.Liquid.LiquidGpu(gpu, frame, earth);
+            Map = new LandMapGpu(gpu, glow: true); Tiles = new GroundTiles(gpu, earth); Trenches = new TrenchWorks(gpu, earth); Liquid = new Dirtside.Liquid.LiquidGpu(gpu, frame, earth);
             var folder = Path.Combine(AssetFolder.Find(), "textures", "ground");
             foreach (var (a, n) in TextureFiles(folder)) { _textures.Add(TextureLoad.FromFile(gpu, a, srgb: true)); _textures.Add(TextureLoad.FromFile(gpu, n, srgb: false)); }
             _textures.Add(TextureLoad.FromFile(gpu, Path.Combine(folder, "noise.png"), srgb: false));
@@ -97,12 +97,13 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
                 new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages),
                 new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages), new Binding(VkDescriptorType.StorageBuffer, 1, Stages), new Binding(VkDescriptorType.CombinedImageSampler, _textures.Count, Stages),
                 new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages), new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages),
+                new Binding(VkDescriptorType.CombinedImageSampler, 1, Stages), /* v0.3.7 (F21): binding 8, where cracks glow (ground_common.glsl glowMap) */
             ]);
             const VkImageLayout read = VkImageLayout.ShaderReadOnlyOptimal;
             _set.WriteSampled(0, 0, Tiles.Heights.View, _nearest, read); _set.WriteSampled(0, 1, Tiles.Kinds.View, _linear, read); _set.WriteSampled(0, 2, Tiles.Shape.View, _linear, read); _set.WriteSampled(0, 3, Tiles.Soil.View, _linear, read);
             _set.WriteBuffer(0, 4, VkDescriptorType.StorageBuffer, _patches.Buffer, new ByteSize64((ulong)MaxPatches * (ulong)sizeof(GroundPatch)));
             for (var i = 0; i < _textures.Count; i++) _set.WriteImage(0, 5, VkDescriptorType.CombinedImageSampler, _textures[i].View, Texture.Layout, i == _textures.Count - 1 ? _noiseSampler : _tileSampler, i);
-            _set.WriteSampled(0, 6, Map.Land.View, _linear, read); _set.WriteSampled(0, 7, Map.Seen.View, _linear, read);
+            _set.WriteSampled(0, 6, Map.Land.View, _linear, read); _set.WriteSampled(0, 7, Map.Seen.View, _linear, read); _set.WriteSampled(0, 8, Map.Glow!.View, _linear, read);
             _layout = device.CreatePipelineLayout([frame.Layout, _set.Layout, Liquid.SetLayout], [new VkPushConstantRange { StageFlags = Stages, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() }], null);
 
             var trench = new VertexInput(1, 3).AddBinding(0, ByteSize.Of<TrenchWorks.Vertex>(), VkVertexInputRate.Vertex)

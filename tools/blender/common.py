@@ -455,8 +455,8 @@ def export_glb(objects, path, max_tris, lod1_max=None):
     """Exports the given LOD objects (named LOD0 / LOD1) to a .glb. Fails when LOD0 is over `max_tris`
     triangles (or LOD1 over `lod1_max`), when a name is wrong or a transform is not applied."""
     names = sorted(o.name for o in objects)
-    if names not in (["LOD0"], ["LOD0", "LOD1"]):
-        raise ValueError(f"{path}: objects must be named LOD0 (and LOD1), got {names}")
+    if names not in (["LOD0"], ["LOD0", "LOD1"], ["LOD0", "LOD1", "LOD2"]):   # v0.3.7 (F33): vehicles have a third, farthest level
+        raise ValueError(f"{path}: objects must be named LOD0 (and LOD1, LOD2), got {names}")
     for obj in objects:
         if obj.type != "MESH":
             raise ValueError(f"{path}: {obj.name} is not a mesh")

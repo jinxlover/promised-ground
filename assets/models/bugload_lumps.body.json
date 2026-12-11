@@ -1,0 +1,12 @@
+{
+ "_": "Written by tools/blender/build_bugloads.py (v0.3.7, F32). Faces +X, origin at the middle of the load's foot. What a bug carries on its back (CrowdPart: Carry).",
+ "height": 0.5,
+ "radius": 0.45,
+ "acts": {},
+ "looks": {},
+ "glow": [
+  0,
+  0,
+  0
+ ]
+}

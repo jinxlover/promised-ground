@@ -19,9 +19,13 @@ layout(location = 0) out vec4 outColour;
 void main()
 {
     vec2 wrapped = worldPosition.xz + pc.origin.xy, whole = worldPosition.xz + pc.origin.zw;
-    vec3 dfdx = dFdx(worldPosition), dfdy = dFdy(worldPosition); gradX = dfdx.xz; gradY = dfdy.xz;
+    // v0.3.7 (F27): where the far ground is shaded once per 2x2 pixels (Render/GroundRate.cs), the card's differences span two pixels, so that square took a blurrier
+    // texture level and faded its detail early, and stood out from its full-rate neighbours as a mosaic. A fragment's own size (gl_FragCoord moves by it) brings them
+    // back to one pixel: both rates now read the same levels and fade alike. At full rate it is 1 and nothing changes.
+    vec2 shadeRate = max(vec2(abs(dFdx(gl_FragCoord.x)), abs(dFdy(gl_FragCoord.y))), vec2(1.0)); float rateBias = -log2(max(shadeRate.x, shadeRate.y));
+    vec3 dfdx = dFdx(worldPosition) / shadeRate.x, dfdy = dFdy(worldPosition) / shadeRate.y; gradX = dfdx.xz; gradY = dfdy.xz;
     float footprint = max(length(gradX), length(gradY));
-    vec4 kind = texture(baseKinds, kindAt);
+    vec4 kind = texture(baseKinds, kindAt, rateBias);
     vec4 soil = vec4(0.0); float rise = 0.0, trench = 4.0, sunk = 0.0; vec2 bend = vec2(0.0);
     if (changeAt.z >= 0.0)
     {
@@ -47,7 +51,7 @@ void main()
     // v0.2 (performance, Step 2c): mid and fine are read only where they are not all faded to 0.5 (the same values; the reads take the gradients, so a branch is safe).
     vec4 wide = noiseAt(wrapped, 128.0), mid = vec4(0.5), fine = vec4(0.5);
     if (footprint < 0.45) mid = mix(noiseAt(wrapped.yx, 16.0), vec4(0.5), smoothstep(0.10, 0.45, footprint)); // seen from far off, a pattern 16 m wide would show as a grid
-    float patches_ = texture(NOISE, whole.yx / 83.0).g * 0.75 + texture(NOISE, whole / 37.0).g * 0.25; // wets and drys, without a pattern that repeats in the wide view
+    float patches_ = texture(NOISE, whole.yx / 83.0, rateBias).g * 0.75 + texture(NOISE, whole / 37.0, rateBias).g * 0.25; // wets and drys, without a pattern that repeats in the wide view
     if (footprint < 0.2) fine = mix(noiseAt(wrapped, 4.0), vec4(0.5), smoothstep(0.04, 0.2, footprint));
     float road = (1.0 - kind.r) * 8.0, shore = (kind.g - 0.5) * 32.0 + (mid.g - 0.5) * 2.0 + (fine.g - 0.5) * 0.5, wet = kind.b;
 
@@ -105,7 +109,7 @@ void main()
     // ---- old fields: every few hundred steps another one, ploughed another way, the furrows overgrown and broken; only a hint left on some.
     if (road > 4.0 && footprint < 0.55)
     {
-        vec2 f = whole + (vec2(texture(NOISE, whole / 310.0).r, texture(NOISE, whole.yx / 310.0).g) - 0.5) * 90.0, cell = floor(f / 74.0);
+        vec2 f = whole + (vec2(texture(NOISE, whole / 310.0, rateBias).r, texture(NOISE, whole.yx / 310.0, rateBias).g) - 0.5) * 90.0, cell = floor(f / 74.0);
         float own = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5), strong = smoothstep(0.30, 0.55, own) * (0.45 + 0.55 * fract(own * 7.3));
         if (strong > 0.0)
         {
@@ -184,8 +188,8 @@ void main()
 
     // ---- From very far the patterns above would repeat, and rivers fall between the grid's points: there the land takes its colour from its own map, and slopes are drawn steeper than they are.
     float away = pc.misc.x > 0.0 ? smoothstep(0.9, 5.0, footprint) : 0.0, seen = 1.0, beyond = 0.0; vec2 onMap = whole * pc.misc.x + 0.5;
-    if (pc.misc.x > 0.0) { lie *= 1.0 + 1.6 * smoothstep(0.4, 2.5, footprint) * (1.0 - away); if (pc.misc.y > 0.0) { vec2 over = max(abs(onMap - 0.5) - 0.5, 0.0) / pc.misc.x; seen = texture(landSeen, onMap).r; beyond = smoothstep(0.0, 250.0, max(over.x, over.y)); seen *= 1.0 - beyond; } }
-    if (away > 0.0) { vec3 far = mix(pow(texture(landMap, onMap).rgb, vec3(2.2)) * LOOK(LOOK_FAR_LAND), vec3(0.03), beyond); s.albedo = mix(s.albedo, far, away); lie *= 1.0 - away; s.bend *= 1.0 - away; s.rough = mix(s.rough, 0.95, away); s.ao = mix(s.ao, 1.0, away); /* v0.1.3 (look, #44): from far, lakes stay water (the land's own shore), rivers come from the map's colour */ float lake = smoothstep(0.5, 3.0, shore); puddle = mix(puddle, lake, away); deep = mix(deep, max(deep, lake), away); }
+    if (pc.misc.x > 0.0) { lie *= 1.0 + 1.6 * smoothstep(0.4, 2.5, footprint) * (1.0 - away); if (pc.misc.y > 0.0) { vec2 over = max(abs(onMap - 0.5) - 0.5, 0.0) / pc.misc.x; seen = texture(landSeen, onMap, rateBias).r; beyond = smoothstep(0.0, 250.0, max(over.x, over.y)); seen *= 1.0 - beyond; } }
+    if (away > 0.0) { vec3 far = mix(pow(texture(landMap, onMap, rateBias).rgb, vec3(2.2)) * LOOK(LOOK_FAR_LAND), vec3(0.03), beyond); s.albedo = mix(s.albedo, far, away); lie *= 1.0 - away; s.bend *= 1.0 - away; s.rough = mix(s.rough, 0.95, away); s.ao = mix(s.ao, 1.0, away); /* v0.1.3 (look, #44): from far, lakes stay water (the land's own shore), rivers come from the map's colour */ float lake = smoothstep(0.5, 3.0, shore); puddle = mix(puddle, lake, away); deep = mix(deep, max(deep, lake), away); }
 
     // ---- cracks (item 32). Glowing: thin, sparse, dull deep red lines in the few volcanic districts the land map marks (its alpha; Ground/GlowField.cs), never within
     // startClear of a start nor inside our influence (the map leaves those out), never on living ground, dug ground or ground torn by tunnels (only districts glow).
@@ -194,10 +198,10 @@ void main()
     if (frame.lookCracks.w + frame.lookCracks.z > 0.0)
     {
         float every = frame.lookCracks.y, n = textureGrad(NOISE, whole / every, gradX / every, gradY / every).r, n2 = textureGrad(NOISE, whole.yx / (every * 3.7) + 0.31, gradX / (every * 3.7), gradY / (every * 3.7)).g;
-        float px = abs(n - 0.5) / max(fwidth(n), 1e-5), widthPx = frame.lookCracks.x / max(footprint, 1e-4);
+        float px = abs(n - 0.5) / max(abs(dFdx(n)) / shadeRate.x + abs(dFdy(n)) / shadeRate.y, 1e-5) /* v0.3.7 (F27): fwidth per pixel */, widthPx = frame.lookCracks.x / max(footprint, 1e-4);
         float lines = (1.0 - smoothstep(widthPx * 0.5, widthPx * 0.5 + 1.0, px)) * smoothstep(0.52, 0.66, n2) * min(1.0, widthPx + 0.25) * (1.0 - smoothstep(2.0, 3.0, footprint));
         float undug = 1.0 - smoothstep(0.2, 0.6, soil.a + soil.r * 0.5);
-        float district = pc.misc.x > 0.0 ? smoothstep(0.0, 0.4, texture(landMap, onMap).a * (1.0 - alive) * undug) : 0.0, scorched = smoothstep(0.55, 0.95, soil.b) * undug;
+        float district = pc.misc.x > 0.0 ? smoothstep(0.0, 0.4, texture(glowMap, onMap, rateBias).r * (1.0 - alive) * undug) /* v0.3.7 (F21): its own picture */ : 0.0, scorched = smoothstep(0.55, 0.95, soil.b) * undug;
         crack = lines * district;
         s.albedo *= 1.0 - frame.lookCracks.z * lines * max(district, scorched);
     }

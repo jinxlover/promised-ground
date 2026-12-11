@@ -7,6 +7,9 @@ lip (1.7 m nominal; the game stretches it to the real lip), Y = 0 is the earth w
 trench. In game space (glTF, Y up) that is x along, y up, +z into the trench. TrenchDressing.cs bends the modules
 along the trench centreline and leans them with the wall.
 Boards are UV-mapped onto single plank rows of weathered_brown_planks (14 boards per 2 m tile).
+v0.3.7 (F20): each wall module also gets a LOD1: the same boards (same rows, heights, tilt, sag, cuts and ends, the same texture and
+dirt) as plain boxes without bevels, two segments a board, and a six-sided stake. The game switches to it about 3-4 m from the camera
+(MeshPass.LodPixels), so it is the trench seen at every normal zoom: kept a real wall of planks, about a sixth of LOD0's triangles.
 """
 import math
 import os
@@ -27,10 +30,11 @@ PLANK_TILE = 2.0  # metres per texture repeat along the boards
 BURLAP_TILE = 0.4
 
 
-def board(builder, mat, x0, x1, z0, height, thickness, y_back, rng, row, tilt=0.0, sag=0.0, splinter_end=None):
-    """One plank: a bevelled box from x0 to x1 whose front face shows one plank row of the texture."""
+def board(builder, mat, x0, x1, z0, height, thickness, y_back, rng, row, tilt=0.0, sag=0.0, splinter_end=None, lod=0):
+    """One plank: a bevelled box from x0 to x1 whose front face shows one plank row of the texture. lod 1 (v0.3.7, F20): the same
+    board, two segments, no bevel; it draws the same numbers from rng, so both levels of a module match."""
     bm = bmesh.new()
-    segs = max(2, int((x1 - x0) / 0.25))
+    segs = max(2, int((x1 - x0) / 0.25)) if lod == 0 else 2
     # Build as a grid strip so the board can sag and twist a little.
     verts = []
     for i in range(segs + 1):
@@ -54,8 +58,9 @@ def board(builder, mat, x0, x1, z0, height, thickness, y_back, rng, row, tilt=0.
         end = verts[-1] if splinter_end == 1 else verts[0]
         for v in end:
             v.co.x += (rng.uniform(-0.06, 0.03)) * (1 if splinter_end == 1 else -1)
-    bmesh.ops.bevel(bm, geom=[e for e in bm.edges if e.calc_length() > 0.02], offset=0.0035, segments=1,
-                    affect="EDGES", profile=0.5)
+    if lod == 0:
+        bmesh.ops.bevel(bm, geom=[e for e in bm.edges if e.calc_length() > 0.02], offset=0.0035, segments=1,
+                        affect="EDGES", profile=0.5)
     bm.normal_update()
     u_off = rng.uniform(0, 1)
     v_lo = (row + 0.08) / PLANK_ROWS
@@ -76,7 +81,7 @@ def board(builder, mat, x0, x1, z0, height, thickness, y_back, rng, row, tilt=0.
     bm.free()
 
 
-def stake(builder, mat, x, y, z0, z1, radius, rng):
+def stake(builder, mat, x, y, z0, z1, radius, rng, sides=10):
     pts = [Vector((x + rng.uniform(-0.01, 0.01), y, z0 + (z1 - z0) * t)) for t in (0, 0.33, 0.66, 1.0)]
     pts[-1].x += rng.uniform(-0.03, 0.03)
     start = len(builder.verts)
@@ -84,7 +89,7 @@ def stake(builder, mat, x, y, z0, z1, radius, rng):
 
     def col(co, d, t):
         return (0.6, max(0.0, 1.0 - co.z / 0.5) * 0.9, 0.85, 1.0)
-    common.tube(builder, pts, radii, mat, 10, uv_scale=1.0, colour_fn=col, cap_end=True)
+    common.tube(builder, pts, radii, mat, sides, uv_scale=1.0, colour_fn=col, cap_end=True)
     # Wood grain along the stake: swap to u = height / tile, v inside one plank row.
     row = rng.randrange(PLANK_ROWS)
     for i in range(start, len(builder.verts)):
@@ -94,9 +99,14 @@ def stake(builder, mat, x, y, z0, z1, radius, rng):
 
 
 def revet_module(name, seed, broken=False, sagging=False):
+    """LOD0 and (v0.3.7, F20) LOD1 of one wall module, each from the same seed, so their boards are the same boards."""
     common.reset_scene()
-    rng = random.Random(seed)
     wood = common.material("planks")
+    return [revet_level(name, wood, seed, broken, sagging, lod) for lod in (0, 1)]
+
+
+def revet_level(name, wood, seed, broken, sagging, lod):
+    rng = random.Random(seed)
     b = common.MeshBuilder()
     z = 0.0
     k = 0
@@ -109,17 +119,17 @@ def revet_module(name, seed, broken=False, sagging=False):
         gap = rng.uniform(0.002, 0.008)
         if broken and k in (4, 7):
             cut = rng.uniform(0.3, 0.5)
-            board(b, wood, 0.0, cut, z, h, thick, 0.0, rng, row, tilt, 0, splinter_end=1)
+            board(b, wood, 0.0, cut, z, h, thick, 0.0, rng, row, tilt, 0, splinter_end=1, lod=lod)
             if k == 4:
-                board(b, wood, cut + rng.uniform(0.25, 0.4), 1.0, z, h, thick, 0.0, rng, row, tilt, 0, splinter_end=0)
+                board(b, wood, cut + rng.uniform(0.25, 0.4), 1.0, z, h, thick, 0.0, rng, row, tilt, 0, splinter_end=0, lod=lod)
         else:
-            board(b, wood, -0.01, 1.01, z, h, thick, 0.0, rng, row, tilt, sag)
+            board(b, wood, -0.01, 1.01, z, h, thick, 0.0, rng, row, tilt, sag, lod=lod)
         z += h + gap
         k += 1
     # Stake at the module start, in front of the boards, sticking up past the lip.
-    stake(b, wood, 0.0, -0.032 - 0.05, -0.05, DEPTH + rng.uniform(0.08, 0.22), 0.05, rng)
-    obj = b.build("LOD0")
-    print(f"{name}: {b.triangle_count()} tris")
+    stake(b, wood, 0.0, -0.032 - 0.05, -0.05, DEPTH + rng.uniform(0.08, 0.22), 0.05, rng, sides=10 if lod == 0 else 6)
+    obj = b.build(f"LOD{lod}")
+    print(f"{name} LOD{lod}: {b.triangle_count()} tris")
     return obj
 
 
@@ -183,18 +193,20 @@ def duckboard(name, seed):
 
 
 def export(name, obj, budget=3000):
+    objs = obj if isinstance(obj, list) else [obj]  # v0.3.7 (F20): a wall module brings LOD0 and LOD1
     path = os.path.join(common.MODELS, name + ".glb")
-    common.export_glb([obj], path, budget)
+    common.export_glb(objs, path, budget)
     common.save_work(name)
     if PREVIEW:
         import preview
-        preview.render([obj], os.path.join(common.PREVIEWS, name + ".png"), pitch=35, yaw=-35, size=700, samples=20)
+        preview.render([objs[0]], os.path.join(common.PREVIEWS, name + ".png"), pitch=35, yaw=-35, size=700, samples=20)
 
 
 if __name__ == "__main__":
     export("revet_a", revet_module("revet_a", 1))
     export("revet_b", revet_module("revet_b", 2, broken=True))
     export("revet_c", revet_module("revet_c", 3, sagging=True))
-    for i, s in enumerate((11, 12, 13)):
-        export(f"sandbag_{'abc'[i]}", sandbag(f"sandbag_{'abc'[i]}", s))
-    export("duckboard", duckboard("duckboard", 21))
+    if "--revet-only" not in ARGS:  # v0.3.7 (F20): with it, the wall modules alone; sandbags and duckboards stay as shipped
+        for i, s in enumerate((11, 12, 13)):
+            export(f"sandbag_{'abc'[i]}", sandbag(f"sandbag_{'abc'[i]}", s))
+        export("duckboard", duckboard("duckboard", 21))
