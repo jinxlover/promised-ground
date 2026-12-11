@@ -10,7 +10,7 @@ namespace Dirtside.Play;
 /// while aiming down the sights in first person (the rifle's own sights aim: Crowd/HeldView.cs draws the arms and rifle; the old box rifle is gone, Build 5 item 5). Vehicles: speed,
 /// a hull-and-turret arrow, a reload bar, ammunition; the scope is a black frame with a centre mark. Words are made only when a shown number changes.
 /// </summary>
-public sealed class DirectHud
+public sealed partial class DirectHud
 {
     private static readonly Vector4 Bone = Ui.Bone, Dim = new(0.78f, 0.735f, 0.64f, 0.45f), Back = new(0.05f, 0.05f, 0.05f, 0.55f), Orange = Ui.Glow, Red = new(0.95f, 0.18f, 0.12f, 1),
         Black = new(0, 0, 0, 1), Hit = new(1, 1, 1, 0.95f), Kill = new(0.95f, 0.22f, 0.12f, 1);

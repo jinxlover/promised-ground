@@ -26,34 +26,45 @@ public sealed partial class BattleSim
 
     private void CrewTick()
     {
-        if (_w is null) return; var gc = _d.GunCrew; var tps = ISimView.TicksPerSecond; var p = _d.People;
+        if (_w is null) return;
         for (var k = 0; k < _tubes.Length; k++)
         {
             var t = _tubes[k]; var q = _squads[Infantry + k]; if (t.Missing || Standing(q) == 0) { t.Broken = false; continue; }
-            var near = 0; var reach = MathF.Max(0, gc.BreakAt); for (var n = 0; n < q.SeenN; n++) { ref var s = ref _s[q.Seen[n]]; if (s.Alive && (s.X - t.X) * (s.X - t.X) + (s.Z - t.Z) * (s.Z - t.Z) < reach * reach) near++; }
-            if (near > 0) t.BugAt = (int)_tick;
-            var able = 0; var running = false; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able) continue; if (b.Broken) running = true; else able++; }
-            if (near > able && able > 0 && reach > 0) // more of them close than of us: they break and run
-            {
-                for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken) continue; b.Broken = true; b.Target = -1; b.Nerve = MathF.Min(b.Nerve, p.Broken); }
-                t.Broken = true; running = true; Log(_b[q.First].Id, false, Side.Humans, Choice.Run, Why.Crowded, t.X, t.Z, near);
-            }
-            if (running || t.Broken) { var to = CrewRally(q, t); t.RallyX = q.RallyX = to.X; t.RallyZ = q.RallyZ = to.Y; } else { q.RallyX = q.RallyZ = float.NaN; }
-            if (t.Broken && _tick - t.BugAt >= gc.QuietBack * tps) // quiet again: steadied, back to the gun
-            {
-                for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || !b.Broken) continue; b.Broken = false; b.Nerve = MathF.Max(b.Nerve, p.Shaken); }
-                t.Broken = false; q.RallyX = q.RallyZ = float.NaN; Log(_b[q.First].Id, false, Side.Humans, Choice.Rally, Why.Calm, t.X, t.Z, -1);
-            }
+            CrewNerve(q, t.X, t.Z, ref t.Broken, ref t.BugAt, ref t.RallyX, ref t.RallyZ);
         }
         PostCrewTick(); // v0.3.4 (contract; v034-sky): the post crews by the same rule
+    }
+
+    /// <summary>One crew's nerve, once a second (v0.3.4, v034-sky: the gun crews' rule, shared with the post crews): with more seen bugs within gunCrew.breakAt of the gun at x, z than
+    /// able crewmen, the whole crew breaks and runs (broken), and is steadied after gunCrew.quietBack seconds with none (bugAt: the last tick one was near). A flyer overhead is never "near":
+    /// the ground is what breaks a crew.</summary>
+    private void CrewNerve(Squad q, float x, float z, ref bool broken, ref int bugAt, ref float rallyX, ref float rallyZ)
+    {
+        var gc = _d.GunCrew; var tps = ISimView.TicksPerSecond; var p = _d.People;
+        var near = 0; var reach = MathF.Max(0, gc.BreakAt); for (var n = 0; n < q.SeenN; n++) { var j = q.Seen[n]; ref var s = ref _s[j]; if (s.Alive && !Flies(j) && (s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z) < reach * reach) near++; }
+        if (near > 0) bugAt = (int)_tick;
+        var able = 0; var running = false; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able) continue; if (b.Broken) running = true; else able++; }
+        if (near > able && able > 0 && reach > 0) // more of them close than of us: they break and run
+        {
+            for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken) continue; b.Broken = true; b.Target = -1; b.Nerve = MathF.Min(b.Nerve, p.Broken); }
+            broken = true; running = true; Log(_b[q.First].Id, false, Side.Humans, Choice.Run, Why.Crowded, x, z, near);
+        }
+        if (running || broken) { var to = CrewRallyAt(q, new Vector2(x, z)); rallyX = q.RallyX = to.X; rallyZ = q.RallyZ = to.Y; } else { q.RallyX = q.RallyZ = float.NaN; }
+        if (broken && _tick - bugAt >= gc.QuietBack * tps) // quiet again: steadied, back to the gun
+        {
+            for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || !b.Broken) continue; b.Broken = false; b.Nerve = MathF.Max(b.Nerve, p.Shaken); }
+            broken = false; q.RallyX = q.RallyZ = float.NaN; Log(_b[q.First].Id, false, Side.Humans, Choice.Rally, Why.Calm, x, z, -1);
+        }
     }
 
     /// <summary>Where a broken crew runs: the nearer of the nearest sound squad of ours (able, not broken, not a gun crew) and cover behind the gun (<see cref="BackTo"/>), skipping either if its
     /// straight way passes bugs the crew sees (selfCare.backClear). "Away" is worked out here, from the gun and the bugs the crew sees (<see cref="ThinnestAway"/>): a crew never runs
     /// Lives, so its own flee point is never set.</summary>
-    private Vector2 CrewRally(Squad q, Tube t)
+    private Vector2 CrewRally(Squad q, Tube t) => CrewRallyAt(q, new Vector2(t.X, t.Z));
+    /// <summary>The same from any gun's place (v0.3.4, v034-sky: a post's).</summary>
+    private Vector2 CrewRallyAt(Squad q, Vector2 from)
     {
-        var from = new Vector2(t.X, t.Z); var cover = BackTo(q, from, ThinnestAway(q, from), out var clear); var best = clear ? cover : new Vector2(float.NaN); var bd = clear ? Vector2.DistanceSquared(cover, from) : float.MaxValue;
+        var cover = BackTo(q, from, ThinnestAway(q, from), out var clear); var best = clear ? cover : new Vector2(float.NaN); var bd = clear ? Vector2.DistanceSquared(cover, from) : float.MaxValue;
         for (var k = 0; k < Infantry; k++)
         {
             var o = _squads[k]; if (o.Able < 2 || o.Nerve < _d.People.Shaken || o.Trade is not (Trade.Soldiers or Trade.Engineers) || o.Truck >= 0 || o.Enter >= 0) continue; var at = new Vector2(o.X, o.Z); var d = Vector2.DistanceSquared(at, from);
@@ -76,19 +87,26 @@ public sealed partial class BattleSim
     /// <summary>The crew's own think (from ThinkSquad, its own thread, writes only its men's tasks): while calm, one crewman pulls a wounded mate out to the gun's rear.</summary>
     private void CrewRescue(Squad q)
     {
-        if (!IsTubeCrew(q)) { PostRescue(q); return; } /* v0.3.4 (contract; v034-sky) */ var t = _tubes[q.I - Infantry]; var helpers = 0;
+        if (!IsTubeCrew(q)) { PostRescue(q); return; } /* v0.3.4 (contract; v034-sky) */ var t = _tubes[q.I - Infantry];
+        CrewRescueAt(q, t.Busy, t.Broken, t.BugAt, t.X, t.Z, t.Yaw);
+    }
+
+    /// <summary>The rescue itself, for any gun at x, z facing yaw (v0.3.4, v034-sky: shared with the post crews). Busy: the gun works now; broken, bugAt: as the crew's nerve has them.</summary>
+    private void CrewRescueAt(Squad q, bool busy, bool broken, int bugAt, float x, float z, float yaw)
+    {
+        var helpers = 0;
         for (var i = q.First; i < q.First + q.Count; i++)
         {
             ref var tk = ref _task[i]; if (tk.Duty != Duty.Help) continue; ref var b = ref _b[i]; var v = tk.Other;
             if (b.Able && !b.Broken && (uint)v < (uint)_b.Length && _b[v].Down && !_b[v].Stable && _b[v].Act != Act.Dead && (b.Carries == v || _b[v].Carrier < 0)) { helpers++; continue; }
             if (b.Carries >= 0) continue; tk.Duty = Duty.Hold; tk.Other = -1; tk.X = b.X; tk.Z = b.Z; tk.Node = -1;
         }
-        var gc = _d.GunCrew; var calm = !t.Busy && !t.Broken && _tick - t.BugAt > gc.RescueCalm * ISimView.TicksPerSecond; if (!calm || helpers > 0) return;
+        var gc = _d.GunCrew; var calm = !busy && !broken && _tick - bugAt > gc.RescueCalm * ISimView.TicksPerSecond; if (!calm || helpers > 0) return;
         for (var v = q.First; v < q.First + q.Count; v++)
         {
             ref var w = ref _b[v]; if (!w.Down || w.Stable || w.Act == Act.Dead || w.Carrier >= 0 || InDanger(w.X, w.Z)) continue; var best = -1; var bd = float.MaxValue;
             for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Carries >= 0) continue; var d = (b.X - w.X) * (b.X - w.X) + (b.Z - w.Z) * (b.Z - w.Z); if (d < bd) { bd = d; best = i; } }
-            if (best < 0) return; var back = new Vector2(t.X - MathF.Sin(t.Yaw) * gc.DragBack, t.Z - MathF.Cos(t.Yaw) * gc.DragBack); _task[best] = new Task { Duty = Duty.Help, Other = v, X = back.X, Z = back.Y, Node = -1, Why = Why.Bleeding }; return;
+            if (best < 0) return; var back = new Vector2(x - MathF.Sin(yaw) * gc.DragBack, z - MathF.Cos(yaw) * gc.DragBack); _task[best] = new Task { Duty = Duty.Help, Other = v, X = back.X, Z = back.Y, Node = -1, Why = Why.Bleeding }; return;
         }
     }
 

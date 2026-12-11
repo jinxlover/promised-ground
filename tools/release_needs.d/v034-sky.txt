@@ -1,0 +1,11 @@
+# v0.3.4 (v034-sky): files the game opens that this track added
+assets/places/sky_gun.place
+assets/places/sky_gun_ruin.place
+assets/places/sky_gun_mount.place
+assets/places/sky_gun_barrels.place
+assets/places/gun_nest.place
+assets/places/gun_nest_ruin.place
+assets/places/gun_nest_mount.place
+assets/places/gun_nest_barrels.place
+assets/ui/cards/building.sky_gun.png
+assets/ui/cards/building.gun_nest.png

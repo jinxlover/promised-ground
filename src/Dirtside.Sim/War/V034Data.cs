@@ -69,20 +69,22 @@ public sealed partial class BattleData
     /// <summary>The sky mount rule's numbers (v034-sky writes the rule, BattleSim.War.SkyGun.cs; v034-thatch uses it): Reach (m, true 3D), Least, Most (degrees it lays), Lowest (m above the
     /// ground a burst may be), Traverse, Elevate (rad/s with a whole crew), Rate (rounds/s), Burst (rounds), Pause (s between bursts), Speed (m/s of a round), AimError (degrees), FuzeError
     /// (share of the range), Barrels, Fan (degrees between barrels), MuzzleUp, MuzzleOut (m from the mount's foot), Look (s between target picks), OnBearing (degrees laid within which it
-    /// fires), HandCone (degrees round the crosshair a flyer sets the fuze by hand).</summary>
+    /// fires), HandCone (degrees round the crosshair a flyer sets the fuze by hand). Gap (v034-sky): m between two barrels side by side.</summary>
     public sealed record SkyMountData(float Reach = 350, float Least = 8, float Most = 85, float Lowest = 12, float Traverse = 1.2f, float Elevate = 0.9f, float Rate = 4, int Burst = 8, float Pause = 1.2f,
-        float Speed = 900, float AimError = 0.6f, float FuzeError = 0.04f, int Barrels = 2, float Fan = 0, float MuzzleUp = 1.6f, float MuzzleOut = 1.2f, float Look = 0.25f, float OnBearing = 1.5f, float HandCone = 4);
+        float Speed = 900, float AimError = 0.6f, float FuzeError = 0.04f, int Barrels = 2, float Fan = 0, float MuzzleUp = 1.6f, float MuzzleOut = 1.2f, float Look = 0.25f, float OnBearing = 1.5f, float HandCone = 4,
+        float Gap = 0.36f);
 
     /// <summary>v034-sky (B03). Mount: the twin mount (SkyMountData); Rounds: ready rounds by the mount at most; PerShell: rounds in one Shells good; HoodShare: share of a blast that reaches
-    /// the crew under the hood; Posts: [x, z, yaw degrees] of the layer, loader and spotter in the pit's own frame.</summary>
-    public sealed record SkyGunData(SkyMountData? Mount = null, int Rounds = 40, int PerShell = 10, float HoodShare = 0.15f, float[][]? Posts = null) { public SkyMountData M => Mount ?? new(); }
+    /// the crew under the hood; Posts: [left, ahead, turn degrees] of the layer, loader and spotter in the mount's own frame (they turn with the hood). Hood: m round the mount the hood
+    /// covers (its crew within it are hidden and shielded).</summary>
+    public sealed record SkyGunData(SkyMountData? Mount = null, int Rounds = 40, int PerShell = 10, float HoodShare = 0.15f, float[][]? Posts = null, float Hood = 1.6f) { public SkyMountData M => Mount ?? new(); }
 
     /// <summary>v034-sky: a sky round's burst (kg as Blast's size; Damage; Pen). It reaches only what flies.</summary>
     public sealed record SkyRoundData(float Kg = 0.08f, float Damage = 140, float Pen = 2);
 
-    /// <summary>v034-sky (B17). Arc: degrees of its fire, centred on its facing; Rounds: belts' rounds kept by the gun at most; Muzzle: the gun's height (m); Posts: [x, z, yaw degrees] of
-    /// the gunner and the loader; Magazine: rounds in one belt.</summary>
-    public sealed record GunNestData(float Arc = 120, int Rounds = 2400, float Muzzle = 1.15f, float[][]? Posts = null, int Magazine = 200);
+    /// <summary>v034-sky (B17). Arc: degrees of its fire, centred on its facing; Rounds: belts' rounds kept by the gun at most; Muzzle: the gun's height (m); Posts: [left, ahead, turn degrees]
+    /// of the gunner and the loader in the gun's frame (they turn with it); Magazine: rounds in one belt; Out: m from the post to the muzzle.</summary>
+    public sealed record GunNestData(float Arc = 120, int Rounds = 2400, float Muzzle = 1.15f, float[][]? Posts = null, int Magazine = 200, float Out = 1.0f);
 
     /// <summary>v034-thatch (B04). Most: at once; Crew; Rounds aboard at most; PerShell: rounds in one Shells good; CrateEvery: s between two refills from a store in reach; Moving: share of
     /// the mount's turning while the hull moves; Mount: its three-barrel mount (SkyMountData).</summary>

@@ -58,7 +58,7 @@ public sealed class RoundsPart : ILivePart
                 Left = r.Left, Lands = r.Lands, Seed = (uint)r.Serial * 2654435761u / 4294967296f * MathF.Tau };
         }
         // It bursts on the ground as it is now: a crater dug at its spot since it left lowers its end with it (the burst is drawn there too).
-        for (var i = 0; i < _keptN; i++) { ref var k = ref _kept[i]; k.ToY = c.Sim.Ground(k.ToX, k.ToZ) + 0.1f; }
+        for (var i = 0; i < _keptN; i++) { ref var k = ref _kept[i]; if (k.Kind != RoundKind.Sky) k.ToY = c.Sim.Ground(k.ToX, k.ToZ) + 0.1f; } // v0.3.4 (v034-sky): a sky round bursts in the air, where its fuze says
     }
 
     public void Frame(LiveContext c)
@@ -73,6 +73,7 @@ public sealed class RoundsPart : ILivePart
             float flight = k.Lands - k.Left, t = (float)(now - k.Left), tb = MathF.Max(0, (float)(before - k.Left));
             var at = RoundPath.At(from, to, flight, t); var pod = k.Kind is >= RoundKind.Pod and <= RoundKind.PodResin; /* v0.3.2 (contract): only the bugs' pods; the kinds after them are orbit's */
             var stone = k.Kind == RoundKind.Stone; /* v0.3.3 (v033-bomber): a Mourner's stone, falling the whole way: the bugs', tumbling as their pods do, no glow, no trail */ if ((pod || stone) && war is not null && !war.WatchedAt((float)(at.X + c.OriginX), (float)(at.Z + c.OriginZ))) continue; // nothing of the bugs' where nobody of ours watches
+            if (k.Kind == RoundKind.Sky) { _trails.Add(from, to, flight, t, new Vector4(tracer, look.TrailOurs)); continue; } // v0.3.4 (v034-sky): a 30 mm round is its tracer's streak only, no model (too small to see)
             var spin = k.Kind switch { RoundKind.Shell or RoundKind.ShellSmoke => look.SpinShell, RoundKind.Bomb or RoundKind.BombSmoke => look.SpinBomb, RoundKind.OrbitShell => look.SpinOrbit, RoundKind.FlightBomb => look.SpinFlightBomb,
                 RoundKind.Marker => look.SpinMarker, RoundKind.DropCrate or RoundKind.KitCrate => look.SpinDrop, _ => look.SpinPod } * MathF.Tau; // v0.3.2 (v032-orbit): the calls' rounds
             // The arc is its nose's (the fuze strikes the burst's point at the burst's moment, and the round leaves the muzzle nose first): the model's middle trails the nose by its length.

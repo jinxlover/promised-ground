@@ -568,6 +568,12 @@ grown work gives back part of its price (all of it while it is still growing); o
 Playing as us: **Deconstruct** dragged over (or clicked on) one of our ruins marks it, and labourers clear it as they clear a wreck.
 
 ### 1j.5 v034-sky: the Sky gun, the Gun nest
+No new keys. Both are built from the build list like any defence (the Sky gun after the research "Guns against the sky"), and each gets its own crew when finished.
+- **T** with the mouse on one of a Sky gun's crew: the Sky gun by hand. The mouse lays the guns (they follow at the crew's pace and never come below 8 degrees); hold **left** to fire;
+  each round bursts at the range of the flyer nearest the crosshair. **Right** narrows the sight. **T** again: low behind the mount; **T** once more or **Esc**: back to command.
+  The panel shows the rounds ready, where the guns point now (a ring), and the range the next round bursts at.
+- **T** with the mouse on one of a Gun nest's crew: its machine gun by hand, across its arc only. Hold **left** to fire, **right** for the sight, **R** for a new belt;
+  **T** or **Esc**: back to command.
 
 ### 1j.6 v034-thatch: the Thatch
 

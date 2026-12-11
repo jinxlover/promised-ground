@@ -686,6 +686,9 @@ PLACE_CLASS.update({"gun_tower": "medium", "plated_bunker": "medium", "muster_ha
 PLACE_CLASS.update({"gate": "medium", **{k: "medium" for k in ("wall_crib", "wall_crib_dented", "wall_crib_breached", "gate_leaf", "gate_leaf_bent", "ridge_piece", "ridge_piece_hurt", "ridge_charred")},
                     "wall_post": "small"})
 PLACE_PIECES |= {"wall_crib", "wall_crib_dented", "wall_crib_breached", "wall_post", "gate_leaf", "gate_leaf_bent", "ridge_piece", "ridge_piece_hurt", "ridge_charred"}
+# v0.3.4 (v034-sky): the Sky gun's pit and the Gun nest (tools/blender/humans/build_war.py), and their turning pieces drawn on their own (Places/MountDraw.cs), which have no ruin
+PLACE_CLASS.update({"sky_gun": "medium", "gun_nest": "small", **{k: "small" for k in ("sky_gun_mount", "sky_gun_barrels", "gun_nest_mount", "gun_nest_barrels")}})
+PLACE_PIECES |= {"sky_gun_mount", "sky_gun_barrels", "gun_nest_mount", "gun_nest_barrels"}
 WAR_JSON = os.path.join(PROJECT, "data", "battle", "war.json")
 
 
