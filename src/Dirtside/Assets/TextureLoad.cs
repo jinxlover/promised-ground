@@ -132,9 +132,75 @@ public static unsafe class TextureLoad
         }
     }
 
+    /// <summary>v0.3.8 (speed, G02): <see cref="Decode"/> for several files at once, on the processor's threads. A missing or broken file throws as Decode does
+    /// (the first one found, not wrapped).</summary>
+    public static DecodedImage[] DecodeAll(IReadOnlyList<string> paths)
+    {
+        var decoded = new DecodedImage[paths.Count];
+        try
+        {
+            Parallel.For(0, paths.Count, i => decoded[i] = Decode(paths[i]));
+        }
+        catch (AggregateException e) when (e.InnerExceptions.Count > 0)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerExceptions[0]).Throw();
+        }
+        return decoded;
+    }
+
+    /// <summary>v0.3.8 (speed, G02): a model's own set (its colour, normal and ARM maps) decoded side by side on the processor's threads, then sent to the card
+    /// with one submit and one wait instead of three. <paramref name="srgb"/> says which of <paramref name="paths"/> are colour maps.</summary>
+    public static Texture[] FromFiles(GpuContext gpu, IReadOnlyList<string> paths, IReadOnlyList<bool> srgb)
+    {
+        var decoded = DecodeAll(paths);
+        try
+        {
+            return UploadMany(gpu, decoded, srgb);
+        }
+        catch (Exception e) when (e is not InvalidDataException)
+        {
+            throw new InvalidOperationException($"Could not upload the textures {string.Join(", ", paths.Select(Path.GetFullPath))}: {e.Message}", e);
+        }
+    }
+
     /// <param name="clamp">v0.1.1 (the icon sheet): the sampler clamps to the edge instead of repeating, so pictures on a sheet's edge don't wrap to the far side.</param>
     /// <param name="mostLevels">v0.1.1: at most this many mip levels (the icon sheet: 4, so its 16 px gaps are still 2 px at the smallest); 0 or less: the full chain.</param>
-    public static Texture Upload(GpuContext gpu, DecodedImage decoded, bool srgb, bool clamp = false, int mostLevels = 0)
+    public static Texture Upload(GpuContext gpu, DecodedImage decoded, bool srgb, bool clamp = false, int mostLevels = 0) => UploadMany(gpu, [decoded], [srgb], clamp, mostLevels)[0];
+
+    /// <summary>v0.3.8 (speed, G02): several images, each made as <see cref="Upload"/> makes one, copied and mipmapped in one submit (one wait for the card).</summary>
+    public static Texture[] UploadMany(GpuContext gpu, IReadOnlyList<DecodedImage> images, IReadOnlyList<bool> srgb, bool clamp = false, int mostLevels = 0)
+    {
+        var made = new List<(VkImage Image, VmaAllocation Allocation, VkFormat Format, int Width, int Height, int Levels)>(images.Count);
+        var staged = new List<(VkBuffer Buffer, VmaAllocation Allocation)>(images.Count);
+        var done = new List<Texture>(images.Count);
+        try
+        {
+            for (var i = 0; i < images.Count; i++)
+            {
+                var (image, allocation, format, levels) = CreateImage(gpu, images[i], srgb[i], mostLevels);
+                made.Add((image, allocation, format, images[i].Width, images[i].Height, levels));
+                staged.Add(Stage(gpu, images[i]));
+            }
+            gpu.SubmitAndWait(commands =>
+            {
+                for (var i = 0; i < made.Count; i++) RecordUploadAndMips(commands, staged[i].Buffer, made[i].Image, made[i].Width, made[i].Height, made[i].Levels);
+            });
+            for (var i = 0; i < made.Count; i++) { var m = made[i]; done.Add(Finish(gpu, m.Image, m.Allocation, m.Format, m.Width, m.Height, m.Levels, clamp)); }
+            return [.. done];
+        }
+        catch
+        {
+            foreach (var t in done) t.Dispose();
+            for (var i = done.Count; i < made.Count; i++) gpu.Allocator.DestroyImage(made[i].Image, made[i].Allocation);
+            throw;
+        }
+        finally
+        {
+            foreach (var (buffer, allocation) in staged) gpu.Allocator.DestroyBuffer(buffer, allocation);
+        }
+    }
+
+    private static (VkImage Image, VmaAllocation Allocation, VkFormat Format, int Levels) CreateImage(GpuContext gpu, DecodedImage decoded, bool srgb, int mostLevels)
     {
         var format = srgb ? VkFormat.R8G8B8A8SRGB : VkFormat.R8G8B8A8UNorm;
         const VkFormatFeatureFlags needed = VkFormatFeatureFlags.BlitSrcBit | VkFormatFeatureFlags.BlitDstBit
@@ -146,7 +212,6 @@ public static unsafe class TextureLoad
         var width = decoded.Width;
         var height = decoded.Height;
         var levels = MipLevelCount(width, height); if (mostLevels > 0) levels = Math.Min(levels, mostLevels);
-        var size = ByteSize.Of<byte>() * decoded.Rgba.Length;
 
         Check(gpu.Allocator.CreateImage(
             new VkImageCreateInfo
@@ -164,62 +229,65 @@ public static unsafe class TextureLoad
             },
             new VmaAllocationCreateInfo { Usage = VmaMemoryUsage.AutoPreferDevice },
             out VkImage image, out VmaAllocation allocation, out VmaAllocationInfo _), "texture image");
+        return (image, allocation, format, levels);
+    }
 
+    /// <summary>The pixels in a buffer the card can copy from (freed by the caller once the copy has run).</summary>
+    private static (VkBuffer Buffer, VmaAllocation Allocation) Stage(GpuContext gpu, DecodedImage decoded)
+    {
+        var size = ByteSize.Of<byte>() * decoded.Rgba.Length;
+        Check(gpu.Allocator.CreateBuffer(
+            new VkBufferCreateInfo { Size = size, Usage = VkBufferUsageFlags.TransferSrcBit },
+            new VmaAllocationCreateInfo
+            {
+                Usage = VmaMemoryUsage.Auto,
+                Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
+            },
+            out var staging, out var stagingAllocation, out var stagingInfo), "texture staging buffer");
         try
         {
-            Check(gpu.Allocator.CreateBuffer(
-                new VkBufferCreateInfo { Size = size, Usage = VkBufferUsageFlags.TransferSrcBit },
-                new VmaAllocationCreateInfo
-                {
-                    Usage = VmaMemoryUsage.Auto,
-                    Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
-                },
-                out var staging, out var stagingAllocation, out var stagingInfo), "texture staging buffer");
-            try
-            {
-                decoded.Rgba.CopyTo(new Span<byte>((void*)stagingInfo.PMappedData, decoded.Rgba.Length));
-                Check(gpu.Allocator.FlushAllocation(stagingAllocation, ByteSize.Zero, size), "staging flush");
-                gpu.SubmitAndWait(commands => RecordUploadAndMips(commands, staging, image, width, height, levels));
-            }
-            finally
-            {
-                gpu.Allocator.DestroyBuffer(staging, stagingAllocation);
-            }
-
-            var view = gpu.Device.CreateImageView(
-                new VkImageViewCreateInfo
-                {
-                    Image = image,
-                    ViewType = VkImageViewType._2D,
-                    Format = format,
-                    SubresourceRange = Range(0, levels),
-                },
-                null);
-
-            var limit = gpu.PhysicalDevice.GetProperties().Limits.MaxSamplerAnisotropy;
-            var sampler = gpu.Device.CreateSampler(
-                new VkSamplerCreateInfo
-                {
-                    MagFilter = VkFilter.Linear,
-                    MinFilter = VkFilter.Linear,
-                    MipmapMode = VkSamplerMipmapMode.Linear,
-                    AddressModeU = clamp ? VkSamplerAddressMode.ClampToEdge : VkSamplerAddressMode.Repeat,
-                    AddressModeV = clamp ? VkSamplerAddressMode.ClampToEdge : VkSamplerAddressMode.Repeat,
-                    AddressModeW = clamp ? VkSamplerAddressMode.ClampToEdge : VkSamplerAddressMode.Repeat,
-                    AnisotropyEnable = true,
-                    MaxAnisotropy = MathF.Min(MaxAnisotropy, limit),
-                    MinLod = 0f,
-                    MaxLod = levels,
-                },
-                null);
-
-            return new Texture(gpu, image, allocation, view, sampler, format, width, height, levels);
+            decoded.Rgba.CopyTo(new Span<byte>((void*)stagingInfo.PMappedData, decoded.Rgba.Length));
+            Check(gpu.Allocator.FlushAllocation(stagingAllocation, ByteSize.Zero, size), "staging flush");
+            return (staging, stagingAllocation);
         }
         catch
         {
-            gpu.Allocator.DestroyImage(image, allocation);
+            gpu.Allocator.DestroyBuffer(staging, stagingAllocation);
             throw;
         }
+    }
+
+    /// <summary>The view and sampler of an image whose levels are filled (the caller frees the image if this fails).</summary>
+    private static Texture Finish(GpuContext gpu, VkImage image, VmaAllocation allocation, VkFormat format, int width, int height, int levels, bool clamp)
+    {
+        var view = gpu.Device.CreateImageView(
+            new VkImageViewCreateInfo
+            {
+                Image = image,
+                ViewType = VkImageViewType._2D,
+                Format = format,
+                SubresourceRange = Range(0, levels),
+            },
+            null);
+
+        var limit = gpu.PhysicalDevice.GetProperties().Limits.MaxSamplerAnisotropy;
+        var sampler = gpu.Device.CreateSampler(
+            new VkSamplerCreateInfo
+            {
+                MagFilter = VkFilter.Linear,
+                MinFilter = VkFilter.Linear,
+                MipmapMode = VkSamplerMipmapMode.Linear,
+                AddressModeU = clamp ? VkSamplerAddressMode.ClampToEdge : VkSamplerAddressMode.Repeat,
+                AddressModeV = clamp ? VkSamplerAddressMode.ClampToEdge : VkSamplerAddressMode.Repeat,
+                AddressModeW = clamp ? VkSamplerAddressMode.ClampToEdge : VkSamplerAddressMode.Repeat,
+                AnisotropyEnable = true,
+                MaxAnisotropy = MathF.Min(MaxAnisotropy, limit),
+                MinLod = 0f,
+                MaxLod = levels,
+            },
+            null);
+
+        return new Texture(gpu, image, allocation, view, sampler, format, width, height, levels);
     }
 
     private static void RecordUploadAndMips(CommandBuffer commands, VkBuffer staging, VkImage image, int width, int height, int levels)
