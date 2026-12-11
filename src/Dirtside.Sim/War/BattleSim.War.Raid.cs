@@ -261,7 +261,7 @@ public sealed partial class BattleSim
                 var d = (b.X - s.X) * (b.X - s.X) + (b.Z - s.Z) * (b.Z - s.Z); if (d < bd) { bd = d; best = i; }
             }
         }
-        if (best < 0) return; ref var f = ref _b[best]; _errand[best] = ErrandCradle; _cradleOf[best] = ci + 1; c.Bug = best; c.BugId = f.Id; c.Held = false;
+        if (best < 0) return; Stir(best); ref var f = ref _b[best]; _errand[best] = ErrandCradle; _cradleOf[best] = ci + 1; c.Bug = best; c.BugId = f.Id; c.Held = false;
         f.Threat = -1; f.Wait = 0; f.Work = 0; if (f.InTrench) { f.InTrench = false; f.Node = -1; } _task[best] = new Task { Duty = Duty.Fetch, X = s.X, Z = s.Z, Node = -1, Other = -1 };
         Think("A Basket bug goes for the young", s.X, s.Z);
     }

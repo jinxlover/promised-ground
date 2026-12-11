@@ -36,7 +36,7 @@ public sealed partial class BattleSim
                     var d = (b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z); if (d < bd) { bd = d; best = i; }
                 }
             }
-            if (best < 0) continue; ref var c = ref _b[best]; _errand[best] = ErrandStrip; _strip[best] = r + 1; _stripTaken[r] = true; busy++; c.Job = BodyJob.Salvaging; c.Wait = 0; if (c.InTrench) { c.InTrench = false; c.Node = -1; }
+            if (best < 0) continue; Stir(best); ref var c = ref _b[best]; _errand[best] = ErrandStrip; _strip[best] = r + 1; _stripTaken[r] = true; busy++; c.Job = BodyJob.Salvaging; c.Wait = 0; if (c.InTrench) { c.InTrench = false; c.Node = -1; }
             _task[best] = new Task { Duty = Duty.Scout, X = x, Z = z, Node = -1, Other = -1 }; Think(list[r].Kind == WreckKind.Ruin ? "A Biter is sent to strip one of their ruins" : list[r].Kind == WreckKind.Carcass ? "A Biter is sent to strip one of the big dead" /* v0.3.5 (v035-bugs, C15) */ : "A Biter is sent to strip one of their wrecks", x, z);
         }
     }

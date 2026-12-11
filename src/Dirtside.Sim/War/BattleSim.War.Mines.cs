@@ -159,7 +159,7 @@ public sealed partial class BattleSim
                 var i = _freeBiters[k]; if (i < 0) continue; var n = _freeHouse[k]; if ((uint)n < (uint)_box.Length && _box[n].Far(spot.X, spot.Y, reach)) continue;
                 ref readonly var b = ref _b[i]; var d = (b.X - spot.X) * (b.X - spot.X) + (b.Z - spot.Y) * (b.Z - spot.Y); if (d < bd) { bd = d; best = i; at = k; }
             }
-            if (best < 0) continue; _freeBiters[at] = -1; ref var c = ref _b[best]; _errand[best] = ErrandSalvage; _salvage[best] = p + 1; bk.Claim[p] = c.Id + 1; c.Job = BodyJob.Salvaging; c.Wait = 0; if (c.InTrench) { c.InTrench = false; c.Node = -1; }
+            if (best < 0) continue; Stir(best); _freeBiters[at] = -1; ref var c = ref _b[best]; _errand[best] = ErrandSalvage; _salvage[best] = p + 1; bk.Claim[p] = c.Id + 1; c.Job = BodyJob.Salvaging; c.Wait = 0; if (c.InTrench) { c.InTrench = false; c.Node = -1; }
             _task[best] = new Task { Duty = Duty.Scout, X = spot.X, Z = spot.Y, Node = -1, Other = -1 }; Think("A Biter is sent to dig out a mine", spot.X, spot.Y);
         }
     }
