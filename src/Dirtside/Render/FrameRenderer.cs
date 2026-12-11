@@ -13,17 +13,19 @@ namespace Dirtside.Render;
 /// <param name="VolumeDivisor">Explosion ray march resolution divisor (1 = every pixel).</param>
 /// <param name="WindowRenderScale">The live window renders at this share of its 1920x1080 size and scales the
 /// picture up (captures and the bench at a given size ignore it unless asked).</param>
+/// <param name="HeroSteps">v0.3.8 (contract): how many steps, rays or taps the close-up beauty takes, as a share of its own first numbers (frame.hero.w):
+/// low 0 (none: the hero share is 0), normal 1, high 1.5.</param>
 public sealed record Quality(string Name, int ShadowResolution, int SsaoSamples, int DofTaps, float LodPixels, int VolumeDivisor = 1,
-    float WindowRenderScale = 1f, bool SmallVolumes = false)
+    float WindowRenderScale = 1f, bool SmallVolumes = false, float HeroSteps = 1f)
 {
     public static Quality Parse(string name) => name switch
     {
         // The explosion march fills a quarter of the pixels a frame (divisor 2) and keeps the rest from its own history (VolumePass); high marches every pixel.
         "normal" => new Quality("normal", 2048, 12, 48, 150f, 2),
-        "high" => new Quality("high", 4096, 16, 64, 90f, 1),
+        "high" => new Quality("high", 4096, 16, 64, 90f, 1, HeroSteps: 1.5f),
         // For a slower or busy GPU: the explosion march at a quarter of the pixels as on normal,
-        // fewer SSAO samples and DoF taps, meshes switch to their far level sooner, and the window renders 1600x900.
-        "low" => new Quality("low", 2048, 8, 32, 250f, 2, 1600f / 1920f, true),
+        // fewer SSAO samples and DoF taps, meshes switch to their far level sooner, and the window renders 1600x900. No close-up beauty (v0.3.8).
+        "low" => new Quality("low", 2048, 8, 32, 250f, 2, 1600f / 1920f, true, HeroSteps: 0f),
         _ => throw new ArgumentException($"Unknown quality '{name}'. Use normal, high or low.", nameof(name)),
     };
 
@@ -354,8 +356,8 @@ public sealed class FrameRenderer : IDisposable
             InvViewProjNoJitter = inverseNoJitter,
             PrevViewProj = previous,
             Camera = new Vector4(eye, time),
-            // Penumbra half angle ~0.7 degrees: a little wider than the sun's disc (the reference's shadows are crisp).
-            SunDirection = new Vector4(Vector3.Normalize(Sun.Direction), 0.012f),
+            // Penumbra half angle ~0.7 degrees: a little wider than the sun's disc (the reference's shadows are crisp). v0.3.8 (contract): planet.json look.light.sunDisc.
+            SunDirection = new Vector4(Vector3.Normalize(Sun.Direction), Look.Light.SunDisc),
             SunColour = new Vector4(Sun.Colour, Quality.ShadowResolution),
             SkyColour = new Vector4(Sun.SkyColour, camera.Near),
             GroundColour = new Vector4(Ground is null ? GroundBounce(Sun) : (Sun.Colour * MathF.Max(Sun.Direction.Y, 0f) + Sun.SkyColour) * new Vector3(Look.Bounce[0], Look.Bounce[1], Look.Bounce[2]), Ground is null ? 1f : Look.BounceAo),
@@ -367,6 +369,7 @@ public sealed class FrameRenderer : IDisposable
             Jitter = new Vector4(jitter, frameIndex, 0f),
             Wind = new Vector4(WindNow.Way, WindNow.Travelled.X, WindNow.Travelled.Y), // v0.1.7 (item 6): the one wind
         };
+        HeroShare.Update(ref constants, camera, aspect, width, Quality, Look.Hero); // v0.3.8 (contract): before the look slots, which may read it
         LookConstants(ref constants, Look, Day);
         for (var c = 0; c < ShadowPass.CascadeCount; c++)
         {
@@ -521,6 +524,7 @@ public sealed class FrameRenderer : IDisposable
         // v0.1.2 (night W1, B4 critic 2): the haze tint and the glow round the light follow the hour (look.day.keys), so the sun's ember halo never sits round the moon.
         if (day is { } d) { c.LookColours[HazeTintSlot] = new Vector4(d.HazeTint, 0f); c.LookColours[SkyGlowSlot] = new Vector4(d.SkyGlow, 0f); }
         NightConstants(ref c, k, day);
+        LookSlots.Fill(ref c, k, day); // v0.3.8 (contract): each looks track's own slots, last, so they may read the rest of the look
     }
     private static readonly int FungusCapSlot = Array.IndexOf(Dirtside.Sim.Battle.BattleData.PlanetLook.ColourNames, "fungusCap");
     private static readonly int HazeTintSlot = Array.IndexOf(Dirtside.Sim.Battle.BattleData.PlanetLook.ColourNames, "hazeTint"), SkyGlowSlot = Array.IndexOf(Dirtside.Sim.Battle.BattleData.PlanetLook.ColourNames, "skyGlow");
