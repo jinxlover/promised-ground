@@ -22,7 +22,9 @@ public sealed partial class BattleData
         {
             if (!(float.IsFinite(dust) && dust >= 0)) throw new InvalidDataException($"planet.json look.air.dust: {dust} is out of range");
             if (!(float.IsFinite(dustHeight) && dustHeight > 0)) throw new InvalidDataException($"planet.json look.air.dustHeight: {dustHeight} is out of range");
-            if (!(float.IsFinite(dustNear) && dustNear >= 0)) throw new InvalidDataException($"planet.json look.air.dustNear: {dustNear} is out of range");
+            // dustNear above 0 (the band's soft near end is a smoothstep from it to 1.5 times it). The settings keep the two apart (dustNear 0.1 to 1, dustFar
+            // 1.1 to 8), so no pair of their values can stop a war from starting.
+            if (!(float.IsFinite(dustNear) && dustNear > 0)) throw new InvalidDataException($"planet.json look.air.dustNear: {dustNear} is out of range (above 0)");
             if (!(float.IsFinite(dustFar) && dustFar > dustNear)) throw new InvalidDataException($"planet.json look.air.dustFar: {dustFar} is out of range (more than dustNear)");
             if (fogEvery is < 1 or > 8) throw new InvalidDataException($"planet.json look.air.fogEvery: {fogEvery} is out of range (1 to 8)");
             if (!(float.IsFinite(smallVolume) && smallVolume >= 0)) throw new InvalidDataException($"planet.json look.air.smallVolume: {smallVolume} is out of range");

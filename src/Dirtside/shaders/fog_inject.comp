@@ -102,15 +102,17 @@ void main()
     // slices between lookAir.z and .w metres from the camera, faded in and out over half that distance again so the band never shows as a slab. It thins
     // out upward over lookAir.y metres from the level of the ground where the camera looks, drifts with the wind and is patchy, so open air stays clean and
     // mostly the difference between sun and shadow shows. Cells: 0.1-0.3 m across at 12-40 m views, 2.4-8 m deep, so shafts across the view are sharp and
-    // shafts along it soft.
+    // shafts along it soft. Its far end comes in toward the near one as the close-up share falls (and its thickness falls with it), so how many cells trace
+    // a sun ray for it fades to none with the zoom too, never all of them for a dust too thin to see. None at a body's eye (lookAir.x 0 there).
     vec4 air = frame.lookAir;
     if (air.x > 0.0)
     {
-        float along = fogDistance(float(cell.z) + o.z);
-        float band = smoothstep(air.z, air.z * 1.5, along) * (1.0 - smoothstep(air.w / 1.5, air.w, along));
+        float along = fogDistance(float(cell.z) + o.z), far = mix(air.z, air.w, clamp(frame.hero.x, 0.0, 1.0));
+        float band = smoothstep(air.z, air.z * 1.5, along) * (1.0 - smoothstep(far / 1.5, far, along));
         if (band > 0.0)
         {
-            float ground = eye.y + fogRay(vec2(0.5)).y * frame.hero.z; // the level of the ground where the camera looks
+            // The level of the ground where the camera looks: the commander's camera looks straight at its focus, which lies on the ground, frame.hero.z away.
+            float ground = eye.y + fogRay(vec2(0.5)).y * frame.hero.z;
             float h = p.y - ground, high = air.y;
             // Down to two thicknesses below that level (hollows and craters), nothing past four thicknesses up.
             float rise = exp(-max(h, 0.0) / high) * (1.0 - smoothstep(3.0 * high, 4.0 * high, h)) * smoothstep(-2.0 * high, -high, h);

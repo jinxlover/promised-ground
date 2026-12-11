@@ -27,7 +27,7 @@ layout(set = 0, binding = 9) uniform RtUniforms
 {
     vec4 distances;   // x sun ray m, y AO ray m, z bounce ray m, w past this from the camera the sun ray tests still things only
     vec4 counts;      // x AO rays, y bounce every n-th pixel, z shadowed lights per pixel, w bolt lights cast shadows within this of the camera, m
-    vec4 biases;      // x ray start bias m, y more per metre from the camera, z share of the traced bounce in ambient, w fog slices per sun ray
+    vec4 biases;      // x ray start bias m, y more per metre from the camera, z share of the traced bounce in ambient, w frames between a fog cell's sun rays (fog_inject.comp)
     vec4 frame;       // x frame number, y instances in the scene, zw where the camera looks on the ground (picture x, z): the traced ground is finest round it
 } rt;
 // Per instance, by the custom index a hit reports: rgb flat colour, a glow (how strongly it burns); a below 0 marks the ground, which faces up

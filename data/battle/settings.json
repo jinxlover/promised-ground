@@ -2137,8 +2137,8 @@
     {"tab": "Planet", "group": "Air", "at": "planet.look.air", "track": "v038-air", "numbers": {
       "dust": {"name": "Dust in the air near what you look at", "means": "How thick a metre of it is, close up only (0 none). A low sun throws shafts through it. The picture only.", "range": [0, 0.02], "more": true},
       "dustHeight": {"name": "Dust thins out over (m up)", "means": "", "range": [0.5, 50], "more": true},
-      "dustNear": {"name": "Dust from (x the focus distance)", "means": "How far from the camera it starts, times the distance to where the camera looks.", "range": [0, 2], "more": true},
-      "dustFar": {"name": "Dust to (x the focus distance)", "means": "How far from the camera it ends, times the distance to where the camera looks.", "range": [0.5, 8], "more": true},
+      "dustNear": {"name": "Dust from (x the focus distance)", "means": "How far from the camera it starts, times the distance to where the camera looks.", "range": [0.1, 1], "more": true},
+      "dustFar": {"name": "Dust to (x the focus distance)", "means": "How far from the camera it ends, times the distance to where the camera looks.", "range": [1.1, 8], "more": true},
       "fogEvery": {"name": "Smoke and dust light every (frames)", "means": "1: the sun's light in smoke and dust is worked out every frame; 2: every other frame (cheaper).", "range": [1, 8], "step": 1, "more": true},
       "smallVolume": {"name": "Smoke lit at half detail when smaller than (m)", "means": "", "range": [0, 100], "more": true},
       "farVolume": {"name": "... or farther than (m)", "means": "From where the camera looks.", "range": [1, 2000], "more": true} } },

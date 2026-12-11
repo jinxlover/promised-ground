@@ -399,8 +399,12 @@ float volumeSunTransmittance(vec3 p)
         // box outline wherever the cloud's shadow reached it. Fade toward 1 as the ray's path through the box (in
         // metres; d is per metre) shrinks to nothing at that silhouette.
         float path = span.y - max(span.x, 0.0);
-        // v0.3.8 (air, G14): where a cell of the grid is two pixels or more across, read it smoothly (eight taps), so its cells never show as squares.
-        float lit = volumeCellPixels(i, p) >= 2.0 ? volumeLightSmooth(q, i).r : textureLod(volumeLight, volumeLightCoord(q, i), 0.0).r;
+        // v0.3.8 (air, G14): close up (frame.hero.x, the close-up share), where a cell of the grid is two pixels or more across, read it smoothly as well
+        // (eight taps more), so its cells never show as squares; eased in over the first quarter of the share, so there is no jump. Wide views (share 0)
+        // read one tap, as before: they cost what they did.
+        float lit = textureLod(volumeLight, volumeLightCoord(q, i), 0.0).r;
+        if (frame.hero.x > 0.0 && volumeCellPixels(i, p) >= 2.0)
+            lit = mix(lit, volumeLightSmooth(q, i).r, min(frame.hero.x * 4.0, 1.0));
         t *= mix(1.0, lit, smoothstep(0.0, 2.5, path));
     }
     return t;
