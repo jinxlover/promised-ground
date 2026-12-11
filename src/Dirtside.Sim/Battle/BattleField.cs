@@ -7,6 +7,8 @@ public readonly record struct Block(string Kind, float X, float Z, float Yaw, fl
 {
     /// <summary>False: only there to be seen (a lamp, a belt, wire).</summary>
     public bool Stops { get; init; } = true;
+    /// <summary>v0.3.4 (v034-walls): a gate's leaves: they stop bodies while shut, but every way map and vehicle plan sees open ground there (bugs path to gates; ours walk up and so open them).</summary>
+    public bool Door { get; init; }
     /// <summary>How far the middle of its box lies before its origin, along its facing.</summary>
     public float Ahead { get; init; }
     public float Busy { get; init; }

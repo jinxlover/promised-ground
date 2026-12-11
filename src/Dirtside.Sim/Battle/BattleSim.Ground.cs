@@ -35,7 +35,7 @@ public sealed partial class BattleSim
         var waiting = _field.Land?.SlumpsWaiting ?? 0; _g.Crater(x, z, r); var waited = (_field.Land?.SlumpsWaiting ?? 0) > waiting;
         Record(new GroundOp(GroundOpKind.Crater, x, z, r, 0, Flags: waited ? (byte)1 : (byte)0), whose);
     }
-    private void GroundTrench(float x0, float z0, float x1, float z1, Side whose) { _g.Trench(x0, z0, x1, z1); Record(new GroundOp(GroundOpKind.Trench, x0, z0, x1, z1), whose); }
+    private void GroundTrench(float x0, float z0, float x1, float z1, Side whose, bool bare = false) { _g.Trench(x0, z0, x1, z1, bare); Record(new GroundOp(GroundOpKind.Trench, x0, z0, x1, z1, Flags: bare ? (byte)1 : (byte)0), whose); } // v0.3.4 (v034-walls): Flags bit 0 bare (a wall's ditch: no timber; docs/ONLINE.md 12)
     private void GroundScoop(float x0, float z0, float x1, float z1, float by, bool cover, Side whose) { _g.Scoop(x0, z0, x1, z1, by, cover); if (by != 0) Record(new GroundOp(GroundOpKind.Scoop, x0, z0, x1, z1, by), whose); }
     private void GroundMound(float x, float z, float r, float height, Side whose) { _g.Mound(x, z, r, height); Record(new GroundOp(GroundOpKind.Mound, x, z, r, height), whose); }
     private void GroundSpiral(float x, float z, float yaw, float r, float depth, float turns, int steps, float under, Side whose)

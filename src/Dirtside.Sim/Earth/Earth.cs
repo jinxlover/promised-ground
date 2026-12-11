@@ -40,7 +40,8 @@ public sealed class EarthChanges : IReadOnlyList<EarthChange>
 }
 
 /// <summary>One dug piece of trench, for the timber on its walls.</summary>
-public readonly record struct TrenchPiece(double X0, double Z0, double X1, double Z1);
+/// <summary>A straight piece of dug trench. v0.3.4 (v034-walls): Bare, a wall's raw ditch: nobody timbers it.</summary>
+public readonly record struct TrenchPiece(double X0, double Z0, double X1, double Z1, bool Bare = false);
 
 /// <summary>
 /// The ground as it is now: untouched <see cref="ILand"/> plus everything done to it, kept for ever.
@@ -373,9 +374,9 @@ public sealed partial class Earth : ILoaded
     }
 
     /// <summary>Digs trench along a straight piece. Pieces join wherever they touch, so any line, bend or crossing can be dug.</summary>
-    public void Dig(double x0, double z0, double x1, double z1)
+    public void Dig(double x0, double z0, double x1, double z1, bool bare = false)
     {
-        _trenches.Add(new TrenchPiece(x0, z0, x1, z1)); var half = new Vector2((float)(x1 - x0) / 2, (float)(z1 - z0) / 2); var len2 = Math.Max(1e-6f, half.LengthSquared());
+        _trenches.Add(new TrenchPiece(x0, z0, x1, z1, bare)); /* v0.3.4 (v034-walls): a wall's ditch is bare */ var half = new Vector2((float)(x1 - x0) / 2, (float)(z1 - z0) / 2); var len2 = Math.Max(1e-6f, half.LengthSquared());
         Each((x0 + x1) / 2, (z0 + z1) / 2, Math.Abs(half.X) + NoTrench, Math.Abs(half.Y) + NoTrench, true, true, new Dug(half, len2, _heap));
     }
 

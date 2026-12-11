@@ -66,7 +66,7 @@ public sealed partial class BattleSim
     {
         var pd = Pd; men = MenNear(x, z, pd.MenWithin, Stale, out _, out _); guns = GunsNear(x, z, pd.GunsWithin); var lines = LinesNear(x, z, pd.LinesWithin); sector = SectorAt(x, z, false);
         var scale = sector >= 0 && _hive.Sectors.Sectors[sector].ManScale > 0 ? _hive.Sectors.Sectors[sector].ManScale : 1;
-        var need = MathF.Max(1, pd.Base + pd.PerMan * men * scale + pd.PerGun * guns + pd.PerLine * lines + Wd.Need * DefencesNear(x, z, pd.LinesWithin, Purpose.Wire) + Trd.Need * DefencesNear(x, z, pd.LinesWithin, Purpose.Traps)); // v0.1.2 (defences W3): known wire and traps (wire.need, traps.need)
+        var need = MathF.Max(1, pd.Base + pd.PerMan * men * scale + pd.PerGun * guns + pd.PerLine * lines + Wd.Need * DefencesNear(x, z, pd.LinesWithin, Purpose.Wire) + Trd.Need * DefencesNear(x, z, pd.LinesWithin, Purpose.Traps) + Wl.Need * DefencesNear(x, z, pd.LinesWithin, Purpose.Wall)); /* v0.3.4 (v034-walls): a known wall (walls.need) */ // v0.1.2 (defences W3): known wire and traps (wire.need, traps.need)
         if (_dark > 0.001f && Nd.Bold < 1 && !LightKnownNear(x, z)) need = MathF.Max(1, need * (1 + (Math.Clamp(Nd.Bold, 0, 1) - 1) * _dark)); // night.bold: it knows our men are half blind, unless it knows a spotlight watches there
         return need;
     }

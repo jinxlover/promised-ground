@@ -167,7 +167,7 @@ public sealed unsafe class TrenchWorks(GpuContext gpu, Earth earth) : IDisposabl
         if (_run.Length < all.Count) _run = new Run[Math.Max(all.Count, _run.Length * 2)]; var m = 0; const double Step = 0.01, Off = 0.1; var turn = (long)Math.Round(Math.PI / Step);
         for (var i = 0; i < all.Count; i++)
         {
-            var t = all[i]; double dx = t.X1 - t.X0, dz = t.Z1 - t.Z0, l = Math.Sqrt(dx * dx + dz * dz); if (l < 1e-4) continue; dx /= l; dz /= l;
+            var t = all[i]; if (t.Bare) continue; /* v0.3.4 (v034-walls): a wall's ditch is a raw scar: no timber */ double dx = t.X1 - t.X0, dz = t.Z1 - t.Z0, l = Math.Sqrt(dx * dx + dz * dz); if (l < 1e-4) continue; dx /= l; dz /= l;
             var a = Math.Atan2(dz, dx); if (a < 0) { a += Math.PI; dx = -dx; dz = -dz; } var ka = (long)Math.Round(a / Step); if (ka >= turn) { ka = 0; dx = -dx; dz = -dz; } // half a turn round is the same line
             double o = -t.X0 * dz + t.Z0 * dx, s0 = t.X0 * dx + t.Z0 * dz, s1 = t.X1 * dx + t.Z1 * dz;
             _run[m++] = new Run { KA = ka, KO = (long)Math.Round(o / Off), Ux = dx, Uz = dz, O = o, S0 = Math.Min(s0, s1), S1 = Math.Max(s0, s1) };

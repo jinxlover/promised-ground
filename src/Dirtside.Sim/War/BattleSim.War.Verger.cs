@@ -43,9 +43,9 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A line of ours that can be filled: our trench or bank line, standing, with at least one dug stretch.</summary>
-    private bool HillLineOk(Structure? s) => s is { Ruin: false, Side: Side.Humans } && s.Long > 0 && Dug(KindOf(s)) && HillDugMetres(s) > 0;
-    /// <summary>Metres of the line laid in the ground now.</summary>
-    private float HillDugMetres(Structure s) { var n = StretchCount(s); var m = 0f; for (var k = 0; k < n && k < 64; k++) if (LaidSpan(s, k, out var lo, out var hi)) m += hi - lo; return m; }
+    private bool HillLineOk(Structure? s) => s is { Ruin: false, Side: Side.Humans } && s.Long > 0 && (Dug(KindOf(s)) || KindOf(s).Does == Purpose.Wall) && HillDugMetres(s) > 0; // v0.3.4 (v034-walls): and our walls
+    /// <summary>Metres of the line laid in the ground now (v0.3.4, v034-walls: a wall's standing cribs).</summary>
+    private float HillDugMetres(Structure s) { if (KindOf(s).Does == Purpose.Wall) return WallStandingMetres(s); var n = StretchCount(s); var m = 0f; for (var k = 0; k < n && k < 64; k++) if (LaidSpan(s, k, out var lo, out var hi)) m += hi - lo; return m; }
 
     /// <summary>Where a launcher aims at a body it chose (the window's snapshot only): a Hill bug's joint behind its head, at verger.jointUp of its height; anything else its middle, half up.
     /// Any thread.</summary>
@@ -130,7 +130,7 @@ public sealed partial class BattleSim
     }
     private void VergerDrop(int i) { _vLine[i] = 0; _vDir[i] = 0; _vGoX[i] = _vGoZ[i] = float.NaN; }
     /// <summary>Anything still dug on the line from 2 m behind metre at onward, the way dir (what lies right under the blade counts as ahead).</summary>
-    private bool HillDugBeyond(Structure s, float at, int dir) { var n = StretchCount(s); for (var k = 0; k < n && k < 64; k++) if (LaidSpan(s, k, out var lo, out var hi) && (dir > 0 ? hi > at - 2 : lo < at + 2)) return true; return false; }
+    private bool HillDugBeyond(Structure s, float at, int dir) { if (KindOf(s).Does == Purpose.Wall) return WallBeyond(s, at, dir); /* v0.3.4 (v034-walls): a standing crib beyond */ var n = StretchCount(s); for (var k = 0; k < n && k < 64; k++) if (LaidSpan(s, k, out var lo, out var hi) && (dir > 0 ? hi > at - 2 : lo < at + 2)) return true; return false; }
 
     /// <summary>The nearest of our dug lines with a dug stretch within reach of x, z (and within ahead degrees of yaw, seen from fromX, fromZ; 360: any way), by the stretches' index.</summary>
     private Structure? HillLineNear(float x, float z, float reach, float fromX, float fromZ, float yaw, float ahead)
@@ -208,7 +208,9 @@ public sealed partial class BattleSim
                 for (var j = 0; j < n; j++)
                 {
                     var val = found[j]; if (done[..nd].Contains(val)) continue; if (nd < done.Length) done[nd++] = val; var place = val / 64; var st = val % 64; if ((uint)place >= (uint)all.Count) continue; var s = all[place];
-                    if (s.Ruin || s.Side != Side.Humans || s.Long <= 0 || !Dug(KindOf(s)) || !LaidSpan(s, st, out var lo, out var hi)) continue; var bank = KindOf(s).Does != Purpose.Trench; var meets = false; var left = false;
+                    if (s.Ruin || s.Side != Side.Humans || s.Long <= 0 || !LaidSpan(s, st, out var lo, out var hi)) continue;
+                    if (KindOf(s).Does == Purpose.Wall) { var dm = WallDitch(s, (lo + hi) / 2); if (In(dm.X, dm.Y, 0, 1.5f, out _)) { FillDitch(s, st, true, ground: false); if (_tick - s.HurtAt > 600) Lost(); s.HurtAt = _tick; Fought(s.X, s.Z); worked = true; } continue; } // v0.3.4 (v034-walls): the blade's fill above closed the wall's ditch here: noted, Engineers dig it again
+                    if (!Dug(KindOf(s))) continue; var bank = KindOf(s).Does != Purpose.Trench; var meets = false; var left = false;
                     for (var tm = lo; tm <= hi + 0.01f; tm += 1.5f)
                     {
                         var q = LinePoint(s, MathF.Min(tm, hi), 0);
@@ -229,6 +231,8 @@ public sealed partial class BattleSim
                 {
                     var p = pieces[j]; if (!Standing(bk, p) || !In(bk.X[p] + bk.OffX[p], bk.Z[p] + bk.OffZ[p], 0, 0.5f, out _)) continue;
                     if (bk.Kind[p] == DefenceBook.Wire) HurtPiece(bk, p, Wd.Crush * MathF.Max(1, v.Crush), ByCrush, i); else if (bk.Kind[p] == DefenceBook.Trap) HurtPiece(bk, p, Trd.Ram * MathF.Max(1, v.Ram), ByRam, i);
+                    else if (bk.Kind[p] == DefenceBook.WallKind) { HurtPiece(bk, p, v.Blade * spent * MathF.Max(0, Wl.VsBlade), ByBlade, i); worked = true; } // v0.3.4 (v034-walls): its blade grinds the cribs
+                    else if (bk.Kind[p] == DefenceBook.RidgeKind) { } // their own bank
                     else if (LiveMine(bk, p)) MineGoesOff(bk, p, i, 0.5f);
                 }
             }
@@ -337,7 +341,7 @@ public sealed partial class BattleSim
 
     partial void HillWorth(in HiveKnows k, ref float worth)
     {
-        if ((uint)k.Kind >= (uint)_d.Buildings.Length || !_d.Buildings[k.Kind].Does.IsDug() || !VergerFree()) return; if (HillLineOk(Find(k.Number))) worth = MathF.Max(worth, Hl.Worth);
+        if ((uint)k.Kind >= (uint)_d.Buildings.Length || !(_d.Buildings[k.Kind].Does.IsDug() || _d.Buildings[k.Kind].Does == Purpose.Wall) || !VergerFree()) return; if (HillLineOk(Find(k.Number))) worth = MathF.Max(worth, Hl.Worth);
     }
 
     partial void HillRaid(HiveAttack a)
@@ -347,7 +351,7 @@ public sealed partial class BattleSim
         if (pick is null) return; var reach = MathF.Max(1, Hl.LineReach); Structure? best = null; var bs = 0f; var from = new Vector2(pick.X, pick.Z); var to = new Vector2(a.X, a.Z);
         foreach (var k in m.Mind.Buildings)
         {
-            if (k.Gone || (uint)k.Kind >= (uint)_d.Buildings.Length || !_d.Buildings[k.Kind].Does.IsDug()) continue; var d = HillGap(new Vector2(k.X, k.Z), from, to); if (d > reach) continue;
+            if (k.Gone || (uint)k.Kind >= (uint)_d.Buildings.Length || !(_d.Buildings[k.Kind].Does.IsDug() || _d.Buildings[k.Kind].Does == Purpose.Wall)) continue; var d = HillGap(new Vector2(k.X, k.Z), from, to); if (d > reach) continue;
             var s = Find(k.Number); if (!HillLineOk(s)) continue; var score = HillDugMetres(s!) / (1 + d / reach); if (score > bs) { bs = score; best = s; }
         }
         if (best is null) return; a.Nests.Insert(0, pick.I); m.HillNest = pick.I; m.HillLine = best.Number; m.HillAt = -1;
@@ -369,6 +373,6 @@ public sealed partial class BattleSim
         if ((_tick - m.HillAt) * Dt < Vg.LeadWait) wait = true;
     }
 
-    partial void HillDone(HiveAttack a, ref bool done) { if (a.Target >= 0 && Find(a.Target) is { } s && s.Side == Side.Humans && Dug(KindOf(s))) done = s.Ruin || HillDugMetres(s) <= 0; }
+    partial void HillDone(HiveAttack a, ref bool done) { if (a.Target >= 0 && Find(a.Target) is { } s && s.Side == Side.Humans && (Dug(KindOf(s)) || IsWallLine(s))) done = s.Ruin || HillDugMetres(s) <= 0; }
     partial void HillKeeps(int nest, ref bool keep) { var m = _hive; if (nest == m.HillNest && m.HillLine >= 0 && (uint)nest < (uint)_houses.Length && VergerOf(_houses[nest]) >= 0) keep = true; }
 }

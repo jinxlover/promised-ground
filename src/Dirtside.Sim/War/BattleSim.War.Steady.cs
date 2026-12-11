@@ -80,10 +80,10 @@ public sealed partial class BattleSim
         var again = q.Order == Order.FallBack; var goal = new Vector2(q.GoX, q.GoZ); var past = again ? Vector2.Dot(goal - here, u) + 20 : 15; var best = ship; var bd = float.MaxValue; var behind = 40f;
         foreach (var s in w.Buildings)
         {
-            if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.Bank or Purpose.Headquarters or Purpose.Trench or Purpose.Bunker)) continue; var at = new Vector2(s.X, s.Z); var ahead = Vector2.Dot(at - here, u); if (ahead < past) continue;
+            if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.Bank or Purpose.Headquarters or Purpose.Trench or Purpose.Bunker or Purpose.Wall)) continue; var at = FallAt(s); // v0.3.4 (v034-walls): onto a wall's fire step var ahead = Vector2.Dot(at - here, u); if (ahead < past) continue;
             var bunker = KindOf(s).Does == Purpose.Bunker; if (bunker && PortsGassed(s)) continue; // never back into gas
             var d = Vector2.Distance(at, here) * (bunker ? 1 - roof : 1); if (d >= bd) continue; if (InGas(at.X, at.Y) || InDanger(at.X, at.Y) || !WayClear(q, here, at)) continue; // v0.3.1 (H7): nor through the bugs, into gas or a shell
-            clear = true; { bd = d; best = at; behind = KindOf(s).Does switch { Purpose.Trench => 0, Purpose.Bunker => RoomFor(q, s) ? 0 : KindOf(s).HalfDeep + 2, _ => MathF.Max(KindOf(s).HalfDeep, 4) + 6 }; } // trench lines: in them (PostsFor finds the dug part); a bunker with room: into it (its very middle: BattleSim.War.Garrison.cs FallIn takes them in), a full one: close behind its wall
+            clear = true; { bd = d; best = at; behind = KindOf(s).Does switch { Purpose.Trench or Purpose.Wall => 0, Purpose.Bunker => RoomFor(q, s) ? 0 : KindOf(s).HalfDeep + 2, _ => MathF.Max(KindOf(s).HalfDeep, 4) + 6 }; } // trench lines: in them (PostsFor finds the dug part); a bunker with room: into it (its very middle: BattleSim.War.Garrison.cs FallIn takes them in), a full one: close behind its wall
         }
         return best + u * behind;
     }

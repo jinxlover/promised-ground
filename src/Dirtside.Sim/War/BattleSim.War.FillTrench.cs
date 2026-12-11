@@ -22,6 +22,8 @@ public sealed partial class BattleSim
         public int IndexOf(int line) => (uint)line < (uint)Where.Length ? Where[line] : -1;
     }
     [Save.Made("scratch of FillTrench")] private readonly TrenchNet _netA = new(), _netB = new();
+    /// <summary>v0.3.4 (v034-walls): the kind of line the net is made of (a net never mixes them): Trench, or Wall (men on its fire step, every one facing out).</summary>
+    [Save.Made("Trench between questions")] private Purpose _netKind = Purpose.Trench;
     [Save.Made("scratch of FillTrench")] private int[] _trenchAll = new int[16]; [Save.Made("scratch of FillTrench")] private int _trenchAllN;
     /// <summary>The squads FillTrench lays (bands: every member), each once.</summary>
     [Save.Made("scratch of FillTrench")] private int[] _fillSet = new int[16]; [Save.Made("scratch of FillTrench")] private int _fillN;
@@ -53,7 +55,7 @@ public sealed partial class BattleSim
         var all = _w!.Buildings; _trenchAllN = 0;
         for (var k = 0; k < all.Count; k++)
         {
-            var s = all[k]; if (s.Side != Side.Humans || s.Ruin || !Covers(s) || s.Long <= 0 || KindOf(s).Does != Purpose.Trench) continue;
+            var s = all[k]; if (s.Side != Side.Humans || s.Ruin || !Covers(s) || s.Long <= 0 || KindOf(s).Does != _netKind) continue; // v0.3.4 (v034-walls): or our walls
             if (_trenchAllN == _trenchAll.Length) Array.Resize(ref _trenchAll, _trenchAllN * 2); _trenchAll[_trenchAllN++] = k;
         }
     }
@@ -70,7 +72,7 @@ public sealed partial class BattleSim
     {
         net.Count = 0; var all = _w!.Buildings; if (net.Where.Length < all.Count) Array.Resize(ref net.Where, Math.Max(all.Count, net.Where.Length * 2)); for (var j = 0; j < _trenchAllN; j++) net.Where[_trenchAll[j]] = -1;
         var root = TrenchNear(p.X, p.Y, reach, default, out var along, out _); if (root < 0) return false; var near = MathF.Max(0.5f, _d.Commands.TrenchNear);
-        net.Room(_trenchAllN + 1); net.Where[root] = 0; net.Line[0] = root; net.Cost[0] = 0; net.Entry[0] = along; net.Sign[0] = 0; net.Done[0] = false; var d0 = Along(all[root]); var across = new Vector2(d0.Y, -d0.X); net.N[0] = Vector2.Dot(across, face) >= 0 ? across : -across; net.Count = 1;
+        net.Room(_trenchAllN + 1); net.Where[root] = 0; net.Line[0] = root; net.Cost[0] = 0; net.Entry[0] = along; net.Sign[0] = 0; net.Done[0] = false; var d0 = Along(all[root]); var across = new Vector2(d0.Y, -d0.X); net.N[0] = _netKind == Purpose.Wall ? WallOut(all[root]) : Vector2.Dot(across, face) >= 0 ? across : -across; net.Count = 1; // v0.3.4 (v034-walls): on a wall every post faces out
         while (true)
         {
             var u = -1; var least = float.MaxValue; for (var k = 0; k < net.Count; k++) if (!net.Done[k] && net.Cost[k] < least) { least = net.Cost[k]; u = k; } if (u < 0) break; net.Done[u] = true;
@@ -91,7 +93,7 @@ public sealed partial class BattleSim
                 if (best == float.MaxValue || at >= 0 && net.Cost[at] <= best) continue;
                 if (at < 0) { at = net.Count++; net.Line[at] = v; net.Done[at] = false; net.Where[v] = at; }
                 net.Cost[at] = best; net.Entry[at] = entry; net.Sign[at] = u == 0 ? (from >= net.Entry[0] ? 1 : -1) : net.Sign[u];
-                var dv = Along(sv); var cv = new Vector2(dv.Y, -dv.X); var dot = Vector2.Dot(cv, net.N[u]); if (MathF.Abs(dot) < 0.3f) dot = Vector2.Dot(cv, face); net.N[at] = dot >= 0 ? cv : -cv; // the same side round a bend; square on: the side asked
+                var dv = Along(sv); var cv = new Vector2(dv.Y, -dv.X); var dot = Vector2.Dot(cv, net.N[u]); if (MathF.Abs(dot) < 0.3f) dot = Vector2.Dot(cv, face); net.N[at] = _netKind == Purpose.Wall ? WallOut(sv) : dot >= 0 ? cv : -cv; // the same side round a bend; square on: the side asked; v0.3.4 (v034-walls): a wall's out
             }
         }
         return true;
@@ -123,7 +125,7 @@ public sealed partial class BattleSim
             {
                 for (var half = 0; half < (squeeze ? 2 : 1); half++)
                 {
-                    if (j < 0 && half == 0) continue; var t = p0 + (j + half * 0.5f) * sp; if (half == 1 && (t < 0.4f || t > s.Long - 0.4f)) continue; var p = at + dir * t; if (!CoversAt(s, t) || IsFlooded(p.X, p.Y) || InGas(p.X, p.Y) || InDanger(p.X, p.Y)) continue; // v0.3.1 (plan 05 H1 step 5): never into gas, fire or a landing shell
+                    if (j < 0 && half == 0) continue; var t = p0 + (j + half * 0.5f) * sp; if (half == 1 && (t < 0.4f || t > s.Long - 0.4f)) continue; var p = _netKind == Purpose.Wall ? WallStep(s, t) : at + dir * t; // v0.3.4 (v034-walls): up on the fire step if (!CoversAt(s, t) || IsFlooded(p.X, p.Y) || InGas(p.X, p.Y) || InDanger(p.X, p.Y)) continue; // v0.3.1 (plan 05 H1 step 5): never into gas, fire or a landing shell
                     var da = NetDistance(_netA, k, t); float key, sAt; Vector2 grow;
                     if (drag && kb >= 0) { var db = NetDistance(_netB, kb, t); key = MathF.Max(da, db) - span / 2; sAt = MathF.Sign(da - db) * key; grow = da >= db ? (t >= _netA.Entry[k] ? dir : -dir) : -(t >= _netB.Entry[kb] ? dir : -dir); }
                     else { key = da; sAt = _netA.Sign[k] == 0 ? t - _netA.Entry[k] : _netA.Sign[k] * da; grow = _netA.Sign[k] == 0 ? dir : _netA.Sign[k] * (t >= _netA.Entry[k] ? dir : -dir); }
@@ -208,12 +210,12 @@ public sealed partial class BattleSim
         for (var j = 0; j < n && got < left; j++)
         {
             var s = all[line[j]]; var a0 = LineStart(s); var dir = Along(s); var many = TrenchPlaces(s.Long, sp, out var p0); LineOff(s, end, out var entry);
-            var across = new Vector2(dir.Y, -dir.X); var face = sel > 0 && Vector2.Dot(across, _plFace[_plSel[0]]) < 0 ? -across : across; // the same side as the full trench's men
+            var across = new Vector2(dir.Y, -dir.X); var face = _netKind == Purpose.Wall ? WallOut(s) : sel > 0 && Vector2.Dot(across, _plFace[_plSel[0]]) < 0 ? -across : across; // the same side as the full trench's men (v0.3.4, v034-walls: a wall's out)
             // Its places outwards from the metre nearest the end.
             var j0 = Math.Clamp((int)MathF.Round((entry - p0) / sp), 0, many - 1);
             for (var step = 0; step < 2 * many && got < left; step++)
             {
-                var jj = j0 + (step % 2 == 0 ? step / 2 : -(step + 1) / 2); if (jj < 0 || jj >= many) continue; var t = p0 + jj * sp; var p = a0 + dir * t; if (!CoversAt(s, t) || IsFlooded(p.X, p.Y) || InGas(p.X, p.Y) || InDanger(p.X, p.Y)) continue;
+                var jj = j0 + (step % 2 == 0 ? step / 2 : -(step + 1) / 2); if (jj < 0 || jj >= many) continue; var t = p0 + jj * sp; var p = _netKind == Purpose.Wall ? WallStep(s, t) : a0 + dir * t; if (!CoversAt(s, t) || IsFlooded(p.X, p.Y) || InGas(p.X, p.Y) || InDanger(p.X, p.Y)) continue;
                 var held = false; for (var o = start; o < _plN && !held; o++) held = Vector2.DistanceSquared(_plP[o], p) < TrenchGap * TrenchGap; if (held || Held(_squads[order[0]], p, 0, TrenchGap)) continue;
                 PlacesRoom(_plN + 1); _plP[_plN] = p; _plFace[_plN] = face; _plHalf[_plN] = false; _ovSel[got++] = _plN; _plN++;
             }

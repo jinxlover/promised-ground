@@ -20,15 +20,16 @@ public sealed partial class BattleSim
             {
                 if (!_aideGives) _lastPlaced = -1; // v0.3.2 (v032-workers, review): a refused placing sends nobody to the one before
                 if (o.Force) { ImproveOrder(o); break; } // v0.1.2 (ui-build W4; B13 gap 47): Improve, the better kind built over one of ours in place (BattleSim.War.BuildUi.cs)
+                if (!_onWallSnapped && OnWallOrder(o, out var onWall)) { _onWallSnapped = true; try { GiveWar(onWall); } finally { _onWallSnapped = false; } break; } // v0.3.4 (v034-walls): a gate (or a tower) is snapped onto our wall by the host (BattleSim.War.Walls.cs)
                 var g = CanBuild(o); if (!g.Can || _d.Buildings[o.What].Whose != Side.Humans) return; /* Build 5 (item 9): placed before it can be paid; it waits for goods (PayWaiting) */ var d = _d.Buildings[o.What];
                 var line = Lined(d); var len = line ? LineLength(o) : 0; var price = line ? LineCost(d, len) : d.Cost;
-                if (!Room()) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) return; if (!_aideGives) _lastPlaced = s.Number; // v0.3.2 (v032-workers, G02): Labour Dir 2 sends the labourers in hand to it
+                if (!Room()) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) return; if (!_aideGives) _lastPlaced = s.Number; s.Long = len; WallPlaced(s); /* v0.3.4 (v034-walls): a wall's inside; the cribs under a gate or tower a gap */ // v0.3.2 (v032-workers, G02): Labour Dir 2 sends the labourers in hand to it
                 if (d.Does == Purpose.Works && s.Recipe >= 0 && (_d.Recipes[s.Recipe].Raises is not null || _d.Recipes[s.Recipe].Makes is Good.Howitzer or Good.Mortar)) s.Recipe = -1; // v0.1.2 (3-hour run issue 6): a new gun works starts on "Nothing to make"
                 s.Waiting = !Free(price); s.Short = Good.None; // Build 5 (item 9): nothing is paid yet; the price is taken when builders start, in the order placed (PayWaiting)
                 s.Long = len; s.Why = "Waiting for Engineers"; s.Asked = !_aideGives; if (line) Pieces(s); // Build 5: the player's own (a far one is still built), and its stretches
                 if (TeamOf(o.Group) is { } q) { if (q.Trade == Trade.Plough) s.Why = WaitingForPlough; if (!(o.Then && QueueSite(q, s))) { if (!o.Then) q.QueueN = 0; /* a plain order replaces what waited (review) */ q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); } } /* v0.1.2 (the Engineers bug): with Shift it waits its turn, first to last (QueueSite) */ // owed-rules: given to a Construction Vehicle, it waits for that // assigned: the team's anchor moves there (items 3, 34)
                 else if ((line && Dug(d) || SquadBuilds(d) || d.Does == Purpose.Wire) && SquadDigs(o.Group, s)) { } // v0.1.2 (defences W3): and barbed wire (a squad's engineer carries a coil and stakes) // Build 5 (item 4): a rifle squad's Trench button: its own engineer digs it (BattleSim.Squads.cs); v0.1.1 (A2): an ammo crate too
-                else if ((line && Dug(d) || SquadBuilds(d)) && IsHands(o.Group) && _handLines.Count < WarState.Most) { _handLines.Add(s.Number); s.Why = WaitingDiggers; } // Build 4: workers dig trench and bank lines they are given (never bunkers); v0.1.1 (A2): and put up ammo crates
+                else if ((line && (Dug(d) || d.Does == Purpose.Wall) || SquadBuilds(d)) && IsHands(o.Group) && _handLines.Count < WarState.Most) { _handLines.Add(s.Number); s.Why = WaitingDiggers; } /* v0.3.4 (v034-walls): labourers build walls too */ // Build 4: workers dig trench and bank lines they are given (never bunkers); v0.1.1 (A2): and put up ammo crates
                 else if (s.Asked) SendFar(s); // Build 5 (items 3, 34): placed beyond every team's reach, the nearest idle team walks there (BattleSim.War.Jobs.cs)
                 break;
             }
@@ -119,11 +120,25 @@ public sealed partial class BattleSim
     private Squad? TeamOf(int group) => (uint)group < (uint)Infantry && _squads[group] is { Trade: Trade.Engineers or Trade.Plough, Able: > 0 } q ? q : null; // a Plough takes Build and Mend as Engineers do
 
     private const string OnOreWords = "Not on ore", NoStoneWords = "No stone here", ClearRuinFirst = "Clear the ruin first"; // v0.3.4 (contract): v034-stores, v034-hive
-    public BuildGuess CanBuild(in Told o) => o.Force ? CanImprove(o) : BugWar && GrowKind(o.What) ? CanGrow(o) : BugWar && GrowthKind(o.What) ? CanGrowWork(o) /* v0.3.3 (v033-ages): the Hive's next work (BattleSim.War.HiveAges.cs) */ : CanBuild(o, -1); // v0.2.1: in a war played as the bugs their kinds follow the bug player's rules (War/BattleSim.War.BugHand.cs)
+    private const string OnRidgeWords = "On their ridge"; // v0.3.4 (v034-walls)
+    [Save.Made("only within one GiveWar")] private bool _onWallSnapped;
+
+    /// <summary>v0.3.4 (v034-walls): why a wall from a to b may not be put there: some of it (every 8 m and both ends) outside our influence, or over a kept landing spot. "": it may.</summary>
+    private string WallLineWhy(Vector2 a, Vector2 b)
+    {
+        var len = Vector2.Distance(a, b); var n = Math.Max(1, (int)MathF.Ceiling(len / 8)); for (var k = 0; k <= n; k++) { var p = Vector2.Lerp(a, b, k / (float)n); if (!InInfluence(p.X, p.Y)) return OutsideWords; }
+        var w = _w!; if (w.AgeStage is 1 or 2 && (uint)w.AgeKind < (uint)_d.Buildings.Length) { var s = _d.Buildings[w.AgeKind]; var m = (a + b) / 2; if (BoxesMeet(w.AgeX, w.AgeZ, w.AgeYaw, s.HalfWide, s.HalfDeep, m.X, m.Y, MathF.Atan2(b.X - a.X, b.Y - a.Y), Wl.DitchAt + 1.5f, len / 2, 1)) return LandingHere; }
+        return "";
+    }
+    /// <summary>v0.3.4 (v034-walls): a line of ours from a to b would cross the band of a standing Ridge (every 2 m along it).</summary>
+    private bool RidgeOnLine(Vector2 a, Vector2 b) { if (_def is not { Ready: true, N: > 0 }) return false; var len = Vector2.Distance(a, b); var n = Math.Max(1, (int)(len / 2)); for (var k = 0; k <= n; k++) { var p = Vector2.Lerp(a, b, k / (float)n); if (RidgeAt(p.X, p.Y)) return true; } return false; }
+    public BuildGuess CanBuild(in Told o) => o.Force ? CanImprove(o) : BugWar && IsRidgeKind(o.What) ? CanRidge(o) /* v0.3.4 (v034-walls): the bug player's Ridge (BattleSim.War.Walls.cs) */ : BugWar && GrowKind(o.What) ? CanGrow(o) : BugWar && GrowthKind(o.What) ? CanGrowWork(o) /* v0.3.3 (v033-ages): the Hive's next work (BattleSim.War.HiveAges.cs) */ : CanBuild(o, -1); // v0.2.1: in a war played as the bugs their kinds follow the bug player's rules (War/BattleSim.War.BugHand.cs)
     /// <summary>ignore: one building (its Number) left out of the "too near" test: an outline being turned (Turn) or the one an improved kind replaces; -1: none.</summary>
-    private BuildGuess CanBuild(in Told o, int ignore, bool over = false)
+    /// <summary>v0.3.4 (v034-walls): placed: the spot is decided (a gate already snapped onto its wall; a Ridge's own tests), so a kind that stands on a wall is not sent to CanGate again.</summary>
+    private BuildGuess CanBuild(in Told o, int ignore, bool over = false, bool placed = false)
     {
         if (_w is null || (uint)o.What >= (uint)_d.Buildings.Length || !float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new BuildGuess(false, "Nothing like that", -1, 0, false); var d = _d.Buildings[o.What]; var line = Lined(d);
+        if (!placed && d.OnWall > 0 && d.Whose == Side.Humans && d.CanBuild) return CanGate(o, ignore); // v0.3.4 (v034-walls): a gate onto a wall (a tower may) (BattleSim.War.Walls.cs)
         var pay = CanPay(d.Whose, line ? LineCost(d, LineLength(o)) : d.Cost); BuildGuess No(string why, int by = -1) => new(false, why, -1, d.Seconds, pay, Blocker: by); // Build 5 (join W3): by = the building in the way, outlined by ghosts
         if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No(NeedsResearch);
         if (!line && NeedsInfluence(d) && !InInfluence(o.X, o.Z)) return new BuildGuess(false, OutsideWords, -1, d.Seconds, pay, Outside: true); // Build 5 (C6): after the lock, before grid and ground; lines skip it
@@ -131,7 +146,9 @@ public sealed partial class BattleSim
         if (line)
         {
             var a = new Vector2(o.X, o.Z); var b = new Vector2(o.ToX, o.ToZ); var len = Vector2.Distance(a, b); if (len > _d.Builders.Longest) return No($"Too long: at most {_d.Builders.Longest:0} m");
-            if (d.Does is Purpose.Wire or Purpose.Traps or Purpose.Mines && PieceCount(d.Does, LineLength(o)) > PiecesFree()) return No(d.Does == Purpose.Wire ? "Too much wire" : d.Does == Purpose.Mines ? "Too many mines" : "Too many tank traps"); /* v0.3.2 (v032-field): mines */ /* v0.1.2 (defences W3, B10 R5) */ var yaw = LineYaw(o); var n = Math.Max(1, (int)MathF.Ceiling(len / 8));
+            if (d.Does is Purpose.Wire or Purpose.Traps or Purpose.Mines or Purpose.Wall or Purpose.Ridge && PieceCount(d.Does, LineLength(o)) > PiecesFree()) return No(d.Does switch { Purpose.Wire => "Too much wire", Purpose.Mines => "Too many mines", Purpose.Wall or Purpose.Ridge => "Too much wall", _ => "Too many tank traps" }); /* v0.3.4 (v034-walls) */
+            if (d.Does == Purpose.Wall) { var why0 = WallLineWhy(a, b); if (why0.Length > 0) return why0 == OutsideWords ? new BuildGuess(false, OutsideWords, -1, d.Seconds, pay, Outside: true) : No(why0); } // v0.3.4 (v034-walls): inside our influence all along, clear of a landing spot
+            if (d.Whose == Side.Humans && RidgeOnLine(a, b)) return No(OnRidgeWords); /* v0.3.4 (v034-walls): never across a standing Ridge of theirs */ /* v0.3.2 (v032-field): mines */ /* v0.1.2 (defences W3, B10 R5) */ var yaw = LineYaw(o); var n = Math.Max(1, (int)MathF.Ceiling(len / 8));
             for (var k = 0; k < n; k++) { var p = Vector2.Lerp(a, b, (k + 0.5f) / n); if (!_g.Fits(new Block(d.Name, p.X, p.Y, yaw, 1.2f, MathF.Min(4, len / n / 2 + 0.5f), 1), _d.Builders.Steep * 2, out var why)) return No(why); }
             return new BuildGuess(true, "", -1, d.Seconds * LineLength(o), pay);
         }
@@ -262,7 +279,7 @@ public sealed partial class BattleSim
     private float Seconds(Structure s) => KindOf(s).Seconds * (s.Long > 0 ? s.Long : 1);
     private bool EngineersLeft() { for (var k = 0; k < Infantry; k++) if (_squads[k] is { Trade: Trade.Engineers, Able: > 0 }) return true; return false; }
     /// <summary>Ours, still to be built, or hurt enough to mend.</summary>
-    private bool Wants(Structure s) => s.Side == Side.Humans && !s.Ruin && !s.Doomed && s.Fox < 0 && (s.Built < 1 || s.Hp < FullHp(s) * _d.Builders.Hurt || LightWantsWiping(s)); /* v0.3.4 (contract; v034-garrison): FullHp */ // v0.1.2 (defences W3): a blinded spotlight wants wiping // Build 5: never what is marked for Deconstruct, never a squad's own foxhole
+    private bool Wants(Structure s) => s.Side == Side.Humans && !s.Ruin && !s.Doomed && s.Fox < 0 && (s.Built < 1 || s.Hp < FullHp(s) * _d.Builders.Hurt || LightWantsWiping(s) || WallWants(s)); /* v0.3.4 (v034-walls): a filled ditch, a sealed gate */ /* v0.3.4 (contract; v034-garrison): FullHp */ // v0.1.2 (defences W3): a blinded spotlight wants wiping // Build 5: never what is marked for Deconstruct, never a squad's own foxhole
     private Structure? NearestHurt(float x, float z) { Structure? best = null; var bd = float.MaxValue; foreach (var s in _w!.Buildings) { if (!Wants(s) || s.Built < 1) continue; var d = (s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z); if (d < bd) { bd = d; best = s; } } return best; }
     private static Vector2 Along(Structure s) => new(MathF.Sin(s.Yaw), MathF.Cos(s.Yaw));
     private static Vector2 LineStart(Structure s) => new Vector2(s.X, s.Z) - Along(s) * (s.Long / 2);
@@ -401,7 +418,8 @@ public sealed partial class BattleSim
     /// <summary>Metres from a point to the nearest wall of a building, and that point on it.</summary>
     private float Edge(Structure s, float x, float z, out Vector2 at)
     {
-        var d = KindOf(s); float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = x - s.X, dz = z - s.Z, u = Math.Clamp(dx * c - dz * n, -d.HalfWide, d.HalfWide), v = Math.Clamp(dx * n + dz * c, -d.HalfDeep, d.HalfDeep);
+        var d = KindOf(s); if (s.Long > 0 && d.Does is Purpose.Wall or Purpose.Ridge) { var a0 = LineStart(s); var dir = Along(s); at = a0 + dir * Math.Clamp(Vector2.Dot(new Vector2(x, z) - a0, dir), 0, s.Long); return MathF.Max(0, Vector2.Distance(at, new(x, z)) - d.HalfDeep); } // v0.3.4 (v034-walls): a wall or a Ridge is reached along its whole length
+        float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = x - s.X, dz = z - s.Z, u = Math.Clamp(dx * c - dz * n, -d.HalfWide, d.HalfWide), v = Math.Clamp(dx * n + dz * c, -d.HalfDeep, d.HalfDeep);
         at = new(s.X + u * c + v * n, s.Z - u * n + v * c); return Vector2.Distance(at, new(x, z));
     }
 
@@ -507,6 +525,7 @@ public sealed partial class BattleSim
     private void MendBy(Structure s, float team)
     {
         if (WipeLight(s, team)) return; // v0.1.2 (defences W3): resin on a spotlight's glass is wiped first (BattleSim.War.Light.cs)
+        if (WallMend(s, team)) return; // v0.3.4 (v034-walls): resin cleaned off a gate, a filled ditch dug again (BattleSim.War.Walls.cs)
         var bd = _d.Builders; var full = FullHp(s); if (s.Hp >= full) return; // v0.3.4 (contract; v034-garrison): FullHp
         if (s.Mended <= 0) { if (bd.MendIron > 0 && !Pay(Side.Humans, new Cost(bd.MendIron, 0, 0, 0))) { s.Why = MendWaits; return; } s.Mended = 10; if (ReferenceEquals(s.Why, MendWaits)) s.Why = ""; }
         s.Mended -= team; if (MendPieces(s, team)) return; /* v0.1.2 (defences W3): wire and traps piece by piece (BattleSim.War.Wire.cs) */ s.Hp = MathF.Min(full, s.Hp + bd.Mend * team);
@@ -609,7 +628,7 @@ public sealed partial class BattleSim
     /// <summary>A building loses health. Pen against its armour decides how much of the damage counts. From: the body that did it, or -1. One thread.</summary>
     private void HurtWall(int slot, float damage, float x, float z, float pen, int from, float at)
     {
-        var w = _w!; if ((uint)slot >= (uint)w.Buildings.Count) return; var s = w.Buildings[slot]; if (s.Ruin) return; var d = KindOf(s); var mine = from >= 0 ? _b[from].Side : Side.Nobody; if (mine == s.Side) return; if (damage >= _d.Stacks.BreachHit) Breached(s, damage, x, z, at); /* v0.1.2 (rooms W4): explosives open a wall */ var hurt = damage * Math.Clamp(0.55f + (pen - d.Armour) * 0.25f, 0.02f, 1); s.Hp -= hurt;
+        var w = _w!; if ((uint)slot >= (uint)w.Buildings.Count) return; var s = w.Buildings[slot]; if (s.Ruin) return; var d = KindOf(s); var mine = from >= 0 ? _b[from].Side : Side.Nobody; if (mine == s.Side) return; if (WallPieceHurt(s, damage, x, z, pen, from)) return; /* v0.3.4 (v034-walls): a wall's crib or a Ridge's piece takes it (BattleSim.War.Walls.cs) */ damage *= GateBite(s, from); /* Biters at a gate: gate.bite */ if (damage >= _d.Stacks.BreachHit) Breached(s, damage, x, z, at); /* v0.1.2 (rooms W4): explosives open a wall */ var hurt = damage * Math.Clamp(0.55f + (pen - d.Armour) * 0.25f, 0.02f, 1); s.Hp -= hurt;
         if (_tick - s.HurtAt > 600 && s.Side == Side.Humans) Lost(); if (_tick - s.HurtAt > 600 && s.Side == Side.Bugs) BugsLost(); /* v0.2.1 */ s.HurtAt = _tick; Fought(x, z); _w!.Squares.Heat(x, z, _tick + 200); if (s.Side == Side.Bugs && mine == Side.Humans) WorkHurt(s); /* v0.1.1: its place wakes (BattleSim.War.HiveOpen.cs) */ if (s.Hp <= 0) Wreck(s);
     }
 

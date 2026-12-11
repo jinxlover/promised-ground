@@ -109,7 +109,7 @@ public sealed partial class BattleSim
     private bool TunnelFor(float x, float z, float ax, float az) { var (sx, sz, from) = TunnelStart(x, z, ax, az); var bier = FreeBier(sx, sz); return bier >= 0 && DigTunnel(bier, sx, sz, ax, az, from); }
 
     /// <summary>A new attack of two nests or more: with chance tunnel.share a Tunnel bug digs from where they gather towards the aim. Its strike goes through the pair once it stands (NestRoute).</summary>
-    private bool TunnelRaid(HiveAttack a) { var td = Td; if (a.Nests.Count < 2 || td.Share <= 0 || !_dice.Chance(Math.Clamp(td.Share, 0, 1))) return false; return TunnelFor(a.GX, a.GZ, a.X, a.Z); }
+    private bool TunnelRaid(HiveAttack a) { var td = Td; var share = td.Share + (td.Share > 0 && KnownWallAcross(a.GX, a.GZ, a.X, a.Z) ? MathF.Max(0, Wl.Under) : 0); /* v0.3.4 (v034-walls): under a wall it knows */ if (a.Nests.Count < 2 || share <= 0 || !_dice.Chance(Math.Clamp(share, 0, 1))) return false; return TunnelFor(a.GX, a.GZ, a.X, a.Z); }
 
     // ---- Each second.
 

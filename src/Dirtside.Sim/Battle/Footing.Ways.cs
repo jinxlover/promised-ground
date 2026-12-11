@@ -22,11 +22,28 @@ internal sealed partial class Footing
             int x = (int)(i % N), z = (int)(i / N); if (x < 2 || z < 2 || x >= N - 2 || z >= N - 2 || SolidAt(x, z)) continue; var outer = false; for (var k = 0; k < 4 && !outer; k++) { int dx = (k & 1) * 2 - 1, dz = (k >> 1) * 2 - 1; outer = Stands(x + dx, z + dz) && !Stands(x + dx, z) && !Stands(x, z + dz); }
             if (outer) found.Add(new Vector2(x - Half, z - Half));
         }
-        if (found.Count == 0) return CornerSet.None; var corner = found.ToArray(); var n = corner.Length; var between = new float[n * n]; var via = new ushort[n * n]; Array.Fill(between, 1e9f);
+        if (found.Count == 0) return CornerSet.None; if (_war && found.Count > 8) Thin(found);
+        var corner = found.ToArray(); var n = corner.Length; var between = new float[n * n]; var via = new ushort[n * n]; Array.Fill(between, 1e9f);
         void Row(int a) { for (var b = 0; b < n; b++) { via[a * n + b] = (ushort)b; if (a == b) between[a * n + b] = 0; else if ((!_war || Vector2.DistanceSquared(corner[a], corner[b]) < Link * Link) && Open(corner[a].X, corner[a].Y, corner[b].X, corner[b].Y)) between[a * n + b] = Vector2.Distance(corner[a], corner[b]); } }
         if (together) Parallel.For(0, n, Row); else for (var a = 0; a < n; a++) Row(a);
         for (var k = 0; k < n; k++) for (var a = 0; a < n; a++) { var ak = between[a * n + k]; if (ak > 1e8f) continue; for (var b = 0; b < n; b++) if (ak + between[k * n + b] < between[a * n + b] - 1e-3f) { between[a * n + b] = ak + between[k * n + b]; via[a * n + b] = via[a * n + k]; } }
         return new CornerSet(corner, between, via);
+    }
+
+    /// <summary>v0.3.4 (v034-walls): a long diagonal line of cribs is a staircase of squares, a corner at every step, and the table of ways between corners grows as their count cubed. A corner
+    /// with a corner on both sides of it along one diagonal (within 3 m) is a step in the middle of a staircase: dropped, so a run keeps its two ends. A building's own corners are never
+    /// that close in a line, so buildings keep theirs. Made when corners are found (never each tick).</summary>
+    private static void Thin(List<Vector2> found)
+    {
+        var at = new HashSet<long>(found.Count); foreach (var c in found) at.Add(Key(c)); var keep = new List<Vector2>(found.Count);
+        foreach (var c in found)
+        {
+            var middle = false;
+            for (var dz = -3; dz <= 3 && !middle; dz++) for (var dx = 1; dx <= 3 && !middle; dx++) { if (dz == 0) continue; middle = at.Contains(Key(c + new Vector2(dx, dz))) && at.Contains(Key(c - new Vector2(dx, dz))); }
+            if (!middle) keep.Add(c);
+        }
+        found.Clear(); found.AddRange(keep);
+        static long Key(Vector2 v) => (long)MathF.Round(v.X) * 1_000_003L + (long)MathF.Round(v.Y);
     }
 
     private IEnumerable<long> Everywhere() { for (var i = 0L; i < (long)N * N; i++) yield return i; }
@@ -35,7 +52,9 @@ internal sealed partial class Footing
 
     private const int District = 128, Beyond = 48; [Save.Made("from what stands")] private CornerSet?[] _sets = []; private int _districts; private ulong _sum;
     /// <summary>What stands, by its number: the one list from which every page's walls are made, so the order in which pages are made doesn't matter.</summary>
-    private readonly List<(int Number, Block Block)> _standing = [];
+    /// <summary>v0.3.4 (v034-walls): Number is the key it stands by (a building's place; a wall's crib: WarState.Most + place x 128 + its piece), Owner the building's place it belongs to
+    /// (what <see cref="OwnerAt"/> answers, + 1).</summary>
+    private readonly List<(int Number, int Owner, Block Block)> _standing = [];
 
     private static float Round(in Block b) => b.HalfWide + b.HalfThick + 1;
 
@@ -50,7 +69,7 @@ internal sealed partial class Footing
         lock (_sets)
         {
             if (r is { } there) return there; float x0 = dx * District - Half - Beyond, z0 = dz * District - Half - Beyond, size = District + 2 * Beyond; var cells = new SortedSet<long>();
-            foreach (var (_, b) in _standing) { var e = Round(b); if (b.X + e < x0 || b.X - e > x0 + size || b.Z + e < z0 || b.Z - e > z0 + size) continue; for (var z = (int)(b.Z - e + Half); z <= b.Z + e + Half; z++) for (var x = (int)(b.X - e + Half); x <= b.X + e + Half; x++) if ((uint)x < N && (uint)z < N) cells.Add((long)z * N + x); }
+            foreach (var (_, _, b) in _standing) { var e = Round(b); if (b.X + e < x0 || b.X - e > x0 + size || b.Z + e < z0 || b.Z - e > z0 + size) continue; for (var z = (int)(b.Z - e + Half); z <= b.Z + e + Half; z++) for (var x = (int)(b.X - e + Half); x <= b.X + e + Half; x++) if ((uint)x < N && (uint)z < N) cells.Add((long)z * N + x); }
             var made = cells.Count == 0 ? CornerSet.None : FindCorners(cells, false); Volatile.Write(ref r, made); return made;
         }
     }
@@ -69,9 +88,12 @@ internal sealed partial class Footing
     private void Reach(in Block b, int by) { var r = Round(b); for (var z = Near(b.Z - r) >> 5; z <= Near(b.Z + r) >> 5; z++) for (var x = Near(b.X - r) >> 5; x <= Near(b.X + r) >> 5; x++) { ref var n = ref _built[z * _across + x]; n = (byte)Math.Clamp(n + by, 0, 250); } }
 
     /// <summary>A building of a war stands from now on, or no longer does. Between steps or where one thread works alone.</summary>
-    public void Stand(in Block block, bool on, int number)
+    public void Stand(in Block block, bool on, int number) => Stand(block, on, number, number);
+    /// <summary>v0.3.4 (v034-walls): the same, standing by a key of its own (a wall's crib) and belonging to the building at place owner. Loops, no lambdas: nothing made but the list's room.</summary>
+    public void Stand(in Block block, bool on, int number, int owner)
     {
-        var at = _standing.FindIndex(s => s.Number == number); if (at >= 0) { Reach(_standing[at].Block, -1); _standing.RemoveAt(at); } if (on) Reach(block, 1); if (on) { at = _standing.FindIndex(s => s.Number > number); _standing.Insert(at < 0 ? _standing.Count : at, (number, block)); }
+        var at = -1; for (var k = 0; k < _standing.Count; k++) if (_standing[k].Number == number) { at = k; break; } if (at >= 0) { Reach(_standing[at].Block, -1); _standing.RemoveAt(at); } if (on) Reach(block, 1);
+        if (on) { at = -1; for (var k = 0; k < _standing.Count; k++) if (_standing[k].Number > number) { at = k; break; } _standing.Insert(at < 0 ? _standing.Count : at, (number, owner, block)); }
         var r = Round(block); foreach (var p in PagesIn(block.X - r, block.Z - r, block.X + r, block.Z + r)) Wall(p); if (_f.Land is { } land) { land.Liquid.Built ??= Stuck; land.Liquid.Reground(block.X, block.Z, r + 1); } /* Build 5: blood soaks nowhere under a building, again where it is gone */ var e = r + Beyond; int x0 = Math.Max(0, (int)((block.X - e + Half) / District)), x1 = Math.Min(_districts - 1, (int)((block.X + e + Half) / District)), z0 = Math.Max(0, (int)((block.Z - e + Half) / District)), z1 = Math.Min(_districts - 1, (int)((block.Z + e + Half) / District));
         for (var z = z0; z <= z1; z++) for (var x = x0; x <= x1; x++) _sets[z * _districts + x] = null; _sum = Dice.Mix(_sum ^ (ulong)(number + 1) << 1 ^ (on ? 1UL : 0));
     }
@@ -79,9 +101,9 @@ internal sealed partial class Footing
     /// <summary>For the way maps: squares of a grid from x0, z0 in which something stands become 250.</summary>
     public void Shut(float x0, float z0, int side, float cell, byte[] squares)
     {
-        foreach (var (_, b) in _standing)
+        foreach (var (_, _, b) in _standing)
         {
-            var r = Round(b) + cell; if (b.X + r < x0 || b.X - r > x0 + side * cell || b.Z + r < z0 || b.Z - r > z0 + side * cell) continue; float c = MathF.Cos(b.Yaw), s = MathF.Sin(b.Yaw);
+            if (b.Door) continue; /* v0.3.4 (v034-walls): a gate is open ground to every way map: bugs path to it, ours walk up to it and so open it */ var r = Round(b) + cell; if (b.X + r < x0 || b.X - r > x0 + side * cell || b.Z + r < z0 || b.Z - r > z0 + side * cell) continue; float c = MathF.Cos(b.Yaw), s = MathF.Sin(b.Yaw);
             for (var z = 0; z < side; z++) for (var x = 0; x < side; x++) { float dx = x0 + (x + 0.5f) * cell - b.X, dz = z0 + (z + 0.5f) * cell - b.Z; if (MathF.Abs(dx * c - dz * s) < b.HalfWide + 2.5f && MathF.Abs(dx * s + dz * c) < b.HalfThick + 2.5f) squares[z * side + x] = 250; }
         }
     }
@@ -90,9 +112,9 @@ internal sealed partial class Footing
     /// either side of its middle can't stand on, because something that stands is that near, become 1; the rest are left as they are. Any thread that owns the squares.</summary>
     public void ShutWide(float x0, float z0, int side, float cell, byte[] squares, float clear)
     {
-        foreach (var (_, block) in _standing)
+        foreach (var (_, _, block) in _standing)
         {
-            float c = MathF.Cos(block.Yaw), s = MathF.Sin(block.Yaw); var b = block with { X = block.X + block.Ahead * s, Z = block.Z + block.Ahead * c }; var r = Round(b) + clear + cell;
+            if (block.Door) continue; /* v0.3.4 (v034-walls): our vehicles plan through a gate (it opens for them) */ float c = MathF.Cos(block.Yaw), s = MathF.Sin(block.Yaw); var b = block with { X = block.X + block.Ahead * s, Z = block.Z + block.Ahead * c }; var r = Round(b) + clear + cell;
             if (b.X + r < x0 || b.X - r > x0 + side * cell || b.Z + r < z0 || b.Z - r > z0 + side * cell) continue;
             int ax = Math.Max(0, (int)((b.X - r - x0) / cell)), bx = Math.Min(side - 1, (int)((b.X + r - x0) / cell)), az = Math.Max(0, (int)((b.Z - r - z0) / cell)), bz = Math.Min(side - 1, (int)((b.Z + r - z0) / cell));
             for (var z = az; z <= bz; z++) for (var x = ax; x <= bx; x++)
