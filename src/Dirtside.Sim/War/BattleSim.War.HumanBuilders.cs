@@ -21,7 +21,7 @@ public sealed partial class BattleSim
     private void HumanBuilders(HumanNameTable n)
     {
         var w = _w!; var h = _d.HumanAi;
-        { var seat = _humans.Seat; for (var k = 0; k < seat.Count; k++) if (seat.Pending[(seat.Head + k) % Seat.Ring].Group == KeyBuilders) return; } // one sent at a time: the last has not landed yet
+        { var seat = _humans.Seat; for (var k = 0; k < seat.Count; k++) { ref readonly var p = ref seat.Pending[(seat.Head + k) % Seat.Ring]; if (p.Group == KeyBuilders && p.Order.Kind == OrderKind.Mend) return; } } // one sent at a time: the last has not landed yet (the kind too: KeySwitch + a works' slot can reach 11010)
         // a. which outline: a home first while beds are short (the homes rule's own test, HumanPlan a.), else its oldest (the lowest number)
         var bedsShort = PopUsed() + PopReserved() + h.PopSpare > PopCap();
         Structure? pick = null; var pickHome = false;
