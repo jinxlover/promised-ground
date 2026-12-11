@@ -242,7 +242,7 @@ public sealed partial class RagdollLive : IDisposable
     {
         n = Math.Clamp(n, 8, 128) & ~1; var half = (n - 1) * spacing * 0.5f; Array.Clear(_heights);
         var field = J.HeightFieldShapeSettings.Create(); _keep.Add(field);
-        field.SetSampleCount((uint)n); field.SetHeightSamples(_heights); field.SetOffset(new JVec(-half, 0f, -half)); field.SetScale(new JVec(spacing, 1f, spacing));
+        field.SetSampleCount((uint)n); field.SetHeightSamples(_heights.AsSpan(0, n * n)); /* v0.3.7 review: n x n samples, as Jolt asks (the scratch is 128 x 128 since F34) */ field.SetOffset(new JVec(-half, 0f, -half)); field.SetScale(new JVec(spacing, 1f, spacing));
         field.SetMinHeightValue(-_range); field.SetMaxHeightValue(_range); field.SetBitsPerSample(8);
         var park = new Vector3(0, -7000f - _ids.Count * 40f, 0); uint id;
         using (var settings = J.BodyCreationSettings.Create(field, V(park), JQuat.Identity, J.MotionType.Static, RagdollBake.StaticLayer)) { settings.SetFriction(0.9f); settings.SetRestitution(0f); id = _bodies.CreateAndAddBody(settings, J.Activation.DontActivate); }
