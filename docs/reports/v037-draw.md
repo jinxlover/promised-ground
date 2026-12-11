@@ -10,7 +10,7 @@ Fixes only: the same picture, cheaper; the stand-in heap replaced by real models
 | F22 one cull | `MeshPass.Prepare` walks the instances once: level, fade, camera cull, written once by level; the prepass and colour pass draw those ranges. A cascade gathers its own in one walk, only when it is drawn. Spheres kept with the instances. |
 | F27 mosaic | Cause found: a 2x2-shaded tile's derivatives span two pixels, so it took a blurrier texture level and faded detail early. `ground.frag` divides them by the fragment's size (`dFdx(gl_FragCoord)`) and biases its plain reads, so both rates match. Full rate is unchanged (size 1). No new number. |
 | F32 loads | Trucks' beds stack the good's own models; bugs carry bug-side forms (`bugload_*.glb`: sap pods, ore packed in paste; `tools/blender/build_bugloads.py`); a battle's "ammunition" is our cartridge box. `Heap()` is kept only as the fallback for a load with no model at all (a missing file, the developer's worlds). |
-| F33 vehicle LOD2 | `vehicle_kit.lod2` (and `build_ox.py`): a ~360-500 triangle far level for hulls, damaged hulls and wrecks; re-exported. LOD0/LOD1 and textures unchanged (checked). |
+| F33 vehicle LOD2 | `vehicle_kit.lod2` (and `build_ox.py`): a 270-640 triangle far level (the far level thinned) for hulls, damaged hulls, wrecks, and the pieces whose far level is over 1,000 (Ox and howitzer turrets, Thatch hood, Sower rack). All five builders re-run: LOD0, LOD1 and every texture came out byte for byte as shipped (hashes); only the LOD2 is new. The builders rewrite four `*.vehicle.json` sidecars that had been hand-edited since: restored to the shipped ones. |
 | F41 bytes | Particle events and ground patches are sent as written, not whole every frame; the crowd sends each view's used list only; MeshPass sends each pass's new bytes once. |
 | F42 spheres | Dumped on the CPU (`scratch/draw/gunner_bounds2.txt`): no bad skin weight; the 18 m comes from the corrupt `killed_tunnel_furrow` clip (root jumps 95 m in a frame; ragdolls' F02 re-bake). Culling now uses a sphere per clip played (walk/idle ~1.2 m), not one round every clip. |
 | F43 kept kinds | `CrowdKind.Load` keeps what it baked between battles (static, by kind and folder); only the card's copies are made again. Freed on exit. Log line: "N of M kinds kept from the last battle". |
@@ -22,6 +22,16 @@ Not touched.
 ## Outside the track's files
 - `tools/blender/common.py` (export name check allows LOD2), `tools/blender/check_assets.py` (LOD2 allowed for these vehicles), `tools/release_needs.txt` (the bug loads): one small hunk each.
 - `CrowdPart.cs`: the load lines (185-240), `CarryGood` (3 lines: the good, not the item number), `Carry` and the new `Stack`. Nothing near the get-up lines.
+
+## Checks run (no game run)
+- `check_assets.py`: 224 checked, 64 failing, the same 64 as before the track (old rules: UV area, the 3,000 default budget, goods without UVs); the 6 bug loads pass.
+- Rebuilt models compared with the shipped ones per level (`E:/Dirtside-data/v037-prep/scratch/draw/glbinfo.py`).
+- The Blender work files in `E:/Dirtside-data/blender` (truck, ox, plough, thatch, howitzer tank) were saved again by the builders.
+
+## For the lead
+- Capture: e14-like far ground by day (no square mosaic); a trench at 60 m and 300 m (LOD1 planks, no gaps between modules); a Basket bug carrying (sap pods or ore in paste, no boxes); a vehicle or wreck far off; bytes a frame and the meshes pass at wide views; the log's "N of M kinds kept from the last battle" and "picture made in" for the second battle.
+- Crash check: menu battle, then a war, back to the menu and a second war (kinds kept and reused); a building of ours finishing or falling (glow picture sent); panning so the cascades redraw; save and load.
+- F42: the gunner's 18 m reach is the corrupt `killed_tunnel_furrow` clip (ragdolls' F02 re-bake); after their join, "reaches" in the log should drop. Nothing to fix in the soldier build.
 
 ## Build
 `dotnet build Dirtside.sln -c Release`: 0 errors. All 221 shaders compile on the processor (scratch tool, broken once on purpose: caught).
