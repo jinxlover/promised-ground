@@ -17,8 +17,9 @@ public sealed partial class BattleSim
     /// <summary>By place in the wreck list: the slot of the ruin a shadow belongs to (-1 none). Set when it falls; made again once a second.</summary>
     [Save.Made("made again once a second from the wreck list (v034-hive)")] private int[] _shadowSlot = [];
 
-    /// <summary>The height of a staying ruin's block: ruins.coverShare of its kind's, at least ruins.coverLeast m.</summary>
-    private Block RuinBox(BattleData.BuildingData d, Structure s) => Box(d, s.X, s.Z, s.Yaw) with { Height = MathF.Max(MathF.Max(0, _d.Ruins.CoverLeast), d.Height * Math.Clamp(_d.Ruins.CoverShare, 0, 1)) };
+    /// <summary>The height of a staying ruin's block: ruins.coverShare of its kind's, at least ruins.coverLeast m. Never a door (v0.3.4 review): a fallen gate's rubble is in the way of every
+    /// way map too, or bugs and trucks would plan through a gap its block still shuts.</summary>
+    private Block RuinBox(BattleData.BuildingData d, Structure s) => Box(d, s.X, s.Z, s.Yaw) with { Height = MathF.Max(MathF.Max(0, _d.Ruins.CoverLeast), d.Height * Math.Clamp(_d.Ruins.CoverShare, 0, 1)), Door = false };
 
     /// <summary>Wreck's end (through Fell): our ruin stays (a low block and its shadow) or a bug work leaves its husk; a Cistern spills.</summary>
     partial void RuinFell(Structure s, bool stood, bool quiet)
