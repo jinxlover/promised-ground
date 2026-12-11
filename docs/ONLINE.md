@@ -401,7 +401,7 @@ with `GroundOps.Replay(earth, op)` (`TryReplay` says whether it was taken). One 
 
 | Kind | 0-based | X, Z | A | B | C | D | E | F | Flags |
 |---|---|---|---|---|---|---|---|---|---|
-| Crater | 0 | middle | radius | age 0..1 | | | | | 1: its slump waited (a Settle op does it later) |
+| Crater | 0 | middle | radius | age 0..1 | v0.3.6: the floor (m), with bit 1 | | | | 1: its slump waited (a Settle op does it later); v0.3.6: 2: deep (a bore's bowl, floored at C) |
 | Trench | 1 | one end | other end X | other end Z | | | | | v0.3.4: 1: bare, untimbered (a wall's ditch, v034-walls) |
 | Scoop | 2 | one end | other end X | other end Z | share of the depth (-2..2; below 0 takes it back) | | | | |
 | Mound | 3 | middle | radius | height | | | | | |
@@ -412,6 +412,7 @@ with `GroundOps.Replay(earth, op)` (`TryReplay` says whether it was taken). One 
 | Wear | 8 | middle | radius | amount | | | | | 1: it fades |
 | Settle | 9 | middle | reach | | | | | | |
 | Scorch | 10 | middle | radius | | | | | | |
+| Flood | 11 | middle | litres | seconds | radius | | | | v0.3.6 (section 14): water poured into a bore's bowl |
 
 - **Heights** change with Crater, Trench, Scoop, Mound, Spiral, Fill, Rut and Settle; the liquid follows them as on the host.
   Trample, Wear and Scorch change only the soil, which no check compares; they may be merged or dropped.
@@ -482,3 +483,31 @@ panel, no new ground op.
   is a building in Buildings and Places. Its carriers' hover words ("Carrying the cradle") come from `BodyView.Job` CarryingCrate with `JobOf` the cradle row. The bugs always see it
   (the host's `KnownToViewer`). Take alive's refusal words ride FetchWhy as Get crate's do (the guest's hands see none, as with Get crate).
 - **Limits.** Unchanged.
+
+## 14. v0.3.6 (protocol 7): the Deep Bore
+
+Written by the contract before any track fills it. Everything travels by the packer as before (records grow at their ends; a list is a packer list); no new message kind and no new
+frame section. Two new panels, one new ground op, one new order kind.
+
+- **Orders** (checked on the host as before; `Fits` now takes kinds up to Bore):
+  `Bore` (v036-bore). From the ship's seat: Group our own standing building whose kind's purpose is Bore (a Bore rig), X, Z the target (on the map), Man -1. From the bugs' seat:
+  Group one of its own nests, X, Z where it goes under, ToX, ToZ the target (both on the map), Man -1. The rules refuse the rest (reach, price, a bore running) on the host.
+  `Rally` with `Then` (a leg, v036-legs) passes as Rally does (own building). A household's Move, Attack or Patrol with `Then` (queued, v036-legs) passes as its kind does.
+  A bug `Make` with `Force` (a repeating raise, v036-bughand) passes as Make does.
+- **Purposes.** `Purpose.Bore` (after Cradle): the Bore rig. The Deep mouth is a `BugHole` row (`deep_mouth`). Both travel in Buildings and Places as any building.
+- **Lessons.** `Lesson.Sinking` (12th of 16 slots), hive.json lesson `sinking`. A lesson row with `canLearn` false is never in the Lessons panel.
+- **Makes.** A make row with `canMake` false is never in the Makes panel (it is the last row, so every other make keeps its number).
+- **View fields** (each a record grown at its end):
+  `GroupInfo.Idle` (squads, vehicles and Engineers: Holding or Ready with nothing queued; a household: v036-bughand's test, sent only where its goals are told);
+  `HeadNow.Bore` (`BoreInfo`: reach, radius, glow, clear, seconds, our price, the Hive's price; war.json bore, for the guest's panels and aims).
+- **Panels** (section 7.1's list): 41 Bores (list `BoreNow`: each side's bore, at most 2, **no fog**: both guests see both); 42 Legs (list `LegNow`: the legs of the meeting points of the
+  guest's own side's buildings, through its eyes).
+- **Ground ops** (section 11's table):
+  `Crater` Flags bit 1: **deep** (a bore's bowl), C its floor in metres (0 < C <= 30, else dropped); replayed by `Earth.CraterAgain(x, z, r, age, waited, floor)`.
+  `Flood` (11): X, Z the middle, A litres (0 < A <= 20 000 000), B seconds (0 < B <= 600), C radius (0 < C <= 64): the guest pours the same water into its own liquid over B seconds
+  (`Earth.FloodAgain`; the guest's liquid follows ground ops only). Flood changes no height; it is never merged or dropped as soil. Every number is checked finite and inside the map, as
+  every op.
+- **Hover words.** InspectBug code 22 "Digging deep" (a bug of a Deep mouth's crew, v036-bore).
+- **Munitions.** Blast happening What 22: our Deep Bore's charge (v036-bore). The picture keeps its own copy of the number.
+- **Limits.** Unchanged. A bore's ring (`bore.radius`) and bowl (`bore.crater`) stay at or under 64 m by their ranges, the bowl's floor (`bore.deep`) at or under 30 m.
+- **Not sent.** `WarRecords` (Records and the end's Numbers) are read from the host's own war only; the guest shows none, as before.

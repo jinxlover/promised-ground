@@ -19,7 +19,7 @@ public readonly record struct LiquidPlume(float X, float Z, float Litres, float 
 /// </summary>
 public sealed class Liquid
 {
-    public const int Side = 32, Cells = Side * Side; public const byte Blood = 0, Juice = 1;
+    public const int Side = 32, Cells = Side * Side; public const byte Blood = 0, Juice = 1, /* v0.3.6 (contract; v036-bore, D13): a bore's bowl fills with it; never a stain (v036-bore) */ Water = 2;
     /// <summary>Earth's pull (m/s2), as everywhere in the game.</summary>
     private const float Pull = 8.83f;
 

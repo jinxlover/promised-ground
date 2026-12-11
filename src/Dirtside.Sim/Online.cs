@@ -43,7 +43,7 @@ public sealed class SideShown
 /// Trench, Scoop, Mound, Spiral, Fill; the burrow heaps; feet; ruts; the settled slumps), never inside Earth (the window paints soil onto the same Earth).
 /// mp-sim may add kinds at the end; the guest checks <see cref="GroundOps.Known"/>.
 /// v0.3 (mp-sim): Scorch added at the end (soil burnt under a wreck and round a busy store). The arguments of every kind: docs/ONLINE.md section 11.</summary>
-public enum GroundOpKind : byte { Crater, Trench, Scoop, Mound, Spiral, Fill, Rut, Trample, Wear, Settle, Scorch }
+public enum GroundOpKind : byte { Crater, Trench, Scoop, Mound, Spiral, Fill, Rut, Trample, Wear, Settle, Scorch, /* v0.3.6 (contract; v036-bore, D13): water poured into a bore's bowl (docs/ONLINE.md section 14) */ Flood }
 
 /// <summary>v0.3: one recorded change of the ground. X, Z: where (also what the held-back list watches). A..F and Flags: the kind's own arguments, in the order of the
 /// Earth or Footing call it replays (mp-sim writes the table into docs/ONLINE.md). Every number is checked finite and inside the map before it is replayed.</summary>
@@ -119,10 +119,12 @@ public sealed class GroundBook
 public static class GroundOps
 {
     /// <summary>Whether a kind byte from the wire is one this build knows.</summary>
-    public static bool Known(byte kind) => kind <= (byte)GroundOpKind.Scorch;
+    public static bool Known(byte kind) => kind <= (byte)GroundOpKind.Flood; // v0.3.6 (contract): Flood
 
     // The most a sane change reaches, so a crafted one can't make the guest work for minutes (the rules' own are far below these).
     private const float MostRadius = 64, MostPiece = 256, MostReach = 160, MostDepth = 30, MostTurns = 32;
+    /// <summary>v0.3.6 (contract): the most water one Flood op may pour (litres; the top of war.json bore.flood's range) and over how long (s; bore.floodSeconds' top).</summary>
+    private const float MostFlood = 20000000, MostFloodSeconds = 600;
 
     /// <summary>Makes the same change to this ground as the host's rules made to theirs: heights, liquid and slumps, and the soil of feet, wear and scorch (which no check compares).
     /// Checks every number first; a bad one is dropped.</summary>
@@ -135,7 +137,10 @@ public static class GroundOps
         float x = op.X, z = op.Z; var flag = (op.Flags & 1) != 0;
         switch (op.Kind)
         {
-            case GroundOpKind.Crater: if (!Size(op.A) || op.B < 0 || op.B > 1) return false; earth.CraterAgain(x, z, op.A, op.B, flag); return true;
+            case GroundOpKind.Crater:
+                if (!Size(op.A) || op.B < 0 || op.B > 1) return false;
+                if ((op.Flags & 2) != 0) { if (op.C <= 0 || op.C > MostDepth) return false; earth.CraterAgain(x, z, op.A, op.B, flag, op.C); return true; } // v0.3.6 (contract; v036-bore): bit 1 deep, C its floor (m)
+                earth.CraterAgain(x, z, op.A, op.B, flag); return true;
             case GroundOpKind.Trench: if (!Piece(x, z, op.A, op.B, half)) return false; earth.Dig(x, z, op.A, op.B, (op.Flags & 1) != 0); /* v0.3.4 (v034-walls): bit 0 bare */ Reground(earth, x, z, op.A, op.B, 4); return true;
             case GroundOpKind.Scoop: if (!Piece(x, z, op.A, op.B, half) || MathF.Abs(op.C) > 2) return false; if (op.C == 0) return true; earth.Scoop(x, z, op.A, op.B, op.C); Reground(earth, x, z, op.A, op.B, 4); return true;
             case GroundOpKind.Mound: if (!Size(op.A) || MathF.Abs(op.B) > MostDepth) return false; earth.Mound(x, z, op.A, op.B); earth.Liquid.Reground(x, z, op.A * 1.5f + 0.5f); return true;
@@ -148,6 +153,7 @@ public static class GroundOps
             case GroundOpKind.Wear: if (!Size(op.A) || op.B < 0 || op.B > 4) return false; earth.Wear(x, z, op.A, op.B, flag); return true;
             case GroundOpKind.Settle: if (op.A <= 0 || op.A > MostReach) return false; earth.SettleAgain(x, z, op.A); return true;
             case GroundOpKind.Scorch: if (!Size(op.A)) return false; earth.Scorch(x, z, op.A); return true;
+            case GroundOpKind.Flood: if (!Size(op.C) || op.B <= 0 || op.B > MostFloodSeconds || op.A <= 0 || op.A > MostFlood) return false; earth.FloodAgain(x, z, op.A, op.B, op.C); return true; // v0.3.6 (contract; v036-bore): A litres, B seconds, C radius
         }
         return false;
     }

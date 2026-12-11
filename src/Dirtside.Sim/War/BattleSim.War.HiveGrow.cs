@@ -27,7 +27,7 @@ public sealed partial class BattleSim
     private void BeginHive()
     {
         var w = _w!; var m = _hive; var n = _houses.Length; m.PlaceOf = new int[n]; m.Cut = new int[n]; m.Since = new int[n]; m.Doing = new byte[n]; m.Wild = new bool[n]; m.Deep = new bool[n]; m.Leg = new int[n]; Array.Fill(m.PlaceOf, -1); Array.Fill(m.Cut, -1);
-        SizeMind(); // v0.1.2 (bugs W1): what it knows (empty: it has seen nothing of us yet), messengers, mailboxes, tunnels, clocks (BattleSim.War.HiveMail.cs)
+        SizeMind(); SizeHouseQueues(); /* v0.3.6 (contract; v036-legs, D21): the households' order lines (BattleSim.V036.cs) */ // v0.1.2 (bugs W1): what it knows (empty: it has seen nothing of us yet), messengers, mailboxes, tunnels, clocks (BattleSim.War.HiveMail.cs)
         var home = new HivePlace { X = w.Hive.X, Z = w.Hive.Z, Room = _d.Hive.Home, State = HivePlace.Standing, Founded = _tick, Field = -1, LastRaise = _tick }; m.Places.Add(home);
         foreach (var s in w.Buildings) { if (s.Side != Side.Bugs || s.Ruin || Vector2.Distance(new(s.X, s.Z), new(w.Hive.X, w.Hive.Z)) > 400) continue; var d = KindOf(s).Does; if (d == Purpose.Mine && home.Pit is null) { home.Pit = s; home.Field = s.Patch; } else if (d == Purpose.Farm) { if (home.Garden is null) home.Garden = s; else home.Garden2 ??= s; } }
         foreach (var h in _houses) if (h.Used > 0 && Vector2.Distance(new(h.X, h.Z), new(w.Hive.X, w.Hive.Z)) < _d.Hive.Link) { m.PlaceOf[h.I] = 0; /* those put down elsewhere by a cheat are not the Hive's */ for (var i = h.First; i < h.First + h.Used; i++) if (_b[i].Act != Act.Dead) m.Grown[_b[i].Shell]++; }

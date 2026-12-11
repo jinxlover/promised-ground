@@ -643,7 +643,7 @@ public sealed partial class BattleSim
     {
         if (rn.Heart <= 0 || hurt <= 0) return; var was = rn.Heart; rn.Heart = MathF.Max(0, rn.Heart - hurt); var full = MathF.Max(1, St.HeartHealth);
         if ((int)(was / full * 4) != (int)(rn.Heart / full * 4)) s.Version++; if (s == _w!.Hive && !s.Ruin) s.Hp = MathF.Min(s.Hp, MathF.Max(1, KindOf(s).Health * rn.Heart / full)); // its wounds show (the picture shows the heart by the Hive's health)
-        if (rn.Heart <= 0 && !s.Ruin) { Think("The heart is dead", s.X, s.Z); Wreck(s); }
+        if (rn.Heart <= 0 && !s.Ruin) { Think("The heart is dead", s.X, s.Z); Wreck(s); if (!s.Ruin) rn.Heart = 1; /* v0.3.6 (contract; v036-bore, D14): a fall refused (a bore's grace) leaves the heart alive, so it can be killed again */ }
     }
 
     /// <summary>Fire from a Flame bug inside fills rooms: every man in them burns as in a trench (flame.dugIn), pressed and frightened; the fire shows on the floor. One thread.</summary>

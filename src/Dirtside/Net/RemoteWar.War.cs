@@ -22,6 +22,7 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     private CallNow[] _calls = []; private CallInfo[] _callInfos = []; private readonly Dictionary<int, KitLeftNow[]> _crateKits = []; private FlareView[] _flares = []; // v0.3.2 (protocol 3; contract)
     private TremorView[] _cracks = []; // v0.3.3 (protocol 4; contract)
     private MountView[] _mounts = []; private SkyRingNow[] _skyRings = []; // v0.3.4 (protocol 5; contract)
+    private BoreNow[] _bores = []; private LegNow[] _legs = []; // v0.3.6 (protocol 7; contract)
     private string _bugWhy = "", _fetchWhy = "", _detachWhy = ""; private int[] _made = [], _joined = []; private int _answerVersion;
     private readonly Queue<Order> _outOrders = new(); private Steer? _steerWant; private uint _orderSeq, _steerSeq; private double _outTokens, _outAt, _lastSteer;
 
@@ -101,6 +102,8 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
             case Panel.Cracks: _cracks = Arr<TremorView>(r); break; // v0.3.3 (protocol 4; contract; v033-pit)
             case Panel.Mounts: _mounts = Arr<MountView>(r); break; // v0.3.4 (protocol 5; contract)
             case Panel.SkyRings: _skyRings = Arr<SkyRingNow>(r); break;
+            case Panel.Bores: _bores = Arr<BoreNow>(r); break; // v0.3.6 (protocol 7; contract)
+            case Panel.Legs: _legs = Arr<LegNow>(r); break;
             default: break; // a panel this build doesn't know
         }
     }
@@ -309,6 +312,10 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     public int CopyMounts(Span<MountView> into) => Copy(_mounts, into); // v0.3.4 (protocol 5; contract)
     public int CopySkyRings(Span<SkyRingNow> into) => Copy(_skyRings, into);
     public AgeNow Ages => _head.Ages;
+    // ---- v0.3.6 (protocol 7; contract): the bores and the legs (panels); the bore's numbers (the head).
+    public int CopyBores(Span<BoreNow> into) => Copy(_bores, into);
+    public int CopyLegs(Span<LegNow> into) => Copy(_legs, into);
+    public BoreInfo BoreInfo => _head.Bore;
     public CallGuess GuessCall(in Order call) { var w = _ask.Begin(AskMore.GuessCall); FrameWriter.OrderBody(w, call); return Read(_ask.Answer(Clock), static r => r.One<CallGuess>(), NotAnswered); }
     /// <summary>No answer from the host yet for this stroke: can't, with no words (the hand gives the call to the host, which weighs it; the aim waits for the answer).</summary>
     private static readonly CallGuess NotAnswered = new(false, "", -1, 0, 0, 0);

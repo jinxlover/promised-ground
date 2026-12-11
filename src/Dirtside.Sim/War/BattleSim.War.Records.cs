@@ -29,6 +29,9 @@ public sealed class WarRecords
     public int FlameKills, BurnKills;
     /// <summary>Howitzer and mortar shells fired by our guns.</summary>
     public int ShellsFired;
+    /// <summary>v0.3.6 (contract; v036-bughand, D24): the Hive's side, counted whoever plays it: bugs grown, bugs lost, households raised, loads Biters carried home from ruins and carcasses,
+    /// places founded, places lost, craters the Builder bugs healed.</summary>
+    public int BugsGrown, BugsLost, HousesRaised, LoadsStripped, PlacesGrown, PlacesLost, CratersHealed;
     /// <summary>Bug kinds (bit = the body kind's place in bodies.json) our side has seen at least once (the field book shows their cards).</summary>
     public ulong KindsSeen;
 

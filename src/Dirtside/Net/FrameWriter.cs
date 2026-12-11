@@ -213,6 +213,9 @@ public enum Panel : byte
     /// <summary>v0.3.4 (protocol 5; contract). Mounts: IWar.CopyMounts, only those on buildings the guest's Buildings list holds (a packer list of MountView: v034-sky, v034-garrison).
     /// SkyRings: IBugWar.CopySkyRings for the bug guest only (a packer list of SkyRingNow; empty for the ship's guest; v034-thatch).</summary>
     Mounts, SkyRings,
+    /// <summary>v0.3.6 (protocol 7; contract). Bores: IWar.CopyBores (a packer list of BoreNow, at most 2, no fog: everyone sees a bore coming). Legs: IWar.CopyLegs through the guest's eyes
+    /// (a packer list of LegNow: the legs of its own side's meeting points).</summary>
+    Bores, Legs,
 }
 
 /// <summary>The war at a glance through the guest's eyes (Panel.Head): what IWar, IBugWar and BattleSim answer without a list. End: the rules' BattleEnd as a byte.
@@ -220,7 +223,7 @@ public enum Panel : byte
 /// v0.3.1 (protocol 2): ChrismCost: IBugWar.ChrismCost (one Medbug). v0.3.3 (protocol 4; contract): LychCost: IBugWar.LychCost (one Lych, v033-pit); Ages: IWar.Ages through the guest's
 /// eyes (v033-ages).</summary>
 public readonly record struct HeadNow(bool AtWar, WarNow War, int WorkersGroup, BugNow Bug, Cost PsybugCost, bool Quiet, string QuietWhy, byte End, float PostHears, int InfluenceVersion,
-    ulong KindsSeen, int FirstHousehold, bool HumansPerson, bool BugsPerson, Cost ChrismCost, Cost LychCost = default, AgeNow Ages = default);
+    ulong KindsSeen, int FirstHousehold, bool HumansPerson, bool BugsPerson, Cost ChrismCost, Cost LychCost = default, AgeNow Ages = default, /* v0.3.6 (protocol 7; contract): IWar.BoreInfo */ BoreInfo Bore = default);
 
 /// <summary>A building's goods and queue (Panel.Stores), for the guest's own buildings that have any.</summary>
 public readonly record struct StoreHead(int Building, int Stores, int Queue);

@@ -32,6 +32,7 @@ public sealed partial class BattleSim
         // v0.3.4 (contract): each track's own thought, in its own file (BattleSim.V034.cs names them); one decision each at most, through HumanDecide like the rest
         HumanStores(n); HumanGarrison(n); HumanWalls(n); HumanRuins(n); HumanPosts(n); HumanSky(n);
         HumanPlates(n); // v0.3.5 (contract; v035-siege, C14): it plates its walls (BattleSim.V035.cs)
+        HumanBore(n); // v0.3.6 (contract; v036-bore, D15): its Bore rig, its bores, its answer to a bug bore; always the last line (BattleSim.V036.cs)
     }
 
     /// <summary>v0.3.5 (contract; v035-shipai, C02): what the computer player can pay for now: the store less what its own waiting outlines and its building orders still waiting in its
