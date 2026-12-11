@@ -27,7 +27,7 @@ internal sealed class Planet
         var earth = new Earth(m.Land, m.Overview); var patches = m.Fields.Select(f => new Patch { Good = f.Good, X = f.X, Z = f.Z, Radius = f.Radius, Left = f.Amount, Full = f.Amount, Found = f.Start && Vector2.Distance(new(f.X, f.Z), m.Ship) < Vector2.Distance(new(f.X, f.Z), m.Hive), FoundBugs = f.Start && Vector2.Distance(new(f.X, f.Z), m.Hive) <= Vector2.Distance(new(f.X, f.Z), m.Ship) }).ToArray();
         return new BattleField { HalfSize = m.Half, Surface = (x, z) => earth.Roofed(x, z), SectorHalf = 120, Items = Goods, Land = earth, TrenchHalf = Earth.FloorHalf, TrenchDepth = earth.TrenchDepth, Planet = new Planet { ShipX = m.Ship.X, ShipZ = m.Ship.Y, HiveX = m.Hive.X, HiveZ = m.Hive.Y, Patches = patches, Map = m, Colonies = [.. m.Colonies] } };
     }
-    private static readonly string[] Goods = ["nothing", "ammunition", "shells", "iron", "copper ore", "coal", "food", "howitzer", "mortar", "iron ore", "rockets", "steel"]; // by Good: what a load is
+    private static readonly string[] Goods = ["nothing", "ammunition", "shells", "iron", "copper ore", "coal", "food", "howitzer", "mortar", "iron ore", "rockets", "steel", "stone"]; // by Good: what a load is (v0.3.4, v034-stores: stone)
 
     /// <summary>The ground a war is fought on: a planet, or below <see cref="PlanetMap.Least"/> the small proving ground.</summary>
     public static BattleField Field(ulong seed, WarSetup w, BattleData d)
@@ -59,6 +59,10 @@ internal sealed class Planet
             }
             if (bs < float.MaxValue) Add(o.Good, best.X, best.Y, 12, o.Near); // no free spot tried: no field (never one under the ship); the kit then leaves its mine out
         }
+        // v0.3.4 (v034-stores, B11): one stone field beside each home, out at the stone row's pool distance, away from the other side; after the near fields, with its own dice, so
+        // every field before it (the colonies' among them) is where it was.
+        var sd = new Dice(seed ^ 0x570E0F1E1DUL); foreach (var o in d.Planet.Ores) if (o.Used && o.Good == Good.Stone && o.Pool > 0)
+            foreach (var (home, way) in (ReadOnlySpan<(Vector2, float)>)[(ship, 1), (hive, -1)]) { var r = sd.Range(o.PoolFrom, MathF.Max(o.PoolFrom, o.PoolTo)) * 0.5f; var a = sd.Range(-1.0f, 1.0f); Add(Good.Stone, home.X + way * r * MathF.Cos(a), home.Y + r * MathF.Sin(a), 14, d.Start.PatchNear); }
         foreach (var p in ore) { earth.Wear(p.X, p.Z, p.Radius, 0.8f); for (var i = 0; i < 5; i++) earth.Wear(p.X + dice.Range(-1, 1) * p.Radius, p.Z + dice.Range(-1, 1) * p.Radius, p.Radius * 0.4f, 0.6f); }
         // v0.1.1 (A6.2): colonies on the proving ground only when a test asks: on the rich fields between and beside the two, one each, the furthest from both first.
         var colonies = new List<int>(); if (w.Colonies > 0) foreach (var k in Enumerable.Range(6, Math.Max(0, rich - 6)).OrderByDescending(k => MathF.Min(Vector2.Distance(new(ore[k].X, ore[k].Z), ship), Vector2.Distance(new(ore[k].X, ore[k].Z), hive)))) if (colonies.Count < w.Colonies) colonies.Add(k);

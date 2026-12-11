@@ -119,7 +119,7 @@ public sealed class PlanetMap
     private static int[] PickColonies(List<OreField> fields, Vector2 ship, Vector2 hive, ref Dice dice, WarSetup war, BattleData.ColoniesData c, out int own)
     {
         var floor = Math.Min(c.FieldLeast, c.FieldLeastFloor); var order = new List<(int Field, float Score)>();
-        for (var f = 0; f < fields.Count; f++) { var o = fields[f]; var luck = dice.Range(0.8f, 1.2f); var at = new Vector2(o.X, o.Z); if (o.Start || o.Amount < floor || Vector2.Distance(at, ship) < c.FromShip || Vector2.Distance(at, hive) < c.FromHive) continue; order.Add((f, o.Amount * luck)); }
+        for (var f = 0; f < fields.Count; f++) { var o = fields[f]; var luck = dice.Range(0.8f, 1.2f); var at = new Vector2(o.X, o.Z); if (o.Start || o.Good == Good.Stone /* v0.3.4 (v034-stores, B11): bugs never found on stone */ || o.Amount < floor || Vector2.Distance(at, ship) < c.FromShip || Vector2.Distance(at, hive) < c.FromHive) continue; order.Add((f, o.Amount * luck)); }
         order.Sort((a, b) => b.Score.CompareTo(a.Score)); var most = MostColonies(c); var taken = new List<int>();
         void Take(float least, float apart, int upTo)
         {
@@ -250,7 +250,7 @@ public sealed class PlanetMap
     /// <summary>Metres from a place to the nearest wild field of an ore.</summary>
     public float Nearest(Vector2 from, int ore) { var best = 1e9f; foreach (var f in Fields) if (f.Ore == ore && !f.Start && !IsFirst(f)) best = MathF.Min(best, Vector2.Distance(new(f.X, f.Z), from)); return best; }
     /// <summary>All the wild ore that a side can grow into first.</summary>
-    public double Within(Vector2 from, float reach) { var sum = 0.0; foreach (var f in Fields) if (!f.Start && !_d.Ores[f.Ore].FromUs && Vector2.Distance(new(f.X, f.Z), from) <= reach) sum += f.Amount; return sum; }
+    public double Within(Vector2 from, float reach) { var sum = 0.0; foreach (var f in Fields) if (!f.Start && !_d.Ores[f.Ore].FromUs && f.Good != Good.Stone /* v0.3.4 (v034-stores, B11): stone is no ore to grow into (the bugs never take it) */ && Vector2.Distance(new(f.X, f.Z), from) <= reach) sum += f.Amount; return sum; }
     /// <summary>The field in the first hills isn't the "second" one that fairness asks for.</summary>
     private bool IsFirst(OreField f) => MathF.Min(Vector2.Distance(new(f.X, f.Z), Ship), Vector2.Distance(new(f.X, f.Z), Hive)) < 2400 * _z.Scale;
 
@@ -258,7 +258,7 @@ public sealed class PlanetMap
     {
         // With fewer fields on the planet the next one may be further, with poorer ones each side may have less.
         var fair = _d.Fair; var s = _z.Scale; var us = Within(Ship, fair.Reach * s); var them = Within(Hive, fair.Reach * s); var rare = MathF.Sqrt(MathF.Max(1, 1 / MathF.Max(0.05f, _w.Common))); if (Math.Min(us, them) < fair.Least * _w.Rich * _w.Common / give) return "too little to grow into"; if (Math.Max(us, them) > Math.Min(us, them) * fair.Even * give) return "one side could grow far more easily";
-        for (var o = 0; o < _d.Ores.Length; o++) { var ore = _d.Ores[o]; if (!ore.Used) continue; var most = ore.Within * s * rare * give; if (Nearest(Ship, o) > most) return $"more {ore.Shown.ToLowerInvariant()} is too far from us"; if (!ore.FromUs && Nearest(Hive, o) > most) return $"more {ore.Shown.ToLowerInvariant()} is too far from the Hive"; } return null;
+        for (var o = 0; o < _d.Ores.Length; o++) { var ore = _d.Ores[o]; if (!ore.Used) continue; var most = ore.Within * s * rare * give; if (Nearest(Ship, o) > most) return $"more {ore.Shown.ToLowerInvariant()} is too far from us"; if (!ore.FromUs && ore.Good != Good.Stone /* v0.3.4 (v034-stores): the Hive never takes stone */ && Nearest(Hive, o) > most) return $"more {ore.Shown.ToLowerInvariant()} is too far from the Hive"; } return null;
     }
 
     private string? Reach(float give)
