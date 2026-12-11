@@ -203,11 +203,12 @@ def _perimeter(a, b):
     return math.pi * (3 * (a + b) - math.sqrt(max(0.0, (3 * a + b) * (a + 3 * b))))
 
 
-def sweep(k, pts, r0, r1, layer, n=6, g0=0.0, g1=.3, opt=0, flat=1.0, seed=1, closed=False, normal_of=None):
+def sweep(k, pts, r0, r1, layer, n=6, g0=0.0, g1=.3, opt=0, flat=1.0, seed=1, closed=False, normal_of=None, ends=0.0):
     """A tapering rib along a smooth path (copper ribs, roots, a lip of paste). flat < 1 squashes it sideways, flat > 1 widens it (a ribbon).
     v0.3.7: closed, the path is a loop (its last point back on its first): the rings meet, no cap, no seam (F11). normal_of(p), the up of the
     surface the rib lies on: its width lies along that surface, so a wide ribbon follows a slope instead of standing out from it (F28).
-    The texture's width round the rib counts its flat side and is a whole number of tiles; paste is laid in courses along the path (F28)."""
+    The texture's width round the rib counts its flat side and is a whole number of tiles; paste is laid in courses along the path (F28).
+    ends: over this many metres at each end an open rib narrows and sinks, so it does not stop square."""
     pts = [V(p) for p in pts]
     if closed and len(pts) > 3 and (pts[-1] - pts[0]).length < 1e-3: pts = pts[:-1]
     m0 = len(pts)
@@ -224,12 +225,15 @@ def sweep(k, pts, r0, r1, layer, n=6, g0=0.0, g1=.3, opt=0, flat=1.0, seed=1, cl
     if closed: tang = [(pts[(i + 1) % u_] - pts[(i - 1) % u_]).normalized() for i in range(m)]
     else: tang = [(pts[min(i + 1, m - 1)] - pts[max(i - 1, 0)]).normalized() for i in range(m)]
     up = V((0, 1, 0)) if abs(tang[0].y) < .9 else V((1, 0, 0)); side = tang[0].cross(up).normalized(); rings = []
+    run_ = [0.0]
+    for i in range(m - 1): run_.append(run_[-1] + (pts[i + 1] - pts[i]).length)
+    def end_(i): return 1.0 if closed or ends <= 0 else .25 + .75 * min(1.0, min(run_[i], run_[-1] - run_[i]) / ends) ** .5
     for i, p in enumerate(pts):
         if normal_of is not None:
             sd = tang[i].cross(V(normal_of(p)))
             side = sd.normalized() if sd.length > 1e-6 else (side - tang[i] * side.dot(tang[i])).normalized()
         else: side = (side - tang[i] * side.dot(tang[i])).normalized()
-        nrm = tang[i].cross(side); r = r0 + (r1 - r0) * i / (m - 1)
+        nrm = tang[i].cross(side); r = (r0 + (r1 - r0) * i / (m - 1)) * end_(i)
         rings.append([(p + side * math.cos(2 * math.pi * s / nu) * r * flat + nrm * math.sin(2 * math.pi * s / nu) * r, (side * math.cos(2 * math.pi * s / nu) * flat + nrm * math.sin(2 * math.pi * s / nu)).normalized()) for s in range(nu + 1)])
     if closed: rings[-1] = rings[0]
     rr = max(r0, r1, .02); circ = kit.wrap_len(_perimeter(rr * max(flat, 1e-3), rr), layer)
@@ -272,7 +276,7 @@ def path_on(k, on, pts, r0, r1, layer, sink, **kw):
     run, ups = [], {}
     def lay():
         if len(run) > 2:
-            sweep(k, list(run), r0, r1, layer, normal_of=lambda p: ups.get((round(p.x, 2), round(p.z, 2))) or near(p), **kw)
+            sweep(k, list(run), r0, r1, layer, normal_of=lambda p: ups.get((round(p.x, 2), round(p.z, 2))) or near(p), ends=2.0, **kw)
     def near(p):   # a smoothed point between two laid ones: their ups blended by distance
         (a, na), (b, nb) = sorted(ups.items(), key=lambda kv: (kv[0][0] - p.x) ** 2 + (kv[0][1] - p.z) ** 2)[:2]
         da, db = math.hypot(a[0] - p.x, a[1] - p.z), math.hypot(b[0] - p.x, b[1] - p.z); return (na * db + nb * da).normalized() if da + db > 1e-9 else na

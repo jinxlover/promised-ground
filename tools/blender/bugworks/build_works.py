@@ -361,17 +361,19 @@ def hive_parts(k, fallen=False):
     mound = (i0, len(k.faces))
     if k.d == 2:   # far: the mound, and the Great Comb as one mass of its paste (v0.3.7, F30); fallen, only its snapped stumps stand
         grow(k, .3)
-        if fallen: k.lathe([(0, 0), (6.5, 0), (5.6, 4.0), (0, 4.6)], (0, Hm * .92 - .5, 0), (0, 1, 0), "paste", 10)
+        if fallen: h_ = gr.lying_on(k, *mound)(0, 0); k.lathe([(0, 0), (6.5, 0), (5.6, 4.0), (0, 4.6)], (0, (h_[0].y if h_ else Hm * .6) - .5, 0), (0, 1, 0), "paste", 10)
         else: k.lathe([(0, 0), (6.5, 0), (5.2, H * .45), (3.4, H * .8), (1.2, H * .98), (0, H)], (0, Hm * .8, 0), (0, 1, 0), "paste", 10)
         return
     # the Great Comb: several Combs grown into one on the crown (8.11), the same from every side (owner answer 8)
     top = Hm * .92
-    if fallen:
+    if fallen:   # v0.3.7: the stumps and the snapped lengths stand and lie on the slumped mound (they stood at the whole mound's height, in the air)
+        on = gr.lying_on(k, *mound); at_ = lambda x, z, d: (on(x, z)[0].y if on(x, z) else d)
         for i, (x, z) in enumerate([(0, 0)] + [(math.cos(a) * 4.6, math.sin(a) * 4.6) for a in (0, 1.57, 3.14, 4.71)]):
             for j, (tx, tz, y0, y1, r0, r1, lx, lz, opt) in enumerate(comb_tubes(3, 10, 1.6 if i == 0 else 1.25, seed=20 + i)):
-                stub = 1.5 + 5 * rnd(i, j); tube(k, (x + tx, top - .5, z + tz), (x + tx, top + stub, z + tz), r0, r0 * .9, "paste", seed=j, courses=max(2, int(stub)), n=8, g0=.02, g1=.3, lip=False, inner=.6)
+                stub = 1.5 + 5 * rnd(i, j); foot = at_(x + tx, z + tz, top) - .5; tube(k, (x + tx, foot, z + tz), (x + tx, foot + .5 + stub, z + tz), r0, r0 * .9, "paste", seed=j, courses=max(2, int(stub)), n=8, g0=.02, g1=.3, lip=False, inner=.6)
         for i in range(5):   # snapped lengths lying down the mound
-            a = i * 1.26 + .3; c0 = V((math.cos(a) * 7, Hm * .65, math.sin(a) * 7)); c1 = V((math.cos(a + .1) * 13, Hm * .2, math.sin(a + .1) * 13))
+            a = i * 1.26 + .3; p0, p1 = (math.cos(a) * 7, math.sin(a) * 7), (math.cos(a + .1) * 13, math.sin(a + .1) * 13)
+            c0 = V((p0[0], at_(*p0, Hm * .65) + .55, p0[1])); c1 = V((p1[0], at_(*p1, Hm * .2) + .45, p1[1]))
             tube(k, c0, c1, .9, .7, "paste", seed=70 + i, courses=4, n=9, g0=.1, g1=.3, lip=False, inner=.6)
     else:
         comb(k, H - top, 3, s=1.6, seed=20, g_top=.62, at=(0, top - .6, 0), n=8, inner=0, course=2.2)
