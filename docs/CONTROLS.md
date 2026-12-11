@@ -548,6 +548,13 @@ Each track writes its own part below, under its own heading, and nothing else in
 ### 1j.5 v034-sky: the Sky gun, the Gun nest
 
 ### 1j.6 v034-thatch: the Thatch
+No new key. **Making one:** once "Research: guns against the sky" is known, the gun works' Make bar has a **Thatch** card (it costs steel); it rolls out with three men aboard
+to the meeting point. **Orders:** every squad order a vehicle takes (Move, Attack, Stop, Hold, Hold fire, Patrol, Back, Face, Reverse); squads can Follow it. It fires at flyers by
+itself, on the move too; **Hold fire** keeps it quiet (and a quiet Thatch is not marked for the stones). **Fire** and the shell switches are off for it ("Fires only at flyers").
+**By hand (T):** W A S D drive, the mouse lays the hood (it turns at its own pace, slower on the move), **held left** fires bursts; right narrows the view; T: the spotter's slot,
+T again: the chase view, T a third time or Esc: back to commanding. The panel shows speed, rounds aboard, the word, the hood's angle and the range the next round bursts at.
+Crewless, it is a wreck; if it is lost with its crew alive they get out. **The bugs** learn "Round the guns" (a lesson, bought with points when playing them) after losing Bomber
+bugs to sky rounds: then their flights fly round the sky guns they have seen or felt instead of over them.
 
 ### 1j.7 v034-hand: reach rings, the fixed build list, time left, onto a wall and drag, the bug hand, the small fixes
 
