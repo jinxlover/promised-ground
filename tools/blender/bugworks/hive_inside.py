@@ -22,7 +22,7 @@ from grown import V, grow, det, dome, tube, sweep, blob, plate, wob, rnd, SIZE  
 import rooms as RM  # noqa: E402
 import stacks as ST  # noqa: E402  (poly, dress, the eggs)
 import build_works as BW  # noqa: E402  (the Great Comb, chimneys)
-poly = ST.poly; TAU = 2 * math.pi
+poly = ST.poly; TAU = 2 * math.pi; kit = gr.kit
 
 HW, HD, H = SIZE["hive"]
 R = HW * .875            # the mound's foot
@@ -62,21 +62,59 @@ def near_gate(x, y, z, pad=.2):
     return False
 
 
+def crown_edge(a):
+    """Where the pale crown, worn by the Masons' feet, gives way to the turf: one lumpy patch with an irregular edge (radius at angle a)."""
+    return R * (.42 + .1 * wob(5, math.cos(a) * 2, math.sin(a) * 2) + .035 * wob(6, math.cos(a) * 5, math.sin(a) * 5))
+
+
+def _turf_map(r0, r1, steps=600):
+    """The turf flanks' texture (F39), as a round surface (kit.round_map): u round the mound, one whole number of tiles; v down the slope,
+    conformal, so the steep foot is not stretched down its slope as the old map from straight above was. r0..r1: where the turf lies."""
+    def y(r): return HM * math.sqrt(max(0.0, 1 - (r / R) ** 2)) - (.5 if r > R else 0)
+    rs = [r0 + (r1 - r0) * i / steps for i in range(steps + 1)]
+    w, vs = kit.round_map(rs, [math.hypot(rs[i + 1] - rs[i], y(rs[i + 1]) - y(rs[i])) for i in range(steps)], "turf")
+    def at(r):
+        f = min(steps, max(0.0, (r - r0) / (r1 - r0) * steps)); i = min(steps - 1, int(f)); return vs[i] + (vs[i + 1] - vs[i]) * (f - i)
+    return w, at
+
+
+def _cut(q, f):
+    """A facet q [(r, a)] cut where f (one value per corner) changes sign: the part where f < 0 and the part where f >= 0. Each crossing is
+    worked from the edge's two ends in one fixed order, so the two facets on an edge cut it at the same point."""
+    neg, pos = [], []
+    for i in range(len(q)):
+        p, c, fp, fc = q[i], q[(i + 1) % len(q)], f[i], f[(i + 1) % len(q)]
+        (neg if fp < 0 else pos).append(p)
+        if (fp < 0) != (fc < 0):
+            (p1, f1), (p2, f2) = sorted(((p, fp), (c, fc))); t = f1 / (f1 - f2); x = (p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t)
+            neg.append(x); pos.append(x)
+    return neg, pos
+
+
 def skin(k, inner=False):
-    """The mound's shell, outside (turf low, paste and shell where the crown is worn) or inside (dark shell), holed for the gates."""
+    """The mound's shell, outside (turf low, paste where the crown is worn) or inside (dark shell), holed for the gates.
+    v0.3.7: the worn crown is one patch whose edge runs through the facets, not round them (F14), with more rings where that edge lies; the
+    paste crown is mapped from above, the turf flanks round and down the slope, so the steep foot is not stretched (F39)."""
     nr, na = det(k, 12, 6), det(k, 44, 18); r1 = R + .4 if not inner else r_at(-.2)
     rs = [r1 * (j / nr) ** .8 for j in range(nr + 1)]; As = [TAU * i / na for i in range(na + 1)]
+    if not inner:   # rings between .28 and .6 of the foot split in two: the crown's edge lies there
+        rs = [x for j in range(nr) for x in ((rs[j], (rs[j] + rs[j + 1]) / 2) if rs[j + 1] > R * .28 and rs[j] < R * .6 else (rs[j],))] + [rs[-1]]
+    wide, down = _turf_map(R * .3, r1)
     def pt(r, a): y = h_in(r) if inner else h_out(r, a) - (.5 if r > R else 0); return V((math.cos(a) * r, y, math.sin(a) * r))
     def nrm(r, a):
         e = .2; d = ((h_in(r + e) - h_in(max(0, r - e))) if inner else (h_out(r + e, a) - h_out(max(0, r - e), a))) / (2 * e); n = V((-math.cos(a) * d, 1, -math.sin(a) * d)).normalized(); return -n if inner else n
-    for j in range(nr):
+    def above(p): return (p[0] * math.cos(p[1]), p[0] * math.sin(p[1]))
+    def round_(p): return (p[1] / TAU * wide, -down(p[0]))
+    def lay(k, q, layer, g, uvf):
+        if len(q) < 3: return
+        grow(k, g); poly(k, [pt(*p) for p in q], [nrm(*p) for p in q], layer, [uvf(p) for p in q], want=(0, -1, 0) if inner else (0, 1, 0))
+    for j in range(len(rs) - 1):
         for i in range(na):
             q = [(rs[j], As[i]), (rs[j], As[i + 1]), (rs[j + 1], As[i + 1]), (rs[j + 1], As[i])]; c = sum((pt(*p) for p in q), V((0, 0, 0))) / 4
             if near_gate(c.x, c.y, c.z, .35): continue
-            rr = (rs[j] + rs[j + 1]) / 2
-            if inner: lay, g = "shell", .2
-            else: lay, g = ("turf", .8) if rr > R * (.42 + .1 * wob(5, math.cos(As[i]) * 2, math.sin(As[i]) * 2)) else ("paste", .55)   # the crown worn pale where the Masons walk
-            grow(k, g); poly(k, [pt(*p) for p in q], [nrm(*p) for p in q], lay, [(p[0] * math.cos(p[1]), p[0] * math.sin(p[1])) for p in q], want=(0, -1, 0) if inner else (0, 1, 0))
+            if inner: lay(k, q, "shell", .2, above); continue
+            worn, turf = _cut(q, [p[0] - crown_edge(p[1]) for p in q])   # the crown worn pale where the Masons walk
+            lay(k, worn, "paste", .55, above); lay(k, turf, "turf", .8, round_)
 
 
 def disc(k, y, r0, r1, up, lay="paste", skip=None, na=None, g=.25):
@@ -122,7 +160,7 @@ class Ring:
     def build(self, g=.3):
         k = self.k
         for side in (1, -1):
-            r = self.r + side * self.t
+            r = self.r + side * self.t; wu = kit.wrap_len(TAU * r, self.lay) / TAU   # v0.3.7: a whole number of tiles round (no seam)
             def p(a, y): return V((math.cos(a) * r, y, math.sin(a) * r))
             def n(a, y): return V((math.cos(a) * side, 0, math.sin(a) * side))
             grow(k, g)
@@ -136,11 +174,11 @@ class Ring:
                     else: q = [(a0, ya), (a1, ya), (a1, yb), (a0, yb)]
                     if th and j == 2: q = [q[0], (am, ya), q[1], q[2], q[3]]
                     if q[-1][1] <= q[0][1] + .01 and q[-2][1] <= q[1][1] + .01: continue
-                    poly(k, [p(*x) for x in q], [n(*x) for x in q], self.lay, [(x[0] * r, -x[1]) for x in q])
+                    poly(k, [p(*x) for x in q], [n(*x) for x in q], self.lay, [(x[0] * wu, -x[1]) for x in q])
             for s in self.th:
                 per, ring, ac, yc = self.edge(s, r); grow(k, g + .05)
                 for i in range(len(per)):
-                    q = [per[i], per[(i + 1) % len(per)], ring[(i + 1) % len(ring)], ring[i]]; poly(k, [p(*x) for x in q], [n(*x) for x in q], self.lay, [(x[0] * r, -x[1]) for x in q])
+                    q = [per[i], per[(i + 1) % len(per)], ring[(i + 1) % len(ring)], ring[i]]; poly(k, [p(*x) for x in q], [n(*x) for x in q], self.lay, [(x[0] * wu, -x[1]) for x in q])
         for s in self.th:   # the reveal, resin rimmed
             _, ia, ac, yc = self.edge(s, self.r + self.t); _, ib, _, _ = self.edge(s, self.r - self.t); grow(k, g + .1); mid = V((math.cos(ac) * self.r, yc, math.sin(ac) * self.r))
             for i in range(len(ia)):
@@ -183,7 +221,7 @@ def hive_inside(k):
     """The Hive, whole and enterable."""
     M = RM.at(k); lo, up = M.floor(FLOOR), M.floor(UP)
     if k.d == 2: return far(k)
-    skin(k); skin(k, True)
+    i0 = len(k.faces); skin(k); k.outer_skin = (i0, len(k.faces)); skin(k, True)
     # floors: the ground floor (the chamber's floor packed dark), the upper floor with the chamber open in its middle and the ramps' wells
     disc(k, FLOOR, 0.0, lambda a: r_at(FLOOR) + .2, 1, "shell", g=.1)
     disc(k, UP, CH + .2, lambda a: r_at(UP) + .2, 1, "paste", skip=in_ramp, g=.35); disc(k, UP - .35, CH + .2, lambda a: r_at(UP - .35) + .2, -1, "shell", skip=in_ramp, g=.35)
@@ -287,14 +325,12 @@ def outside(k):
     for i, a in enumerate((0.0, 1.5708, 3.1416, 4.7124)):
         if i % 2: continue
         BW.comb(k, (H - top) * .62, 3, s=1.15, seed=21 + i, g_top=.6, at=(math.cos(a + .78) * 4.6, h_out(4.6) - 1.2, math.sin(a + .78) * 4.6), tips=i % 2 == 0, n=6, inner=0, rib_every=3, course=3.4, ribs=i % 2 == 0)
-    n = det(k, 40, 14); run = []
+    # the Mason's path winding up: a flat ribbon of packed paste lying along the mound's face, its edges sunk in it (v0.3.7, F28: no brim)
+    n = det(k, 40, 14); pts = []
     for i in range(n + 1):
-        t = i / n; a = t * TAU * 1.25 + .4; rr = R * (.95 - .65 * t); p = (math.cos(a) * rr, h_out(rr, a) + .3, math.sin(a) * rr)
-        if near_gate(*p, pad=.8):
-            if len(run) > 2: sweep(k, run, .55, .45, "paste", n=4, g0=.1, g1=.3, flat=2.2)
-            run = []
-        else: run.append(p)
-    if len(run) > 2: sweep(k, run, .55, .45, "paste", n=4, g0=.1, g1=.3, flat=2.2)
+        t = i / n; a = t * TAU * 1.25 + .4; rr = R * (.95 - .65 * t); x, z = math.cos(a) * rr, math.sin(a) * rr
+        pts.append(None if near_gate(x, h_out(rr, a) + .3, z, pad=.8) else (x, z))
+    gr.path_on(k, gr.lying_on(k, *k.outer_skin), pts, .55, .45, "paste", .15, n=4, g0=.1, g1=.3, flat=2.2)
     for i in range(6):
         a = i * 1.047 + .4 + .4; rr = R * .55; y = h_out(rr, a); x, z = math.cos(a) * rr, math.sin(a) * rr
         tube(k, (x, y - .6, z), (x * 1.02, y + 1.8, z * 1.02), .7, .42, "paste", seed=120 + i, courses=2, n=det(k, 8, 6), g0=.6, g1=.8, inner=.6)
@@ -305,9 +341,9 @@ def outside(k):
         if q == 0:
             for j in range(4): b = a + j * .12; rr = R + .4; dome(k, (math.cos(b) * rr, 0, math.sin(b) * rr), 1.2, 1.2, 1.1, "paste", seed=130 + j, lump=.06, n=10, rings=3, g0=.5, g1=.75, base=.2)
         elif q == 1:
-            for j in range(3):
+            for j in range(3):   # the store: slabs stacked by kind, each a low rounded cake (v0.3.7, F29: nothing square)
                 b = a + j * .14; cx, cz = math.cos(b) * (R + .6), math.sin(b) * (R + .6)
-                for s in range(3): plate(k, (cx, .25 + s * .32, cz), (0, 1, 0), 1.6, 1.1, ("shell", "paste", "shell")[j], bow=.05, g=.4, n=1, yaw=b + s * .1, opt=5 if s == 2 else 0)
+                for s in range(3): blob(k, (cx, .14 + s * .27, cz), .8 - .06 * s, .15, .55 - .04 * s, ("shell", "paste", "shell")[j], g=.4, n=8, seed=150 + j * 3 + s, lump=.1, yaw=b + s * .1, opt=5 if s == 2 else 0)
         elif q == 2:
             c = V((ca * (R + .2), 0, sa * (R + .2)))
             for j in range(10):
@@ -319,13 +355,15 @@ def outside(k):
 
 
 def far(k):
-    """The far level: the mound, the gates as dark marks, the Great Comb as one copper-dark spindle."""
-    grow(k, .5); prof = [(R + .3, -.4)] + [(R * s, h_out(R * s)) for s in (.9, .7, .45, .2)] + [(0, HM)]
+    """The far level: the mound (turf flanks, its worn paste crown, as near), the gates as dark marks, the Great Comb as one paste spindle
+    (v0.3.7, F30: the near levels' layers, so it does not change colour as the camera pulls back)."""
+    grow(k, .5); prof = [(R + .3, -.4)] + [(R * s, h_out(R * s)) for s in (.9, .7, .42)]
     k.lathe(prof, (0, 0, 0), (0, 1, 0), "turf", 14)
+    grow(k, .5); k.lathe([(R * .42, h_out(R * .42)), (R * .2, h_out(R * .2)), (0, HM)], (0, 0, 0), (0, 1, 0), "paste", 14)
     for a in gates():
         c = V((math.cos(a) * (R - .2), 1.65, math.sin(a) * (R - .2))); s = V((-math.sin(a), 0, math.cos(a))) * GATE_R
         poly(k, [c - s - V((0, 1.3, 0)), c + s - V((0, 1.3, 0)), c + s + V((0, 1.5, 0)), c - s + V((0, 1.5, 0))], [V((math.cos(a), 0, math.sin(a)))] * 4, "blackglass", want=(math.cos(a), 0, math.sin(a)))
-    grow(k, .6); top = HM - .8; k.lathe([(0, 0), (5.5, 0), (4.4, (H - top) * .45), (2.9, (H - top) * .8), (1.0, (H - top) * .98), (0, H - top)], (0, top, 0), (0, 1, 0), "copperrib", 10)
+    grow(k, .6); top = HM - .8; k.lathe([(0, 0), (5.5, 0), (4.4, (H - top) * .45), (2.9, (H - top) * .8), (1.0, (H - top) * .98), (0, H - top)], (0, top, 0), (0, 1, 0), "paste", 10)
 
 
 # ------------------------------------------------------------------------------------------------ the heart
