@@ -73,6 +73,8 @@ public sealed partial class BattleSim
     partial void HumanWalls(HumanNameTable n);
 
     // v034-hive
+    /// <summary>StepHive, once a second (second 13), for both hands: housing room, the computer Hive's housing warrens, Cisterns and Listening floors, Biters stripping, husks and ruins going.</summary>
+    partial void StepHive034();
     /// <summary>Wreck's end: our staying ruin (low block, wreck shadow), a bug work's husk, a Cistern's spill.</summary>
     partial void RuinFell(Structure s, bool stood, bool quiet);
     /// <summary>Place: a ruin's slot is about to be given again: its block and its shadow go first.</summary>
