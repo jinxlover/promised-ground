@@ -225,15 +225,26 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var first = kinds.Count; foreach (var (name, half, look) in sower) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
         (_rod, _leg) = (first, first + 1);
         // v0.1.2 (economy W1, B1 2.8): what a labourer carries, one model a good (tools/blender/war/build_goods.py: goods_<good>.glb), drawn on him by the good he holds.
-        // In a war the rules' items are the goods (Cargo.Item is the Good); a good with no model keeps the coloured heap.
-        _goodsProp = new int[c.Sim.Items.Count]; Array.Fill(_goodsProp, -1);
-        if (c.Sim is Sim.IWar { AtWar: true } && c.Sim.Items.Count > (int)Good.Stone) // v0.3.4 (v034-stores): to stone
-            for (var g = 1; g < _goodsProp.Length && g <= (int)Good.Stone; g++)
-            {
-                var file = "goods_" + GoodFile((Good)g); if (!File.Exists(Path.Combine(AssetFolder.Find(), "models", file + ".glb"))) continue;
-                try { var good = CrowdKind.Load(new KindInfo(file, Side.Nobody, false, 0.5f, 0.5f, ["plain"], []), Say); _goodsProp[g] = kinds.Count; kinds.Add(good); }
-                catch (Exception e) when (e is AssetException or IOException or InvalidOperationException) { Say($"BROKEN FILE {file}: the coloured heap stands in ({e.Message})"); }
-            }
+        // In a war the rules' items are the goods (Cargo.Item is the Good). v0.3.7 (F32): in a battle its items are the goods of the same name (its "ammunition" is our
+        // cartridge box), and a truck's bed carries these models too, stacked (Carry). A bug carries its own forms of what it digs and grows (bugload_<good>.glb, sap pods and
+        // ore packed in paste: tools/blender/build_bugloads.py), never our crates; anything else it picks up is lumps in paste. The coloured heap is left only for a load with no
+        // model at all (a missing file, the developer's worlds' own items).
+        var n = c.Sim.Items.Count; _goodsProp = new int[n]; _bugLoad = new int[n]; _goodOf = new Good[n]; _goodsBox = new (Vector3, Vector3)[n]; Array.Fill(_goodsProp, -1); Array.Fill(_bugLoad, -1);
+        var atWar = c.Sim is Sim.IWar { AtWar: true } && n > (int)Good.Stone; // v0.3.4 (v034-stores): to stone
+        var byFile = new Dictionary<string, int>();
+        int Carried(string file)
+        {
+            if (byFile.TryGetValue(file, out var had)) return had; byFile[file] = -1; if (!File.Exists(Path.Combine(AssetFolder.Find(), "models", file + ".glb"))) return -1;
+            try { var carried = CrowdKind.Load(new KindInfo(file, Side.Nobody, false, 0.5f, 0.5f, ["plain"], []), Say); kinds.Add(carried); return byFile[file] = kinds.Count - 1; }
+            catch (Exception e) when (e is AssetException or IOException or InvalidOperationException) { Say($"BROKEN FILE {file}: not drawn ({e.Message})"); return -1; }
+        }
+        for (var g = 1; g < n; g++)
+        {
+            var good = atWar ? g <= (int)Good.Stone ? (Good)g : Good.None : GoodNamed(c.Sim.Items[g]); _goodOf[g] = good; if (good == Good.None) continue;
+            _goodsProp[g] = Carried("goods_" + GoodFile(good)); _bugLoad[g] = Carried("bugload_" + GoodFile(good));
+            if (_goodsProp[g] >= 0) { var lo = new Vector3(float.MaxValue); var hi = new Vector3(float.MinValue); foreach (var p in kinds[_goodsProp[g]].Lods[0].Points) { lo = Vector3.Min(lo, p.Position); hi = Vector3.Max(hi, p.Position); } _goodsBox[g] = ((lo + hi) / 2, (hi - lo) / 2); }
+        }
+        _bugLumps = Carried("bugload_lumps"); if (_bugLumps < 0) Say("MISSING FILE bugload_lumps.glb: a bug's load with no model of its own is drawn as the coloured heap");
         _plainLoad = PlainLoads(_goodsProp.Length, c.Sim is Sim.Battle.IChanging { Data: { } live } ? live : null); // v0.3.4 (v034-stores, B24)
         _resin = MarkKind(kinds, "resin_boots", Say); _paste = MarkKind(kinds, "paste_gob", Say); // v0.1.2 (kills W3): the Glue bug's resin, the Builder bug's paste (CrowdKills.cs)
         _idles = IdleTable.Load(Path.Combine(AssetFolder.Find(), "anim", "idles.json"), Say);
@@ -315,6 +326,15 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     /// <summary>v0.1.2 (economy W1), by good (the war's Cargo.Item): its carried model's kind, or -1.</summary>
     private int[] _goodsProp = [];
+    /// <summary>v0.3.7 (F32), by item: the good it is (a war's items are the goods; a battle's are matched by name), its bug-side load's kind (or -1), and its goods model's
+    /// middle and half size at rest (for stacking on a bed); the bugs' lumps in paste for anything else.</summary>
+    private Good[] _goodOf = []; private int[] _bugLoad = []; private (Vector3 Mid, Vector3 Half)[] _goodsBox = []; private int _bugLumps = -1;
+    /// <summary>v0.3.7 (F32): the good a battle's item is, by its name (the battle's "ammunition" is our cartridges); None: no model.</summary>
+    private static Good GoodNamed(string item)
+    {
+        if (item.Equals("ammunition", StringComparison.OrdinalIgnoreCase)) return Good.Cartridges; var key = item.Replace(" ", "").Replace("_", "");
+        foreach (var g in Enum.GetValues<Good>()) if (g != Good.None && g.ToString().Equals(key, StringComparison.OrdinalIgnoreCase)) return g; return Good.None;
+    }
     /// <summary>v0.3.4 (v034-stores, B24): by good, what one labourer carries before "Extra carry weight" (war.json carry): a load over it is drawn as two, the second on top.</summary>
     private int[] _plainLoad = [];
     /// <summary>The numbers <see cref="_plainLoad"/> was filled from: the war's own (Settings may change them), else the data file's.</summary>
@@ -338,10 +358,10 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// in the middle of its team (the leader draws it; his mates hold the poles: Rules TeamSpot). False: no model for it (the coloured heap is drawn).</summary>
     private bool CarryGood(in Slot s, CrowdKind kind, in CrowdPass.Body on)
     {
-        var g = s.Load.Item; if (g >= _goodsProp.Length || _goodsProp[g] < 0 || _jBack[s.Kind] < 0) return false; var prop = _goodsProp[g];
-        if ((Good)g == Good.Howitzer) { Loose(prop, new Vector3(-1.2f, 1.45f, 0.65f), in on, in s); return true; } // the middle of the four (place 0 front left: across 0..1.3, along 0..-2.4)
-        var at = OnShoulder(g) ? new Vector3(0.0f, 1.58f, 0.2f) : new Vector3(0.36f, 1.08f, 0.0f); Prop(prop, kind, _jBack[s.Kind], at, Quaternion.Identity, in on, in s);
-        if (g < _plainLoad.Length && s.Load.Amount > _plainLoad[g]) Prop(prop, kind, _jBack[s.Kind], at + new Vector3(0, 0.35f, 0), Quaternion.Identity, in on, in s); // v0.3.4 (v034-stores, B24): Extra carry weight, a second load lashed on top
+        var g = s.Load.Item; if (g >= _goodsProp.Length || _goodsProp[g] < 0 || _jBack[s.Kind] < 0) return false; var prop = _goodsProp[g]; var good = _goodOf[g]; // v0.3.7 (F32): the good (a battle's items are numbered their own way)
+        if (good == Good.Howitzer) { Loose(prop, new Vector3(-1.2f, 1.45f, 0.65f), in on, in s); return true; } // the middle of the four (place 0 front left: across 0..1.3, along 0..-2.4)
+        var at = OnShoulder((int)good) ? new Vector3(0.0f, 1.58f, 0.2f) : new Vector3(0.36f, 1.08f, 0.0f); Prop(prop, kind, _jBack[s.Kind], at, Quaternion.Identity, in on, in s);
+        if ((int)good < _plainLoad.Length && s.Load.Amount > _plainLoad[(int)good]) Prop(prop, kind, _jBack[s.Kind], at + new Vector3(0, 0.35f, 0), Quaternion.Identity, in on, in s); // v0.3.4 (v034-stores, B24): Extra carry weight, a second load lashed on top
         return true;
     }
 
@@ -1045,16 +1065,39 @@ public sealed unsafe partial class CrowdPart : ILivePart
         _seatAt[k] = seats; return seats[seat];
     }
 
-    /// <summary>The heap a body carries, where it was and where it is.</summary>
+    /// <summary>The load a body carries, where it was and where it is. v0.3.7 (F32): a truck's bed holds a stack of the good's own models (<see cref="Stack"/>); a bug its
+    /// own form of the good (sap pods, ore in paste); the coloured heap only a load that has no model at all.</summary>
     private void Carry(in Slot s, CrowdKind kind, in CrowdPass.Body on)
     {
-        var l = Interlocked.Increment(ref _loadCount) - 1; if (l >= _loads.Length) return; _loadKind[l] = _heap; var joint = Math.Max(0, kind.LoadJoint); var at = _seatAt[s.Kind]![64]; var size = (kind.HasBed ? kind.BedHalf.X * 0.75f : kind.Radius * (kind.Bed ? 0.8f : 0.42f)) * (0.6f + 0.4f * Math.Min(1, s.Load.Amount / 10f)); var own = s.Size; var sit = Quaternion.CreateFromAxisAngle(Vector3.UnitY, s.Own * MathF.Tau);
+        var item = s.Load.Item; if (kind.Bed && item < _goodsProp.Length && _goodsProp[item] >= 0) { Stack(in s, kind, in on, item); return; }
+        var model = kind.Human || kind.Bed ? -1 : item < _bugLoad.Length && _bugLoad[item] >= 0 ? _bugLoad[item] : _bugLumps; if (model < 0) model = _heap;
+        var l = Interlocked.Increment(ref _loadCount) - 1; if (l >= _loads.Length) return; _loadKind[l] = model; var joint = Math.Max(0, kind.LoadJoint); var at = _seatAt[s.Kind]![64]; var size = (kind.HasBed ? kind.BedHalf.X * 0.75f : kind.Radius * (kind.Bed ? 0.8f : 0.42f)) * (0.6f + 0.4f * Math.Min(1, s.Load.Amount / 10f)); var own = s.Size; var sit = Quaternion.CreateFromAxisAngle(Vector3.UnitY, s.Own * MathF.Tau);
         Vector3 Spot(Vector4 place, Quaternion turn, float frame) => new Vector3(place.X, place.Y, place.Z) + Vector3.Transform(kind.At(frame, joint, at) * own, turn);
         _loads[l] = new CrowdPass.Body
         {
             Place = new Vector4(Spot(on.Place, on.Turn, on.Pose.X), size), Turn = Quaternion.Normalize(on.Turn * kind.TurnOf(on.Pose.X, joint) * sit), OldPlace = new Vector4(Spot(on.OldPlace, on.OldTurn, on.OldPose.X), s.Own), OldTurn = Quaternion.Normalize(on.OldTurn * kind.TurnOf(on.OldPose.X, joint) * sit),
-            Look = (uint)(_kinds[_heap].FirstLook + Math.Min(s.Load.Item, _kinds[_heap].Looks.Length - 1)),
+            Look = model == _heap ? (uint)(_kinds[_heap].FirstLook + Math.Min(s.Load.Item, _kinds[_heap].Looks.Length - 1)) : (uint)_kinds[model].FirstLook,
         };
+    }
+
+    /// <summary>v0.3.7 (F32): a bed's load as the good's own models, lying along the bed in rows, two high, as many as its fullness asks (the heap's measure: 10 a full load).</summary>
+    private void Stack(in Slot s, CrowdKind kind, in CrowdPass.Body on, int item)
+    {
+        var prop = _goodsProp[item]; var (mid, half) = _goodsBox[item]; var bed = kind.HasBed ? kind.BedHalf : new Vector3(kind.Radius * 0.3f, 0, kind.Radius * 0.22f); var joint = Math.Max(0, kind.LoadJoint); var seat = _seatAt[s.Kind]![64]; var own = s.Size;
+        var across = half.Z > bed.Z && half.X < half.Z; var lie = across ? Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2) : Quaternion.Identity; var hx = across ? half.Z : half.X; var hz = across ? half.X : half.Z;
+        int along = Math.Max(1, (int)(2 * bed.X / (2 * hx + 0.04f))), rows = Math.Max(1, (int)(2 * bed.Z / (2 * hz + 0.03f))), layer = along * rows, most = Math.Min(layer * 2, 12);
+        var many = Math.Clamp((int)MathF.Round(Math.Min(1, s.Load.Amount / 10f) * most), 1, most); var turnNow = on.Turn * kind.TurnOf(on.Pose.X, joint); var turnWas = on.OldTurn * kind.TurnOf(on.OldPose.X, joint);
+        for (var i = 0; i < many; i++)
+        {
+            var l = Interlocked.Increment(ref _loadCount) - 1; if (l >= _loads.Length) return; _loadKind[l] = prop; var up = i / layer; var a = i % layer / rows; var b = i % rows;
+            var spot = seat + new Vector3(-bed.X + hx + a * (2 * hx + 0.04f), half.Y + up * 2 * half.Y, rows == 1 ? 0 : -bed.Z + hz + b * (2 * hz + 0.03f)) - Vector3.Transform(mid, lie);
+            _loads[l] = new CrowdPass.Body
+            {
+                Place = new Vector4(new Vector3(on.Place.X, on.Place.Y, on.Place.Z) + Vector3.Transform(kind.At(on.Pose.X, joint, spot) * own, on.Turn), own), Turn = Quaternion.Normalize(turnNow * lie),
+                OldPlace = new Vector4(new Vector3(on.OldPlace.X, on.OldPlace.Y, on.OldPlace.Z) + Vector3.Transform(kind.At(on.OldPose.X, joint, spot) * own, on.OldTurn), s.Own), OldTurn = Quaternion.Normalize(turnWas * lie),
+                Look = (uint)_kinds[prop].FirstLook,
+            };
+        }
     }
 
     /// <summary>What a man carries (item 9, plan K; v0.1.2 humans W5: real models): binoculars at the head, 0-3 bars on the orange (left) shoulder for his level, the folding tool and the

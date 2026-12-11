@@ -789,6 +789,19 @@ assets/models/goods_rockets.glb
 assets/models/goods_rockets.body.json
 assets/models/goods_steel.glb
 assets/models/goods_steel.body.json
+# v0.3.7 draw (F32): what a bug carries on its back (tools/blender/build_bugloads.py)
+assets/models/bugload_food.glb
+assets/models/bugload_food.body.json
+assets/models/bugload_iron_ore.glb
+assets/models/bugload_iron_ore.body.json
+assets/models/bugload_iron.glb
+assets/models/bugload_iron.body.json
+assets/models/bugload_copper.glb
+assets/models/bugload_copper.body.json
+assets/models/bugload_coal.glb
+assets/models/bugload_coal.body.json
+assets/models/bugload_lumps.glb
+assets/models/bugload_lumps.body.json
 
 # v0.1.2 humans (W5): the officer's body, held items, the crowd's lasers, first person for every soldier, men's gore, new clips
 assets/anim/soldier_flame_hand_over.wlanim
