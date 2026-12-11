@@ -52,6 +52,44 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
     }
     public IFeed? Feed { get; set; }
 
+    /// <summary>v0.3.8 (air, G14): the most cells one light grid uses (48 x 64 x 48, as many as every grid had before, so a full grid costs what it did).
+    /// They are spread near-cubic over its box within its room (FrameLighting.LightX/Y/Z, 64 a side), so a flat cloud gets finer cells across and a
+    /// tall one finer cells up; before, every box had 48 x 64 x 48 however it was shaped, and a flat cloud's cells were twice as wide as tall.</summary>
+    public const int GridCells = 48 * 64 * 48;
+
+    /// <summary>Cells each slot's light grid was last made with (x, y, z), kept until it is made again.</summary>
+    private readonly Vector3[] _cells = new Vector3[FrameLighting.MaxVolumes];
+
+    /// <summary>v0.3.8 (air, G14/G07): the cells of a light grid over a box <paramref name="size"/> metres: near-cubic, at most <see cref="GridCells"/>
+    /// (an eighth of them at <paramref name="half"/> detail), no side past its room; a side that would be is held at it and the rest share what is left.
+    /// Allocates nothing.</summary>
+    public static Vector3 GridFor(Vector3 size, bool half)
+    {
+        Span<float> box = [MathF.Max(size.X, 0.01f), MathF.Max(size.Y, 0.01f), MathF.Max(size.Z, 0.01f)];
+        Span<float> room = [FrameLighting.LightX, FrameLighting.LightY, FrameLighting.LightZ];
+        Span<float> n = [0f, 0f, 0f]; // 0: not settled yet
+        float budget = half ? GridCells / 8f : GridCells;
+        for (var round = 0; round < 3; round++)
+        {
+            float volume = 1f, left = budget; var free = 0;
+            for (var a = 0; a < 3; a++)
+                if (n[a] == 0f) { volume *= box[a]; free++; }
+                else left /= n[a];
+            if (free == 0) break;
+            var cell = MathF.Pow(volume / MathF.Max(left, 1f), 1f / free);
+            var held = false;
+            for (var a = 0; a < 3; a++)
+                if (n[a] == 0f && box[a] / cell > room[a]) { n[a] = room[a]; held = true; }
+            if (held) continue;
+            for (var a = 0; a < 3; a++)
+                if (n[a] == 0f) n[a] = box[a] / cell;
+            break;
+        }
+        for (var a = 0; a < 3; a++)
+            n[a] = Math.Clamp(MathF.Round(n[a]), 4f, room[a]);
+        return new Vector3(n[0], n[1], n[2]);
+    }
+
     /// <summary>Screen tiles (pixels a side) that list which volumes they can see.</summary>
     private const int Tile = 16;
     private readonly int _tilesX, _tilesY;
@@ -357,6 +395,8 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         if (_active == 0)
             return;
         Array.Clear(_tiles);
+        var air = LookSlots.AirNow ?? Sim.Battle.BattleData.GameLook.Air;
+        var focus = frame.CameraPosition + (frame.Forward == Vector3.Zero ? Vector3.Zero : Vector3.Normalize(frame.Forward) * constants.Hero.Z);
         var sun = new Vector3(constants.SunDirection.X, constants.SunDirection.Y, constants.SunDirection.Z);
         var sunA = Vector3.Normalize(new Vector3(-sun.Z, 0f, sun.X) + new Vector3(1e-5f, 0f, 0f));
         var sunB = Vector3.Cross(sun, sunA);
@@ -364,7 +404,20 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         {
             var i = BitOperations.TrailingZeroCount(bits);
             ref var v = ref _staging[i];
-            if (!Matrix4x4.Invert(v.WorldToUnit, out var toWorld))
+            var inverted = Matrix4x4.Invert(v.WorldToUnit, out var toWorld);
+            // v0.3.8 (air, G14/G07): a grid made this frame gets its cells from its box (near-cubic), an eighth as many for a cloud narrower than
+            // look.air.smallVolume or farther than look.air.farVolume from where the camera looks; a grid kept from an earlier frame keeps the cells it was
+            // made with. The shaders read them from the spare row of frame.volumeToUnit (volumeGridCells in lighting.glsl).
+            var box = new Vector3(v.Box.X, v.Box.Y, v.Box.Z);
+            if ((_relight & 1u << i) != 0 || _cells[i].X < 1f)
+            {
+                var half = MathF.Max(box.X, box.Z) < air.SmallVolume
+                    || inverted && Vector3.Distance(Vector3.Transform(new Vector3(0.5f), toWorld), focus) > air.FarVolume;
+                _cells[i] = GridFor(box, half);
+            }
+            ref var unit = ref constants.VolumeToUnit[i];
+            unit.M14 = _cells[i].X; unit.M24 = _cells[i].Y; unit.M34 = _cells[i].Z;
+            if (!inverted)
                 continue;
             // Which squares of the sun's grid it shades (2 m of margin: the shadow's edge is shifted about by noise).
             Vector2 from = new(1e9f), to = new(-1e9f);
@@ -419,9 +472,12 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _layout, 0, [_frame.Set, _sets[0]], []);
         for (var bits = _relight; bits != 0; bits &= bits - 1)
         {
+            // v0.3.8 (air, G14/G07): only the cells this grid uses (FinishPrepare); the shader skips the few past them in the last groups.
+            var slot = BitOperations.TrailingZeroCount(bits);
+            var cells = _cells[slot];
             commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
-                new Push { Params = new Vector4(BitOperations.TrailingZeroCount(bits), 0f, 0f, 0f) });
-            commands.Dispatch(FrameLighting.LightX / 4, FrameLighting.LightY / 4, FrameLighting.LightZ / 4);
+                new Push { Params = new Vector4(slot, cells.X, cells.Y, cells.Z) });
+            commands.Dispatch(((int)cells.X + 3) / 4, ((int)cells.Y + 3) / 4, ((int)cells.Z + 3) / 4);
         }
         Sync.Memory(commands, VkPipelineStageFlags.ComputeShaderBit,
             VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit | VkPipelineStageFlags.VertexShaderBit,

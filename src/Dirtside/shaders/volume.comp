@@ -165,7 +165,7 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
 
     // Light: sun through the self-shadow grid with a multiple-scattering fill (Wrenninge octaves), sky from above,
     // snow bounce from below, fire glow from inside.
-    vec4 lg = textureLod(volumeLight, volumeLightCoord(u, i), 0.0);
+    vec4 lg = volumeLightScattered(u, i, p); // v0.3.8 (air, G14): a different point within a cell each step and frame, so the grid's cells never show
     float t = lg.r;
     float c = dot(rayDir, frame.sunDirection.xyz);
     float phase = mix(hgPhase(c, 0.55), hgPhase(c, -0.2), 0.35);
