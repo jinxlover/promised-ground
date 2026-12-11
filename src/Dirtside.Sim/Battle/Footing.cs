@@ -278,6 +278,15 @@ internal sealed partial class Footing : Save.ILoaded
     }
 
     private Vector3[]? _lookedFrom;
+    /// <summary>v0.3.4 (v034-garrison, review 1): for each lookout, the building it looks out from up on its roof (its Slot + 1; 0: none). LookFar looks over that building's own walls,
+    /// as a man at its parapet does, so a gun tower or a bunker never hides the ground round its own foot from its own squad. Made once; each lookout writes only its own entry.</summary>
+    private int[]? _ownEye;
+    /// <summary>The lookout k stands up in the building with this Slot (-1: none). Any thread, for its own lookout, before Look(k).</summary>
+    public void EyeIn(int k, int slot)
+    {
+        var o = _ownEye; if (o is null || o.Length != Lookout.Length) { if (slot < 0 && o is null) return; Interlocked.CompareExchange(ref _ownEye, new int[Lookout.Length], o); o = _ownEye!; }
+        if ((uint)k < (uint)o.Length) o[k] = slot < 0 ? 0 : slot + 1;
+    }
     private (int, int, int, int) Round(Vector3 p, float r) => (Math.Clamp((int)((p.X - r + Half) / Cell), 0, C - 1), Math.Clamp((int)((p.X + r + Half) / Cell), 0, C - 1), Math.Clamp((int)((p.Z - r + Half) / Cell), 0, C - 1), Math.Clamp((int)((p.Z + r + Half) / Cell), 0, C - 1));
 
     /// <summary>The next lookout to work out again, since craters change what is seen.</summary>

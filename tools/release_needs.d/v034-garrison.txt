@@ -1,0 +1,10 @@
+# v0.3.4 (v034-garrison): the gun tower (its roof and ring are pieces drawn with it), the plated bunker and its roof, the Muster hall, with their ruins; their cards (on the icon sheet once it is remade).
+assets/places/gun_tower.place
+assets/places/gun_tower_roof.place
+assets/places/gun_tower_mount.place
+assets/places/gun_tower_ruin.place
+assets/places/plated_bunker.place
+assets/places/plated_bunker_roof.place
+assets/places/plated_bunker_ruin.place
+assets/places/muster_hall.place
+assets/places/muster_hall_ruin.place

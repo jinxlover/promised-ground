@@ -81,8 +81,10 @@ public sealed partial class BattleData
     /// the mount's turning while the hull moves; Mount: its three-barrel mount (SkyMountData).</summary>
     public sealed record ThatchData(int Most = 4, int Crew = 3, int Rounds = 450, int PerShell = 10, float CrateEvery = 10, float Moving = 0.6f, SkyMountData? Mount = null) { public SkyMountData M => Mount ?? new(Least: 5, Traverse: 1.0f, Elevate: 0.8f, Rate: 6, Burst: 12, Pause: 1.5f, AimError: 0.8f, Barrels: 3, Fan: 1.5f, MuzzleUp: 2.9f, MuzzleOut: 1.6f); }
 
-    /// <summary>v034-garrison (B10). Out: m past a line building's front its made men come out; Yard: radius (m) of the ground each squad made there tramples.</summary>
-    public sealed record MusterData(float Out = 4, float Yard = 3);
+    /// <summary>v034-garrison (B10). Out: m past a line building's front its made men come out; Yard: radius (m) of the ground each squad made there tramples; Wear: how much each squad
+    /// wears it (bare ground that never grows back); Rally: m past the front a new line's meeting point stands until the player sets one; PlateKeep: steel the ship's computer player keeps
+    /// over a Plated bunker's price before it plates one (B27).</summary>
+    public sealed record MusterData(float Out = 4, float Yard = 3, float Wear = 0.25f, float Rally = 14, int PlateKeep = 30);
 
     /// <summary>v034-stores (B13). Cartridges, Shells, Rockets: its room of each; BlowsAt: share of its whole room over which it goes up when it falls; BlastKg, BlastDamage, BlastPen: the blast;
     /// VsBuildings: times against buildings.</summary>

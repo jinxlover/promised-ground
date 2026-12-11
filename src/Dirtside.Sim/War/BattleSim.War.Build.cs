@@ -561,7 +561,7 @@ public sealed partial class BattleSim
     private string WhyNot(int make)
     {
         var m = _d.Makes[make]; var w = _w!; if (m.Made == Made.Research && w.Known.Contains(m.Name)) return "Known"; if (!Unlocked(m.Needs)) return NeedsResearch;
-        if (m.Made == Made.Transport && TrucksFull(out var full)) return full; /* the 80 vehicle places */ if (m.Made is Made.Squad or Made.Engineers or Made.ClearingSquad) { var room = false; for (var k = 0; k < Infantry && !room; k++) room = _squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count); if (!room) return _mostSquads ??= $"Most squads: {Infantry} of {Infantry}"; }
+        if (m.Made == Made.Transport && TrucksFull(out var full)) return full; /* the 80 vehicle places */ if (m.Made is Made.Squad or Made.Engineers or Made.ClearingSquad) { var want = 1 + SquadsPaid(); /* v0.3.4 (v034-garrison, review 4): a place for each squad paid at a line and still being made */ var free = 0; for (var k = 0; k < Infantry && free < want; k++) if (_squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count)) free++; if (free < want) return _mostSquads ??= $"Most squads: {Infantry} of {Infantry}"; }
         if (m.Made == Made.Labourers && HandsAlive() >= WorkerSlots) return MostWorkers;
         if (m.Pop > 0 && !PopRoom(m.Pop)) return NeedsHomes; // v0.1.2 (economy W1): population is a cap (BattleSim.War.Crews.cs)
         if (m.Made == Made.Officer && !OfficerWanted()) return "Every squad has an officer"; if (m.Made == Made.Plough && PloughWhyNot() is { Length: > 0 } plough) return plough; // BattleSim.War.Plough.cs // hands: refused before the price is taken
@@ -587,7 +587,7 @@ public sealed partial class BattleSim
             case Made.Squad or Made.Engineers or Made.ClearingSquad:
             {
                 var k = RaiseSquad(m.Made == Made.Engineers ? Trade.Engineers : Trade.Soldiers, Math.Max(1, m.Makeup is { Length: > 0 } list ? list.Length : MenOf(m.Made)), x, z); /* crews.engineers, squads.size, or the makeup's men */
-                if (k >= 0) { var q = _squads[k]; if (m.Makeup is { Length: > 0 }) MadeUp(q, m.Makeup); q.Site = -1; q.JoinWay = 0; q.Heaped = 0; q.Hand = m.Made == Made.Engineers ? 1 : 0; Muster(q, s); SquadMade(s, q); /* v0.3.4 (contract; v034-garrison) */ }
+                if (k >= 0) { var q = _squads[k]; if (m.Makeup is { Length: > 0 }) MadeUp(q, m.Makeup); q.Site = -1; q.JoinWay = 0; q.Heaped = 0; q.Hand = m.Made == Made.Engineers ? 1 : 0; Muster(q, s); SquadMade(s, q); /* v0.3.4 (contract; v034-garrison) */ } else PayBack(s.Side, m.Cost, 1, s); /* v0.3.4 (v034-garrison, review 4): no place left after all: the price goes back */
                 break;
             }
             case Made.Labourers: // v0.3.2 (v032-workers, G02): the ship's meeting point on a site, a store or an outline: new labourers go straight to that work (BattleSim.War.HandJobs.cs)

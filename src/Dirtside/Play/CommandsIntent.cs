@@ -196,6 +196,7 @@ public sealed partial class Commands
     public static bool SendsTroops(PlayContext c, int building)
     {
         if (c.War is not { } w || !w.Building(building, out var b) || b.Side != c.Me || b.Ruin || b.Kind >= w.BuildingKinds.Count) return false; var k = w.BuildingKinds[b.Kind]; if (k.Does == Purpose.Headquarters) return true;
+        for (var i = 0; i < w.Makes.Count; i++) if (w.Makes[i].Side == Side.Humans && WarPanels.MadeAtKind(w.Makes[i], k.Name)) return true; // v0.3.4 (v034-garrison, B10): a Muster hall, the Quarters
         for (var i = 0; i < w.Recipes.Count; i++) if (w.Recipes[i].Building == k.Name && w.Recipes[i].Makes == Good.None) return true; return false; // a recipe that makes no goods raises people (the gun truck)
     }
 

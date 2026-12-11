@@ -72,7 +72,7 @@ public sealed partial class BattleData
     /// <param name="EnterEach">Seconds for one man to go in at the door (two at a time).</param>
     /// <param name="Blast">Share of a blast that reaches men inside; PortBlast: when it bursts within PortNear metres of his port. SwapAfter: seconds before a man with nothing to shoot moves to a free port that has.</param>
     /// <param name="RunnerWait">Build 4: seconds since the bunker was last struck during which its runner waits inside; he goes out otherwise, even with bugs near the walls (the owner).</param>
-    public sealed record BunkerData(float EnterEach = 0.6f, float Blast = 0.1f, float PortBlast = 0.5f, float PortNear = 1.5f, float SwapAfter = 2, float RunnerWait = 5, /* v0.3.4 (contract; v034-garrison): ports this high (m) are above gas and ground fire */ float GasHigh = 2);
+    public sealed record BunkerData(float EnterEach = 0.6f, float Blast = 0.1f, float PortBlast = 0.5f, float PortNear = 1.5f, float SwapAfter = 2, float RunnerWait = 5, /* v0.3.4 (contract; v034-garrison): ports this high (m) are above gas and ground fire */ float GasHigh = 2, /* v0.3.4 (v034-garrison, B09): a squad inside sees from this far over the roof (m) */ float EyeOver = 0.3f);
     /// <summary>Squads boarding a truck by order. Each: seconds for one man; Reach: metres from which they get on.</summary>
     public sealed record BoardData(float Each = 0.6f, float Reach = 8);
     /// <summary>A rally on a building: they stand round it, this many metres out from its walls.</summary>

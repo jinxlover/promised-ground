@@ -100,7 +100,7 @@ public sealed partial class WarPanels : IPlayPart
         {
             case Purpose.Works: return b.Recipe < 0 || b.Why != "";
             case Purpose.Mine or Purpose.Farm: return b.Why != "";
-            case Purpose.Headquarters: { var n = war.CopyQueue(b.Number, queue); for (var i = 0; i < n; i++) if ((uint)queue[i].Make < (uint)war.Makes.Count && war.Makes[queue[i].Make].Made != Made.Research) return false; return true; }
+            case Purpose.Headquarters or Purpose.Muster /* v0.3.4 (v034-garrison, B10) */: { var n = war.CopyQueue(b.Number, queue); for (var i = 0; i < n; i++) if ((uint)queue[i].Make < (uint)war.Makes.Count && war.Makes[queue[i].Make].Made != Made.Research) return false; return true; }
             default: return false;
         }
     }
@@ -224,9 +224,10 @@ public sealed partial class WarPanels : IPlayPart
                 case Purpose.Works: Works(c, ui, b, k); break;
                 case Purpose.Bunker: Bunker(c, ui, b, k); break;
                 case Purpose.Fitting: Fitting(c, ui, b, k); break;
-                case Purpose.Home: Home(ui, b); break; // v0.1.2 (economy W1)
+                case Purpose.Home: Home(ui, b); MusterPanel(c, ui, b, k); break; // v0.1.2 (economy W1). v0.3.4 (v034-garrison, B23): the Quarters' line (Play/WarPanels.Muster.cs; nothing for a plain home)
                 case Purpose.Light: Spotlight(c, ui, b); break; // v0.1.2 (defences W3)
                 case Purpose.Muster: MusterPanel(c, ui, b, k); break; // v0.3.4 (contract; v034-garrison: Play/WarPanels.Muster.cs)
+                default: if (k.Fixed && b.Beds > 0) Home(ui, b); break; // v0.3.4 (v034-garrison, B23): the Foundry stack and the Mast keep their beds
             }
         if (!b.Ruin && b.Built >= 1) { CrewRow(c, ui, b, k); FlagRow(c, ui, b, k); KitRows(c, ui, b, k); } // v0.3.2 (contract; WarPanelsV032.cs): v032-workers, v032-field, v032-orbit
         if (k.Does is not (Purpose.Headquarters or Purpose.Home)) Store(ui, b);

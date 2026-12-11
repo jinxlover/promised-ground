@@ -546,6 +546,10 @@ No new keys.
 - **Back to the ship:** labourers in hand, the Workers panel's **Back to the ship** button. They walk to the ship and are gone; their beds are free. No key.
 
 ### 1j.2 v034-garrison: the gun tower, the Muster hall, the sections' jobs, the plated bunker
+No new keys. **Gun tower:** right-click it with a squad chosen to send them in (as a bunker); "Leave" in its panel. **T** on the ring's gunner takes the ring by hand: it turns all
+round, held left fires. **Muster hall** (and the Quarters): choose it; its panel's Make tiles click as the ship's (Shift: five, right-click: repeat or take one back), and the build list's
+letters make its tiles; "Meeting point", or right-click the ground or a building. With several halls chosen a tile goes to the one with the fewest waiting. Each hall and the Quarters
+has a tile on the Make bar: click takes it in hand, double click goes there. **Plated bunker:** "Improve" in a bunker's panel once Plating is known; the squad inside stays in.
 
 ### 1j.3 v034-walls: the wall, the gate, the Ridge
 

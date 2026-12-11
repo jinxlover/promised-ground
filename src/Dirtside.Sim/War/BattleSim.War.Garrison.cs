@@ -14,8 +14,10 @@ namespace Dirtside.Sim.Battle;
 // StepRides); the men themselves only walk to the door and shoot (Approach, Garrisoned: many threads, each writing only himself).
 public sealed partial class BattleSim
 {
-    /// <summary>A place inside a bunker, in the field's metres. In: where he stands. Face: the slit in the wall. Out: where his shots start (beyond the wall, so it doesn't stop them). Kind: 0 waiting, 1 rifle slit, 2 machine gun nest.</summary>
-    private readonly record struct PortSpot(Vector2 In, Vector2 Face, Vector2 Out, float Yaw, float Half, byte Kind);
+    /// <summary>A place inside a bunker, in the field's metres. In: where he stands. Face: the slit in the wall. Out: where his shots start (beyond the wall, so it doesn't stop them). Kind: 0 waiting, 1 rifle slit, 2 machine gun nest,
+    /// 3 a turning gun ring (v0.3.4, v034-garrison B09: the gun tower's; Out then depends on the target, <see cref="RingOut"/>). Up: the floor of the place above the building's foot (war.json ports' "y").
+    /// Ring: for a ring, how far out from its middle the shots start (past the walls, whichever way it turns).</summary>
+    private readonly record struct PortSpot(Vector2 In, Vector2 Face, Vector2 Out, float Yaw, float Half, byte Kind, float Up = 0, float Ring = 0);
 
     /// <summary>By building place, then (after <see cref="WarState.Most"/>) by truck: the tick before which nobody else goes in at its door.</summary>
     private readonly int[] _doorNext = new int[WarState.Most + TruckSlots];
@@ -66,7 +68,7 @@ public sealed partial class BattleSim
         foreach (var s in w.Buildings)
         {
             var d = KindOf(s); var rooms = d.Does != Purpose.Bunker && !s.Ruin && s.Built >= 1 && HasRooms(s); if (d.Does != Purpose.Bunker && !rooms) continue; float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = x - s.X, dz = z - s.Z; // v0.1.2 (rooms W4): and every building with rooms
-            if (MathF.Abs(dx * c - dz * n) > d.HalfWide + 1 || MathF.Abs(dx * n + dz * c) > d.HalfDeep + 1) continue; if (bunker is null || bunker.Ruin && !s.Ruin) bunker = s;
+            if (MathF.Abs(dx * c - dz * n) > d.HalfWide + 1 || MathF.Abs(dx * n + dz * c) > d.HalfDeep + 1) continue; if (bunker is null || bunker.Ruin && !s.Ruin || !bunker.Stands && s.Stands) bunker = s; // v0.3.4 (v034-garrison, B27): a standing one before the one being built over it (a Plated bunker)
         }
         if (bunker is not null) return true;
         var bd = float.MaxValue; for (var t = 0; t < TruckSlots; t++) { var i = FirstTruck + t; ref readonly var b = ref _b[i]; if (!b.Alive || b.Gone || b.Role != Role.Driver) continue; float dx = b.X - x, dz = b.Z - z, e = dx * dx + dz * dz, r = _d.Kinds[b.Kind].Radius + 1.5f; if (e < r * r && e < bd) { bd = e; truck = i; } }
@@ -112,7 +114,7 @@ public sealed partial class BattleSim
                 for (var k = 0; k < places; k++)
                 {
                     if (!free[k]) continue; var p = d.Ports![PortIndex(d, k)]; var kind = PortKind(p.Kind);
-                    var score = pass == 0 ? (kind == 2 ? 0 : kind == 1 ? 10 : 20) : pass == 1 ? (kind == 1 ? 0 : 20) - p.Z + MathF.Abs(p.X) * 0.5f : (kind == 0 ? 20 : 0); // the gunner a nest, the sergeant the middle front slit, the rest the ports first
+                    var score = pass == 0 ? (kind == 3 ? 0 : kind == 2 ? 5 : kind == 1 ? 10 : 20) /* v0.3.4 (v034-garrison, B09): the gunner the gun tower's ring first */ : pass == 1 ? (kind == 1 ? 0 : 20) - p.Z + MathF.Abs(p.X) * 0.5f : (kind == 0 ? 20 : 0); // the gunner a nest, the sergeant the middle front slit, the rest the ports first
                     score += k * 0.01f; if (score < bs) { bs = score; best = k; }
                 }
                 if (best < 0) break; port[m] = best; free[best] = false; left--; n++;
@@ -289,7 +291,7 @@ public sealed partial class BattleSim
     /// <summary>A bug the squad sees lies within this port's arc and its gun's reach.</summary>
     private bool BugsIn(Squad q, in PortSpot p)
     {
-        var most = _d.Rifle.Most; for (var n = 0; n < q.SeenN; n++) { ref readonly var t = ref _s[q.Seen[n]]; if (!t.Alive) continue; float dx = t.X - p.Out.X, dz = t.Z - p.Out.Y; if (dx * dx + dz * dz < most * most && MathF.Abs(Angle(p.Yaw, MathF.Atan2(dx, dz))) <= p.Half) return true; } return false;
+        var most = _d.Rifle.Most; for (var n = 0; n < q.SeenN; n++) { ref readonly var t = ref _s[q.Seen[n]]; if (!t.Alive) continue; var o = RingOut(p, t.X, t.Z); float dx = t.X - o.X, dz = t.Z - o.Y; if (dx * dx + dz * dz < most * most && MathF.Abs(Angle(p.Yaw, MathF.Atan2(dx, dz))) <= p.Half) return true; } return false;
     }
 
     /// <summary>Gas at a port: every squad inside leaves by the door and falls back (gas means retreat), never into a gassed bunker.</summary>
@@ -379,20 +381,20 @@ public sealed partial class BattleSim
         b.Think -= Dt; if (b.Think <= 0) { b.Think = 0.2f + 0.1f * b.Dice.Unit(); PortTarget(ref b, q, p, gun); }
         if (b.Target >= 0 && !_s[b.Target].Alive) b.Target = -1; var has = b.Target >= 0 && b.Rounds > 0;
         b.Alert = has ? b.Dice.Range(1.2f, 2.4f) : b.Alert - Dt;
-        if (has) { ShootFrom(i, ref b, gun, fx, p.Out.X, p.Out.Y, _g.Walk(p.Out.X, p.Out.Y) + 1.4f); return; }
+        if (has) { var o = RingOut(p, _s[b.Target].X, _s[b.Target].Z); ShootFrom(i, ref b, gun, fx, o.X, o.Y, _g.Walk(o.X, o.Y) + p.Up + 1.4f); return; } // v0.3.4 (v034-garrison, B09): from his floor's height; a ring's shot leaves on the target's side
         b.Burst = 0; b.Yaw = b.AimYaw = Turn(b.Yaw, p.Yaw, 2 * Dt); Do(ref b, b.Alert > -1 || q.Near + q.Crowd + q.Heard > 0 ? Act.Aim : Act.Idle);
     }
 
     /// <summary>The bug to shoot from this port: one the squad sees, in the port's arc and the gun's reach, that can be seen from the slit. Writes only his target.</summary>
     private void PortTarget(ref Body b, Squad q, in PortSpot p, BattleData.Weapon gun)
     {
-        if (b.Target >= 0 && !_s[b.Target].Alive) b.Target = -1; var eye = _g.Walk(p.Out.X, p.Out.Y) + 1.4f; int one = -1, two = -1; float s1 = float.MaxValue, s2 = float.MaxValue;
+        if (b.Target >= 0 && !_s[b.Target].Alive) b.Target = -1; int one = -1, two = -1; float s1 = float.MaxValue, s2 = float.MaxValue;
         for (var n = 0; n < q.SeenN; n++)
         {
-            var t = q.Seen[n]; ref readonly var s = ref _s[t]; if (!s.Alive) continue; float dx = s.X - p.Out.X, dz = s.Z - p.Out.Y, d = MathF.Sqrt(dx * dx + dz * dz); if (d > gun.Most || MathF.Abs(Angle(p.Yaw, MathF.Atan2(dx, dz))) > p.Half) continue;
+            var t = q.Seen[n]; ref readonly var s = ref _s[t]; if (!s.Alive) continue; var o = RingOut(p, s.X, s.Z); float dx = s.X - o.X, dz = s.Z - o.Y, d = MathF.Sqrt(dx * dx + dz * dz); if (d > gun.Most || MathF.Abs(Angle(p.Yaw, MathF.Atan2(dx, dz))) > p.Half) continue;
             var score = d - (t == b.Target ? 14 : 0) - (s.Kind == BeadleKind ? 35 : 0); if (score < s1) { s2 = s1; two = one; s1 = score; one = t; } else if (score < s2) { s2 = score; two = t; }
         }
-        b.Target = -1; for (var k = 0; k < 2 && b.Target < 0; k++) { var t = k == 0 ? one : two; if (t < 0) continue; ref readonly var s = ref _s[t]; var mid = (s.Foot + s.Head) * 0.5f; if (_cloudN > 0 && Smoked(p.Out.X, p.Out.Y, s.X, s.Z)) continue; if (_g.Clear(p.Out.X, eye, p.Out.Y, s.X, mid, s.Z)) { b.AimAt = 0.5f; b.Target = t; } }
+        b.Target = -1; for (var k = 0; k < 2 && b.Target < 0; k++) { var t = k == 0 ? one : two; if (t < 0) continue; ref readonly var s = ref _s[t]; var mid = (s.Foot + s.Head) * 0.5f; var o = RingOut(p, s.X, s.Z); var eye = _g.Walk(o.X, o.Y) + p.Up + 1.4f; /* v0.3.4 (v034-garrison, B09): from his floor's height */ if (_cloudN > 0 && Smoked(o.X, o.Y, s.X, s.Z)) continue; if (_g.Clear(o.X, eye, o.Y, s.X, mid, s.Z)) { b.AimAt = 0.5f; b.Target = t; } }
     }
 
     // ---- Trucks boarded by order
@@ -443,7 +445,7 @@ public sealed partial class BattleSim
             for (var k = 0; k < men.Length; k++)
             {
                 var v = men[k]; if ((uint)v >= (uint)_b.Length || _b[v].Within != s.Number || !_b[v].Alive || _b[v].Gone) continue; var share = bk.Blast;
-                if (bunker && k < PlacesIn(d, men.Length)) { var p = Spot(s, d, k); if (p.Kind != 0 && Vector2.Distance(p.Face, new Vector2(u.X, u.Z)) < bk.PortNear) share = bk.PortBlast; }
+                if (bunker && k < PlacesIn(d, men.Length)) { var p = Spot(s, d, k); if (p.Kind is 1 or 2 && p.Up < bk.GasHigh && Vector2.Distance(p.Face, new Vector2(u.X, u.Z)) < bk.PortNear) share = bk.PortBlast; } // v0.3.4 (v034-garrison, B09): a gun tower's ring is under its roof and its slits are high over the ground's bursts
                 BlastBody(v, u, share);
             }
         }
@@ -457,7 +459,7 @@ public sealed partial class BattleSim
             if (s.Men is not { } men || s.Held <= 0) continue; var d = KindOf(s); if (d.Does != Purpose.Bunker) continue; var reach = r + MathF.Max(d.HalfWide, d.HalfDeep); if ((s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z) > reach * reach) continue; var places = PlacesIn(d, men.Length);
             for (var k = 0; k < places; k++)
             {
-                var v = men[k]; if (v < 0 || _b[v].Within != s.Number || !_b[v].Alive || _b[v].Gone) continue; var p = Spot(s, d, k); if (p.Kind == 0) continue; var e = Vector2.Distance(p.Face, new Vector2(x, z)); if (e > r) continue;
+                var v = men[k]; if (v < 0 || _b[v].Within != s.Number || !_b[v].Alive || _b[v].Gone) continue; var p = Spot(s, d, k); if (p.Kind == 0 || p.Up >= _d.Bunker.GasHigh) continue; /* v0.3.4 (v034-garrison, B09): fire on the ground doesn't reach a place this high */ var e = Vector2.Distance(p.Face, new Vector2(x, z)); if (e > r) continue;
                 ref var b = ref _b[v]; var dmg = fl.Damage * hot * fl.DugIn * (1 - 0.4f * e / r) * b.Dice.Range(0.7f, 1.3f); b.Press = MathF.Min(1.3f, b.Press + fl.Press); b.Nerve -= fl.Nerve;
                 _h.Add(new Happening(HappeningKind.Hit, at, b.Id, -1, 255, b.X, b.Z, 1, new Vector3(0, 1, 0), MathF.Min(1, dmg / b.Full))); HurtPerson(v, dmg, new Vector3(0, 1, 0), 0.1f, at, 0.6f, 0, LossCause.BugFire);
             }
@@ -468,7 +470,7 @@ public sealed partial class BattleSim
     private bool PortsGassed(Structure s)
     {
         if (_cloudN == 0 || s.Men is null) return false; var d = KindOf(s); var places = PlacesIn(d, s.Men.Length); var (dx, dz) = DoorOf(s); if (InGas(dx, dz)) return true;
-        for (var k = 0; k < places; k++) { var p = Spot(s, d, k); if (p.Kind != 0 && InGas(p.Out.X, p.Out.Y)) return true; } return false;
+        for (var k = 0; k < places; k++) { var p = Spot(s, d, k); if (p.Kind != 0 && p.Up < _d.Bunker.GasHigh && InGas(p.Out.X, p.Out.Y)) return true; } return false; // v0.3.4 (v034-garrison, B09): gas lies low; a gun tower's platform is above it (its door is not)
     }
 
     // ---- Places
@@ -485,7 +487,7 @@ public sealed partial class BattleSim
     private static int PlacesIn(BattleData.BuildingData d, int room) { if (d.Ports is null) return 0; var n = 0; foreach (var p in d.Ports) if (p.Kind != "door") n++; return Math.Min(n, room); }
     /// <summary>Place k: its port in war.json, skipping the door. -1: none.</summary>
     private static int PortIndex(BattleData.BuildingData d, int k) { if (d.Ports is null || k < 0) return -1; for (var p = 0; p < d.Ports.Length; p++) { if (d.Ports[p].Kind == "door") continue; if (k-- == 0) return p; } return -1; }
-    private static byte PortKind(string kind) => kind switch { "mg" => 2, "rifle" => 1, _ => 0 };
+    private static byte PortKind(string kind) => kind switch { "ring" => 3, "mg" => 2, "rifle" => 1, _ => 0 }; // v0.3.4 (v034-garrison, B09): "ring", the gun tower's turning gun
 
     /// <summary>Place k of a bunker in the field: where its man stands, the slit, where his shots start, the way it looks and half its arc. A port looks outwards: its yaw turns it from the front,
     /// whichever way round war.json counts, towards the wall it stands at.</summary>
@@ -493,9 +495,27 @@ public sealed partial class BattleSim
     {
         var at = PortIndex(d, k); float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw); Vector2 World(float x, float z) => new(s.X + x * c + z * n, s.Z - x * n + z * c);
         if (at < 0) { var mid = World(0, -d.HalfDeep * 0.4f); return new PortSpot(mid, mid, mid, s.Yaw, 0, 0); }
-        var p = d.Ports![at]; var kind = PortKind(p.Kind); if (kind == 0 || p.Arc <= 0) { var w = World(p.X, p.Z); return new PortSpot(w, w, w, s.Yaw, 0, 0); }
+        var p = d.Ports![at]; var kind = PortKind(p.Kind); var up = MathF.Max(0, p.Y);
+        if (kind == 3) { var r = World(p.X, p.Z); return new PortSpot(r, r, r, s.Yaw + p.Yaw, MathF.PI, 3, up, MathF.Max(d.HalfWide, d.HalfDeep) + RingClear); } // v0.3.4 (v034-garrison, B09): a ring turns all round; its shots leave just past the walls on the target's side (RingOut)
+        if (kind == 0 || p.Arc <= 0) { var w = World(p.X, p.Z); return new PortSpot(w, w, w, s.Yaw, 0, 0, up); }
         float ax = -MathF.Sin(p.Yaw), az = MathF.Cos(p.Yaw); if (ax * p.X + az * p.Z < 0) ax = -ax;
         var t = MathF.Max(0, MathF.Min(MathF.Abs(ax) > 1e-4f ? ((ax > 0 ? d.HalfWide : -d.HalfWide) - p.X) / ax : 1e9f, MathF.Abs(az) > 1e-4f ? ((az > 0 ? d.HalfDeep : -d.HalfDeep) - p.Z) / az : 1e9f)); float fx = p.X + ax * t, fz = p.Z + az * t;
-        float wx = ax * c + az * n, wz = -ax * n + az * c; return new PortSpot(World(p.X - ax * PortBack, p.Z - az * PortBack), World(fx, fz), World(fx + ax * PortOut, fz + az * PortOut), MathF.Atan2(wx, wz), p.Arc * MathF.PI / 360, kind);
+        float wx = ax * c + az * n, wz = -ax * n + az * c; return new PortSpot(World(p.X - ax * PortBack, p.Z - az * PortBack), World(fx, fz), World(fx + ax * PortOut, fz + az * PortOut), MathF.Atan2(wx, wz), p.Arc * MathF.PI / 360, kind, up);
     }
+
+    /// <summary>v0.3.4 (v034-garrison, B09): where a shot from this place towards X, Z starts: a slit's Out; a ring's middle plus the way to the target times its Ring (past the walls).</summary>
+    private static Vector2 RingOut(in PortSpot p, float toX, float toZ)
+    {
+        if (p.Kind != 3) return p.Out; float dx = toX - p.In.X, dz = toZ - p.In.Y, l = MathF.Sqrt(dx * dx + dz * dz); return l < 1e-3f ? p.Out : RingAlong(p, dx / l, dz / l);
+    }
+    /// <summary>v0.3.4 (v034-garrison, B09): the same along a bearing (the ring in the player's hands).</summary>
+    private static Vector2 RingOutAt(in PortSpot p, float yaw) => p.Kind != 3 ? p.Out : RingAlong(p, MathF.Sin(yaw), MathF.Cos(yaw));
+    /// <summary>Out of the tower's square (it stands in the sight's ground as a box a little wider than its walls) along the unit way (dx, dz): Ring metres along its sides, further across a corner.
+    /// The ring's yaw is the building's (war.json gives the ring yaw 0).</summary>
+    private static Vector2 RingAlong(in PortSpot p, float dx, float dz)
+    {
+        float c = MathF.Cos(p.Yaw), n = MathF.Sin(p.Yaw), lx = MathF.Abs(dx * c - dz * n), lz = MathF.Abs(dx * n + dz * c); return p.In + new Vector2(dx, dz) * (p.Ring / MathF.Max(0.5f, MathF.Max(lx, lz)));
+    }
+    /// <summary>How far past the walls a ring's shots start: the sight's box round a building (0.35 m, Footing) and a little more.</summary>
+    private const float RingClear = 0.55f;
 }

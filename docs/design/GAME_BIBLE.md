@@ -1127,6 +1127,9 @@ Shown, not said: our side marks ground to be destroyed before anything is on it,
 
 Working names for the ages, a line slot for the owner (the game says "Age 1".."Age 4", from data/interface.json `ages.names`): [LINE SLOT] Relief, Reclaim, Restoring, Sacred ground.
 
+v0.3.4 (garrison, 8.45): each section works too. The Quarters makes soldiers and Engineers with a line of its own; the Foundry stack smelts steel like two advanced furnaces (six labourers);
+the Mast hears far like a listening post and hears what flies.
+
 ### 8.41 v0.3.3 (pit): the Pit bug, written before anything is modelled (10 December 2026)
 *Numbered by the v0.3.3 contract (`E:/Dirtside-data/v033-prep/contract.md`): the track named fills its own table and nothing else in the register.*
 
@@ -1191,6 +1194,14 @@ Working names for the ages, a line slot for the owner (the game says "Age 1".."A
 
 | What | Striking shape | Why (the problem it solves) | Price |
 |---|---|---|---|
+| **Gun tower** (Age 2, research "gun towers") | A riveted iron tower 4.4 m square and 7 m to its roof: a ground floor of grey plate with a steel back door and a ladder inside; at 4.6 m a platform with a waist-high slitted parapet; a sloped plate roof on four corner posts over it; one orange panel at a man's shoulder by the door, the white band over it; a heap of spent brass at its foot under the ring | Walls, trenches and banks block a man's sight, and the Bombers stone guns in the open. Men up high see over them and fire down from under a roof | It does nothing until a whole squad is ordered in; seen from far; the Verger grinds it; gas and fire reach its door |
+| **The ring** (on the gun tower) | A turning iron ring in the middle of the platform with a pintle cradle and a small curved shield at its front; the gunner lays his own machine gun in the cradle and turns the whole ring round with it | One gun that covers every side, so a squad of nine holds a tower alone (the ring, five slits, three waiting below) | One man; open to the roof's edge; the player may take it by hand (T), all round |
+| **Muster hall** (Age 1) | A long gothic drill hall in the house style, wide double doors at its front, rows of identical lockers and a board of numbered pegs seen through them, a pale poured yard pad before the doors that wears bare and grey and never grows back; no lettering, no emblem | Every soldier came from one queue at the ship. A second place to make them, with its own queue, repeat and meeting point, near the front | Iron and copper; the bugs know where soldiers come from and raid it; every squad made wears its yard |
+| **Plated bunker** (Improve over a bunker, research "plating") | The bunker's own shape with dark bolted plates hung over its front and sides, deeper hooded slits, the plate's bolt heads in rows, the roof's edge plated too | Bunkers fall to Biters and the big bugs. Plate is bolted over the one already standing, and the squad inside stays in while it is done | Steel; the bunker it improves |
+| **Plating** (research, Age 3) | No shape of its own: every building of ours a quarter stronger | One clear Age 3 step that makes the whole base harder to break | Steel and research time |
+| **Quarters at work** | The Quarters as landed (8.40) | Its crew decks wake soldiers: it has the Muster hall's line | As 8.40 |
+| **Foundry stack at work** | The Foundry stack as landed (8.40), its stacks smoking while it works | The ship's furnace deck smelts steel like two advanced furnaces with one crew of six labourers | Six labourers; it burns its ground grey like every furnace |
+| **Mast at work** | The Mast as landed (8.40) | A mast of ears: it hears far as a listening post and hears what flies, so our guns may fire at a flyer their own eyes miss, day or night | As 8.40 |
 
 ### 8.46 v0.3.4 (walls): the wall, the gate, the Ridge, written before anything is modelled (11 December 2026)
 *Numbered by the v0.3.4 contract (`E:/Dirtside-data/v034-prep/contract.md`): the track named fills its own table and nothing else in the register.*
