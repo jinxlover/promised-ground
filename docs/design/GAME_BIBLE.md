@@ -1250,6 +1250,24 @@ anti-air edits its plan names: the Mourner's price in 8.43 and the "not to be mo
 | **Its wreck** | The hood's slats bent open like a broken fan, one barrel snapped, burnt black | A crewless Thatch is a wreck (the owner's rule), and a wreck must say what it was | The bugs can strip it |
 | **Lesson "round"** (shown "Round the guns") | Early flights fly straight over the guns and fall; later ones come round the edge of the guns' reach in an arc, and raids stop going inside it | The bugs learn from what kills them (8.43): ten Mourners lost to sky rounds teach it. They go round what they have seen or felt, never what they could not know | The guns then shut that patch of sky without firing; the Hive's ground attacks come for the Sky guns instead (they are worth more to it once they have killed) |
 
+### 8.50 v0.3.5 (siege): the plated crib, the charred ruin of ours, written before anything is modelled (11 December 2026)
+*Numbered by the v0.3.5 contract (`E:/Dirtside-data/v035-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
+### 8.51 v0.3.5 (orders): the Plug charge, written before anything is modelled (11 December 2026)
+*Numbered by the v0.3.5 contract (`E:/Dirtside-data/v035-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
+### 8.52 v0.3.5 (raid): the cradle, written before anything is modelled (11 December 2026)
+*Numbered by the v0.3.5 contract (`E:/Dirtside-data/v035-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 

@@ -603,6 +603,27 @@ fitting hall, the bugs' towers, floors and cisterns), and every one of that kind
 bugs' Places, Growths): a kind not researched yet is a dark square, so no letter ever moves. A site's label and panel say "Being built, 40%, about 35 s" and the label's bar fills. The building panel
 says **Cancel** on a site not built yet (all paid back). The Keys page lists Mend under Building and the new fixed lines.
 
+## 1k. v0.3.5
+**Keys settled by the v0.3.5 contract:** one new mouse order, **Ctrl+right-click** on the ground with squads of ours in hand: **Fire here** (their riflemen, leader and machine
+gunner fire at that spot for a while; any move ends it; v035-orders). It was free ("Gone: Ctrl+right click for reverse", 1g), it is not a key of KeyMap (Ctrl is a held modifier, the button
+a mouse button), and it is the same in Classic and W A S D. Every other v0.3.5 thing is a click or a panel button: **Crew it again** on a silent Sky gun's or Gun nest's panel, **Plug** on the
+calls bar, **Improve: Plated wall** on a wall's panel (or the Plated wall from the build list clicked on a wall of ours), **Take alive** on the squad panel (the free cell of row 5), then a
+click on a bug Warren. No new key. Nothing takes a key of KeyMap.Reserved.
+
+Each track writes its own part below, under its own heading, and nothing else in this section.
+
+### 1k.1 v035-shipai: the ship's computer player's stone, its outlines' price, its walls round its base, its gun towers
+
+### 1k.2 v035-siege: buildings that burn, the plated wall
+
+### 1k.3 v035-bugs: the Hive's floors after its turn, its ridges, the big dead as walls, Masons heal craters
+
+### 1k.4 v035-orders: Fire here, Crew it again, Plug
+
+### 1k.5 v035-raid: Take one alive
+
+### 1k.6 v035-hand: the commander's lines, the map key, locked squares
+
 ## 2. Two layouts, and no clashes
 **The first start asks** under "Camera control:", with two key pictures to click: the four arrow keys, or W A S D (v0.1.1). The game doesn't choose for you.
 
