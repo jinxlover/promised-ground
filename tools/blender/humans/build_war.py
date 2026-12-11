@@ -1422,6 +1422,299 @@ def section_mast_ruin(k):
     k.soot = .7; heap(k, r, -1.5, -2.0, 1.8, 1.2, layers=("plate", "iron", "plate")); k.soot = 0; irons(k, r, 4, 4, 6); scatter(k, r, 4.5, 4.5, 12, ("plate", "iron"), .8)
 
 
+# ------------------------------------------------------------------------------------------------ v0.3.4 (v034-stores): the base's stores and its gatherers
+# GAME_BIBLE 8.44. The Quarry, the Magazine, the Goods yard, the Deep shaft, the Ploughed farm (the stone pile is war/build_homes.py's). Our own shapes, the war kit's style:
+# poured concrete and riveted iron, one orange panel, the white band, lamps; no shovels, coffins, brimmed helmets or brown plate.
+
+def cut_blocks(k, x0, z0, nx, nz, layers=2, s=1.0, yaw=0.0):
+    """Cut grey blocks stacked in courses, filling with what the place holds (a STACK part)."""
+    k.moving(STACK); n = nx * nz * layers; i = 0
+    for ly in range(layers):
+        for iz in range(nz):
+            for ix in range(nx):
+                k.step = (i + .5) / n; m = at(x0 + ix * .95 * s, 0, z0 + iz * .75 * s) @ rot("Y", yaw + (i * 29 % 7 - 3)); i += 1
+                k.box((0, (ly + .5) * .5 * s, 0), (.9 * s, .48 * s, .7 * s), "concrete", .04, m)
+    k.still()
+
+
+def girder(k, a, b, h=.5, w=.3, layer="iron"):
+    """A riveted plate girder from a to b: two flanges and a web (far: one bar)."""
+    a, b = V(a), V(b)
+    if k.d == 2: k.bar(a, b, w, h, layer); return
+    k.bar(a + V((0, h / 2 - .04, 0)), b + V((0, h / 2 - .04, 0)), w, .08, layer); k.bar(a - V((0, h / 2 - .04, 0)), b - V((0, h / 2 - .04, 0)), w, .08, layer)
+    k.bar(a, b, .05, h - .1, layer, up=(0, 0, 1) if abs((b - a).normalized().y) > .9 else (0, 1, 0))
+    if k.d == 0: k.rivets(k.line(a + V((0, h / 2 - .1, w / 2 + .01)), b + V((0, h / 2 - .1, w / 2 + .01)), .6), (0, 0, 1))
+
+
+@build("quarry")
+def quarry(k):
+    """The Quarry: its front half is the pit it cuts (the rules lower that ground step by step), so nothing stands there but the gantry's reach. Behind: two
+    concrete piers carrying a riveted gantry crane that reaches out over the pit with its trolley, hook and a block on the chain; a gabled cutting shed with its
+    stack; a sorting grate on legs; cut blocks stacked by what it holds; iron bars and wedges."""
+    hw, hd, h = SIZE["quarry"]; k.box((0, .1, -4.0), (2 * hw - .2, .3, 9.8), "concrete", .04, sides="xXYzZ")   # the poured yard: the back half only
+    for sx in (-1, 1):   # the piers, behind the pit's edge
+        for z in (-1.4, .9): k.box((sx * 6.1, 3.0, z), (.9, 6.0, .9), "concrete", .05, sides="xXYzZ")
+        k.box((sx * 6.1, 6.25, -.25), (1.1, .5, 3.2), "concrete", .04)
+        k.cyl((sx * 6.1, 6.5, -.25), (sx * 6.1, 9.2, -.25), .16, "iron", 8)   # the king post
+    for sx in (-1, 1): girder(k, (sx * 4.6, 6.8, -1.6), (sx * 4.6, 6.8, 8.6), .7, .32)   # two girders, cantilevered over the pit
+    girder(k, (-6.6, 6.8, -.25), (6.6, 6.8, -.25), .7, .34); girder(k, (-4.8, 6.8, 8.6), (4.8, 6.8, 8.6), .5, .26)
+    for sx in (-1, 1):   # tie rods from the king posts to the girders' far ends and the back
+        k.bar((sx * 6.1, 9.1, -.25), (sx * 4.6, 7.1, 8.5), .07, .07, "iron"); k.bar((sx * 6.1, 9.1, -.25), (sx * 4.6, 7.1, -1.5), .07, .07, "iron")
+        if k.d < 2: k.bar((sx * 6.1, 9.1, -.25), (sx * 4.6, 7.1, 4.2), .05, .05, "iron")
+    k.moving(SLIDE, (0, 6.4, 5.0), (0, 0, 1), .25, 2.4)   # the trolley runs out and back over the pit
+    k.box((0, 6.35, 5.0), (9.6, .35, 1.4), "plate", .03); k.box((0, 5.8, 5.0), (1.6, .8, 1.1), "iron", .03)
+    k.cyl((-.5, 5.6, 5.0), (.5, 5.6, 5.0), .32, "steel", near(k, 12, 8, 6))
+    k.bar((0, 5.4, 5.0), (0, 2.6, 5.0), .05, .05, "iron"); k.box((0, 2.5, 5.0), (.5, .2, .2), "iron", .01)
+    k.box((0, 1.9, 5.0), (1.3, .75, .9), "concrete", .04)   # a cut block on the chain
+    if k.d < 2:
+        for sx in (-1, 1): k.bar((0, 2.45, 5.0), (sx * .6, 2.3, 5.0), .04, .04, "iron")
+    k.still()
+    gabled(k, -2.6, -5.8, 8.2, 5.2, 3.4, 5.6); k.box((-2.6, .2, -5.8), (8.6, .4, 5.6), "concrete", .02, sides="xXYzZ")
+    with k.under(at(-2.6, 0, -5.8 + 2.6)): door(k, I, 1.8, 1.4, 2.4, .3); band(k, I, 1.8, 3.05, 1.8); valve(k, I, -.6, 1.4)
+    chimney(k, -5.6, -7.6, .4, 9.2, .4)
+    # the sorting grate on its legs, a chute down to the stacks
+    for sx in (-1, 1):
+        for sz in (-1, 1): k.bar((4.2 + sx * 1.0, .3, -5.6 + sz * 1.1), (4.2 + sx * .9, 2.6, -5.6 + sz * 1.0), .12, .12, "iron")
+    out_face(k, [(3.1, 2.4, -6.7), (5.3, 2.4, -6.7), (5.3, 3.2, -4.5), (3.1, 3.2, -4.5)], "grate", (0, 1, -.3))
+    k.box((4.2, 2.3, -5.6), (2.2, .2, 2.4), "plate", .02, sides="xXyzZ"); k.bar((4.2, 2.2, -4.3), (4.2, 1.0, -2.8), .7, .1, "rust")
+    heap(k, random.Random(84), 4.2, -8.0, .9, .6, layers=("concrete", "lumps"))
+    cut_blocks(k, 1.4, -2.7, 5, 2, 2, 1.0)   # what it holds, stacked by the gate side
+    cut_blocks(k, -6.2, -1.9, 2, 2, 2, .9, 90)
+    if k.d < 2:   # bars and wedges by the pit's edge
+        for i in range(near(k, 6, 3)): k.bar((-5.5 + i * .35, .33, 1.1), (-4.2 + i * .35, .33, 1.4), .06, .06, "steel")
+        for i in range(near(k, 4, 2)): k.box((0, 0, 0), (.25, .14, .14), "iron", 0, at(-2.8 + i * .4, .32, 1.2) @ rot("Y", i * 25))
+    k.lamp((6.1, 4.4, 1.36), .7); k.lamp((-6.1, 4.4, 1.36), .7)
+
+
+@ruin("quarry")
+def quarry_ruin(k):
+    """Its own ruin: the gantry down across the yard with its trolley flat on the ground, the piers broken off, the shed to its sills, its stack snapped, the cut
+    blocks thrown about. The pit stays where the rules cut it."""
+    hw, hd, h = SIZE["quarry"]; r = random.Random(84); k.soot = .75; k.box((0, .1, -4.0), (2 * hw - .2, .25, 9.8), "concrete", .04, sides="xXYzZ")
+    for sx in (-1, 1):
+        for z in (-1.4, .9): hh = r.uniform(1.0, 2.6); k.box((sx * 6.1, hh / 2, z), (.9, hh, .9), "concrete", .05, sides="xXYzZ")
+    with k.under(at(-.4, .45, -2.2) @ rot("Y", 12) @ rot("Z", 4)):   # the gantry lies over the back yard
+        for sx in (-1, 1): girder(k, (sx * 4.6, 0, -2.2), (sx * 4.2, 0, 1.4), .7, .32)
+        girder(k, (-6.0, .1, -.5), (6.0, .1, -.5), .7, .34)
+    k.box((0, 0, 0), (9.2, .35, 1.4), "plate", .03, at(1.2, .5, -6.9) @ rot("Y", -8) @ rot("X", 9)); k.cyl((2.0, .55, -2.7), (3.0, .45, -2.2), .32, "steel", near(k, 12, 8, 6))
+    walls_down(k, r, 4.1, 2.6, 1.1, z0=-5.8, t=.32); k.box((-2.6, .2, -5.8), (8.6, .4, 5.6), "concrete", .02, sides="xXYzZ"); stump_chimney(k, r, -5.6, -7.6, 2.4, .4)
+    slab(k, -2.0, .55, -5.9, 6.0, 2.6, .06, 16, 6, 8)
+    for i in range(near(k, 14, 6, 2)): k.box((0, 0, 0), (.9, .48, .7), "concrete", .04, at(r.uniform(-6, 6), .45, r.uniform(-8.5, 0.6)) @ rot("Y", r.uniform(0, 90)) @ rot("X", r.uniform(-20, 20)))
+    k.box((0, 0, 0), (2.2, .2, 2.4), "plate", .02, at(4.4, .35, -5.4) @ rot("Z", 18)); irons(k, r, hw * .9, 4.0, 6, cz=-4.5); scatter(k, r, hw * .9, 4.2, 12, cz=-4.4)
+
+
+@build("magazine")
+def magazine(k):
+    """The Magazine: a poured box sunk half into the ground, a raw-earth roof heaped over it, earth blast banks down both sides, two iron vents. The way in is at the
+    back: a ramp cut down between concrete wing walls to an iron blast door with the white band over it and one lamp; ammunition boxes stacked at the door by what it holds."""
+    hw, hd, h = SIZE["magazine"]; HW, HD = 3.6, 3.4; top = 1.9
+    k.box((0, top / 2, 0), (2 * HW, top, 2 * HD), "concrete", .05, sides="xXzZ")
+    k.box((0, top + .1, 0), (2 * HW + .3, .2, 2 * HD + .3), "concrete", .03)
+    # the earth roof: a long low mound over the box, flush with its front and back walls; earth banks down both sides
+    ry = h - .3; zf, zb, X = HD + .1, -HD - .1, HW + .2
+    out_face(k, [(-X, top + .2, zf), (X, top + .2, zf), (X - .6, ry, .5), (-X + .6, ry, .5)], "earth", (0, 1, 1))
+    out_face(k, [(-X, top + .2, zb), (X, top + .2, zb), (X - .6, ry, -.5), (-X + .6, ry, -.5)], "earth", (0, 1, -1))
+    k.face([(-X + .6, ry, .5), (X - .6, ry, .5), (X - .6, ry, -.5), (-X + .6, ry, -.5)], "earth")
+    for z in (zf - .05, zb + .05): k.box((0, top + .1, z), (2 * X, .2, .1), "concrete", .02)
+    k.box((0, ry + .06, 0), (2 * X - 1.0, .12, 1.1), "concrete", .02)   # the poured coping along its top
+    f = at(0, 0, HD); band(k, f, 0, 1.45, 2.6, .24)   # the front: the white band and two iron vent grilles
+    for x in (-2.2, 2.2):
+        with k.under(f): k.box((x, 1.2, .04), (.8, .5, .08), "iron", .01); k.box((x, 1.2, .09), (.66, .36, .04), "grate", 0, sides="Z")
+    for sx in (-1, 1):
+        out_face(k, [(sx * X, top + .2, zb), (sx * X, top + .2, zf), (sx * (X - .6), ry, .5), (sx * (X - .6), ry, -.5)], "earth", (sx, 1, 0))
+        # the blast banks: earth from the roof's edge down to the ground at the footprint's side
+        out_face(k, [(sx * X, top + .2, zb), (sx * X, top + .2, zf), (sx * (hw - .15), .02, zf), (sx * (hw - .15), .02, zb)], "earth", (sx, 1, 0))
+        out_face(k, [(sx * X, top + .2, zf), (sx * (hw - .15), .02, zf), (sx * X, .02, zf)], "earth", (0, 0, 1))
+        out_face(k, [(sx * X, top + .2, zb), (sx * (hw - .15), .02, zb), (sx * X, .02, zb)], "earth", (0, 0, -1))
+    # the back: the ramp down to the door between wing walls (the earth bank is cut away there)
+    for sx in (-1, 1):
+        k.box((sx * 1.5, .9, -HD - .7), (.35, 1.8, 1.4), "concrete", .04, sides="xXYzZ")
+        out_face(k, [(sx * 1.7, top + .2, zb), (sx * X, top + .2, zb), (sx * X, .02, -hd + .15), (sx * 1.7, .02, -hd + .15)], "earth", (0, 1, -1))
+    k.box((0, .05, -HD - .7), (2.65, .1, 1.4), "concrete", .02, sides="Y")
+    f = at(0, 0, -HD) @ rot("Y", 180); door(k, f, 0, 1.5, 1.6, .1, "plate"); band(k, f, 0, 1.82, 1.9, .22); valve(k, f, 1.15, 1.0)
+    if k.d < 2:
+        with k.under(f): k.rivets(k.line(V((-.7, 1.7, .08)), V((.7, 1.7, .08)), .2), (0, 0, 1)); k.rivets(k.line(V((-.7, .2, .08)), V((.7, .2, .08)), .2), (0, 0, 1))
+    k.lamp((-1.2, 1.35, -HD - .15), .55)
+    for x in (-2.0, 2.0):   # vents through the roof
+        k.cyl((x, top + .1, .9), (x, ry + .7, .9), .14, "iron", 8); k.lathe([(.2, 0), (.26, .1), (0, .32)], (x, ry + .7, .9), (0, 1, 0), "iron", 8)
+    # ammunition boxes by the door, by what it holds
+    k.moving(STACK); n = 12; i = 0
+    for ly in range(2):
+        for iz in range(2):
+            for ix in range(3):
+                k.step = (i + .5) / n; i += 1; m = at(-2.6 + ix * .55 + (ly % 2) * .1, ly * .34 + .1, -HD - .55 - iz * .48) @ rot("Y", (i * 31 % 9) - 4)
+                k.box((0, .15, 0), (.5, .3, .4), "plate", .01, m)
+                if k.d == 0: k.box((0, .27, 0), (.51, .05, .41), "orange", 0, m, sides="xXYzZ")
+    k.still()
+
+
+@ruin("magazine")
+def magazine_ruin(k):
+    """Its own ruin: the roof slabs thrown, the box burst open from inside, a burnt hole where the middle was, the earth banks blown back and scorched, the blast
+    door lying out on the ramp."""
+    hw, hd, h = SIZE["magazine"]; HW, HD = 3.6, 3.4; r = random.Random(92); k.soot = .95
+    k.lathe([(HW - .3, 0), (HW * .6, -.4), (HW * .3, -.7), (0, -.75)], (0, .02, 0), (0, 1, 0), "earth", near(k, 16, 10, 6))   # the burnt hole
+    walls_down(k, r, HW, HD, 1.1, t=.4)
+    for sx in (-1, 1): out_face(k, [(sx * (HW + .2), .7, -HD), (sx * (HW + .2), .7, HD), (sx * (hw - .15), .02, HD + .2), (sx * (hw - .15), .02, -HD - .2)], "earth", (sx, 1, 0))
+    for i in range(near(k, 6, 3, 2)): slab(k, r.uniform(-4.5, 4.5), r.uniform(.3, .9), r.uniform(-4, 4), r.uniform(1.6, 2.6), r.uniform(1.0, 1.8), .2, r.uniform(-30, 30), r.uniform(-30, 30), r.uniform(0, 180), "concrete")
+    k.box((0, 0, 0), (1.5, 1.6, .1), "plate", .02, at(.6, .15, -hd + .9) @ rot("Y", 25) @ rot("X", -86))
+    for sx in (-1, 1): k.box((sx * 1.5, .5, -HD - .7), (.35, 1.0, 1.4), "concrete", .04, sides="xXYzZ")
+    heap(k, r, 2.2, 1.8, 1.3, .6, layers=("concrete", "plate", "earth")); irons(k, r, HW, HD, 6); scatter(k, r, hw, hd, 14, ("concrete", "plate", "earth"))
+
+
+@build("goods_yard")
+def goods_yard(k):
+    """The Goods yard: an iron palisade round the whole yard with its gate at the front; along the back, open concrete bins heaped with ore, coal and stone; plate
+    and bar stacks and crates that fill with what it holds; a swing crane on a lattice mast in one corner; the yard office by the gate."""
+    hw, hd, h = SIZE["goods_yard"]; pad(k, hw, hd, .25); y0 = .25; e = .35
+    # the palisade: posts and three rails, a gap for the gate (front middle)
+    for (ax, az), (bx, bz), gap in (((-hw + e, hd - e), (-2.2, hd - e), False), ((2.2, hd - e), (hw - e, hd - e), False), ((hw - e, hd - e), (hw - e, -hd + e), False), ((hw - e, -hd + e), (-hw + e, -hd + e), False), ((-hw + e, -hd + e), (-hw + e, hd - e), False)):
+        a, b = V((ax, y0, az)), V((bx, y0, bz)); n = max(1, round((b - a).length / near(k, 1.2, 2.4, 4.8)))
+        for i in range(n + 1): p = a.lerp(b, i / n); k.bar(p, p + V((0, 2.3, 0)), .1, .1, "iron"); k.lathe([(.07, 0), (0, .22)], p + V((0, 2.3, 0)), (0, 1, 0), "iron", 5) if k.d == 0 else None
+        for y in ((.4, 1.3, 2.15) if k.d < 2 else (1.3,)): k.bar(a + V((0, y, 0)), b + V((0, y, 0)), .06, .1, "iron")
+    for sx in (-1, 1): k.box((sx * 2.2, 1.4, hd - e), (.4, 2.8, .4), "concrete", .04)
+    # the bins along the back: three walls each, heaped
+    for i, (x, layer) in enumerate(((-5.4, "lumps"), (-2.4, "lumps"), (.6, "concrete"))):
+        for sx in (-1, 1): k.box((x + sx * 1.4, y0 + .7, -hd + 1.9), (.3, 1.4, 2.6), "concrete", .04, sides="xXYzZ")
+        k.box((x, y0 + .7, -hd + .75), (3.1, 1.4, .3), "concrete", .04, sides="xXYzZ")
+        k.lathe([(1.2, 0), (.9, .6), (.4, 1.1), (0, 1.25)], (x, y0 - .02, -hd + 1.9), (0, 1, 0), layer, near(k, 10, 7, 5))
+    # plate stacks and crates that fill with stock
+    k.moving(STACK)
+    for i in range(8): k.step = (i + .5) / 16; k.box((3.8 + (i % 2) * 1.9, y0 + .1 + (i // 2) * .2, -2.6), (1.7, .18, 2.4), "plate", .01)
+    for i in range(8): k.step = (i + 8.5) / 16; crate(k, -5.6 + (i % 4) * 1.1, y0 + (i // 4) * .7, 1.2, .95, i * 7 % 11 - 5)
+    k.still()
+    # the swing crane: a lattice mast in the back right corner, its jib turning slowly over the yard
+    with k.under(at(6.6, y0, -4.4)): lattice(k, 0, 0, 7.2, 1.3, .7, "iron")
+    k.moving(SPIN, (6.6, 7.4, -4.4), (0, 1, 0), .12)
+    k.cyl((6.6, 7.4, -4.4), (6.6, 7.7, -4.4), .5, "iron", 10); k.bar((6.6, 7.8, -4.4), (1.6, 7.8, -1.4), .28, .34, "iron"); k.bar((6.6, 7.8, -4.4), (8.0, 7.5, -5.3), .26, .3, "iron")
+    k.box((7.9, 7.2, -5.2), (1.0, .9, 1.0), "concrete", .03); k.bar((6.6, 9.0, -4.4), (1.6, 7.95, -1.4), .05, .05, "iron"); k.cyl((6.6, 7.7, -4.4), (6.6, 9.1, -4.4), .1, "iron", 6)
+    k.bar((1.7, 7.6, -1.45), (1.7, 4.0, -1.45), .04, .04, "iron"); k.box((1.7, 3.9, -1.45), (.45, .2, .2), "iron", .01)
+    k.still()
+    # the yard office by the gate
+    gabled(k, 5.6, 3.6, 3.2, 2.6, 2.4, 3.6, y0=y0); k.box((5.6, y0 / 2, 3.6), (3.5, y0, 2.9), "concrete", .02, sides="xXYzZ")
+    with k.under(at(5.6 - 1.6, 0, 3.6) @ rot("Y", -90)): door(k, I, 0, .9, 1.9, y0); band(k, I, 0, y0 + 2.15, 1.3, .22)
+    valve(k, at(-2.4, 0, hd - e - .22), 0, 1.4); k.lamp((-2.2, 2.9, hd - e), .6); k.lamp((2.2, 2.9, hd - e), .6)
+
+
+@ruin("goods_yard")
+def goods_yard_ruin(k):
+    """Its own ruin: the palisade flattened in lengths, the crane mast folded across the bins, the office down, its goods burnt in the bins."""
+    hw, hd, h = SIZE["goods_yard"]; r = random.Random(77); rpad(k, hw, hd); e = .35; k.soot = .9
+    for (ax, az), (bx, bz) in (((-hw + e, hd - e), (hw - e, hd - e)), ((hw - e, hd - e), (hw - e, -hd + e)), ((hw - e, -hd + e), (-hw + e, -hd + e)), ((-hw + e, -hd + e), (-hw + e, hd - e))):
+        a, b = V((ax, .3, az)), V((bx, .3, bz)); n = 3
+        for i in range(n):
+            if r.random() < .3: continue
+            p, q = a.lerp(b, i / n + .03), a.lerp(b, (i + 1) / n - .03); tilt = V((0, r.uniform(.1, .5), 0)); k.bar(p + tilt, q, .08, .1, "iron"); k.bar(p, q + tilt * 1.5, .06, .1, "iron")
+            if k.d < 2:
+                for j in range(3): t = p.lerp(q, (j + .5) / 3); k.bar(t, t + V((r.uniform(-.8, .8), r.uniform(.2, 1.0), r.uniform(-.8, .8))), .08, .08, "iron")
+    for x in (-5.4, -2.4, .6):
+        for sx in (-1, 1): hh = r.uniform(.4, 1.2); k.box((x + sx * 1.4, .25 + hh / 2, -hd + 1.9), (.3, hh, 2.6), "concrete", .04, sides="xXYzZ")
+        k.lathe([(1.1, 0), (.7, .4), (0, .6)], (x, .22, -hd + 1.9), (0, 1, 0), "lumps", near(k, 10, 7, 5))
+    with k.under(at(4.2, .4, -2.0) @ rot("Y", 30) @ rot("Z", 90) @ at(0, -3.4, 0)): lattice(k, 0, 0, 6.8, 1.3, .8, "iron", 4)
+    walls_down(k, r, 1.6, 1.3, .8, z0=3.6, t=.25); slab(k, 5.2, .45, 3.4, 3.0, 2.2, .05, 12, 5, 20)
+    for i in range(near(k, 6, 3, 0)): crate(k, r.uniform(-6.5, 0), 0, r.uniform(0, 3), .9, r.uniform(0, 90))
+    irons(k, r, hw, hd, 6); scatter(k, r, hw, hd, 14)
+
+
+@build("deep_shaft")
+def deep_shaft(k):
+    """The Deep shaft: a twin-wheel headframe 16 m high in black steel over the shaft collar, its two wheels turning; a steel winding house behind it with its stack;
+    a spoil conveyor climbing back to a heap in the far corner."""
+    hw, hd, h = SIZE["deep_shaft"]; pad(k, hw, hd); zc = 2.2; top = 14.2
+    for x, z, w, d in ((0, zc + 1.4, 3.4, .5), (0, zc - 1.4, 3.4, .5), (1.45, zc, .5, 2.4), (-1.45, zc, .5, 2.4)): k.box((x, .6, z), (w, .6, d), "concrete", .03, sides="xXYzZ")
+    k.face([(-1.2, .5, zc + 1.15), (1.2, .5, zc + 1.15), (1.2, .5, zc - 1.15), (-1.2, .5, zc - 1.15)], "grate")
+    for sx in (-1, 1):   # the four legs and the two back struts that take the ropes' pull
+        for sz in (-1, 1): k.bar((sx * 1.9, .3, zc + sz * 1.6), (sx * .9, top, zc + sz * .6), .3, .3, "steel")
+        k.bar((sx * .9, top - .4, zc - .6), (sx * 1.8, .3, -2.6), .28, .28, "steel")
+        if k.d < 2:
+            for y in (3.5, 7.0, 10.5):
+                f = (y - .3) / (top - .3); x = sx * (1.9 - 1.0 * f); k.bar((x, y, zc - 1.6 + 1.0 * f), (x, y, zc + 1.6 - 1.0 * f), .14, .14, "steel")
+                if k.d == 0: k.bar((x, y, zc - 1.6 + 1.0 * f), (x, y + 3.5, zc + 1.6 - 1.0 * (y + 3.5 - .3) / (top - .3)), .08, .08, "steel")
+    k.box((0, top + .1, zc), (2.6, .2, 1.8), "grate"); rail(k, (-1.3, zc + .9), (1.3, zc + .9), top + .2)
+    for x in (-.7, .7):   # the twin wheels
+        k.moving(SPIN, (x, top + 1.4, zc), (1, 0, 0), .9 if x < 0 else -.9)
+        k.lathe([(1.25, -.08), (1.25, .08), (1.1, .08), (1.1, -.08), (1.25, -.08)], (x, top + 1.4, zc), (1, 0, 0), "steel", near(k, 20, 12, 6))
+        if k.d < 2:
+            for i in range(6): a = i * math.pi / 3; k.bar((x, top + 1.4, zc), (x, top + 1.4 + 1.12 * math.sin(a), zc + 1.12 * math.cos(a)), .06, .06, "iron")
+        k.still()
+    k.cyl((-1.0, top + 1.4, zc), (1.0, top + 1.4, zc), .14, "iron", 8)
+    for x in (-.7, .7): k.bar((x, top + 2.55, zc), (x, 4.6, -3.1), .04, .04, "iron")   # the ropes down to the drums
+    gabled(k, 0, -3.9, 7.6, 3.6, 3.6, 5.6, layer="sheet", rl="plate"); k.box((0, .15, -3.9), (8.0, .3, 4.0), "concrete", .02, sides="xXYzZ")
+    with k.under(at(0, 0, -3.9 + 1.8)): door(k, I, -2.2, 1.0, 2.0, .3); band(k, I, -2.2, 2.65, 1.3); valve(k, I, 2.2, 1.4)
+    chimney(k, 3.2, -5.0, .4, 9.6, .35)
+    # the spoil conveyor: from the collar back up to the heap in the right rear corner
+    a, b = V((1.9, 1.0, zc - .4)), V((4.4, 4.2, -4.4)); k.bar(a, b, .9, .12, "belt"); k.bar(a - V((0, .18, 0)), b - V((0, .18, 0)), 1.0, .1, "iron")
+    for t in (.3, .65, .95): p = a.lerp(b, t); k.bar(V((p.x, .3, p.z)), p - V((0, .2, 0)), .14, .14, "iron")
+    heap(k, random.Random(61), 4.6, -4.6, 1.3, 1.6, layers=("lumps", "concrete"))
+    k.lamp((-1.9, 2.6, zc + 1.8), .7); k.bar((-1.9, 0, zc + 1.8), (-1.9, 2.6, zc + 1.8), .08, .08, "iron"); k.lamp((0, top + .3, zc + .9), .6)
+
+
+@ruin("deep_shaft")
+def deep_shaft_ruin(k):
+    """Its own ruin: the headframe toppled forward across the yard, its two wheels flat in the ash, the winding house burst, the conveyor down on the heap."""
+    hw, hd, h = SIZE["deep_shaft"]; r = random.Random(62); rpad(k, hw, hd); zc = 2.2; k.soot = .8
+    for x, z, w, d in ((0, zc + 1.4, 3.4, .5), (1.45, zc, .5, 2.4), (-1.45, zc, .5, 2.4)): k.box((x, .55, z), (w, .5, d), "concrete", .03, sides="xXYzZ")
+    k.face([(-1.2, .4, zc + 1.15), (1.2, .4, zc + 1.15), (1.2, .4, zc - 1.15), (-1.2, .4, zc - 1.15)], "lumps")
+    for sx in (-1, 1): k.bar((sx * 1.9, .35, zc - 1.0), (sx * .9 + 1.4, .5, hd - .4), .3, .3, "steel"); k.bar((sx * 1.9, .3, zc + 1.6), (sx * 1.7, 2.4, zc + 1.2), .3, .3, "steel")
+    for x in (-1.6, 1.1):
+        with k.under(at(x, .3, hd - 1.6) @ rot("X", 4)): k.lathe([(1.25, -.08), (1.25, .08), (1.1, .08), (1.1, -.08), (1.25, -.08)], (0, 0, 0), (0, 1, 0), "steel", near(k, 18, 10, 6))
+    walls_down(k, r, 3.8, 1.8, 1.2, z0=-3.9, t=.3); slab(k, -.6, .5, -3.8, 6.2, 2.8, .06, 14, -6, 7, "sheet"); stump_chimney(k, r, 3.2, -5.0, 2.6, .35)
+    k.bar((2.2, .3, -.4), (4.2, 1.6, -4.2), .9, .12, "belt"); heap(k, r, 4.6, -4.6, 1.4, 1.4, layers=("lumps", "concrete"))
+    irons(k, r, hw, hd, 6); scatter(k, r, hw, hd, 12)
+
+
+@build("ploughed_farm")
+def ploughed_farm(k):
+    """The Ploughed farm: the ground cut into deep straight furrows to the edge, strips of burnt stubble between, a steam tractor with its plough in an open shed,
+    a water tank on legs, the shed's lamp."""
+    hw, hd, h = SIZE["ploughed_farm"]
+    k.face([(-1.0, .02, hd - .2), (hw - .2, .02, hd - .2), (hw - .2, .02, -hd + .2), (-1.0, .02, -hd + .2)], "earth")
+    bands = [(-hd + .4, -3.6, 0), (-3.6, -2.0, .95), (-2.0, 3.4, 0), (3.4, 5.2, .95), (5.2, hd - .4, 0)]   # burnt stubble strips across the furrows
+    for z0, z1, soot in bands:
+        k.soot = soot
+        for i in range(12): k.box((0, 0, 0), (.42, .42, z1 - z0), "earth", 0, at(-.4 + i * .72, 0, (z0 + z1) / 2) @ rot("Z", 45), sides="xXYzZ" if z0 <= -hd + .5 else "xXY" if z1 < hd - .5 else "xXYZ")
+    k.soot = 0
+    # the open shed: posts, a sloped plate roof, a back wall
+    sx0, sx1, sz0, sz1 = -7.6, -2.0, -2.6, 3.4; k.box(((sx0 + sx1) / 2, .1, (sz0 + sz1) / 2), (sx1 - sx0 + .4, .2, sz1 - sz0 + .4), "concrete", .02, sides="xXYzZ")
+    for x in (sx0, (sx0 + sx1) / 2, sx1):
+        for z in (sz0, sz1): k.bar((x, .2, z), (x, 2.9 if z == sz0 else 3.6, z), .16, .16, "iron")
+    out_face(k, [(sx0 - .3, 3.0, sz0 - .3), (sx1 + .3, 3.0, sz0 - .3), (sx1 + .3, 3.7, sz1 + .3), (sx0 - .3, 3.7, sz1 + .3)], "plate", (0, 1, 0))
+    k.box((sx0 + .1, 1.6, (sz0 + sz1) / 2), (.25, 2.8, sz1 - sz0), "concrete", .03, sides="xXYzZ")
+    # the steam tractor: boiler, stack, big rear wheels, small front wheels, the cab roof, the plough frame behind
+    tx, tz = -4.6, .4
+    k.cyl((tx + 1.6, 1.35, tz), (tx - .4, 1.35, tz), .55, "iron", near(k, 14, 10, 6)); k.cyl((tx + 1.6, 1.35, tz), (tx + 1.72, 1.35, tz), .5, "steel", near(k, 14, 10, 6))
+    k.cyl((tx + 1.3, 1.8, tz), (tx + 1.3, 3.1, tz), .14, "iron", 8); k.box((tx - .9, 1.3, tz), (1.0, 1.4, 1.5), "plate", .02)
+    k.box((tx - .9, 2.45, tz), (1.3, .08, 1.7), "plate", .01); k.box((tx + .4, 1.45, tz + .58), (.4, .35, .06), "orange", 0)
+    for sz in (-1, 1):
+        k.cyl((tx - .9, 1.0, tz + sz * .85), (tx - .9, 1.0, tz + sz * 1.15), 1.0, "iron", near(k, 16, 10, 6))
+        k.cyl((tx + 1.3, .55, tz + sz * .62), (tx + 1.3, .55, tz + sz * .82), .55, "iron", near(k, 12, 8, 6))
+        if k.d < 2:
+            for i in range(6): a = i * math.pi / 3; k.bar((tx - .9, 1.0, tz + sz * 1.0), (tx - .9 + .9 * math.cos(a), 1.0 + .9 * math.sin(a), tz + sz * 1.0), .07, .05, "iron")
+    for sz in (-1, 1): k.bar((tx - 1.5, .7, tz + sz * .4), (tx - 3.2, .5, tz + sz * .7), .12, .12, "iron")
+    for i in range(3): k.box((0, 0, 0), (.12, .6, .7), "steel", 0, at(tx - 3.0 + i * .45, .35, tz + (i - 1) * .5) @ rot("Z", 30))
+    legs_tank(k, -6.6, -6.4, 2.6, .8, 1.3)
+    for i in range(near(k, 6, 3, 0)): k.cyl((-7.4 + i * .5, 0, 6.8), (-7.4 + i * .5, .3, 6.8), .16, "timber", 6)   # stumps of what grew before
+    k.lamp((sx1, 2.4, sz1 + .1), .6)
+
+
+@ruin("ploughed_farm")
+def ploughed_farm_ruin(k):
+    """Its own ruin: the furrows burnt black, the shed's roof down across the tractor, the tractor on its side with a wheel off, the tank fallen."""
+    hw, hd, h = SIZE["ploughed_farm"]; r = random.Random(71); k.soot = .95
+    k.face([(-1.0, .02, hd - .2), (hw - .2, .02, hd - .2), (hw - .2, .02, -hd + .2), (-1.0, .02, -hd + .2)], "earth")
+    for i in range(12): k.box((0, 0, 0), (.38, .38, 2 * hd - .8), "earth", 0, at(-.4 + i * .72, 0, 0) @ rot("Z", 45), sides="xXYzZ")
+    k.soot = .75; k.box((-4.8, .1, .4), (6.0, .2, 6.4), "concrete", .02, sides="xXYzZ")
+    for x, z in ((-7.6, -2.6), (-2.0, 3.4), (-4.8, 3.4)): hh = r.uniform(.6, 2.0); k.bar((x, .2, z), (x + r.uniform(-.3, .3), hh, z), .16, .16, "iron")
+    slab(k, -4.6, .9, .3, 5.8, 6.2, .05, 10, -14, 4)
+    with k.under(at(-4.2, .6, .2) @ rot("X", 80)): k.cyl((1.6, 0, 0), (-.4, 0, 0), .55, "iron", near(k, 14, 10, 6))
+    k.cyl((-2.6, .1, -1.4), (-2.6, .4, -1.4), 1.0, "iron", near(k, 16, 10, 6))
+    k.cyl((-6.4, .7, -6.6), (-4.8, .7, -5.9), .8, "rust", near(k, 14, 8, 6)); k.bar((-7.0, 0, -6.0), (-6.0, 1.3, -6.6), .12, .12, "iron")
+    irons(k, r, 3.0, hd, 4, cx=-4.5); scatter(k, r, 3.0, hd * .8, 8, cx=-4.5)
+
+
+ca.PLACE_CLASS.update({"quarry": "large", "magazine": "medium", "goods_yard": "large", "deep_shaft": "large", "ploughed_farm": "large"})   # v0.3.4 (v034-stores)
+
+
 # ------------------------------------------------------------------------------------------------ writing and checking
 
 EXTRA = {"bunker_roof"}   # pieces that are not war kinds of their own
@@ -1627,5 +1920,6 @@ def main():
 
 ORDER = ["ammo_works", "ship", "mine", "farm", "depot", "repair_depot", "hand_furnace", "bunker", "hospital", "gun_works", "howitzer_pit", "mortar_pit", "fitting_hall",
          "listening_post", "advanced_furnace", "section_quarters", "section_foundry", "section_mast"]   # v0.1.2 (warart): the powered kinds went with power; the advanced furnace burns coal. v0.3.3 (v033-ages): the ship's sections
+ORDER += ["quarry", "magazine", "goods_yard", "deep_shaft", "ploughed_farm"]   # v0.3.4 (v034-stores)
 
 if __name__ == "__main__": main()

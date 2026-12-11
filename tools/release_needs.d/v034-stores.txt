@@ -1,0 +1,15 @@
+# v0.3.4 (v034-stores): every new file the game opens. Folded into tools/release_needs.txt by the lead at the end (release_needs.py reads both).
+# The cards (assets/ui/cards/building.<kind>.png) and the three icons go onto the icon sheet (assets/ui/icons), already listed.
+assets/places/quarry.place
+assets/places/quarry_ruin.place
+assets/places/magazine.place
+assets/places/magazine_ruin.place
+assets/places/goods_yard.place
+assets/places/goods_yard_ruin.place
+assets/places/deep_shaft.place
+assets/places/deep_shaft_ruin.place
+assets/places/ploughed_farm.place
+assets/places/ploughed_farm_ruin.place
+assets/places/pile_stone.place
+assets/models/goods_stone.glb
+assets/models/goods_stone.body.json

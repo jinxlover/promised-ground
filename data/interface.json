@@ -45,7 +45,7 @@
     "scaleWidth": 1920, "scaleHeight": 1080,
     "topBar": 24, "noticeY": 34, "panelsY": 32,
     "cell": 124, "square": 8, "amountSlot": 40, "fillLine": 2, "fillAlpha": 0.25, "fullAt": 0.9,
-    "goods": ["Cartridges", "Shells", "Iron", "Copper", "Coal", "Food"]
+    "goods": ["Cartridges", "Shells", "Iron", "Copper", "Coal", "Food", "Stone"]
   },
   "badge": { "_": "The badge by the pointer (cover shield, door, flag): offset from the pointer, size, and alphas: fill, outline, open", "offsetX": 18, "offsetY": 20, "size": 16, "fill": 0.45, "outline": 0.6, "open": 0.3 },
   "cutaway": { "_": "v0.1.2: seeing inside buildings. from: camera metres nearer than which a building in sight is cut away (our men inside, or picked); ease: seconds the cut takes to move; above: metres over a floor the cut sits; band: metres of its dithered edge", "from": 140, "ease": 0.3, "above": 2.2, "band": 0.15 },

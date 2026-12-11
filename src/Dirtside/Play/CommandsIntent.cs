@@ -107,7 +107,7 @@ public sealed partial class Commands
     }
 
     /// <summary>v0.3.2 (v032-workers, G02): labourers in hand: what a right click here sends them to, in this order: ours marked to go (Take it down), an outline (Build this; a trench
-    /// or bank line Dig this), a mine, farm, furnace or works (Work here), a store or repair depot (Carry here), a wreck within 4 m (Clear this wreck), any other building of ours
+    /// or bank line Dig this), v0.3.4: a hurt building (Mend this), a mine, farm, furnace or works (Work here), a store or repair depot (Carry here), a wreck within 4 m (Clear this wreck), any other building of ours
     /// (Go here), the ground (Go here).</summary>
     private void HandsWant(PlayContext c, Vector2 q)
     {
@@ -118,8 +118,9 @@ public sealed partial class Commands
             var k = s.Kinds[x.Kind]; _wantHouse = x.Number; _wantDir = 0; _wantWhat = x.Number;
             if (x.Doomed) { _wantHammer = true; _wantWords = "Take it down"; return; }
             if (x.Built < 1) { _wantHammer = true; _wantWords = k.Does.IsDug() ? "Dig this" : "Build this"; return; }
+            if (!k.Does.IsLine() && x.HealthFull > 0 && x.Health < x.HealthFull * (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Builders.Hurt : 0.98f)) { _wantHammer = true; _wantWords = "Mend this"; return; } // v0.3.4 (v034-stores, B28): labourers mend a hurt building (Labour Dir 0), under the rules' builders.hurt
             if (k.Does is Purpose.Mine or Purpose.Farm or Purpose.HandFurnace or Purpose.AdvancedFurnace or Purpose.Works) { _wantWords = "Work here"; return; }
-            if (k.Does is Purpose.Headquarters or Purpose.Depot or Purpose.RepairDepot) { _wantWords = "Carry here"; return; }
+            if (k.Does is Purpose.Headquarters or Purpose.Depot or Purpose.RepairDepot or Purpose.Magazine /* v0.3.4 (v034-stores) */) { _wantWords = "Carry here"; return; }
         }
         var n = w.CopyWrecks(_wrecks); var best = 16f; for (var j = 0; j < n; j++) { var d = Vector2.DistanceSquared(new(_wrecks[j].X, _wrecks[j].Z), q); if (d < best) { best = d; _wantAt = new(_wrecks[j].X, _wrecks[j].Z); _wantDir = 1; _wantWhat = _wrecks[j].Number; _wantHammer = true; _wantWords = "Clear this wreck"; } }
         if (_wantDir == 1) return; if (b is { } o) { _wantDir = 0; _wantWhat = o.Number; } else { _wantDir = 3; _wantWhat = -1; } _wantWords = GoHere;
@@ -187,7 +188,7 @@ public sealed partial class Commands
     {
         if (_wantHouse < 0 || c.War is not { } w || !w.Building(c.ChosenBuilding, out var from) || from.Kind >= w.BuildingKinds.Count || w.BuildingKinds[from.Kind].Does != Purpose.Headquarters) return "";
         if (!w.Building(_wantHouse, out var on) || on.Kind >= w.BuildingKinds.Count) return ""; var does = w.BuildingKinds[on.Kind].Does;
-        return on.Built < 1 ? NewBuild : does is Purpose.Mine or Purpose.Farm or Purpose.HandFurnace or Purpose.AdvancedFurnace or Purpose.Works ? NewWork : does is Purpose.Headquarters or Purpose.Depot or Purpose.RepairDepot && on.Number != from.Number ? NewCarry : "";
+        return on.Built < 1 ? NewBuild : does is Purpose.Mine or Purpose.Farm or Purpose.HandFurnace or Purpose.AdvancedFurnace or Purpose.Works ? NewWork : does is Purpose.Headquarters or Purpose.Depot or Purpose.RepairDepot or Purpose.Magazine && on.Number != from.Number ? NewCarry : "";
     }
     private const string NewWork = "New labourers work here", NewCarry = "New labourers carry here", NewBuild = "New labourers build it";
 

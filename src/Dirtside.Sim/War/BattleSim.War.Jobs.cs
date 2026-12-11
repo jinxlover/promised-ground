@@ -151,7 +151,7 @@ public sealed partial class BattleSim
             var job = _handDigs[u]; if (job == -1) continue; var i = FirstWorker + u; var tied = TiedTo(u, job); var mine = _task[i].Duty is Duty.Build or Duty.Go || tied; var keep = mine && _b[i].Able && h.WorksAt[u] < 0;
             if (keep && job >= 0)
             {
-                var s = Find(job); keep = s is { Ruin: false, Side: Side.Humans } && (s.Doomed || s.Built < 1 && s.Long > 0 && (tied || _handStretch[u] >= 0 && !StretchDone(s, _handStretch[u])) || s.Built < 1 && s.Long <= 0 && (tied || _handLines.Contains(s.Number))); // v0.1.1 (A2): an ammo crate given to workers
+                var s = Find(job); keep = s is { Ruin: false, Side: Side.Humans } && (s.Doomed || s.Built < 1 && s.Long > 0 && (tied || _handStretch[u] >= 0 && !StretchDone(s, _handStretch[u])) || s.Built < 1 && s.Long <= 0 && (tied || _handLines.Contains(s.Number)) || tied && s.Built >= 1 && s.Long <= 0 && s.Fox < 0 && s.Hp < FullHp(s)); // v0.1.1 (A2): an ammo crate given to workers; v0.3.4 (v034-stores, B28): one sent by hand to mend keeps at it until it is whole
                 if (keep && tied && s!.Long > 0 && _handStretch[u] >= 0 && StretchDone(s, _handStretch[u])) _handStretch[u] = -1; // his stretch is dug: the next one (below)
             }
             else if (keep) keep = WreckPlace(-2 - job) >= 0;

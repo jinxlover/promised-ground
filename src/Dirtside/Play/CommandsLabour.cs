@@ -79,11 +79,13 @@ public sealed partial class Commands
         var before = 0; // Dir 3: What is how many of those sent came before the block, so each man takes his own spot round the point
         for (var k = 0; k < n; k++) { c.Battle.Give(new Order(OrderKind.Labour, blocks[k], x, z, What: dir == 3 ? before : what, Dir: dir, Man: masks[k])); before += System.Numerics.BitOperations.PopCount((uint)masks[k]); } return n;
     }
-    /// <summary>The labourers in hand are sent: Dir 0 a building (What -1: back to the automatic share), 1 a wreck, 2 the outline placed last, 3 the ground at x, z.</summary>
+    /// <summary>The labourers in hand are sent: Dir 0 a building (What -1: back to the automatic share), 1 a wreck, 2 the outline placed last, 3 the ground at x, z, 4 back to the ship.</summary>
     private void GiveHands(PlayContext c, byte dir, int what, float x = 0, float z = 0) { if (_handsN == 0) return; GiveLabour(c, _hands.AsSpan(0, _handsN), dir, what, x, z); LastOrder = new Order(OrderKind.Labour, -1, x, z, What: what, Dir: dir); }
 
     /// <summary>The panel's Back to work: every labourer in hand goes back to the automatic share.</summary>
     private void BackToWork(PlayContext c) { if (_handsN == 0) return; GiveHands(c, 0, -1); Say("Back to work"); c.Deeds.Did("order work"); }
+    /// <summary>v0.3.4 (v034-stores, B28): the panel's Back to the ship: every labourer in hand walks back to the ship and is gone; their beds are free (Labour Dir 4).</summary>
+    private void BackToShip(PlayContext c) { if (_handsN == 0) return; GiveHands(c, 4, -1); Say("Back to the ship"); c.Deeds.Did("order sleep"); }
 
     // ---- The labourers' cards (CommandPanel.cs): "carriers show their load"
 

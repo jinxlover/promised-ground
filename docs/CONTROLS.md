@@ -538,6 +538,12 @@ letters is in W A S D; nothing takes a key of KeyMap.Reserved.
 Each track writes its own part below, under its own heading, and nothing else in this section.
 
 ### 1j.1 v034-stores: stone, the Quarry, the Magazine, Goods yard, gather upgrades, labourers mend, Back to the ship
+No new keys.
+- **Quarry:** B, page Work. With it in hand only stone fields light up; elsewhere it says "No stone here". Its crew and carriers come as a mine's.
+- **Magazine:** B, page Work. Click it to see what it holds. Right-click it with labourers in hand: "Carry here".
+- **Goods yard, Deep shaft, Ploughed farm:** choose a supply depot, a mine or a farm, then its panel's **Improve** (as before).
+- **Labourers mend:** labourers in hand, right-click a hurt building of ours: "Mend this" (they mend it slowly, for iron).
+- **Back to the ship:** labourers in hand, the Workers panel's **Back to the ship** button. They walk to the ship and are gone; their beds are free. No key.
 
 ### 1j.2 v034-garrison: the gun tower, the Muster hall, the sections' jobs, the plated bunker
 

@@ -9,6 +9,7 @@ man's front), origin at the middle of the load. Register row: GAME_BIBLE 8.16 "C
   cartridges             a box of laser cartridges: dark plate, an orange band, a handle
   shells                 two shells in a wooden carry frame
   rockets                two rockets lashed together, orange noses
+  stone                  three cut grey blocks lashed with rope (v0.3.4)
   howitzer, mortar       the gun lashed on two poles, the poles on the shoulders of its team (carry.howitzerTeam; one man for a mortar)
 Nothing here holds game numbers.
 """
@@ -19,7 +20,7 @@ from mathutils import Vector, Matrix
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")); OUT = os.path.join(ROOT, "assets", "models")
 COLOURS = {"burlap": ((0.42, 0.33, 0.20), 0.95, 0.0), "rust_sack": ((0.36, 0.20, 0.12), 0.95, 0.0), "coal_sack": ((0.07, 0.07, 0.075), 0.9, 0.0), "iron": ((0.10, 0.10, 0.11), 0.5, 0.8),
            "copper": ((0.55, 0.25, 0.12), 0.45, 0.9), "steel": ((0.55, 0.57, 0.60), 0.35, 0.9), "plate": ((0.06, 0.06, 0.065), 0.6, 0.4), "orange": ((0.85, 0.36, 0.05), 0.6, 0.0),
-           "wood": ((0.30, 0.20, 0.11), 0.85, 0.0), "brass": ((0.55, 0.42, 0.16), 0.4, 0.9), "rope": ((0.50, 0.42, 0.28), 0.95, 0.0), "gun": ((0.16, 0.17, 0.16), 0.55, 0.6)}
+           "wood": ((0.30, 0.20, 0.11), 0.85, 0.0), "brass": ((0.55, 0.42, 0.16), 0.4, 0.9), "rope": ((0.50, 0.42, 0.28), 0.95, 0.0), "gun": ((0.16, 0.17, 0.16), 0.55, 0.6), "stone": ((0.30, 0.29, 0.27), 0.95, 0.0)}
 
 
 class Maker:
@@ -92,6 +93,12 @@ def rockets(m):
     for x in (-.3, .15): m.box((x, 0, 0), (.05, .14, .3), "rope")
 
 
+def stone(m):
+    """v0.3.4 (v034-stores): three cut blocks lashed with two ropes (held at the chest)."""
+    for i, (y, z) in enumerate(((-.11, -.13), (-.11, .13), (.11, 0))): m.box((0, y, z), (.34, .2, .25), "stone", Matrix.Rotation(math.radians((i - 1) * 4), 4, "Y"))
+    for x in (-.1, .1): m.box((x, 0, 0), (.035, .46, .55), "rope")
+
+
 def poles(m, L, W):
     for z in (-W / 2, W / 2): m.cyl((-L / 2, 0, z), (L / 2, 0, z), .045, "wood", 8)
     for x in (-L / 2 + .3, L / 2 - .3): m.box((x, -.02, 0), (.08, .06, W), "wood")
@@ -113,7 +120,7 @@ def mortar(m):
 
 
 GOODS = {"iron_ore": lambda m: sack(m, "rust_sack"), "coal": lambda m: sack(m, "coal_sack"), "food": lambda m: sack(m, "burlap"), "iron": lambda m: bundle(m, "iron"), "copper": lambda m: bundle(m, "copper"),
-         "steel": lambda m: bundle(m, "steel"), "cartridges": box, "shells": shells, "rockets": rockets, "howitzer": howitzer, "mortar": mortar}
+         "steel": lambda m: bundle(m, "steel"), "stone": stone, "cartridges": box, "shells": shells, "rockets": rockets, "howitzer": howitzer, "mortar": mortar}
 SIZES = {"howitzer": (.8, 1.8), "mortar": (.4, .8)}
 
 

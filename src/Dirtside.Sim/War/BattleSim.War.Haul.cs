@@ -242,11 +242,12 @@ public sealed partial class BattleSim
     /// <summary>What one labourer carries of a good (war.json carry); a gun is one, carried by a team.</summary>
     private int LoadOf(Good g)
     {
-        var c = _d.Carry; return Math.Max(1, g switch
+        var c = _d.Carry; var n = Math.Max(1, g switch
         {
             Good.Cartridges => c.Cartridges, Good.Shells => c.Shells, Good.Rockets => c.Rockets, Good.Iron => c.Iron, Good.Copper => c.Copper, Good.Coal => c.Coal, Good.Food => c.Food, Good.IronOre => c.IronOre,
-            Good.Steel => c.Steel, Good.Howitzer or Good.Mortar => 1, _ => c.Ore,
+            Good.Steel => c.Steel, Good.Stone => c.Stone /* v0.3.4 (v034-stores, B11) */, Good.Howitzer or Good.Mortar => 1, _ => c.Ore,
         });
+        return Bulk(g) ? Math.Max(1, (int)(n * _carryBulk)) : n; // v0.3.4 (v034-stores, B24): Extra carry weight (BattleSim.War.Stores.cs)
     }
     /// <summary>Men who carry one of a good together: a howitzer carry.howitzerTeam, a mortar carry.mortarTeam, the rest one.</summary>
     private int TeamOf(Good g) => Math.Clamp(g == Good.Howitzer ? _d.Carry.HowitzerTeam : g == Good.Mortar ? _d.Carry.MortarTeam : 1, 1, 8);
@@ -257,7 +258,7 @@ public sealed partial class BattleSim
     {
         if (s.Side != Side.Humans || !s.Stands || s.Doomed) return 0; var p = KindOf(s).Does;
         if (Pooled(g)) return p is Purpose.Headquarters or Purpose.Depot ? NetOn(s) ? NetRoom(g) : p == Purpose.Depot ? OwnRoom(s, g) : 0 : 0;
-        if (p == Purpose.Depot) return Ammo(g) ? Math.Max(0, MostOf(s, g) - s.Has[(int)g] - s.Coming[(int)g]) : 0;
+        if (AmmoStore(p)) return Ammo(g) ? Math.Max(0, MostOf(s, g) - s.Has[(int)g] - s.Coming[(int)g]) : 0; // v0.3.4 (v034-stores, B13): a Magazine as a depot's ammunition
         if (p == Purpose.RepairDepot) return Math.Max(0, MostOf(s, g) - s.Has[(int)g] - s.Coming[(int)g]); return 0;
     }
 
@@ -281,7 +282,7 @@ public sealed partial class BattleSim
         Structure? best = null; var bs = float.MaxValue; var bd = float.MaxValue;
         foreach (var s in _w!.Buildings)
         {
-            if (s == from || s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does != Purpose.Depot) continue; var most = MostOf(s, g); var held = s.Has[(int)g] + s.Coming[(int)g]; if (held >= most) continue;
+            if (s == from || s.Side != Side.Humans || !s.Stands || s.Doomed || !AmmoStore(KindOf(s).Does) /* v0.3.4 (v034-stores, B13): or a Magazine */) continue; var most = MostOf(s, g); var held = s.Has[(int)g] + s.Coming[(int)g]; if (held >= most) continue;
             var share = held / (float)Math.Max(1, most); var d = Apart(s, from); if (share < bs - 0.01f || share <= bs + 0.01f && d < bd) { bs = MathF.Min(bs, share); bd = d; best = s; }
         }
         return best;
@@ -391,7 +392,7 @@ public sealed partial class BattleSim
             var r = w.Buildings[k]; if (!Ours(r, Purpose.RepairDepot) || r.Doomed) continue; var need = WantOf(r, Good.Rockets) - (r.Has[(int)Good.Rockets] - r.Going[(int)Good.Rockets]) - r.Coming[(int)Good.Rockets];
             while (need > 0)
             {
-                Structure? from = null; var bd = float.MaxValue; for (var o = 0; o < n; o++) { var x = w.Buildings[o]; if (x.Side != Side.Humans || !x.Stands || KindOf(x).Does is not (Purpose.Depot or Purpose.Headquarters) || Spare(x, Good.Rockets) <= 0) continue; var a = Apart(x, r); if (a < bd) { bd = a; from = x; } }
+                Structure? from = null; var bd = float.MaxValue; for (var o = 0; o < n; o++) { var x = w.Buildings[o]; if (x.Side != Side.Humans || !x.Stands || KindOf(x).Does is not (Purpose.Depot or Purpose.Headquarters or Purpose.Magazine /* v0.3.4 (v034-stores) */) || Spare(x, Good.Rockets) <= 0) continue; var a = Apart(x, r); if (a < bd) { bd = a; from = x; } }
                 if (from is null) break; var many = Math.Min(Math.Min(need, LoadOf(Good.Rockets)), Spare(from, Good.Rockets)); if (many <= 0 || !Send(from, r, Good.Rockets, many)) break; need -= many;
             }
         }
@@ -624,7 +625,7 @@ public sealed partial class BattleSim
             if (kinds == 0 || share / kinds >= su.CrateLow) continue;
             Structure? from = null; var bd = float.MaxValue; foreach (var s in w.Buildings)
             {
-                if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters)) continue; var any = false; foreach (var g in AmmoGoods) if (Math.Min(RunnerOf(g), Math.Min(MostOf(crate, g) - crate.Has[(int)g] - crate.Coming[(int)g], s.Has[(int)g] - s.Going[(int)g])) > 0) any = true;
+                if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters or Purpose.Magazine /* v0.3.4 (v034-stores) */)) continue; var any = false; foreach (var g in AmmoGoods) if (Math.Min(RunnerOf(g), Math.Min(MostOf(crate, g) - crate.Has[(int)g] - crate.Coming[(int)g], s.Has[(int)g] - s.Going[(int)g])) > 0) any = true;
                 if (!any) continue; var d = Apart(s, crate); if (d < bd) { bd = d; from = s; }
             }
             if (from is null) continue; var man = -1; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Role is Role.Gunner or Role.Leader || _task[i].Duty == Duty.Help || b.Carries >= 0 || b.Load != 0 || IsCarrier(i)) continue; if (man < 0 || b.Role == Role.Assistant || _b[man].Role == Role.Engineer && b.Role != Role.Engineer) man = i; }

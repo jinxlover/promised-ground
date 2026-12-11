@@ -13,14 +13,18 @@ public sealed partial class BattleSim
     internal const string NotConnected = "Not connected";
 
     /// <summary>The goods the network shares: bulk goods and guns. Ammunition is not one of them.</summary>
-    internal static bool Pooled(Good g) => g is Good.Iron or Good.Copper or Good.Coal or Good.Food or Good.IronOre or Good.Steel or Good.Howitzer or Good.Mortar;
+    internal static bool Pooled(Good g) => g is Good.Iron or Good.Copper or Good.Coal or Good.Food or Good.IronOre or Good.Steel or Good.Howitzer or Good.Mortar or Good.Stone; // v0.3.4 (v034-stores, B11): stone is a bulk good
 
     [Save.Made("formed again from the buildings when InfluenceVersion moved, and after a load")] private readonly bool[] _netOn = new bool[WarState.Most], _netWas = new bool[WarState.Most];
     [Save.Made("formed again from the buildings when InfluenceVersion moved, and after a load")] private int _formedNet = -1, _netDepots;
+    /// <summary>v0.3.4 (v034-stores, B13): by good, the room the linked depots give together (each its own row's "stores", a Goods yard more, or storage.depot).</summary>
+    [Save.Made("formed again from the buildings when InfluenceVersion moved, and after a load")] private readonly int[] _netRoom = new int[WarState.Goods];
 
     private static readonly BattleData.StoreRoomData NoRoom = new();
     private BattleData.StoreRoomData ShipRoom => _d.Storage.Ship ?? NoRoom;
     private BattleData.StoreRoomData DepotRoom => _d.Storage.Depot ?? NoRoom;
+    /// <summary>v0.3.4 (v034-stores, B13): a depot's own room for a good: its row's "stores" (the Goods yard), else storage.depot.</summary>
+    private int RoomOf(Structure s, Good g) => KindOf(s).Stores is { } own ? own.Of(g) : DepotRoom.Of(g);
 
     /// <summary>The ship or a supply depot of ours (the Hive is not).</summary>
     private bool Storage(Structure s) => s.Side == Side.Humans && KindOf(s).Does is Purpose.Headquarters or Purpose.Depot;
@@ -49,7 +53,7 @@ public sealed partial class BattleSim
                 for (var o = 0; o < n; o++) { if (!_netOn[o]) continue; var x = w.Buildings[o]; if (!Storage(x)) continue; if (Apart(s, x) <= r + NetR(x, grow)) { _netOn[k] = changed = true; break; } }
             }
         }
-        _netDepots = 0; for (var k = 0; k < n; k++) { var s = w.Buildings[k]; if (_netOn[k] && KindOf(s).Does == Purpose.Depot) _netDepots++; }
+        _netDepots = 0; Array.Clear(_netRoom); for (var k = 0; k < n; k++) { var s = w.Buildings[k]; if (!_netOn[k] || KindOf(s).Does != Purpose.Depot) continue; _netDepots++; for (var g = 1; g < WarState.Goods; g++) _netRoom[g] += RoomOf(s, (Good)g); } // v0.3.4 (v034-stores, B13): each depot its own room
         for (var k = 0; k < n; k++) // everything else of ours: in the network when its circle touches a linked store's
         {
             var s = w.Buildings[k]; if (_netOn[k] || Storage(s) || !Gives(s)) continue; var r = NetR(s, grow);
@@ -77,7 +81,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The network's room for a good: the ship's plus each linked depot's.</summary>
-    private int NetCap(Good g) { if (_w is not { } w || !Pooled(g)) return 0; return (NetOn(w.Ship) ? ShipRoom.Of(g) : 0) + DepotRoom.Of(g) * _netDepots; }
+    private int NetCap(Good g) { if (_w is not { } w || !Pooled(g)) return 0; return (NetOn(w.Ship) ? ShipRoom.Of(g) : 0) + _netRoom[(int)g]; } // v0.3.4 (v034-stores, B13): the linked depots' own rooms
 
     /// <summary>Room left in the network for a good, counting what is on its way (never below 0: a store over its room takes nothing more).</summary>
     private int NetRoom(Good g)
@@ -86,7 +90,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A supply depot not linked: its own room for a pooled good.</summary>
-    private int OwnRoom(Structure s, Good g) => Math.Max(0, DepotRoom.Of(g) - s.Has[(int)g] - s.Coming[(int)g]);
+    private int OwnRoom(Structure s, Good g) => Math.Max(0, RoomOf(s, g) - s.Has[(int)g] - s.Coming[(int)g]); // v0.3.4 (v034-stores, B13): its row's room
 
     /// <summary>Takes n of a pooled good out of the linked stores, the ship first (Out is the caller's). False, and nothing is taken: there isn't enough.</summary>
     private bool TakeNet(Good g, int n)

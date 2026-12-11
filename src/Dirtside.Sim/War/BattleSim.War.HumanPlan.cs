@@ -144,18 +144,18 @@ public sealed partial class BattleSim
             var r = MathF.Max(KindOf(s).HalfWide, KindOf(s).HalfDeep) + MathF.Max(_d.Buildings[n.DepotKind].HalfWide, _d.Buildings[n.DepotKind].HalfDeep) + 4;
             if (CanPay(Side.Humans, _d.Buildings[n.DepotKind].Cost) && HumanPlace(KeyDepot, n.DepotKind, new Vector2(s.X, s.Z), r, 6, new Vector2(w.Ship.X, w.Ship.Z))) { depotPending = true; break; }
         }
-        if (n.MineKind < 0 || Rising(n.MineKind) || !CanPay(Side.Humans, _d.Buildings[n.MineKind].Cost)) return;
+        if (n.MineKind < 0) return; // v0.3.4 (v034-stores): each good's own mine kind below (MineFor: a quarry on stone)
         var ship = new Vector2(w.Ship.X, w.Ship.Z); Span<bool> tried = patches.Length <= 1024 ? stackalloc bool[patches.Length] : new bool[patches.Length];
         for (var i = 0; i < n.MineGood.Length; i++)
         {
-            var g = n.MineGood[i]; if (g == Good.None || MinesOn(g) >= n.MinesMany[i]) continue; var far = -1; tried.Clear();
+            var g = n.MineGood[i]; if (g == Good.None || MinesOn(g) >= n.MinesMany[i]) continue; var mk = MineFor(n, g); if (mk < 0 || Rising(mk) || !CanPay(Side.Humans, _d.Buildings[mk].Cost)) continue; var far = -1; tried.Clear(); // v0.3.4 (v034-stores)
             for (var pass = 0; pass < patches.Length; pass++)
             {
                 var best = -1; var bd = float.MaxValue;
                 for (var p = 0; p < patches.Length; p++) { var f = patches[p]; if (tried[p] || !f.Found || f.Good != g || f.Left <= 0) continue; var d = Vector2.DistanceSquared(ship, new(f.X, f.Z)); if (d < bd) { bd = d; best = p; } }
                 if (best < 0) break; tried[best] = true; var field = patches[best];
                 if (EdgeDepth(field.X, field.Z) < -field.Radius) { if (far < 0) far = best; continue; } // outside our influence: a depot towards it, if nothing nearer will do
-                if (HumanPlace(KeyMine + i, n.MineKind, new Vector2(field.X, field.Z), 0, MathF.Max(2, field.Radius / 3), ship)) return;
+                if (HumanPlace(KeyMine + i, mk, new Vector2(field.X, field.Z), 0, MathF.Max(2, field.Radius / 3), ship)) return;
             }
             if (far >= 0 && !depotPending && CanPay(Side.Humans, _d.Buildings[n.DepotKind].Cost)) { HumanDepotToward(n.DepotKind, patches[far]); return; }
         }

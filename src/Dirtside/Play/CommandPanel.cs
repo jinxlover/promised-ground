@@ -44,6 +44,7 @@ public sealed partial class Commands
     // Their words are the bugs' (bug_names.json "button.psybug"...), the words here behind them. Panel buttons only.
     // v0.3.2 (v032-workers): labourers back to the automatic share (G02); the Mend box for Engineers and the Construction Vehicle (G24). Panel buttons only.
     private static readonly Cell CWork = new("order.work", "Back to work", "-"), CMend = new("order.mend", "Mend", "-");
+    private static readonly Cell CSleep = new("order.sleep", "Back to the ship", "-"); // v0.3.4 (v034-stores, B28): the labourers in hand walk back to the ship and are gone (Labour Dir 4); no key
     private static readonly Cell CPsybug = new("order.psybug", "Add a Beadle", "-"), CFound = new("order.found", "Found here", "-"), CDig = new("order.dig", "Dig", "-"), CSwarm = new("order.swarm", "Back to the swarm", "-"), CChrism = new("order.chrism", "Add a Medbug", "-"); // v0.3.1 (v031-medbug): the bugs' word is "Add a Chrism"
     private static readonly Cell CSummon = new("order.summon", "Summon", "-"); // v0.3.2 (v032-bugs, G05): one of its Beadles summons a household up through the ground (the bugs' word: bug_names.json button.summon)
     // v0.3.3 (contract; v033-pit, H06): grow a Lych for the household; send one of its Lychs to lie in wait (then a click on the ground: CommandsV033.cs PitArm). Panel buttons only, no keys.
@@ -65,7 +66,7 @@ public sealed partial class Commands
         PanelKind.Squad => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CBuildIt, CEntrench, CGetCrate, CUnload, CJoin, CSplit, CAide], // v0.3.3 (v033-panel): 14, was 21; the stances and crate kinds are switch rows; row 5's right cell is free
         PanelKind.Engineers => [CMove, CAttack, CStop, CHoldIt, CBuildIt, CUndo, CEntrench, CMend], // v0.3.2 (v032-workers, G24): the Mend box
         PanelKind.Plough => [CMove, CGap, CStop, CHoldIt, CBuildIt, CUndo, CReverse, CTow, CMend], // v0.3.3 (v033-panel): Stop in its row-1 place
-        PanelKind.Workers => [CBuildIt, CUndo, CWork], // v0.3.2 (v032-workers, G02): a right click sends them; Back to work gives them to the automatic share again
+        PanelKind.Workers => [CBuildIt, CUndo, CWork, CSleep], // v0.3.2 (v032-workers, G02): a right click sends them; Back to work gives them to the automatic share again
         PanelKind.Sower => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFire, CHoldLine, CFace, CReverse], // v0.3.2 (v032-guns): its Hold line; v0.3.3 (v033-panel): Fire first of its own
         PanelKind.Tank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CShells, CFace, CReverse, CTow], // v0.1.2 (armour W4): the Ox fires at a spot; v0.3.3 (v033-panel): its shell kinds are a switch row
         PanelKind.GunTank => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CShells, CHoldLine, CFace, CReverse], // v0.3.2: its Hold line; v0.3.3 (v033-panel): Fire first of its own
@@ -234,7 +235,7 @@ public sealed partial class Commands
     private string? Off(PlayContext c, in Cell cell) => cell.Name switch
     {
         "order.build" when _kind == PanelKind.Squad => _engineerIn ? null : _menN > 0 ? "Needs the squad's engineer: select the whole squad" : "Needs the squad's engineer", // v0.1.8 (ui, item 9): part of a squad in hand says how to get it
-        "order.build" or "order.deconstruct" or "order.mend" => c.War is null ? "Only in a war" : null,
+        "order.build" or "order.deconstruct" or "order.mend" or "order.sleep" => c.War is null ? "Only in a war" : null,
         "order.entrench" => EntrenchWhy(c), // v0.1.2 (entrench W2): the rules say first (IWar.CanEntrench)
         "order.join" => JoinWhy(), "order.part" => PartWhy(), "order.commander" => !_atWar ? "Only in a war" : null,
         "order.fire" or "order.walk" or "order.holdline" when _kind == PanelKind.Guns => AnyGuns() ? null : "No guns left", // v0.3.2 (v032-guns): Walk and Hold line too
@@ -282,7 +283,7 @@ public sealed partial class Commands
             case "order.summon": GiveEachTold(c, OrderKind.Summon, 0, "order summon"); break; // v0.3.2 (v032-bugs, G05)
             case "order.found": BugHands.ArmFound(c, _chosen); break; case "order.dig": BugHands.ArmDig(c, _chosen); break;
             case "order.swarm": GiveEachTold(c, OrderKind.Auto, 0, "order swarm"); break;
-            case "order.work": BackToWork(c); break; case "order.mend": MendArm(c); break; // v0.3.2 (v032-workers, CommandsLabour.cs)
+            case "order.work": BackToWork(c); break; case "order.mend": MendArm(c); break; case "order.sleep": BackToShip(c); break; /* v0.3.4 (v034-stores, B28) */ // v0.3.2 (v032-workers, CommandsLabour.cs)
             case "order.lych": GiveEachTold(c, OrderKind.Lych, 1, "order lych"); break; case "order.pit": PitArm(c); break; // v0.3.3 (contract; v033-pit, CommandsV033.cs)
         }
     }

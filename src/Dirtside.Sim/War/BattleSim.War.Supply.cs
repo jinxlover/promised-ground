@@ -15,7 +15,7 @@ public sealed partial class BattleSim
     {
         var d = KindOf(s); if (g == Good.Rockets && !RocketsOpen()) return 0; /* Build 5: nobody keeps rockets before Rocketry */ return d.Does switch
         {
-            Purpose.Headquarters => s.Side == Side.Humans && Pooled(g) ? NetCap(g) : d.Holds, Purpose.RepairDepot => g == Good.Rockets ? Math.Max(0, _d.RepairDepot.RocketsRoom) : 0, Purpose.Depot => Ammo(g) ? d.Holds / AmmoKinds() : !Pooled(g) ? 0 : NetOn(s) ? NetCap(g) : DepotRoom.Of(g), /* v0.1.4 (note 9): the network's room, or its own when not linked */ Purpose.Mine => s.Patch >= 0 && DugAt(s) == g ? d.Holds : 0, Purpose.Farm => g == Good.Food ? d.Holds : 0,
+            Purpose.Headquarters => s.Side == Side.Humans && Pooled(g) ? NetCap(g) : d.Holds, Purpose.RepairDepot => g == Good.Rockets ? Math.Max(0, _d.RepairDepot.RocketsRoom) : 0, Purpose.Depot => Ammo(g) ? d.Holds / AmmoKinds() : !Pooled(g) ? 0 : NetOn(s) ? NetCap(g) : RoomOf(s, g), /* v0.1.4 (note 9): the network's room, or its own when not linked; v0.3.4 (v034-stores, B13): its own row's (a Goods yard more) */ Purpose.Magazine => MagazineRoom(g), /* v0.3.4 (v034-stores, B13): ammunition only, its own room of each kind */ Purpose.Mine => s.Patch >= 0 && DugAt(s) == g ? d.Holds : 0, Purpose.Farm => g == Good.Food ? d.Holds : 0,
             Purpose.Works => s.Recipe >= 0 && (_d.Recipes[s.Recipe].Makes == g || _d.Recipes[s.Recipe].Cost[g] > 0) ? d.Holds : 0, Purpose.HandFurnace => g is Good.IronOre or Good.Coal or Good.Iron ? d.Holds : 0,
             Purpose.AdvancedFurnace => g is Good.Iron or Good.Coal or Good.Steel ? d.Holds : 0, // v0.1.1 (A5): iron and coal in, steel out
             Purpose.Crate => Ammo(g) && (s.Takes & Bit(g)) != 0 ? CrateRoom(g) : 0, Purpose.Gun => g == Good.Shells ? GunStack() : 0, Purpose.SkyGun or Purpose.GunNest => PostRoom(s, g) /* v0.3.4 (contract; v034-sky) */, _ => 0, // v0.1.1 (A2): an ammo crate holds every kind of ammunition; v0.1.2 (crates W2): only the kinds switched on; a gun its stack of shells
@@ -59,6 +59,7 @@ public sealed partial class BattleSim
     {
         var d = KindOf(s); if (!s.Stands) return 0; if (g == Good.Rockets && !RocketsOpen()) return 0;
         if (d.Does == Purpose.Depot) return Ammo(g) ? d.Holds / AmmoKinds() : 0;
+        if (d.Does == Purpose.Magazine) return MagazineRoom(g); // v0.3.4 (v034-stores, B13): it fills
         if (d.Does == Purpose.RepairDepot) return g == Good.Rockets ? Math.Max(0, _d.RepairDepot.RocketsRoom) : 0; // Build 5: the repair depot keeps rockets for the Sower
         if (!Maker(s)) return 0; var each = InEach(s, g); if (each <= 0) return 0; var inputs = 0; for (var k = 1; k < WarState.Goods; k++) if (InEach(s, (Good)k) > 0) inputs++; return Math.Max(each, d.Holds / Math.Max(1, inputs));
     }
@@ -97,7 +98,7 @@ public sealed partial class BattleSim
 
 
     /// <summary>v0.1.1 (note 29): the goods in "Waiting for X", by <see cref="Good"/>.</summary>
-    private static readonly string[] GoodWords = ["", "laser cartridges", "shells", "iron", "copper", "coal", "food", "howitzers", "mortars", "iron ore", "rockets", "steel"];
+    private static readonly string[] GoodWords = ["", "laser cartridges", "shells", "iron", "copper", "coal", "food", "howitzers", "mortars", "iron ore", "rockets", "steel", "stone"]; // v0.3.4 (v034-stores): Good.Stone
     /// <summary>v0.1.3 (playtest #16): "Enough coal", made once. v0.1.8 (ui, lead's note 3): "Stopped, enough coal in store": an idle mine or works says it stopped and why.</summary>
     private static readonly string[] EnoughWords = [.. GoodWords.Select(w => w == "" ? "" : "Stopped, enough " + w + " in store")];
     /// <summary>Words for every set of short goods, made once each (nothing made per tick after the first): "Waiting for iron", "Waiting for iron and copper", "Waiting for iron, copper and coal".</summary>
@@ -115,7 +116,7 @@ public sealed partial class BattleSim
     [Save.Made("measuring only")] internal long _economyBytes; [Save.Made("measuring only")] private bool _measuring;
     private void Supplies()
     {
-        var w = _w!; FormNet(); StepCarries(); if (_tick % 20 == 7) { StepTies(); Workers(); PlanCarries(); StepShort(); /* v0.3.2 (contract): v032-workers' hand-set labourers, v032-field's running-short depots (BattleSim.V032.cs) */ } if (_tick % 20 != 0) return; var su = _d.Supply; var h = _haul; Held(); var cap = PopCap(); var lit = cap > 0 ? Math.Clamp(PopUsed() / (float)cap, 0, 1) : 0; foreach (var s in w.Buildings)
+        var w = _w!; FormNet(); MagazineBlasts(); /* v0.3.4 (v034-stores, B13): a Magazine that fell full goes up a tick later (BattleSim.War.Stores.cs) */ StepCarries(); if (_tick % 20 == 7) { StepTies(); Workers(); PlanCarries(); StepShort(); /* v0.3.2 (contract): v032-workers' hand-set labourers, v032-field's running-short depots (BattleSim.V032.cs) */ } if (_tick % 20 != 0) return; var su = _d.Supply; var h = _haul; Held(); CarryBulk(); /* v0.3.4 (v034-stores, B24): Extra carry weight */ var cap = PopCap(); var lit = cap > 0 ? Math.Clamp(PopUsed() / (float)cap, 0, 1) : 0; foreach (var s in w.Buildings)
         {
             if (!s.Stands) continue; var d = KindOf(s); if (s.Side == Side.Bugs || !Crewed(d.Does)) s.Crew = d.Crew; var share = d.Crew > 0 && s.Side == Side.Humans ? s.Crew / (float)d.Crew : 1; var ours = s.Side == Side.Humans && Crewed(d.Does);
             if (ours && (uint)s.Slot < (uint)h.StallNow.Length) h.StallNow[s.Slot] = false; switch (d.Does)
@@ -127,7 +128,7 @@ public sealed partial class BattleSim
                     if (Enough(s, (Good)g)) break; // v0.1.2 (issue 6): it stands down while we hold enough
                     if (s.Has[g] >= d.Holds) { s.Busy = 0; s.Why = FullWhy(s, (Good)g); Stall(s); break; } if (share <= 0) { s.Busy = 0; s.Why = CrewWhy(s); break; }
                     var rich = patch is null ? 1 : Math.Clamp(patch.Left / MathF.Max(1, su.DigRich), 0.25f, MathF.Max(0.25f, su.DigMost)); s.Busy = share; s.Why = share < 1 ? CrewWhy(s) : ""; s.Work += d.Rate / 60 * share * rich * (d.Does == Purpose.Mine ? Raised("mines.rate") : 1); /* build: research "deeper mines" */ var n = Math.Min((int)s.Work, d.Holds - s.Has[g]); if (n <= 0) break; s.Work -= n;
-                    if (patch is not null) { n = Math.Min(n, patch.Left); patch.Left -= n; } s.Has[g] += n; w.In[1, g] += n; if (d.Does == Purpose.Mine) Burns(s, share); break;
+                    if (patch is not null) { n = Math.Min(n, patch.Left); patch.Left -= n; } s.Has[g] += n; w.In[1, g] += n; if (d.Does == Purpose.Mine && g == (int)Good.Stone) Quarried(s, n); /* v0.3.4 (v034-stores, B11): its pit deepens (BattleSim.War.Stores.cs) */ if (d.Does == Purpose.Mine || d.Scorch > 0) Burns(s, share * MathF.Max(1, d.Scorch)); /* v0.3.4 (v034-stores, B24): a ploughed farm greys its ground, a deep shaft twice as fast */ break;
                 }
                 case Purpose.Works:
                 {
@@ -174,7 +175,7 @@ public sealed partial class BattleSim
         var e = _d.Works.Enough; if (e is null) return 0; return g switch
         {
             Good.Cartridges => e.Cartridges, Good.Shells => e.Shells, Good.Iron => e.Iron, Good.Copper => e.Copper, Good.Coal => e.Coal, Good.Food => e.Food, Good.Howitzer => e.Howitzer, Good.Mortar => e.Mortar,
-            Good.IronOre => e.IronOre, Good.Rockets => e.Rockets, Good.Steel => e.Steel, _ => 0,
+            Good.IronOre => e.IronOre, Good.Rockets => e.Rockets, Good.Steel => e.Steel, Good.Stone => e.Stone /* v0.3.4 (v034-stores) */, _ => 0,
         };
     }
 
@@ -217,6 +218,7 @@ public sealed partial class BattleSim
     {
         var h = _haul; if ((uint)s.Slot >= (uint)h.Burnt.Length) return; h.Burnt[s.Slot] += share; if (h.Burnt[s.Slot] < MathF.Max(1, _d.Supply.ScorchEvery)) return; h.Burnt[s.Slot] = 0; var n = ++h.Scorched[s.Slot]; var d = KindOf(s);
         var a = n * 2.39996f + s.Number; var r = MathF.Max(d.HalfWide, d.HalfDeep) + 3 + n % 6 * 2.5f; float x = s.X + r * MathF.Cos(a), z = s.Z + r * MathF.Sin(a); GroundScorch(_field.Land!, x, z, 2.4f, Side.Humans); GroundWear(_field.Land!, x, z, 3.5f, 0.6f, false, Side.Humans);
+        Spoil(s, d, n); // v0.3.4 (v034-stores, B24): a Deep shaft's spoil heaps (BattleSim.War.Stores.cs)
     }
 
     // ---- Squads
@@ -224,7 +226,7 @@ public sealed partial class BattleSim
     /// <summary>The nearest standing store with something of these goods within reach, or null: the ship, a supply depot or (v0.1.1) an ammo crate. Any thread.</summary>
     private Structure? Draw(float x, float z, float reach, Good g)
     {
-        Structure? best = null; var bd = reach * reach; foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || !s.Stands || s.Has[(int)g] - s.Going[(int)g] <= 0 || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters or Purpose.Crate) || Lifted(s)) continue; float dx = s.X - x, dz = s.Z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = s; } } return best;
+        Structure? best = null; var bd = reach * reach; foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || !s.Stands || s.Has[(int)g] - s.Going[(int)g] <= 0 || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters or Purpose.Crate or Purpose.Magazine /* v0.3.4 (v034-stores, B13) */) || Lifted(s)) continue; float dx = s.X - x, dz = s.Z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = s; } } return best;
     }
     /// <summary>A howitzer tank beside a store takes up to so many shells from it (BattleSim.War.GunTank.cs). How many it took.</summary>
     private int TakeShells(Structure store, int most) { var n = Math.Clamp(store.Has[(int)Good.Shells] - store.Going[(int)Good.Shells], 0, Math.Max(0, most)); store.Has[(int)Good.Shells] -= n; _w!.Out[1, (int)Good.Shells] += n; return n; }
@@ -278,16 +280,16 @@ public sealed partial class BattleSim
     public string WhyShort(int group, out bool cut)
     {
         cut = false; if (_w is not { } w || (uint)group >= (uint)Infantry || _squads[group].Ammo >= _d.Squads.LowAmmo || Standing(_squads[group]) == 0) return ""; var q = _squads[group]; if (q.Fetcher >= 0 || CanFetch(q)) return Fetching;
-        Structure? near = null; var bd = float.MaxValue; foreach (var s in w.Buildings) { if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters or Purpose.Crate) || Lifted(s)) continue; var d = Vector2.Distance(new(s.X, s.Z), new(q.X, q.Z)); if (d < bd) { bd = d; near = s; } }
+        Structure? near = null; var bd = float.MaxValue; foreach (var s in w.Buildings) { if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters or Purpose.Crate or Purpose.Magazine /* v0.3.4 (v034-stores, B13) */) || Lifted(s)) continue; var d = Vector2.Distance(new(s.X, s.Z), new(q.X, q.Z)); if (d < bd) { bd = d; near = s; } }
         if (near is null || bd > _d.Supply.Fetch) { cut = true; return NoAmmoNear; }
         return WhyEmpty(near, out cut);
     }
-    private const string Fetching = "Fetching ammo", NoAmmoNear = "No ammo near", CrateEmpty = "Ammo crate empty", DepotEmpty = "Supply depot empty", ShipEmpty = "No ammo in the ship";
+    private const string Fetching = "Fetching ammo", NoAmmoNear = "No ammo near", CrateEmpty = "Ammo crate empty", DepotEmpty = "Supply depot empty", ShipEmpty = "No ammo in the ship", MagazineEmpty = "Magazine empty"; // v0.3.4 (v034-stores, B13)
 
     /// <summary>Why a store near somebody has no ammunition, in a few words.</summary>
     private string WhyEmpty(Structure s, out bool cut)
     {
-        cut = s.Coming[(int)Good.Cartridges] <= 0; var p = KindOf(s).Does; return p == Purpose.Crate ? CrateEmpty : p == Purpose.Headquarters ? ShipEmpty : DepotEmpty;
+        cut = s.Coming[(int)Good.Cartridges] <= 0; var p = KindOf(s).Does; return p == Purpose.Crate ? CrateEmpty : p == Purpose.Headquarters ? ShipEmpty : p == Purpose.Magazine ? MagazineEmpty : DepotEmpty;
     }
 
     /// <summary>The nearest store of ours whose reach holds x, z: the ship, a supply depot, or (v0.1.1) an ammo crate within supply.crateReach. -1: none.</summary>
@@ -300,7 +302,7 @@ public sealed partial class BattleSim
     public int RoundsNear(float x, float z, float reach)
     {
         if (_w is null) return 0; var n = 0; var r2 = reach * reach;
-        foreach (var s in _w.Buildings) { if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters or Purpose.Crate) || Lifted(s)) continue; float dx = s.X - x, dz = s.Z - z; if (dx * dx + dz * dz <= r2) n += s.Has[(int)Good.Cartridges]; }
+        foreach (var s in _w.Buildings) { if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters or Purpose.Crate or Purpose.Magazine /* v0.3.4 (v034-stores, B13) */) || Lifted(s)) continue; float dx = s.X - x, dz = s.Z - z; if (dx * dx + dz * dz <= r2) n += s.Has[(int)Good.Cartridges]; }
         return n;
     }
 }
