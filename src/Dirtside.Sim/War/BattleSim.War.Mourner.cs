@@ -188,6 +188,7 @@ public sealed partial class BattleSim
                 if (b.Carries < 0) { Phase(ref w, WingState.Home); goto case WingState.Home; } // the body was let go (its second fell)
                 gx = w.HomeX; gz = w.HomeZ; speed = mo.CarrySpeed; high = mo.CarryHigh; act = Act.Carry; CarryDeed(i, fx);
                 if (Dist(b.X, b.Z, gx, gz) < GlideStart(b.Air)) { w.After = WingState.Perched; w.HeadX = gx; w.HeadZ = gz; Phase(ref w, WingState.Glide); }
+                else SkyBend(b.X, b.Z, ref gx, ref gz); // v0.3.4 (v034-thatch, B05): round the sky guns it knows (BattleSim.War.SkyLesson.cs)
                 break;
             }
             case WingState.Run:
@@ -201,7 +202,7 @@ public sealed partial class BattleSim
             }
             case WingState.Home:
             {
-                var (rx, rz) = SpotRound(f.Id != 0 ? f.RoostX : b.X, f.Id != 0 ? f.RoostZ : b.Z, slot, Ring(k)); gx = rx; gz = rz; File(i, h, ref gx, ref gz, ref speed);
+                var (rx, rz) = SpotRound(f.Id != 0 ? f.RoostX : b.X, f.Id != 0 ? f.RoostZ : b.Z, slot, Ring(k)); gx = rx; gz = rz; SkyBend(b.X, b.Z, ref gx, ref gz); /* v0.3.4 (v034-thatch) */ File(i, h, ref gx, ref gz, ref speed);
                 if (Dist(b.X, b.Z, rx, rz) < GlideStart(b.Air)) { w.After = WingState.Perched; w.HeadX = rx; w.HeadZ = rz; Phase(ref w, WingState.Glide); }
                 break;
             }
@@ -223,22 +224,22 @@ public sealed partial class BattleSim
             {
                 if (w.Corpse >= 0 && w.Leads || w.Corpse >= 0 && w.Mate >= 0)
                 {
-                    var (cx, cz) = CorpseSpot(i, ref w); gx = cx; gz = cz; File(i, h, ref gx, ref gz, ref speed); high = mo.CarryHigh;
+                    var (cx, cz) = CorpseSpot(i, ref w); gx = cx; gz = cz; SkyBend(b.X, b.Z, ref gx, ref gz); /* v0.3.4 (v034-thatch) */ File(i, h, ref gx, ref gz, ref speed); high = mo.CarryHigh;
                     if (Dist(b.X, b.Z, cx, cz) < GlideStart(b.Air)) { w.After = WingState.Lift; w.HeadX = cx; w.HeadZ = cz; Phase(ref w, WingState.Glide); }
                     break;
                 }
                 var (rx, rz) = SpotRound(f.RoostX, f.RoostZ, slot, Ring(k));
-                if (f.Id == 0 || f.Ord == FlightState.Roost) { Phase(ref w, WingState.Home); gx = rx; gz = rz; break; }
+                if (f.Id == 0 || f.Ord == FlightState.Roost) { Phase(ref w, WingState.Home); gx = rx; gz = rz; SkyBend(b.X, b.Z, ref gx, ref gz); /* v0.3.4 (v034-thatch) */ break; }
                 if (f.Ord is FlightState.Move or FlightState.Hold)
                 {
-                    var (sx, sz) = SpotRound(f.X, f.Z, slot, Ring(k)); gx = sx; gz = sz; File(i, h, ref gx, ref gz, ref speed);
+                    var (sx, sz) = SpotRound(f.X, f.Z, slot, Ring(k)); gx = sx; gz = sz; SkyBend(b.X, b.Z, ref gx, ref gz); /* v0.3.4 (v034-thatch) */ File(i, h, ref gx, ref gz, ref speed);
                     if (Dist(b.X, b.Z, sx, sz) < GlideStart(b.Air)) { w.After = WingState.Perched; w.HeadX = sx; w.HeadZ = sz; Phase(ref w, WingState.Glide); }
                     break;
                 }
                 // A raid: without a stone, home for one; with one, to the point, looking for whatever of ours has been firing.
-                if (b.Load == 0) { Phase(ref w, WingState.Home); gx = rx; gz = rz; break; }
+                if (b.Load == 0) { Phase(ref w, WingState.Home); gx = rx; gz = rz; SkyBend(b.X, b.Z, ref gx, ref gz); /* v0.3.4 (v034-thatch) */ break; }
                 b.Job = BodyJob.Bombing; gx = f.X; gz = f.Z; var ring = MathF.Max(10, mo.SeekRing); var near = Dist(b.X, b.Z, f.X, f.Z) < ring;
-                if (near) { var a = (_tick + i * 53) * Dt * mo.Fly / ring; gx = f.X + MathF.Sin(a) * ring; gz = f.Z + MathF.Cos(a) * ring; w.Seek += Dt; } else File(i, h, ref gx, ref gz, ref speed);
+                if (near) { var a = (_tick + i * 53) * Dt * mo.Fly / ring; gx = f.X + MathF.Sin(a) * ring; gz = f.Z + MathF.Cos(a) * ring; w.Seek += Dt; } else { SkyBend(b.X, b.Z, ref gx, ref gz); /* v0.3.4 (v034-thatch) */ File(i, h, ref gx, ref gz, ref speed); }
                 if (_tick >= w.LookAt) { w.LookAt = _tick + Math.Max(1, (int)(mo.Look * ISimView.TicksPerSecond)); if (Look(i, ref b, ref w, in f, near)) { Phase(ref w, WingState.Run); break; } }
                 if (near && !f.Person && w.Seek > mo.SeekMost / MathF.Max(1, mo.Fly)) { w.Empty = true; w.Seek = 0; Phase(ref w, WingState.Home); } // nothing to stone there: the Hive's raid brings the stone home
                 break;
@@ -294,18 +295,19 @@ public sealed partial class BattleSim
     private bool Look(int i, ref Body b, ref WingState w, in FlightState f, bool atPoint)
     {
         var mo = Mo; var since = _tick - (int)(mo.FiredWithin * ISimView.TicksPerSecond); var eye = _g.Walk(b.X, b.Z) + b.Air; var sight2 = mo.Sight * mo.Sight; var n = Math.Min(FirstBug, _s.Length);
-        if (w.StungBy >= 0 && w.StungAt >= since && (uint)w.StungBy < (uint)n && Markable(w.StungBy, b.X, b.Z, eye, sight2)) { w.Target = w.StungBy; return true; }
+        var round = !f.Person && _skyRingN > 0 && Knows(Lesson.Round); // v0.3.4 (v034-thatch, B05): the computer's Mourners leave alone what stands inside a sky ring they know (SkyLesson.cs)
+        if (w.StungBy >= 0 && w.StungAt >= since && (uint)w.StungBy < (uint)n && Markable(w.StungBy, b.X, b.Z, eye, sight2) && !(round && InSkyRing(_s[w.StungBy].X, _s[w.StungBy].Z))) { w.Target = w.StungBy; return true; }
         var best = -1; var bs = float.MaxValue; var shot = _shotAt; float fwx = MathF.Sin(b.Yaw), fwz = MathF.Cos(b.Yaw);
         if (shot.Length >= n) for (var j = 0; j < n; j++)
         {
-            if (shot[j] < since || HoodHides(j) /* v0.3.4 (contract; v034-sky) */) continue; ref readonly var s = ref _s[j]; if (!s.Alive || s.Gone || s.Inside || s.Side != Side.Humans) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d2 = dx * dx + dz * dz; if (d2 > sight2) continue;
+            if (shot[j] < since || HoodHides(j) /* v0.3.4 (contract; v034-sky) */) continue; ref readonly var s = ref _s[j]; if (!s.Alive || s.Gone || s.Inside || s.Side != Side.Humans) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d2 = dx * dx + dz * dz; if (d2 > sight2 || round && InSkyRing(s.X, s.Z)) continue;
             var d = MathF.Sqrt(d2); var score = d + (1 - (dx * fwx + dz * fwz) / MathF.Max(1, d)) * mo.AheadWeight; if (score < bs) { bs = score; best = j; }
         }
         if (best >= 0 && Markable(best, b.X, b.Z, eye, sight2)) { w.Target = best; return true; }
         // A bunker firing from its ports: the stone falls on its roof.
         for (var p = 0; p < _portNumber.Length; p++)
         {
-            if (_portAt[p] < since || _portAt[p] == 0) continue; float dx = _portX[p] - b.X, dz = _portZ[p] - b.Z; if (dx * dx + dz * dz > sight2 || !_g.Clear(b.X, eye, b.Z, _portX[p], _g.Walk(_portX[p], _portZ[p]) + 2, _portZ[p])) continue;
+            if (_portAt[p] < since || _portAt[p] == 0 || round && InSkyRing(_portX[p], _portZ[p])) continue; float dx = _portX[p] - b.X, dz = _portZ[p] - b.Z; if (dx * dx + dz * dz > sight2 || !_g.Clear(b.X, eye, b.Z, _portX[p], _g.Walk(_portX[p], _portZ[p]) + 2, _portZ[p])) continue;
             w.Target = -2 - _portNumber[p]; w.TargetX = _portX[p]; w.TargetZ = _portZ[p]; return true;
         }
         if (!atPoint) return false;
@@ -313,7 +315,7 @@ public sealed partial class BattleSim
         var known = _hive.Mind.Buildings; var reach = mo.SeekMost * mo.SeekMost; var bd = float.MaxValue; var pick = -1;
         for (var q = 0; q < known.Count; q++)
         {
-            var kn = known[q]; if (kn.Gone || (uint)kn.Kind >= (uint)_d.Buildings.Length || !IsGunPost(_d.Buildings[kn.Kind].Does) /* v0.3.4 (contract; v034-sky) */) continue; float ex = kn.X - f.X, ez = kn.Z - f.Z; if (ex * ex + ez * ez > reach) continue;
+            var kn = known[q]; if (kn.Gone || (uint)kn.Kind >= (uint)_d.Buildings.Length || !IsGunPost(_d.Buildings[kn.Kind].Does) /* v0.3.4 (contract; v034-sky) */) continue; float ex = kn.X - f.X, ez = kn.Z - f.Z; if (ex * ex + ez * ez > reach || round && InSkyRing(kn.X, kn.Z)) continue;
             float dx = kn.X - b.X, dz = kn.Z - b.Z, d2 = dx * dx + dz * dz; if (d2 > sight2 || d2 >= bd || !_g.Clear(b.X, eye, b.Z, kn.X, _g.Walk(kn.X, kn.Z) + 1.5f, kn.Z)) continue; bd = d2; pick = q;
         }
         if (pick < 0) return false; w.Target = -2 - known[pick].Number; w.TargetX = known[pick].X; w.TargetZ = known[pick].Z; return true;
