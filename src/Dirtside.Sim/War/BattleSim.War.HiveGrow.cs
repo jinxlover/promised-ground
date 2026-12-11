@@ -125,7 +125,7 @@ public sealed partial class BattleSim
         float iron = Stored(Side.Bugs, Good.Iron), copper = Stored(Side.Bugs, Good.Copper), coal = Stored(Side.Bugs, Good.Coal); var lacks = Starved();
         for (var f = 0; f < w.Planet.Patches.Length; f++)
         {
-            var o = w.Planet.Patches[f]; if (o.Left <= 0 || !o.FoundBugs || m.Refused.Contains(f)) continue; var taken = false; foreach (var p in m.Places) if (p.State != HivePlace.Lost && (p.Field == f || (p.X - o.X) * (p.X - o.X) + (p.Z - o.Z) * (p.Z - o.Z) < 600 * 600)) { taken = true; break; } if (taken) continue;
+            var o = w.Planet.Patches[f]; if (o.Left <= 0 || !o.FoundBugs || !o.Eaten /* v0.3.4 (contract; v034-stores): never stone */ || m.Refused.Contains(f)) continue; var taken = false; foreach (var p in m.Places) if (p.State != HivePlace.Lost && (p.Field == f || (p.X - o.X) * (p.X - o.X) + (p.Z - o.Z) * (p.Z - o.Z) < 600 * 600)) { taken = true; break; } if (taken) continue;
             if (NearOurs(TheHive, o.X, o.Z, keepOff)) continue; // v0.1.2: what it knows, calm or not
             var near = -1; var nd = float.MaxValue; for (var k = 0; k < m.Places.Count; k++) { var p = m.Places[k]; if (p.State != HivePlace.Standing) continue; var d = Vector2.Distance(new(p.X, p.Z), new(o.X, o.Z)); if (d < nd) { nd = d; near = k; } } if (near < 0 || nd > hd.Reach) continue;
             var short_ = o.Good switch { Good.Iron => 1 - iron / 400, Good.Copper => 1 - copper / 150, Good.Coal => 1 - coal / 150, _ => 0 }; var score = o.Left * (1 + 2 * MathF.Max(0, short_)) * (o.Good == lacks ? 10 : Digs(o.Good) ? 0.7f : 1.3f) / (1 + nd / 2000);

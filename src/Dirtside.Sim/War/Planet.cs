@@ -8,6 +8,8 @@ internal sealed class Patch
     public Good Good; public float X, Z, Radius; public int Left, Full; public bool Found, FoundBugs;
     /// <summary>What our mines dig out of it (Build 4): an iron field gives iron ore, which a furnace smelts into iron; the rest come out as they are. The Hive's digs take <see cref="Good"/> itself.</summary>
     public Good Dug => Good == Good.Iron ? Good.IronOre : Good;
+    /// <summary>v0.3.4 (contract; v034-stores): the bugs dig and found on it: every field but stone (they take nothing dead and grey).</summary>
+    public bool Eaten => Good != Good.Stone;
 }
 
 /// <summary>A war's map as the rules keep it. A real planet comes from <see cref="PlanetMap"/>; the small proving ground is made here: the ship in the east, the Hive in the west, a little ore near each, the rich fields between them and on the sides. Nobody has been here before: no roads, no houses, no trenches.</summary>

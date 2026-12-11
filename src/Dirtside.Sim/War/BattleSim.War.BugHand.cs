@@ -166,7 +166,7 @@ public sealed partial class BattleSim
         var w = _w!; var m = _hive; if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); return; } if (h.Able == 0) { _bugWhy = "busy"; return; } if (Wild(h)) { _bugWhy = "wild"; return; } if (!Reaches(h, o.X, o.Z, true)) { _bugWhy = "reach"; return; }
         if (m.Doing[h.I] == HiveMind.Founding) { _bugWhy = "busy"; return; }
         var f = -1; var fd = MathF.Max(0, Bp.FieldPick); var ps = w.Planet.Patches; for (var k = 0; k < ps.Length; k++) { var d = MathF.Sqrt((ps[k].X - o.X) * (ps[k].X - o.X) + (ps[k].Z - o.Z) * (ps[k].Z - o.Z)) - ps[k].Radius; if (d < fd) { fd = d; f = k; } }
-        if (f < 0 || !ps[f].FoundBugs || ps[f].Left <= 0) { _bugWhy = "field"; return; } var field = ps[f];
+        if (f < 0 || !ps[f].FoundBugs || ps[f].Left <= 0 || !ps[f].Eaten /* v0.3.4 (contract; v034-stores): never stone */) { _bugWhy = "field"; return; } var field = ps[f];
         foreach (var p in m.Places) if (p.State != HivePlace.Lost && (p.Field == f || (p.X - field.X) * (p.X - field.X) + (p.Z - field.Z) * (p.Z - field.Z) < 600 * 600)) { _bugWhy = "far"; return; }
         if (m.Places.Count >= PlacesOpen) { _bugWhy = "room"; return; }
         Take(h); var size = _d.Household.Size; var place = new HivePlace { Field = f, X = field.X, Z = field.Z, Room = NestsFor(field.Full) * size, State = HivePlace.Going, Party = h.I, Founded = _tick }; m.Places.Add(place);
