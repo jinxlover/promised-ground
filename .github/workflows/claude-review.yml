@@ -24,17 +24,12 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 1
-          # The code, data and docs (for the whole changed files); the large models, textures and sounds are left out.
+          # Only the rules files the review reads; the diff itself comes from GitHub (changed lines only, to save API credit).
           sparse-checkout: |
             .github
-            src
-            data
-            docs
-            tools
-            tests
-            server
             CLAUDE.md
-            Directory.Build.props
+            docs/PLAN.md
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'

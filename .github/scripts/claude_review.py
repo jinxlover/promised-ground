@@ -1,6 +1,6 @@
 """Claude review of one pull request, called straight through the Claude API (the owner's API credit covers the API, not Claude Code).
 
-Reads the pull request's diff with `gh`, asks Claude for a review against the project's rules (CLAUDE.md), and posts one comment that
+Reads only the pull request's changed lines (its diff, to save API credit) with `gh`, asks Claude for a review against the project's rules (CLAUDE.md), and posts one comment that
 ends with exactly one verdict line: "REVIEW: CLEAN" or "REVIEW: CHANGES NEEDED". The agents merge only on CLEAN (docs/TEAMWORK.md).
 
 Environment: ANTHROPIC_API_KEY (repo secret), GH_TOKEN (the workflow's own token), PR_NUMBER, GITHUB_REPOSITORY.
@@ -13,7 +13,7 @@ from pathlib import Path
 import anthropic
 
 MODEL = "claude-opus-5-5"
-MOST_DIFF_CHARS = 2_500_000  # about 600k tokens for the diff and the whole changed files together: one request, with room to answer
+MOST_DIFF_CHARS = 2_500_000  # about 600k tokens: the review must fit in one request with room to answer
 CLEAN, CHANGES = "REVIEW: CLEAN", "REVIEW: CHANGES NEEDED"
 
 RULES = """You review pull requests for Promised Ground (working title Dirtside): a real-time strategy game in C# on .NET 10, drawn by our own Vulkan renderer.
@@ -56,28 +56,6 @@ def gh(*args: str) -> str:
     return subprocess.run(["gh", *args], check=True, capture_output=True, text=True).stdout
 
 
-TEXT = (".cs", ".frag", ".vert", ".comp", ".glsl", ".json", ".py", ".md", ".ts", ".yml", ".yaml", ".txt", ".csproj", ".props", ".cmd", ".ps1")
-
-
-def whole_files(paths: list[str], room: int) -> str:
-    """The changed text files in full, so the review sees what is around each change; data/battle/settings.json too when a game
-    number file changed (every number there needs its settings line). Stops quietly at the room left; the diff itself is always sent."""
-    if any(p.startswith("data/battle/") for p in paths) and "data/battle/settings.json" not in paths:
-        paths = paths + ["data/battle/settings.json"]
-    out, used = [], 0
-    for p in paths:
-        f = Path(p)
-        if not f.is_file() or not p.endswith(TEXT):
-            continue
-        text = f.read_text(encoding="utf-8", errors="replace")
-        if used + len(text) > room:
-            out.append(f"===== {p}: left out (no room) =====")
-            continue
-        out.append(f"===== {p} =====\n{text}")
-        used += len(text)
-    return "\n\n".join(out) or "(no changed text files)"
-
-
 def comment(pr: str, repo: str, body: str) -> None:
     subprocess.run(["gh", "pr", "comment", pr, "-R", repo, "--body-file", "-"], input=body, check=True, text=True)
 
@@ -92,8 +70,7 @@ def main() -> int:
         return 0
     claude_md = Path("CLAUDE.md").read_text(encoding="utf-8") if Path("CLAUDE.md").exists() else "(CLAUDE.md not found)"
     plan = Path("docs/PLAN.md").read_text(encoding="utf-8") if Path("docs/PLAN.md").exists() else ""
-    latest = plan.split("\n## 2", 1)[0][:40_000]  # section 1: the owner's latest words
-    context = whole_files(gh("pr", "diff", pr, "-R", repo, "--name-only").splitlines(), MOST_DIFF_CHARS - len(diff))
+    latest = plan.split("\n## 2", 1)[0][:8_000]  # the top of section 1: the owner's latest words (kept short to save API credit)
 
     client = anthropic.Anthropic()
     try:
@@ -104,7 +81,7 @@ def main() -> int:
             fallbacks="default",  # if the model declines, the API reruns the review on a fallback model in the same call
             output_config={"effort": "high"},
             system=RULES + "\n\n----- CLAUDE.md -----\n" + claude_md + "\n\n----- docs/PLAN.md section 1 -----\n" + latest,
-            messages=[{"role": "user", "content": f"Pull request #{pr}:\n{view}\n\n----- The diff -----\n{diff}\n\n----- The changed files as they are now (for context) -----\n{context}"}],
+            messages=[{"role": "user", "content": f"Pull request #{pr}:\n{view}\n\n----- The diff -----\n{diff}"}],
         ) as stream:
             message = stream.get_final_message()
     except anthropic.APIStatusError as e:
