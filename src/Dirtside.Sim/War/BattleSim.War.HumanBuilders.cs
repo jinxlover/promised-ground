@@ -16,12 +16,15 @@ public sealed partial class BattleSim
     // The outline it last said it sent a team to (one war-log line each), and the words for each kind, made at their first use.
     [Save.Made("only spaces the war-log line; after a load it may be said once more")] private int _buildersSaid = -1;
     [Save.Made("the same words in every war, made from the rows at their first use")] private string[]? _buildersWords;
+    /// <summary>Its seat key for these Mend decisions. Not the contract's KeyBuilders (11010): KeySwitch + a works' slot (11000 to 13368) reaches it, and the seat's Decide replaces a
+    /// waiting order of the same key, so a Mend and a works' Switch would overwrite each other (v036-minds review). 10995 lies free between KeyPlateWall (10990) and KeySwitch.</summary>
+    private const int KeyMend = 10995;
 
-    /// <summary>v0.3.6 (v036-minds, D03): its own outlines get its own Engineers. HumanPlan's first line, once a thought; at most one Mend decision, under KeyBuilders.</summary>
+    /// <summary>v0.3.6 (v036-minds, D03): its own outlines get its own Engineers. HumanPlan's first line, once a thought; at most one Mend decision, under KeyMend.</summary>
     private void HumanBuilders(HumanNameTable n)
     {
         var w = _w!; var h = _d.HumanAi;
-        { var seat = _humans.Seat; for (var k = 0; k < seat.Count; k++) { ref readonly var p = ref seat.Pending[(seat.Head + k) % Seat.Ring]; if (p.Group == KeyBuilders && p.Order.Kind == OrderKind.Mend) return; } } // one sent at a time: the last has not landed yet (the kind too: KeySwitch + a works' slot can reach 11010)
+        { var seat = _humans.Seat; for (var k = 0; k < seat.Count; k++) { ref readonly var p = ref seat.Pending[(seat.Head + k) % Seat.Ring]; if (p.Group == KeyMend && p.Order.Kind == OrderKind.Mend) return; } } // one sent at a time: the last has not landed yet
         // a. which outline: a home first while beds are short (the homes rule's own test, HumanPlan a.), else its oldest (the lowest number)
         var bedsShort = PopUsed() + PopReserved() + h.PopSpare > PopCap();
         Structure? pick = null; var pickHome = false;
@@ -41,7 +44,7 @@ public sealed partial class BattleSim
             var d = Vector2.DistanceSquared(at, new Vector2(q.X, q.Z)); if (d < bd) { bd = d; team = q; }
         }
         if (team is null) return;
-        HumanDecide(KeyBuilders, new Told(OrderKind.Mend, team.I, pick.X, pick.Z, What: pick.Number)); _buildersLook = -1;
+        HumanDecide(KeyMend, new Told(OrderKind.Mend, team.I, pick.X, pick.Z, What: pick.Number)); _buildersLook = -1;
         if (_buildersSaid != pick.Number) { _buildersSaid = pick.Number; Think(BuildersWords(pick.Kind), pick.X, pick.Z); }
     }
 

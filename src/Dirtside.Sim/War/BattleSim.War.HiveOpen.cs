@@ -294,7 +294,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Where a scout walks on its leg: a ring round its colony, wider each leg, out to opening.scoutOut.</summary>
-    private (float, float) ScoutLeg(HivePlace p, int nest, int leg) { var r = Op.ScoutOut * (leg + 1) / ScoutLegs; var a = nest * 2.39996f + leg * 1.3f; if ((uint)nest < (uint)_hive.Since.Length) a += _hive.Since[nest] / (int)(MathF.Max(1, Op.ScoutEvery) * ISimView.TicksPerSecond) * 0.9f; /* v0.3.6 (v036-minds, D08): each trip turns to new ground (SetDoing stamps Since before leg 0) */ return (p.X + r * MathF.Sin(a), p.Z + r * MathF.Cos(a)); }
+    private (float, float) ScoutLeg(HivePlace p, int nest, int leg) { var r = Op.ScoutOut * (leg + 1) / ScoutLegs; var a = nest * 2.39996f + leg * 1.3f; if ((uint)nest < (uint)_hive.Since.Length) a += _hive.Since[nest] / (int)(MathF.Max(1, Op.ScoutEvery) * ISimView.TicksPerSecond) * 2.60258f; /* v0.3.6 (v036-minds, D08): each trip turns to new ground (SetDoing stamps Since before leg 0); 2.60258 is (sqrt 2 - 1) of a full turn, so trips never line up again soon (0.9 came back round after 7) */ return (p.X + r * MathF.Sin(a), p.Z + r * MathF.Cos(a)); }
 
     /// <summary>Which way a watcher looks: at what it watches. False: it isn't one.</summary>
     private bool WatchFacing(Household h, out Vector3 at)
