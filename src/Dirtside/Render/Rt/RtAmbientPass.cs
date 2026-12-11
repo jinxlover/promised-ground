@@ -35,7 +35,7 @@ public sealed unsafe class RtAmbientPass : IDisposable
     private readonly DescriptorSets _sets = null!;
     private readonly VkPipelineLayout _layout;
     private readonly VkPipeline _pipeline;
-    private readonly VkDescriptorSet _frameSet;
+    private readonly FrameLighting _frame; // v0.3.8 (contract): set 0 is per frame slot, so its set is read each frame
     private int _turn;
 
     /// <summary>Full size, 1 open to 0 shut: what the old pass's Output was.</summary>
@@ -43,6 +43,12 @@ public sealed unsafe class RtAmbientPass : IDisposable
     /// <summary>Full size: rgb the bounce light (T5: what the long ray of each pixel brought back, blended and rebuilt as the occlusion is), a how far
     /// it is to be believed (0: none here, shade() keeps the old two-colour sky).</summary>
     public GpuImage Bounce { get; } = null!;
+    /// <summary>v0.3.8 (contract): the half-size depth history (r linear depth in m, g frames blended so far), read only, for the shore track's set 0 binding 14
+    /// (FrameLighting.ShoreDepthBinding). Two pictures used in turn: a Record writes <c>DepthHistory(Turn)</c> (after it, this frame's) and reads <c>DepthHistory(Turn ^ 1)</c>
+    /// (the frame before's). Both are made with sampled use and stay in General layout; this pass writes them in compute and makes them readable before it returns.</summary>
+    public GpuImage DepthHistory(int turn) => _depth[turn & 1];
+    /// <summary>v0.3.8 (contract): which of the two depth histories the last <see cref="Record"/> wrote (it flips each Record).</summary>
+    public int Turn => _turn;
     /// <summary>The size the rays are traced at.</summary>
     public int HalfWidth => _traced.Width;
     public int HalfHeight => _traced.Height;
@@ -113,7 +119,7 @@ public sealed unsafe class RtAmbientPass : IDisposable
     public RtAmbientPass(GpuContext gpu, FrameLighting frame, SceneTargets scene)
     {
         _gpu = gpu;
-        _frameSet = frame.Set;
+        _frame = frame;
         try
         {
             var usage = VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit;
@@ -195,7 +201,7 @@ public sealed unsafe class RtAmbientPass : IDisposable
             VkPipelineStageFlags.ComputeShaderBit, VkAccessFlags.ShaderReadBit, VkAccessFlags.ShaderWriteBit);
         _turn ^= 1;
         commands.BindPipeline(VkPipelineBindPoint.Compute, _pipeline);
-        commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _layout, 0, [_frameSet, _sets[(velocitySlot & 1) * 2 + _turn]], []);
+        commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _layout, 0, [_frame.Set, _sets[(velocitySlot & 1) * 2 + _turn]], []);
         var more = new Vector4(DepthSharp, FallOff, Dirtside.Crowd.HeldView.Sliver, BiasPerMetre);
         for (var mode = 0; mode < 3; mode++)
         {

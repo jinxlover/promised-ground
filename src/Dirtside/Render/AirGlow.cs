@@ -26,6 +26,7 @@ public sealed unsafe class AirGlow : IDisposable
     private readonly VkPipelineLayout _layout;
     private readonly VkPipeline _fill;
     private readonly VkDescriptorSet[] _bound = null!; // made once: nothing allocated a frame
+    private readonly FrameLighting _frame = null!;
 
     public AirGlow(GpuContext gpu, FrameLighting frame)
     {
@@ -34,7 +35,8 @@ public sealed unsafe class AirGlow : IDisposable
         {
             _sets = new DescriptorSets(gpu, [new Binding(VkDescriptorType.StorageImage, Stages: VkShaderStageFlags.ComputeBit)]);
             _sets.WriteStorage(0, 0, frame.AirGlowGrid.View);
-            _bound = [frame.Set, _sets[0]];
+            _frame = frame;
+            _bound = [frame.Set, _sets[0]]; // v0.3.8 (contract): set 0 is per frame slot; [0] is set again each frame (Record)
             _layout = gpu.Device.CreatePipelineLayout([frame.Layout, _sets.Layout], [], null);
             _fill = Pipelines.CreateCompute(gpu, _layout, "air_glow.comp");
         }
@@ -47,6 +49,7 @@ public sealed unsafe class AirGlow : IDisposable
         // What read the grid before (the last frame, still on the card) is done before it is written again.
         Sync.Memory(commands, VkPipelineStageFlags.VertexShaderBit | VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit, VkPipelineStageFlags.ComputeShaderBit,
             VkAccessFlags.ShaderReadBit, VkAccessFlags.ShaderWriteBit);
+        _bound[0] = _frame.Set;
         commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _layout, 0, _bound, []);
         commands.BindPipeline(VkPipelineBindPoint.Compute, _fill);
         commands.Dispatch(Across / 8, Down / 8, Slices);
