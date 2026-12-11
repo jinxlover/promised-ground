@@ -158,9 +158,9 @@ public sealed partial class BattleSim
         var w = _w!; var kind = w.AgeKind; if ((uint)kind >= (uint)_d.Buildings.Length) { ClearAge(w); return; } var d = _d.Buildings[kind]; var ag = Ag; float x = w.AgeX, z = w.AgeZ, yaw = w.AgeYaw;
         if (!Room() && !force) return; var r = MathF.Max(d.HalfWide, d.HalfDeep);
         Crush(x, z, r + MathF.Max(0, ag.CrushOut), 0, 0.5f);
-        foreach (var s in w.Buildings) // what stands under its walls is flattened, ours too (the crush hurts only the Hive's); trench, wire and pipe lines are left (they may cross a kept spot)
+        for (var bi = 0; bi < w.Buildings.Count; bi++) // v0.3.6 (contract, D01): by index (Wreck > Fell > PostFell > PayBack can lay a pile). What stands under its walls is flattened, ours too (the crush hurts only the Hive's); trench, wire and pipe lines are left (they may cross a kept spot)
         {
-            if (s.Ruin || s == w.Ship || s == w.Hive || s.Long > 0) continue; var k = KindOf(s); if (Lined(k)) continue; var reach = MathF.Max(k.HalfWide, k.HalfDeep) * 0.5f;
+            var s = w.Buildings[bi]; if (s.Ruin || s == w.Ship || s == w.Hive || s.Long > 0) continue; var k = KindOf(s); if (Lined(k)) continue; var reach = MathF.Max(k.HalfWide, k.HalfDeep) * 0.5f;
             if (Meets(d, x, z, yaw, s.X, s.Z, MathF.Max(0.5f, reach))) Wreck(s);
         }
         var burnt = r * MathF.Max(0, ag.Scorch);

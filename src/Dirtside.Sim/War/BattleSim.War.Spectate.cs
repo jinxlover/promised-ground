@@ -237,7 +237,7 @@ public sealed partial class BattleSim
             var what = st.What[n];
             if (t.Research is not null) { if (ship.Ruin) continue; if (!w.Known.Contains(_d.Makes[what].Name)) Say(new Told(OrderKind.Research, -1, 0, 0, What: what)); if (w.Known.Contains(_d.Makes[what].Name) || ship.Queue.Contains(what)) st.Given[n] = t.Many; }
             else if (t.Make is not null) { while (!ship.Ruin && st.Given[n] < t.Many) { var was = ship.Queue.Count; Say(new Told(OrderKind.Make, ship.Number, What: what)); if (ship.Queue.Count == was) break; st.Given[n]++; } }
-            else if (t.Switch is not null) { foreach (var s in w.Buildings) if (s.Kind == what && s.Side == Side.Humans && s.Stands && s.Recipe != st.Recipe[n]) Say(new Told(OrderKind.Switch, s.Number, What: st.Recipe[n])); } // v0.1.6 (review): kept all battle, so a works finished late, or a new one, is switched once it stands
+            else if (t.Switch is not null) { for (var bi = 0; bi < w.Buildings.Count; bi++) { var s = w.Buildings[bi]; if (s.Kind == what && s.Side == Side.Humans && s.Stands && s.Recipe != st.Recipe[n]) Say(new Told(OrderKind.Switch, s.Number, What: st.Recipe[n])); } /* v0.3.6 (contract, D01): by index, as an order may place */ } // v0.1.6 (review): kept all battle, so a works finished late, or a new one, is switched once it stands
             else while (st.Given[n] < t.Many && BuildStep(st, n, t, st.Given[n])) st.Given[n]++;
         }
     }

@@ -1,4 +1,0 @@
-# v0.3.5 (v035-raid, C17 Take one alive): every new file the game opens. Folded into tools/release_needs.txt by the lead at the end (release_needs.py reads both).
-# The Take alive icon and the cradle's card are drawn into assets/ui/icons/atlas.png and atlas.json (already listed); the numbers are in data/battle/war.json and settings.json (already listed).
-assets/places/cradle.place
-assets/places/cradle_ruin.place

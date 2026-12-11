@@ -218,7 +218,7 @@ public sealed partial class PlayApp : IKeysHost
                     lock (_warLock) { Wait(); FrameOnline(); if (_c is { } c) _sound?.Frame(_time, 0, true, c.Camera, 1.6f); } if (_swapchain.IsUsable) _swapchain.Rebuild(0, 0); _script?.Skipped(); if (_script is null) Glfw.WaitEventsTimeout(0.1); last = watch.Elapsed.TotalSeconds; continue;
                 }
                 if ((!_swapchain.IsUsable || _swapchain.Width != size.X || _swapchain.Height != size.Y) && !_swapchain.Rebuild(size.X, size.Y)) { Glfw.WaitEventsTimeout(0.05); continue; }
-                lock (_warLock) { Work(); Worked(); } _script?.After(); if (_script is null) Limit(watch);
+                lock (_warLock) { Work(); Worked(); } if (_script is not null) { Wait(); _script.After(); } /* v0.3.6 (contract, D02): the script reads the war only after the step ahead is done */ if (_script is null) Limit(watch);
             }
             lock (_warLock) { Wait(); LeaveWar(); } return _script?.Result(_gpu) ?? (_gpu.ValidationErrorCount > 0 ? 1 : 0);
         }

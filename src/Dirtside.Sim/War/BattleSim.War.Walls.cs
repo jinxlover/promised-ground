@@ -116,10 +116,10 @@ public sealed partial class BattleSim
     /// <summary>The cribs of every wall of ours under building s's box (+ walls.jointClear) become a gap (a standing one comes down quietly, no breach).</summary>
     private void GapsUnder(Structure s)
     {
-        if (_def is not { } bk || s.Side != Side.Humans || s.Long > 0) return; var d = KindOf(s); if (!Joint(d)) return; var clear = MathF.Max(0, Wl.JointClear) + (d.Does == Purpose.Gate ? MathF.Max(0, Gt.Gap) : 0);
-        foreach (var l in _w!.Buildings)
+        if (_def is not { } bk || s.Side != Side.Humans || s.Long > 0) return; var d = KindOf(s); if (!Joint(d)) return; var clear = MathF.Max(0, Wl.JointClear) + (d.Does == Purpose.Gate ? MathF.Max(0, Gt.Gap) : 0); var all = _w!.Buildings;
+        for (var bi = 0; bi < all.Count; bi++) /* v0.3.6 (contract, D01): by index; LineHealth can wreck */
         {
-            if (l.Ruin || !IsWallLine(l) || bk.Owner[l.Slot] != l.Number) continue; if (Vector2.Distance(new Vector2(l.X, l.Z), new Vector2(s.X, s.Z)) > l.Long / 2 + d.HalfWide + d.HalfDeep + 4) continue;
+            var l = all[bi]; if (l.Ruin || !IsWallLine(l) || bk.Owner[l.Slot] != l.Number) continue; if (Vector2.Distance(new Vector2(l.X, l.Z), new Vector2(s.X, s.Z)) > l.Long / 2 + d.HalfWide + d.HalfDeep + 4) continue;
             var any = false; for (var p = bk.First[l.Slot]; p < bk.First[l.Slot] + bk.Count[l.Slot]; p++) if (bk.State[p] != DefenceBook.Gap && Inside(s, d, bk.X[p], bk.Z[p], clear + bk.Len[p] * 0.5f)) { if (Standing(bk, p)) StandCrib(bk, p, l, false); bk.State[p] = DefenceBook.Gap; bk.Hp[p] = 0; any = true; }
             if (any) LineHealth(bk, l);
         }
@@ -413,10 +413,10 @@ public sealed partial class BattleSim
     /// <summary>The gap a fallen building of ours left in a wall is cut: mending stands the cribs again (unless another building still stands across them).</summary>
     private void GapsCut(Structure s)
     {
-        if (_def is not { } bk) return; var d = KindOf(s); var clear = MathF.Max(0, Wl.JointClear) + (d.Does == Purpose.Gate ? MathF.Max(0, Gt.Gap) : 0);
-        foreach (var l in _w!.Buildings)
+        if (_def is not { } bk) return; var d = KindOf(s); var clear = MathF.Max(0, Wl.JointClear) + (d.Does == Purpose.Gate ? MathF.Max(0, Gt.Gap) : 0); var all = _w!.Buildings;
+        for (var bi = 0; bi < all.Count; bi++) /* v0.3.6 (contract, D01): by index; LineHealth can wreck */
         {
-            if (l.Ruin || !IsWallLine(l) || bk.Owner[l.Slot] != l.Number) continue; if (Vector2.Distance(new Vector2(l.X, l.Z), new Vector2(s.X, s.Z)) > l.Long / 2 + d.HalfWide + d.HalfDeep + 4) continue; var any = false;
+            var l = all[bi]; if (l.Ruin || !IsWallLine(l) || bk.Owner[l.Slot] != l.Number) continue; if (Vector2.Distance(new Vector2(l.X, l.Z), new Vector2(s.X, s.Z)) > l.Long / 2 + d.HalfWide + d.HalfDeep + 4) continue; var any = false;
             for (var p = bk.First[l.Slot]; p < bk.First[l.Slot] + bk.Count[l.Slot]; p++) if (bk.State[p] == DefenceBook.Gap && Inside(s, d, bk.X[p], bk.Z[p], clear + bk.Len[p] * 0.5f) && !UnderBuilding(bk.X[p], bk.Z[p], bk.Len[p] * 0.5f, s)) { bk.State[p] = DefenceBook.Cut; bk.Hp[p] = 0; any = true; }
             if (any) LineHealth(bk, l);
         }

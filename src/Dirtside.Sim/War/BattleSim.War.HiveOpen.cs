@@ -340,9 +340,9 @@ public sealed partial class BattleSim
     /// <summary>Every tick: bug works grow by their builders at work (masons.build of the work's own pace each, at most masons.most). Replaces "grow by themselves".</summary>
     private void GrowBugWorks()
     {
-        var w = _w!; var md = Md; foreach (var s in w.Buildings)
+        var w = _w!; var md = Md; for (var bi = 0; bi < w.Buildings.Count; bi++) /* v0.3.6 (contract, D01): by index; the body can reach Place */
         {
-            if (s.Ruin || s.Side != Side.Bugs) continue; if (s.Built >= 1) { if (s.Hands > 0) MendBugWork(s, md); continue; } /* v0.3.4 (v034-hive, B14): Masons at a hurt work mend it, paid in sap */ var at = Math.Min(s.Hands, md.Most); if (at <= 0) { s.GainNow = 0; continue; }
+            var s = w.Buildings[bi]; if (s.Ruin || s.Side != Side.Bugs) continue; if (s.Built >= 1) { if (s.Hands > 0) MendBugWork(s, md); continue; } /* v0.3.4 (v034-hive, B14): Masons at a hurt work mend it, paid in sap */ var at = Math.Min(s.Hands, md.Most); if (at <= 0) { s.GainNow = 0; continue; }
             var gain = md.Build * at / GrowSeconds(s); /* v0.3.4 (v034-walls): a Ridge its seconds a metre */ s.GainNow = gain; s.Built = MathF.Min(1, s.Built + gain * Dt); RidgeGrown(s); if (s.Built >= 1) { s.GainNow = 0; s.Hands = 0; Finish(s); }
         }
     }

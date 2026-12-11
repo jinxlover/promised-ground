@@ -151,7 +151,7 @@ public sealed partial class BattleSim
 
     // ---- Fitting (one thread, every tick, from StepMaking)
 
-    private void StepFitting() { foreach (var s in _w!.Buildings) if (s.Side == Side.Humans && s.Queue.Count > 0 && KindOf(s).Does == Purpose.Fitting) Fitting(s); }
+    private void StepFitting() { var all = _w!.Buildings; for (var bi = 0; bi < all.Count; bi++) { var s = all[bi]; if (s.Side == Side.Humans && s.Queue.Count > 0 && KindOf(s).Does == Purpose.Fitting) Fitting(s); } } /* v0.3.6 (contract, D01): by index; a refund once the ship is off the net is a pile (UnorderKit > PayBack > Place) */
 
     /// <summary>The squad's middle is within the hall's reach of its walls.</summary>
     private bool AtHall(Structure s, Squad q) { var d = KindOf(s); var r = MathF.Max(d.HalfWide, d.HalfDeep) + MathF.Max(0, d.Reach); return (q.X - s.X) * (q.X - s.X) + (q.Z - s.Z) * (q.Z - s.Z) <= r * r; }

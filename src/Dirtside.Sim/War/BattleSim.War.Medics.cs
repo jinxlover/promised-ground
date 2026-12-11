@@ -51,7 +51,7 @@ public sealed partial class BattleSim
         if (_sleepers.Length != n) { _sleepers = new int[n]; _sleeperTaken = new bool[n]; } if (_toWorker.Length != n) _toWorker = new bool[n];
         for (var i = 0; i < n; i++) if (_toWorker[i]) ToWorker(i); // healed with his squad gone: a worker, as soon as there is a place
         // The hospitals: who wakes, who is let out, and what a fallen one puts out at its door.
-        var beds = 0; var standing = false; foreach (var s in w.Buildings) { if (s.Side != Side.Humans || s.Men is null || KindOf(s).Does != Purpose.Hospital) continue; WardSecond(s, m); if (s.Stands) { standing = true; beds += s.Men.Length - s.Held; } }
+        var beds = 0; var standing = false; for (var bi = 0; bi < w.Buildings.Count; bi++) { var s = w.Buildings[bi]; /* v0.3.6 (contract, D01): by index, as WakeUp gives an order */ if (s.Side != Side.Humans || s.Men is null || KindOf(s).Does != Purpose.Hospital) continue; WardSecond(s, m); if (s.Stands) { standing = true; beds += s.Men.Length - s.Held; } }
         // Ours lying asleep outside, and who is already being fetched.
         var waiting = 0; var wounded = 0; for (var i = 0; i < n; i++) { ref var b = ref _b[i]; _sleeperTaken[i] = false; if (WaitsForMedic(b)) { _sleepers[waiting++] = i; if (!b.Asleep) wounded++; } }
         var free = beds; for (var i = 0; i < n; i++) { var v = _medicFor[i]; if ((uint)v < (uint)n) { _sleeperTaken[v] = true; beds--; } }

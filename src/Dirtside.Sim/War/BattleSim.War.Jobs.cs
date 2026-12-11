@@ -188,9 +188,9 @@ public sealed partial class BattleSim
         TiedOutlines(); // v0.3.2 (v032-workers, G02): labourers sent by hand to a building's outline, round it (BattleSim.War.HandJobs.cs)
         FireGangs(gang); // v0.3.5 (v035-siege, C13): free labourers near a building of ours alight go and beat it out (BattleSim.War.Burning.cs)
         // Deconstruct (marked by the player, place-rules W3): a gang to each, round it; then marked wrecks.
-        foreach (var s in w.Buildings)
+        for (var bi = 0; bi < w.Buildings.Count; bi++) // v0.3.6 (contract, D01): by index, as NearestHand may drop a carrier's load as a new pile (DropCarry > SetDown > Place)
         {
-            if (!s.Doomed || s.Ruin || s.Side != Side.Humans || s == w.Ship) continue; var on = HandsOn(s.Number);
+            var s = w.Buildings[bi]; if (!s.Doomed || s.Ruin || s.Side != Side.Humans || s == w.Ship) continue; var on = HandsOn(s.Number);
             while (on < gang) { var u = NearestHand(new(s.X, s.Z)); if (u < 0) break; _handDigs[u] = s.Number; _handStretch[u] = -1; on++; }
             var n = 0; for (var u = 0; u < WorkerSlots; u++) if (_handDigs[u] == s.Number) { var at = s.Long > 0 ? LinePoint(s, (n + 0.5f) / gang * s.Long, 1.6f) : Spot(s, n + u, null); n++; HandTo(u, at, s.Slot); }
         }
