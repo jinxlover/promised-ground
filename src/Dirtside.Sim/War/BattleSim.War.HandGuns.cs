@@ -52,7 +52,7 @@ public sealed partial class BattleSim
     private bool AtNest(int m, Structure s, BattleData.BuildingData d)
     {
         ref readonly var b = ref _b[m]; if (!b.Able || b.Down || b.Within != s.Number || b.Where == WhereIs.Room || s.Men is not { } men || (uint)b.Port >= (uint)men.Length || men[b.Port] != m) return false;
-        var p = PortIndex(d, b.Port); return p >= 0 && PortKind(d.Ports![p].Kind) == 2;
+        var p = PortIndex(d, b.Port); return p >= 0 && PortKind(d.Ports![p].Kind) is 2 or 3; // v0.3.4 (v034-garrison, B09): and a gun tower's ring
     }
 
     /// <summary>CanSteer: a squad's machine gunner on his feet in a trench: his gun set on the lip.</summary>
@@ -190,7 +190,7 @@ public sealed partial class BattleSim
     private bool NestShot(int i, ref Body b, BattleData.Weapon w, float yaw, float pitch, bool port, in PortSpot p)
     {
         var spread = NestSpread(i, w); yaw += Bell(ref b.Dice) * spread; pitch += Bell(ref b.Dice) * spread * 0.8f; var dir = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
-        float ox, oz, y; if (port) { ox = p.Out.X; oz = p.Out.Y; y = _g.Walk(ox, oz) + 1.4f; } else { ox = b.X + dir.X * 0.3f; oz = b.Z + dir.Z * 0.3f; y = _g.Walk(b.X, b.Z) + (b.InTrench ? TrenchMuzzle : _d.Steer.Eye - 0.05f) + MathF.Max(0, NestNumbers.LipUp); }
+        float ox, oz, y; if (port) { var o = RingOutAt(p, yaw); ox = o.X; oz = o.Y; y = _g.Walk(ox, oz) + p.Up + 1.4f; /* v0.3.4 (v034-garrison, B09): his floor's height; a ring's round leaves on the side it points */ } else { ox = b.X + dir.X * 0.3f; oz = b.Z + dir.Z * 0.3f; y = _g.Walk(b.X, b.Z) + (b.InTrench ? TrenchMuzzle : _d.Steer.Eye - 0.05f) + MathF.Max(0, NestNumbers.LipUp); }
         var most = _g.Strike(ox, y, oz, dir, w.Most * 1.4f); var far = most; var hit = Meets(i, ox, y, oz, dir, most, ref far, -1, speed: BoltSpeed(w));
         if (hit < 0 && _w is not null) WallHit(i, ox + dir.X * most, oz + dir.Z * most, w.Damage, w.Pen, 0.5f, _steerFx);
         Rounds(i, ref b, w, 0.5f, _steerFx, ox, oz, y, dir, most, far, hit, false, port); b.Act = Act.Fire; b.ActTime = 0; return true;
@@ -200,7 +200,8 @@ public sealed partial class BattleSim
     private SteerNow NestNow()
     {
         ref var b = ref _b[_steerI]; var w = WeaponOf(b); float ex, ey, ez; string word;
-        if (_steerPort >= 0 && NestPort(out var p)) { var o = p.Out - p.Face; var l = o.Length(); o = l > 0.01f ? o / l : new Vector2(MathF.Sin(p.Yaw), MathF.Cos(p.Yaw)); var e = p.In + o * (PortBack - 0.3f); ex = e.X; ez = e.Y; ey = _g.Walk(p.Out.X, p.Out.Y) + 1.35f; word = NestSlit; } // in the slit's reveal, just inside the wall (bunker.place: the slit is 1.15 to 1.5 m up, revealed through the wall)
+        if (_steerPort >= 0 && NestPort(out var p) && p.Kind == 3) { ex = p.In.X; ez = p.In.Y; ey = _g.Walk(p.In.X, p.In.Y) + p.Up + 1.5f; word = NestRing; } /* v0.3.4 (v034-garrison, B09): over the ring's sights, on the tower's platform */
+        else if (_steerPort >= 0 && NestPort(out p)) { var o = p.Out - p.Face; var l = o.Length(); o = l > 0.01f ? o / l : new Vector2(MathF.Sin(p.Yaw), MathF.Cos(p.Yaw)); var e = p.In + o * (PortBack - 0.3f); ex = e.X; ez = e.Y; ey = _g.Walk(p.Out.X, p.Out.Y) + p.Up + 1.35f; word = NestSlit; } // in the slit's reveal, just inside the wall (bunker.place: the slit is 1.15 to 1.5 m up, revealed through the wall)
         else { ex = b.X; ez = b.Z; ey = _g.Walk(b.X, b.Z) + (b.InTrench ? TrenchEye : _d.Steer.Eye) + MathF.Max(0, NestNumbers.LipUp); word = NestLip; }
         if (b.Reload > 0) word = NestReloading; else if ((b.PartsLost & 1) != 0) word = SteerNoWeapon;
         return new SteerNow(b.Id, true, "", b.Rounds, b.Mags, b.Reload > 0 ? Math.Clamp(1 - b.Reload / MathF.Max(0.01f, _steerReloadOf), 0, 1) : 0, NestSpread(_steerI, w), b.Yaw, NestYaw(_steer.Yaw), b.AimPitch, Word: word,

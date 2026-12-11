@@ -80,6 +80,6 @@ public sealed partial class BattleSim
     /// <summary>Finished over an old building (Improve): the old one comes down now, before the new one takes its ground (its share comes back as piles, as any taken down).</summary>
     private void Improved(Structure s)
     {
-        var number = s.Improves; s.Improves = -1; if (Find(number) is not { Ruin: false, Side: Side.Humans } old || Fixed(old) /* v0.3.3 (v033-ages) */) return; TakeDown(old, _d.Builders.TakenDown);
+        var number = s.Improves; s.Improves = -1; if (Find(number) is not { Ruin: false, Side: Side.Humans } old || Fixed(old) /* v0.3.3 (v033-ages) */) return; MoveGarrison(old, s); /* v0.3.4 (v034-garrison, B27): the squad inside a bunker stays in (BattleSim.War.Muster.cs) */ TakeDown(old, _d.Builders.TakenDown);
     }
 }

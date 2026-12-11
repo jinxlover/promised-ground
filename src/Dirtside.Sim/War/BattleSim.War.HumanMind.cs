@@ -69,7 +69,7 @@ public sealed partial class BattleSim
         switch (o.Kind)
         {
             case OrderKind.Build: return (uint)o.What < (uint)_d.Buildings.Length && _d.Buildings[o.What] is { CanBuild: true } d && d.Whose == Side.Humans && (o.Group == -1 || OurSquad(o.Group));
-            case OrderKind.Make or OrderKind.Unmake: return Find(o.Group) is { Side: Side.Humans, Ruin: false } s && (s == w.Ship || KindOf(s).Does == Purpose.Fitting);
+            case OrderKind.Make or OrderKind.Unmake: return Find(o.Group) is { Side: Side.Humans, Ruin: false } s && (s == w.Ship || KindOf(s).Does == Purpose.Fitting || HasLine(KindOf(s))); // v0.3.4 (v034-garrison, B10): and our other line buildings
             case OrderKind.Switch: return Find(o.Group) is { Side: Side.Humans, Ruin: false } s2 && KindOf(s2).Does == Purpose.Works;
             case OrderKind.Takes: return Find(o.Group) is { Side: Side.Humans } c && c.Kind == CrateKind;
             case OrderKind.Research: return o.Group == -1;

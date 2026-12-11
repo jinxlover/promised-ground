@@ -38,7 +38,7 @@ public sealed partial class BattleSim
     /// <summary>Make one at the ship, if it may be made and paid now and none of it waits there already. True: decided.</summary>
     private bool HumanMake(int key, int make)
     {
-        var ship = _w!.Ship; if (make < 0 || ship.Ruin || ship.Queue.Contains(make) || WhyNot(make) != "") return false; HumanDecide(key, new Told(OrderKind.Make, ship.Number, What: make)); return true;
+        var ship = _w!.Ship; if (make < 0 || ship.Ruin || WhyNot(make) != "" || HumanLine(make) is not { } at) return false; HumanDecide(key, new Told(OrderKind.Make, at.Number, What: make)); return true; // v0.3.4 (v034-garrison, B10): at the ship, a Muster hall or the Quarters, whichever has fewest waiting (BattleSim.War.Muster.cs)
     }
 
     /// <summary>How many of what a make gives stand now: officers with their squads, Clearing squads, transports, Ploughs, rifle squads, Engineers teams, labourers.</summary>
