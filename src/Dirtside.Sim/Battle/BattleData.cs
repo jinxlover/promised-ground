@@ -119,7 +119,7 @@ public sealed partial class BattleData
             SkyRound = Or<SkyRoundData>(r, "war.json", "skyRound"), GunNest = Or<GunNestData>(r, "war.json", "gunNest"), Thatch = Or<ThatchData>(r, "war.json", "thatch"), Muster = Or<MusterData>(r, "war.json", "muster"),
             Magazine = Or<MagazineData>(r, "war.json", "magazine"), Quarry = Or<QuarryData>(r, "war.json", "quarry"), BuildPages = Or<string[]>(r, "war.json", "buildPages"),
             Warrens = Or<WarrensData>(v, "hive.json", "warrens"), Husk = Or<HuskData>(v, "hive.json", "husk"), Strip = Or<StripData>(v, "hive.json", "strip"), Cistern = Or<CisternData>(v, "hive.json", "cistern"),
-            Feeling = Or<FeelingData>(v, "hive.json", "feeling"), Loads = Or<LoadsData>(v, "hive.json", "loads"), HiveRidges = Or<HiveRidgesData>(v, "hive.json", "ridges"),
+            Feeling = Or<FeelingData>(v, "hive.json", "feeling"), Loads = Or<LoadsData>(v, "hive.json", "loads"), Ridges = Or<HiveRidgesData>(v, "hive.json", "ridges"),
         };
     }
 }

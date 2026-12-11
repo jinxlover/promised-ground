@@ -43,7 +43,7 @@ public sealed partial class BattleData
     /// <summary>hive.json loads (v034-hive, B25): lesson "loads", wide baskets.</summary>
     public LoadsData Loads = new();
     /// <summary>hive.json ridges (v034-walls, B07): the computer Hive's ridges.</summary>
-    public HiveRidgesData HiveRidges = new();
+    public HiveRidgesData Ridges = new();
 
     /// <summary>v034-walls (B01). Every: m of a crib (one book piece); Half: its half thickness; Height: its height (m); Step, StepAt, StepWide: the fire step's height, m inside the axis, radius;
     /// DitchAt: m outside the axis the ditch runs; PieceHp: a crib's health; VsBlast: share of a blast a crib takes; Teeth: share of a bite against its armour; Bite: times for Biters;

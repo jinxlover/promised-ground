@@ -26,8 +26,8 @@ public sealed partial class BattleSim
     /// <summary>Whether a lesson's need is met now: its melee part (MeleeLost and the bill, where given) or its part of our men carried home. One with no need is always met.</summary>
     private bool Met(BattleData.LessonData d)
     {
-        var m = _hive; bool melee = d.MeleeLost > 0 || d.Bill > 0, home = d.HumansHome > 0, breach = d.BreachLost > 0, trench = d.TrenchLost > 0, far = d.FarLost > 0; /* v0.3.3 (contract): v033-hill, v033-bomber */ if (!melee && !home && !breach && !trench && !far) return true;
-        return melee && m.MeleeLost >= d.MeleeLost && Bill() >= d.Bill || home && m.HumansHome >= d.HumansHome || breach && m.BreachLost >= d.BreachLost || trench && m.TrenchLost >= d.TrenchLost || far && m.FarLost >= d.FarLost;
+        var m = _hive; bool melee = d.MeleeLost > 0 || d.Bill > 0, home = d.HumansHome > 0, breach = d.BreachLost > 0, trench = d.TrenchLost > 0, far = d.FarLost > 0; /* v0.3.3 (contract): v033-hill, v033-bomber */ bool sky = d.SkyLost > 0, bodies = d.BodiesHome > 0; /* v0.3.4 (contract): v034-thatch "round", v034-hive "loads" */ if (!melee && !home && !breach && !trench && !far && !sky && !bodies) return true;
+        return melee && m.MeleeLost >= d.MeleeLost && Bill() >= d.Bill || home && m.HumansHome >= d.HumansHome || breach && m.BreachLost >= d.BreachLost || trench && m.TrenchLost >= d.TrenchLost || far && m.FarLost >= d.FarLost || sky && m.RoundLost >= d.SkyLost || bodies && m.BodiesHome >= d.BodiesHome;
     }
 
     /// <summary>Every five seconds: what it has learnt from its losses. A need met starts the clock; it is learnt settle seconds later if it still holds.</summary>

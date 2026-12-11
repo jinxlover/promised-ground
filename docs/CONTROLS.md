@@ -526,6 +526,31 @@ again, until told otherwise), **Patrol** (fly the round, drop on what is seen fi
 household. It lands at its roost to take a stone. Idle at its roost, two of a flight bring home the dead nobody can walk to, by themselves. The swarm panel says "Mourners" and how
 many. Playing our side: nothing new to press; rifles and machine guns shoot Bomber bugs down.
 
+## 1j. v0.3.4
+**Keys settled by the v0.3.4 contract:** one new deed, **mend** ("Mend") on **K** in both layouts, shared by design with **part** (Split squad): it acts only with menders in hand
+and no squad chosen, or with the build list open (KeyMap.SharedByDesign; v034-hand). With the build list open, **Shift+Tab** turns a page back (Tab still turns on). With one of our making
+buildings chosen alone (no men in hand, the list shut), the build list's twelve letters **R T F G H J Z X C V N M** make its tiles in the order drawn, **Shift** + letter queues five; T and R
+(an outline under the mouse) yield to them then (v034-hand). Playing as the bugs, **Ctrl+Z** takes back the last growing not yet begun (v034-hand). A line drawn by **press, drag, let go**
+lays one piece (clicks unchanged). Every other v0.3.4 thing is a click, a right-click or a panel button: walls on the line tool, a gate or gun tower put onto a wall, squads right-clicked onto a
+wall, Back to the ship (Workers panel), a Sky gun or a Gun nest or a Thatch taken by hand with **T** (as a gun pit; the Thatch drives with W A S D, held left fires). None of the twelve
+letters is in W A S D; nothing takes a key of KeyMap.Reserved.
+
+Each track writes its own part below, under its own heading, and nothing else in this section.
+
+### 1j.1 v034-stores: stone, the Quarry, the Magazine, Goods yard, gather upgrades, labourers mend, Back to the ship
+
+### 1j.2 v034-garrison: the gun tower, the Muster hall, the sections' jobs, the plated bunker
+
+### 1j.3 v034-walls: the wall, the gate, the Ridge
+
+### 1j.4 v034-hive: housing warrens, the Cistern, the Listening floor, husks and ruins, Wide baskets
+
+### 1j.5 v034-sky: the Sky gun, the Gun nest
+
+### 1j.6 v034-thatch: the Thatch
+
+### 1j.7 v034-hand: reach rings, the fixed build list, time left, onto a wall and drag, the bug hand, the small fixes
+
 ## 2. Two layouts, and no clashes
 **The first start asks** under "Camera control:", with two key pictures to click: the four arrow keys, or W A S D (v0.1.1). The game doesn't choose for you.
 

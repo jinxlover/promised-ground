@@ -1172,6 +1172,43 @@ Working names for the ages, a line slot for the owner (the game says "Age 1".."A
 | **Wing shot off** | It spirals down; a crippled one waddles home on the ground | A flyer brought down must fall, never vanish. A Medbug can grow the wing back | Hits from below find the wings |
 | **The lesson "sky"** | Flights of five rise from the colonies once the Hive has lost many to guns firing from far off | The Hive answers our guns behind the wire, the thing it learns from (shells from more than 400 m away, orbit) | Grown only after that lesson |
 
+### 8.44 v0.3.4 (stores): stone and the Quarry, the Goods yard, the Magazine, the Deep shaft, the Ploughed farm, the stone pile, Extra carry weight, written before anything is modelled (11 December 2026)
+*Numbered by the v0.3.4 contract (`E:/Dirtside-data/v034-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
+### 8.45 v0.3.4 (garrison): the gun tower, the Muster hall, the plated bunker, Plating, the ship's sections at work, written before anything is modelled (11 December 2026)
+*Numbered by the v0.3.4 contract (`E:/Dirtside-data/v034-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
+### 8.46 v0.3.4 (walls): the wall, the gate, the Ridge, written before anything is modelled (11 December 2026)
+*Numbered by the v0.3.4 contract (`E:/Dirtside-data/v034-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
+### 8.47 v0.3.4 (hive): housing warrens, the Cistern, the Listening floor, husks and our ruins that stay, Wide baskets, written before anything is modelled (11 December 2026)
+*Numbered by the v0.3.4 contract (`E:/Dirtside-data/v034-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
+### 8.48 v0.3.4 (sky): the Sky gun, the Gun nest, the sky mount, the sky round, written before anything is modelled (11 December 2026)
+*Numbered by the v0.3.4 contract (`E:/Dirtside-data/v034-prep/contract.md`): the track named fills its own table and nothing else in the register (v034-sky also makes the two
+anti-air edits its plan names: the Mourner's price in 8.43 and the "not to be modelled" line).*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
+### 8.49 v0.3.4 (thatch): the Thatch (built form), the lesson "round", written before anything is modelled (11 December 2026)
+*Numbered by the v0.3.4 contract (`E:/Dirtside-data/v034-prep/contract.md`): the track named fills its own table and nothing else in the register.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 
