@@ -17,7 +17,7 @@ public sealed partial class BattleSim
         var all = _w!.Buildings; var best = -1; along = 0; off = reach; var p = new Vector2(x, z);
         for (var k = 0; k < all.Count; k++)
         {
-            var s = all[k]; if (s.Side != Side.Humans || s.Ruin || !Covers(s) || KindOf(s).Does != _netKind || skip.Contains(k)) continue; // v0.3.4 (v034-walls): or a wall's fire step (_netKind) var mid = new Vector2(s.X, s.Z); if (Vector2.Distance(mid, p) > s.Long / 2 + reach) continue;
+            var s = all[k]; if (s.Side != Side.Humans || s.Ruin || !Covers(s) || KindOf(s).Does != _netKind || skip.Contains(k)) continue; /* v0.3.4 (v034-walls): or a wall's fire step (_netKind) */ var mid = new Vector2(s.X, s.Z); if (Vector2.Distance(mid, p) > s.Long / 2 + reach) continue;
             var a = LineStart(s); var dir = Along(s); if (!NearestCover(s, Math.Clamp(Vector2.Dot(p - a, dir), 0, s.Long), out var t)) continue; var d = Vector2.Distance(a + dir * t, p); // Build 5: the dug pieces, in any order
             if (d <= off && !IsFlooded(a.X + dir.X * t, a.Y + dir.Y * t)) { off = d; along = t; best = k; } // flooded: not cover
         }

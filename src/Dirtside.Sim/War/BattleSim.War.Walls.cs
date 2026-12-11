@@ -55,8 +55,31 @@ public sealed partial class BattleSim
     private static Vector2 WallOut(Structure s) { var d = Along(s); return new Vector2(d.Y, -d.X) * s.Out; }
     /// <summary>The aside a Construction Vehicle keeps from a line it works on: a wall's ditch line (it never drives into its own cribs), else the axis.</summary>
     private float WallAside(Structure s) => IsWallLine(s) ? s.Out * Wl.DitchAt : 0;
-    /// <summary>Where men fall back to at line s (the flag, Steady): a wall's fire step in its middle, else its middle.</summary>
-    private Vector2 FallAt(Structure s) => IsWallLine(s) ? WallStep(s, s.Long / 2) : new Vector2(s.X, s.Z);
+    /// <summary>Where men fall back to at line s (the flag, Steady): a wall's fire step in its middle (the nearest metre of it clear of a gateway), else its middle.</summary>
+    private Vector2 FallAt(Structure s) => IsWallLine(s) ? WallStep(s, StepClear(s, s.Long / 2)) : new Vector2(s.X, s.Z);
+    /// <summary>The metre of wall s nearest t (a metre at a time, outward) that is not in a gateway, so men put there never hold the gate open. None: t.</summary>
+    private float StepClear(Structure s, float t)
+    {
+        for (var k = 0; k <= (int)s.Long + 1; k++) { float hi = t + k, lo = t - k; if (hi <= s.Long && !InGateway(s, hi)) return hi; if (k > 0 && lo >= 0 && !InGateway(s, lo)) return lo; }
+        return t;
+    }
+
+    /// <summary>Metre t of wall s lies in the way through a finished gate of ours on it: within the gate's half width and gate.causeway of its middle. No ditch is dug there, no step
+    /// heaped, no man posted (he would hold the leaves open).</summary>
+    private bool InGateway(Structure s, float t)
+    {
+        var more = MathF.Max(0, Gt.Causeway);
+        foreach (var g in _w!.Buildings) { if (g.GateAt != s.Number || !g.Stands || g.Long > 0 || g.Side != Side.Humans) continue; var d = KindOf(g); if (d.Does == Purpose.Gate && MathF.Abs(Metre(s, g.X, g.Z) - t) <= d.HalfWide + more) return true; }
+        return false;
+    }
+
+    /// <summary>A crib of wall s is breached (laid, not standing, not a gap): Engineers are wanted there before anything else.</summary>
+    private bool Breached(Structure s)
+    {
+        if (_def is not { } bk || !IsWallLine(s) || bk.Owner[s.Slot] != s.Number) return false;
+        for (var p = bk.First[s.Slot]; p < bk.First[s.Slot] + bk.Count[s.Slot]; p++) if (bk.State[p] is not (DefenceBook.Unlaid or DefenceBook.Gap) && !Standing(bk, p)) return true;
+        return false;
+    }
 
     // ---- Placing
 
@@ -149,7 +172,7 @@ public sealed partial class BattleSim
     private bool StandCrib(DefenceBook bk, int p, Structure s, bool on)
     {
         var w = Wl; var half = MathF.Max(0.2f, w.Half); var len = bk.Len[p] * 0.5f;
-        if (on && AnyBodyIn(bk.X[p], bk.Z[p], bk.DX[p], bk.DZ[p], len + 0.65f, half + 0.65f)) return false;
+        var clear = MathF.Max(0, w.Clear); if (on && AnyBodyIn(bk.X[p], bk.Z[p], bk.DX[p], bk.DZ[p], len + clear, half + clear)) return false; // only a body in the crib's own box (walls.clear): a man on the step (walls.stepAt) never stops it
         var key = WarState.Most + s.Slot * 128 + Math.Clamp(p - bk.First[s.Slot], 0, 127); var block = new Block("wall", bk.X[p], bk.Z[p], MathF.Atan2(bk.DX[p], bk.DZ[p]), half, len, MathF.Max(0.5f, w.Height));
         _g.Stand(block, on, key, s.Slot); WayChanged(bk, bk.X[p], bk.Z[p]); return true;
     }
@@ -188,11 +211,11 @@ public sealed partial class BattleSim
     /// <summary>A piece has fallen (HurtPiece, WallFell). A crib's block goes (a breach, its earth spilt outward); a Ridge piece unburnt goes back to turf, burnt stays a low charred hump.</summary>
     private void WallPieceDown(DefenceBook bk, int p, Structure s, bool quiet = false)
     {
-        if (bk.Kind[p] == DefenceBook.WallKind) { StandCrib(bk, p, s, false); if (!quiet) { var o = WallOut(s); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, bk.X[p] + o.X * 1.2f, bk.Z[p] + o.Y * 1.2f, 0, default, 1.2f)); } _w!.CoverVersion++; return; }
+        if (bk.Kind[p] == DefenceBook.WallKind) { StandCrib(bk, p, s, false); if (!quiet) { var o = WallOut(s); var sp = MathF.Max(0, Wl.Spill); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, bk.X[p] + o.X * sp, bk.Z[p] + o.Y * sp, 0, default, MathF.Max(0.3f, sp))); } _w!.CoverVersion++; return; }
         if (bk.Kind[p] != DefenceBook.RidgeKind) return; var r = MathF.Max(0.5f, Rd.Radius); float x = bk.X[p], z = bk.Z[p];
         if (bk.State[p] == DefenceBook.Charred)
         {
-            GroundFill(x, z, r, Side.Bugs); GroundMound(x, z, r * 0.7f, MathF.Max(0.1f, Rd.Height * 0.25f), Side.Bugs); if (_field.Land is { } land) GroundScorch(land, x, z, r, Side.Nobody);
+            GroundFill(x, z, r, Side.Bugs); GroundMound(x, z, r * Math.Clamp(Rd.CharredR, 0.1f, 1), MathF.Max(0.1f, Rd.Height * Math.Clamp(Rd.CharredH, 0, 1)), Side.Bugs); if (_field.Land is { } land) GroundScorch(land, x, z, r, Side.Nobody);
             _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, x, z, 0, default, r));
         }
         else { GroundFill(x, z, r, Side.Bugs, turf: true); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, x, z, 0, new Vector3(0, 1, 0), r)); } // the ground given back
@@ -238,32 +261,45 @@ public sealed partial class BattleSim
     /// <summary>LayPiece: a piece of wall from metre t0 to t1 goes in: its bare ditch outside (unless that stretch was filled), its fire step inside (a heap every metre, so it is even).</summary>
     private void LayWall(Structure s, float t0, float t1)
     {
-        float lo = MathF.Min(t0, t1), hi = MathF.Max(t0, t1); var w = Wl; if (hi - lo < 0.01f) return; var p = WallDitch(s, lo); var q = WallDitch(s, hi);
-        if ((s.Ditch >> StretchOfMetre(s, (lo + hi) / 2) & 1) == 0) { GroundTrench(p.X, p.Y, q.X, q.Y, Side.Humans, bare: true); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Trench, p.X, p.Y, 0, new Vector3(q.X - p.X, 0, q.Y - p.Y), 0.6f)); }
-        var r = MathF.Max(0.5f, w.StepWide); var h = MathF.Max(0.1f, w.Step) / 1.6f; // heaps a metre apart, each 1/1.6 of the step: together about the step's height
-        for (var m = MathF.Floor(lo) + 0.5f; m < hi; m += 1) { if (m < lo) continue; var at = WallStep(s, m); GroundMound(at.X, at.Y, r, h, Side.Humans); }
-        var mid = WallStep(s, (lo + hi) / 2); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, mid.X, mid.Y, w.Step, default, r));
+        float lo = MathF.Min(t0, t1), hi = MathF.Max(t0, t1); var w = Wl; if (hi - lo < 0.01f) return;
+        if ((s.Ditch >> StretchOfMetre(s, (lo + hi) / 2) & 1) == 0) DigDitch(s, lo, hi);
+        var r = MathF.Max(0.5f, w.StepWide); var h = MathF.Max(0.1f, w.Step) / 1.6f; var any = false; // heaps a metre apart overlap: 1/1.6 of the step each sums to about the step's height (the shape of the heaps, not a game number)
+        for (var m = MathF.Floor(lo) + 0.5f; m < hi; m += 1) { if (m < lo || InGateway(s, m)) continue; var at = WallStep(s, m); GroundMound(at.X, at.Y, r, h, Side.Humans); any = true; } // no step across a gateway: the leaves swing there
+        if (any) { var mid = WallStep(s, (lo + hi) / 2); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, mid.X, mid.Y, w.Step, default, r)); }
+    }
+
+    /// <summary>Wall s's bare ditch dug from metre lo to hi, in runs that leave out every gateway (its causeway is never cut again).</summary>
+    private void DigDitch(Structure s, float lo, float hi)
+    {
+        var from = -1f;
+        for (var m = lo; ; m += 0.5f)
+        {
+            var end = m >= hi; var at = MathF.Min(m, hi); var open = !end && !InGateway(s, at);
+            if (open && from < 0) from = at;
+            if ((!open || end) && from >= 0) { if (at - from > 0.05f) { var p = WallDitch(s, from); var q = WallDitch(s, at); GroundTrench(p.X, p.Y, q.X, q.Y, Side.Humans, bare: true); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Trench, p.X, p.Y, 0, new Vector3(q.X - p.X, 0, q.Y - p.Y), 0.6f)); _w!.CoverVersion++; } from = -1; }
+            if (end) break;
+        }
     }
 
     /// <summary>Stretch st of wall s's ditch is filled (Shield bugs; ground false: a Hill bug's blade has filled it already): the earth put back along it, its Ditch bit set. The cribs stand.</summary>
     private void FillDitch(Structure s, int st, bool turf, bool ground = true)
     {
         if (st < 0 || st >= 64 || !LaidSpan(s, st, out var lo, out var hi)) return; s.Ditch |= 1UL << st; s.Version++; _w!.CoverVersion++;
-        if (ground) for (var t = lo; t <= hi + 0.01f; t += 2) { var p = WallDitch(s, MathF.Min(t, hi)); GroundFill(p.X, p.Y, 1.8f, s.Side, turf); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, p.X, p.Y, 0, turf ? new Vector3(0, 1, 0) : default, 1.8f)); }
+        var fr = MathF.Max(0.5f, Wl.Fill); if (ground) for (var t = lo; t <= hi + 0.01f; t += 2) { var p = WallDitch(s, MathF.Min(t, hi)); GroundFill(p.X, p.Y, fr, s.Side, turf); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, p.X, p.Y, 0, turf ? new Vector3(0, 1, 0) : default, fr)); }
         var mid = WallDitch(s, (lo + hi) / 2); _w.Ways.Changed(mid.X, mid.Y, (hi - lo) / 2 + 4);
     }
 
-    /// <summary>Wall s wants Engineers beyond its cribs: a filled ditch stretch to dig again. A gate: resin to clean off.</summary>
-    private bool WallWants(Structure s) => s.Built >= 1 && (IsWallLine(s) && s.Ditch != 0 || s.Sealed);
+    /// <summary>Wall s wants Engineers beyond its health: a breach (however long the wall), a filled ditch stretch to dig again. A gate: resin to clean off.</summary>
+    private bool WallWants(Structure s) => s.Built >= 1 && (IsWallLine(s) && (s.Ditch != 0 || Breached(s)) || s.Sealed);
 
     /// <summary>MendBy, first: Engineers on a sealed gate clean it (gate.clean team-seconds); on a wall with a filled ditch, dig one stretch again (walls.redig team-seconds a stretch;
     /// Clean counts it). True: the team's work went there.</summary>
     private bool WallMend(Structure s, float team)
     {
         if (s.Sealed) { s.Clean += team; if (s.Clean >= MathF.Max(0.5f, Gt.Clean)) { s.Sealed = false; s.Clean = 0; if (ReferenceEquals(s.Why, SealedWords)) s.Why = ""; s.Version++; } return true; }
-        if (!IsWallLine(s) || s.Ditch == 0 || s.Built < 1) return false; s.Clean += team; if (s.Clean < MathF.Max(0.5f, Wl.Redig)) return true; s.Clean = 0;
+        if (!IsWallLine(s) || s.Ditch == 0 || s.Built < 1 || Breached(s)) return false; s.Clean += team; if (s.Clean < MathF.Max(0.5f, Wl.Redig)) return true; s.Clean = 0; // a breach is mended first (MendPieces)
         var st = BitOperations.TrailingZeroCount(s.Ditch); s.Ditch &= ~(1UL << st); s.Version++;
-        if (LaidSpan(s, st, out var lo, out var hi)) { var p = WallDitch(s, lo); var q = WallDitch(s, hi); GroundTrench(p.X, p.Y, q.X, q.Y, Side.Humans, bare: true); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Trench, p.X, p.Y, 0, new Vector3(q.X - p.X, 0, q.Y - p.Y), 0.6f)); _w!.CoverVersion++; }
+        if (LaidSpan(s, st, out var lo, out var hi)) DigDitch(s, lo, hi); // never through a gate's causeway
         return true;
     }
 
@@ -288,7 +324,7 @@ public sealed partial class BattleSim
     /// <summary>One of ours (a man on his feet or a vehicle) within reach of gate s heads for it, or stands held there (Held over half a second). Reads the table.</summary>
     private bool OursAtGate(Structure s, float reach)
     {
-        var far = reach + 24; var swing = MathF.Max(0.1f, Gt.Swing); var half = _g.Half; int x0 = HashAxis(s.X - far, half), x1 = HashAxis(s.X + far, half), z0 = HashAxis(s.Z - far, half), z1 = HashAxis(s.Z + far, half);
+        var fast = MathF.Max(0, Gt.FastReach); var held = MathF.Max(0, Gt.Held); var heading = Math.Clamp(Gt.Heading, -1, 1); var far = reach + fast; var swing = MathF.Max(0.1f, Gt.Swing); var half = _g.Half; int x0 = HashAxis(s.X - far, half), x1 = HashAxis(s.X + far, half), z0 = HashAxis(s.Z - far, half), z1 = HashAxis(s.Z + far, half);
         for (var cz = z0; cz <= z1; cz++)
             for (var cx = x0; cx <= x1;)
             {
@@ -296,8 +332,8 @@ public sealed partial class BattleSim
                 for (var e = from; e < to; e++)
                 {
                     ref var n = ref _hashAt[e]; if (n.Side != Side.Humans || n.Down || n.Up) continue; float dx = s.X - n.X, dz = s.Z - n.Z, d2 = dx * dx + dz * dz; if (d2 > far * far) continue;
-                    var v2 = n.VX * n.VX + n.VZ * n.VZ; var near = reach + MathF.Min(24, MathF.Sqrt(v2) * swing); if (d2 > near * near) continue; // a fast truck is met further out: the leaves are open when it gets there
-                    if (_b[n.I].Held > 0.5f) return true; if (v2 > 0.25f && dx * n.VX + dz * n.VZ > 0.3f * MathF.Sqrt(v2 * d2)) return true;
+                    var v2 = n.VX * n.VX + n.VZ * n.VZ; var near = reach + MathF.Min(fast, MathF.Sqrt(v2) * swing); if (d2 > near * near) continue; // a fast truck is met further out: the leaves are open when it gets there
+                    if (_b[n.I].Held > held) return true; if (v2 > 0.25f && dx * n.VX + dz * n.VZ > heading * MathF.Sqrt(v2 * d2)) return true;
                 }
             }
         return false;
@@ -314,10 +350,12 @@ public sealed partial class BattleSim
             var was = s.Open; var d = KindOf(s);
             if (want > s.Open) s.Open = MathF.Min(want, s.Open + step);
             else { if (AnyBodyIn(s.X, s.Z, MathF.Cos(s.Yaw), -MathF.Sin(s.Yaw), d.HalfWide + MathF.Max(0, g.Gap), d.HalfDeep + MathF.Max(0, g.Gap))) continue; s.Open = MathF.Max(want, s.Open - step); } // somebody in the gap: it waits
-            if (was < 0.5f != s.Open < 0.5f) { _g.Stand(GateBlock(s, d), s.Open < 0.5f, s.Slot); w.CoverVersion++; s.Version++; }
+            if (was < 0.5f != s.Open < 0.5f) { _g.Stand(GateBlock(s, d), s.Open < 0.5f, s.Slot); w.CoverVersion++; }
+            if (s.Open != was && (s.Open == want || (int)(s.Open * LeafSteps) != (int)(was * LeafSteps))) s.Version++; // the far PC hears of the leaves in tenths and at rest (NetHost sends a place again when its Version changes)
         }
     }
 
+    private const int LeafSteps = 10;
     private static Block GateBlock(Structure s, BattleData.BuildingData d) => new(d.Name, s.X, s.Z, s.Yaw, d.HalfWide, d.HalfDeep, d.Height) { Door = true };
 
     /// <summary>Finish: a gate's ditch under its span is filled, a causeway (pressed earth, not turf), so our trucks get out; it stands shut. Any building of ours finished across a wall
@@ -327,7 +365,12 @@ public sealed partial class BattleSim
         if (s.Side != Side.Humans || s.Long > 0) return; var d = KindOf(s); GapsUnder(s); if (d.Does != Purpose.Gate) return; s.Open = 0; if (_gateWant.Length > s.Slot) _gateWant[s.Slot] = 0;
         if (Find(s.GateAt) is { } host && IsWallLine(host))
         {
-            var t = Metre(host, s.X, s.Z); for (var m = t - d.HalfWide; m <= t + d.HalfWide + 0.01f; m += 2) { var p = WallDitch(host, Math.Clamp(m, 0, host.Long)); GroundFill(p.X, p.Y, 2.2f, Side.Humans); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, p.X, p.Y, 0, default, 2.2f)); }
+            var t = Metre(host, s.X, s.Z); var cr = MathF.Max(0.5f, Gt.Causeway); var sr = MathF.Max(0.5f, Wl.StepWide);
+            for (var m = t - d.HalfWide; m <= t + d.HalfWide + 0.01f; m += 2)
+            {
+                var at = Math.Clamp(m, 0, host.Long); var p = WallDitch(host, at); GroundFill(p.X, p.Y, cr, Side.Humans); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, p.X, p.Y, 0, default, cr));
+                var q = WallStep(host, at); GroundFill(q.X, q.Y, sr, Side.Humans); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Fill, q.X, q.Y, 0, default, sr)); // the step levelled where the leaves swing
+            }
             _w!.Ways.Changed(s.X, s.Z, d.HalfWide + 6); _w.CoverVersion++;
         }
     }
@@ -335,7 +378,7 @@ public sealed partial class BattleSim
     /// <summary>The resin of a Glue bug's throw lands at x, z (ResinBurst): a gate of ours within the splash is sealed shut.</summary>
     private void SealGates(float x, float z)
     {
-        var r = MathF.Max(1, _d.Spray.Splash * 2.4f);
+        var r = MathF.Max(1, _d.Spray.Splash * MathF.Max(0, Gt.Seal));
         foreach (var s in _w!.Buildings) { if (!s.Stands || s.Side != Side.Humans || KindOf(s).Does != Purpose.Gate) continue; var d = KindOf(s); if (MathF.Abs(s.X - x) > d.HalfWide + r || MathF.Abs(s.Z - z) > d.HalfWide + r || !Inside(s, d, x, z, r)) continue; if (!s.Sealed) { s.Sealed = true; s.Clean = 0; s.Why = SealedWords; s.Version++; } }
     }
 
@@ -406,20 +449,20 @@ public sealed partial class BattleSim
 
     // ---- The Ridge's growing (HiveOpen.cs asks these)
 
-    /// <summary>Where Builder bugs work on bug work s: a Ridge at its growing front (2 m aside, the bug's own side), anything else its middle.</summary>
+    /// <summary>Where Builder bugs work on bug work s: a Ridge at its growing front (ridge.front aside, the bug's own side), anything else its middle.</summary>
     private Vector2 GrowSpot(Structure s, float bx, float bz)
     {
-        if (!IsRidgeLine(s)) return new Vector2(s.X, s.Z); var t = Math.Clamp(s.Laid + 1, 0, s.Long); var a = LinePoint(s, t, 0); var dir = Along(s); var side = Vector2.Dot(new Vector2(bx, bz) - a, new Vector2(dir.Y, -dir.X)) >= 0 ? 2 : -2; return LinePoint(s, t, side);
+        if (!IsRidgeLine(s)) return new Vector2(s.X, s.Z); var t = Math.Clamp(s.Laid + 1, 0, s.Long); var a = LinePoint(s, t, 0); var dir = Along(s); var aside = MathF.Max(0, Rd.Front); var side = Vector2.Dot(new Vector2(bx, bz) - a, new Vector2(dir.Y, -dir.X)) >= 0 ? aside : -aside; return LinePoint(s, t, side);
     }
     /// <summary>How many seconds bug work s takes to grow: a Ridge its row's seconds a metre.</summary>
     private float GrowSeconds(Structure s) => MathF.Max(0.1f, KindOf(s).Seconds) * (IsRidgeLine(s) ? MathF.Max(1, s.Long) : 1);
     /// <summary>A Ridge grows from its start: laid as far as it is grown.</summary>
     private void RidgeGrown(Structure s) { if (IsRidgeLine(s)) s.Laid = MathF.Min(s.Long, s.Built * s.Long); }
-    /// <summary>A builder at its work stands near enough to count: a Ridge's front, else the work's box.</summary>
+    /// <summary>A builder at its work stands near enough to count: within ridge.frontReach of a Ridge's front, else the work's box.</summary>
     private bool AtGrowth(Structure s, float bx, float bz, float reach)
     {
         if (!IsRidgeLine(s)) { var d = KindOf(s); var r = MathF.Max(d.HalfWide, d.HalfDeep) + reach; return (bx - s.X) * (bx - s.X) + (bz - s.Z) * (bz - s.Z) <= r * r; }
-        var f = LinePoint(s, Math.Clamp(s.Laid + 1, 0, s.Long), 0); var rr = 3 + reach; return (bx - f.X) * (bx - f.X) + (bz - f.Y) * (bz - f.Y) <= rr * rr;
+        var f = LinePoint(s, Math.Clamp(s.Laid + 1, 0, s.Long), 0); var rr = MathF.Max(0.5f, Rd.FrontReach) + reach; return (bx - f.X) * (bx - f.X) + (bz - f.Y) * (bz - f.Y) <= rr * rr;
     }
 
     // ---- Where bodies stand

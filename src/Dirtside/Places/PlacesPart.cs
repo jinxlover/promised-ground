@@ -221,7 +221,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         for (var i = 0; i < GhostHand.Count; i++)
         {
             ref readonly var h = ref GhostHand.Items[i]; if ((uint)h.Kind >= (uint)_buildings.Length || _buildings[h.Kind].Side == Side.Bugs && _buildings[h.Kind].Does != Purpose.Ridge) continue; /* v0.3.4 (v034-walls): the bug player's Ridge in hand */ var k = _buildings[h.Kind]; var tint = h.State switch { GhostHand.Look.Refused => refused, GhostHand.Look.Waiting => waiting, _ => good };
-            if (k.Does.IsLine()) { LineDraw.Ghost(k.Does, k.Height, k.HalfWide, new Vector2(h.X, h.Z), new Vector2(h.ToX, h.ToZ), GhostHand.Base, _ground, _lineLook, _hand, Depth); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); continue; }
+            if (k.Does.IsLine()) { LineDraw.Ghost(k.Does, k.Height, k.HalfWide, new Vector2(h.X, h.Z), new Vector2(h.ToX, h.ToZ), k.Does == Purpose.Wall ? WallHome(new Vector2(h.X, h.Z), new Vector2(h.ToX, h.ToZ)) : GhostHand.Base /* v0.3.4 (v034-walls): the inside as the rules decide it */, _ground, _lineLook, _hand, Depth); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); continue; }
             var sim = _simOf[h.Kind]; if (WarYard.DrawsBoxes(k)) { _shaper.Shape(c.Sim, Whole(-1, sim, h.X, h.Z, h.Yaw), k, _hand, Radius(c, sim)); batch.AddLot(_hand, c.OriginX, c.OriginZ, tint, 0, 0); }
             Model(c, sim, h.X, h.Z, h.Yaw, tint, 0, 0);
         }
@@ -274,7 +274,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         Span<(float From, float To)> runs = stackalloc (float, float)[LineDraw.MostRuns]; var n = LineDraw.Uncut(_earth, a, dir, t0, t1, runs);
         for (var i = 0; i < n; i++) Ghost(k, b, a + dir * runs[i].From, a + dir * runs[i].To);
     }
-    private void Ghost(in BuildingInfo k, in BuildingNow b, Vector2 p, Vector2 q) { var lot = Spare(); LineDraw.Ghost(k.Does, k.Height, k.HalfWide, p, q, GhostHand.Base, _ground, _lineLook, lot, Depth); _queued.Add((lot, b.Number, 0, 0, b.Waiting)); }
+    private void Ghost(in BuildingInfo k, in BuildingNow b, Vector2 p, Vector2 q) { var lot = Spare(); LineDraw.Ghost(k.Does, k.Height, k.HalfWide, p, q, k.Does == Purpose.Wall ? WallHome(p, q) : GhostHand.Base /* v0.3.4 (v034-walls) */, _ground, _lineLook, lot, Depth); _queued.Add((lot, b.Number, 0, 0, b.Waiting)); }
 
     /// <summary>v0.1.1 (bugwire): whether an ordered place gets a ghost. Ours only, and only while not begun or waiting for goods; not fallen; not a line; not the headquarters.
     /// Bug works never: nobody orders them, they grow (the place pass draws them from the frame up).</summary>

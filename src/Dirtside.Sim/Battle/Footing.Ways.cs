@@ -31,20 +31,22 @@ internal sealed partial class Footing
     }
 
     /// <summary>v0.3.4 (v034-walls): a long diagonal line of cribs is a staircase of squares, a corner at every step, and the table of ways between corners grows as their count cubed. A corner
-    /// with a corner on both sides of it along one diagonal (within 3 m) is a step in the middle of a staircase: dropped, so a run keeps its two ends. A building's own corners are never
-    /// that close in a line, so buildings keep theirs. Made when corners are found (never each tick).</summary>
-    private static void Thin(List<Vector2> found)
+    /// with a corner on both sides of it along one diagonal (within 3 m) beside a wall's crib is a step in the middle of a staircase: dropped, so a run keeps its two ends. Only corners by a
+    /// crib (a block standing by a key of its own): every building keeps all of its corners. Made when corners are found (never each tick).</summary>
+    private void Thin(List<Vector2> found)
     {
         var at = new HashSet<long>(found.Count); foreach (var c in found) at.Add(Key(c)); var keep = new List<Vector2>(found.Count);
         foreach (var c in found)
         {
             var middle = false;
             for (var dz = -3; dz <= 3 && !middle; dz++) for (var dx = 1; dx <= 3 && !middle; dx++) { if (dz == 0) continue; middle = at.Contains(Key(c + new Vector2(dx, dz))) && at.Contains(Key(c - new Vector2(dx, dz))); }
-            if (!middle) keep.Add(c);
+            if (!middle || !ByCrib(c)) keep.Add(c);
         }
         found.Clear(); found.AddRange(keep);
         static long Key(Vector2 v) => (long)MathF.Round(v.X) * 1_000_003L + (long)MathF.Round(v.Y);
     }
+    /// <summary>A wall's crib (standing by a key that is not its owner's place) stands within a metre of corner c.</summary>
+    private bool ByCrib(Vector2 c) { foreach (var (number, owner, b) in _standing) { if (number == owner) continue; var r = Round(b) + 1; if (MathF.Abs(b.X - c.X) <= r && MathF.Abs(b.Z - c.Y) <= r) return true; } return false; }
 
     private IEnumerable<long> Everywhere() { for (var i = 0L; i < (long)N * N; i++) yield return i; }
 
@@ -104,7 +106,9 @@ internal sealed partial class Footing
         foreach (var (_, _, b) in _standing)
         {
             if (b.Door) continue; /* v0.3.4 (v034-walls): a gate is open ground to every way map: bugs path to it, ours walk up to it and so open it */ var r = Round(b) + cell; if (b.X + r < x0 || b.X - r > x0 + side * cell || b.Z + r < z0 || b.Z - r > z0 + side * cell) continue; float c = MathF.Cos(b.Yaw), s = MathF.Sin(b.Yaw);
-            for (var z = 0; z < side; z++) for (var x = 0; x < side; x++) { float dx = x0 + (x + 0.5f) * cell - b.X, dz = z0 + (z + 0.5f) * cell - b.Z; if (MathF.Abs(dx * c - dz * s) < b.HalfWide + 2.5f && MathF.Abs(dx * s + dz * c) < b.HalfThick + 2.5f) squares[z * side + x] = 250; }
+            var e = MathF.Sqrt((b.HalfWide + 2.5f) * (b.HalfWide + 2.5f) + (b.HalfThick + 2.5f) * (b.HalfThick + 2.5f)) + cell; // v0.3.4 (v034-walls): only the squares round the block (a wall stands as hundreds of small blocks)
+            int ax = Math.Max(0, (int)MathF.Floor((b.X - e - x0) / cell)), bx = Math.Min(side - 1, (int)MathF.Floor((b.X + e - x0) / cell) + 1), az = Math.Max(0, (int)MathF.Floor((b.Z - e - z0) / cell)), bz = Math.Min(side - 1, (int)MathF.Floor((b.Z + e - z0) / cell) + 1);
+            for (var z = az; z <= bz; z++) for (var x = ax; x <= bx; x++) { float dx = x0 + (x + 0.5f) * cell - b.X, dz = z0 + (z + 0.5f) * cell - b.Z; if (MathF.Abs(dx * c - dz * s) < b.HalfWide + 2.5f && MathF.Abs(dx * s + dz * c) < b.HalfThick + 2.5f) squares[z * side + x] = 250; }
         }
     }
 

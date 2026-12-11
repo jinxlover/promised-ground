@@ -125,7 +125,7 @@ public sealed partial class BattleSim
             {
                 for (var half = 0; half < (squeeze ? 2 : 1); half++)
                 {
-                    if (j < 0 && half == 0) continue; var t = p0 + (j + half * 0.5f) * sp; if (half == 1 && (t < 0.4f || t > s.Long - 0.4f)) continue; var p = _netKind == Purpose.Wall ? WallStep(s, t) : at + dir * t; // v0.3.4 (v034-walls): up on the fire step if (!CoversAt(s, t) || IsFlooded(p.X, p.Y) || InGas(p.X, p.Y) || InDanger(p.X, p.Y)) continue; // v0.3.1 (plan 05 H1 step 5): never into gas, fire or a landing shell
+                    if (j < 0 && half == 0) continue; var t = p0 + (j + half * 0.5f) * sp; if (half == 1 && (t < 0.4f || t > s.Long - 0.4f)) continue; var p = _netKind == Purpose.Wall ? WallStep(s, t) : at + dir * t; /* v0.3.4 (v034-walls): up on the fire step, never in a gateway */ if (!CoversAt(s, t) || _netKind == Purpose.Wall && InGateway(s, t) || IsFlooded(p.X, p.Y) || InGas(p.X, p.Y) || InDanger(p.X, p.Y)) continue; // v0.3.1 (plan 05 H1 step 5): never into gas, fire or a landing shell
                     var da = NetDistance(_netA, k, t); float key, sAt; Vector2 grow;
                     if (drag && kb >= 0) { var db = NetDistance(_netB, kb, t); key = MathF.Max(da, db) - span / 2; sAt = MathF.Sign(da - db) * key; grow = da >= db ? (t >= _netA.Entry[k] ? dir : -dir) : -(t >= _netB.Entry[kb] ? dir : -dir); }
                     else { key = da; sAt = _netA.Sign[k] == 0 ? t - _netA.Entry[k] : _netA.Sign[k] * da; grow = _netA.Sign[k] == 0 ? dir : _netA.Sign[k] * (t >= _netA.Entry[k] ? dir : -dir); }
@@ -215,7 +215,7 @@ public sealed partial class BattleSim
             var j0 = Math.Clamp((int)MathF.Round((entry - p0) / sp), 0, many - 1);
             for (var step = 0; step < 2 * many && got < left; step++)
             {
-                var jj = j0 + (step % 2 == 0 ? step / 2 : -(step + 1) / 2); if (jj < 0 || jj >= many) continue; var t = p0 + jj * sp; var p = _netKind == Purpose.Wall ? WallStep(s, t) : a0 + dir * t; if (!CoversAt(s, t) || IsFlooded(p.X, p.Y) || InGas(p.X, p.Y) || InDanger(p.X, p.Y)) continue;
+                var jj = j0 + (step % 2 == 0 ? step / 2 : -(step + 1) / 2); if (jj < 0 || jj >= many) continue; var t = p0 + jj * sp; var p = _netKind == Purpose.Wall ? WallStep(s, t) : a0 + dir * t; if (!CoversAt(s, t) || _netKind == Purpose.Wall && InGateway(s, t) || IsFlooded(p.X, p.Y) || InGas(p.X, p.Y) || InDanger(p.X, p.Y)) continue;
                 var held = false; for (var o = start; o < _plN && !held; o++) held = Vector2.DistanceSquared(_plP[o], p) < TrenchGap * TrenchGap; if (held || Held(_squads[order[0]], p, 0, TrenchGap)) continue;
                 PlacesRoom(_plN + 1); _plP[_plN] = p; _plFace[_plN] = face; _plHalf[_plN] = false; _ovSel[got++] = _plN; _plN++;
             }

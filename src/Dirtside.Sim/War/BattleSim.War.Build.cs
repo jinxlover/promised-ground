@@ -78,7 +78,7 @@ public sealed partial class BattleSim
     private void MendOrder(in Told o)
     {
         if (o.Dir == 1) { MendBox(o); return; } // v0.3.2 (v032-workers, G24): the Mend box: every hurt building of ours in it (BattleSim.War.HandJobs.cs)
-        if (IsHands(o.Group)) { var l = o.What >= 0 ? Find(o.What) : WantsAt(o.X, o.Z); if (l is { Ruin: false, Side: Side.Humans, Doomed: false, Built: < 1, Long: > 0 } && Dug(KindOf(l)) && !_handLines.Contains(l.Number) && _handLines.Count < WarState.Most) { _handLines.Add(l.Number); l.Why = WaitingDiggers; } return; }
+        if (IsHands(o.Group)) { var l = o.What >= 0 ? Find(o.What) : WantsAt(o.X, o.Z); if (l is { Ruin: false, Side: Side.Humans, Doomed: false, Built: < 1, Long: > 0 } && (Dug(KindOf(l)) || KindOf(l).Does == Purpose.Wall) /* v0.3.4 (v034-walls): a wall outline too */ && !_handLines.Contains(l.Number) && _handLines.Count < WarState.Most) { _handLines.Add(l.Number); l.Why = WaitingDiggers; } return; }
         if (TeamOf(o.Group) is not { } q) return; var s = o.What >= 0 ? Find(o.What) : WantsAt(o.X, o.Z);
         if (s is null && o.What < 0) s = NearestHurt(o.X, o.Z); if (s is null || !Wants(s)) return; if (o.Then && QueueSite(q, s)) return; /* v0.1.2: Shift: after what they do */ if (!o.Then) q.QueueN = 0; /* a plain order replaces what waited (review) */ q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z);
     }
@@ -146,7 +146,7 @@ public sealed partial class BattleSim
         if (line)
         {
             var a = new Vector2(o.X, o.Z); var b = new Vector2(o.ToX, o.ToZ); var len = Vector2.Distance(a, b); if (len > _d.Builders.Longest) return No($"Too long: at most {_d.Builders.Longest:0} m");
-            if (d.Does is Purpose.Wire or Purpose.Traps or Purpose.Mines or Purpose.Wall or Purpose.Ridge && PieceCount(d.Does, LineLength(o)) > PiecesFree()) return No(d.Does switch { Purpose.Wire => "Too much wire", Purpose.Mines => "Too many mines", Purpose.Wall or Purpose.Ridge => "Too much wall", _ => "Too many tank traps" }); /* v0.3.4 (v034-walls) */
+            if (d.Does is Purpose.Wire or Purpose.Traps or Purpose.Mines or Purpose.Wall or Purpose.Ridge && PieceCount(d.Does, LineLength(o)) > PiecesFree()) return No(d.Does switch { Purpose.Wire => "Too much wire", Purpose.Mines => "Too many mines", Purpose.Wall => "Too much wall", Purpose.Ridge => WhyWords("room"), _ => "Too many tank traps" }); /* v0.3.4 (v034-walls) */
             if (d.Does == Purpose.Wall) { var why0 = WallLineWhy(a, b); if (why0.Length > 0) return why0 == OutsideWords ? new BuildGuess(false, OutsideWords, -1, d.Seconds, pay, Outside: true) : No(why0); } // v0.3.4 (v034-walls): inside our influence all along, clear of a landing spot
             if (d.Whose == Side.Humans && RidgeOnLine(a, b)) return No(OnRidgeWords); /* v0.3.4 (v034-walls): never across a standing Ridge of theirs */ /* v0.3.2 (v032-field): mines */ /* v0.1.2 (defences W3, B10 R5) */ var yaw = LineYaw(o); var n = Math.Max(1, (int)MathF.Ceiling(len / 8));
             var fa = a; var fb = b; var flen = len; if (d.Does == Purpose.Wall) { var u = len > 0.01f ? (b - a) / len : Vector2.Zero; flen = MathF.Max(0, len - 6); fa = a + u * 3; fb = b - u * 3; n = flen <= 0 ? 0 : Math.Max(1, (int)MathF.Ceiling(flen / 8)); } // v0.3.4 (v034-walls): a wall's ends (a crib's length) may meet another wall's standing cribs: a corner, a wall carried on
