@@ -1,0 +1,46 @@
+#version 450
+
+// v0.3.8 (light, G11): what the eye has got used to. One group measures the frame's mean brightness from the smallest bloom level (the whole picture in a few
+// hundred squares): the mean of log2 of each square's brightness after the hour's exposure (frame.lookFog.z), so a bright sky and a dark trench weigh as they look.
+// What the eye holds moves toward it over about look.light.adaptSeconds (push), all at once after a cut. The grade (grade.frag) turns it into at most
+// look.light.adaptStops of exposure by day (adaptNight at night) toward look.light.adaptKey. Render/PostPass.cs records it once a frame; nothing is read back.
+#include "lighting.glsl"
+
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(set = 1, binding = 0) uniform sampler2D smallest;          // the smallest bloom level (linear HDR, before exposure)
+layout(set = 1, binding = 1, rgba16f) uniform image2D adaptation; // 1x1: r the mean, log2, as the eye holds it; g 1 once it holds one
+
+layout(push_constant) uniform Push
+{
+    vec4 params; // x seconds since the last frame, y seconds the eye takes (look.light.adaptSeconds), z 1: take this frame's whole (a cut, the first frame)
+} pc;
+
+shared float sums[256];
+
+void main()
+{
+    ivec2 size = textureSize(smallest, 0);
+    uint id = gl_LocalInvocationIndex;
+    float sum = 0.0, exposure = max(frame.lookFog.z, 1e-4);
+    int count = size.x * size.y;
+    for (int i = int(id); i < count; i += 256)
+    {
+        vec3 c = texelFetch(smallest, ivec2(i % size.x, i / size.x), 0).rgb;
+        sum += log2(max(dot(c, vec3(0.2126, 0.7152, 0.0722)) * exposure, 1e-5));
+    }
+    sums[id] = sum;
+    barrier();
+    for (uint half_ = 128u; half_ > 0u; half_ >>= 1u)
+    {
+        if (id < half_)
+            sums[id] += sums[id + half_];
+        barrier();
+    }
+    if (id != 0u)
+        return;
+    float now = sums[0] / float(max(count, 1));
+    vec4 held = imageLoad(adaptation, ivec2(0));
+    float keep = pc.params.z > 0.5 || held.g < 0.5 || !(abs(held.r) < 1e4) ? 0.0 : exp(-pc.params.x / max(pc.params.y, 0.05));
+    imageStore(adaptation, ivec2(0), vec4(mix(now, held.r, keep), 1.0, 0.0, 0.0));
+}

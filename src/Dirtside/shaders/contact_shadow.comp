@@ -1,0 +1,98 @@
+#version 450
+
+// v0.3.8 (light, G18): the small shadows close up that the sun's rays and the ray scene are too coarse for: a cap on a mushroom, a stone, a boot, grass on the
+// ground. From each pixel the depth picture is walked toward the sun, in steps that start a couple of centimetres out and grow, so the first find things of a
+// boot's size and the last reach look.light.contactReach (Render/ContactShadowPass.cs). Where the depth picture holds something in front of the step, and not
+// more than look.light.contactThick behind it, the pixel is in its shadow. Written for this frame slot's set 0 binding (lighting.glsl contactShadow):
+// r the sun (1 lit), g the shade (1 untouched: something a few centimetres off toward the sun darkens it by look.light.contactShade), b and a the pixel's own
+// depth (log2, 16 bits), so a surface drawn over it (water, glass, the held view) never takes its shadow. Close up only: the pass is skipped in wide views.
+#include "lighting.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 1, binding = 0) uniform sampler2D sceneDepth;
+layout(set = 1, binding = 1, rgba8) uniform writeonly image2D contactOut;
+
+layout(push_constant) uniform Push
+{
+    vec4 params; // x steps, y reach toward the sun (m), z how thick things are taken to be (m), w how much a near find darkens the shade (0..1)
+    vec4 more;   // x a depth value nearer than this is the held view (its lens is not the world's)
+} pc;
+
+float contactLinear(float d) { return frame.skyColour.w / max(d, 1e-7); }
+
+// The pixel's own depth, as lighting.glsl lightingContact reads it back: log2 of metres from -6 to 14 over 0..65534 (65535 means any depth).
+vec2 contactDepthCode(float z)
+{
+    uint q = uint(clamp((log2(max(z, 1e-4)) + 6.0) / 20.0, 0.0, 1.0) * 65534.0 + 0.5);
+    return vec2(float(q >> 8), float(q & 255u)) / 255.0;
+}
+
+float contactHash(uvec2 q, uint f)
+{
+    uint h = q.x * 1597334677u ^ q.y * 3812015801u ^ f * 2654435761u;
+    h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+    return float(h >> 8) / 16777216.0;
+}
+
+float contactDepthAt(ivec2 q, ivec2 size) { return contactLinear(texelFetch(sceneDepth, clamp(q, ivec2(0), size - 1), 0).r); }
+
+void main()
+{
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = ivec2(frame.screen.xy);
+    if (any(greaterThanEqual(px, size)))
+        return;
+    float d = texelFetch(sceneDepth, px, 0).r;
+    vec3 l = frame.sunDirection.xyz;
+    // The sky, the held view, and a sun below the land: nothing to do, lit at any depth.
+    if (d <= 0.0 || d > pc.more.x || l.y <= 0.0)
+    {
+        imageStore(contactOut, px, vec4(1.0));
+        return;
+    }
+    float z0 = contactLinear(d);
+    vec2 code = contactDepthCode(z0);
+    vec2 uv = (vec2(px) + 0.5) * frame.screen.zw;
+    vec4 w = frame.invViewProj * vec4(uv * 2.0 - 1.0, d, 1.0);
+    vec3 p = w.xyz / w.w;
+
+    // Too far off for the whole reach to span a pixel or two: nothing to find at this size.
+    float reach = pc.params.y;
+    vec4 c0 = frame.viewProj * vec4(p, 1.0), c1 = frame.viewProj * vec4(p + l * reach, 1.0);
+    if (c1.w <= 1e-3 || length((c1.xy / c1.w - c0.xy / c0.w) * 0.5 * frame.screen.xy) < 1.5)
+    {
+        imageStore(contactOut, px, vec4(1.0, 1.0, code));
+        return;
+    }
+
+    // How fast the depth picture changes across a pixel here (the smaller of the two sides on each axis, so an edge beside it doesn't count): a step must be in front
+    // of the surface by more than that, or a slope seen at a glance would shade itself.
+    float slope = max(min(abs(contactDepthAt(px + ivec2(1, 0), size) - z0), abs(contactDepthAt(px - ivec2(1, 0), size) - z0)),
+                      min(abs(contactDepthAt(px + ivec2(0, 1), size) - z0), abs(contactDepthAt(px - ivec2(0, 1), size) - z0)));
+    int steps = clamp(int(pc.params.x + 0.5), 2, 64);
+    const float first = 0.02;
+    float grow = pow(reach / first, 1.0 / float(steps - 1));
+    float jitter = contactHash(uvec2(px), uint(max(frame.jitter.z, 0.0))); // moved every frame: TAA averages the steps' gaps away
+    float sun = 1.0, near = 0.0;
+    for (int i = 0; i < steps; i++)
+    {
+        float t = min(first * pow(grow, float(i) + jitter - 0.5), reach);
+        vec4 c = frame.viewProj * vec4(p + l * t, 1.0);
+        if (c.w <= 1e-3)
+            break;
+        vec2 at = c.xy / c.w * 0.5 + 0.5;
+        if (any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0))))
+            break; // off the picture: nothing known there
+        float behind = c.w - contactDepthAt(ivec2(at * frame.screen.xy), size);
+        if (behind > 0.01 + slope + 0.02 * t && behind < pc.params.z)
+        {
+            sun = min(sun, smoothstep(0.75, 1.0, t / reach)); // the farthest finds fade, so the reach has no hard end
+            if (t < 0.3)
+                near = 1.0;
+            if (sun <= 0.0 && near > 0.0)
+                break;
+        }
+    }
+    imageStore(contactOut, px, vec4(sun, 1.0 - pc.params.w * near, code));
+}

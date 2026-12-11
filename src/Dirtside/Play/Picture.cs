@@ -20,7 +20,7 @@ public sealed class Picture : IDisposable
     /// <param name="outputWidth">The window's size (0: the render's): TAA rebuilds the picture at it from the smaller render.</param>
     public Picture(GpuContext gpu, ISim sim, Earth earth, OrbitCamera camera, Quality quality, int width, int height, Action? step = null, int outputWidth = 0, int outputHeight = 0)
     {
-        _parts = []; _renderer = new FrameRenderer(gpu, width, height, earth, quality, outputWidth, outputHeight); if (sim is Dirtside.Sim.Battle.IChanging { Data: { } data }) { _renderer.Look = data.Look; _renderer.Sun = SunLight.From(data.Look); _clear = OpenAir.From(data.Look); } try // Build 5: planet.json "look" (today's values)
+        _parts = []; FocusOn = null; /* v0.3.8 (light, G27): no squad of an earlier battle */ _renderer = new FrameRenderer(gpu, width, height, earth, quality, outputWidth, outputHeight); if (sim is Dirtside.Sim.Battle.IChanging { Data: { } data }) { _renderer.Look = data.Look; _renderer.Sun = SunLight.From(data.Look); _clear = OpenAir.From(data.Look); } try // Build 5: planet.json "look" (today's values)
         {
         step?.Invoke(); _meshes = new MeshPass(gpu, _renderer.Lighting) { LodPixels = quality.LodPixels }; _renderer.Opaque.Add(_meshes); _renderer.Casters.Add(_meshes); _renderer.Ground!.Tiles.SetOrigin(0, 0);
         Live = new LiveContext { Gpu = gpu, Renderer = _renderer, Meshes = _meshes, Sim = sim, Camera = camera, Quality = quality, Width = width, Height = height, Working = step };
@@ -68,9 +68,29 @@ public sealed class Picture : IDisposable
     /// <summary>v0.1.2 (app; B13 gap 60): the player's brightness, times the grade's exposure (1: as the look and the hour say).</summary>
     public static float Brightness { get; set; } = 1;
 
+    /// <summary>v0.3.8 (light, G27): where the film blur focuses: the middle of the selected squads (picture metres, set by the commands each frame), when it is on the
+    /// screen; null or off it: the middle of the screen, as before. Never the cursor.</summary>
+    public static Vector3? FocusOn { get; set; }
+    private float _focus = -1; private long _focusAt;
+
+    /// <summary>v0.3.8 (light, G27): the focus distance this frame: toward the selection's (or the screen middle's) over look.light.focusEase seconds.</summary>
+    private float Focus(OrbitCamera camera, float aspect)
+    {
+        var eye = camera.Position(aspect); var want = Vector3.Distance(eye, camera.Focus);
+        if (FocusOn is { } on && !camera.HasEye)
+        {
+            var clip = Vector4.Transform(new Vector4(on, 1), camera.ViewProj(aspect));
+            if (clip.W > 0.1f && MathF.Abs(clip.X) < clip.W * 0.95f && MathF.Abs(clip.Y) < clip.W * 0.95f) want = clip.W; // the blur measures along the view axis
+        }
+        var now = System.Diagnostics.Stopwatch.GetTimestamp(); var dt = _focusAt == 0 ? 1f : (float)System.Diagnostics.Stopwatch.GetElapsedTime(_focusAt, now).TotalSeconds; _focusAt = now;
+        var ease = _renderer.Look.Light.FocusEase;
+        _focus = _focus < 0 || ease <= 0 ? want : _focus + (want - _focus) * (1 - MathF.Exp(-dt / ease * 3f)); // most of the way (95%) in focusEase seconds
+        return _focus;
+    }
+
     public void Draw(int index, Action<Brutal.VulkanApi.CommandBuffer> after, PresentSync sync)
     {
-        var c = Live; var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, _renderer.Output.Height, c.Quality.DofTaps) with { ShadowCool = _renderer.Look.ShadowCool, Saturation = _renderer.Look.Saturation, Exposure = (_renderer.Day?.Exposure ?? _renderer.Look.Exposure) * Brightness, Contrast = _renderer.Look.Contrast, HighlightWarm = _renderer.Look.HighlightWarm }; post = post with { DofPixels = post.DofPixels * 0.4f };
+        var c = Live; var post = FrameRenderer.SettingsFor(c.Camera, c.Aspect, _renderer.Output.Height, c.Quality.DofTaps, Focus(c.Camera, c.Aspect)) with { ShadowCool = _renderer.Look.ShadowCool, Saturation = _renderer.Look.Saturation, Exposure = (_renderer.Day?.Exposure ?? _renderer.Look.Exposure) * Brightness, Contrast = _renderer.Look.Contrast, HighlightWarm = _renderer.Look.HighlightWarm }; post = post with { DofPixels = post.DofPixels * 0.4f };
         _renderer.Render(c.Camera, (float)c.Time, index, post, after, sync);
     }
 
