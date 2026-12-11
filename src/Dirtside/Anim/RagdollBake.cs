@@ -69,8 +69,9 @@ public static class RagdollBake
     /// <param name="obstacles">Vehicles (and later buildings) the body can hit, in the same frame.</param>
     /// <param name="weapon">The held weapon's ragdoll capsule in the Rifle joint frame (null: the shipped rifle's).</param>
     /// <param name="hold">v0.1.2 (kills W3): a bug's kill move on him (pins, tears, last effort); null: a plain fall.</param>
+    /// <param name="fit">v0.3.7 (F15): his shapes fitted to his mesh (Ragdoll.Fit); null: the hand-made ones.</param>
     public static BakedFall Run(Skeleton skeleton, Pose start, Pose previous, float dt, Vector3 impulse,
-        Func<float, float, float> ground, int seed, IReadOnlyList<RagdollObstacle>? obstacles = null, Ragdoll.Capsule? weapon = null, RagdollHold? hold = null)
+        Func<float, float, float> ground, int seed, IReadOnlyList<RagdollObstacle>? obstacles = null, Ragdoll.Capsule? weapon = null, RagdollHold? hold = null, Ragdoll.Capsule[][]? fit = null)
     {
         JoltRuntime.Ensure();
         var n = skeleton.Names.Length;
@@ -93,7 +94,7 @@ public static class RagdollBake
         var defs = Ragdoll.Bodies;
         var count = defs.Length;
         var bodyBone = defs.Select(d => Bone(d.Bone)).ToArray();
-        var shapes = defs.Select(d => Ragdoll.Shapes(d.Bone, Joint, weapon)).ToArray();
+        var shapes = defs.Select(d => Ragdoll.Shapes(d.Bone, Joint, weapon, fit)).ToArray();
 
         // Rest pose, for the anatomical hinge axes (knees bend back, elbows forward).
         var restQ = new Quaternion[n];
@@ -207,7 +208,8 @@ public static class RagdollBake
             {
                 var bone = bodyBone[b];
                 var velocity = (p0[bone] - pp[bone]) / dt + push * Weight(defs[b].Bone);
-                var body = BuildBody(bodies, shapes[b], p0[bone], q0[bone], filter, (uint)b, 0, velocity, Angular(qp[bone], q0[bone], dt), keep);
+                var density = fit is null || defs[b].Bone == Ragdoll.RifleBone ? 0f : Ragdoll.Density(Ragdoll.Shapes(defs[b].Bone, Joint), shapes[b]); // v0.3.7 (F15): a man's weight in his fitted shapes
+                var body = BuildBody(bodies, shapes[b], p0[bone], q0[bone], filter, (uint)b, 0, velocity, Angular(qp[bone], q0[bone], dt), keep, MovingLayer, density);
                 created[b] = body;
                 ids.Add(body.GetID());
                 bodies.AddBody(body.GetID(), J.Activation.Activate);
@@ -230,7 +232,7 @@ public static class RagdollBake
             var maxFrames = (int)(MathF.Max(MathF.Max(MaxSeconds, (hold?.Seconds ?? 0) + 1.5f), MathF.Min(holdUntil + 3f, MaxSecondsMoving)) * Rate) + 1;
             var rotations = new List<Quaternion>(maxFrames * count);
             var positions = new List<Vector3>(maxFrames * count);
-            var bodyIds = ids.Skip(firstBody).ToArray();
+            var bodyIds = ids.Skip(firstBody).Take(count).ToArray(); // v0.3.7 (F02): his bodies only; a kill move's pins (Holding) come after them in ids and are never recorded
             for (var frame = 0; frame < maxFrames; frame++)
             {
                 if (frame > 0)
@@ -332,7 +334,10 @@ public static class RagdollBake
     /// (<paramref name="q0"/>, <paramref name="p0"/>) of the pose it is made in; the hinges' anatomical axes from the rest pose. Not yet added to the system.</summary>
     /// v0.3.2 (v032-ragdoll): a bug's rig gives <paramref name="twistAxis"/> where a body has no tip joint (the abdomen's end), and <paramref name="hingeAxis"/>, the way its knee or elbow
     /// bends, so no man's number decides a bug's joint. Null for the men and the bake: as before.
-    internal static J.TwoBodyConstraint BuildJoint(Ragdoll.BodyDef def, int parentBone, int bone, Vector3[] p0, Quaternion[] q0, Quaternion[] restQ, Vector3[] restP, int tipBone, J.Body parent, J.Body child, J.MotorSettings? motor, List<IDisposable> keep, out float hingeStart, Vector3? twistAxis = null, Vector3? hingeAxis = null)
+    /// v0.3.7 (F16): <paramref name="frame"/>, a man's swing joint's anatomical frame in the live world (Ragdoll.Frames; built in the bind pose, model space +X ahead): the parent's
+    /// twist axis is tilted to the middle of the joint's real range and the child's keeps its bone's way, so each body has its own axes, and the cone is an ellipse (Flex ahead and
+    /// back, Side to the sides). Null (the bake, the bugs): one axis for both, a round cone, as before.
+    internal static J.TwoBodyConstraint BuildJoint(Ragdoll.BodyDef def, int parentBone, int bone, Vector3[] p0, Quaternion[] q0, Quaternion[] restQ, Vector3[] restP, int tipBone, J.Body parent, J.Body child, J.MotorSettings? motor, List<IDisposable> keep, out float hingeStart, Vector3? twistAxis = null, Vector3? hingeAxis = null, Ragdoll.Anatomy? frame = null)
     {
         hingeStart = 0;
         var pivot = V(p0[bone]);
@@ -341,16 +346,33 @@ public static class RagdollBake
         if (def.Joint == Ragdoll.JointKind.SwingTwist)
         {
             var plane = Perpendicular(twist);
+            Vector3 twist1 = twist, plane1 = plane, plane2 = plane; float flex = def.Cone, side = def.Cone;
+            if (frame is { } a)
+            {
+                // The flex axis: across the bone, so turning about it swings the bone forward (+X). The middle: the bone turned Ahead forward, then Out toward its own side.
+                var across = Vector3.Cross(twist, Vector3.UnitX); across = across.LengthSquared() > 1e-6f ? Vector3.Normalize(across) : Perpendicular(twist);
+                var middle = Vector3.Normalize(Vector3.Transform(twist, Quaternion.CreateFromAxisAngle(across, Rad(a.Ahead))));
+                var outward = MathF.Sign(p0[bone].Z - p0[parentBone].Z);
+                if (a.Out != 0 && outward != 0)
+                {
+                    var normal = Vector3.Normalize(Vector3.Cross(middle, across)); var turned = Vector3.Transform(middle, Quaternion.CreateFromAxisAngle(normal, Rad(a.Out)));
+                    if ((turned.Z - middle.Z) * outward < 0) turned = Vector3.Transform(middle, Quaternion.CreateFromAxisAngle(normal, -Rad(a.Out)));
+                    middle = Vector3.Normalize(turned);
+                }
+                // The parent's frame is the middle; the child's is his bone as it is now, carried back by the same turn, so at rest he sits that far from the middle with no twist.
+                twist1 = middle; plane1 = Vector3.Normalize(across - middle * Vector3.Dot(across, middle)); plane2 = Vector3.Normalize(Vector3.Transform(plane1, Quaternion.Conjugate(FromTo(twist, middle))));
+                flex = a.Flex; side = a.Side;
+            }
             using var s = J.SwingTwistConstraintSettings.Create();
             s.SetSpace(J.ConstraintSpace.WorldSpace);
             s.SetPosition1(pivot);
             s.SetPosition2(pivot);
-            s.SetTwistAxis1(V(twist));
+            s.SetTwistAxis1(V(twist1));
             s.SetTwistAxis2(V(twist));
-            s.SetPlaneAxis1(V(plane));
-            s.SetPlaneAxis2(V(plane));
-            s.SetNormalHalfConeAngle(Rad(def.Cone));
-            s.SetPlaneHalfConeAngle(Rad(def.Cone));
+            s.SetPlaneAxis1(V(plane1));
+            s.SetPlaneAxis2(V(plane2));
+            s.SetNormalHalfConeAngle(Rad(side)); // Jolt: the swing about the normal axis (twist x plane): to the sides
+            s.SetPlaneHalfConeAngle(Rad(flex));  // the swing about the plane axis (the flex axis): ahead and back
             s.SetTwistMinAngle(-Rad(def.Twist));
             s.SetTwistMaxAngle(Rad(def.Twist));
             s.SetMaxFrictionTorque(def.Friction);

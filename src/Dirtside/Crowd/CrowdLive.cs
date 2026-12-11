@@ -137,10 +137,11 @@ public sealed partial class CrowdPart
             }
         }
         var bugs = BugRigs(n); // v0.3.2 (v032-ragdoll): each bug model's rig, fitted to its mesh (CrowdLive.Bugs.cs)
-        try { _live = new RagdollLive(skin, n, [.. boxSizes], [.. capSizes], bugs) { Ground = _c.Sim.Ground }; }
-        catch (Exception e) when (e is RagdollUnavailableException or DllNotFoundException or InvalidOperationException or ArgumentException) { Console.WriteLine($"crowd: no live ragdolls ({e.Message}); men fall with the baked falls"); _live = null; return; }
-        _liveSkin = skin; _liveRoot = Array.IndexOf(skin.Parents, -1); _liveMost = _live.Most; BugFrames(_live, n); // v0.3.2 (v032-ragdoll): where the bugs' rows and both kinds of still begin
         _liveKind = [.. _kinds.Select(k => k.Human && k.Source.Model.Skeleton is { } s && s.Names.SequenceEqual(skin.Names) && s.Parents.SequenceEqual(skin.Parents) && k.Joints <= LiveRows.Joints)];
+        var men = ManFits(skin); // v0.3.7 (F15): each man kind's shapes, fitted to its own mesh
+        try { _live = new RagdollLive(skin, n, [.. boxSizes], [.. capSizes], bugs, men) { Ground = _c.Sim.Ground }; }
+        catch (Exception e) when (e is RagdollUnavailableException or DllNotFoundException or InvalidOperationException or ArgumentException) { Console.WriteLine($"crowd: no live ragdolls ({e.Message}); men fall with the baked falls"); _live = null; _liveKind = []; return; }
+        _liveSkin = skin; _liveRoot = Array.IndexOf(skin.Parents, -1); _liveMost = _live.Most; BugFrames(_live, n); // v0.3.2 (v032-ragdoll): where the bugs' rows and both kinds of still begin
         _goreName = [.. _kinds.Select(k => k.Human ? CrowdKind.ViewOf(Path.GetFileNameWithoutExtension(k.Source.Model.Path)) : null)];
         _liveOf = new int[_liveMost]; Array.Fill(_liveOf, -1); _liveFree = new float[_liveMost]; _livePoses = new Pose[_liveMost]; _livePalettes = new Matrix4x4[_liveMost][];
         for (var r = 0; r < _liveMost; r++) { _livePoses[r] = new Pose(skin.Names.Length); _livePalettes[r] = new Matrix4x4[skin.Names.Length]; }
@@ -152,6 +153,45 @@ public sealed partial class CrowdPart
         _stillOf = new int[_liveStills + _bugStills]; Array.Fill(_stillOf, -1); _stillAt = new long[_stillOf.Length]; _liveCand = new int[_liveMost * 4]; _liveScore = new float[_liveMost * 4];
         BugMake(_live, n); // v0.3.2 (v032-ragdoll): the bugs' slots, poses and resting bodies
         _liveStart = new Pose(skin.Names.Length); _livePrev = new Pose(skin.Names.Length);
+        _upOn = new bool[_liveMost]; _upWrote = new bool[_liveMost]; _upBorn = new int[_liveMost]; _upTurn = new float[_liveMost]; _upFrom = new Pose[_liveMost]; for (var r = 0; r < _liveMost; r++) _upFrom[r] = new Pose(skin.Names.Length); // v0.3.7 (F26)
+        _upHips = Array.IndexOf(skin.Names, "Hips"); _upChest = Array.IndexOf(skin.Names, "Spine2"); _upQ = new Quaternion[skin.Names.Length]; _upP = new Vector3[skin.Names.Length];
+    }
+
+    /// <summary>v0.3.7 (F15): by crowd kind, the live world's shape set its men take (their capsules fitted to that kind's own mesh; one set per model).</summary>
+    private int[] _liveShapeOf = [];
+    /// <summary>v0.3.7 (F26): by live slot, a living man getting up from it: easing (on), whose (his Born), how far his get-up is turned at its start to lie as his ragdoll lay (radians,
+    /// eased back to the rules' heading over the clip), his last live pose (blended out of), written this frame; his hips and chest bones; scratch for the clip's joints.</summary>
+    private bool[] _upOn = [], _upWrote = []; private int[] _upBorn = []; private float[] _upTurn = []; private Pose[] _upFrom = []; private int _upHips = -1, _upChest = -1; private Quaternion[] _upQ = []; private Vector3[] _upP = [];
+    /// <summary>v0.3.7 (F18): the last frame's game time was more than the live world's steps can cover (fast time): new deaths take the baked falls (a rule, not a setting). Behind: a
+    /// frame of more than 1.5 times what its steps cover (the falls would run at under two thirds of the game's speed: 16x and 64x, or a frame rate under about 10 at 1x; 4x at 55
+    /// frames a second still falls live, at nine tenths of its speed).</summary>
+    private bool _liveBehind; private const float Behind = 1.5f;
+
+    /// <summary>v0.3.7 (F15): each live man kind's ragdoll shapes, fitted to its first level of detail (Ragdoll.Fit), one set per model, the rifleman's first (the slots are made with
+    /// it). A kind whose fit fails takes the first set; none fitted at all: null (the hand-made shapes). At load only.</summary>
+    private List<Ragdoll.Capsule[][]>? ManFits(Skeleton skin)
+    {
+        var sets = new List<Ragdoll.Capsule[][]>(); var byModel = new Dictionary<string, int>(); _liveShapeOf = new int[_kinds.Length];
+        var order = Enumerable.Range(0, _kinds.Length).OrderBy(k => k == _rifleKind ? 0 : 1).ThenBy(k => k);
+        foreach (var k in order)
+        {
+            if (k >= _liveKind.Length || !_liveKind[k]) continue; var kind = _kinds[k]; var path = kind.Source.Model.Path;
+            if (!byModel.TryGetValue(path, out var at))
+            {
+                at = 0; var points = kind.Lods[0].Points; var where = new List<Vector3>(points.Length); var joint = new List<byte>(points.Length);
+                foreach (ref readonly var pt in points.AsSpan())
+                {
+                    if (pt.Part is >= 16 and < 48) continue; // a stump's cap, seen only once a part is gone
+                    int best = 0, weight = -1; for (var i = 0; i < 4; i++) { var w = (int)(pt.Weights >> i * 8 & 255); if (w > weight) { weight = w; best = (int)(pt.Joints >> i * 8 & 255); } }
+                    where.Add(pt.Position); joint.Add((byte)best);
+                }
+                try { var fit = Ragdoll.Fit(skin, [.. where], [.. joint]); at = sets.Count; sets.Add(fit); }
+                catch (ArgumentException e) { Console.WriteLine($"crowd: {Path.GetFileName(path)}'s ragdoll shapes could not be fitted ({e.Message}); it takes the first man's"); }
+                byModel[path] = at;
+            }
+            _liveShapeOf[k] = at;
+        }
+        return sets.Count > 0 ? sets : null;
     }
 
     /// <summary>OnTick: where the camera looks, a living man's torn parts (the joints go in the next frame), and where the ground changed.</summary>
@@ -203,7 +243,7 @@ public sealed partial class CrowdPart
     /// <summary>Each frame, first in Fill (one thread): who starts and stops, the tears, the holds, the obstacles and the world's step.</summary>
     private void LiveFrame()
     {
-        LiveJoin(); LiveMake(); if (_live is not { } live) { _liveTearN = 0; _liveDugN = 0; _liveDugAll = false; return; } live.Tune(RagdollNumbers(_c)); _parity ^= 1; var now = _c.Time; var dt = double.IsNaN(_liveTime) ? 0 : (float)Math.Clamp(now - _liveTime, 0, 0.1); _liveTime = now; _liveDt = dt;
+        LiveJoin(); LiveMake(); if (_live is not { } live) { _liveTearN = 0; _liveDugN = 0; _liveDugAll = false; return; } live.Tune(RagdollNumbers(_c)); _parity ^= 1; var now = _c.Time; var dt = double.IsNaN(_liveTime) ? 0 : (float)Math.Clamp(now - _liveTime, 0, 0.1); _liveBehind = !double.IsNaN(_liveTime) && now - _liveTime > live.MostAFrame * Behind; /* v0.3.7 (F18) */ _liveTime = now; _liveDt = dt;
         for (var r = 0; r < _liveMost; r++) if (_liveFree[r] > 0) _liveFree[r] -= dt;
         for (var d = 0; d < _liveDugN; d++) live.Changed(_liveDug[d].X, _liveDug[d].Z, _liveDug[d].R); _liveDugN = 0; if (_liveDugAll) { live.ChangedAll(); _liveDugAll = false; }
         if (_goreLevel == 0) PiecesOff(live); // gore Off: no torn piece is drawn or kept (the men are drawn whole)
@@ -306,6 +346,10 @@ public sealed partial class CrowdPart
         LiveJoin(); if (_liveThread is { } t) { _liveQuit = true; _liveGo.Set(); t.Join(2000); _liveThread = null; }
     }
 
+    /// <summary>v0.3.7: for the measuring line (the pace track prints it in the smoke state line): the ragdolls' step beside the card and how long the frame waited for it, ms a step on
+    /// average since the war's picture began, the last step's ms, and the steps so far (all 0 before the first).</summary>
+    public (double StepMs, double WaitMs, double LastMs, int Steps) RagdollTimes => _liveRuns == 0 ? default : (_liveStepMs / _liveRuns, _liveWaitMs / _liveRuns, _live?.LastStepMs ?? 0, _liveRuns);
+
     /// <summary>For the frame-time line: the step's own time beside the card and how long the frame waited for it, a step on average.</summary>
     private string LiveTimes => _liveRuns == 0 ? "" : FormattableString.Invariant($"; ragdolls: step {_liveStepMs / _liveRuns:F2} ms beside the card, waited {_liveWaitMs / _liveRuns:F2} ms");
 
@@ -379,6 +423,7 @@ public sealed partial class CrowdPart
             }
             if (_stillRest[k] >= 0 && _restFor[_stillRest[k]] == k && MathF.Abs((float)s.X1 - _restAt[_stillRest[k]].X) + MathF.Abs((float)s.Z1 - _restAt[_stillRest[k]].Y) > 0.5f) Unrest(k); // the rules moved it
             else if (_stillRest[k] is var u && u >= _liveMost && _restFor[u] == k) BugSink(live, u - _liveMost, in s); // a frozen bug's resting bodies sink with its still
+            else if (_stillRest[k] is var w && w >= 0 && w < _liveMost && _restFor[w] == k && !_liveBehind && _liveOf[w] < 0 && live.TakeShaken(w)) WakeMan(live, w, i, k, ref s); // v0.3.7 (F25): the ground under him changed: thrown again where he lies
         }
         // Who starts: men near the focus going down now, and men a bug has taken (first: they are the show). Bugs in a move near are noted (a pack move's partners).
         var n = 0; var most = _liveCand.Length; var driven = HeldView.Hands.On ? HeldView.Hands.Body : -1; _moverN = 0; var far = near + 10; _bugCandN = 0;
@@ -395,6 +440,7 @@ public sealed partial class CrowdPart
             if (most == 0) continue; var score = d + (s.Shown ? 0 : 1e7f) - (held ? 1e8f : 0); if (n < most) { _liveCand[n] = i; _liveScore[n++] = score; continue; }
             var worst = 0; for (var k = 1; k < n; k++) if (_liveScore[k] > _liveScore[worst]) worst = k; if (score < _liveScore[worst]) { _liveCand[worst] = i; _liveScore[worst] = score; }
         }
+        if (_liveBehind) { n = 0; _bugCandN = 0; } // v0.3.7 (F18): the live world can't keep up with the game's clock (fast time): this tick's dead take the baked falls, which run at game speed
         Array.Sort(_liveScore, _liveCand, 0, n);
         for (var k = 0; k < n; k++)
         {
@@ -464,15 +510,52 @@ public sealed partial class CrowdPart
     private bool LiveStart(RagdollLive live, int r, int i, ref Slot s)
     {
         var kind = _kinds[s.Kind]; if (s.Clip >= kind.Source.Clips.Length || _liveStart is null || _livePrev is null) return false; var clip = kind.Source.Clips[s.Clip];
-        var t = Math.Clamp(s.T1, 0, clip.Length); Dirtside.Anim.Pose.Sample(clip, t, _liveStart); Dirtside.Anim.Pose.Sample(clip, Math.Max(0, t - OneTick), _livePrev);
+        var t = Math.Clamp(s.T0 + (s.T1 - s.T0) * _blend, 0, clip.Length); Dirtside.Anim.Pose.Sample(clip, t, _liveStart); Dirtside.Anim.Pose.Sample(clip, Math.Max(0, t - OneTick), _livePrev); // v0.3.7 (F23): the clip time he is drawn at (as PoseOf), not the newest tick's
         if (Again(i) is >= 0 and var lay && _liveSkin is { } laid && Dirtside.Anim.Pose.FromSkin(laid, StillFrame(lay), _liveStart)) Copy(_liveStart, _livePrev); // v0.3.2 (v032-ragdoll): thrown again from where he lay: from that pose, not his clip's
         Matrix4x4 model;
         if (s.Holder >= 0 && s.Drawn) { var (at, turn) = HeldBy(ref s, s.WasAt, s.WasTurn); model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at + LastOrigin); } // v031-ragdoll: at the move's hold, where the bug was last drawn (his kill clip is measured from there)
-        else { var turn = Tilt(s.Up1) * Facing(s.Yaw1); model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation((float)s.X1, s.Y1, (float)s.Z1); }
+        else if (Again(i) >= 0) { var b = _blend; var turn = Tilt(Vector3.Normalize(Vector3.Lerp(s.Up0, s.Up1, b))) * Facing(s.Yaw0 + (s.Yaw1 - s.Yaw0) * b); model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation((float)(s.X0 + (s.X1 - s.X0) * b), s.Y0 + (s.Y1 - s.Y0) * b, (float)(s.Z0 + (s.Z1 - s.Z0) * b)); } // v0.3.7 (F23): thrown again from a still: the plain frame the still was drawn in
+        else { var (at, turn) = Where(ref s); model = Matrix4x4.CreateScale(s.Size) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at + new Vector3((float)_c.OriginX, 0, (float)_c.OriginZ)); } // v0.3.7 (F23): where and how he is drawn now (the blend of the last two ticks), not the newest tick's place
         var push = new Vector3(s.Vel.X, Math.Clamp(s.Rise, -15, 15), s.Vel.Y); if (!float.IsFinite(push.X + push.Y + push.Z)) push = Vector3.Zero; if (push.Length() > 20) push *= 20 / push.Length(); // the rules' throw, never past the fastest they make
-        live.Start(r, _liveStart, _livePrev, OneTick, model, push, s.Act == Act.Dead); _slotPiece[r] = -1; _liveHeld[r] = false; _livePartner[r * 2] = _livePartner[r * 2 + 1] = -1;
+        live.Start(r, _liveStart, _livePrev, OneTick, model, push, s.Act == Act.Dead, s.Kind < _liveShapeOf.Length ? _liveShapeOf[s.Kind] : 0); /* v0.3.7 (F15): his kind's own shapes */ _slotPiece[r] = -1; _liveHeld[r] = false; _livePartner[r * 2] = _livePartner[r * 2 + 1] = -1;
         _liveLostBefore[r] = 0; if (_goreLevel > 0) for (var p = 1; p <= TornParts; p++) if ((s.Lost >> p & 1) != 0) { live.Drop(r, p); _liveLostBefore[r] |= (ushort)(1 << p); } // what he lost before (the gore threw it then): out of his ragdoll
-        _liveOf[r] = i; s.Live = (short)(r + 1); s.Out = 0; s.LiveFrame = r * PerSlot + _parity; return true;
+        _liveOf[r] = i; s.Live = (short)(r + 1); s.Out = 0; s.LiveFrame = r * PerSlot + _parity; _upOn[r] = false; return true;
+    }
+
+    /// <summary>v0.3.7 (F25): a dead man resting in slot r whose ground changed is thrown again from where he lies (RagdollLive.Wake: his own slot, no other is taken): live again, his
+    /// still given back.</summary>
+    private void WakeMan(RagdollLive live, int r, int i, int k, ref Slot s)
+    {
+        if (!live.Wake(r)) return; ForgetRest(r); if (_stillOf[k] == i) _stillOf[k] = -1; if (s.Still == k + 1) s.Still = 0;
+        _liveOf[r] = i; s.Live = (short)(r + 1); s.Out = 0; s.LiveFrame = r * PerSlot + _parity; _slotPiece[r] = -1; _liveHeld[r] = false; _livePartner[r * 2] = _livePartner[r * 2 + 1] = -1; _liveFree[r] = 0; _upOn[r] = false;
+    }
+
+    /// <summary>v0.3.7 (F26): whether a knocked man about to get up lies face down: as his live ragdoll lies, else as the knock threw him.</summary>
+    private bool UpFaceDown(in Slot s) => s.Live > 0 && _live is { } live && live.Lying(s.Live - 1, out var down, out _) ? down : KillClips.OnFace(s.MoveWas - KillClips.KnockBase);
+
+    /// <summary>v0.3.7 (F26): as a living man's ragdoll stops for his get-up: the get-up is turned to lie the way his ragdoll lies (hips to chest along the ground), the turn eased back to
+    /// the rules' heading over the clip (GetUp), and his last live pose kept to blend out of; so he neither spins round nor rolls over as he rises.</summary>
+    private void UpStart(int r, ref Slot s, float blend)
+    {
+        _upOn[r] = false; var kind = _kinds[s.Kind];
+        if (blend <= 0 || s.UpLeft <= 0 || s.UpClip >= kind.Source.Clips.Length || _live is not { } live || _liveSkin is not { } skin || _livePrev is null || _upHips < 0 || _upChest < 0 || !live.Lying(r, out _, out var along)) return;
+        var clip = kind.Source.Clips[s.UpClip]; Dirtside.Anim.Pose.Sample(clip, 0, _livePrev); Ragdoll.WorldJoints(skin, _livePrev, _upQ, _upP); var lies = _upP[_upChest] - _upP[_upHips]; // how the clip lies as it begins (model space)
+        var drawn = Vector3.Transform(lies, Facing(s.Yaw0 + (s.Yaw1 - s.Yaw0) * _blend)); if (new Vector2(drawn.X, drawn.Z).LengthSquared() < 1e-6f) return;
+        var turn = MathF.Atan2(along.X, along.Y) - MathF.Atan2(drawn.X, drawn.Z); turn -= MathF.Tau * MathF.Round(turn / MathF.Tau); if (!float.IsFinite(turn)) return; // Facing's heading: (sin, cos) of the yaw
+        var from = _livePoses[r]; var keep = _upFrom[r]; keep.Root = from.Root; Array.Copy(from.Local, keep.Local, Math.Min(from.Local.Length, keep.Local.Length)); keep.Translation = null;
+        _upOn[r] = true; _upBorn[r] = s.Born; _upTurn[r] = turn;
+    }
+
+    /// <summary>v0.3.7 (F26): a man getting up out of live slot r: his get-up clip as drawn now, turned by what is left of the start's turn (eased out over the clip) and blended out of his
+    /// last live pose, written as this frame's live row of the slot. The frame, or -1 (draw his clip).</summary>
+    private int GetUp(ref Slot s, int r)
+    {
+        var kind = _kinds[s.Kind]; if (_liveSkin is not { } skin || s.Clip >= kind.Source.Clips.Length || (uint)_liveRoot >= (uint)skin.Names.Length) return -1; var clip = kind.Source.Clips[s.Clip]; var p = _livePoses[r];
+        var t = Math.Clamp(s.T0 + (s.T1 - s.T0) * _blend, 0, clip.Length); Dirtside.Anim.Pose.Sample(clip, t, p); var done = clip.Length > 0 ? Math.Clamp(t / clip.Length, 0, 1) : 1; var ease = 1 - done * done * (3 - 2 * done);
+        var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, _upTurn[r] * ease); p.Root = Vector3.Transform(p.Root, turn); p.Local[_liveRoot] = Quaternion.Normalize(turn * p.Local[_liveRoot]);
+        if (s.Out > 0 && s.OutAll > 0) { var k = Math.Clamp(s.Out / s.OutAll, 0, 1); s.Out = MathF.Max(0, s.Out - _liveDt); k = k * k * (3 - 2 * k); Dirtside.Anim.Pose.Blend(p, _upFrom[r], k, p); } // his last live pose going out over ragdoll.blend
+        if (!float.IsFinite(p.Root.X + p.Root.Y + p.Root.Z)) return -1;
+        var frame = r * PerSlot + _parity; Dirtside.Anim.Pose.SkinMatrices(skin, p, _livePalettes[r]); LiveRows.Write(frame, _livePalettes[r]); _upWrote[r] = true; return frame;
     }
 
     /// <summary>The live slot's man is gone (his body left, or he goes back to his clips): his pieces fly on alone, or keep their last pose if they are at rest; <paramref name="steal"/>: the
@@ -489,8 +572,9 @@ public sealed partial class CrowdPart
     /// <summary>He stops being live. <paramref name="blend"/> seconds: his last pose is held while his clip comes in over it (the slot waits that long before it is used again).</summary>
     private void LiveStop(int r, ref Slot s, float blend, bool steal = false, bool rest = false)
     {
+        if (s.Live == r + 1 && s.Act != Act.Dead) UpStart(r, ref s, blend); else _upOn[r] = false; // v0.3.7 (F26): read his ragdoll before it is let go
         LiveEnd(r, steal, rest);
-        if (blend > 0 && s.Live == r + 1 && s.Act != Act.Dead) { var hold = r * PerSlot + 2; LiveRows.CopyFrame(s.LiveFrame, hold); _pass.LiveUpload(hold, 1); s.OutFrame = hold; s.Out = s.OutAll = blend; _liveFree[r] = blend + 0.1f; }
+        if (blend > 0 && s.Live == r + 1 && s.Act != Act.Dead) { var hold = r * PerSlot + 2; LiveRows.CopyFrame(s.LiveFrame, hold); _pass.LiveUpload(hold, 1); s.OutFrame = hold; s.Out = s.OutAll = blend; _liveFree[r] = blend + 0.1f; if (_upOn[r]) _liveFree[r] = MathF.Max(blend, s.UpLeft) + 0.1f; } // v0.3.7 (F26): the slot's rows stay his through his get-up
         s.Live = 0;
     }
 
@@ -637,6 +721,7 @@ public sealed partial class CrowdPart
             s.LiveFrame = frame; return new Vector3(LiveRows.Encode(frame), ClipFrame(pose), 0);
         }
         if (s.Still > 0) return new Vector3(LiveRows.Encode(StillFrame(s.Still - 1)), ClipFrame(pose), 0);
+        if (s.UpLeft > 0 && s.Clip == s.UpClip && s.OutFrame >= 0 && s.OutFrame / PerSlot is var up && up < _liveMost && _upOn[up] && _upBorn[up] == s.Born && GetUp(ref s, up) is var f and >= 0) return new Vector3(LiveRows.Encode(f), ClipFrame(pose), 0); // v0.3.7 (F26): getting up, turned as his ragdoll lay
         if (s.Out > 0 && s.OutAll > 0) { var k = Math.Clamp(s.Out / s.OutAll, 0, 1); s.Out = MathF.Max(0, s.Out - _liveDt); k = k * k * (3 - 2 * k); return new Vector3(pose.X, LiveRows.Encode(s.OutFrame), k); } // his clip comes in over his last live pose
         return pose;
     }
@@ -649,6 +734,7 @@ public sealed partial class CrowdPart
     private void LiveUpload()
     {
         if (_live is null) return; BugUpload(); // v0.3.2 (v032-ragdoll)
+        for (var r = 0; r < _liveMost; r++) if (_upWrote[r]) { _upWrote[r] = false; _pass.LiveUpload(r * PerSlot + _parity, 1); } // v0.3.7 (F26): a man getting up
         for (var r = 0; r < _liveMost; r++) if (_liveOf[r] >= 0) { _pass.LiveUpload(r * PerSlot + _parity, 1); if (_slotPiece[r] >= 0 && _pieces[_slotPiece[r]].Riding) _pass.LiveUpload(r * PerSlot + PieceRows + _parity, 1); } // v031-ragdoll: and the piece riding his pose
     }
 
