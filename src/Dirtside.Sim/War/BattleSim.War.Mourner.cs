@@ -382,7 +382,7 @@ public sealed partial class BattleSim
     partial void StoneLands(in Flying f, float at, ref bool took)
     {
         if (f.What != Stone) return; took = true; var struck = Closest(f.X, f.Z, MathF.Max(0.05f, Mo.StruckNear), Side.Humans, false); var by = (uint)f.By < (uint)_b.Length ? f.By : 0;
-        Blast(f.X, f.Z, 0.05f, Stone, by, struck, at, Ms.Kg);
+        Blast(f.X, f.Z, 0.05f, Stone, by, struck, at, Ms.Kg); StoneNear(f.X, f.Z); // v0.3.4 (v034-thatch): the ship's computer player notes it (BattleSim.War.HumanSky.cs)
     }
 
     /// <summary>The table: a Mourner's feet at its height in the air, every tick, standing still or not (bullets aim at it and meet it there; landed, on the ground again).</summary>
