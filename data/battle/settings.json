@@ -628,7 +628,13 @@
       "moteReach": {"name": "Motes within (m)", "means": "Of the camera. The picture only.", "range": [20, 300], "acts": "new", "more": true},
       "vents": {"name": "Smoking vents", "means": "Smoke columns over volcanic vents near the camera. The picture only.", "range": [0, 2], "step": 1, "acts": "new", "more": true}
     } },
-    {"tab": "Planet", "group": "Ground up close", "at": "planet.look.soil", "track": "v038-contract", "numbers": {"parallax": {"name": "Ground relief depth", "means": "How deep the ground's relief reads up close (1 as made, 0 flat). The picture only.", "range": [0, 3]}}},
+    {"tab": "Planet", "group": "Ground up close", "at": "planet.look.soil", "track": "v038-ground", "numbers": {
+      "parallax": {"name": "Ground relief depth", "means": "How deep the ground's relief reads up close (1 as made, 0 flat). The picture only.", "range": [0, 3]},
+      "nearDepth": {"name": "Ground relief drawn within (m)", "means": "Of the eye. 0: none. The picture only.", "range": [0, 200], "more": true},
+      "wetGloss": {"name": "Soaked ground's gloss", "means": "Roughness of the water in its low parts (lower: glossier). The picture only.", "range": [0.05, 1]},
+      "wetDark": {"name": "How much darker soaked ground gets", "means": "1 as made, 0 no darker. The picture only.", "range": [0, 2]},
+      "farCalm": {"name": "Calmer ground far off", "means": "How much alike living and dead ground look from far off (0 full contrast). Up close it stays. The picture only.", "range": [0, 1]}
+    } },
     { "tab": "War", "group": "Blood and bug juice", "at": "war.liquid", "numbers": {
       "pour": {"name": "How much bodies bleed", "means": "Times the litres in each body.", "range": [0, 10]},
       "dry": {"name": "How fast blood dries (mm an hour)", "means": "", "range": [0, 500]},
