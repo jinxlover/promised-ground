@@ -22,12 +22,13 @@ public static class HeroShare
         return 1f - t * t * (3f - 2f * t);
     }
 
-    /// <summary>Fills <paramref name="c"/>.Hero for this frame. Called once, by FrameRenderer, where it fills the frame constants (before the look slots).</summary>
-    public static void Update(ref FrameConstants c, OrbitCamera camera, float aspect, int renderWidth, Quality quality, Dirtside.Sim.Battle.BattleData.HeroLook look)
+    /// <summary>Fills <paramref name="c"/>.Hero for this frame. Called once, by FrameRenderer, where it fills the frame constants (before the look slots).
+    /// <paramref name="eye"/> is where the camera stands this frame (in first person, the eye; z is then from the eye to the commander's focus).</summary>
+    public static void Update(ref FrameConstants c, OrbitCamera camera, Vector3 eye, int renderWidth, Quality quality, Dirtside.Sim.Battle.BattleData.HeroLook look)
     {
         var steps = MathF.Max(quality.HeroSteps, 0f);
         var share = ZoomShare(camera.ViewWidthMetres, camera.HasEye, look.Near, look.Far) * (steps > 0f ? 1f : 0f);
-        c.Hero = new Vector4(share, camera.ViewWidthMetres / Math.Max(renderWidth, 1), Vector3.Distance(camera.Position(aspect), camera.Focus), steps);
+        c.Hero = new Vector4(share, camera.ViewWidthMetres / Math.Max(renderWidth, 1), Vector3.Distance(eye, camera.Focus), steps);
         Last = c.Hero;
     }
 }
