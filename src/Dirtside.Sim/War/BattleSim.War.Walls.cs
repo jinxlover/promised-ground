@@ -132,6 +132,7 @@ public sealed partial class BattleSim
         var yaw = host.Yaw + host.Out * MathF.PI / 2; var snapped = o with { X = at.X, Z = at.Y, ToX = at.X + MathF.Sin(yaw) * 10, ToZ = at.Y + MathF.Cos(yaw) * 10 };
         return CanBuild(snapped, ignore, true, true);
     }
+    private const string SealedWords = "Sealed"; // its label while resin holds it shut (Engineers clean it)
     private const string PutOnWall = "Put it on a wall", NotAtWallEnd = "Too near the wall's end", GatesApart = "Too near another gate";
 
     /// <summary>GiveWar's Build for a kind that stands on a wall: the order as the host takes it, snapped onto the wall (the window's ghost snaps the same way with WallMath). False: as told.</summary>
@@ -259,7 +260,7 @@ public sealed partial class BattleSim
     /// Clean counts it). True: the team's work went there.</summary>
     private bool WallMend(Structure s, float team)
     {
-        if (s.Sealed) { s.Clean += team; if (s.Clean >= MathF.Max(0.5f, Gt.Clean)) { s.Sealed = false; s.Clean = 0; s.Version++; } return true; }
+        if (s.Sealed) { s.Clean += team; if (s.Clean >= MathF.Max(0.5f, Gt.Clean)) { s.Sealed = false; s.Clean = 0; if (ReferenceEquals(s.Why, SealedWords)) s.Why = ""; s.Version++; } return true; }
         if (!IsWallLine(s) || s.Ditch == 0 || s.Built < 1) return false; s.Clean += team; if (s.Clean < MathF.Max(0.5f, Wl.Redig)) return true; s.Clean = 0;
         var st = BitOperations.TrailingZeroCount(s.Ditch); s.Ditch &= ~(1UL << st); s.Version++;
         if (LaidSpan(s, st, out var lo, out var hi)) { var p = WallDitch(s, lo); var q = WallDitch(s, hi); GroundTrench(p.X, p.Y, q.X, q.Y, Side.Humans, bare: true); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Trench, p.X, p.Y, 0, new Vector3(q.X - p.X, 0, q.Y - p.Y), 0.6f)); _w!.CoverVersion++; }
@@ -334,7 +335,7 @@ public sealed partial class BattleSim
     private void SealGates(float x, float z)
     {
         var r = MathF.Max(1, _d.Spray.Splash * 2.4f);
-        foreach (var s in _w!.Buildings) { if (!s.Stands || s.Side != Side.Humans || KindOf(s).Does != Purpose.Gate) continue; var d = KindOf(s); if (MathF.Abs(s.X - x) > d.HalfWide + r || MathF.Abs(s.Z - z) > d.HalfWide + r || !Inside(s, d, x, z, r)) continue; if (!s.Sealed) { s.Sealed = true; s.Clean = 0; s.Version++; } }
+        foreach (var s in _w!.Buildings) { if (!s.Stands || s.Side != Side.Humans || KindOf(s).Does != Purpose.Gate) continue; var d = KindOf(s); if (MathF.Abs(s.X - x) > d.HalfWide + r || MathF.Abs(s.Z - z) > d.HalfWide + r || !Inside(s, d, x, z, r)) continue; if (!s.Sealed) { s.Sealed = true; s.Clean = 0; s.Why = SealedWords; s.Version++; } }
     }
 
     /// <summary>A Glue bug of an attack, day or night: a gate of ours within its throw gets its resin. True: thrown. Any thread: itself and a deed.</summary>
@@ -358,7 +359,7 @@ public sealed partial class BattleSim
             if (bk.Owner[s.Slot] != s.Number) return; for (var p = bk.First[s.Slot]; p < bk.First[s.Slot] + bk.Count[s.Slot]; p++) { if (!Standing(bk, p)) continue; bk.State[p] = DefenceBook.Cut; bk.Hp[p] = 0; WallPieceDown(bk, p, s, quiet); }
             return;
         }
-        if (s.Side != Side.Humans || s.Long > 0 || !Joint(d)) return; if (d.Does == Purpose.Gate) { if (_gateWant.Length > s.Slot) _gateWant[s.Slot] = 0; s.Open = 0; s.Sealed = false; } GapsCut(s);
+        if (s.Side != Side.Humans || s.Long > 0 || !Joint(d)) return; if (d.Does == Purpose.Gate) { if (_gateWant.Length > s.Slot) _gateWant[s.Slot] = 0; s.Open = 0; s.Sealed = false; if (ReferenceEquals(s.Why, SealedWords)) s.Why = ""; } GapsCut(s);
     }
 
     /// <summary>The gap a fallen building of ours left in a wall is cut: mending stands the cribs again (unless another building still stands across them).</summary>

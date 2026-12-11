@@ -542,6 +542,14 @@ Each track writes its own part below, under its own heading, and nothing else in
 ### 1j.2 v034-garrison: the gun tower, the Muster hall, the sections' jobs, the plated bunker
 
 ### 1j.3 v034-walls: the wall, the gate, the Ridge
+No new keys. **Wall** (build list): drawn like wire: click where it starts, click each corner, right-click to end; Shift straight, Ctrl no snap. All of it must lie inside our
+influence ("Outside our influence"). It is built stretch by stretch by Engineers, labourers or the Construction Vehicle; a ditch is dug outside it and a step heaped inside.
+**Gate** (build list): point at one of our walls and click: it snaps onto the wall, across it, facing out. Off a wall: "Put it on a wall". It opens for our men and vehicles and shuts by
+itself when bugs come near; there is no button. Its label says "Sealed" when Glue resin holds it shut: send Engineers (Mend) to clean it.
+**Men on a wall:** select squads and right-click on or near a wall: they go up on its step, facing out, along the whole joined wall (as a trench). **O** with the fall-back flag on a wall:
+they fall back onto its step. **Mend** (Engineers) on a wall stands breached cribs again (once the gap is empty) and digs a filled ditch again.
+**Playing as the bugs:** **Ridge** (grow list): drawn like a line; each end inside the Hive's circles or near a nest with a Psybug. Builder bugs grow it from its start; it costs
+nothing. Take it back as any growing (it becomes turf again). Against our walls: Attack a wall or gate (the nest cuts it, Biters fastest), send a Verger household along it, Dig under it.
 
 ### 1j.4 v034-hive: housing warrens, the Cistern, the Listening floor, husks and ruins, Wide baskets
 
