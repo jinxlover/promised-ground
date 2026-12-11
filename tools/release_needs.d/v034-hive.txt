@@ -1,0 +1,6 @@
+# v0.3.4 (v034-hive, B16, B26): files the game opens that this track added: the Cistern and the Listening floor as they stand, and their ruins (their husks).
+# The four Grow cards (assets/ui/cards/building.warren_low, .warren_tall, .cistern, .listening_floor) and the lesson picture (lesson.loads) go onto the icon sheet (atlas), already listed.
+assets/places/cistern.place
+assets/places/cistern_ruin.place
+assets/places/listening_floor.place
+assets/places/listening_floor_ruin.place
