@@ -303,7 +303,7 @@ public sealed partial class BattleSim
             var p = _posts[k]; if (p.Missing || p.Kind == 0 || p.Owed || p.Coming || Standing(_squads[FirstPostSquad + k]) > 0) continue; var s = PostBuilding(p); if (s is null || !s.Stands || s.Doomed) continue;
             // v0.3.5 (v035-orders, C11): it crews it again; it takes it down only when there is no room for more people (a new one would wait the same); short of food it waits
             var crew = Math.Clamp(KindOf(s).Crew, 1, _squads[FirstPostSquad + k].Count); if (!PopRoom(crew)) { HumanDecide(KeyPostDown, new Told(OrderKind.Deconstruct, s.Number, s.X, s.Z)); return; }
-            if (!CanPay(Side.Humans, RecrewCost(crew))) continue; HumanDecide(KeyPostDown, new Told(OrderKind.Recrew, s.Number, s.X, s.Z)); return;
+            if (!HumanAfford(RecrewCost(crew))) continue; /* v0.3.5 review: the store less what its outlines are owed (shipai's HumanAfford), as every pay test of the computer player */ HumanDecide(KeyPostDown, new Told(OrderKind.Recrew, s.Number, s.X, s.Z)); return;
         }
     }
 

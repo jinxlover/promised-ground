@@ -77,16 +77,8 @@ public sealed partial class BattleSim
     private Cost OrderPrice(in Told o)
     {
         if ((uint)o.What >= (uint)_d.Buildings.Length) return default; var d = _d.Buildings[o.What]; if (!Lined(d)) return d.Cost;
-        if (o.Force) return WallUnder(o.X, o.Z, MathF.Max(0.5f, Gt.Snap), out _, out _) is { } host ? PlatingOver(d, host) : d.Cost; // v035-siege's plating, over the wall under it
+        if (o.Force) return WallUnder(o.X, o.Z, MathF.Max(0.5f, Gt.Snap), out _, out _) is { } host ? PlatePrice(d, host.Long) : d.Cost; // v035-siege's plating, over the wall under it (v0.3.5 review: siege's own PlatePrice, one price in one place)
         return LineCost(d, LineLength(o));
-    }
-
-    /// <summary>Review 2: what plating the wall host with the lined row d costs: d's line over the host's length less the host's own line (what v035-siege's PlatePrice charges, the
-    /// wall under it being the row d improves), never below nothing.</summary>
-    private Cost PlatingOver(BattleData.BuildingData d, Structure host)
-    {
-        var all = LineCost(d, host.Long); var old = LineCost(KindOf(host), host.Long);
-        return new Cost(Math.Max(0, all.Iron - old.Iron), Math.Max(0, all.Copper - old.Copper), Math.Max(0, all.Coal - old.Coal), Math.Max(0, all.Food - old.Food), Steel: Math.Max(0, all.Steel - old.Steel), Stone: Math.Max(0, all.Stone - old.Stone));
     }
 
     // ---- Makes at the ship

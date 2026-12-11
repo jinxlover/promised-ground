@@ -47,6 +47,7 @@ public sealed partial class BattleSim
     partial void HumanPlugCall(int n, ref Told? o)
     {
         if (_w is not { } w) return; var near = MathF.Max(0, _d.HumanAi.PlugNear); if (near <= 0) return; var ship = w.Ship; var list = w.Buildings;
+        if (CallRow(n) is not { } row || !HumanAfford(CallPrice(row))) return; // v0.3.5 review: never the iron or coal its own outlines are owed (shipai's HumanAfford)
         Span<int> tried = stackalloc int[4]; var triedN = 0;
         while (triedN < tried.Length)
         {
