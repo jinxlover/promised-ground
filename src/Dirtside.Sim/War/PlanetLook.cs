@@ -91,10 +91,10 @@ public sealed partial class BattleData
         float[]? Glow = null, float SmokeChance = 0.35f, float[]? Sway = null, float[]? Dust = null);
     /// <summary>v0.3.3 (contract; v033-perf, H04): Relight: smoke light grids redone a frame; RelightNew: new clouds lit at once on top; GroundCoarse: from how many metres of ground a pixel the
     /// far ground is shaded once per 2x2 pixels (planet.json look.frames).
-    /// v0.3.8 (speed): PreloadMB: model textures loaded ahead of need after a battle loads, at most this many MB (G02); BounceWideFrom: from this view width (m) the bounce light is worked out
+    /// v0.3.8 (speed): BounceWideFrom: from this view width (m) the bounce light is worked out
     /// on every other pixel (G04); GrassWide: from this view width (m) grass ends where a tuft is under a pixel (G05); GrassNear: full grass this near (m) a low camera, times the close-up
     /// share (G28); GroundCoarser: from how many metres of ground a pixel the far ground is shaded once per 4x4 pixels (G06).</summary>
-    public sealed record FramesLook(int Relight = 4, int RelightNew = 2, float GroundCoarse = 0.2f, float PreloadMB = 1500, float BounceWideFrom = 100, float GrassWide = 150,
+    public sealed record FramesLook(int Relight = 4, int RelightNew = 2, float GroundCoarse = 0.2f, float BounceWideFrom = 100, float GrassWide = 150,
         float GrassNear = 30, float GroundCoarser = 0.6f);
 
     /// <summary>How the ground varies over the planet (planet.json "look" "ground"; item 32, look-wire W4). The picture only: the rules never read it. Every key is needed:
