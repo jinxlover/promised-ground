@@ -21,6 +21,8 @@ namespace Dirtside.Render;
 /// frame samples a different point inside every cell (a low-discrepancy walk) and keeps look.linger.keep (per sixtieth of a second) of the last frame's grid, reprojected, so over a few frames every
 /// cell holds the average over its whole volume; the picture reads the grid through a smooth (B-spline) filter across, so no cell edge shows. Up to all the puffs
 /// reach a group of cells (before, past 128 the rest were dropped in that 8 x 8 block).
+/// v0.3.8 (air, G24): close up, the grid also holds a thin dust over the ground near the focus (look.air, frame.lookAir), lit by the sun through the
+/// shadows, so a low sun throws shafts through it; then it runs even with no puffs. At wide views there is no dust and nothing changes.
 /// </summary>
 public sealed unsafe class FogGrid : IDisposable
 {
@@ -56,6 +58,8 @@ public sealed unsafe class FogGrid : IDisposable
     private readonly Puff[] _puffs = new Puff[MostPuffs];
     private readonly PuffGpu[] _drawn = new PuffGpu[MostPuffs];
     private int _next, _count, _turn;
+    /// <summary>v0.3.8 (air): the grid is drawn this frame (puffs, or dust near the focus).</summary>
+    private bool _on;
     private Push _push;
     /// <summary>Last frame's unjittered view-projection and eye, for the grid kept from it; false when there is nothing worth keeping (none drawn, a cut, the zero point moved).</summary>
     private Matrix4x4 _lastViewProj; private Vector3 _lastEye; private bool _kept; private long _lastTick;
@@ -151,17 +155,23 @@ public sealed unsafe class FogGrid : IDisposable
             _drawn[_count++] = new PuffGpu { At = new Vector4(at, radius), Look = new Vector4(p.Albedo, density), More = new Vector4(p.Seed, p.Ragged, 0, 0) };
         }
         Most = Math.Max(Most, _count);
-        constants.Fog = new Vector4(Slices, Far, _count > 0 ? 1 : 0, 1);
+        // v0.3.8 (air, G24): the grid also runs with no puffs while there is dust in the air near the focus (frame.lookAir.x, filled before this by
+        // LookSlots.Air: the dust times the close-up share). At wide views that is 0, and with no puffs nothing is recorded, as before.
+        _on = _count > 0 || constants.LookAir.X > 0f;
+        constants.Fog = new Vector4(Slices, Far, _on ? 1 : 0, 1);
         // Last frame's grid is kept only if it was drawn and the view it was drawn from is the one the frame says came before (no cut, no skipped frame).
         var eye = new Vector3(constants.Camera.X, constants.Camera.Y, constants.Camera.Z);
         // look.linger.keep is the share kept per sixtieth of a second, so the puffs settle in the same time at any frame rate (a share per frame settled
         // three times slower at 20 frames a second than at 60).
         var tick = System.Diagnostics.Stopwatch.GetTimestamp(); var dt = _lastTick == 0 ? 1 / 60.0 : Math.Clamp((tick - _lastTick) / (double)System.Diagnostics.Stopwatch.Frequency, 0, 0.25); _lastTick = tick;
         var keep = _kept && constants.PrevViewProj == _lastViewProj ? Math.Clamp(MathF.Pow(Math.Clamp(linger.Keep, 0f, 0.97f), (float)(dt * 60)), 0f, 0.97f) : 0f;
-        var lastEye = _lastEye; _lastViewProj = constants.ViewProjNoJitter; _lastEye = eye; _kept = _count > 0;
-        if (_count == 0) return;
-        _drawn.AsSpan(0, _count).CopyTo(new Span<PuffGpu>((void*)_mapped, MostPuffs));
-        _up.Flush((long)_count * sizeof(PuffGpu));
+        var lastEye = _lastEye; _lastViewProj = constants.ViewProjNoJitter; _lastEye = eye; _kept = _on;
+        if (!_on) return;
+        if (_count > 0)
+        {
+            _drawn.AsSpan(0, _count).CopyTo(new Span<PuffGpu>((void*)_mapped, MostPuffs));
+            _up.Flush((long)_count * sizeof(PuffGpu));
+        }
         _turn ^= 1;
         _push = new Push { Params = new Vector4(_count, (float)(Now % 1000), keep, 0), Wind = new Vector4(Wind, 0), Eye = new Vector4(lastEye, 0) };
     }
@@ -169,10 +179,10 @@ public sealed unsafe class FogGrid : IDisposable
     private static float Smooth(float a, float b, float x) { var t = Math.Clamp((x - a) / (b - a), 0f, 1f); return t * t * (3 - 2 * t); }
 
     /// <summary>After the opaque scene (colour in SceneTargets.ColorReadLayout), before the marched clouds: fills, lights, sums and lays the
-    /// grid over the picture; leaves colour as it found it. False: no puffs, nothing recorded.</summary>
+    /// grid over the picture; leaves colour as it found it. False: no puffs and no dust, nothing recorded.</summary>
     public bool Record(CommandBuffer commands, in FrameInfo frame)
     {
-        if (_count == 0) return false;
+        if (!_on) return false;
         // Last frame's reads of the grid are done before it is filled again.
         Sync.Memory(commands, VkPipelineStageFlags.ComputeShaderBit, VkPipelineStageFlags.ComputeShaderBit,
             VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);

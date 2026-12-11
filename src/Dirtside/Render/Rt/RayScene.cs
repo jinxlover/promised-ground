@@ -29,8 +29,9 @@ public sealed record RayBudget
     public float BiasPerMetre { get; init; } = 0.0015f;
     /// <summary>How much of the ambient light is the traced bounce (the rest the old two-colour sky).</summary>
     public float BounceShare { get; init; } = 1f;
-    /// <summary>Fog slices between sun rays (1 = every slice).</summary>
-    public int FogEvery { get; init; } = 1;
+    /// <summary>v0.3.8 (air, G24): frames between a fog cell's sun rays (1 = every frame; 2 = every other frame, as a chessboard over the cells that swaps
+    /// each frame, the frames between keeping the cell's last light). From planet.json look.air.fogEvery; fog_inject.comp reads it as rt.biases.w.</summary>
+    public int FogEvery { get; init; } = Math.Max(1, Dirtside.Sim.Battle.BattleData.GameLook.Air.FogEvery);
     /// <summary>Triangles of close-up bodies skinned and rebuilt each frame.</summary>
     public int HeroTriangles { get; init; } = 60_000;
     /// <summary>Metres across the ground from where the camera looks within which crowd bodies off screen still cast.</summary>
