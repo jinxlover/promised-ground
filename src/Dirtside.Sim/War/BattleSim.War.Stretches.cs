@@ -156,7 +156,7 @@ public sealed partial class BattleSim
     private void LayPiece(Structure s, float t0, float t1)
     {
         var d = KindOf(s); var bd = _d.Builders; var a = LineStart(s); var dir = Along(s); var p = a + dir * MathF.Min(t0, t1); var q = a + dir * MathF.Max(t0, t1); _w!.CoverVersion++;
-        if (!Dug(d)) return; if (d.Does == Purpose.Trench) { GroundTrench(p.X, p.Y, q.X, q.Y, Side.Humans); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Trench, p.X, p.Y, 0, new Vector3(q.X - p.X, 0, q.Y - p.Y), 0.6f)); }
+        if (!Dug(d)) { if (d.Does == Purpose.Wall) LayWall(s, t0, t1); /* v0.3.4 (v034-walls): its ditch and fire step (BattleSim.War.Walls.cs) */ return; } if (d.Does == Purpose.Trench) { GroundTrench(p.X, p.Y, q.X, q.Y, Side.Humans); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Trench, p.X, p.Y, 0, new Vector3(q.X - p.X, 0, q.Y - p.Y), 0.6f)); }
         else { var m = (p + q) / 2; GroundMound(m.X, m.Y, bd.BankRadius, bd.BankHeight, Side.Humans); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Mound, m.X, m.Y, bd.BankHeight, default, bd.BankRadius)); }
     }
 

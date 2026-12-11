@@ -48,7 +48,7 @@ public sealed partial class PlacesPart
         {
             _piecesAt = c.Sim.Tick; _piecesN = _war.CopyPieces(_piecesNow); if (_piecesN == _piecesNow.Length && _piecesNow.Length < 1 << 15) { Array.Resize(ref _piecesNow, _piecesNow.Length * 2); _piecesN = _war.CopyPieces(_piecesNow); }
             var hash = _piecesN; for (var i = 0; i < _piecesN; i++) hash = hash * 31 + _piecesNow[i].State * 7 + (int)(_piecesNow[i].X * 4) + (int)(_piecesNow[i].Z * 4) * 3;
-            if (hash != _piecesHash) { _piecesHash = hash; Changed(_wireWhole); Changed(_wireSag); Changed(_wireCut); Changed(_wireFlat); Changed(_wirePicket); Changed(_trapUp); Changed(_trapDown); MinesChanged(); /* v0.3.2 (v032-field) */ }
+            if (hash != _piecesHash) { _piecesHash = hash; Changed(_wireWhole); Changed(_wireSag); Changed(_wireCut); Changed(_wireFlat); Changed(_wirePicket); Changed(_trapUp); Changed(_trapDown); MinesChanged(); /* v0.3.2 (v032-field) */ WallsChanged(); /* v0.3.4 (v034-walls) */ }
         }
         for (var i = 0; i < _piecesN; i++)
         {
@@ -61,7 +61,9 @@ public sealed partial class PlacesPart
             }
             else if (p.Kind == 2) { var k = p.State == 5 ? _trapDown : _trapUp; if (k is not null) Add(k, Piece(at, p.Yaw + seed * 0.8f - 0.4f, seed)); }
             else if (p.Kind == 3) MinePiece(p, at, seed); // v0.3.2 (v032-field, G10): land mines (FieldDraw.cs)
+            else if (p.Kind is 4 or 5) WallPiece(c, i, p, at, seed); // v0.3.4 (v034-walls): a wall's cribs and posts, a Ridge's pieces (WallDraw.cs)
         }
+        GateLeaves(c); // v0.3.4 (v034-walls): the gates' leaves, by how open they are (WallDraw.cs)
         // Spotlights: the head on each standing tower; a shining one's pool and beam.
         var n = _war.CopyLights(_lightsNow); var beam = light?.Beam ?? 1;
         for (var i = 0; i < n; i++)
