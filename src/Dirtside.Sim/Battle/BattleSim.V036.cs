@@ -98,4 +98,6 @@ public sealed partial class BattleSim
     partial void HouseIdle(Household h, ref bool idle);
     /// <summary>BugGive, OrderKind.Make with Force: the place's raise repeats, or stops repeating.</summary>
     partial void BugRepeat(in Told o);
+    /// <summary>RaiseHouse, once a free slot is taken (every household raised, in a battle and in a war, the war's first ones at its start included): the Records' HousesRaised.</summary>
+    partial void HouseRaised(int nest);
 }
