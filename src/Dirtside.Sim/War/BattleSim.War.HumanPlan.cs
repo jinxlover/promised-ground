@@ -13,6 +13,7 @@ public sealed partial class BattleSim
     private void HumanPlan(HumanNameTable n)
     {
         var w = _w!; var h = _d.HumanAi; var ship = w.Ship; if (ship.Ruin) return;
+        HumanBuilders(n); // v0.3.6 (v036-minds, D03): its own outlines get its own Engineers first (BattleSim.War.HumanBuilders.cs)
         // a. homes, when the room left under the cap is short (and the cap can still grow)
         if (PopUsed() + PopReserved() + h.PopSpare > PopCap() && PopCap() < _d.Population.Most && !PendingOf(Purpose.Home))
             foreach (var k in n.Homes) { if (k < 0 || !Unlocked(_d.Buildings[k].Needs) || !HumanAfford(_d.Buildings[k].Cost)) continue; HumanPlaceNear(KeyHome, k); break; } // v0.3.5 (v035-shipai, C02): HumanAfford in every pay test
@@ -27,10 +28,11 @@ public sealed partial class BattleSim
         // g. rifle squads while food is spare, then each make of its list until so many stand
         if (people < most && n.SquadMake >= 0 && Stored(Side.Humans, Good.Food) > h.FoodKeep + _d.Makes[n.SquadMake].Food && RifleSquads() < h.SquadsMost && HumanMake(KeySquad, n.SquadMake)) people++;
         for (var i = 0; i < n.Makes.Length && people < most; i++) { var m = n.Makes[i]; if (m < 0 || Standing(n, _d.Makes[m].Made) >= n.MakesMany[i]) continue; if (HumanMake(KeyMake + i, m)) people++; }
+        HumanWalls(n); // v0.3.6 (v036-minds, D07): its first wall is paid from the landing stone before its bunkers and the Magazine (BattleSim.War.Walls.cs)
         HumanGuns(n); // h.
         HumanDefences(n);
         // v0.3.4 (contract): each track's own thought, in its own file (BattleSim.V034.cs names them); one decision each at most, through HumanDecide like the rest
-        HumanStores(n); HumanGarrison(n); HumanWalls(n); HumanRuins(n); HumanPosts(n); HumanSky(n);
+        HumanStores(n); HumanGarrison(n); HumanRuins(n); HumanPosts(n); HumanSky(n);
         HumanPlates(n); // v0.3.5 (contract; v035-siege, C14): it plates its walls (BattleSim.V035.cs)
         HumanBore(n); // v0.3.6 (contract; v036-bore, D15): its Bore rig, its bores, its answer to a bug bore; always the last line (BattleSim.V036.cs)
     }
@@ -87,7 +89,7 @@ public sealed partial class BattleSim
     /// <summary>Make one at the ship or another line, if it may be made and paid now and none of it waits at any line already. True: decided.</summary>
     private bool HumanMake(int key, int make)
     {
-        var ship = _w!.Ship; if (make < 0 || ship.Ruin || WaitsAnywhere(make) || WhyNot(make) != "" || HumanLine(make) is not { } at) return false; HumanDecide(key, new Told(OrderKind.Make, at.Number, What: make)); return true; // v0.3.4 (v034-garrison, B10): at the ship, a Muster hall or the Quarters, whichever has fewest waiting (BattleSim.War.Muster.cs)
+        var ship = _w!.Ship; if (make < 0 || ship.Ruin || WaitsAnywhere(make) || WhyNot(make) != "" || !HumanAfford(_d.Makes[make].Cost) && !(_d.Makes[make].Made == Made.Engineers && EngineerTeams() == 0) /* v0.3.6 (v036-minds, D05): what its outlines are owed comes first; but with no Engineers left nothing would ever build them, so a team is made from the plain store */ || HumanLine(make) is not { } at) return false; HumanDecide(key, new Told(OrderKind.Make, at.Number, What: make)); return true; // v0.3.4 (v034-garrison, B10): at the ship, a Muster hall or the Quarters, whichever has fewest waiting (BattleSim.War.Muster.cs)
     }
 
     /// <summary>How many of what a make gives stand now: officers with their squads, Clearing squads, transports, Ploughs, rifle squads, Engineers teams, labourers.</summary>
@@ -125,7 +127,14 @@ public sealed partial class BattleSim
     {
         var w = _w!; var ship = w.Ship; if (Head(ship, true) >= 0) return;
         { var asked = false; HumanSkyResearch(ref asked); if (asked) return; } // v0.3.4 (contract; v034-thatch): sky guns first once a flyer was seen
-        foreach (var r in n.Research) { if (r < 0 || w.Known.Contains(_d.Makes[r].Name)) continue; HumanDecide(KeyResearch, new Told(OrderKind.Research, -1, What: r)); return; } // ResearchOrder queues what it needs first
+        foreach (var r in n.Research) { if (r < 0 || w.Known.Contains(_d.Makes[r].Name)) continue; if (!HumanAfford(_d.Makes[FirstPaid(r)].Cost)) return; /* v0.3.6 (v036-minds, D05): it waits (its list is an order) until what is paid first is free of what its outlines are owed */ HumanDecide(KeyResearch, new Told(OrderKind.Research, -1, What: r)); return; } // ResearchOrder queues what it needs first
+    }
+
+    /// <summary>v0.3.6 (v036-minds, D05): the research the ship's line pays first when r is asked for: its first unknown need, in the order ResearchOrder queues them (Chain), else r.
+    /// Once a thought at most; the chain on the stack.</summary>
+    private int FirstPaid(int r)
+    {
+        if ((uint)r >= (uint)_d.Makes.Length) return r; Span<int> chain = stackalloc int[_d.Makes.Length]; Span<bool> seen = stackalloc bool[_d.Makes.Length]; var c = 0; Chain(r, chain, seen, ref c, 0); return c > 0 ? chain[0] : r;
     }
 
     // ---- What the works make
@@ -199,14 +208,15 @@ public sealed partial class BattleSim
         var ship = new Vector2(w.Ship.X, w.Ship.Z); Span<bool> tried = patches.Length <= 1024 ? stackalloc bool[patches.Length] : new bool[patches.Length];
         for (var i = 0; i < n.MineGood.Length; i++)
         {
-            var g = n.MineGood[i]; if (g == Good.None || MinesOn(g) >= n.MinesMany[i]) continue; var mk = MineFor(n, g); if (mk < 0 || Rising(mk) || !HumanAfford(_d.Buildings[mk].Cost)) continue; var far = -1; tried.Clear(); // v0.3.4 (v034-stores)
-            var md = _d.Buildings[mk]; var mineWhole = MathF.Sqrt(md.HalfWide * md.HalfWide + md.HalfDeep * md.HalfDeep); // v0.3.5 (v035-shipai, C01): the depth of influence its mine needs (HumanPlace)
+            var g = n.MineGood[i]; if (g == Good.None || MinesOn(g) >= n.MinesMany[i]) continue; var mk = MineFor(n, g); if (mk < 0 || Rising(mk)) continue; var far = -1; tried.Clear(); /* v0.3.6 (v036-minds, D06): its price is asked where it is placed (HumanPlace), so a far field still gets its depot */ // v0.3.4 (v034-stores)
+            var md = _d.Buildings[mk]; var mineWhole = MathF.Sqrt(md.HalfWide * md.HalfWide + md.HalfDeep * md.HalfDeep); var pays = HumanAfford(md.Cost); /* v0.3.6 (v036-minds, D06) */ // v0.3.5 (v035-shipai, C01): the depth of influence its mine needs (HumanPlace)
             for (var pass = 0; pass < patches.Length; pass++)
             {
                 var best = -1; var bd = float.MaxValue;
                 for (var p = 0; p < patches.Length; p++) { var f = patches[p]; if (tried[p] || !f.Found || f.Good != g || f.Left <= 0) continue; var d = Vector2.DistanceSquared(ship, new(f.X, f.Z)); if (d < bd) { bd = d; best = p; } }
                 if (best < 0) break; tried[best] = true; var field = patches[best];
                 if (EdgeDepth(field.X, field.Z) < -field.Radius) { if (far < 0) far = best; continue; } // outside our influence: a depot towards it, if nothing nearer will do
+                if (!pays) { far = -1; break; } // v0.3.6 (v036-minds, D06): a field inside the edge waits for the mine's price; no depot toward a farther one meanwhile
                 if (HumanPlace(KeyMine + i, mk, new Vector2(field.X, field.Z), 0, MathF.Max(2, field.Radius / 3), ship)) return;
                 if (far < 0 && EdgeDepth(field.X, field.Z) < mineWhole) far = best; // v0.3.5 (v035-shipai, C01): only just inside the edge and its mine fits nowhere: a depot towards it widens it
             }

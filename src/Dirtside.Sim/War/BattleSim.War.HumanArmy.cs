@@ -202,7 +202,7 @@ public sealed partial class BattleSim
         if (at.Queue.Count > 0) { HumanDecide(KeyUnkit, new Told(OrderKind.Unmake, at.Number, What: 0)); return; } // no fitting is going on, so a kit waiting there is one given up: taken off
         for (var e = 0; e < n.Kits.Length; e++)
         {
-            var kit = n.Kits[e]; if (kit < 0 || !Unlocked(_d.Kits[kit].Needs) || !CanPay(Side.Humans, _d.Kits[kit].Cost)) continue; var bit = 1 << kit; var have = 0; var pick = -1; var pd = float.MaxValue;
+            var kit = n.Kits[e]; if (kit < 0 || !Unlocked(_d.Kits[kit].Needs) || !HumanAfford(_d.Kits[kit].Cost) /* v0.3.6 (v036-minds, D05): what its outlines are owed comes first */) continue; var bit = 1 << kit; var have = 0; var pick = -1; var pd = float.MaxValue;
             for (var k = 0; k < Infantry; k++)
             {
                 var q = _squads[k]; if (q.Used == 0 || q.Able == 0 || q.Trade != Trade.Soldiers) continue; if ((KitsOf(q) & bit) != 0) { have++; continue; }

@@ -55,6 +55,7 @@ public sealed partial class BattleSim
     partial void HumanSkyResearch(ref bool asked)
     {
         if (_humans.FlyerAt < 0) return; SkyNames(); var r = _skyGunsMake; if (r < 0 || _w!.Known.Contains(_d.Makes[r].Name)) return;
+        if (!HumanAfford(_d.Makes[FirstPaid(r)].Cost)) { asked = true; return; } // v0.3.6 (v036-minds, D05): it waits for what its outlines are owed; nothing else is researched first
         HumanDecide(KeyResearch, new Told(OrderKind.Research, -1, What: r)); asked = true;
     }
 
