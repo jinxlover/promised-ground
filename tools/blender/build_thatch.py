@@ -15,13 +15,16 @@ Shape (Blender metres: X the front, Y the left, Z up; the game gets X front, Y u
   rollers, 0.55 m tracks whose links run (vehicle_tracks.py). Skirts of four strips a side.
 - The brass chute: round the ring a trough catches the spent cases; a chute runs from it down the right flank into a box that is always
   overflowing, cases heaped in it and spilled on the deck and the skirt (GAME_BIBLE 8.49: shown, never said).
-- The hood (thatch_hood, the "turret"): a ring, a low drum wall open at the back, two cheek walls, and seven iron slats laid like a steep roof in an
-  arc over the barrels' trunnion, each lapping the next. The first six are split by a slot down the middle the barrels pitch through; the seventh,
-  over the top, is whole and carries the spotter's slot (a raised hatch with a lid). One orange plate on the top slat. Ready-round boxes inside.
-- The barrels (thatch_barrels, the "gun"): a cradle on long trunnions, three short 30 mm barrels side by side splayed a little apart (a fan),
-  each with a holed jacket, a ring and a flash hider. They pitch from 5 to 85 degrees (never lower: they never point at the ground).
+- The hood (thatch_hood, the "turret"): the sky mount's (tools/blender/sky_mount.py, v034-sky's module, as the contract has it: one mount for the
+  Sky gun and the Thatch) on its turret ring with three barrels' room: the trunnion cheeks, the layer's hand wheels, seven iron slats on two arches,
+  the barrels' slot through the middle three, the spotter's slot low on the left, one orange plate on its back edge, the clip rack. The Thatch adds
+  plate skirts closing its sides and front from the ring to the arches (the crew ride inside; the back is open, the way in), a band on their back
+  edges, and the spotter's step under his slot (he kneels on it, his head at the slot).
+- The barrels (thatch_barrels, the "gun"): the sky mount's guns, three of them (cradle, receivers, clips, sleeves, barrels, brakes, ring sight), the
+  two side barrels splayed outward into a fan. They pitch from 5 to 85 degrees (never lower: they never point at the ground).
 Paint zones (vehicle_kit "machine"): plates (none), coat R (skirts), panel G (the number plate on the nose), accent B (the orange plate on the
-hood), band A (the back plate's stripe and the hood's rear band). Iron, brass and the barrels are unpainted.
+hood), band A (the back plate's stripe and the hood skirts' back edges). Iron, brass, the clip rack's wood and the barrels are unpainted.
+Run it after v034-sky's sky_mount.py is in the tree (it is imported from beside this file).
 Our own shapes: no other game's flak tank, no carrier hull (VEHICLES.md 148), no brown plate, no shovels.
 """
 import math
@@ -29,6 +32,7 @@ import os
 import random
 import sys
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -39,6 +43,8 @@ import common  # noqa: E402
 import vehicle_kit as vk  # noqa: E402
 import vehicle_tracks as vt  # noqa: E402
 from vehicle_kit import Piece, game  # noqa: E402
+import sky_mount as sm  # noqa: E402  (v034-sky's; it puts tools/blender/humans on the path for kit)
+import kit  # noqa: E402
 
 vt.patch_kit(vk)
 # The spent cases' brass: an unpainted zone of its own, appended so every other model's swatches stay where they are.
@@ -64,16 +70,17 @@ ROAD_R, ROAD_Z = 0.32, 0.34
 SPROCKET = (2.62, 0.58, 0.27)
 IDLER = (-2.66, 0.50, 0.25)
 ROLLERS = [(-1.0, 0.78, 0.07), (1.0, 0.78, 0.07)]
-TURRET_AT = Vector((0.15, 0.0, DECK))      # the hood's ring centre, on the deck (hull frame)
-GUN_AT = Vector((0.05, 0.0, 0.95))        # the trunnion, in the hood's frame
-HOOD_R = 1.22                             # the slats' arc round the trunnion
-SLOT_Y = 0.30                             # half the slot the barrels pitch through
-BARREL_Y = 0.17                           # the barrels' spacing
-FAN = 1.5                                 # degrees between barrels (war.json thatch.mount.fan)
-MUZZLE_X = 2.16                           # the flash hiders' mouths, in the barrels' frame
+TURRET_AT = Vector((0.15, 0.0, DECK))      # the hood's ring centre, on the deck (hull frame): the sky mount's foot
+GUN_AT = Vector((sm.PIVOT[2], sm.PIVOT[0], sm.PIVOT[1]))   # the trunnions in the hood's frame (sky_mount.PIVOT, its barrelsAt)
+FAN = 1.5                                 # degrees between barrels, outward (war.json thatch.mount.fan)
+FAN_PIVOT = 0.2                           # kit z: a side barrel turns into the fan about its sleeve's start
+SNAP_AT = 1.0                             # kit z: the wreck's left barrel ends here
 DOWN, UP = -5.0, 85.0                     # gun_pitch: it never lays lower than 5 degrees up
 MG_PINTLE = Vector((-2.55, 0.0, SHELF + 0.78))
-RING_R = 1.02
+RING_R = 1.25                             # the sky mount's turret ring (sky_mount.hood on="ring")
+SPOT_AHEAD, SPOT_LEFT, SPOT_FEET = 0.15, 0.92, 0.65   # the spotter's feet on his step, hood frame: under the slot in the second slat on the left
+KIT_ZONES = {"plate": ("plates", "z"), "orange": ("accent", "z"), "iron": ("iron", "s"), "steel": ("iron", "s"), "brass": ("brass", "s"),
+             "timber": ("wood", "s"), "rust": ("rust", "s")}
 BUDGETS = {"thatch_hull": (30000, 9000), "thatch_hull_damaged": (30000, 9000), "thatch_hood": (10000, 3000),
            "thatch_barrels": (5000, 1500), "thatch_wreck": (38000, 11000)}
 NUMBER = [0.0, 0.62, 0.38, 0.16]
@@ -180,10 +187,10 @@ def build_hull(state="repaired"):
     nose_n = Vector((DECK - tip_z, 0, tip_x - GLACIS_X)).normalized()
     # The white number plate on the nose; the driver's hatch front left with its hinges and slit; two headlamps; tow hooks.
     p.slab([(2.95, -0.22, 0.55), (2.95, 0.22, 0.55), (2.95, 0.22, 0.73), (2.95, -0.22, 0.73)], 0.02, "panel", bevel=0.004, up=(1, 0, 0))
-    p.box((1.62, 0.62, DECK + 0.04), (0.46, 0.46, 0.05), "plates", bevel=0.01)
-    for dy in (-0.16, 0.16):
-        p.hinge((1.38, 0.62 + dy, DECK + 0.07), "y", 0.12)
-    p.box((2.05, 0.62, glacis_z(2.05) + 0.04), (0.07, 0.32, 0.05), "dark", "s")
+    p.box((1.68, 0.72, DECK + 0.04), (0.42, 0.42, 0.05), "plates", bevel=0.01)
+    for dy in (-0.14, 0.14):
+        p.hinge((1.47, 0.72 + dy, DECK + 0.07), "y", 0.12)
+    p.box((2.1, 0.72, glacis_z(2.1) + 0.04), (0.07, 0.3, 0.05), "dark", "s")
     for s in (-1, 1):
         lamp = Vector((2.5, s * 1.18, 1.05))
         p.cyl(lamp, "x", 0.09, 0.15, "iron", seg=12)
@@ -193,13 +200,13 @@ def build_hull(state="repaired"):
         for y in (-0.6, 0.6):
             p.box((x + d * 0.05, y, 0.6), (0.13, 0.1, 0.08), "iron", "d")
     # The ring's base plate and the cases' trough round it (the hood turns above it).
-    p.ring((TURRET_AT.x, 0, DECK + 0.03), "z", RING_R + 0.16, RING_R + 0.03, 0.06, "iron", "s", seg=32)
-    p.ring((TURRET_AT.x, 0, DECK + 0.07), "z", RING_R + 0.20, RING_R + 0.17, 0.1, "iron", "s", seg=32)
+    p.ring((TURRET_AT.x, 0, DECK + 0.03), "z", RING_R + 0.06, RING_R - 0.12, 0.06, "iron", "s", seg=32)
+    p.ring((TURRET_AT.x, 0, DECK + 0.07), "z", RING_R + 0.12, RING_R + 0.08, 0.1, "iron", "s", seg=32)
     # The brass chute: from the trough's right rear, down onto the shelf into the case box at its right front corner; cases heaped in it and over.
     spill = state != "repaired"
     if not burnt:
         a = math.radians(-140)
-        mouth = Vector((TURRET_AT.x + (RING_R + 0.12) * math.cos(a), (RING_R + 0.12) * math.sin(a), DECK + 0.1))
+        mouth = Vector((TURRET_AT.x + (RING_R + 0.1) * math.cos(a), (RING_R + 0.1) * math.sin(a), DECK + 0.1))
         end = Vector((-1.42, -1.02, SHELF + 0.42))
         t = (end - mouth).normalized()
         L = (end - mouth).length
@@ -301,120 +308,97 @@ def build_hull(state="repaired"):
     return p, loop, step
 
 
-# ---- The hood (the turret) --------------------------------------------------------------------------------------
-def arc_pt(theta_deg, r, y):
-    """A point on the hood's arc: theta from the front (0, level) up over the top, r out from the trunnion, at side y (hood frame)."""
-    t = math.radians(theta_deg)
-    return Vector((GUN_AT.x + r * math.cos(t), y, GUN_AT.z + r * math.sin(t)))
-
-
-SLATS = [(-14 + 18 * k, -14 + 18 * k + 21) for k in range(7)]   # each slat's arc (degrees), lapping the next by 3
+# ---- The hood and the barrels: the sky mount (tools/blender/sky_mount.py, v034-sky's; the contract: "thatch imports it") ----------------------
+def from_kit(p, k, keep=None, turn=None):
+    """Every face of a sky_mount kit into Piece p, in the vehicles' Blender space (kit Z ahead, X left, Y up become X, Y, Z: a turn of the axes, the
+    winding kept, as sky_mount.to_bpy does), each layer to its paint zone (KIT_ZONES). keep(centroid) False: the face is left out (a snapped barrel);
+    turn(centroid): a 3x3 matrix and a pivot (kit space) to turn the face about first (a barrel splayed into the fan)."""
+    bm = p.bm
+    for pts, layer, *_ in k.faces:
+        name = kit.NAMES[layer] if isinstance(layer, int) else layer
+        zone, kind = KIT_ZONES.get(name, ("iron", "s"))
+        c = sum((Vector(q) for q in pts), Vector()) / len(pts)
+        if keep is not None and not keep(c):
+            continue
+        if turn is not None and (t := turn(c)) is not None:
+            m, pivot = t
+            pts = [pivot + m @ (Vector(q) - pivot) for q in pts]
+        vs = [bm.verts.new((q.z, q.x, q.y)) for q in pts]
+        try:
+            f = bm.faces.new(vs)
+        except ValueError:
+            continue
+        f.material_index = p.mat(zone, kind)
+    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-5)
 
 
 def build_hood(state="repaired"):
-    """The ring, the drum, the cheeks and the seven slats. wreck: burnt, the slats bent open like a broken fan, the spotter's lid gone."""
+    """The sky mount's hood (sm.hood: the turret ring, the trunnion cheeks, the layer's hand wheels, seven slats on two arches with the barrels' slot
+    and the spotter's slot low on the left, one orange plate on its back edge, the loader's clip rack) with three barrels' room, and what the Thatch
+    adds to it as a vehicle: plate skirts closing its sides and front from the ring up to the arches' springing line (the crew ride inside; the back
+    stays open, the way in), a band on their back edges, and the spotter's step under his slot (he kneels on it, his head at the slot: crew.spotter).
+    wreck: burnt, the slats knocked loose and bent (sm.hood's bent), the skirts holed."""
     burnt = state == "wreck"
     p = Piece("thatch_" + ("wreck_hood" if burnt else "hood"), burnt=burnt)
     rng = random.Random(53)
-    p.cyl((0, 0, 0.04), "z", RING_R, 0.08, "iron", "s", seg=32)                                        # the ring
-    # The drum: a low twelve-sided wall round the ring, open at the back (the crew get in there).
-    for k in range(12):
-        a0, a1 = 2 * math.pi * k / 12, 2 * math.pi * (k + 1) / 12
-        mid = (a0 + a1) / 2
-        if math.cos(mid) < -0.8:
-            continue
-        r = 0.98
-        q = [(r * math.cos(a0), r * math.sin(a0), 0.08), (r * math.cos(a1), r * math.sin(a1), 0.08), (r * math.cos(a1), r * math.sin(a1), 0.5), (r * math.cos(a0), r * math.sin(a0), 0.5)]
-        p.slab(q, 0.035, "plates", bevel=0.005, up=(math.cos(mid), math.sin(mid), 0))
-        p.bolt((0.99 * math.cos(mid), 0.99 * math.sin(mid), 0.15), (math.cos(mid), math.sin(mid), 0), "plates", 0.035)
-    p.box((-0.9, 0, 0.47), (0.04, 0.9, 0.06), "band", "s")                                              # the rear band over the opening
-    # The cheeks: side walls under the slats' arc, from the drum's top round to the back.
+    k = kit.Kit(0)
+    sm.hood(k, 3, "ring", bent=random.Random(54) if burnt else None)
+    from_kit(p, k)
+    # The skirts: a plate each side just outside the arches' posts, and one across the front, from the ring's top to the springing line.
+    y0, y1 = sm.HOOD_Z0 + 0.25, sm.HOOD_Z1 + 0.02          # kit z: back and front of the side skirts (Blender x)
+    lo, hi = 0.25, sm.HOOD_Y                               # kit y: the ring's top, the springing line (Blender z)
+    side = sm.HOOD_R + 0.1                                 # clear of the arches' posts and the clip rack inside
     for s in (-1, 1):
-        prof = [(0.98, 0.5)] + [((arc_pt(th, HOOD_R - 0.04, 0)).x, (arc_pt(th, HOOD_R - 0.04, 0)).z) for th in range(-14, 116, 13)] + [(-0.55, 0.5)]
-        y0, y1 = sorted((s * 0.95, s * 0.99))
-        p.side_prism(prof, y0, y1, "plates", bevel=0.005)
-        for th in (10, 50, 90):
-            q = arc_pt(th, HOOD_R - 0.25, s * 0.995)
-            p.bolt(q, (0, s, 0), "plates", 0.04)
-        p.weld(arc_pt(-10, HOOD_R - 0.05, s * 0.99), arc_pt(105, HOOD_R - 0.05, s * 0.99), (0, s, 0.2), width=0.02, step=0.12)
-    # The arched ribs the slats lie on: at the slot's edges and over the cheeks.
-    for y in (-SLOT_Y - 0.03, SLOT_Y + 0.03, -0.93, 0.93):
-        pts = [arc_pt(th, HOOD_R - 0.05, y) for th in range(-14, 117, 13)]
-        for a, b in zip(pts, pts[1:]):
-            p.span(a, b, 0.05, "iron", "s", up=(0, 1, 0))
-    # The seven slats, each a flat plate on its arc, lapping the next like tiles (each a little further out); six split by the slot.
-    for k, (a0, a1) in enumerate(SLATS):
-        lap = 0.025 * k
-        whole = k == 6
-        halves = [(-1.02, 1.02)] if whole else [(SLOT_Y, 1.02), (-1.02, -SLOT_Y)]
-        for y0, y1 in halves:
-            q = [arc_pt(a0, HOOD_R + lap, y0), arc_pt(a1, HOOD_R + lap + 0.025, y0), arc_pt(a1, HOOD_R + lap + 0.025, y1), arc_pt(a0, HOOD_R + lap, y1)]
-            if burnt and not whole:
-                # bent open: the half turned out about its outer edge
-                side = 1 if y0 > 0 else -1
-                pivot = arc_pt((a0 + a1) / 2, HOOD_R, side * 1.02)
-                ang = math.radians(rng.uniform(18, 40)) * side
-                axis = (arc_pt(a1, HOOD_R, 0) - arc_pt(a0, HOOD_R, 0)).normalized()
-                rot = Matrix.Rotation(ang, 3, axis)
-                q = [pivot + rot @ (v - pivot) for v in q]
-            mid = (Vector(q[0]) + Vector(q[2])) / 2
-            out_n = (mid - Vector((GUN_AT.x, mid.y, GUN_AT.z))).normalized()
-            p.slab(q, 0.035, "plates", bevel=0.006, up=out_n)
-            for f in (0.2, 0.8):
-                for yy in (y0 + 0.08, y1 - 0.08):
-                    bp = arc_pt(a0 + (a1 - a0) * f, HOOD_R + lap + 0.04, yy)
-                    if not burnt:
-                        p.bolt(bp, out_n, "plates", 0.035)
-        if k == 5 and not burnt:   # the one orange plate, on the left half of the slat over the top
-            q = [arc_pt(a0 + 3, HOOD_R + lap + 0.045, 0.42), arc_pt(a1 - 3, HOOD_R + lap + 0.06, 0.42), arc_pt(a1 - 3, HOOD_R + lap + 0.06, 0.9), arc_pt(a0 + 3, HOOD_R + lap + 0.045, 0.9)]
-            p.slab(q, 0.015, "accent", bevel=0.004, up=(0, 0, 1))
-    # The spotter's slot on the seventh slat: a raised hatch with a dark slit and its lid propped open (gone on the wreck).
-    hatch = arc_pt(104, HOOD_R + 0.2, -0.45)
-    p.box(hatch, (0.36, 0.42, 0.14), "plates", bevel=0.01, rot=Matrix.Rotation(math.radians(14), 3, "Y"))
-    p.box(hatch + Vector((0.1, 0, 0.05)), (0.06, 0.32, 0.05), "dark", "s")
+        q = [(y0, s * side, lo), (y1, s * side, lo), (y1, s * side, hi), (y0, s * side, hi)]
+        p.slab(q, 0.03, "plates", bevel=0.005, up=(0, s, 0))
+        p.box(((y0 + 0.05), s * (side + 0.02), (lo + hi) / 2), (0.08, 0.02, hi - lo), "band", "s")
+        for x in np.linspace(y0 + 0.2, y1 - 0.2, 4):
+            for z in (lo + 0.12, hi - 0.12):
+                if not burnt:
+                    p.bolt((x, s * (side + 0.016), z), (0, s, 0), "plates", 0.035)
+        if burnt:
+            p.hole((y0 + (y1 - y0) * (0.35 if s > 0 else 0.6), s * (side + 0.016), lo + 0.5), (0, s, 0), 0.12, seed=60 + s)
+    q = [(y1, -side, lo), (y1, side, lo), (y1, side, hi - 0.1), (y1, -side, hi - 0.1)]
+    p.slab(q, 0.03, "plates", bevel=0.005, up=(1, 0, 0))
     if not burnt:
-        p.slab([hatch + Vector((-0.2, -0.2, 0.08)), hatch + Vector((-0.2, 0.2, 0.08)), hatch + Vector((-0.42, 0.2, 0.34)), hatch + Vector((-0.42, -0.2, 0.34))], 0.025, "plates", bevel=0.005)
-        p.hinge(hatch + Vector((-0.2, 0, 0.08)), "y", 0.36)
-    # Inside: the ready-round boxes either side of the cradle, their feed chutes up to it, a seat for the layer.
-    for s in (-1, 1):
-        p.box((-0.15, s * 0.6, 0.32), (0.55, 0.28, 0.4), "iron", bevel=0.01)
-        p.span((-0.05, s * 0.6, 0.54), (GUN_AT.x - 0.1, s * 0.3, GUN_AT.z - 0.12), 0.06, "iron", "s")
-    p.box((-0.45, 0.0, 0.38), (0.3, 0.3, 0.05), "wood", "s")
-    p.span((-0.45, 0.0, 0.08), (-0.45, 0.0, 0.35), 0.04, "iron", "s")
-    # A grab rail across the back opening.
-    p.span((-0.75, -0.6, 0.62), (-0.75, 0.6, 0.62), 0.03, "iron", "s")
+        for yy in np.linspace(-side + 0.15, side - 0.15, 5):
+            p.bolt((y1 + 0.016, yy, lo + 0.12), (1, 0, 0), "plates", 0.035)
+    # The spotter's step: an iron box on the ring under the slot (kit x SPOT_LEFT to his left, Blender y), its top where his knee and foot go.
+    p.box((SPOT_AHEAD, SPOT_LEFT, (lo + SPOT_FEET) / 2), (0.55, 0.4, SPOT_FEET - lo), "iron", bevel=0.01)
+    p.span((SPOT_AHEAD + 0.25, SPOT_LEFT - 0.19, SPOT_FEET + 0.02), (SPOT_AHEAD - 0.25, SPOT_LEFT - 0.19, SPOT_FEET + 0.02), 0.025, "iron", "d")
     return p
 
 
-# ---- The barrels (the gun) ----------------------------------------------------------------------------------------
+def barrel_turn(c):
+    """A face of a side barrel (sleeve, barrel, brake: ahead of the receiver) is turned about its own barrel's breech into the fan (FAN degrees, outward)."""
+    for s in (-1, 1):
+        x = s * sm.GAP
+        if abs(c.x - x) < 0.12 and c.z > 0.19:
+            return Matrix.Rotation(math.radians(s * FAN), 3, "Y"), Vector((x, 0.0, FAN_PIVOT))
+    return None
+
+
 def build_barrels(burnt=False):
-    """The cradle on its trunnions (origin), three barrels along +X in a fan. burnt: one barrel snapped short."""
+    """The sky mount's guns (sm.guns: the cradle on the trunnions, three guns each with its receiver, feed tray and clip, sleeve, barrel and brake, the
+    layer's ring sight) at the trunnions (origin), the side barrels splayed into the fan. burnt: the left barrel snapped short, the stump rusted."""
     p = Piece("thatch_" + ("wreck_barrels" if burnt else "barrels"), burnt=burnt)
-    p.cyl((0, 0, 0), "y", 0.065, 1.86, "iron", "s", seg=12)                                            # the trunnions, to the cheeks
-    p.box((0.05, 0, -0.02), (0.9, 0.56, 0.28), "iron", bevel=0.012)                                     # the cradle
-    p.box((-0.35, 0, 0.0), (0.2, 0.5, 0.22), "iron", bevel=0.01)                                        # the feed block
-    for s in (-1, 1):
-        p.box((0.0, s * 0.3, 0.06), (0.5, 0.04, 0.12), "iron", "s")                                    # feed trays
-    for k, y in enumerate((-BARREL_Y, 0.0, BARREL_Y)):
-        splay = math.radians(FAN) * (k - 1)
-        a = Vector((math.cos(splay), math.sin(splay), 0.0))
-        start = Vector((0.45, y, 0.02))
-        far = MUZZLE_X if not (burnt and k == 2) else 1.05
-        p.cyl(start + a * 0.32, a, 0.062, 0.64, "iron", "s", seg=10)                                   # the jacket
-        for h in range(4):
-            q = start + a * (0.12 + 0.13 * h)
-            p.cyl(q + Vector((0, 0, 0.058)), (0, 0, 1), 0.016, 0.012, "dark", "d", seg=6)              # its holes
-        L = far - 0.16 - 0.45
-        p.cyl(start + a * (0.64 + (L - 0.64) / 2 + 0.0), a, 0.038, L - 0.64 + 0.02, "iron", "s", seg=10)   # the barrel
-        if not (burnt and k == 2):
-            p.cyl(start + a * 1.2, a, 0.05, 0.05, "iron", "s", seg=10)                                 # its ring
-            p.cyl(start + a * (L + 0.08), a, 0.052, 0.16, "iron", "s", seg=10)                         # the flash hider
-            for h in range(3):
-                p.box(start + a * (L + 0.04 + 0.05 * h) + Vector((0, 0, 0.05)), (0.02, 0.04, 0.008), "dark", "d")
-            p.cyl(start + a * (L + 0.161), a, 0.026, 0.004, "dark", seg=8)                            # the bore
-        else:
-            p.cyl(start + a * (L + 0.0), a, 0.042, 0.03, "rust", "d", seg=7)                           # snapped
+    k = kit.Kit(0)
+    sm.guns(k, 3, moving=not burnt)
+    keep = (lambda c: not (abs(c.x - sm.GAP) < 0.12 and c.z > SNAP_AT)) if burnt else None
+    from_kit(p, k, keep=keep, turn=barrel_turn)
+    if burnt:
+        m, pivot = barrel_turn(Vector((sm.GAP, 0, 1.0)))
+        at = pivot + m @ (Vector((sm.GAP, 0, SNAP_AT)) - pivot)
+        p.cyl((at.z, at.x, at.y), (math.cos(math.radians(FAN)), math.sin(math.radians(FAN)), 0), 0.05, 0.04, "rust", "d", seg=7)
     return p
+
+
+def muzzle(s):
+    """Barrel s (-1 right, 0 middle, 1 left)'s mouth in the barrels' frame (Blender metres), turned into the fan."""
+    x = s * sm.GAP
+    m = Matrix.Rotation(math.radians(s * FAN), 3, "Y")
+    q = Vector((x, 0.0, FAN_PIVOT)) + m @ (Vector((x, 0.0, sm.LENGTH)) - Vector((x, 0.0, FAN_PIVOT)))
+    return Vector((q.z, q.x, q.y))
 
 
 PIVOTS = {"hood": TURRET_AT, "barrels": TURRET_AT + GUN_AT}
@@ -438,7 +422,7 @@ def build():
     w_hull, _, _ = build_hull("wreck")
     slew = rz(34)
     hood = vk.place(build_hood("wreck").finish(), Matrix.Translation(TURRET_AT) @ slew)
-    gun = vk.place(build_barrels(True).finish(), Matrix.Translation(TURRET_AT) @ slew @ Matrix.Translation(GUN_AT) @ ry(-12))
+    gun = vk.place(build_barrels(True).finish(), Matrix.Translation(TURRET_AT) @ slew @ Matrix.Translation(GUN_AT) @ ry(-5))
     wreck = vk.join([w_hull.finish(), hood, gun], "thatch_wreck")
     vk.shift(wreck, (0, 0, -0.07))
     tris["thatch_wreck"] = vk.make_model(wreck, "thatch_wreck", 339, 0.0, BUDGETS["thatch_wreck"][1], BUDGETS["thatch_wreck"])
@@ -454,12 +438,9 @@ def build():
 def spec(loop, step, tris):
     bottom = sorted(x for (x, z), _ in loop if z < 0.05)
     xs = np.linspace(bottom[0] + 0.1, bottom[-1] - 0.1, 7)
-    muzzles = []
-    for k, y in enumerate((-BARREL_Y, 0.0, BARREL_Y)):
-        splay = math.radians(FAN) * (k - 1)
-        muzzles.append(game((0.45 + (MUZZLE_X - 0.45) * math.cos(splay), y + (MUZZLE_X - 0.45) * math.sin(splay), 0.02)))
+    muzzles = [game(tuple(round(c, 4) for c in muzzle(s))) for s in (-1, 0, 1)]
     common.write_json("thatch.vehicle.json", {
-        "_": "The Thatch (v0.3.4, v034-thatch; tools/blender/build_thatch.py; GAME_BIBLE 8.49). Three bodies like the Ox: the hull (origin on the ground under its middle), the hood riding it at turret_at (hull frame, game axes: X front, Y up, Z right) and the barrels at gun_at in the hood's frame, pitching about its Z: from gun_pitch.down (negative: it never lays below 5 degrees up) to gun_pitch.up. muzzles are the three flash hiders' mouths in the barrels' frame; rear_gun is in the hull's. The crew ride inside under the hood; only the back gunner is drawn, kneeling on the shelf at his gun.",
+        "_": "The Thatch (v0.3.4, v034-thatch; tools/blender/build_thatch.py; GAME_BIBLE 8.49). Three bodies like the Ox: the hull (origin on the ground under its middle), the hood riding it at turret_at (hull frame, game axes: X front, Y up, Z right) and the barrels at gun_at in the hood's frame, pitching about its Z: from gun_pitch.down (negative: it never lays below 5 degrees up) to gun_pitch.up. muzzles are the three brakes' mouths in the barrels' frame (right, middle, left, as the rules fire them); rear_gun is in the hull's. The hood and the barrels are the sky mount (tools/blender/sky_mount.py, three barrels, on its turret ring) with the Thatch's skirts. The crew ride inside under the hood; the back gunner is drawn kneeling on the shelf at his gun, the spotter kneeling on his step with his head at the slot.",
         "kind": "tracked", "sink": 0.03,
         "pieces": {"Hull": "thatch_hull", "Turret": "thatch_hood", "Gun": "thatch_barrels"},
         "turret": "Turret", "gun": "Gun",
@@ -469,7 +450,8 @@ def spec(loop, step, tris):
         "rear_gun": {"piece": "Hull", "at": game((MG_PINTLE.x - 0.8, 0, MG_PINTLE.z + 0.08)), "pivot": game(MG_PINTLE), "dir": [-1.0, 0.0, 0.0], "gunner_seat": 0,
                      "_": "A machine gun on a post at the shelf's middle, looking back (as the Ox's rail gun). at: its muzzle; pivot: where it turns on the post. Fixed to the hull mesh. The crew's machine gunner works it."},
         "crew": {"inside": True, "gunner": {"at": game((-1.85, 0.0, SHELF)), "face": [-1.0, 0.0, 0.0]},
-                 "_": "The driver, the layer and the spotter ride inside, under the hood (the spotter's slot is in its top slat). Only the back gunner is drawn: kneeling on the shelf at his gun's grips (at: his feet, hull frame; face: the way he looks)."},
+                 "spotter": {"at": game((SPOT_AHEAD, SPOT_LEFT, SPOT_FEET)), "face": [1.0, 0.0, 0.0]},
+                 "_": "The crew ride inside, under the hood. Drawn: the back gunner kneeling on the shelf at his gun's grips (gunner; at: his feet, hull frame; face: the way he looks) and the spotter, the crew's leader, kneeling on his step with his head at the slot low on the hood's left (spotter; at: his feet, hood frame: he turns with it). The rest are not drawn."},
         "variants": {"repaired": "thatch_hull", "damaged": "thatch_hull_damaged", "wreck": "thatch_wreck",
                      "_": "The damaged hull (its hood and barrels ride it) below war.json vehicleLooks.damagedBelow; a dead one is drawn as the wreck (one burnt file: the slats bent open, one barrel snapped)."},
         "smoke": {"at": game((-2.4, 0.0, SHELF + 0.4)), "_": "over the engine's louvres on the shelf"},
@@ -481,15 +463,15 @@ def spec(loop, step, tris):
         "springs": {"bogies": ROAD, "track_y": TRACK_Y, "wheel_r": ROAD_R,
                     "travel": 0.15, "springHz": 1.5, "damping": 0.55, "pitchPerAccel": 0.024, "rollPerSide": 0.014, "jolt": 0.05,
                     "_": "Picture only: the road wheels' x along each track (m, hull frame) on their own springs: travel (m), frequency (Hz), damping (share of critical), the hull's nose-up per m/s2 of braking and lean per m/s2 sideways (radians), the jolt (m/s) off a lip."},
-        "size": {"long": 6.0, "wide": 2.95, "high": round(TURRET_AT.z + GUN_AT.z + HOOD_R + 0.25, 3), "gun_out": round(TURRET_AT.x + GUN_AT.x + MUZZLE_X - HALF_L, 3)},
-        "paint": {"zones": "machine", "the plate on the hood's top slat": "accent (blue): orange in the default scheme", "number plate on the nose": "panel (green)",
-                  "skirts": "coat (red)", "back plate's stripe, hood's rear band": "band (alpha)", "everything else painted": "plates",
-                  "barrels, back gun, chute, case box": "iron, unpainted", "spent cases": "brass, unpainted", "wreck": "no paint at all"},
+        "size": {"long": 6.0, "wide": 2.95, "high": round(TURRET_AT.z + sm.HOOD_Y + sm.HOOD_R + 0.12, 3), "gun_out": round(TURRET_AT.x + GUN_AT.x + muzzle(0).x - HALF_L, 3)},
+        "paint": {"zones": "machine", "the plate on the hood's back edge": "accent (blue): orange in the default scheme", "number plate on the nose": "panel (green)",
+                  "skirts": "coat (red)", "back plate's stripe, the hood skirts' back edges": "band (alpha)", "everything else painted": "plates",
+                  "barrels, back gun, chute, case box, the hood's arches and wheels": "iron, unpainted", "spent cases, the clips": "brass, unpainted", "the clip rack": "wood, unpainted", "wreck": "no paint at all"},
         "triangles": {k: list(v) for k, v in tris.items()},
         "collision": [
             {"node": "Hull", "centre": game((0.0, 0.0, 0.83)), "half": [3.0, 0.43, 1.45], "rotation": [0, 0, 0, 1]},
-            {"node": "Turret", "centre": game((TURRET_AT.x, 0.0, DECK + 1.15)), "half": [1.2, 1.1, 1.02], "rotation": [0, 0, 0, 1]},
-            {"node": "Gun", "centre": game((TURRET_AT.x + GUN_AT.x + 1.3, 0.0, DECK + GUN_AT.z)), "half": [1.0, 0.1, 0.3], "rotation": [0, 0, 0, 1]},
+            {"node": "Turret", "centre": game((TURRET_AT.x + (sm.HOOD_Z0 + sm.HOOD_Z1) / 2, 0.0, DECK + 1.24)), "half": [round((sm.HOOD_Z1 - sm.HOOD_Z0) / 2, 3), 1.24, sm.HOOD_R + 0.07], "rotation": [0, 0, 0, 1]},
+            {"node": "Gun", "centre": game((TURRET_AT.x + GUN_AT.x + 1.25, 0.0, DECK + GUN_AT.z)), "half": [1.15, 0.12, 0.45], "rotation": [0, 0, 0, 1]},
         ],
     })
 

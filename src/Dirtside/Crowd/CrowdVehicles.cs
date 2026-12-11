@@ -124,6 +124,19 @@ public sealed partial class CrowdPart
         return place < seats && (_seats[carrier] & 1ul << place) == 0 ? place : -1;
     }
 
+    /// <summary>v0.3.4 (v034-thatch): a man riding inside who is drawn all the same: the back gunner at his gun (crew.gunner), and the Thatch's spotter, the crew's leader, at the
+    /// hood's slot (crew.spotter). Every other man inside rides out of sight.</summary>
+    private bool ShownInside(in Slot s) { var k = _slots[s.Carrier].Kind; if (k == ushort.MaxValue || k >= _kinds.Length) return false; var kind = _kinds[k]; return s.Role == RoleGunner && kind.HasGunner || s.Role == RoleSergeant && kind.HasSpotter; }
+
+    /// <summary>v0.3.4 (v034-thatch): the Thatch's spotter kneels on his step under the hood's slot and turns with the hood, as the howitzer tank's crew turn with its turret
+    /// (the turret's steadied frame, OnBench). False: he is not the spotter, or the kind has none.</summary>
+    private bool Spotting(ref Slot s, ref Slot on, CrowdKind kind, out Vector3 at, out Quaternion turn)
+    {
+        at = default; turn = Quaternion.Identity; if (!kind.HasSpotter || s.Role != RoleSergeant) return false;
+        var hood = Quaternion.Normalize((on.SteadyWas.LengthSquared() > 0.5f ? on.SteadyWas : on.WasTurn) * Quaternion.CreateFromAxisAngle(Vector3.UnitY, on.WasRel));
+        at = on.WasAt + Vector3.Transform(kind.TurretAt * on.Size, on.WasTurn) + Vector3.Transform(kind.SpotterAt * on.Size, hood); turn = Quaternion.Normalize(hood * Quaternion.CreateFromAxisAngle(Vector3.UnitY, kind.SpotterTurn)); return true;
+    }
+
     /// <summary>A rider of a kind with bench seats: on his seat (feet on the bed's floor), facing across the bed. False: the kind has none (the old way: on its back).</summary>
     private bool OnBench(ref Slot s, ref Slot on, CrowdKind kind, out Vector3 at, out Quaternion turn)
     {

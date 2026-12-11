@@ -78,6 +78,11 @@ public sealed partial class CrowdKind
     public bool HasGunner { get; private set; }
     public Vector3 GunnerAt { get; private set; }
     public float GunnerTurn { get; private set; }
+    /// <summary>v0.3.4 (v034-thatch): the Thatch's spotter, the crew's leader, is drawn too: kneeling at SpotterAt (feet, in the turret's frame: he turns with the hood) turned
+    /// SpotterTurn about up, his head at the hood's slot (the sidecar's crew.spotter).</summary>
+    public bool HasSpotter { get; private set; }
+    public Vector3 SpotterAt { get; private set; }
+    public float SpotterTurn { get; private set; }
     /// <summary>Exhaust pipes' mouths and the way their smoke leaves (this kind's frame), and its two headlamps; empty when the sidecar gives none.</summary>
     public Vector3[] Exhausts { get; private set; } = [];
     public Vector3 ExhaustDir { get; private set; } = Vector3.UnitY;
@@ -128,6 +133,10 @@ public sealed partial class CrowdKind
                 if (crew.TryGetProperty("gunner"u8, out var gn) && gn.ValueKind == JsonValueKind.Object)
                 {
                     var f = gn.TryGetProperty("face"u8, out var gf) ? V(gf) : new Vector3(-1, 0, 0); kind.GunnerAt = V(gn.GetProperty("at"u8)); kind.GunnerTurn = MathF.Atan2(-f.Z, f.X); kind.HasGunner = true;
+                }
+                if (crew.TryGetProperty("spotter"u8, out var sp) && sp.ValueKind == JsonValueKind.Object) // v0.3.4 (v034-thatch): the Thatch's spotter at the hood's slot
+                {
+                    var f = sp.TryGetProperty("face"u8, out var sf) ? V(sf) : new Vector3(1, 0, 0); kind.SpotterAt = V(sp.GetProperty("at"u8)); kind.SpotterTurn = MathF.Atan2(-f.Z, f.X); kind.HasSpotter = true;
                 }
             }
             // The Sower's rockets and legs.
@@ -184,6 +193,7 @@ public sealed partial class CrowdKind
         WheelPieces = hull.WheelPieces; WheelModel = hull.WheelModel; FlatWheelModel = hull.FlatWheelModel; WheelRadius = hull.WheelRadius; FlatRadius = hull.FlatRadius; RidePoints = hull.RidePoints; Tracked = hull.Tracked;
         HalfTrack = hull.HalfTrack; Springs = hull.Springs; TrackStrips = hull.TrackStrips; TrackStripsV = hull.TrackStripsV; TrackPeriod = hull.TrackPeriod; TrackLink = hull.TrackLink; SeatsOnTurret = hull.SeatsOnTurret; Exhausts = hull.Exhausts;
         CrewInside = hull.CrewInside; HasGunner = hull.HasGunner; GunnerAt = hull.GunnerAt; GunnerTurn = hull.GunnerTurn; // v0.1.6 (crews)
+        HasSpotter = hull.HasSpotter; SpotterAt = hull.SpotterAt; SpotterTurn = hull.SpotterTurn; // v0.3.4 (v034-thatch)
         ExhaustDir = hull.ExhaustDir; Lamps = hull.Lamps; SmokeAt = hull.SmokeAt;
     }
 
