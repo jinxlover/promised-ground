@@ -57,10 +57,10 @@ public sealed partial class PlacesPart
     /// <summary>The crates being carried (or lifted, or lowered) now, in their carriers' hands.</summary>
     private void CarriedCrates(LiveContext c)
     {
-        var looks = CrateLooks(c); if (_war is null || looks.Length == 0) return; var n = _war.CopyLifts(_lifts); var hash = 0; foreach (var l in looks) hash = hash * 31 + l.Box.Count;
+        var looks = CrateLooks(c); if (_war is null) return; var n = _war.CopyLifts(_lifts); var hash = 0; foreach (var l in looks) hash = hash * 31 + l.Box.Count;
         for (var i = 0; i < n; i++)
         {
-            ref readonly var l = ref _lifts[i]; var look = _crateKindOf.TryGetValue(l.Crate, out var kind) && CrateLookOf(c, kind) is { } own ? own : looks[0]; // never seen on the ground: the first crate kind (the plain crate)
+            ref readonly var l = ref _lifts[i]; if (l.Cartridges < 0) { CarriedCradle(c, l); continue; } /* v0.3.5 (v035-raid): a cradle, by its own model (Crowd/CradleDraw.cs) */ if (looks.Length == 0) continue; var look = _crateKindOf.TryGetValue(l.Crate, out var kind) && CrateLookOf(c, kind) is { } own ? own : looks[0]; // never seen on the ground: the first crate kind (the plain crate)
             Crate(look, new Vector3((float)(l.X - c.OriginX), l.Y, (float)(l.Z - c.OriginZ)), l.Yaw, 1, (uint)l.Crate * 2654435761u / 4294967296f, new Vector3(l.Cartridges, l.Shells, l.Rockets), held: true);
         }
         // v0.1.3 (perf, playtest 13): carried crates are moving pieces (their shadows follow them every frame by themselves); the kept shadows of the crates on the ground are

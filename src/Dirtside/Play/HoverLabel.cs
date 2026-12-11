@@ -90,7 +90,8 @@ public sealed class HoverLabel : IPlayPart
             var key = job << 16 | b.JobOf; string? s;
             if (job == (byte)BodyJob.Carrying && b.Load.Any) { var many = (long)key << 16 | b.Load.Amount; if (!_carried.TryGetValue(many, out s)) { var good = c.War is { } w && Enum.IsDefined((Good)b.JobOf) ? w.NameOf((Good)b.JobOf) : "goods"; s = _carried[many] = Fill(words[job], good, "", b.Load.Amount); } } // v0.3.2 (v032-workers): how many he carries
             else if (!_said.TryGetValue(key, out s)) { var good = c.War is { } w && Enum.IsDefined((Good)b.JobOf) ? w.NameOf((Good)b.JobOf) : "goods";
-            var building = c.Sight is { } sight && b.JobOf < sight.Kinds.Count ? sight.Kinds[b.JobOf].Shown : "a building"; s = _said[key] = Fill(words[job], good, building); }
+            var building = c.Sight is { } sight && b.JobOf < sight.Kinds.Count ? sight.Kinds[b.JobOf].Shown : "a building"; s = _said[key] = Fill(words[job], good, building);
+            if (job is (byte)BodyJob.CarryingCrate or (byte)BodyJob.FetchingCrate && b.JobOf > 0 && c.Sight is { } cs && b.JobOf < cs.Kinds.Count && cs.Kinds[b.JobOf].Does == Purpose.Cradle) s = _said[key] = job == (byte)BodyJob.CarryingCrate ? "Carrying the cradle" : "Fetching the cradle"; } // v0.3.5 (v035-raid): a young in its cradle, not a crate
             if (s == doing) group = g; return s; // v0.1.8 (round 2, item 3): "Digging in" as his job and as his squad's doing is said once
         }
         if (doing != "") { group = g; return doing; }
