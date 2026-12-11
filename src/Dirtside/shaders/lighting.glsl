@@ -15,11 +15,12 @@
 #define CASCADE_USABLE_EDGE 0.96
 // FrameLighting.MaxPointLights must match (tested).
 #define MAX_POINT_LIGHTS 32
-// FrameLighting.MaxVolumes and LightX/Y/Z must match (tested).
+// FrameLighting.MaxVolumes and LightX/Y/Z must match (tested). LIGHT_*: the room a volume's light grid has in the atlas; v0.3.8 (air) each grid uses
+// part of it, near-cubic cells sized by its box (VolumePass), and frame.volumeToUnit[i]'s spare row says how much (volumeGridCells).
 #define MAX_VOLUMES 32
-#define LIGHT_X 48
+#define LIGHT_X 64
 #define LIGHT_Y 64
-#define LIGHT_Z 48
+#define LIGHT_Z 64
 #define SUN_TILE 7.0
 // v0.1.3 (perf, playtest 13): FrameLighting.PointTiles must match: the point lights' squares of the ground (pointLightsAt).
 #define POINT_TILES 32
@@ -250,12 +251,72 @@ vec3 boltInVolume(vec3 p, vec3 dir)
     return boltCap(sum, boltMore.w);
 }
 
-// Atlas coordinate of unit box point u in volume slot i (z kept inside the slot so slots never bleed).
+// v0.3.8 (air, G14/G07): the cells volume slot i's light grid uses of its room in the atlas (VolumePass puts them in the spare row of
+// frame.volumeToUnit[i]: near-cubic cells sized by the box, an eighth as many for a small or far cloud). 0 there: the whole room.
+vec3 volumeGridCells(int i)
+{
+    mat4 m = frame.volumeToUnit[i];
+    vec3 n = vec3(m[0].w, m[1].w, m[2].w);
+    return n.x >= 1.0 ? n : vec3(LIGHT_X, LIGHT_Y, LIGHT_Z);
+}
+
+// Atlas coordinate of grid point t of slot i (in cells, cell k's middle at k + 0.5), kept half a cell inside the cells in use, so neither the
+// rest of the room nor the next slot ever bleeds in.
+vec3 volumeLightAt(vec3 t, vec3 cells, int i)
+{
+    vec3 c = clamp(t, vec3(0.5), cells - 0.5) / vec3(LIGHT_X, LIGHT_Y, LIGHT_Z);
+    return vec3(c.x, c.y, (float(i) + c.z) / float(MAX_VOLUMES));
+}
+
+// Atlas coordinate of unit box point u in volume slot i.
 vec3 volumeLightCoord(vec3 u, int i)
 {
-    vec3 half_ = 0.5 / vec3(LIGHT_X, LIGHT_Y, LIGHT_Z);
-    vec3 c = clamp(u, half_, 1.0 - half_);
-    return vec3(c.x, c.y, (float(i) + c.z) / float(MAX_VOLUMES));
+    vec3 cells = volumeGridCells(i);
+    return volumeLightAt(u * cells, cells, i);
+}
+
+// v0.3.8 (air, G14): the light grid read at u through a smooth cubic (B-spline) filter, eight linear taps. Its cells are a third of a metre or more;
+// through the plain linear filter, cells a few pixels across on screen showed as squares in a cloud's shadow on the ground and on the buildings under it.
+vec4 volumeLightSmooth(vec3 u, int i)
+{
+    vec3 cells = volumeGridCells(i);
+    vec3 t = u * cells - 0.5, b = floor(t), f = t - b;
+    vec3 f2 = f * f, f3 = f2 * f;
+    vec3 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0, w3 = f3 / 6.0;
+    vec3 g0 = w0 + w1, g1 = w2 + w3;
+    vec3 h0 = b - 0.5 + w1 / g0, h1 = b + 1.5 + w3 / g1;
+    vec4 sum = vec4(0.0);
+    for (int k = 0; k < 8; k++)
+    {
+        vec3 side = vec3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1));
+        vec3 g = mix(g0, g1, side);
+        sum += g.x * g.y * g.z * textureLod(volumeLight, volumeLightAt(mix(h0, h1, side), cells, i), 0.0);
+    }
+    return sum;
+}
+
+// v0.3.8 (air, G14): the light grid at u, read at a different point within a cell of it for every ray step and frame (hashed from where the step is, which
+// the march moves every frame), for the march (volume.comp). Over the frames its history and TAA keep, the grid is seen through a smooth filter instead
+// of its cells, for one read a step.
+vec4 volumeLightScattered(vec3 u, int i, vec3 p)
+{
+    vec3 cells = volumeGridCells(i);
+    uvec3 q = floatBitsToUint(p);
+    uint h = q.x * 1597334677u ^ q.y * 3812015801u ^ q.z * 2654435761u;
+    h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+    vec3 r = vec3(float(h & 1023u), float((h >> 10) & 1023u), float((h >> 20) & 1023u)) / 1024.0 - 0.5;
+    return textureLod(volumeLight, volumeLightAt(u * cells + r, cells, i), 0.0);
+}
+
+// v0.3.8 (air, G14): how many pixels across one cell of slot i's light grid is on screen at p (its widest side).
+float volumeCellPixels(int i, vec3 p)
+{
+    mat3 m = mat3(frame.volumeToUnit[i]);
+    vec3 perMetre = vec3(length(vec3(m[0].x, m[1].x, m[2].x)), length(vec3(m[0].y, m[1].y, m[2].y)), length(vec3(m[0].z, m[1].z, m[2].z)));
+    vec3 cell = 1.0 / max(perMetre * volumeGridCells(i), vec3(1e-6));
+    // Metres a pixel there: frame.hero's metres a pixel at the focus, scaled by the distance; without it, the commander's 18 degree lens.
+    float perPixel = (frame.hero.z > 0.0 ? frame.hero.y / frame.hero.z : 0.3168 * frame.screen.w) * max(distance(p, frame.camera.xyz), 1.0);
+    return max(cell.x, max(cell.y, cell.z)) / max(perPixel, 1e-6);
 }
 
 // Unit-space ray/box [0,1]^3 interval (tNear, tFar); empty when tNear > tFar.
@@ -338,7 +399,9 @@ float volumeSunTransmittance(vec3 p)
         // box outline wherever the cloud's shadow reached it. Fade toward 1 as the ray's path through the box (in
         // metres; d is per metre) shrinks to nothing at that silhouette.
         float path = span.y - max(span.x, 0.0);
-        t *= mix(1.0, textureLod(volumeLight, volumeLightCoord(q, i), 0.0).r, smoothstep(0.0, 2.5, path));
+        // v0.3.8 (air, G14): where a cell of the grid is two pixels or more across, read it smoothly (eight taps), so its cells never show as squares.
+        float lit = volumeCellPixels(i, p) >= 2.0 ? volumeLightSmooth(q, i).r : textureLod(volumeLight, volumeLightCoord(q, i), 0.0).r;
+        t *= mix(1.0, lit, smoothstep(0.0, 2.5, path));
     }
     return t;
 }
