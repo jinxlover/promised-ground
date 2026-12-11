@@ -147,6 +147,15 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 lookPoolBlood;       // v0.1.7 (item 4): a pool of blood: rgb what a metre of it swallows of each colour, w metres of it whose cloud hides the floor
     vec4 lookPoolJuice;       // the same for bug juice
     vec4 lookSalve;           // v0.3.1 (v031-medbug): the Medbug's salve: rgb its colour and light (look.salve), w seconds it glows on a wound (look.salveFade)
+    // v0.3.8 (contract): the looks-and-speed tracks' slots, in the same order as FrameConstants (Render/FrameLighting.cs). 0 until a track fills them.
+    vec4 hero;                // speed track (Render/HeroShare.cs): x hero share 0..1 (close-up beauty, follows the zoom), y m a rendered pixel at the focus, z camera-to-focus m, w the quality's step scale
+    vec4 lookLight;           // light track (Render/LookSlots.Light.cs)
+    vec4 lookLight2;          // light track
+    vec4 lookAir;             // air track (Render/LookSlots.Air.cs)
+    vec4 lookSoil;            // ground track (Render/LookSlots.Soil.cs)
+    vec4 lookWalls;           // places track (Render/LookSlots.Walls.cs)
+    vec4 lookShore;           // shore track (Render/LookSlots.Shore.cs)
+    vec4 lookShore2;          // shore track
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;
@@ -343,6 +352,8 @@ vec3 skyRadiance(vec3 d)
     vec3 g = LOOK(LOOK_SKY_GLOW); // glow round the sun, halo, halo sharpness
     return c + frame.sunColour.rgb * (g.x * glow + g.y * pow(toSun, g.z)) * (1.0 - 0.6 * up);
 }
+// v0.3.8 (contract): the sky as water and glass see it (skySeen), the shore track's own file, so it never edits next to the air track's lines above.
+#include "sky_seen.glsl"
 
 // v0.2 (performance, Step 2a): what of a colour at p still shows through the air to the camera (1 with no haze). hazed(x, p) - hazed(0, p) is x * hazeKeep(p):
 // the sky and the bolts' glow cancel, so a light seen through the haze (a puddle's mirror, a crack's glow, a plant's glow) asks for this alone.
@@ -399,6 +410,14 @@ vec3 boltGlowAlong(vec3 d, float far)
 #define AIR_GLOW_BINDING 7
 #endif
 layout(set = 0, binding = AIR_GLOW_BINDING) uniform sampler3D airGlowGrid;
+// v0.3.8 (contract): the contact shadow (light track): r 1 = lit, 0 = in a small thing's shadow, at the render's size. FrameLighting.ContactShadowBinding must match:
+// after the air glow grid on either card. Until the light track fills it, FrameLighting binds a 1x1 white picture. Bindings 13 and 14 are the shore track's (rt.glsl).
+#ifdef RT
+#define CONTACT_SHADOW_BINDING 12
+#else
+#define CONTACT_SHADOW_BINDING 8
+#endif
+layout(set = 0, binding = CONTACT_SHADOW_BINDING) uniform sampler2D contactShadow;
 
 float airDistance(float s) { return AIR_NEAR * pow(AIR_FAR / AIR_NEAR, s / float(AIR_SLICES)); }
 float airSlice(float d) { return log(max(d, 1e-3) / AIR_NEAR) / log(AIR_FAR / AIR_NEAR) * float(AIR_SLICES); }
@@ -496,6 +515,13 @@ float lightingSunShadow = 1.0;
 // cloth seen along the ground into a low sun; a held weapon is looked at square on, and with its sheen cut 78 % (paint at roughness 0.5) its iron read as flat dark boxes and
 // the hands as flat skin. Held iron and skin keep their full specular; held cloth is still cut (review of round 14).
 bool lightingHeld = false;
+// v0.3.8 (contract): set by a surface before shade(); read by the light track's lobes. Coat: a clear wet or lacquered layer on top (0 none); fuzz: a soft sheen
+// of fine hairs or fibres at grazing angles (0 none).
+float lightingCoat = 0.0;
+float lightingFuzz = 0.0;
+// v0.3.8 (contract): the surface's own relief shading the sun (1 = no self-shadow, 0 = fully in its own shadow). The ground and places tracks set it before shade();
+// the light track multiplies it into the sun term. Read by nothing yet.
+float lightingSunOcclusion = 1.0;
 
 // Interleaved gradient noise, moved each frame so TAA averages it away.
 float lightingNoise(vec2 pixel)
