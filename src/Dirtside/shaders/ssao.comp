@@ -27,7 +27,15 @@ vec3 worldAt(ivec2 px)
     return w.xyz / w.w;
 }
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+// Whole-number hash, seeded by the frame as a whole number: the old fract(sin(dot(p, k)) * 43758.5453) broke into
+// diagonal stripes once the frame count grew, and its average sank as frames piled up (v0.3.7 F04; the lesson is
+// written down at lighting.glsl volumeGrad).
+float hash(uvec2 q, uint f)
+{
+    uint h = q.x * 1597334677u ^ q.y * 3812015801u ^ f * 2654435761u;
+    h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;
+    return float(h >> 8) / 16777216.0;
+}
 
 void main()
 {
@@ -87,7 +95,7 @@ void main()
     float radius = pc.params.y;
     int count = int(pc.params.w);
     float noise = lightingNoise(vec2(px));
-    float noise2 = hash(vec2(px) + frame.jitter.z * 1.37);
+    float noise2 = hash(uvec2(max(px, ivec2(0))), uint(max(frame.jitter.z, 0.0)));
     float pLinear = linearDepth(depth);
     float occlusion = 0.0;
     for (int i = 0; i < count; i++)

@@ -14,7 +14,7 @@ void main()
     vec3 n = normalize(worldNormal); if (!gl_FrontFacing) n = -n;
     vec3 g = normalize(cross(dFdx(worldPosition), dFdy(worldPosition))); if (dot(g, frame.camera.xyz - worldPosition) < 0.0) g = -g; if (dot(n, g) < 0.0) n = -n;
     vec3 cap = LOOK(LOOK_FUNGUS_CAP), grey = vec3(dot(cap, vec3(0.3333)));
-    vec3 albedo = mix(cap, grey, 0.45) * (0.8 + 0.4 * tone) * mix(0.75, 1.1, colour.y);
+    vec3 albedo = mix(cap, grey, 0.45) * (0.8 + 0.4 * tone) * mix(0.75, 1.1, colour.y) * frame.lookColour[LOOK_FUNGUS_CAP].w; // v0.3.7 (F50): look plantDay (by day they read as white specks)
     float grain = texture(NOISE, worldPosition.xz * 1.7 + worldPosition.y * 0.9).g; albedo *= 0.8 + 0.4 * grain;
     Surface s; s.albedo = albedo; s.normal = n; s.geometricNormal = g; s.roughness = 0.62; s.metallic = 0.0; s.occlusion = clamp(colour.x, 0.35, 1.0); s.translucency = 0.6;
     rtBias = rtGroundBias(worldPosition); // RT: a plant stands in the ground

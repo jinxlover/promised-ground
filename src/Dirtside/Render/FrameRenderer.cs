@@ -515,12 +515,14 @@ public sealed class FrameRenderer : IDisposable
         c.LookAmbient = new Vector4(V(k.Bounce), k.BounceAo); c.LookWater = new Vector4(V(k.Water), k.WaterMirror); c.LookGrade = new Vector4(k.Saturation, k.Contrast, k.ShadowCool, k.HighlightWarm);
         c.LookBlood = new Vector4(V(k.Blood), 0f); c.LookJuice = new Vector4(V(k.Juice), k.JuiceMetal);
         var colours = k.Colours; for (var i = 0; i < colours.Length; i++) c.LookColours[i] = new Vector4(V(colours[i]), 0f);
+        c.LookColours[FungusCapSlot] = new Vector4(V(colours[FungusCapSlot]), float.IsFinite(k.PlantDay) ? MathF.Max(0, k.PlantDay) : 1f); // v0.3.7 (F50): the plants' brightness by day, in the slot's unused w (ground_plants.frag)
         Dirtside.Liquid.LiquidColours.Fill(ref c, k); // liquid-look W3: blood and bug juice from planet.json "look" "liquid"
         Dirtside.Ground.GroundNumbers.Fill(ref c, k); // look-wire W4: how the ground varies, from planet.json "look" "ground"
         // v0.1.2 (night W1, B4 critic 2): the haze tint and the glow round the light follow the hour (look.day.keys), so the sun's ember halo never sits round the moon.
         if (day is { } d) { c.LookColours[HazeTintSlot] = new Vector4(d.HazeTint, 0f); c.LookColours[SkyGlowSlot] = new Vector4(d.SkyGlow, 0f); }
         NightConstants(ref c, k, day);
     }
+    private static readonly int FungusCapSlot = Array.IndexOf(Dirtside.Sim.Battle.BattleData.PlanetLook.ColourNames, "fungusCap");
     private static readonly int HazeTintSlot = Array.IndexOf(Dirtside.Sim.Battle.BattleData.PlanetLook.ColourNames, "hazeTint"), SkyGlowSlot = Array.IndexOf(Dirtside.Sim.Battle.BattleData.PlanetLook.ColourNames, "skyGlow");
 
     /// <summary>v0.1.2 (night W1): the night block (FrameConstants.Night ...). Without a day: night 0, nothing shows.</summary>

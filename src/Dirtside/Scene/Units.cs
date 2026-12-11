@@ -154,10 +154,7 @@ public static class Grounding
 
 /// <summary>One soldier in the look test: pose, faction ("a" attackers in dark green, "b" defenders in grey-blue
 /// and tan), where he stands and which way he faces.</summary>
-public sealed record SoldierSpot(string Pose, string Faction, Vector2 Position, float Yaw)
-{
-    public string Model => Faction == "b" ? $"soldier_{Pose}_b" : $"soldier_{Pose}";
-}
+public sealed record SoldierSpot(string Pose, string Faction, Vector2 Position, float Yaw);
 
 /// <summary>The look test's vehicle and squads, laid out after screenshot 1.</summary>
 public static class LookTestUnits

@@ -701,117 +701,6 @@
         "pitch": 0.6,
         "vol": 1.5,
         "max": 4
-      },
-      "m1_garand": {
-        "takes": "shot_3006_near",
-        "far": "shot_3006_far",
-        "cat": "weapons",
-        "db": -11,
-        "ref": 8,
-        "pitch": 0.6,
-        "vol": 1.5,
-        "max": 6,
-        "clipPingEvery": 8
-      },
-      "m1903_springfield": {
-        "takes": "shot_3006_near",
-        "far": "shot_3006_far",
-        "cat": "weapons",
-        "db": -11,
-        "ref": 8,
-        "pitch": 0.6,
-        "vol": 1.5,
-        "max": 6
-      },
-      "m1918_bar": {
-        "takes": "shot_3006_auto",
-        "far": "shot_3006_far",
-        "cat": "weapons",
-        "db": -12,
-        "ref": 8,
-        "pitch": 0.6,
-        "vol": 1.5,
-        "max": 6
-      },
-      "m1919": {
-        "takes": "shot_3006_auto",
-        "far": "shot_3006_far",
-        "cat": "weapons",
-        "db": -13,
-        "ref": 8,
-        "pitch": 0.6,
-        "vol": 1.5,
-        "max": 6
-      },
-      "m2hb": {
-        "takes": "shot_50_auto",
-        "far": "shot_50_far",
-        "cat": "weapons",
-        "db": -10,
-        "ref": 8,
-        "pitch": 0.6,
-        "vol": 1.5,
-        "max": 6
-      },
-      "m1_thompson": {
-        "takes": "shot_45_auto",
-        "far": "shot_45_far",
-        "cat": "weapons",
-        "db": -14,
-        "ref": 8,
-        "pitch": 0.6,
-        "vol": 1.5,
-        "max": 6
-      },
-      "m1911": {
-        "takes": "shot_45_near",
-        "far": "shot_45_far",
-        "cat": "weapons",
-        "db": -15,
-        "ref": 8,
-        "pitch": 0.6,
-        "vol": 1.5,
-        "max": 6
-      },
-      "kar98k": {
-        "takes": "shot_762r_near",
-        "far": "shot_762r_far",
-        "cat": "weapons",
-        "db": -11,
-        "ref": 8,
-        "pitch": 0.6,
-        "vol": 1.5,
-        "max": 6
-      },
-      "mg42": {
-        "takes": "shot_762r_auto",
-        "far": "shot_762r_far",
-        "cat": "weapons",
-        "db": -13,
-        "ref": 8,
-        "pitch": 0.6,
-        "vol": 1.5,
-        "max": 8
-      },
-      "mg34": {
-        "takes": "shot_762r_auto",
-        "far": "shot_762r_far",
-        "cat": "weapons",
-        "db": -13,
-        "ref": 8,
-        "pitch": 0.6,
-        "vol": 1.5,
-        "max": 6
-      },
-      "mp40": {
-        "takes": "shot_9mm_auto",
-        "far": "shot_9mm_far",
-        "cat": "weapons",
-        "db": -14,
-        "ref": 8,
-        "pitch": 0.6,
-        "vol": 1.5,
-        "max": 6
       }
     },
     "launchers": {
@@ -821,33 +710,6 @@
         "db": -9,
         "ref": 10,
         "pitch": 0.68,
-        "vol": 1.5,
-        "max": 3
-      },
-      "bazooka": {
-        "takes": "rocket_launch",
-        "cat": "weapons",
-        "db": -10,
-        "ref": 10,
-        "pitch": 0.68,
-        "vol": 1.5,
-        "max": 3
-      },
-      "panzerschreck": {
-        "takes": "rocket_launch",
-        "cat": "weapons",
-        "db": -9,
-        "ref": 10,
-        "pitch": 0.68,
-        "vol": 1.5,
-        "max": 3
-      },
-      "panzerfaust": {
-        "takes": "rocket_launch",
-        "cat": "weapons",
-        "db": -9,
-        "ref": 10,
-        "pitch": 1.01,
         "vol": 1.5,
         "max": 3
       },
@@ -1041,28 +903,6 @@
         "cat": "explosions",
         "db": -4,
         "ref": 15,
-        "pitch": 0.84,
-        "vol": 1.0,
-        "max": 6,
-        "class": 1
-      },
-      "stielhandgranate": {
-        "takes": "exp_grenade_near",
-        "far": "exp_81_far",
-        "cat": "explosions",
-        "db": -10,
-        "ref": 10,
-        "pitch": 0.84,
-        "vol": 1.0,
-        "max": 6,
-        "class": 1
-      },
-      "grenade_mk2": {
-        "takes": "exp_grenade_near",
-        "far": "exp_81_far",
-        "cat": "explosions",
-        "db": -10,
-        "ref": 10,
         "pitch": 0.84,
         "vol": 1.0,
         "max": 6,

@@ -48,12 +48,8 @@ public sealed class LookTestScene
 
     public IEnumerable<string> ModelNames => Placements.Select(p => p.Model).Distinct();
 
-    /// <summary>The same scene without the stage 1 soldier statues (the animated squad takes their place).</summary>
     /// <summary>The scene without the still tank (task 5: it drives, drawn as a vehicle).</summary>
     public LookTestScene WithoutTank() => new(Placements.Where(p => p.Model != "tank").ToList(), Wires.ToList());
-
-    public LookTestScene WithoutSoldiers() =>
-        new(Placements.Where(p => !p.Model.StartsWith("soldier_", StringComparison.Ordinal)).ToList(), Wires.ToList());
 
     public static LookTestScene Build(Terrain terrain, int seed)
     {
@@ -340,9 +336,7 @@ public sealed class LookTestScene
             var radius = spot.Pose == "prone" ? 1.2f : 0.6f;
             placements.RemoveAll(pl => (SnowClumps.Contains(pl.Model) || Debris.Contains(pl.Model) || pl.Model == "bush_grass")
                 && Vector2.Distance(new Vector2(pl.Transform.M41, pl.Transform.M43), spot.Position) < radius + 0.5f);
-            placements.Add(new Placement(spot.Model, Grounding.Place(terrain.Height, spot.Position, spot.Yaw,
-                contacts.Poses[spot.Pose], followSlope: true, Grounding.SoldierSink, contacts.Support[spot.Pose])));
-            blocking.Add((spot.Position, radius));
+            blocking.Add((spot.Position, radius)); // no statue: the old posed soldier models are gone (v0.3.7); the animated squad stands here
         }
 
         return new LookTestScene(placements, wires);
