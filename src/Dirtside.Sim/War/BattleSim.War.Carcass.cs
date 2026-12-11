@@ -76,7 +76,7 @@ public sealed partial class BattleSim
     private void RestandCarcass(int r, in Body b)
     {
         ref var wr = ref _w!.Wrecks[r]; var want = MathF.Max(0.3f, _carcassFull[r] * (1 - Sunk(wr))); var moved = (b.X - wr.X) * (b.X - wr.X) + (b.Z - wr.Z) * (b.Z - wr.Z) > 1;
-        if (!moved && MathF.Abs(want - _carcassHigh[r]) <= 0.3f) return; if (moved) { UnstandCarcass(r, wr); _carcassBody[r] = 0; wr.X = b.X; wr.Z = b.Z; wr.Yaw = b.Yaw; } StandCarcass(r, want);
+        if (!moved && MathF.Abs(want - _carcassHigh[r]) <= 0.3f) return; if (moved) { UnstandCarcass(r, wr); wr.X = b.X; wr.Z = b.Z; wr.Yaw = b.Yaw; } StandCarcass(r, want);
     }
 
     /// <summary>The block of the Carcass shadow at place r stands (again) at its shadow's spot, high m tall.</summary>
