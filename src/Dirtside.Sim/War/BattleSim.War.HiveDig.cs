@@ -179,7 +179,7 @@ public sealed partial class BattleSim
     {
         if (!BierLives(t) || !_b[t.Bier].Able) { EndTunnel(ref t, "the Tunnel bug sent to dig is gone"); return; }
         if (!t.Ordered) { if ((_tick - t.Since) * Dt > 1800) EndTunnel(ref t, "the order to dig never reached the Tunnel bug"); return; }
-        ref var b = ref _b[t.Bier]; if (_errand[t.Bier] == ErrandNone) { _errand[t.Bier] = ErrandDig; _task[t.Bier] = new Task { Duty = Duty.Scout, X = t.StartX, Z = t.StartZ, Node = -1, Other = -1 }; t.Since = _tick; t.Due = 0; }
+        ref var b = ref _b[t.Bier]; if (_errand[t.Bier] == ErrandNone) { _errand[t.Bier] = ErrandDig; _task[t.Bier] = new Task { Duty = Duty.Scout, X = t.StartX, Z = t.StartZ, Node = -1, Other = -1 }; Stir(t.Bier); /* v0.3.7 (pace, S1) */ t.Since = _tick; t.Due = 0; }
         t.Way = 1 + _w!.Ways.Ask(t.StartX, t.StartZ, _tick, b.X, b.Z);
         if (b.Act == Act.Burrow) { if (b.Climb <= 0) TunnelDown(ref t, k); return; }
         var close = (b.X - t.StartX) * (b.X - t.StartX) + (b.Z - t.StartZ) * (b.Z - t.StartZ) < 6 * 6; var there = close || (_tick - t.Since) * Dt > 900; if (!there || On(CheatKind.CommandBugs) && !t.Player) return;

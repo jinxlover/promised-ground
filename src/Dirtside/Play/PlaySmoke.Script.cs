@@ -46,6 +46,17 @@ public sealed partial class PlaySmoke
     private void State()
     {
         if (C.Battle is not BattleSim s) { Console.WriteLine(FormattableString.Invariant($"  looks at {Map.X:0},{Map.Y:0} from {C.Camera.ViewWidthMetres:0} m; in hand: {string.Join(' ', Hand.Chosen.Select(n => n + 1))}; building {C.ChosenBuilding}")); return; } Console.WriteLine(FormattableString.Invariant($"  {C.Time:0.0} s at {C.Speed}x, {_app.Fps:0} fps, people {s.Tally.Men}, down {s.Tally.Down}, bugs {s.Tally.Bugs}, end {s.End}; looks at {Map.X:0},{Map.Y:0} from {C.Camera.ViewWidthMetres:0} m, {C.Camera.YawDeg:0} degrees; menu {_app.Menu.Open}; in hand: {string.Join(' ', Hand.Chosen.Select(n => n + 1))}"));
+        Measured(s); // v0.3.7 (pace, F19)
         foreach (var g in Groups().Where(g => g.Side == Side.Humans)) { var f = C.Battle.Firing(g.Number); Console.WriteLine(FormattableString.Invariant($"    {g.Number + 1,2} {g.Kind,-9} {g.X,5:0},{g.Z,5:0} -> {g.ToX,5:0},{g.ToZ,5:0}  {g.Able,2}/{g.Full,2} ammo {g.Ammo:0.00} nerve {g.Nerve:0.00} {(g.Player ? "YOURS" : "pc   ")} {g.Doing}{(f.Busy ? FormattableString.Invariant($" | fires at {f.X:0},{f.Z:0} - {f.ToX:0},{f.ToZ:0}, lands in {f.Lands:0.0} of {f.Of:0.0}, {f.Left} left") : "")}")); }
+    }
+
+    /// <summary>v0.3.7 (pace, F19): the F12 panel's numbers in the state line (the card's passes, the processor's parts, the worst frame lately), the rules' clocks, fast time,
+    /// the uploads by buffer, the card's waits, and each part's own line (the crowd's has the ragdolls' step). Measuring only.</summary>
+    private void Measured(BattleSim s)
+    {
+        var w = C.Watch; var card = w.Card(); var worst = 0.0; var sum = 0.0; var n = w.Count; for (var i = 0; i < n; i++) { var ms = w.Frame(i).Ms; worst = Math.Max(worst, ms); sum += ms; }
+        Console.WriteLine(FormattableString.Invariant($"  card ms: {card.Sum(p => p.Ms):0.00} in all: {string.Join(", ", card.Where(p => p.Ms >= 0.05).OrderByDescending(p => p.Ms).Select(p => FormattableString.Invariant($"{p.Name} {p.Ms:0.00}")))}"));
+        Console.WriteLine(FormattableString.Invariant($"  processor ms a frame: {string.Join(", ", w.Usual().Where(p => p.Ms >= 0.05).OrderByDescending(p => p.Ms).Select(p => FormattableString.Invariant($"{p.Name} {p.Ms:0.00}")))}; the last {n} frames {sum / Math.Max(1, n):0.0} ms each, the worst {worst:0.0} ms"));
+        Console.WriteLine("  " + s.Measures()); Console.WriteLine("  " + _app.Measures()); foreach (var (name, line) in w.Parts()) Console.WriteLine($"  {name}: {line}");
     }
 }

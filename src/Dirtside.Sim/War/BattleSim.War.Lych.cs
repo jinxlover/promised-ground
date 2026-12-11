@@ -487,7 +487,7 @@ public sealed partial class BattleSim
         var m = _hive; var k = -1; for (var n = 0; n < m.Lychs.Length; n++) if (m.Lychs[n].State == Lych.Free) { k = n; break; } if (k < 0) return false; SizeLychs();
         ref var b = ref _b[i]; var (fx, fz) = LychStart(b.X, b.Z, x, z); _lychWay[k] = 1 + _w!.Ways.Ask(fx, fz, _tick, b.X, b.Z);
         m.Lychs[k] = new Lych { State = Lych.Going, Player = player, Body = i, BodyId = b.Id, Nest = b.Group, Since = _tick, Struck = -1, X = x, Z = z, FromX = fx, FromZ = fz, HeadX = fx, HeadZ = fz };
-        _lychAt[i] = k + 1; _errand[i] = ErrandLychGo; _task[i] = new Task { Duty = Duty.Scout, X = fx, Z = fz, Node = -1, Other = -1 }; b.Threat = -1;
+        _lychAt[i] = k + 1; Stir(i); _errand[i] = ErrandLychGo; _task[i] = new Task { Duty = Duty.Scout, X = fx, Z = fz, Node = -1, Other = -1 }; b.Threat = -1;
         Think(player ? "A Lych is sent to lie in wait" : "A Lych goes to lie under a way their men use", x, z); return true;
     }
 

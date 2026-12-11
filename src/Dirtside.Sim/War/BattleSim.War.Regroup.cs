@@ -207,7 +207,7 @@ public sealed partial class BattleSim
         LetGo(src, i);
         if (_b[d].Act == Act.Dead && !_b[d].Gone) SwapCorpse(d, src, i); else Vacate(src, i);
         live.Id = NewId(d); live.Born = live.Born != 0 ? live.Born : was; live.Group = dst.I; live.Slot = slot; live.Ahead = ahead; live.Aside = side; live.Target = -1; live.Threat = -1; live.InTrench = false; live.Node = -1; live.Cock = 0;
-        _b[d] = live; snap.Group = dst.I; snap.InTrench = false; snap.Node = -1; _s[d] = snap; _aside[d] = aside; _hashCell[d] = -1; _task[d] = new Task { Duty = Duty.Rest, X = live.X, Z = live.Z, Node = -1, Other = -1 };
+        _b[d] = live; snap.Group = dst.I; snap.InTrench = false; snap.Node = -1; _s[d] = snap; _aside[d] = aside; _hashCell[d] = -1; _task[d] = new Task { Duty = Duty.Rest, X = live.X, Z = live.Z, Node = -1, Other = -1 }; Stir(d); /* v0.3.7 (pace, S1): a newcomer to a sleeping nest */
         if ((uint)d < (uint)_killState.Length) _killState[d] = new KillState { Cool = cool, Target = -1 }; Clean(d); _errand[d] = errand; if ((uint)d < (uint)_joinWay.Length) _joinWay[d] = 1 + w.Ways.Ask(dst.X, dst.Z, _tick, live.X, live.Z);
         if ((uint)d < (uint)_deadSeen.Length) _deadSeen[d] = false; if ((uint)d < (uint)_farDeadSeen.Length) _farDeadSeen[d] = false; if (slot >= dst.Used) dst.Used = slot + 1;
         Shifted(was, live.Id);

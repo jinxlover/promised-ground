@@ -11,7 +11,7 @@ public sealed class AppLook
 {
     public float FrameBudgetMs { get; init; } = 28; public float RealSpeedBelow { get; init; } = 0.9f;
     /// <summary>v0.1.3 (perf, playtest 10): fast time steps the rules while the card draws, sized so the frame keeps this rate (frames a second).</summary>
-    public float FastFps { get; init; } = 60;
+    public float FastFps { get; init; } = 40; // v0.3.7 (pace, F03): as data/interface.json
     public string FieldBookName { get; init; } = "Field book";
     public Dictionary<string, BookWords> FieldBook { get; init; } = [];
 }

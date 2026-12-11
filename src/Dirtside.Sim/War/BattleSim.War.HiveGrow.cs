@@ -40,15 +40,16 @@ public sealed partial class BattleSim
     /// <summary>Once a second: how many each place feeds; nests without a place go to the nearest; a place whose tower, dig and nests are all gone is lost.</summary>
     private void CountHive()
     {
-        var m = _hive; foreach (var p in m.Places) { p.Bugs = 0; p.Nests = 0; }
+        var m = _hive; foreach (var p in m.Places) { p.Bugs = 0; p.Nests = 0; } if (_still.Length != _houses.Length) _still = new bool[_houses.Length]; // v0.3.7 (pace, S1): made once
         foreach (var h in _houses)
         {
-            var i = h.I; m.Deep[i] = false; if (h.Able == 0 && h.Used > 0 && Held(i)) { if (m.PlaceOf[i] >= 0) { var hp = m.Places[m.PlaceOf[i]]; hp.Bugs += BelowIn(i); hp.Nests++; } continue; } // Build 4: underground in a tunnel, away, not dead
+            var i = h.I; m.Deep[i] = false; _still[i] = false; if (h.Able == 0 && h.Used > 0 && Held(i)) { if (m.PlaceOf[i] >= 0) { var hp = m.Places[m.PlaceOf[i]]; hp.Bugs += BelowIn(i); hp.Nests++; } continue; } // Build 4: underground in a tunnel, away, not dead
             if (h.Used == 0 || h.Able == 0) { if (m.PlaceOf[i] >= 0 && h.Used == 0 || h.Able == 0 && Empty(h.First, h.Count)) { LeaveAttack(i); m.PlaceOf[i] = -1; m.Doing[i] = HiveMind.Home; m.Wild[i] = false; m.Cut[i] = -1; if (i < m.Held.Length) m.Held[i] = false; if (i < m.RegroupTo.Length) m.RegroupTo[i] = -1; /* v0.3.1 (v031-regroup) */ } continue; }
             // A nest without a place was put down by a cheat: it isn't the Hive's to command. One whose place was lost goes to the nearest other.
             if (m.PlaceOf[i] >= 0 && m.Places[m.PlaceOf[i]].State == HivePlace.Lost) { m.PlaceOf[i] = NearestPlace(h.X, h.Z); if (m.Doing[i] == HiveMind.Home && m.PlaceOf[i] >= 0 && !SwarmLeaves(h)) GoHome(h, true); }
             if (m.PlaceOf[i] >= 0) { var p = m.Places[m.PlaceOf[i]]; p.Bugs += h.Able; if (m.Doing[i] != HiveMind.Watching) p.Nests++; } // v0.1.1: its watchers out on the hills don't hold a place
             m.Deep[i] = !h.Awake && h.Plan == Plan.Mass && MessengersOf(i) == 0 && m.InTunnel[i] == 0 /* v0.1.2: one of it is out running, or in a tunnel */ && !m.Wild[i] && (_tick - h.Since) * Dt > 30 && _tick - h.StungAt > 600 && (h.X - h.MassX) * (h.X - h.MassX) + (h.Z - h.MassZ) * (h.Z - h.MassZ) < 40 * 40 && m.Doing[i] == HiveMind.Home && !OursWithin(h.X, h.Z, 3);
+            if (m.Deep[i] && AllAsleep(h)) { _still[i] = true; for (var j = h.First; j < h.First + h.Count; j++) _hashCell[j] = -1; } // v0.3.7 (pace, S1): out of the table from now, as the snapshot would have put them
         }
         for (var k = 1; k < m.Places.Count; k++)
         {
@@ -62,6 +63,23 @@ public sealed partial class BattleSim
         var q = _w!.Squares; int cx = Math.Clamp((int)((x + _g.Half) / Squares.Size), 0, q.Side - 1), cz = Math.Clamp((int)((z + _g.Half) / Squares.Size), 0, q.Side - 1);
         for (var j = Math.Max(0, cz - r); j <= Math.Min(q.Side - 1, cz + r); j++) for (var k = Math.Max(0, cx - r); k <= Math.Min(q.Side - 1, cx + r); k++) if ((q.Who(j * q.Side + k) & Squares.Ours) != 0) return true; return false;
     }
+
+    /// <summary>v0.3.7 (pace, S1; Songs of Syx's idea, our own code): by nest, deep asleep with every one of it asleep (none in a room, none at a duty or an errand, none coming up out
+    /// of a hole, none in a burrow waiting to come out): the whole nest is left out of the snapshot, the table and the bodies' step as one block (<see cref="Skipped"/>), not visited
+    /// body by body to learn it sleeps. Worked out once a second with Deep, and read only with Deep, so every wake (each clears Deep) ends it at once; where the Hive hands one of
+    /// it work, <see cref="Stir"/> ends it too (a hand-out missed there waits at most the second until the next count). Shown as before (Show is not skipped).</summary>
+    [Save.Made("worked out once a second")] private bool[] _still = [];
+    /// <summary>v0.3.7 (pace, S1): the nest of slot h is skipped as one block now. Any thread (reads only).</summary>
+    private bool Slept(int h) => (uint)h < (uint)_still.Length && _still[h] && _hive.Deep[h] && !Frozen(Side.Bugs);
+    /// <summary>v0.3.7 (pace, S1): every slot of the nest would be passed over body by body anyway (the same tests the step, the snapshot and the table make). One thread, once a second.</summary>
+    private bool AllAsleep(Household h)
+    {
+        if (h.Used == 0) return false;
+        for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (b.Gone) { if (b.Under > 0) return false; continue; } if (i >= h.First + h.Used || b.Where == WhereIs.Room || Rises(b) || !DeepAsleep(i, b)) return false; }
+        return true;
+    }
+    /// <summary>v0.3.7 (pace, S1): one of a nest is handed work (a duty, an errand, a patient): its nest is stepped body by body again from now on.</summary>
+    private void Stir(int i) { if ((uint)i < (uint)_b.Length && _b[i].Side == Side.Bugs && (uint)_b[i].Group < (uint)_still.Length) _still[_b[i].Group] = false; }
 
     /// <summary>A body of a nest deep asleep that isn't at work: nothing to step, copy or meet. Any thread (reads only).</summary>
     private bool DeepAsleep(int i, in Body b) => b.Side == Side.Bugs && (b.Where == WhereIs.Room ? Resting(i, b) : (uint)b.Group < (uint)_hive.Deep.Length && _hive.Deep[b.Group] && b.Hurt <= 0 && _task[i].Duty is not (Duty.Fetch or Duty.Carry or Duty.Build or Duty.Heal /* v0.3.5 (v035-bugs review): a Mason healing a crater works on in a sleeping nest */) && Errand(i) == ErrandNone && !(b.Role == Role.Chrism && ChrismBusy(i))); // v0.3.1 (v031-medbug): a Medbug tending or filling works on in a sleeping nest
@@ -226,8 +244,8 @@ public sealed partial class BattleSim
                 if (t.Duty == Duty.Carry && t.Other >= 0 && b.Carries < 0 && Fetchable(_b[t.Other]) && !MayCarry(t.Other)) { t.Duty = Duty.Rest; t.Other = -1; } // a fight came near: it waits
                 if (t.Duty == Duty.Carry && t.Other >= 0 && Fetchable(_b[t.Other])) continue; if (t.Duty == Duty.Carry && b.Carries >= 0) continue;
                 if (t.Duty == Duty.Fetch && (b.Load != 0 || (uint)t.Other < (uint)w.Buildings.Count && Ours(p, w.Buildings[t.Other]) && (w.Buildings[t.Other].Stands || IsSpill(w.Buildings[t.Other])) /* v0.3.4 (v034-hive, B16) */ && (b.Wait <= 0 || HasGoods(w.Buildings[t.Other])) && !(Calm() && NearOurs(who, w.Buildings[t.Other].X, w.Buildings[t.Other].Z, _d.Hive.Spare)))) continue;
-                if (Errand(i) != ErrandNone) continue; var dead = FreeDead(h, i, who); if (dead >= 0) { t = new Task { Duty = Duty.Carry, Other = _hive.Dead[dead], X = _b[_hive.Dead[dead]].X, Z = _b[_hive.Dead[dead]].Z, Node = -1 }; _hive.DeadBy[dead] = i; continue; }
-                var src = Fullest(p, i, who); if (src is null) { if (t.Duty is Duty.Fetch or Duty.Carry) { t.Duty = Duty.Rest; t.Other = -1; } continue; } t = new Task { Duty = Duty.Fetch, Other = src.Slot, X = src.X, Z = src.Z, Node = -1 };
+                if (Errand(i) != ErrandNone) continue; var dead = FreeDead(h, i, who); if (dead >= 0) { t = new Task { Duty = Duty.Carry, Other = _hive.Dead[dead], X = _b[_hive.Dead[dead]].X, Z = _b[_hive.Dead[dead]].Z, Node = -1 }; _hive.DeadBy[dead] = i; Stir(i); continue; }
+                var src = Fullest(p, i, who); if (src is null) { if (t.Duty is Duty.Fetch or Duty.Carry) { t.Duty = Duty.Rest; t.Other = -1; } continue; } t = new Task { Duty = Duty.Fetch, Other = src.Slot, X = src.X, Z = src.Z, Node = -1 }; Stir(i);
             }
         }
     }

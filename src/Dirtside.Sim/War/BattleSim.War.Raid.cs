@@ -247,7 +247,7 @@ public sealed partial class BattleSim
         {
             if (guarded || Claimed(s) || !FetcherOk(c)) { EndFetch(ref c); return; }
             ref var b = ref _b[c.Bug]; var reach = _d.Kinds[b.Kind].Radius + 3f; if ((b.X - s.X) * (b.X - s.X) + (b.Z - s.Z) * (b.Z - s.Z) > reach * reach) return;
-            c.Held = true; Unfoot(s); s.Version++; var home = HomeOf(c); c.HomeX = home.X; c.HomeZ = home.Y; _task[c.Bug].Duty = Duty.Carry; Think("A Basket bug lifts the young to carry it home", s.X, s.Z); return;
+            c.Held = true; Unfoot(s); s.Version++; var home = HomeOf(c); c.HomeX = home.X; c.HomeZ = home.Y; _task[c.Bug].Duty = Duty.Carry; Stir(c.Bug); /* v0.3.7 (pace, S1) */ Think("A Basket bug lifts the young to carry it home", s.X, s.Z); return;
         }
         if (guarded || Claimed(s)) return; var m = _hive; var own = (uint)c.Place < (uint)m.Places.Count && m.Places[c.Place].State == HivePlace.Standing;
         var far = MathF.Max(0, Rad.FetchReach); var bd = far * far; var best = -1;
@@ -261,7 +261,7 @@ public sealed partial class BattleSim
                 var d = (b.X - s.X) * (b.X - s.X) + (b.Z - s.Z) * (b.Z - s.Z); if (d < bd) { bd = d; best = i; }
             }
         }
-        if (best < 0) return; ref var f = ref _b[best]; _errand[best] = ErrandCradle; _cradleOf[best] = ci + 1; c.Bug = best; c.BugId = f.Id; c.Held = false;
+        if (best < 0) return; Stir(best); ref var f = ref _b[best]; _errand[best] = ErrandCradle; _cradleOf[best] = ci + 1; c.Bug = best; c.BugId = f.Id; c.Held = false;
         f.Threat = -1; f.Wait = 0; f.Work = 0; if (f.InTrench) { f.InTrench = false; f.Node = -1; } _task[best] = new Task { Duty = Duty.Fetch, X = s.X, Z = s.Z, Node = -1, Other = -1 };
         Think("A Basket bug goes for the young", s.X, s.Z);
     }

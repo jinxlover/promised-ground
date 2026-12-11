@@ -80,9 +80,10 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     {
         _tick++; if (!_keep) _h.Clear(); _logTick = _logN; if (_stage is not null) Staged(); /* v0.1.5 (spectate): the script first */ if (_first) { _first = false; foreach (var c in _field.OldCraters) _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, c.X, c.Y, 0, default, c.Z)); }
         if (_todo.Count > 0) Obey(); if (_on != 0) Grant();
-        var t = System.Diagnostics.Stopwatch.GetTimestamp(); _firedLast = _firedNow; _firedNow = 0; _crew.Run(_snap, (_b.Length + SnapPiece - 1) / SnapPiece); _crew.Run(_prepare, _w is null ? 2 : 8 + _w.Ways.Pieces); Clock(0, ref t);
+        var t = System.Diagnostics.Stopwatch.GetTimestamp(); _firedLast = _firedNow; _firedNow = 0; _crew.Run(_snap, (_b.Length + SnapPiece - 1) / SnapPiece); Meter(MSnap, t); var tp = System.Diagnostics.Stopwatch.GetTimestamp(); _crew.Run(_prepare, _w is null ? 2 : 8 + _w.Ways.Pieces); Meter(MPrepare, tp); Clock(0, ref t);
         _crew.Run(_groups, _groupFx.Length); foreach (var h in _houses) Publish(h); foreach (var f in _groupFx) Carry(f); if (!Frozen(Side.Humans)) { Queues(); if (_tick % 20 == 0 && _w is null) Command(); Guns(); Batteries(); } if (_w is not null) StepWar(); Clock(1, ref t);
         _crew.Run(_bodies, _bodyFx.Length); Clock(2, ref t); foreach (var f in _bodyFx) Carry(f); Kills(); /* v0.1.2 (kills W3): the kill moves' beats, the knocked (BattleSim.Kills.cs) */ _w?.Ways.Gather(); Land(); Rockets(); Aloft(); if (_field.Land is { } e) Tread(e); Clock(3, ref t); if (!_hush) { Show(); if (_farShown is not null) ShowFor(_online!.Far, _farShown); } /* v0.3: the far side's own view, online only (War/BattleSim.War.Online.cs) */ Clock(4, ref t); Recorded(); // v0.1.2 (app): the war's records (BattleSim.War.Records.cs)
+        if (_tick % MinuteTicks == 0) Minute(); // v0.3.7 (pace, F19): the last whole minute's clocks
     }
 
     /// <summary>Feet press the grass down, a few bodies each tick.</summary>
@@ -107,13 +108,54 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     /// <summary>Where the time went, in milliseconds a tick since the start.</summary>
     public string Timings() { var f = 1000.0 / System.Diagnostics.Stopwatch.Frequency / Math.Max(1, _tick); return FormattableString.Invariant($"table {_clock[0] * f:F2}, groups {_clock[1] * f:F2}, bodies {_clock[2] * f:F2}, results {_clock[3] * f:F2}, view {_clock[4] * f:F2}"); }
 
-    private void Prepare(int piece, int worker) { if (piece == 0) BuildTable(); else if (_w is not null) { if (piece == 1) _w.Ways.Slice(); else if (piece < 8) LookWar(piece - 2); else _w.Ways.Piece(piece - 8); } else { if (_tick % 12 == 0 && _g.NextLook() is >= 0 and var k) _g.Look(k); if (_tick % 3 == 0) LookAbout(); } }
+    /// <summary>v0.3.7 (pace, F19): measuring only, nothing in the battle reads these. Stopwatch ticks since the start: the snapshot's and the preparing's crew runs (wall time),
+    /// then each prepared piece (the table, the way maps' slice, the six eyes, the way pieces summed over threads), Show wherever it runs, and the time the rules' thread waited
+    /// at the end of a crew run for the others (its join). War: each part of StepWar (<see cref="WarParts"/>). Plain numbers, nothing made each tick.</summary>
+    private const int MSnap = 0, MPrepare = 1, MTable = 2, MSlice = 3, MEyes = 4, MWays = 10, MShow = 11, MJoin = 12, Meters = 13, MinuteTicks = 1200;
+    private static readonly string[] MeterNames = ["snapshot", "preparing", "table", "way-map slice", "eye 1", "eye 2", "ground 1", "ground 2", "ground 3", "ground 4", "way pieces", "Show", "crew join"];
+    [Save.Made("measuring only")] private readonly long[] _meter = new long[Meters], _meterMark = new long[Meters], _meterMinute = new long[Meters], _clockMark = new long[5], _clockMinute = new long[5];
+    [Save.Made("measuring only")] private long _crewMark, _crewWakeMark, _crewMinuteRuns, _crewMinuteWakes, _showN; [Save.Made("measuring only")] private int _minuteAt, _minuteTicks;
+    private void Meter(int k, long from) => _meter[k] += System.Diagnostics.Stopwatch.GetTimestamp() - from;
+    /// <summary>The last whole minute (MinuteTicks ticks): what each clock gained in it.</summary>
+    private void Minute()
+    {
+        _meter[MJoin] = _crew.JoinTicks; for (var k = 0; k < Meters; k++) { _meterMinute[k] = _meter[k] - _meterMark[k]; _meterMark[k] = _meter[k]; } for (var k = 0; k < _clock.Length; k++) { _clockMinute[k] = _clock[k] - _clockMark[k]; _clockMark[k] = _clock[k]; }
+        for (var k = 0; k < WarParts.Length; k++) { _warMinute[k] = _warClock[k] - _warMark[k]; _warMark[k] = _warClock[k]; }
+        _crewMinuteRuns = _crew.Runs - _crewMark; _crewMark = _crew.Runs; _crewMinuteWakes = _crew.Wakes - _crewWakeMark; _crewWakeMark = _crew.Wakes; _minuteTicks = _tick - _minuteAt; _minuteAt = _tick;
+    }
+    /// <summary>v0.3.7 (pace, F19): the parts of StepWar, in its order, for its clocks.</summary>
+    private static readonly string[] WarParts = ["defences", "survey", "ways asked", "rides", "supply", "building", "making", "calls", "kit crates", "posts", "aide", "human mind", "dig-in, depots", "ages", "Hive", "Vergers", "flights", "ore", "sight", "rot", "marks, way turn", "footing tidy", "eyes chosen", "land tidy", "medics", "danger", "v0.3.5 steps"];
+    [Save.Made("measuring only")] private readonly long[] _warClock = new long[WarParts.Length], _warMark = new long[WarParts.Length], _warMinute = new long[WarParts.Length];
+    private void W(int k, ref long t) { var now = System.Diagnostics.Stopwatch.GetTimestamp(); _warClock[k] += now - t; t = now; }
+    /// <summary>v0.3.7 (pace, F03): fast-time batches the clock ended (the picture waited and its time was up); measuring only.</summary>
+    [Save.Made("measuring only")] public long ClockStops { get; private set; }
+    /// <summary>v0.3.7 (pace, S1): bug slots left out this tick as whole sleeping nests; measuring only.</summary>
+    [Save.Made("measuring only")] public int SkippedSlots { get; private set; }
+    /// <summary>v0.3.7 (pace): the last Show's milliseconds (fast time takes it apart from the ticks), and Show's count.</summary>
+    [Save.Made("measuring only")] public double ShowMs { get; private set; }
+    /// <summary>v0.3.7 (pace, F19): every clock in words, since the start and over the last whole minute; for the smoke script's state line and the log. Made only when asked.</summary>
+    public string Measures()
+    {
+        _meter[MJoin] = _crew.JoinTicks; var f = 1000.0 / System.Diagnostics.Stopwatch.Frequency; var all = Math.Max(1, _tick); var min = Math.Max(1, _minuteTicks); var sb = new System.Text.StringBuilder(2048);
+        sb.Append(FormattableString.Invariant($"rules ms a tick since the start ({_tick} ticks): {Timings()}; the last minute ({_minuteTicks} ticks): table {_clockMinute[0] * f / min:F2}, groups {_clockMinute[1] * f / min:F2}, bodies {_clockMinute[2] * f / min:F2}, results {_clockMinute[3] * f / min:F2}, view {_clockMinute[4] * f / min:F2}"));
+        sb.Append('\n').Append("  inside table, ms a tick (start / last minute):"); for (var k = 0; k < Meters; k++) if (k != MShow && k != MJoin) sb.Append(FormattableString.Invariant($" {MeterNames[k]} {_meter[k] * f / all:F3}/{_meterMinute[k] * f / min:F3};"));
+        sb.Append('\n').Append(FormattableString.Invariant($"  Show:{_showN} times, {_meter[MShow] * f / Math.Max(1, _showN):F3} ms each, last {ShowMs:F3} ms; crew: {_crew.Workers} threads, {_crew.Runs} runs ({_crewMinuteRuns} last minute), {_crew.Wakes} had to wake sleepers ({_crewMinuteWakes} last minute), {_crew.Woken} woken, join wait {_meter[MJoin] * f / all:F3}/{_meterMinute[MJoin] * f / min:F3} ms a tick, all crew runs {_crew.RunTicks * f / all:F3} ms a tick; fast time stopped by the clock {ClockStops} times; sleeping nests skipped {SkippedSlots} slots this tick"));
+        if (_w is not null) { sb.Append('\n').Append("  war step, ms a tick (start / last minute):"); for (var k = 0; k < WarParts.Length; k++) sb.Append(FormattableString.Invariant($" {WarParts[k]} {_warClock[k] * f / all:F3}/{_warMinute[k] * f / min:F3};")); }
+        return sb.ToString();
+    }
+
+    private void Prepare(int piece, int worker)
+    {
+        var t = System.Diagnostics.Stopwatch.GetTimestamp(); // v0.3.7 (pace, F19): each piece its own clock (one thread each; the way pieces add up together)
+        if (piece == 0) BuildTable(); else if (_w is not null) { if (piece == 1) _w.Ways.Slice(); else if (piece < 8) LookWar(piece - 2); else _w.Ways.Piece(piece - 8); } else { if (_tick % 12 == 0 && _g.NextLook() is >= 0 and var k) _g.Look(k); if (_tick % 3 == 0) LookAbout(); }
+        var d = System.Diagnostics.Stopwatch.GetTimestamp() - t; if (piece + MTable < MWays) _meter[piece + MTable] += d; else Interlocked.Add(ref _meter[MWays], d);
+    }
     private void LookPiece(int k, int worker) => _g.Look(k);
     private void GroupPiece(int i, int worker) { var f = _groupFx[i]; f.N = 0; if (Frozen(i < _squads.Length ? Side.Humans : Side.Bugs)) return; if (i < _squads.Length) ThinkSquad(_squads[i], f); else ThinkHouse(_houses[i - _squads.Length], f, worker); }
     private void BodyPiece(int piece, int worker)
     {
         var f = _bodyFx[piece]; f.N = 0; var end = Math.Min(_b.Length, (piece + 1) * Piece);
-        for (var i = piece * Piece; i < end; i++) { if (_w is not null && NobodyYet(ref i, end)) continue; ref var b = ref _b[i]; if (b.Gone) { if (b.Under > 0 && !Frozen(b.Side) && --b.Under == 0) ComesOut(ref b); continue; } if (b.Act != Act.Dead && Frozen(b.Side)) { b.VX = b.VZ = 0; continue; } if (Rises(b)) { Rising(i, ref b); continue; } /* Build 5: up out of a hole */ if (_w is not null && DeepAsleep(i, b)) continue; /* hive */ b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (_w is not null && Coasts(i, ref b)) continue; if (b.Side == Side.Humans) { if (!HeldOrKnocked(b)) Man(i, ref b, f); /* v0.1.2 (kills W3): held by a bug, or knocked flying or lying: he does nothing */ } else Bug(i, ref b, f); }
+        for (var i = piece * Piece; i < end; i++) { if (_w is not null && Skipped(ref i, end)) continue; /* v0.3.7 (pace, S1) */ ref var b = ref _b[i]; if (b.Gone) { if (b.Under > 0 && !Frozen(b.Side) && --b.Under == 0) ComesOut(ref b); continue; } if (b.Act != Act.Dead && Frozen(b.Side)) { b.VX = b.VZ = 0; continue; } if (Rises(b)) { Rising(i, ref b); continue; } /* Build 5: up out of a hole */ if (_w is not null && DeepAsleep(i, b)) continue; /* hive */ b.ActTime += Dt; if (b.Act == Act.Dead) { Dead(ref b); continue; } if (_w is not null && Coasts(i, ref b)) continue; if (b.Side == Side.Humans) { if (!HeldOrKnocked(b)) Man(i, ref b, f); /* v0.1.2 (kills W3): held by a bug, or knocked flying or lying: he does nothing */ } else Bug(i, ref b, f); }
     }
 
     /// <summary>The dead lie still, unless somebody carries them.</summary>
@@ -127,8 +169,10 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
 
     private void Show()
     {
+        var shown = System.Diagnostics.Stopwatch.GetTimestamp(); // v0.3.7 (pace, F19; F03): Show's own clock, apart from the ticks
         var n = ShowBodies(_out, ref _deadX, ref _deadZ, ref _deadSeen, true, out var bugs, out var men, out var down, out var inside); /* v0.3: the far side's own view (ShowFor) makes the same list into its own buffers */
         if (_w is not null) _w.ShownN = ShowWar(_w.Shown, true); _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down; Tally.Inside = inside;
+        var took = System.Diagnostics.Stopwatch.GetTimestamp() - shown; _meter[MShow] += took; _showN++; ShowMs = took * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
     }
 
     /// <summary>The bodies as the viewer's side sees them (<see cref="Viewer"/>), into outs; the dead as that side last saw them in deadX, deadZ, deadSeen (made on first use).
@@ -140,6 +184,12 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
         {
             if (_w is not null && NobodyYet(ref i, _b.Length)) continue; ref var b = ref _b[i]; var dead = 1;
             if (_w is not null && b.Act == Act.Dead) { dead = DeadView(i, b, ref deadX, ref deadZ, ref deadSeen); if (dead == 0) continue; } else if (b.Gone) { if (b.Act != Act.Dead) inside++; continue; } else if (i < deadSeen.Length) deadSeen[i] = false; // Build 5 (item 14): the dead as last seen
+            // v0.3.7 (pace, S3): the living are counted, and those the viewer can't see left out, before anything is filled in (the same tests as before, both sides)
+            if (b.Act != Act.Dead)
+            {
+                if (b.Side == Side.Bugs) { bugs++; if (here && OnlyKnown && !Known(b) || _w is not null && !BugEyes && (Hidden(b) || b.Where == WhereIs.Room && !ShowAllNow && !RoomSeen(i))) continue; /* v0.1.2 (rooms W4): nobody sees through walls */ }
+                else { if (b.Down) down++; else men++; if (BugEyes && Hidden(b)) continue; /* v0.2.1: seen by the bugs, men where no bug watches are hidden */ }
+            }
             if (n == outs.Length) break; ref var v = ref outs[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.AimPitch = b.AimPitch; v.Velocity = new Vector2(b.VX, b.VZ);
             v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding && !b.Rushed || b.Act == Act.Dead) ? _b[b.Carrier].Id : b.Role == Role.Chrism && b.Act is Act.Board or Act.Ride or Act.Fire /* v031-medbug: it spits from the back */ && b.Air <= 0 && (uint)i < (uint)_tends.Length && _tends[i] >= 0 ? _b[_tends[i]].Id : -1; /* v0.3.1 (contract): a Medbug climbing on or clinging (v031-medbug) */ v.Load = b.Load != 0 ? new Cargo(b.Load, Math.Max((ushort)1, b.Many)) : _w is not null && b.Job == BodyJob.Crew && b.Act == Act.Carry ? new Cargo((byte)Good.Shells, 1) : default; /* v0.1.6 (crews): a gun's ammo carrier bringing the loader a shell from the stack is drawn with it; the rules give him none to hold (the stack's count is the gun's) */
             v.Within = b.Within < 0 ? -1 : b.Where == 4 ? (uint)b.Within < (uint)_b.Length ? _b[b.Within].Id : -1 : b.Within; v.Where = b.Where; v.By = b.By; v.Level = b.Level; v.Asleep = b.Asleep; v.Slot = (byte)Math.Min(255, b.Slot); v.Role = (byte)b.Role; v.Pose = b.Pose; v.Broken = b.Broken && b.Act != Act.Dead; /* Build 5 (C0) */
@@ -154,7 +204,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
             if (b.Role == Role.Driver && _w is not null) DriveView(i, ref v); // v0.1.2 (drive W3): the front wheels' angle or the tracks' difference, and wheel spin (War/BattleSim.War.Drive.cs)
             v.Rockets = v.Legs = 0; if (b.Shell == SowerShell && b.Role == Role.Driver && _w is not null) SowerView(i, ref v); // Build 5: the Sower's rack and legs (BattleSim.War.Armed.cs)
             if (dead == 2) { v.X = deadX[i]; v.Z = deadZ[i]; v.Carrier = -1; v.Velocity = default; v.Lift = 0; } else if (Rises(b)) v.Lift -= Below(b); // Build 5: where it was last seen; coming up out of a hole
-            if (b.Act == Act.Dead) continue; /* v0.1.2 (squads W4): stalls are counted where they happen, on every tick, fast time too (BattleSim.Move.cs Count) */ if (b.Side == Side.Bugs) { bugs++; if (here && OnlyKnown && !Known(b) || _w is not null && !BugEyes && (Hidden(b) || b.Where == WhereIs.Room && !ShowAllNow && !RoomSeen(i))) n--; /* v0.1.2 (rooms W4): nobody sees through walls */ } else { if (BugEyes && Hidden(b)) n--; /* v0.2.1: seen by the bugs, men where no bug watches are hidden */ if (b.Down) down++; else men++; }
+            /* v0.1.2 (squads W4): stalls are counted where they happen, on every tick, fast time too (BattleSim.Move.cs Count) */
         }
         return n;
     }

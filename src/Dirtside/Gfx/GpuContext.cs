@@ -40,6 +40,10 @@ public sealed unsafe class GpuContext : IDisposable
     /// <summary>Times the processor had to wait for the card outside the frame's own turn (Settle with a frame on the card): each costs
     /// the overlap of that frame. A few at loading and when buffers grow are expected; one every frame is not.</summary>
     public int MidFrameWaits { get; private set; }
+    /// <summary>v0.3.7 (pace, F19): the last of those waits: the tick and who asked ("" none yet).</summary>
+    public string LastStall { get; private set; } = "";
+    /// <summary>v0.3.7 (pace, F19): the bytes sent by each maker of buffers, top few (<see cref="Uploads.Top"/>).</summary>
+    public string UploadTop(int most) => _uploads.Top(most, _frames);
     /// <summary>Frames handed to the card, and the bytes the processor's buffers sent to it at their submits (UploadBuffer), since the start.</summary>
     public long Frames => _frames;
     public long UploadedBytes { get; private set; }
@@ -375,9 +379,10 @@ public sealed unsafe class GpuContext : IDisposable
 
     /// <summary>v0.2 (frames): waits until the card has finished every frame handed to it. Needed before anything a frame may still use is
     /// destroyed or re-pointed (descriptor writes, buffers that grow, teardown) and before the processor reads what a frame wrote.</summary>
-    public void Settle()
+    /// <remarks>v0.3.7 (pace, F19): each wait with a frame on the card is logged with the tick and who asked (the compiler fills in the caller), the first 200 of them; the last is kept for the state line.</remarks>
+    public void Settle([System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerMemberName] string member = "")
     {
-        if (AnyInFlight) MidFrameWaits++;
+        if (AnyInFlight) { MidFrameWaits++; LastStall = $"tick {GameLog.Tick}, {System.IO.Path.GetFileNameWithoutExtension(file)}.{member}"; if (MidFrameWaits <= 200) GameLog.Say(Area.Graphics, $"Waited for the card outside a frame's turn ({MidFrameWaits}): {LastStall}"); }
         for (var i = 0; i < FramesInFlight; i++)
             WaitSlot(i);
         FreeAllLater();
