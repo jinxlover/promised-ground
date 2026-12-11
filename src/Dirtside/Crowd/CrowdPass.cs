@@ -191,7 +191,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     /// Safe from many threads for different i.</summary>
     public bool Place(int i, int kind, in Body body, bool airborne = false)
     {
-        var k = _kinds[kind]; var centre = Vector3.Transform(k.Centre * body.Place.W, body.Turn) + new Vector3(body.Place.X, body.Place.Y, body.Place.Z); var radius = k.Radius * body.Place.W; var any = false; var c = new Vector4(centre, 1); var last = k.Lods.Length - 1; var seen = i * Views;
+        var k = _kinds[kind]; k.SphereFor(body.Pose, out var middle, out var reach); /* v0.3.7 (F42): the sphere of the clips he plays now, not of every clip */ var centre = Vector3.Transform(middle * body.Place.W, body.Turn) + new Vector3(body.Place.X, body.Place.Y, body.Place.Z); var radius = reach * body.Place.W; var any = false; var c = new Vector4(centre, 1); var last = k.Lods.Length - 1; var seen = i * Views;
         for (var v = 0; v < _views; v++)
         {
             _seen[seen + v] = ushort.MaxValue; var inside = true; ref var plane = ref _planes[v * 6];
@@ -246,7 +246,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     public void Finish(int count)
     {
         _count = count; if (_views == 1) List(0); else Parallel.For(0, _views, _list); for (var v = _views; v < Views; v++) Drawn[v] = default;
-        _bodies.Flush((long)count * sizeof(Body)); _visible.Flush((long)_room * _views * 4); HasContent = Drawn.Any(d => d.Bodies > 0);
+        _bodies.Flush((long)count * sizeof(Body)); for (var v = 0; v < _views; v++) if (Drawn[v].Bodies > 0) _visible.Flush((long)v * _room * 4, (long)Drawn[v].Bodies * 4); /* v0.3.7 (F41): each view's used part, not its whole room */ HasContent = Drawn.Any(d => d.Bodies > 0);
     }
 
     private void List(int v)

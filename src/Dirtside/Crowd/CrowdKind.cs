@@ -88,6 +88,31 @@ public sealed partial class CrowdKind
     public int[] Between { get; init; } = [-1, -1, -1, -1];
     public required Vector3 Centre { get; init; }
     public required float Radius { get; init; }
+    /// <summary>v0.3.7 (F42): a sphere round what the body does in each baked clip (xyz its middle, w its radius; the clip's own travel included, since it is drawn),
+    /// and which clip each baked frame belongs to. <see cref="Centre"/> and <see cref="Radius"/> cover every clip at once: one bad clip (the gunner's tunnel kill
+    /// reached 18 m) made every man of the kind stay in the draw lists far off screen.</summary>
+    public Vector4[] ClipSpheres { get; private set; } = [];
+    public ushort[] ClipOfFrame { get; private set; } = [];
+
+    /// <summary>v0.3.7 (F42): the sphere round a body as it is drawn now (crowd_common.glsl crowdPose reads frame floor(x) and the next, and the old clip's frame
+    /// round(y) while z &gt; 0): the clips of those frames; the whole kind's for a live pose (frames below 0) or one outside the table.</summary>
+    public void SphereFor(in Vector4 pose, out Vector3 centre, out float radius)
+    {
+        var n = ClipOfFrame.Length; var a = (int)MathF.Floor(pose.X);
+        if (n == 0 || a < 0 || a >= n || !float.IsFinite(pose.X)) { centre = Centre; radius = Radius; return; }
+        var s = ClipSpheres[ClipOfFrame[a]]; var next = ClipOfFrame[Math.Min(a + 1, n - 1)]; if (next != ClipOfFrame[a]) s = Join(s, ClipSpheres[next]);
+        if (pose.Z > 0)
+        {
+            var b = (int)MathF.Floor(pose.Y + 0.5f); if (b < 0 || b >= n || !float.IsFinite(pose.Y)) { centre = Centre; radius = Radius; return; }
+            if (ClipOfFrame[b] != ClipOfFrame[a]) s = Join(s, ClipSpheres[ClipOfFrame[b]]);
+        }
+        centre = new Vector3(s.X, s.Y, s.Z); radius = s.W;
+        static Vector4 Join(Vector4 p, Vector4 q)
+        {
+            var d = Vector3.Distance(new Vector3(p.X, p.Y, p.Z), new Vector3(q.X, q.Y, q.Z)); if (d + q.W <= p.W) return p; if (d + p.W <= q.W) return q;
+            var r = (d + p.W + q.W) / 2; var from = new Vector3(p.X, p.Y, p.Z); var to = new Vector3(q.X, q.Y, q.Z); var c = from + (to - from) * ((r - p.W) / MathF.Max(d, 1e-6f)); return new Vector4(c, r);
+        }
+    }
     /// <summary>How wide it looks standing (m, the side of a square as big as what one sees of it): what its level of detail is picked by.</summary>
     public required float Across { get; init; }
     public required CrowdLook[] Looks { get; init; }
@@ -456,6 +481,17 @@ public sealed partial class CrowdKind
             looks[i] = i < info.Looks.Count && source.Looks.TryGetValue(info.Looks[i], out var look) ? look : usual; if (source.Looks.Count > 0 && i < info.Looks.Count && !source.Looks.ContainsKey(info.Looks[i])) say($"{info.Name}: no look '{info.Looks[i]}' in its files, drawn plain");
         }
         var kind = new CrowdKind { Name = info.Name, Source = source, Human = info.Side == Side.Humans, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Poses = poses, CrouchWalk = Own_("crouch_walk", true), KneelFire = Own_("kneel_fire"), KneelReload = Own_("kneel_reload"), ProneFire = Own_("prone_fire"), ProneReload = Own_("prone_reload"), CarryIdle = Own_("carry_idle"), CarryIdleSack = Own_("carry_idle_sack"), CrateCarryIdle = Own_("crate_carry_idle"), BoardWait = Own_("board_wait"), RideAim = Own_("ride_aim"), RideFire = Own_("ride_fire"), SeatLay = Own_("crew_lay_seat"), WoundedArm = Own_("wounded_arm"), WoundedLeg = Own_("wounded_leg"), UnarmedIdle = Own_("unarmed_idle"), UnarmedRun = Own_("unarmed_run", true), Between = between, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
+        // v0.3.7 (F42): one sphere a clip, its frames sampled more closely than the whole kind's above (at most 32 steps a clip, and its last frame).
+        var spheres = new Vector4[clips.Length]; var clipOf = new ushort[frames];
+        for (var c = 0; c < clips.Length; c++)
+        {
+            var b = clips[c]; var lo = new Vector3(float.MaxValue); var hi = new Vector3(float.MinValue); var step = Math.Max(1, b.Frames / 32);
+            for (var f = 0; f < b.Frames; f += step) Grow(b.First + f); if ((b.Frames - 1) % step != 0) Grow(b.First + b.Frames - 1);
+            for (var f = 0; f < b.Frames && b.First + f < frames; f++) clipOf[b.First + f] = (ushort)c;
+            spheres[c] = lo.X > hi.X ? new Vector4(kind.Centre, kind.Radius) : new Vector4((lo + hi) / 2, Vector3.Distance(lo, hi) / 2 * 1.05f);
+            void Grow(int f) { foreach (ref readonly var p in coarse.AsSpan()) { var q = Posed(rows, n, f, (int)(p.Joints & 255), p.Position); lo = Vector3.Min(lo, q); hi = Vector3.Max(hi, q); } }
+        }
+        kind.ClipSpheres = spheres; kind.ClipOfFrame = clipOf;
         kind.Bind = [.. bones.InverseBind.Select(m => Matrix4x4.Invert(m, out var b) ? b : Matrix4x4.Identity)]; kind.JointAt = [.. kind.Bind.Select(b => b.Translation)]; kind.PartNames = partNames; kind.PartJoint = partJoint;
         kind.RifleBit = Array.IndexOf(partNames, "rifle"); foreach (var p in source.Stowed) if (Array.IndexOf(partNames, p) is var b and >= 0 and < 16) kind.StowedAlways |= (ushort)(1 << b);
         if (source.Sockets.TryGetValue("load", out var socket)) kind.LoadJoint = Joint(socket);
