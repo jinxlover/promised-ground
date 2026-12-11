@@ -2,14 +2,18 @@
 
 An early test copy of a real-time strategy game: a human colony at war with a planet of bugs. It's not finished, and new things are plain shapes with a label.
 
-![Infantry firing from a trench](screenshots/shot2.jpg)
+![The swarm breaks over the colony's walls](screenshots/shot2.jpg)
 
 | | |
 |---|---|
-| ![A shell bursts in the swarm](screenshots/shot1.jpg) | ![The swarm reaches the trench line](screenshots/shot3.jpg) |
-| ![Artillery hits the bugs](screenshots/shot4.jpg) | ![The colony: the ship, farms, depot and bunkers](screenshots/shot5.jpg) |
+| ![A shell bursts in the swarm as night falls](screenshots/shot1.jpg) | ![Infantry hold the trench as the bugs arrive](screenshots/shot3.jpg) |
+| ![Mortar rounds land among the bugs at dusk](screenshots/shot4.jpg) | ![The colony by day, ringed by trenches](screenshots/shot5.jpg) |
 
-*Pictures from early builds. The look is still changing.*
+**A night battle.** Ten seconds play here. Click it to download the whole clip (34 seconds, MP4, 13 MB, no sound).
+
+[![A night battle: rockets, fire and smoke over the swarm](screenshots/night-battle.webp)](screenshots/night-battle.mp4?raw=true)
+
+*Pictures and video from v0.3.7. The look is still changing.*
 
 ## Play it
 
