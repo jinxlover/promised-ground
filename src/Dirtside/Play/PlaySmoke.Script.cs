@@ -54,9 +54,9 @@ public sealed partial class PlaySmoke
     /// the uploads by buffer, the card's waits, and each part's own line (the crowd's has the ragdolls' step). Measuring only.</summary>
     private void Measured(BattleSim s)
     {
-        var w = C.Watch; var card = w.Card(); var worst = 0.0; var n = w.Count; for (var i = 0; i < n; i++) worst = Math.Max(worst, w.Frame(i).Ms);
+        var w = C.Watch; var card = w.Card(); var worst = 0.0; var sum = 0.0; var n = w.Count; for (var i = 0; i < n; i++) { var ms = w.Frame(i).Ms; worst = Math.Max(worst, ms); sum += ms; }
         Console.WriteLine(FormattableString.Invariant($"  card ms: {card.Sum(p => p.Ms):0.00} in all: {string.Join(", ", card.Where(p => p.Ms >= 0.05).OrderByDescending(p => p.Ms).Select(p => FormattableString.Invariant($"{p.Name} {p.Ms:0.00}")))}"));
-        Console.WriteLine(FormattableString.Invariant($"  processor ms a frame: {string.Join(", ", w.Usual().Where(p => p.Ms >= 0.05).OrderByDescending(p => p.Ms).Select(p => FormattableString.Invariant($"{p.Name} {p.Ms:0.00}")))}; the worst of the last {n} frames {worst:0.0} ms"));
+        Console.WriteLine(FormattableString.Invariant($"  processor ms a frame: {string.Join(", ", w.Usual().Where(p => p.Ms >= 0.05).OrderByDescending(p => p.Ms).Select(p => FormattableString.Invariant($"{p.Name} {p.Ms:0.00}")))}; the last {n} frames {sum / Math.Max(1, n):0.0} ms each, the worst {worst:0.0} ms"));
         Console.WriteLine("  " + s.Measures()); Console.WriteLine("  " + _app.Measures()); foreach (var (name, line) in w.Parts()) Console.WriteLine($"  {name}: {line}");
     }
 }
