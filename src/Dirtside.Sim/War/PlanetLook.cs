@@ -51,7 +51,11 @@ public sealed partial class BattleData
         // v0.1.7 (item 6): the one wind, turning slowly: <see cref="WindLook"/>
         WindLook? Wind = null, /* v0.3.1 (contract) */ float[]? Salve = null, float SalveFade = 8, /* v031-melee (review): pools at gore Off */ float[]? PlainWet = null, /* v0.3.2 (contract; v032-orbit): the marker's orange smoke (linear rgb) */ float[]? MarkerSmoke = null,
         /* v0.3.3 (contract): v033-ages the falling sections' engine fire (LandingLook), v033-perf the frame rate's numbers (FramesLook) */ LandingLook? Landing = null, FramesLook? Frames = null,
-        /* v0.3.7 (F50): the little glowing plants' brightness by day, times the greyed fungus-cap colour (1: as v0.3.6; the shader reads it from the w of the fungusCap slot) */ float PlantDay = 1)
+        /* v0.3.7 (F50): the little glowing plants' brightness by day, times the greyed fungus-cap colour (1: as v0.3.6; the shader reads it from the w of the fungusCap slot) */ float PlantDay = 1,
+        // ---- v0.3.8 (contract): one block for each looks-and-speed track, each record in its own file (PlanetLook.Hero.cs, .Light.cs, .Air.cs, .Soil.cs, .Walls.cs, .Shore.cs).
+        // Required: a planet.json without one stops the load by its name (the defaults below only let the record follow the optional members before them).
+        [property: JsonRequired] HeroLook Hero = null!, [property: JsonRequired] LightLook Light = null!, [property: JsonRequired] AirLook Air = null!,
+        [property: JsonRequired] SoilLook Soil = null!, [property: JsonRequired] WallsLook Walls = null!, [property: JsonRequired] ShoreLook Shore = null!)
     {
         /// <summary>The shaders' colour slots, in order: slot i is the LOOK_* define with value i in shaders/lighting.glsl (a test holds them together). Up to <see cref="Slots"/>.</summary>
         public static readonly string[] ColourNames = ["skyGlow", "cloudsSeen", "hazeTint", "gradeCool", "gradeWarm", "gradeToe", "cloudShade", "wallLight", "grassDamp", "grassMid", "grassStraw", "farGrassDark",
@@ -64,6 +68,10 @@ public sealed partial class BattleData
         [JsonIgnore] public float[][] Colours { get; } = Checked(SunToward, Sun, Sky, Horizon, Zenith, Bounce, Water, Blood, Juice, [SkyGlow, CloudsSeen, HazeTint, GradeCool, GradeWarm, GradeToe, CloudShade, WallLight, GrassDamp,
             GrassMid, GrassStraw, FarGrassDark, FarGrassLight, PressedGrass, EarthTint, MudTint, ChalkTint, EarthUnderSky, Scorch, Char, Ash, Dug, FarLand, ShallowWater, Unseen, BladeDamp, BladeGreen, BladeStraw,
             BladeBurnt, BladeFar, ClodDark, ClodLight, StoneDark, StoneLight, StoneChalk, FungusMat, FungusFlesh, FungusCap, Spores, Spire, SpireRib, Basalt, GlowCrack, Trodden, Tephra, WildAsh, AshDrift, SkySmoke, Dust, DustPale], [MapLow, MapHigh, MapStone, MapWet, MapBare, MapRoad, MapWater]);
+
+        /// <summary>v0.3.8 (contract): the six tracks' blocks are each there (a "hero": null in the file stops the load too, by name).</summary>
+        [JsonIgnore] public bool BlocksChecked { get; } = (Hero, Light, Air, Soil, Walls, Shore) is ({ }, { }, { }, { }, { }, { })
+            ? true : throw new InvalidDataException("planet.json look: hero, light, air, soil, walls and shore are each needed");
 
         private static float[][] Checked(float[] toward, float[] sun, float[] sky, float[] horizon, float[] zenith, float[] bounce, float[] water, float[] blood, float[] juice, float[][] slots, float[][] map)
         {
