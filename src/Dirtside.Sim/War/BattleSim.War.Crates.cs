@@ -190,7 +190,7 @@ public sealed partial class BattleSim
 
     private bool CrateFits(float x, float z, float yaw, int kind = -1)
     {
-        if (kind < 0) kind = CrateKind; if ((uint)kind >= (uint)_d.Buildings.Length) return false; var d = _d.Buildings[kind]; // v0.3.5 (v035-raid): a cradle's own box if (!_g.Fits(Box(d, x, z, yaw), MathF.Max(0.2f, _d.Builders.Steep), out _)) return false;
+        if (kind < 0) kind = CrateKind; if ((uint)kind >= (uint)_d.Buildings.Length) return false; var d = _d.Buildings[kind]; /* v0.3.5 (v035-raid): a cradle's own box */ if (!_g.Fits(Box(d, x, z, yaw), MathF.Max(0.2f, _d.Builders.Steep), out _)) return false;
         var (fx, fz, rx, rz) = CrateFrame(yaw); for (var c = 0; c < 5; c++) { float a = c == 0 ? 0 : (c < 3 ? 1 : -1) * d.HalfWide, r = c == 0 ? 0 : (c % 2 == 0 ? 1 : -1) * d.HalfDeep; if (_g.Dug(x + fx * a + rx * r, z + fz * a + rz * r)) return false; }
         foreach (var s in _w!.Buildings)
         {

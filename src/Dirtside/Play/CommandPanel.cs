@@ -279,7 +279,7 @@ public sealed partial class Commands
             // v0.1.2 (C0): the contract orders; each track named made its rules (all landed; the old "refused until then" no longer holds).
             case "order.entrench": Do(c, "entrench", false); break; // v0.1.2 (entrench W2): as the key: single men a foxhole each, squads one trench
             case "order.stand": Do(c, "stance.stand", false); break; case "order.crouch": Do(c, "stance.crouch", false); break; case "order.prone": Do(c, "stance.prone", false); break;
-            case "order.getcrate": Arm(c, OrderKind.Fetch, "order getcrate"); break; case "order.take_alive": Arm(c, OrderKind.TakeAlive, "order take_alive"); break; // v0.3.5 (v035-raid): then a click on a bug Warren case "order.reverse": Arm(c, OrderKind.Reverse, "order reverse"); break;
+            case "order.getcrate": Arm(c, OrderKind.Fetch, "order getcrate"); break; case "order.take_alive": Arm(c, OrderKind.TakeAlive, "order take_alive"); break; /* v0.3.5 (v035-raid): then a click on a bug Warren */ case "order.reverse": Arm(c, OrderKind.Reverse, "order reverse"); break;
             case "order.unload": if (_kind == PanelKind.Truck) GiveChosen(c, OrderKind.Unload, 0, "order unload"); else Arm(c, OrderKind.Unload, "order unload"); break; // one deed, two meanings: everyone out of a transport; a crate set down
             case "crate.takes.ammo": TakesClick(c, 1); break; case "crate.takes.shells": TakesClick(c, 2); break; case "crate.takes.rockets": TakesClick(c, 4); break; // v0.1.2 (crates W2): for the next Get crate and the crate carried now
             case "order.face": if (_truckN > 0) TruckDeed(c, "face"); else Arm(c, OrderKind.Face, "order face"); break; // v0.1.2 (drive W3): then a click: they turn to face it (vehicles too)
