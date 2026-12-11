@@ -33,6 +33,8 @@ public sealed partial class BattleSim
     private const ushort ByBlade = 10, ByWall = 11;
     /// <summary>The computer player's seat key for its gate (beside KeyDefence + the wall's place in its list).</summary>
     private const int KeyWallGate = 10960;
+    /// <summary>v0.3.5 (v035-shipai, C04): its seat keys for a gun tower at its wall's first and last end (KeyWallGate + 1 + end).</summary>
+    private const int KeyWallTower = KeyWallGate + 1;
 
     // ---- The rows, found once (and again when the numbers change)
     [Save.Made("found again from the rows")] private BattleData? _wallRowsOf; [Save.Made("found again from the rows")] private int _wallRow = -1, _gateRow = -1, _ridgeRow = -1;
@@ -84,14 +86,15 @@ public sealed partial class BattleSim
     // ---- Placing
 
     /// <summary>GiveWar, after a building of ours was placed: a wall decides its inside (where our nearest building stands; none: the ship) once and for good; a building over a wall
-    /// (a gate, a tower) turns the cribs under it into a gap; a gate notes the wall it stands on.</summary>
+    /// (a gate, a tower) turns the cribs under it into a gap; a gate notes the wall it stands on. v0.3.5 (v035-shipai, C03): the ship's computer player's wall has the ship inside
+    /// (its walls go round its base; a person's wall keeps the nearest building, for outposts).</summary>
     private void WallPlaced(Structure s)
     {
         var d = KindOf(s);
         if (d.Does == Purpose.Wall && s.Long > 0)
         {
             var a = LineStart(s); var b = a + Along(s) * s.Long; var mid = (a + b) / 2; var near = new Vector2(_w!.Ship.X, _w.Ship.Z); var bd = float.MaxValue;
-            foreach (var o in _w.Buildings) { if (o == s || o.Side != Side.Humans || o.Ruin || o.Long > 0) continue; var od = KindOf(o).Does; if (od is Purpose.Pile or Purpose.Gate or Purpose.Crate) continue; var dd = Vector2.DistanceSquared(new Vector2(o.X, o.Z), mid); if (dd < bd) { bd = dd; near = new Vector2(o.X, o.Z); } }
+            if (PlayedByPerson(Side.Humans)) foreach (var o in _w.Buildings) { if (o == s || o.Side != Side.Humans || o.Ruin || o.Long > 0) continue; var od = KindOf(o).Does; if (od is Purpose.Pile or Purpose.Gate or Purpose.Crate) continue; var dd = Vector2.DistanceSquared(new Vector2(o.X, o.Z), mid); if (dd < bd) { bd = dd; near = new Vector2(o.X, o.Z); } }
             s.Out = (sbyte)-WallMath.Inside(a, b, near); return;
         }
         if (s.Long > 0) return; if (d.Does == Purpose.Gate) { var host = WallUnder(s.X, s.Z, MathF.Max(0.5f, Gt.Snap), out _, out _); s.GateAt = host?.Number ?? -1; }
@@ -517,28 +520,115 @@ public sealed partial class BattleSim
 
     // ---- The human computer player
 
-    /// <summary>The ship's computer player: the walls of its defences list, each straight across the threat way, humanAi.wallIn inside the influence edge, humanAi.wallHalf each side; once
-    /// half of one is laid, one gate where the way out from the ship crosses it. Towers at its ends are the garrison's.</summary>
+    /// <summary>The ship's computer player: the walls of its defences list round its base on the side the bugs come from, each straight across its bearing, humanAi.wallIn inside the
+    /// influence edge, humanAi.wallHalf each side; once half of one is laid, one gate where the way out from the ship crosses it, then gun towers on its free ends. One decision a thought.
+    /// v0.3.5 (v035-shipai, C03, C04): the bearing is decided once (HumanWallDir, kept in its mind); the walls go round the ring from it, end to end; a spot whose line would run through
+    /// a building of ours (finished or rising: a hole in the wall) is passed over; every wall line counts, a plated one too; towers at its ends (they were said to be the garrison's).</summary>
     partial void HumanWalls(HumanNameTable n)
     {
         var kind = WallRow; if (kind < 0 || !_d.Buildings[kind].CanBuild) return; var many = 0; var at0 = -1; for (var i = 0; i < n.Defences.Length; i++) if (n.Defences[i] == kind) { many = n.DefencesMany[i]; at0 = i; break; } if (many <= 0) return;
-        var w = _w!; var h = _d.HumanAi; var have = Ours(kind, out var pending); var ship = new Vector2(w.Ship.X, w.Ship.Z);
-        if (have < many && pending == 0 && Unlocked(_d.Buildings[kind].Needs))
+        var w = _w!; var have = 0; var pending = 0; foreach (var s in w.Buildings) { if (s.Side != Side.Humans || s.Ruin || !IsWallLine(s)) continue; have++; if (s.Built < 1) pending++; } // every row that is a wall (plated too); never a plating outline
+        if (have < many && pending == 0 && Unlocked(_d.Buildings[kind].Needs) && HumanWallLine(kind, KeyDefence + at0, many)) return;
+        if (HumanWallGate()) return;
+        HumanWallTowers(n);
+    }
+
+    /// <summary>v0.3.5 (v035-shipai, C03): the bearing its walls face, a unit from the ship: the one kept in its mind once its first wall was placed; else the way to where it would attack
+    /// (the known bug building nearest the ship, else the orbit guess), never a passing bug; else +X.</summary>
+    private Vector2 HumanWallDir()
+    {
+        var m = _humans; if (float.IsFinite(m.WallYaw)) return new Vector2(MathF.Sin(m.WallYaw), MathF.Cos(m.WallYaw));
+        var ship = new Vector2(_w!.Ship.X, _w.Ship.Z); if (HumanTarget(out var t)) { var v = t - ship; var l = v.Length(); if (l >= 1) return v / l; } return new Vector2(1, 0);
+    }
+
+    /// <summary>v0.3.5 (v035-shipai, C03): one more wall. Its places go round the ring from the kept bearing, the middle first, then one each side in turn, each a wall's width round with a
+    /// tenth of a wall between them (as v0.3.4's walls stood 2.2 halves apart); a place a wall of ours already holds is passed over. At each, spots slide in and out from humanAi.wallIn
+    /// inside the edge (humanAi.wireStep a try). True: decided (and the bearing kept).</summary>
+    private bool HumanWallLine(int kind, int key, int many)
+    {
+        var w = _w!; var h = _d.HumanAi; var ship = new Vector2(w.Ship.X, w.Ship.Z); var face = HumanWallDir(); var yaw0 = MathF.Atan2(face.X, face.Y);
+        var halfLen = Math.Clamp(h.WallHalf, 4, MathF.Max(4, _d.Builders.Longest / 2)); var r0 = InfluenceEdge(yaw0); if (r0 <= 0) r0 = 100; var rIn = MathF.Max(halfLen, r0 - MathF.Max(0, h.WallIn));
+        var step = 2 * MathF.Atan(halfLen * 1.1f / rIn); var tries = Math.Max(1, h.Spiral);
+        for (var j = 0; j < many; j++)
         {
-            var dir = HumanThreatDir(); var edge = InfluenceEdge(MathF.Atan2(dir.X, dir.Y)); if (edge <= 0) edge = 100; var across = new Vector2(-dir.Y, dir.X); var halfLen = Math.Clamp(h.WallHalf, 4, MathF.Max(4, _d.Builders.Longest / 2)); var half = across * halfLen;
-            var side = (have + 1) / 2 * halfLen * 2.2f * (have % 2 == 0 ? 1 : -1); var tries = Math.Max(1, h.Spiral);
+            var yaw = yaw0 + (j + 1) / 2 * (j % 2 == 0 ? 1 : -1) * step; if (WallHolds(ship, yaw, step / 2)) continue;
+            var dir = new Vector2(MathF.Sin(yaw), MathF.Cos(yaw)); var half = new Vector2(-dir.Y, dir.X) * halfLen; var edge = InfluenceEdge(yaw); if (edge <= 0) edge = 100;
             for (var t = 0; t < tries; t++)
             {
-                var at = ship + dir * (edge - MathF.Max(0, h.WallIn) - (t + 1) / 2 * MathF.Max(1, h.WireStep) * (t % 2 == 0 ? 1 : -1)) + across * side; if (!HumanOnMap(at, 30)) continue;
-                var o = new Told(OrderKind.Build, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: kind); var g = CanBuild(o); if (!g.Can || !g.CanPay) continue; HumanDecide(KeyDefence + at0, o); return;
+                var at = ship + dir * (edge - MathF.Max(0, h.WallIn) - (t + 1) / 2 * MathF.Max(1, h.WireStep) * (t % 2 == 0 ? 1 : -1)); if (!HumanOnMap(at, 30) || WallLineCrowded(at - half, at + half)) continue;
+                var o = new Told(OrderKind.Build, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: kind); var g = CanBuild(o); if (!g.Can || !HumanPays(o)) continue;
+                HumanDecide(key, o); if (!float.IsFinite(_humans.WallYaw)) _humans.WallYaw = yaw0; return true;
             }
         }
-        var gate = GateRow; if (gate < 0 || !_d.Buildings[gate].CanBuild || Rising(gate) || !CanPay(Side.Humans, _d.Buildings[gate].Cost)) return; var gd = _d.Buildings[gate];
+        return false;
+    }
+
+    /// <summary>A wall line of ours stands (or rises) at a bearing from the ship within so many radians of yaw (its middle's bearing).</summary>
+    private bool WallHolds(Vector2 ship, float yaw, float within)
+    {
+        foreach (var s in _w!.Buildings)
+        {
+            if (s.Side != Side.Humans || s.Ruin || !IsWallLine(s)) continue; var b = MathF.Atan2(s.X - ship.X, s.Z - ship.Y) - yaw; b = MathF.IEEERemainder(b, MathF.Tau); if (MathF.Abs(b) < within) return true;
+        }
+        return false;
+    }
+
+    /// <summary>v0.3.5 (v035-shipai, C03): a wall from a to b would have a crib (every walls.every m) under a building of ours, finished or rising, measured as UnderBuilding does: a gap
+    /// in it, or a wall that won't fit. Gates and towers are put on afterwards, so they are never in the way yet.</summary>
+    private bool WallLineCrowded(Vector2 a, Vector2 b)
+    {
+        var len = Vector2.Distance(a, b); if (len < 0.01f) return false; var u = (b - a) / len; var every = MathF.Max(1, Wl.Every); var n = Math.Max(1, (int)MathF.Ceiling(len / every));
+        foreach (var s in _w!.Buildings)
+        {
+            if (s.Side != Side.Humans || s.Ruin || s.Long > 0) continue; var d = KindOf(s); if (!Joint(d)) continue;
+            var more = MathF.Max(0, Wl.JointClear) + every / 2 + (d.Does == Purpose.Gate ? MathF.Max(0, Gt.Gap) : 0); var reach = MathF.Sqrt(d.HalfWide * d.HalfWide + d.HalfDeep * d.HalfDeep) + more;
+            var c = new Vector2(s.X, s.Z); var m = Math.Clamp(Vector2.Dot(c - a, u), 0, len); if (Vector2.DistanceSquared(a + u * m, c) > reach * reach) continue;
+            for (var k = 0; k < n; k++) { var p = a + u * (len * (k + 0.5f) / n); if (Vector2.DistanceSquared(p, c) <= reach * reach && Inside(s, d, p.X, p.Y, more)) return true; }
+        }
+        return false;
+    }
+
+    /// <summary>Once half of a wall is laid, one gate where the way out from the ship crosses it. True: decided.</summary>
+    private bool HumanWallGate()
+    {
+        var gate = GateRow; if (gate < 0 || !_d.Buildings[gate].CanBuild || Rising(gate) || !HumanAfford(_d.Buildings[gate].Cost)) return false; var gd = _d.Buildings[gate]; var w = _w!; var ship = new Vector2(w.Ship.X, w.Ship.Z);
         foreach (var s in w.Buildings)
         {
             if (s.Side != Side.Humans || s.Ruin || !IsWallLine(s) || s.Laid < s.Long * 0.5f || s.Long < gd.HalfWide * 2 + 2) continue; var hasGate = false; foreach (var g2 in w.Buildings) if (!g2.Ruin && g2.GateAt == s.Number) { hasGate = true; break; } if (hasGate) continue;
             var t = Math.Clamp(Metre(s, ship.X, ship.Y), gd.HalfWide + 1, s.Long - gd.HalfWide - 1); var at = LinePoint(s, t, 0);
-            var o = new Told(OrderKind.Build, -1, at.X, at.Y, at.X + 1, at.Y, What: gate); var g = CanBuild(o); if (!g.Can || !g.CanPay) continue; HumanDecide(KeyWallGate, o); return;
+            var o = new Told(OrderKind.Build, -1, at.X, at.Y, at.X + 1, at.Y, What: gate); var g = CanBuild(o); if (!g.Can || !HumanPays(o)) continue; HumanDecide(KeyWallGate, o); return true;
         }
+        return false;
+    }
+
+    /// <summary>v0.3.5 (v035-shipai, C04): a kind of its defences list that may stand on a wall (onWall 1: the gun tower), while fewer than its many stand and none rises or waits in its
+    /// seat: onto a free end of a half-laid wall of ours (HumanTowerEnd). True: decided.</summary>
+    private bool HumanWallTowers(HumanNameTable n)
+    {
+        for (var i = 0; i < n.Defences.Length; i++)
+        {
+            var k = n.Defences[i]; if (k < 0) continue; var d = _d.Buildings[k]; if (d.OnWall != 1 || !d.CanBuild || !Unlocked(d.Needs)) continue;
+            if (Ours(k, out var pending) >= n.DefencesMany[i] || pending > 0 || SeatBuilds(k) || !HumanAfford(d.Cost) || !HumanTowerEnd(k, out var o, out var end)) continue;
+            HumanDecide(KeyWallTower + end, o); return true;
+        }
+        return false;
+    }
+
+    /// <summary>v0.3.5 (v035-shipai, C04): the first end of a half-laid wall of ours with no building of ours within twice the kind's half width, where the rules would build it now
+    /// (CanBuild sends it through CanGate, which snaps it onto the axis, across the wall: a corner). Its order, and which end (0 the first, 1 the last). False: none.</summary>
+    private bool HumanTowerEnd(int kind, out Told order, out int end)
+    {
+        order = default; end = 0; var d = _d.Buildings[kind]; var clear = d.HalfWide * 2; var w = _w!;
+        foreach (var s in w.Buildings)
+        {
+            if (s.Side != Side.Humans || s.Ruin || s.Doomed || !IsWallLine(s) || s.Laid < s.Long * 0.5f || s.Long < (d.HalfWide + 0.5f) * 2 + 2) continue;
+            for (var e = 0; e < 2; e++)
+            {
+                var at = LinePoint(s, e == 0 ? d.HalfWide + 0.5f : s.Long - d.HalfWide - 0.5f, 0); var taken = false;
+                foreach (var b in w.Buildings) { if (b.Side != Side.Humans || b.Ruin || b.Long > 0) continue; var bd = KindOf(b); var r = clear + MathF.Max(bd.HalfWide, bd.HalfDeep); if (Vector2.DistanceSquared(new Vector2(b.X, b.Z), at) < r * r) { taken = true; break; } }
+                if (taken) continue; var o = new Told(OrderKind.Build, -1, at.X, at.Y, at.X + 1, at.Y, What: kind); if (!CanBuild(o).Can) continue; order = o; end = e; return true;
+            }
+        }
+        return false;
     }
 }

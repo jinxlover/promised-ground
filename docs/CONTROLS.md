@@ -613,6 +613,7 @@ click on a bug Warren. No new key. Nothing takes a key of KeyMap.Reserved.
 Each track writes its own part below, under its own heading, and nothing else in this section.
 
 ### 1k.1 v035-shipai: the ship's computer player's stone, its outlines' price, its walls round its base, its gun towers
+No new keys or clicks. When the computer plays the ship: it builds its quarry early (stone is second in its mine list, and a depot that won't fit no longer stops the rest); it counts what its own unpaid outlines are owed before it places more; its walls go round its base on the side the bugs come from, clear of its own buildings, with the ship inside; and it puts gun towers on its wall's ends.
 
 ### 1k.2 v035-siege: buildings that burn, the plated wall
 
