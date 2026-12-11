@@ -1,0 +1,3 @@
+# v0.3.5 (v035-orders, C12): the Plug's bore charge falling from orbit (Effects/FxRounds.cs loads every model of its list at start). Its icons (call.plug, order.recrew) are on the sheet once it is remade.
+assets/models/round_orbit_plug.glb
+assets/textures/models/round_orbit_plug/body/*

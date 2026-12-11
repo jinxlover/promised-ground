@@ -14,7 +14,11 @@ public sealed partial class Commands
 {
     private enum Want : byte { None, Attack, Enter, Face, Follow, Rally, Mend, Move, Shells, Repair, Wrench, Clear,
         /// <summary>v0.3.2 (v032-workers, G02): labourers in hand are sent (a Labour order: _wantDir, _wantWhat).</summary>
-        Labour }
+        Labour,
+        /// <summary>v0.3.5 (v035-orders, C10): Ctrl held, rifle squads in hand, the ground: they fire at that spot (OrderKind.FireAt).</summary>
+        FireHere }
+    /// <summary>v0.3.5 (v035-orders, C10): Ctrl is held this frame (Update).</summary>
+    private bool _ctrl;
     /// <summary>v0.3.2 (v032-workers): the Labour order a right click gives now and when the button went down (Dir, What), and whether the badge shows the hammer (build, dig, take down, clear).</summary>
     private byte _wantDir, _rDir; private int _wantWhat, _rWhat; private bool _wantHammer;
     /// <summary>Build 5 (C5): the vehicle a hammer repairs (its body), where a hammer, wrench or clear points, and the words under the badge.</summary>
@@ -28,7 +32,7 @@ public sealed partial class Commands
     /// repair depot; Enter: get in; Attack: a bug; Clear: a wreck or a ruin. Every tool asks CursorNow; until place-rules fills it in it follows today's badge.</summary>
     public enum IntentCursor : byte { None, Hammer, Wrench, Enter, Attack, Clear }
     /// <summary>The one cursor for the current answer: the hammer builds or mends (or repairs a vehicle), the wrench sends vehicles to be mended, clear marks a wreck.</summary>
-    public IntentCursor CursorNow => _want switch { Want.Attack => IntentCursor.Attack, Want.Enter => IntentCursor.Enter, Want.Mend or Want.Repair => IntentCursor.Hammer, Want.Wrench => IntentCursor.Wrench, Want.Clear => IntentCursor.Clear, Want.Labour => _wantHammer ? IntentCursor.Hammer : IntentCursor.None, _ => IntentCursor.None };
+    public IntentCursor CursorNow => _want switch { Want.Attack or Want.FireHere /* v0.3.5 (v035-orders) */ => IntentCursor.Attack, Want.Enter => IntentCursor.Enter, Want.Mend or Want.Repair => IntentCursor.Hammer, Want.Wrench => IntentCursor.Wrench, Want.Clear => IntentCursor.Clear, Want.Labour => _wantHammer ? IntentCursor.Hammer : IntentCursor.None, _ => IntentCursor.None };
     /// <summary>For tests: the words under the badge now ("Build this", "Mend this", "Repair this", "Repair here", "Clear this wreck", "Dig this").</summary>
     public string IntentWords => _wantWords;
 
@@ -80,6 +84,7 @@ public sealed partial class Commands
         if (_workers) { if (at is { } h) HandsWant(c, h); return; } // Build 5: workers in hand: dig a line, clear a wreck
         if (_chosen.Count == 0) { if (at is { } r && c.ChosenBuilding >= 0 && SendsTroops(c, c.ChosenBuilding)) { _want = Want.Rally; _wantHouse = House(c, r); _wantWords = RallyWords(c); } return; }
         var bug = BugAt(c, mouse); if (bug >= 0) { _want = Want.Attack; _wantBug = bug; return; }
+        if (_ctrl && _me == Side.Humans && at is { } fire && RiflesInHand()) { _want = Want.FireHere; _wantAt = fire; _wantWords = FireHereWords; return; } // v0.3.5 (v035-orders, C10): Ctrl+right-click on the ground: Fire here
         if (InHand(GroupKind.Engineers) && HurtVehicle(c, mouse) is >= 0 and var v) { _want = Want.Repair; _wantBody = v; _wantWords = "Repair this"; if (at is { } va) _wantAt = va; return; } // Build 5 (C5): Engineers on a hurt vehicle
         var walkers = Walkers(_hoverPlan.Length); if (walkers == 0) { _door = default; _hoverSel = int.MinValue; } else if (at is { } p) Ask(c, p, force);
         if (walkers > 0 && at is not null && _door.Can) { _want = Want.Enter; return; }
@@ -90,6 +95,10 @@ public sealed partial class Commands
         if ((InHand(GroupKind.Vehicle) || InHand(GroupKind.Plough)) && RepairDepotAt(c, q) is >= 0 and var dep) { _want = Want.Wrench; _wantHouse = dep; _wantAt = q; _wantWords = "Repair here"; return; } // the wrench
         _want = walkers > 0 ? Want.Move : Want.Shells;
     }
+
+    /// <summary>v0.3.5 (v035-orders, C10): a rifle squad of ours is in hand (the rules take Fire here from rifle squads only).</summary>
+    private bool RiflesInHand() { for (var i = 0; i < _n; i++) if (_g[i].Kind == GroupKind.Squad && _g[i].Side == Side.Humans && _chosen.Contains(_g[i].Number)) return true; return false; }
+    private const string FireHereWords = "Fire here";
 
     /// <summary>A group of this kind of ours is in hand.</summary>
     private bool InHand(GroupKind kind) { for (var i = 0; i < _n; i++) if (_g[i].Kind == kind && _g[i].Side == _me && _chosen.Contains(_g[i].Number)) return true; return false; }
@@ -233,8 +242,10 @@ public sealed partial class Commands
                 for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Vehicle or GroupKind.Plough && _chosen.Contains(_g[i].Number)) { var a = k++ * 1.3f; Give(c, new Order(OrderKind.Move, _g[i].Number, dep.X + 14 * MathF.Cos(a), dep.Z + 14 * MathF.Sin(a), Force: _force)); n++; } break;
             case Want.Clear: Give(c, new Order(OrderKind.Deconstruct, -1, p.X, p.Y, p.X, p.Y)); n++; break;
             case Want.Labour: n += GiveLabour(c, _hands.AsSpan(0, _handsN), _rDir, _rWhat, p.X, p.Y); LastOrder = new Order(OrderKind.Labour, -1, p.X, p.Y, What: _rWhat, Dir: _rDir); break; // v0.3.2 (v032-workers, G02)
+            case Want.FireHere: for (var i = 0; i < _n; i++) if (_g[i].Kind == GroupKind.Squad && _g[i].Side == Side.Humans && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.FireAt, _g[i].Number, p.X, p.Y, p.X, p.Y)); n++; } break; // v0.3.5 (v035-orders, C10): each rifle squad in hand
         }
-        if (n == 0) return; c.Deeds.Did(_rWant switch { Want.Repair => "order repair", Want.Wrench => "order repair depot", Want.Clear => "order clear", Want.Labour => "order labour", _ => "order mend" }); _sent = p; _sentAt = _now; _sentWar = false;
+        if (n == 0) return; c.Deeds.Did(_rWant switch { Want.FireHere => "order fire here", Want.Repair => "order repair", Want.Wrench => "order repair depot", Want.Clear => "order clear", Want.Labour => "order labour", _ => "order mend" }); _sent = p; _sentAt = _now; _sentWar = false;
+        if (_rWant == Want.FireHere) { _sentWar = true; Say("Firing here"); return; } // v0.3.5 (v035-orders, C10)
         Say(_rWant switch { Want.Repair => "Engineers repair it", Want.Wrench => "Off to the repair depot", Want.Clear => "Labourers clear the wreck", Want.Labour => "Labourers sent", _ when _workers => "Labourers dig it", _ => "They build it" });
     }
 
@@ -300,6 +311,7 @@ public sealed partial class Commands
             case Want.Wrench: Wrench(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return;
             case Want.Clear: ClearMark(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return;
             case Want.Labour: if (_wantHammer) Hammer(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return; // v0.3.2 (v032-workers): the hammer for work on a building, else the words alone
+            case Want.FireHere: Sights(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return; // v0.3.5 (v035-orders, C10)
             case Want.Move:
                 if (!_door.Can && _door.Why is { Length: > 0 } why) { Door(ui, at, s, false); Under_(ui, at, s, why, Red); return; }
                 Shield(ui, at, s, b); return;
@@ -311,6 +323,13 @@ public sealed partial class Commands
     {
         Vector2 P(float x, float y) => at + new Vector2(x, y) * s; var ink = BoneInk with { W = 0.9f }; ui.Box(P(-3, -3), new Vector2(18, 22) * s, Backing, 3);
         ui.Box(P(0, 0), new Vector2(12, 5) * s, ink, 1); ui.Line2(P(6, 5), P(6, 17), ink, 2.2f * s);
+    }
+    /// <summary>v0.3.5 (v035-orders, C10): Fire here's badge: a ring with four ticks and an orange dot in the middle (where they fire).</summary>
+    private static void Sights(IUi ui, Vector2 at, float s)
+    {
+        Vector2 P(float x, float y) => at + new Vector2(x, y) * s; var ink = BoneInk with { W = 0.9f }; var w = 1.6f * s; ui.Box(P(-3, -3), new Vector2(18, 22) * s, Backing, 3); var mid = P(6, 8);
+        for (var j = 0; j < 12; j++) { float a0 = j * MathF.Tau / 12, a1 = (j + 1) * MathF.Tau / 12; ui.Line2(mid + new Vector2(MathF.Sin(a0), -MathF.Cos(a0)) * 5.5f * s, mid + new Vector2(MathF.Sin(a1), -MathF.Cos(a1)) * 5.5f * s, ink, w); }
+        ui.Line2(P(6, -1), P(6, 3), ink, w); ui.Line2(P(6, 13), P(6, 17), ink, w); ui.Line2(P(-3, 8), P(1, 8), ink, w); ui.Line2(P(11, 8), P(15, 8), ink, w); ui.Box(P(5, 7), new Vector2(2, 2) * s, Orange, 1);
     }
     /// <summary>STAND-IN wrench: an open jaw on a handle.</summary>
     private static void Wrench(IUi ui, Vector2 at, float s)

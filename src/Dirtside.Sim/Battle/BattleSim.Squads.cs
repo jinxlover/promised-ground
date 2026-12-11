@@ -28,7 +28,7 @@ public sealed partial class BattleSim
     /// <summary>Every able man of a squad that was told into a building is inside it.</summary>
     private bool AllIn(Squad q) { for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Within != q.Enter) return false; return true; }
 
-    private void Give(Squad q, Order order, int node) { PostsFresh(q); /* v0.3.1 (plan 01 2B): its posts are read live until the post grid is made again */ q.Before = q.Order; q.Order = order; q.Since = _tick; q.TurnAt = _tick; q.Turn = 0; q.TeamsAt = q.TeamsAt == (int)_tick ? (int)_tick + 1 : (int)_tick; /* v0.3.1 (plan 05 H8): a new order, new bound stops (keyed by TeamsAt, so never the key of a change-over this same tick) */ if (node >= 0) PostsInTrench(q, node, 1); }
+    private void Give(Squad q, Order order, int node) { if (order == Order.FallBack) FireHereEnd(q); /* v0.3.5 (v035-orders, C10): any fall-back ends Fire here (War/BattleSim.War.FireHere.cs) */ PostsFresh(q); /* v0.3.1 (plan 01 2B): its posts are read live until the post grid is made again */ q.Before = q.Order; q.Order = order; q.Since = _tick; q.TurnAt = _tick; q.Turn = 0; q.TeamsAt = q.TeamsAt == (int)_tick ? (int)_tick + 1 : (int)_tick; /* v0.3.1 (plan 05 H8): a new order, new bound stops (keyed by TeamsAt, so never the key of a change-over this same tick) */ if (node >= 0) PostsInTrench(q, node, 1); }
 
     private void Count(Squad q, FxList fx)
     {

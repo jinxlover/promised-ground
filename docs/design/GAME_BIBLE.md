@@ -1265,6 +1265,9 @@ anti-air edits its plan names: the Mourner's price in 8.43 and the "not to be mo
 
 | What | Striking shape | Why (the problem it solves) | Price |
 |---|---|---|---|
+| **Plug charge** (call "Plug") | A bore charge 1.6 m long and a quarter metre across: a hardened steel point cut with three spiral flutes like a drill bit, a plain black iron body with two hoops, three short fins at the back, one orange band round its waist (a call's colour) | Tunnel raids come up under our walls, and Engineers can shut a bug hole only by walking to it under fire. A narrow pointed charge drives deep before it goes off, so the ground falls in on the holes and tunnels under the circle instead of being thrown about on top | A call's wait (three minutes) and iron and coal. Almost nothing above the ground: a small blast, no fire. Whatever lies below is buried, ours if any were there |
+| **The fallen-in hole** | Where a bug hole was: a shallow crater, the mouth gone, the earth slumped in | Shown so the player sees the hole is shut and the tunnel gone | The bugs' builders can mend the ground; the hole itself must be dug again |
+| **Crew it again** (button on a silent Sky gun or Gun nest) | A new crew of the post's size walks out of the ship to the gun at a run | A post whose crew all died was silent until it was taken down and built again; re-manning a gun is basic | Food for each man and room under the population cap; they are new men, green, and walk the whole way in the open |
 
 ### 8.52 v0.3.5 (raid): the cradle, written before anything is modelled (11 December 2026)
 *Numbered by the v0.3.5 contract (`E:/Dirtside-data/v035-prep/contract.md`): the track named fills its own table and nothing else in the register.*

@@ -94,7 +94,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The reach round a call's mark our men are in danger in (m).</summary>
-    private float CallDanger(BattleData.CallData r) => r.Kind is CallKind.Shelling or CallKind.Bombing ? _d.Burst.Far * MathF.Cbrt(MathF.Max(0.2f, r.Kg)) : 0; // a drop: its ring is the crush
+    private float CallDanger(BattleData.CallData r) => r.Kind is CallKind.Shelling or CallKind.Bombing or CallKind.Plug /* v0.3.5 (v035-orders, C12) */ ? _d.Burst.Far * MathF.Cbrt(MathF.Max(0.2f, r.Kg)) : 0; // a drop: its ring is the crush
 
     /// <summary>The ring a call lands in (m): a shelling's radius; a drop's crush, overhead.crushR or the drop's own box if wider (nothing lands outside it).</summary>
     private float CallRadius(BattleData.CallData r)
@@ -299,6 +299,7 @@ public sealed partial class BattleSim
                 }
                 c.Over = c.Lands; break;
             }
+            case CallKind.Plug: Launch(OrbitPlug, c.X, c.Z, c.Lands - now, by, MathF.Max(0.2f, r.Kg), SkyFrom(c.X, c.Z, c.Lands, RoundKind.Plug)); break; // v0.3.5 (v035-orders, C12): one bore charge (BattleSim.War.Plug.cs)
             default: Launch(DropCase, c.X, c.Z, c.Lands - now, by, 0, SkyFrom(c.X, c.Z, c.Lands, r.Kind == CallKind.Supply ? RoundKind.DropCrate : RoundKind.KitCrate)); break;
         }
         var seconds = c.Until - now + MathF.Max(0, o.SmokeAfter); _h.Add(new Happening(HappeningKind.Marker, 0.5f, -1, -1, (ushort)Math.Clamp(seconds, 1, 600), c.X, c.Z, 0, default, MathF.Max(1, o.SmokeWide)));
@@ -329,18 +330,19 @@ public sealed partial class BattleSim
 
     partial void CallBlast(int what, float size, ref (float Kg, float Damage, float Pen) r)
     {
-        if (what is not (OrbitShell or FlightBomb) || CallRowOf(what == OrbitShell ? CallKind.Shelling : CallKind.Bombing) is not { } row) return;
+        if (what is not (OrbitShell or FlightBomb or OrbitPlug) || CallRowOf(what == OrbitShell ? CallKind.Shelling : what == OrbitPlug ? CallKind.Plug /* v0.3.5 (v035-orders) */ : CallKind.Bombing) is not { } row) return;
         r = (size > 0 ? size : MathF.Max(0.2f, row.Kg), row.Damage, row.Pen);
     }
 
     partial void CallVs(int what, ref float vs)
     {
-        if (what is OrbitShell or FlightBomb && CallRowOf(what == OrbitShell ? CallKind.Shelling : CallKind.Bombing) is { } row) vs = MathF.Max(0, row.VsBuildings);
+        if (what is OrbitShell or FlightBomb or OrbitPlug && CallRowOf(what == OrbitShell ? CallKind.Shelling : what == OrbitPlug ? CallKind.Plug /* v0.3.5 (v035-orders) */ : CallKind.Bombing) is { } row) vs = MathF.Max(0, row.VsBuildings);
     }
 
     partial void CallLands(in Flying f, float at, ref bool took)
     {
         if (f.What is MarkerCan or DropCase) { took = true; return; } // the call lands these itself
+        if (f.What == OrbitPlug) { took = true; PlugLands(f, at); return; } // v0.3.5 (v035-orders, C12): the bore charge (BattleSim.War.Plug.cs)
         if (f.What is not (OrbitShell or FlightBomb)) return; took = true; CallBurst(f, at);
     }
 
