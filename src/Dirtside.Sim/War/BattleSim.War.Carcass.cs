@@ -8,7 +8,8 @@ namespace Dirtside.Sim.Battle;
 // its block lowers as its iron goes, and with its last iron the body is gone and its block with it (CarcassGone). It never rots while it lies as a carcass (IsCarcass, Rot).
 // The block stands only once nobody living is inside where it would stand (tried again each second), so nobody is ever shut in. The picture: the dead body as it is (no new model).
 // Block keys: WarState.Most * 130 + its place in the wreck list (above every building's place 0..Most and every wall crib's key Most + place x 128 + piece < Most * 129); owner -1 (nobody's:
-// bites, rounds and charges at it never land on a building). One thread (the war's step), except the readers marked "any thread". Nothing is made per tick.
+// bites, rounds and charges at it never land on a building). v0.3.5 review: it lies at most carcass.lies s (then rots, so its nest's places come free); none in a trench; one never
+// pushes another wreck or ruin out of a full list, and a full list gives up its oldest carcass first (AddWreck). One thread (the war's step), except the readers marked "any thread". Nothing is made per tick.
 public sealed partial class BattleSim
 {
     /// <summary>The first Footing key of a carcass's block (its place in the wreck list is added).</summary>
@@ -27,8 +28,9 @@ public sealed partial class BattleSim
     /// <summary>A bug of this kind lies as a carcass when dead (carcass.leastMass). Any thread: reads only.</summary>
     private bool BigDead(int kind) => (uint)kind < (uint)_d.Kinds.Length && _d.Kinds[kind].Mass >= MathF.Max(1, _d.Carcass.LeastMass);
 
-    /// <summary>A big dead bug lying where a carcass may stand: dead, still there, not carried, not in a room or a building. Any thread: reads only.</summary>
-    private bool LiesBig(in Body b) => b.Side == Side.Bugs && b.Act == Act.Dead && !b.Gone && b.Carrier < 0 && !InRoom(b) && b.Room == 0 && BigDead(b.Kind);
+    /// <summary>A big dead bug lying where a carcass may stand: dead, still there, not carried, not in a room or a building, not in a trench (v0.3.5 review: it would block our trench).
+    /// Any thread: reads only.</summary>
+    private bool LiesBig(in Body b) => b.Side == Side.Bugs && b.Act == Act.Dead && !b.Gone && b.Carrier < 0 && !b.InTrench && !InRoom(b) && b.Room == 0 && BigDead(b.Kind);
 
     /// <summary>The place in the wreck list of the Carcass shadow with this mark, or -1. Any thread: reads only.</summary>
     private int CarcassShadow(int mark)
@@ -36,8 +38,12 @@ public sealed partial class BattleSim
         if (_w is not { } w) return -1; var list = w.Wrecks; for (var r = 0; r < list.Length; r++) if (list[r].Used && list[r].Kind == WreckKind.Carcass && list[r].Of == mark) return r; return -1;
     }
 
-    /// <summary>Rot: this body is a big dead bug lying as cover (it never rots while it holds iron). Rot asks only for bodies past builders.deadLie, so the search is rare. Any thread: reads only.</summary>
-    private bool IsCarcass(int i) => (uint)i < (uint)_b.Length && LiesBig(_b[i]) && CarcassShadow(CarcassMark(_b[i])) >= 0;
+    /// <summary>Rot: this body is a big dead bug lying as cover (it doesn't rot while it holds iron, up to carcass.lies s: then it rots with what is left, so it never holds its nest's
+    /// places for good). Rot asks only for bodies past builders.deadLie, so the search is rare. Any thread: reads only.</summary>
+    private bool IsCarcass(int i) => (uint)i < (uint)_b.Length && LiesBig(_b[i]) && _b[i].ActTime <= MathF.Max(1, _d.Carcass.Lies) && CarcassShadow(CarcassMark(_b[i])) >= 0;
+
+    /// <summary>The block's half size (m) of the wreck at place r if it is a Carcass shadow, else 0: how far from its middle a click finds it. Any thread: reads only.</summary>
+    private float CarcassHalf(int r) => _w is { } w && (uint)r < (uint)w.Wrecks.Length && w.Wrecks[r] is { Used: true, Kind: WreckKind.Carcass } ? _carcassHalf[r] : 0;
 
     /// <summary>How far from a Carcass shadow's middle a Biter or a labourer stands to work it: its block's half size and a step (outside the block's corners), or -1 if r is not one.
     /// Any thread: reads only.</summary>
@@ -52,7 +58,7 @@ public sealed partial class BattleSim
         {
             ref var b = ref _b[i]; if (b.Act != Act.Dead || b.Gone || !LiesBig(b)) continue; var mark = CarcassMark(b); var r = CarcassShadow(mark);
             if (r >= 0) { _carcassSeen[r] = true; _carcassBody[r] = i + 1; if (b.Air <= 0 && b.VY == 0) RestandCarcass(r, b); continue; }
-            if (b.Air > 0 || b.VY != 0 || b.ActTime < 1 || !float.IsFinite(b.X + b.Z + b.Yaw)) continue; // still falling, thrown or just fallen: next second
+            if (b.Air > 0 || b.VY != 0 || b.ActTime < 1 || b.ActTime > MathF.Max(1, _d.Carcass.Lies) || !float.IsFinite(b.X + b.Z + b.Yaw)) continue; // still falling, thrown or just fallen: next second (past carcass.lies: it rots)
             LayCarcass(i, b, mark);
         }
         for (var r = 0; r < list.Length; r++) if (list[r].Used && list[r].Kind == WreckKind.Carcass && !_carcassSeen[r]) { var was = list[r]; list[r] = default; w.WreckCount--; UnstandCarcass(r, was); _carcassNumber[r] = 0; }

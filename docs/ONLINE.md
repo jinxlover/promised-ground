@@ -474,6 +474,7 @@ panel, no new ground op.
   `BuildingNow` Alight, Burnt (v035-siege), Study (v035-raid: seconds left of a study there, 0 none);
   `PlaceView.Charred` (a ruin of ours that fell burning; rides the Places frame as a bool after `Open`);
   `PieceView.Plated` (a plated wall crib, v035-siege; in the Pieces panel);
-  `GroupInfo` FireX, FireZ (v035-orders: where a squad fires here now; NaN when it doesn't).
+  `GroupInfo` FireX, FireZ (v035-orders: where a squad fires here now; NaN when it doesn't);
+  `WreckView.Half` (v035-bugs review: a carcass's block half size in m, 0 for every other wreck; in the Wrecks panel, so the guest's click finds a carcass anywhere on it).
 - **Hover words.** InspectBug code 21 "Healing" (a Builder bug at a crater, v035-bugs).
 - **Limits.** Unchanged.

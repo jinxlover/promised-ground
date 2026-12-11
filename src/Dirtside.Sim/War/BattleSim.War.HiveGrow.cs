@@ -64,7 +64,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A body of a nest deep asleep that isn't at work: nothing to step, copy or meet. Any thread (reads only).</summary>
-    private bool DeepAsleep(int i, in Body b) => b.Side == Side.Bugs && (b.Where == WhereIs.Room ? Resting(i, b) : (uint)b.Group < (uint)_hive.Deep.Length && _hive.Deep[b.Group] && b.Hurt <= 0 && _task[i].Duty is not (Duty.Fetch or Duty.Carry or Duty.Build) && Errand(i) == ErrandNone && !(b.Role == Role.Chrism && ChrismBusy(i))); // v0.3.1 (v031-medbug): a Medbug tending or filling works on in a sleeping nest
+    private bool DeepAsleep(int i, in Body b) => b.Side == Side.Bugs && (b.Where == WhereIs.Room ? Resting(i, b) : (uint)b.Group < (uint)_hive.Deep.Length && _hive.Deep[b.Group] && b.Hurt <= 0 && _task[i].Duty is not (Duty.Fetch or Duty.Carry or Duty.Build or Duty.Heal /* v0.3.5 (v035-bugs review): a Mason healing a crater works on in a sleeping nest */) && Errand(i) == ErrandNone && !(b.Role == Role.Chrism && ChrismBusy(i))); // v0.3.1 (v031-medbug): a Medbug tending or filling works on in a sleeping nest
     /// <summary>v0.1.2 (rooms W4, B17 critic): a resident inside a Warren (or a Hive guard) counts as deep asleep while none of ours has stirred its building: nothing to step, copy or meet
     /// (its nest waking pours it out, on the one thread). Any thread (reads only).</summary>
     private bool Resting(int i, in Body b) { var at = i < _rmAt.Length ? _rmAt[i] - 1 : -1; return (uint)at < (uint)_rooms.Length && _rooms[at] is { Stirred: false } && b.Hurt <= 0 && b.Act != Act.Dead; }
@@ -292,7 +292,7 @@ public sealed partial class BattleSim
     /// <summary>What a worker of the Hive is asked to do (its household's thinking, any thread). True: it keeps the job the Hive gave it.</summary>
     private bool Employs(Household h, int i, ref Body b, ref Task k)
     {
-        if (Errand(i) != ErrandNone) return true; /* v0.1.2 (bugs W1): a messenger, a Tunnel bug digging, one out of a tunnel: on its own errand */ if (_hive.Wild.Length <= h.I || _hive.Wild[h.I]) return false; if (b.Role == Role.Mason && k.Duty == Duty.Build) return Employable(h); /* v0.1.1: a builder at its work (BattleSim.War.HiveOpen.cs) */ if (k.Duty is not (Duty.Fetch or Duty.Carry)) return false;
+        if (Errand(i) != ErrandNone) return true; /* v0.1.2 (bugs W1): a messenger, a Tunnel bug digging, one out of a tunnel: on its own errand */ if (_hive.Wild.Length <= h.I || _hive.Wild[h.I]) return false; if (b.Role == Role.Mason && k.Duty is Duty.Build or Duty.Heal) return Employable(h); /* v0.3.5 (v035-bugs review): a healer at its crater too (BattleSim.War.Heal.cs) */ /* v0.1.1: a builder at its work (BattleSim.War.HiveOpen.cs) */ if (k.Duty is not (Duty.Fetch or Duty.Carry)) return false;
         return b.Role == Role.Porter || h.Plan is not (Plan.Attack or Plan.Back) && _hive.Doing[h.I] == HiveMind.Home;
     }
 

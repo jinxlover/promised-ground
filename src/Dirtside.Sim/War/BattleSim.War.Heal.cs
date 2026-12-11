@@ -57,8 +57,8 @@ public sealed partial class BattleSim
         for (var i = FirstBug; i < _b.Length; i++)
         {
             ref var b = ref _b[i]; if (b.Role != Role.Mason) continue; ref var t = ref _task[i]; if (t.Duty != Duty.Heal) continue; var c = t.Other;
-            if (!b.Able || b.Gone || heal <= 0 || most <= 0 || (uint)c >= WarState.MostCraters || w.CraterMasons[c] >= most || !Healable(c) || !Employable(_houses[b.Group]) || HealPlace(c, reach) is var k && (k < 0 || k != HouseholdPlace(b.Group))) { HealEnds(i, ref b, ref t); continue; }
-            w.CraterMasons[c]++; var r = w.CraterR[c] + 3; if (b.Act == Act.Work && (b.X - w.CraterX[c]) * (b.X - w.CraterX[c]) + (b.Z - w.CraterZ[c]) * (b.Z - w.CraterZ[c]) < r * r) w.CraterWork[c] += heal;
+            if (!b.Able || b.Gone || heal <= 0 || most <= 0 || (uint)c >= WarState.MostCraters || w.CraterMasons[c] >= most || (_tick - w.CraterAt[c]) * Dt > fresh /* v0.3.5 review: one held off its crater too long gives it up */ || !Healable(c) || !Employable(_houses[b.Group]) || HealPlace(c, reach) is var k && (k < 0 || k != HouseholdPlace(b.Group))) { HealEnds(i, ref b, ref t); continue; }
+            w.CraterMasons[c]++; if (b.Act == Act.Work && AtCrater(c, b.X, b.Z)) w.CraterWork[c] += heal;
         }
         // 2. Healed: the hollow is filled with turf, the slot freed.
         for (var c = 0; c < WarState.MostCraters; c++)
@@ -89,6 +89,9 @@ public sealed partial class BattleSim
         }
     }
 
+    /// <summary>A healer at x, z is close enough to crater c to work it: within its rim and a stride (Heals works only there, HealCraters counts only there). Any thread: reads only.</summary>
+    private bool AtCrater(int c, float x, float z) { var w = _w!; var r = w.CraterR[c] + 3; return (x - w.CraterX[c]) * (x - w.CraterX[c]) + (z - w.CraterZ[c]) * (z - w.CraterZ[c]) < r * r; }
+
     /// <summary>A healer goes back to rest (its household's own orders again).</summary>
     private static void HealEnds(int i, ref Body b, ref Task t) { t.Duty = Duty.Rest; t.Other = -1; if (b.Act == Act.Work) { b.Work = 0; Do(ref b, Act.Idle); } }
 
@@ -99,7 +102,7 @@ public sealed partial class BattleSim
         if ((uint)c >= WarState.MostCraters || w.CraterAt[c] < 0) { Move(i, ref b, 0, 0, false); if (b.Act == Act.Work) Do(ref b, Act.Idle); return; } // healed or gone: HealCraters sends it home
         float cx = w.CraterX[c], cz = w.CraterZ[c], r = w.CraterR[c] + 1; var a = MathF.Atan2(b.X - cx, b.Z - cz) + (b.Slot % 5 - 2) * 0.05f; float tx = cx + r * MathF.Sin(a), tz = cz + r * MathF.Cos(a);
         float dx = tx - b.X, dz = tz - b.Z, d = MathF.Max(0.01f, MathF.Sqrt(dx * dx + dz * dz));
-        if (d > 1.5f && !(d < 10 && b.Held > 0.8f)) { if (b.Held > 1 && b.Over <= 0) b.Over = 4; float ux = dx / d, uz = dz / d, v = k.Walk * pace; Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * v, uz * v, true); Do(ref b, Act.Walk); return; }
+        if (d > 1.5f && !(b.Held > 0.8f && AtCrater(c, b.X, b.Z)) /* v0.3.5 review: held up short of its spot, it works there only if that counts */) { if (b.Held > 1 && b.Over <= 0) b.Over = 4; float ux = dx / d, uz = dz / d, v = k.Walk * pace; Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * v, uz * v, true); Do(ref b, Act.Walk); return; }
         Move(i, ref b, 0, 0, false); if (b.Act != Act.Work) { b.Work = 0; Do(ref b, Act.Work); } b.Yaw = b.AimYaw = MathF.Atan2(cx - b.X, cz - b.Z);
     }
 }

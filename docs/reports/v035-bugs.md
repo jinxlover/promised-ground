@@ -30,9 +30,20 @@ Build: Release, 0 errors, 22 warnings (all old). No tests written or run, the ga
 - `src/Dirtside/Ground/WarGround.cs`: no scorch mark under a carcass.
 - No changes to View.cs, WarView.cs or SideView.cs. No new data keys: the contract's are used.
 
+## Review fixes (all built, 0 errors)
+1. **Masons now really heal.** `Employs` and `DeepAsleep` (`HiveGrow.cs`) knew Build but not Heal, so the household took healers back to rest. Both now keep `Duty.Heal`.
+2. **A carcass no longer holds its nest's places for good.** New number `carcass.lies` 1200 s (war.json, settings line, `CarcassData.Lies`): after that it rots with what iron is left.
+3. **No false "it falls" word.** After the turn a colony counts only if it was fought since the turn (`p.ThreatAt >= w.WokenAt`, `HiveMail.cs`).
+4. **Carcasses never push a wreck or ruin out.** In a full wreck list a carcass is not laid, and a full list gives up its oldest carcass first (`AddWreck`, `Wrecks.cs`, not mine: two lines).
+5. **No stuck healer.** A held-up Mason works only where its work counts (`AtCrater`, shared by both). One still at a crater older than `masons.healFresh` gives it up.
+6. **Small points:** no carcass in a trench (`LiesBig` checks `InTrench`). A click finds a carcass anywhere on its block: `WreckNear` (Deconstruct start), the hover word, and the red mark size. This needed **`WreckView.Half`**, a new field at the end of `WarView.cs` (0 for other wrecks; it goes online by the packer, line in `docs/ONLINE.md` section 13).
+- **Rejected:** moving the stand-off, restand, clear-ring, rim, fill and clamp numbers to data. These are geometry and tolerances: 1.42 is a square's corner, and the margins say how close counts as "at". The code next to them (Toils, Builds) writes its margins the same way. The game's numbers (size, height, iron, rates, reach, lie time) are in data.
+- Plan drift kept: `HumanRuins` also clears carcasses (it helps the ship's computer player).
+
 ## For the joiner and lead
 - No models, icons or register lines: nothing new to build or hold. The dead body is drawn as it is.
-- The Deconstruct mark for a carcass is still the 3 m wreck ring (`Deconstruct.cs:140`, not mine). The block is about 6.4 m (Bier) or 11 m (Hill bug) across.
+- `WarView.cs` changed: `WreckView` gained `Half` at its end (review fix 6).
+- Contract deviation: one new data key, `war.carcass.lies` (review fix 2).
 
 ## Not done
 Nothing.

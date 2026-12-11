@@ -166,7 +166,7 @@ public sealed partial class BattleSim
         // News of a colony (and a colony that falls: its last Psybug runs).
         for (var k = 1; k < m.Places.Count && MessengersOut() < most; k++)
         {
-            var p = m.Places[k]; if (p.State != HivePlace.Standing) continue; var falling = !p.Falling && (p.AwakeAt >= 0 || w.WokenAt >= 0) /* v0.3.5 (v035-bugs, C08): a colony first fought after the turn still sends word it falls */ && p.Bugs > 0 && p.Bugs < p.Room * 0.25f; if (!falling && (p.News <= 0 || p.NewsSent >= 0 && _tick - p.NewsSent < every)) continue;
+            var p = m.Places[k]; if (p.State != HivePlace.Standing) continue; var falling = !p.Falling && (p.AwakeAt >= 0 || w.WokenAt >= 0 && p.ThreatAt >= w.WokenAt) /* v0.3.5 (v035-bugs, C08; review): a colony first fought after the turn (ours near it, its works or nests hit) still sends word it falls; one never fought since the turn does not */ && p.Bugs > 0 && p.Bugs < p.Room * 0.25f; if (!falling && (p.News <= 0 || p.NewsSent >= 0 && _tick - p.NewsSent < every)) continue;
             var sender = -1; var nest = -1; foreach (var h in _houses) { if (m.PlaceOf.Length <= h.I || m.PlaceOf[h.I] != k || CircleAt(h.X, h.Z) != k) continue; var r = Runner(h, falling); if (r >= 0) { sender = r; nest = h.I; break; } } if (sender < 0) continue;
             if (!Dispatch(sender, nest, Messenger.News, k, k, w.Hive.X, w.Hive.Z, falling)) break; p.News = 0; p.NewsSent = _tick; if (falling) p.Falling = true; Think(falling ? "A colony falls: its last Psybug runs to the Hive" : "A colony saw them: a Psybug runs to the Hive", _b[sender].X, _b[sender].Z);
         }
