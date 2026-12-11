@@ -225,5 +225,18 @@
   "why.taken.listening_floor": "This place has its listening floor",
   "panel.refund.part": "Grown: part back",
   "place.ridge": "Ridge",
-  "lesson.round": "Round the guns"
+  "lesson.round": "Round the guns",
+  "idle.households": "Idle households",
+  "idle.none": "No idle household",
+  "records.gathered": "gathered",
+  "records.used": "used",
+  "records.died": "lost",
+  "records.grown": "grown",
+  "records.killed": "killed",
+  "records.wrecked": "wrecked",
+  "records.raised": "Households raised",
+  "records.loads": "Loads taken home",
+  "records.placesgrown": "Places grown",
+  "records.placeslost": "Places lost",
+  "records.craters": "Craters healed"
 }

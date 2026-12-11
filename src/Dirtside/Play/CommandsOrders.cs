@@ -128,11 +128,11 @@ public sealed partial class Commands
         if (_planN > 0) { Ghosts(c); SendPlan(c, quiet: true); }
     }
 
-    /// <summary>Comma and full stop: the next idle squad, or Engineers, selected and looked at.</summary>
+    /// <summary>Comma and full stop: the next idle squad, or Engineers, selected and looked at (v0.3.6, v036-bughand, D23: the bug player's Comma, the next idle household).</summary>
     private void Idle(PlayContext c, bool engineers)
     {
-        var found = -1; for (var t = 0; t < _n && found < 0; t++) { var i = (_idleTurn + 1 + t) % Math.Max(1, _n); ref var g = ref _g[i]; if (g.Side == _me && g.Able > 0 && (engineers ? g.Kind == GroupKind.Engineers : g.Kind is GroupKind.Squad or GroupKind.Vehicle) && g.Doing is "Holding" or "Ready" && g.Queued == 0) found = i; }
-        if (found < 0) { Say(engineers ? "No idle Engineers" : "No idle squad"); return; } _idleTurn = found; ClearAll(); /* review (owed-window): cargo trucks, workers or loose men in hand let go too */ _chosen.Add(_g[found].Number); _seek = true; c.ChosenBuilding = -1; GoSee(c); c.Deeds.Did(engineers ? "idle engineers" : "idle squad");
+        var found = -1; for (var t = 0; t < _n && found < 0; t++) { var i = (_idleTurn + 1 + t) % Math.Max(1, _n); if (IsIdle(_g[i], engineers)) found = i; } // v0.3.6 (v036-bughand, D23): the idle buttons' own test
+        if (found < 0) { Say(NoIdle(engineers)); return; } _idleTurn = found; ClearAll(); /* review (owed-window): cargo trucks, workers or loose men in hand let go too */ _chosen.Add(_g[found].Number); _seek = true; c.ChosenBuilding = -1; GoSee(c); c.Deeds.Did(engineers ? "idle engineers" : "idle squad");
     }
 
     /// <summary>Tab: of a mixed selection, only the next kind; again: the kind after that.</summary>

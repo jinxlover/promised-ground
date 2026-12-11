@@ -49,7 +49,7 @@ public sealed partial class WarPanels : IPlayPart
         if (_groupOf != c.ChosenBuilding) { _groupN = 0; _groupOf = -1; } // the building in hand changed: the group is let go
         if (_groupOf != c.ChosenBuilding && c.ChosenBuilding >= 0 && c.ChosenBuildings.Count > 1 && c.ChosenBuildings.Contains(c.ChosenBuilding)) { _groupN = 0; foreach (var h in c.ChosenBuildings) if (_groupN < _group.Length) _group[_groupN++] = h; _groupOf = c.ChosenBuilding; } // Wave 4 join: a group the commands chose (a building number key, rtsui) is the panel's group too
         if (input.Ctrl && !input.Alt && input.LeftPressed && !input.OverPanel && c.Planning < 0 && !c.BarOpen && c.Direct == DirectView.None && !c.MapOpen) ManyOfKind(c, input); // Ctrl+click: every one of a kind
-        if (!_bugs && !input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["idle.building"])) NextIdle(c); // B13 gap 49 (v0.2.1: the humans' works only)
+        if (!input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["idle.building"])) { if (_bugs) NextIdlePlace(c); else NextIdle(c); } // B13 gap 49 (v0.2.1: the humans' works only; v0.3.6, v036-bughand, D23: the bug player's places too)
         if (!input.Ctrl && !input.Alt && !c.BarOpen && c.Direct == DirectView.None && input.Take(c.Map["research"])) { TreeOpen = !TreeOpen; if (TreeOpen) c.Deeds.Did(_bugs ? "open lessons" : "open research"); }
         if (TreeOpen && input.Take("Escape") && (_bugs || !_tree.ClearFind())) TreeOpen = false; // Build 5 (item 22): Esc clears the research search first
         c.ResearchOpen = TreeOpen; // v0.1.8 (ui, item 13)
@@ -90,6 +90,15 @@ public sealed partial class WarPanels : IPlayPart
         if (_war is null) return; _allN = _war.CopyBuildings(_all); var found = -1;
         for (var k = 1; k <= _allN && found < 0; k++) { var i = (_idleTurn + k) % Math.Max(1, _allN); if (i >= 0 && i < _allN && Idle(_war, _all[i], _kinds, _queue)) found = i; }
         if (found < 0) { c.ChosenBuilding = -1; return; } _idleTurn = found; ref var b = ref _all[found]; c.ChosenBuilding = b.Number; c.Camera.Focus = c.Live.Place(b.X, b.Z); c.Jump(new Vector2(b.X, b.Z), c.Camera.ViewWidthMetres); c.Deeds.Did("idle building");
+    }
+
+    private readonly PlaceNow[] _idlePlaces = new PlaceNow[256];
+    /// <summary>v0.3.6 (v036-bughand, D23): the bug player's idle building key: the next Great Comb or Burrow of ours that stands with no household waiting to be raised, in hand and looked at.</summary>
+    public void NextIdlePlace(PlayContext c)
+    {
+        if (_war is not IBugWar bw) return; var n = bw.CopyPlaces(_idlePlaces); var found = -1;
+        for (var k = 1; k <= n && found < 0; k++) { var i = (_idleTurn + k) % Math.Max(1, n); ref readonly var p = ref _idlePlaces[i]; if (p.State == 1 && p.Queued == 0 && p.Building >= 0 && _war.Building(p.Building, out var b) && b.Side == Side.Bugs && !b.Ruin && b.Built >= 1) found = i; }
+        if (found < 0) { c.ChosenBuilding = -1; return; } _idleTurn = found; ref readonly var at = ref _idlePlaces[found]; c.ChosenBuilding = at.Building; c.Camera.Focus = c.Live.Place(at.X, at.Z); c.Jump(new Vector2(at.X, at.Z), c.Camera.ViewWidthMetres); c.Deeds.Did("idle building");
     }
 
     /// <summary>A building of ours that makes things and does nothing now: a works with nothing chosen or held up, an Ore Mine or farm held up, the ship with nothing to make. A works

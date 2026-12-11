@@ -661,6 +661,11 @@ Each track writes its own part below, under its own heading, and nothing else in
 ### 1l.1 v036-minds: the ship's computer builds what it decides
 
 ### 1l.5 v036-bughand: the bug player's idle buttons and Records
+- **Idle households** (the button by the small map; Comma, Ctrl+Comma: all): a household of yours with nothing left to do, standing at its point or resting. Not one under ground,
+  answering a summons, regrouping, founding, patrolling or scouting. The swarm's own households never count. The Engineers button is gone for the bug player (it has none).
+- **Apostrophe** (Keypad . in W A S D): the next Great Comb or Burrow with no household waiting to be raised, in hand and looked at.
+- **Records** now opens for the bug player: the Hive's goods gathered and used, bugs lost and grown, the men killed, their buildings wrecked, and for the whole war households raised,
+  loads taken home, places grown and lost, craters healed. Its words are in `data/bug_names.json` (`records.*`, `idle.*`). The end's Numbers are unchanged.
 
 ## 2. Two layouts, and no clashes
 **The first start asks** under "Camera control:", with two key pictures to click: the four arrow keys, or W A S D (v0.1.1). The game doesn't choose for you.
