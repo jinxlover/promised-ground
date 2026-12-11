@@ -664,6 +664,7 @@ Needs Research (still dark, no picture, name or letter; its letter does nothing)
 Each track writes its own part below, under its own heading, and nothing else in this section.
 
 ### 1l.1 v036-minds: the ship's computer builds what it decides
+No new keys or clicks. One change for every player: Engineers no longer stand at an outline that has no beds for its crew (it says "Needs homes"); they go to other work and come back once a home is built.
 
 ### 1l.2 v036-bore: the Deep Bore's rules
 
