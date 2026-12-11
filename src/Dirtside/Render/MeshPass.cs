@@ -129,6 +129,11 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
         public float[] Scales = [];
         public byte[] Lod = [];
         public float[] Fade = [];
+        /// <summary>v0.3.7 (F22): each instance's bounding sphere (middle in the picture, radius), kept with the instances, not worked out per pass.</summary>
+        public Vector3[] Centres = []; public float[] Radii = [];
+        /// <summary>v0.3.7 (F22): the camera's visible instances of each level this frame, written once in <see cref="Prepare"/>: where they start in the frame's
+        /// instance buffer and how many. The prepass and the colour pass both draw these ranges.</summary>
+        public int[] CamFirst = [], CamCount = [];
         public bool FadesNearCamera;
         /// <summary>v0.1.3 (perf, playtest 12): too small to show in any shadow cascade (spent cartridges): never drawn into them, so its changes keep the kept shadows.</summary>
         public bool NoShadow;
@@ -326,6 +331,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
             entry.Scales = new float[instances.Length];
             entry.Lod = new byte[instances.Length];
             entry.Fade = new float[instances.Length];
+            entry.Centres = new Vector3[instances.Length]; entry.Radii = new float[instances.Length];
         }
         for (var i = 0; i < instances.Length; i++)
         {
@@ -338,13 +344,16 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
             };
             entry.Scales[i] = MathF.Sqrt(MathF.Max(m.M11 * m.M11 + m.M12 * m.M12 + m.M13 * m.M13,
                 MathF.Max(m.M21 * m.M21 + m.M22 * m.M22 + m.M23 * m.M23, m.M31 * m.M31 + m.M32 * m.M32 + m.M33 * m.M33)));
+            entry.Centres[i] = Vector3.Transform(entry.Centre, m); entry.Radii[i] = entry.Radius * entry.Scales[i];
         }
+        _camReady = false; // v0.3.7 (F22): the camera's ranges are made again at the next Prepare
     }
 
     /// <summary>The picture's zero point moved: everything stands at p + by now.</summary>
     public void Moved(Vector3 by)
     {
-        ShadowVersion++; foreach (var e in _entries.Values) foreach (ref var i in e.Instances.AsSpan()) i.Model.Translation += by;
+        ShadowVersion++; foreach (var e in _entries.Values) { foreach (ref var i in e.Instances.AsSpan()) i.Model.Translation += by; foreach (ref var c in e.Centres.AsSpan()) c += by; }
+        _camReady = false;
     }
 
     /// <summary>The same for the same place on the map, whatever the picture's origin is.</summary>
@@ -401,6 +410,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
             Lods = lods.ToArray(),
             Centre = centre,
             Radius = Vector3.Distance(centre, model.BoundsMax),
+            CamFirst = new int[lods.Count], CamCount = new int[lods.Count],
         };
         // RT: its ray mesh is built with the others that are new, when the scene is next filled (a card without rays has no scene).
         if (_gpu.HasRays && RayMesh(model) is { } rays) { entry.RaySource = new BlasSource(rays.Positions, rays.Indices); entry.RayColour = rays.Colour; _rayDue.Add(entry); }
@@ -511,23 +521,29 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
 
     public void Prepare(in FrameInfo frame)
     {
-        _instanceCursor = 0;
+        _instanceCursor = 0; _camReady = false;
         var eye = frame.CameraPosition;
         var pixelsPerRadian = frame.PixelsPerRadian;
         var needed = 0;
         foreach (var entry in _entries.Values)
-        {
             needed += entry.Instances.Length;
+        // Worst case: every instance in the camera's list (shared by the prepass and the colour pass) and in all four cascades.
+        EnsureInstanceCapacity(needed * (ShadowPass.CascadeCount + 2));
+        // v0.3.7 (F22): one walk over the instances a frame: the level, the camera fade, and the camera's cull, written once into the instance buffer by level.
+        Span<Vector4> planes = stackalloc Vector4[6];
+        FrustumPlanes(frame.ViewProj, planes);
+        foreach (var entry in _entries.Values)
+        {
             for (var i = 0; i < entry.Instances.Length; i++)
             {
-                var c = Vector3.Transform(entry.Centre, entry.Instances[i].Model);
-                var r = entry.Radius * entry.Scales[i];
-                var distance = MathF.Max(Vector3.Distance(eye, c), 0.1f);
-                var pixels = r / distance * pixelsPerRadian;
+                var distance = MathF.Max(Vector3.Distance(eye, entry.Centres[i]), 0.1f);
+                var pixels = entry.Radii[i] / distance * pixelsPerRadian;
                 entry.Lod[i] = (byte)(pixels >= LodPixels || entry.Lods.Length == 1 ? 0 : 1);
                 entry.Fade[i] = InstanceFade(entry.FadesNearCamera, eye, entry.Instances[i].Model, entry.Model.BoundsMin, entry.Model.BoundsMax);
             }
+            Gather(entry, planes, coarse: false, shadow: false, entry.CamFirst, entry.CamCount);
         }
+        _camViewProj = frame.ViewProj; _camReady = true;
         // v0.1.3 (perf, playtest 11): the levels chosen are compared with last frame's in place (no new array a frame); what casts no shadow is left out.
         var casting = 0;
         foreach (var entry in _entries.Values)
@@ -553,9 +569,45 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
         _lastLodsCount = casting;
         if (changed)
             ShadowVersion++;
-        // Worst case: every instance in all four cascades, the prepass and the colour pass.
-        EnsureInstanceCapacity(needed * (ShadowPass.CascadeCount + 2));
+        if (_instanceCursor > 0)
+            _instances!.Flush((long)_instanceCursor * sizeof(Instance));
         LastTriangles = 0;
+    }
+
+    // v0.3.7 (F22): the camera's ranges (Prepare) and the matrix they were culled with; the instance indices of one level while a cascade is gathered (kept, never made per frame).
+    private Matrix4x4 _camViewProj; private bool _camReady; private int[][] _levelPicks = [];
+
+    /// <summary>v0.3.7 (F22): one walk over an entry's instances: those inside <paramref name="planes"/> go into the frame's instance buffer, grouped by level.
+    /// <paramref name="coarse"/>: every one at the far level (wide cascades). <paramref name="shadow"/>: no camera fade (shadows keep everything).</summary>
+    private void Gather(Entry entry, ReadOnlySpan<Vector4> planes, bool coarse, bool shadow, Span<int> firsts, Span<int> counts)
+    {
+        var levels = Math.Min(entry.Lods.Length, Math.Min(firsts.Length, counts.Length)); var n = entry.Instances.Length;
+        if (_levelPicks.Length < levels) Array.Resize(ref _levelPicks, levels);
+        for (var l = 0; l < levels; l++) { counts[l] = 0; firsts[l] = _instanceCursor; if (_levelPicks[l] is null || _levelPicks[l].Length < n) _levelPicks[l] = new int[Math.Max(64, (int)BitOperations.RoundUpToPowerOf2((uint)Math.Max(n, 1)))]; }
+        if (shadow && entry.NoShadow) return;
+        for (var i = 0; i < n; i++)
+        {
+            // The camera passes dither out what the eye is inside or right next to; shadows keep everything.
+            if (!shadow && entry.Fade[i] <= 0f)
+                continue;
+            if (!SphereVisible(planes, entry.Centres[i], entry.Radii[i]))
+                continue;
+            var level = coarse ? levels - 1 : entry.Lod[i];
+            _levelPicks[level][counts[level]++] = i;
+        }
+        for (var l = 0; l < levels; l++)
+        {
+            firsts[l] = _instanceCursor; var picks = _levelPicks[l]; var wrote = 0;
+            for (var k = 0; k < counts[l]; k++)
+            {
+                if (_instanceCursor >= _instanceCapacity)
+                    break; // cannot happen: Prepare sized the buffer for the worst case
+                var i = picks[k]; var instance = entry.Instances[i];
+                instance.Params.Z = shadow ? 1f : entry.Fade[i];
+                _instanceData[_instanceCursor++] = instance; wrote++;
+            }
+            counts[l] = wrote;
+        }
     }
 
     public void Draw(CommandBuffer commands, in FrameInfo frame)
@@ -582,61 +634,53 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
         // coarse to show the difference, and it roughly halves the cost of the cascades.
         var cascadeWidth = 2f / MathF.Max(new Vector3(viewProj.M11, viewProj.M21, viewProj.M31).Length(), 1e-6f);
         var coarse = pass == Pass.Shadow && cascadeWidth > ShadowDetailWidth;
+        // v0.3.7 (F22): the prepass and the colour pass draw the camera's lists made in Prepare (culled and written once); a cascade gathers its own in one walk.
+        var camera = pass != Pass.Shadow && _camReady && viewProj.Equals(_camViewProj);
+        var cursorBefore = _instanceCursor;
+        Span<int> firsts = stackalloc int[8], counts = stackalloc int[8];
 
         foreach (var entry in _entries.Values)
-        for (var level = 0; level < entry.Lods.Length && !(pass == Pass.Shadow && entry.NoShadow); level++)
         {
-            // Gather this level's visible instances into the frame's instance buffer.
-            var first = _instanceCursor;
-            for (var i = 0; i < entry.Instances.Length; i++)
-            {
-                var wanted = coarse ? entry.Lods.Length - 1 : entry.Lod[i];
-                if (wanted != level)
-                    continue;
-                // The camera passes dither out what the eye is inside or right next to; shadows keep everything.
-                var fade = pass == Pass.Shadow ? 1f : entry.Fade[i];
-                if (fade <= 0f)
-                    continue;
-                var c = Vector3.Transform(entry.Centre, entry.Instances[i].Model);
-                if (!SphereVisible(planes, c, entry.Radius * entry.Scales[i]))
-                    continue;
-                if (_instanceCursor >= _instanceCapacity)
-                    break; // cannot happen: Prepare sized the buffer for the worst case
-                var instance = entry.Instances[i];
-                instance.Params.Z = fade;
-                _instanceData[_instanceCursor++] = instance;
-            }
-            var count = _instanceCursor - first;
-            if (count == 0)
+            if (pass == Pass.Shadow && entry.NoShadow)
                 continue;
-            var lod = entry.Lods[level];
-            commands.BindVertexBuffers(0, [lod.Vertices.Buffer, _instanceBuffer],
-                [new ByteSize64(0), new ByteSize64((ulong)first * (ulong)sizeof(Instance))]);
-            commands.BindIndexBuffer(lod.Indices.Buffer, new ByteSize64(0), VkIndexType.UInt32);
-            foreach (var part in lod.Parts)
+            var levels = Math.Min(entry.Lods.Length, 8);
+            if (camera && entry.CamFirst.Length >= levels) { entry.CamFirst.AsSpan(0, levels).CopyTo(firsts); entry.CamCount.AsSpan(0, levels).CopyTo(counts); }
+            else Gather(entry, planes, coarse, pass == Pass.Shadow, firsts, counts);
+            for (var level = 0; level < levels; level++)
             {
-                var which = pass == Pass.Shadow ? 0 : (pass == Pass.Prepass ? 1 : 3) + (part.DoubleSided ? 1 : 0);
-                if (which != bound)
+                var first = firsts[level]; var count = counts[level];
+                if (count == 0)
+                    continue;
+                var lod = entry.Lods[level];
+                commands.BindVertexBuffers(0, [lod.Vertices.Buffer, _instanceBuffer],
+                    [new ByteSize64(0), new ByteSize64((ulong)first * (ulong)sizeof(Instance))]);
+                commands.BindIndexBuffer(lod.Indices.Buffer, new ByteSize64(0), VkIndexType.UInt32);
+                foreach (var part in lod.Parts)
                 {
-                    commands.BindPipeline(VkPipelineBindPoint.Graphics, which switch
+                    var which = pass == Pass.Shadow ? 0 : (pass == Pass.Prepass ? 1 : 3) + (part.DoubleSided ? 1 : 0);
+                    if (which != bound)
                     {
-                        0 => _shadow,
-                        1 => _prepass,
-                        2 => _prepassTwoSided,
-                        3 => _colour,
-                        _ => _colourTwoSided,
-                    });
-                    bound = which;
+                        commands.BindPipeline(VkPipelineBindPoint.Graphics, which switch
+                        {
+                            0 => _shadow,
+                            1 => _prepass,
+                            2 => _prepassTwoSided,
+                            3 => _colour,
+                            _ => _colourTwoSided,
+                        });
+                        bound = which;
+                    }
+                    commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, layout, materialSet, [_materials![part.Material]], []);
+                    var push = part.Push with { ViewProj = viewProj };
+                    commands.PushConstants(layout, stages, ByteSize.Zero, push);
+                    commands.DrawIndexed(part.IndexCount, count, part.FirstIndex, part.VertexOffset, 0);
+                    triangles += (long)part.IndexCount / 3 * count;
                 }
-                commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, layout, materialSet, [_materials![part.Material]], []);
-                var push = part.Push with { ViewProj = viewProj };
-                commands.PushConstants(layout, stages, ByteSize.Zero, push);
-                commands.DrawIndexed(part.IndexCount, count, part.FirstIndex, part.VertexOffset, 0);
-                triangles += (long)part.IndexCount / 3 * count;
             }
         }
-        if (_instanceCursor > 0)
-            _instances!.Flush((long)_instanceCursor * sizeof(Instance));
+        // v0.3.7 (F41): only what this pass wrote goes to the card (the camera's lists went once, in Prepare).
+        if (_instanceCursor > cursorBefore)
+            _instances!.Flush((long)cursorBefore * sizeof(Instance), (long)(_instanceCursor - cursorBefore) * sizeof(Instance));
         return triangles;
     }
 
