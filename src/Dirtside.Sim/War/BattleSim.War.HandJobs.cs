@@ -10,8 +10,8 @@ namespace Dirtside.Sim.Battle;
 // G24: the Mend box: every hurt building of ours in a square, mended by the teams in hand one after another. Everything here runs on the one thread that steps; nothing is made.
 public sealed partial class BattleSim
 {
-    /// <summary>Haulage.TieHow: none, a site's crew, carrying to a store, labour (build, dig, take down, clear), standing where sent.</summary>
-    private const byte TieNone = 0, TieWork = 1, TieCarry = 2, TieLabour = 3, TieStand = 4;
+    /// <summary>Haulage.TieHow: none, a site's crew, carrying to a store, labour (build, dig, take down, clear; v0.3.4: mend), standing where sent; v0.3.4 (v034-stores, B28): back to the ship.</summary>
+    private const byte TieNone = 0, TieWork = 1, TieCarry = 2, TieLabour = 3, TieStand = 4, TieSleep = 5;
     /// <summary>The last outline (its Number) the ship's side placed: Labour Dir 2 sends the labourers in hand to it. -1: none.</summary>
     private int _lastPlaced = -1;
     private const string CrewSetNone = "Crew set to 0";
@@ -36,7 +36,8 @@ public sealed partial class BattleSim
 
     // ---- Orders
 
-    /// <summary>OrderKind.Labour: each labourer of ours in the block's mask is given the job (Dir 0 a building, -1 back to the share; 1 a wreck; 2 the last outline placed; 3 the ground).</summary>
+    /// <summary>OrderKind.Labour: each labourer of ours in the block's mask is given the job (Dir 0 a building, -1 back to the share; 1 a wreck; 2 the last outline placed; 3 the ground;
+    /// v0.3.4 (v034-stores, B28): 4 back to the ship, to sleep).</summary>
     partial void LabourOrder(in Told o)
     {
         if (_w is null || o.Group < 0 || o.Group >= 2048) return; var first = o.Group << 5; var sent = 0;
@@ -50,6 +51,7 @@ public sealed partial class BattleSim
                 case 1: TieWreck(u, o.What); break;
                 case 2: TieTo(u, _lastPlaced >= 0 && Find(_lastPlaced) is { Built: < 1 } placed ? placed : null, false); break; // only while it is still an outline
                 case 3: TieStandAt(u, o.X, o.Z, Math.Clamp(o.What, 0, WorkerSlots) + sent++); break; // What: how many of those sent came before this block
+                case 4: TieAboard(u); break; // v0.3.4 (v034-stores, B28): back to the ship (BattleSim.War.Stores.cs)
             }
         }
     }
@@ -65,18 +67,19 @@ public sealed partial class BattleSim
 
     /// <summary>The one decision of where a labourer sent to building s goes (Labour Dir 0 and 2, and the ship's meeting point; rally: only work, carrying and building, nothing else):
     /// marked to go or an outline: labour on it; a standing crewed site with room for him: its crew (its number raised to take him); a store or repair depot: carry to it;
-    /// anything else of ours: wait round it. A full site: he keeps what he did.</summary>
+    /// anything else of ours: wait round it. A full site: he keeps what he did. v0.3.4 (v034-stores, B28): a standing building of ours the Mend box would take (hurt): he mends it.</summary>
     private void TieTo(int u, Structure? s, bool rally)
     {
         var h = _haul; if (s is null || s.Side != Side.Humans || s.Ruin || (uint)u >= (uint)Math.Min(WorkerSlots, h.Tie.Length)) return; var d = KindOf(s); byte how;
         if (s.Fox >= 0) { if (rally) return; how = TieStand; } // a squad's own foxhole is its own men's to dig
         else if (s.Doomed || s.Built < 1) how = TieLabour;
+        else if (!rally && BoxMends(s)) how = TieLabour; // v0.3.4 (v034-stores, B28): sent by hand to a hurt building, he mends it (slowly, for iron: MendBy)
         else if (Crewed(d.Does))
         {
             if (d.Crew <= 0) return; var tied = TiedAt(s, TieWork) - (h.TieHow[u] == TieWork && h.Tie[u] == s.Number && _b[FirstWorker + u].Able ? 1 : 0); if (tied >= d.Crew) return;
             how = TieWork; s.CrewOff = Math.Clamp(Math.Min(s.CrewOff, d.Crew - tied - 1), 0, d.Crew); // the site wants at least everyone sent to it by hand
         }
-        else if (Storage(s) || d.Does == Purpose.RepairDepot) how = TieCarry;
+        else if (Storage(s) || d.Does is Purpose.RepairDepot or Purpose.Magazine /* v0.3.4 (v034-stores, B13) */) how = TieCarry;
         else if (rally) return;
         else how = TieStand;
         if (h.TieHow[u] == how && h.Tie[u] == s.Number) return; // already his
@@ -117,7 +120,7 @@ public sealed partial class BattleSim
     {
         var h = _haul; if ((uint)u >= (uint)h.Tie.Length) return; var how = h.TieHow[u]; NoTie(u); var i = FirstWorker + u; ref var t = ref _task[i]; ref var b = ref _b[i];
         if (how == TieLabour && _handDigs[u] != -1) LetGo(u);
-        else if (how is TieStand or TieCarry && t.Duty is Duty.Go or Duty.Leave && h.WorksAt[u] < 0) t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 };
+        else if (how is TieStand or TieCarry or TieSleep && t.Duty is Duty.Go or Duty.Leave && h.WorksAt[u] < 0) t = new Task { Duty = Duty.Rest, X = b.X, Z = b.Z, Node = -1, Other = -1 };
     }
 
     // ---- Once a second
@@ -131,6 +134,7 @@ public sealed partial class BattleSim
             if (h.TieHow[u] == TieNone) continue; var i = FirstWorker + u; ref var b = ref _b[i];
             if (!b.Able || b.Role != Role.Hand) { NoTie(u); continue; }
             if (h.TieHow[u] == TieStand && !HandFleeing(u) && _task[i].Duty != Duty.Go) Toward(i, h.TieX[u], h.TieZ[u]);
+            if (h.TieHow[u] == TieSleep) GoesAboard(u); // v0.3.4 (v034-stores, B28): at the ship he is gone, his bed free (BattleSim.War.Stores.cs)
         }
     }
 
@@ -191,14 +195,15 @@ public sealed partial class BattleSim
         return best;
     }
 
-    /// <summary>Labourers sent by hand to a building's outline (not a line, not a crate given to the labourers) stand round it and build (builders.handBuild each).</summary>
+    /// <summary>Labourers sent by hand to a building's outline (not a line, not a crate given to the labourers) stand round it and build (builders.handBuild each). v0.3.4 (v034-stores, B28):
+    /// sent to a hurt building, they stand round it and mend it at the same pace.</summary>
     private void TiedOutlines()
     {
         var h = _haul; if (h.TieHow.Length < WorkerSlots) return; var m = 0;
         for (var u = 0; u < WorkerSlots; u++)
         {
             if (h.TieHow[u] != TieLabour || _handDigs[u] < 0 || _handDigs[u] != h.Tie[u] || !_b[FirstWorker + u].Able || h.WorksAt[u] >= 0) continue;
-            if (Find(_handDigs[u]) is { Ruin: false, Doomed: false, Built: < 1, Long: <= 0 } s && !_handLines.Contains(s.Number)) HandTo(u, Spot(s, m++ + u, null), s.Slot);
+            if (Find(_handDigs[u]) is { Ruin: false, Doomed: false, Long: <= 0 } s && (s.Built < 1 || s.Hp < FullHp(s)) /* v0.3.4 (v034-stores, B28): or built and hurt: he mends it */ && !_handLines.Contains(s.Number)) HandTo(u, Spot(s, m++ + u, null), s.Slot);
         }
     }
 
@@ -213,7 +218,7 @@ public sealed partial class BattleSim
         for (var u = 0; u < WorkerSlots; u++)
         {
             if (h.TieHow[u] != TieCarry) continue; var i = FirstWorker + u; ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Role != Role.Hand || HandCarries(u) || HandFleeing(u)) continue;
-            var to = Store(h.Tie[u], -1); if (to is null || to.Doomed || to.Side != Side.Humans || !(Storage(to) || KindOf(to).Does == Purpose.RepairDepot)) { Untie(u); continue; }
+            var to = Store(h.Tie[u], -1); if (to is null || to.Doomed || to.Side != Side.Humans || !(Storage(to) || KindOf(to).Does is Purpose.RepairDepot or Purpose.Magazine /* v0.3.4 (v034-stores) */)) { Untie(u); continue; }
             if (TiedCarry(u, to)) continue;
             var (x, z) = WaitSpot(to, u, 0); ref var t = ref _task[i]; if (t.Duty == Duty.Leave && MathF.Abs(t.X - x) < 0.5f && MathF.Abs(t.Z - z) < 0.5f) continue;
             float dx = x - b.X, dz = z - b.Z; t = new Task { Duty = Duty.Leave, X = x, Z = z, Node = -1, Other = to.Number, Way = dx * dx + dz * dz < 80 * 80 ? 0 : 1 + WayAsk(x, z, _tick, b.X, b.Z) }; // waiting by it
@@ -231,7 +236,7 @@ public sealed partial class BattleSim
             for (var g = 1; g < WarState.Goods; g++) if (TeamOf((Good)g) == 1 && Spare(p, (Good)g) > 0 && RoomFor(to, (Good)g) > 0) { bd = d; from = p; good = (Good)g; break; }
         }
         // 2. ammunition a works made, for a supply depot
-        if (from is null && does == Purpose.Depot)
+        if (from is null && AmmoStore(does)) // v0.3.4 (v034-stores, B13): or a Magazine
             for (var q = 0; q < _carryMakersN; q++)
             {
                 var s = _carryMakers[q]; if (s.Side != Side.Humans || !s.Stands || !Maker(s) || Shunned(s.Number, to.Number)) continue; var g = MadeBy(s); if (!Ammo(g) || Spare(s, g) < 1 || RoomFor(to, g) <= 0) continue;
@@ -248,15 +253,15 @@ public sealed partial class BattleSim
             }
         }
         // 4. a supply depot under its ammunition room: ammunition from the nearest other store of ours (stocking a forward depot)
-        if (from is null && does == Purpose.Depot)
+        if (from is null && AmmoStore(does)) // v0.3.4 (v034-stores, B13): or a Magazine
             foreach (var g in AmmoGoods)
             {
                 if (RoomFor(to, g) <= 0) continue;
-                for (var q = 0; q < _carryStoresN; q++) { var s = _carryStores[q]; if (s == to || s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters) || Spare(s, g) <= 0 || Shunned(s.Number, to.Number)) continue; var d = Apart(s, to); if (d < bd) { bd = d; from = s; good = g; } }
+                for (var q = 0; q < _carryStoresN; q++) { var s = _carryStores[q]; if (s == to || s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters or Purpose.Magazine) || Spare(s, g) <= 0 || Shunned(s.Number, to.Number)) continue; var d = Apart(s, to); if (d < bd) { bd = d; from = s; good = g; } }
             }
         // 5. a repair depot: rockets from the nearest supply depot or the ship
         if (from is null && does == Purpose.RepairDepot && RoomFor(to, Good.Rockets) > 0)
-            for (var q = 0; q < _carryStoresN; q++) { var s = _carryStores[q]; if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters) || Spare(s, Good.Rockets) <= 0 || Shunned(s.Number, to.Number)) continue; var d = Apart(s, to); if (d < bd) { bd = d; from = s; good = Good.Rockets; } }
+            for (var q = 0; q < _carryStoresN; q++) { var s = _carryStores[q]; if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does is not (Purpose.Depot or Purpose.Headquarters or Purpose.Magazine) || Spare(s, Good.Rockets) <= 0 || Shunned(s.Number, to.Number)) continue; var d = Apart(s, to); if (d < bd) { bd = d; from = s; good = Good.Rockets; } }
         if (from is null) return false; var many = Math.Min(Math.Min(Spare(from, good), LoadOf(good)), Math.Max(1, RoomFor(to, good))); if (many <= 0) return false;
         GiveCarry(u, from, to, good, many); return true;
     }
@@ -279,7 +284,7 @@ public sealed partial class BattleSim
             if (s.Side != Side.Humans) continue;
             if (Maker(s) && Ammo(MadeBy(s)) && Spare(s, MadeBy(s)) >= 1) _carryMakers[_carryMakersN++] = s;
             if (does is Purpose.Mine or Purpose.Farm) { var g = does == Purpose.Farm || s.Patch < 0 ? Good.Food : DugAt(s); if (s.Has[(int)g] - s.Going[(int)g] > 0) _carryDug[_carryDugN++] = s; }
-            if (!s.Doomed && does is Purpose.Depot or Purpose.Headquarters) _carryStores[_carryStoresN++] = s;
+            if (!s.Doomed && does is Purpose.Depot or Purpose.Headquarters or Purpose.Magazine /* v0.3.4 (v034-stores, B13) */) _carryStores[_carryStoresN++] = s;
         }
         for (var q = _carryPilesN; q < _carryPiles.Length && _carryPiles[q] is not null; q++) _carryPiles[q] = null!; // let go of buildings gone since an older, longer list
         for (var q = _carryMakersN; q < _carryMakers.Length && _carryMakers[q] is not null; q++) _carryMakers[q] = null!;
