@@ -97,6 +97,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
             {
                 case HappeningKind.Blast: Blast(c, h, at, bodies); break;
                 case HappeningKind.Shot when h.What is RocketShot or SalvoShot: Rocket(c, h, at); break;
+                case HappeningKind.Shot when h.What == SkyShotWhat: SkyShot(c, h, at); break; // v0.3.4 (v034-sky): a Sky gun's 30 mm round leaving (its tracer is the round's own, RoundsPart)
                 case HappeningKind.Cannon: Cannon(c, h, at); break;
                 case HappeningKind.Shot when n + 1 < all.Length && all[n + 1].Kind == HappeningKind.Cannon && all[n + 1].Body == h.Body: break; // the Ox's round: its Cannon draws the one muzzle flash (join, wave 3)
                 case HappeningKind.Shot when Laser(h): LaserShot(c, h, at); break; // v0.1.2 (lasers W2): the emitter's bloom only
@@ -366,6 +367,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         _blasts++; var k = LiveVolumes.SizeOf(h.Size); var place = c.Place(h.X, h.Z, h.Lift); var way = h.From.LengthSquared() > 0.01f ? Vector3.Normalize(h.From) : Vector3.UnitY;
         if (h.What is RocketBurst or SalvoBurst) _particles.RocketBurst(h.Body, place, at); // the missile ends here
         if (h.What == StoneBurst) { StoneStrike(place, at); return; } // v0.3.3 (v033-bomber): a Mourner's stone: earth and shards, no fire, no flash
+        if (h.What == SkyShotWhat) { SkyBurst(place, at); return; } // v0.3.4 (v034-sky): an air burst: no earth, no splinters off the ground
         // Build 4 (item 5): what it struck says what it throws.
         var hit = h.Other >= 0 ? Find(h.Other, bodies) : -1; var struck = Struck.Ground;
         if (hit >= 0) { ref readonly var b = ref bodies[hit]; var info = c.Sim.Kinds[b.Kind]; struck = Judge(true, b.Side, info.Radius, b.Look < info.Looks.Count ? info.Looks[b.Look] : "", 0, h.Lift); }
@@ -375,6 +377,26 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         _particles.Blast(place, k * 1.12f, lean, earth * _d.Range(0.8f, 1.2f), at, ref _d, puffs, _ground, surface);
         Splinters(struck, place, k, at);
         AddFlash(place + new Vector3(0, 0.6f + k, 0), 2.5f + 4f * k, 0.08f, at);
+    }
+
+    /// <summary>v0.3.4 (v034-sky): the Shot's and the Blast's What of a Sky gun's round (the rules' SkyShot).</summary>
+    private const ushort SkyShotWhat = 19;
+    private static readonly Vector3 SkySmoke = new(0.09f, 0.085f, 0.08f), SkyFlame = new(1.0f, 0.55f, 0.2f);
+    /// <summary>v0.3.4 (v034-sky): a 30 mm round leaves a Sky gun: a hard short flash and a puff of pale smoke at the muzzle (the barrels twin, so they alternate). No tracer here: the round
+    /// itself is drawn flying to its burst (RoundsPart).</summary>
+    private void SkyShot(LiveContext c, in Happening h, double at)
+    {
+        _shots++; if (h.From.LengthSquared() < 1e-4f) return; var way = Vector3.Normalize(h.From); var muzzle = c.Place(h.X, h.Z, h.Lift) + way * 0.15f;
+        _particles.Small(0, muzzle, way, 2.2f, 1.6f, 0, Vector3.One, at, ref _d); AddFlash(muzzle + way * 0.5f, 2.4f, 0.06f, at);
+        _particles.Small(2, muzzle + way * 0.6f, Vector3.Normalize(way * 0.6f + Vector3.UnitY * 0.4f + Wind * 0.3f), 0.9f, 1.4f, 0, new Vector3(0.62f, 0.6f, 0.56f) * _d.Range(0.9f, 1.1f), at, ref _d);
+    }
+    /// <summary>v0.3.4 (v034-sky): a sky round bursts in the air: a short orange flash and a few hot sparks thrown out, then a small black puff that hangs and drifts on the wind.
+    /// Nothing reaches the ground: no earth, no splinter marks, no scorch.</summary>
+    private void SkyBurst(Vector3 place, double at)
+    {
+        AddFlash(place, 3.2f, 0.05f, at);
+        for (var i = 0; i < 6; i++) { var dir = Vector3.Normalize(new Vector3(_d.Range(-1, 1), _d.Range(-0.6f, 1), _d.Range(-1, 1))); _particles.Small(4, place, dir, 0.6f + 0.3f * _d.Unit(), 0.5f, 0, SkyFlame, at + _d.Range(0, 0.02f), ref _d); }
+        var drift = Vector3.Normalize(Wind + Vector3.UnitY * 0.15f); for (var i = 0; i < 4; i++) _particles.Small(2, place + new Vector3(_d.Range(-0.4f, 0.4f), _d.Range(-0.3f, 0.3f), _d.Range(-0.4f, 0.4f)), drift, 1.6f + 0.5f * _d.Unit(), 3.2f, 0, SkySmoke * _d.Range(0.85f, 1.15f), at + i * 0.03, ref _d);
     }
 
     /// <summary>v0.3.3 (v033-bomber): a Blast's What for a Mourner's stone (the rules' Stone, BattleSim.V033.cs).</summary>

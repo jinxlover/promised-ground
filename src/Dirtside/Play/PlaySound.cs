@@ -97,6 +97,8 @@ public sealed class Hearing
     /// <summary>v0.1.2 (lasers W2, B16 4.1): each laser's shot by weapon (rifle, machine gun, marksman's, short gun, pistol), a bolt striking flesh, iron and the ground, a spent cartridge
     /// out and a new one in. Their takes wait for the owner's yes on the sound board (audio.json "waiting"): until then a laser shot plays today's rifle or machine gun, the rest nothing.</summary>
     private readonly SoundDef[] _lasers; private readonly SoundDef _boltFlesh, _boltIron, _boltGround, _cartridgeOut;
+    /// <summary>v0.3.4 (v034-sky): the Sky gun's 30 mm round and its air burst (audio.json autocannon_30, autocannon_30_he).</summary>
+    private readonly SoundDef _autocannon, _autocannonHe;
     private readonly PlayBugSound _bugs;
     /// <summary>v0.3.1: kill_tear, kill_crunch and tunnel_burrow (made in v0.1.2, first played in v0.3.1). The 14 sounds made for v0.3.1 were taken out (the owner:
     /// no new sounds unless they name one).</summary>
@@ -165,6 +167,7 @@ public sealed class Hearing
         _lasers = [S("laser_rifle"), S("laser_gun"), S("laser_marksman"), S("laser_short"), S("laser_pistol")]; (_boltFlesh, _boltIron, _boltGround, _cartridgeOut) = (S("bolt_hit_flesh"), S("bolt_hit_iron"), S("bolt_hit_ground"), S("cartridge_out"));
         (_furnace, _uiClick, _uiOrder, _distant) = (S("furnace"), S("ui_click"), S("ui_order"), S("distant_battle"));
         (_smoke, _gas, _killMark) = (S("smoke_burst"), S("bug_gas"), S("kill_mark"));
+        _autocannon = d.Scene.Weapons.TryGetValue("autocannon_30", out var ac) ? ac.Shot : _gun; _autocannonHe = d.Scene.Munitions.TryGetValue("autocannon_30_he", out var he) ? he : _grenade; // v0.3.4 (v034-sky): the Sky gun's round and its burst: the 30 mm sounds audio.json has had since the film viewer (no new sounds)
         (_sowerRipple, _sowerHowl, _sowerFar, _ploughWork, _ploughBite, _ploughDump, _heaveRumble, _bugGrow) = (S("sowerRipple"), S("sowerHowl"), S("sowerFar"), S("ploughWork"), S("ploughBite"), S("ploughDump"), S("heaveRumble"), S("bugGrow"));
         Array.Fill(_sowerId, -1); Array.Fill(_plId, -1); Array.Fill(_sowerAt, double.NegativeInfinity);
         SoundDef? L(string n) => d.Waiting.Contains(n) ? null : d.Sound(n); // a sound still waiting for the owner's yes is null (plays nothing)
@@ -214,6 +217,7 @@ public sealed class Hearing
                     else if (h.What == 6) Offer(_misc, sim, tickTime, h, _fuelBurst, -6); // the flamer
                     else if (h.What == 2) { Offer(_shots, sim, tickTime, h, _rocketLaunch); Rocket(sim, tickTime, h, false); }
                     else if (h.What == SalvoShot) Sower(sim, tickTime, h, earsX, earsZ); // the Sower's rocket off its rack
+                    else if (h.What == SkyShotWhat) Offer(_shots, sim, tickTime, h, _autocannon); // v0.3.4 (v034-sky): a Sky gun's 30 mm (the sound made for it long ago; no new sound)
                     else if (Effects.EffectsPart.Laser(h)) Offer(_shots, sim, tickTime, h, LaserShot(h)); // v0.1.2 (lasers W2): by weapon, not by calibre
                     else if (h.Size is >= 5 and < 10) Offer(_shots, sim, tickTime, h, _rifle);
                     else if (h.Size is >= 10 and < 25) Offer(_shots, sim, tickTime, h, _gun);
@@ -227,6 +231,7 @@ public sealed class Hearing
                     var name = h.What < BattleSim.Munitions.Length ? BattleSim.Munitions[h.What] : "";
                     if (name == "resin") { Offer(_misc, sim, tickTime, h, _glueSplash); break; }
                     if (name == "fuel_fire") { Offer(_misc, sim, tickTime, h, _fuelBurst); break; }
+                    if (h.What == SkyShotWhat) { Offer(_blasts, sim, tickTime, h, _autocannonHe); break; } // v0.3.4 (v034-sky): a sky round bursting high up: the 30 mm high-explosive crack
                     if (name == "rpg_pg7") RocketEnds(h, tickTime, false); else if (h.What == SalvoRocket) RocketEnds(h, tickTime, true);
                     Offer(_blasts, sim, tickTime, h, h.Size > 3 ? _blast155 : h.Size > 0.7f ? _blast81 : _grenade, ducks: h.Size >= _duck.TriggerKg);
                     break;
@@ -619,6 +624,8 @@ public sealed class Hearing
 
     /// <summary>The Shot's What when a Sower's rocket leaves the rack, and the Blast's What when it bursts (BattleSim.Rockets.cs SalvoShot, SalvoRocket).</summary>
     public const ushort SalvoShot = 11, SalvoRocket = 10;
+    /// <summary>v0.3.4 (v034-sky): the Shot's and the Blast's What of a Sky gun's round (the rules' SkyShot).</summary>
+    private const ushort SkyShotWhat = 19;
     /// <summary>v0.3.3 (v033-bomber): the Blast's What of a Mourner's stone (the rules' Stone, BattleSim.V033.cs).</summary>
     public const ushort StoneBurst = 18;
 

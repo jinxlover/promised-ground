@@ -261,6 +261,7 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
             case Ride.GunTank when _view == DirectView.Aim: DirectAim.Draw(ui, _now, _eye, _cursor, _mouse, _words); _hud.GunTank(ui, _now); break;
             case Ride.Pit: if (_view == DirectView.Aim) DirectAim.Draw(ui, _now, new Vector2(_now.EyeX, _now.EyeZ), _cursor, _mouse, _words); _hud.Pit(ui, _now, _view != DirectView.Aim, _hit); break; // v0.3.2 (v032-guns, G06)
             case Ride.Nest: _hud.Nest(ui, _now, _fov, Scoped, _health1, _hit, _kill, _slit); break;
+            case Ride.Sky: _hud.Sky(ui, _now, _fov, _view != DirectView.First, _hit, _kill, _yaw, _pitch); break; // v0.3.4 (v034-sky): the Sky gun by hand
             case Ride.Truck: // Build 5: the Sower
             {
                 var (most, hurt, cone) = c.Battle is IChanging { Data: { } d } ? (d.RocketTruck.Rockets, d.Salvo.Rocket?.BackHurt ?? 12, d.Salvo.Rocket?.BackCone ?? 50) : (16, 12f, 50f);
@@ -376,9 +377,9 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
         _body = id; _index = -1; _eye = default; _gunner = -1; _ghostN = 0; _ordering = false; c.DirectBody = id; _kick = _shake = default; _shots = 0;
         if (!Find(c, id, out var b)) return; var name = c.Battle.Kinds[b.Kind].Name;
         var was = _ride; _ride = _now.Mode == 3 ? name == "thatch" ? Ride.Thatch : Ride.Sky /* v0.3.4 (contract): a sky mount */ : _now.Mode == 1 ? Ride.Pit : _now.Mode == 2 ? Ride.Nest : /* v0.3.2 (v032-guns, G06): the rules say a pit or a nest first */ name == "howitzer_tank" ? Ride.GunTank : name == "truck" ? b.Look == 1 ? Ride.Truck : Ride.Cargo /* the Sower is a truck with Look 1 */ : name == "plough" ? Ride.Plough : name.StartsWith("soldier", StringComparison.Ordinal) ? Ride.Man : Ride.Tank;
-        if (!movedOn || _ride is not (Ride.Man or Ride.Pit)) { _yaw = _ride is Ride.Truck or Ride.Tank ? b.AimYaw : _ride == Ride.Pit ? _now.TurretYaw : _ride == Ride.Nest ? _now.ArcMid : b.Yaw; _pitch = _ride == Ride.Tank ? b.AimPitch : 0; } // the Ox: the look starts where its gun points
-        _crouch = _prone = false; _eye = _ride == Ride.Pit ? new Vector2(_now.EyeX, _now.EyeZ) : Drawn(b, 1); _group = c.Battle.GroupOf(id); _slit = _ride == Ride.Nest && b.Within >= 0;
-        if (movedOn && _ride == Ride.Pit && was == Ride.Pit) Say("The next of the crew"); // v0.3.2: the layer fell: the next man takes the sight
+        if (!movedOn || _ride is not (Ride.Man or Ride.Pit or Ride.Sky)) { _yaw = _ride is Ride.Truck or Ride.Tank ? b.AimYaw : _ride is Ride.Pit or Ride.Sky /* v0.3.4 (v034-sky): where the mount is laid */ ? _now.TurretYaw : _ride == Ride.Nest ? _now.ArcMid : b.Yaw; _pitch = _ride == Ride.Tank ? b.AimPitch : _ride == Ride.Sky ? _now.TurretPitch : 0; } // the Ox: the look starts where its gun points
+        _crouch = _prone = false; _eye = _ride == Ride.Pit ? new Vector2(_now.EyeX, _now.EyeZ) : Drawn(b, 1); _group = c.Battle.GroupOf(id); _slit = _ride == Ride.Nest && (b.Within >= 0 || b.Role == RoleCrew); /* v0.3.4 (v034-sky): a Gun nest's gunner has only his gun, as the bunker's his slit */
+        if (movedOn && _ride is Ride.Pit or Ride.Sky && was == _ride) Say("The next of the crew"); /* v0.3.4 (v034-sky): the Sky gun's layer too */ // v0.3.2: the layer fell: the next man takes the sight
         if (c.Battle is IChanging { Data.Kinds: { } kinds }) foreach (var k in kinds) if (k.Name == name) { _walk = MathF.Max(0.3f, k.Walk); _run = MathF.Max(_walk, k.Run); }
         if (movedOn && _ride == Ride.Man && _thrown < 0 && _taken < 0) Say("Now the next man"); Roster(c);
     }
@@ -503,6 +504,7 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
             Hold(c, hand, PullIn(c, eye, want), fwd, Lens.Direct(_fov, st.FarClamp)); return;
         }
         Ease(scope && _now.Reload <= 0 ? n.ScopeFov : n.Fov, dt);
+        if (Find(c, _body, out var gunner) && gunner.Role == RoleCrew) { Crowd.CrowdPart.HiddenBody = _body; Hold(c, hand, eye, fwd, LensOf(st)); return; } // v0.3.4 (v034-sky): a Gun nest: over its own gun (drawn on its post), his body out of the way
         Crowd.HeldView.Hands = new Crowd.HeldHands { On = true, Body = _body, EyeX = eye.X, EyeY = eye.Y, EyeZ = eye.Z, Yaw = MathF.Atan2(fwd.X, fwd.Z), Pitch = MathF.Asin(Math.Clamp(fwd.Y, -1, 1)),
             Ads = scope && _now.Reload <= 0, Sprint = false, Speed = 0, Slide = 0, Reload = _now.Reload, Shots = _shots, Eyepiece = false };
         Hold(c, hand, eye, fwd, LensOf(st));
