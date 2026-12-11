@@ -9,9 +9,6 @@ namespace Dirtside.Sim.Battle;
 // One thread (the counters in the war's step; HouseIdle in the households' GroupInfo fill). Nothing here allocates.
 public sealed partial class BattleSim
 {
-    /// <summary>A held household in Plan.Mass counts as arrived within this many metres of its point: the ring the household step calls "ready" (BattleSim.Houses.cs Plan.Mass).</summary>
-    private const float IdleNear = 30;
-
     // ---- D23
 
     /// <summary>The households' GroupInfo fill, only where told: held by the person, able, no goal left to reach, not under ground, not answering a summons, not regrouping, not
@@ -25,7 +22,7 @@ public sealed partial class BattleSim
         if (doing is HiveMind.Founding or HiveMind.Regrouping or HiveMind.Patrolling or HiveMind.Answering or HiveMind.Scouting or HiveMind.Watching or HiveMind.Looking) return;
         if (h.Plan == Plan.Rest) { idle = true; return; }
         if (h.Plan != Plan.Mass) return; // attacking, falling back, going home: still on its way
-        float dx = h.X - h.MassX, dz = h.Z - h.MassZ; idle = dx * dx + dz * dz <= IdleNear * IdleNear;
+        float dx = h.X - h.MassX, dz = h.Z - h.MassZ; var near = _d.Bugs.IdleNear; idle = dx * dx + dz * dz <= near * near; /* tactics.json bugs.idleNear */
     }
 
     // ---- D24

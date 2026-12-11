@@ -145,7 +145,7 @@ public sealed partial class BattleSim
         var last = (r.WholeN - 1) * WarRecords.Series;
         for (var s = 0; s < WarRecords.Series; s++)
         {
-            var (a, b) = RecordNow(s); long da = a - r.LastA[s], db = b - r.LastB[s]; r.LastA[s] = a; r.LastB[s] = b;
+            var (a, b) = RecordNow(s); long da = Math.Max(0, a - r.LastA[s]), db = Math.Max(0, b - r.LastB[s]); /* v0.3.6 (v036-bughand): totals only grow; a drop is a save from before the goods followed the side played, so that step counts 0 */ r.LastA[s] = a; r.LastB[s] = b;
             r.MinuteA[at + s] = da; r.MinuteB[at + s] = db; r.WholeA[last + s] += da; r.WholeB[last + s] += db;
         }
         r.MinutesDone++; r.WholeFill++;

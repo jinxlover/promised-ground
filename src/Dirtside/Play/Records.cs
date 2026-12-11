@@ -47,7 +47,7 @@ public sealed class Records : IPlayPart
     }
     private readonly int[] _lostBy = new int[WarRecords.Causes]; private int _vehicles = -1, _seen = -1; private string _lostWords = "", _vehicleWords = "", _seenWords = "";
 
-    public void Update(PlayContext c, PlayInput input) { if (c.War is null) Open = false; } // v0.3.6 (v036-bughand, D24): the bug player's Records too (v0.2.1 closed it: the records were the humans' own)
+    public void Update(PlayContext c, PlayInput input) { if (c.War is null || c.BugsPlayed && c.Live.Sim is not BattleSim) Open = false; } // v0.3.6 (v036-bughand, D24): the bug player's Records too (v0.2.1 closed it: the records were the humans' own); still closed for an online bug guest, who is not sent the records
 
     public void OnTick(PlayContext c) { if (Open && c.War is { } w && (w.Tick - _copiedAt >= ISimView.TicksPerSecond || w.Tick < _copiedAt)) Copy(c, w); }
 
