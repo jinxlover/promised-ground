@@ -397,7 +397,7 @@ public sealed partial class PlayApp : IKeysHost
     private int _fastAsk, _fastDone; private string _fastWhy = ""; private double _fastMs, _mainMs; private long _workAt; private readonly Action _fastStep;
     /// <summary>The rules' share beside the card in fast time: what is left of one frame at app.fastFps after the frame's own work, at most the frame budget. v0.3.7 (pace, F03):
     /// no floor any more; a batch always steps one tick.</summary>
-    private double AheadMs => Math.Clamp(1000.0 / Math.Clamp(InterfaceData.Now.App.FastFps, 10, 240) - _mainMs - 1, 0, Budget);
+    private double AheadMs => Math.Clamp(1000.0 / Math.Clamp(_effective >= Fast ? InterfaceData.Now.App.FastFps : 60, 10, 240) - _mainMs - 1, 0, Budget); // v0.3.7 review: only 16x and 64x may dip; 2x and 4x keep 60 so their deaths stay live ragdolls (F18)
     /// <summary>v0.3.7 (pace, F03; the owner, 11 Dec: the frame rate may dip in fast time): a batch is steered by the clock, never by a guess of what a tick costs. The rules may end it
     /// once <see cref="AheadMs"/> from now has passed and the picture waits (waits: the main thread steps it itself, so it waits already; else Wait says so).</summary>
     private void Steer(bool waits = false) { if (Real is not { } r) return; r.PictureWaits = waits; r.StopAt = Stopwatch.GetTimestamp() + (long)(AheadMs * Stopwatch.Frequency / 1000); }
