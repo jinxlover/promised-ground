@@ -293,7 +293,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A hole blown in leaves a crater (one filled leaves none).</summary>
-    private void Crater(float x, float z, bool blown) { if (!blown) return; var r = MathF.Max(0.5f, Td.Hole) * 1.6f; GroundCrater(x, z, r, Side.Bugs); _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, x, z, 0, default, r)); }
+    private void Crater(float x, float z, bool blown) { if (!blown) return; var r = MathF.Max(0.5f, Td.Hole) * 1.6f; GroundCrater(x, z, r, Side.Bugs); CraterNoted(x, z, r) /* v0.3.6 (v036-minds, D16): blown in by our explosives, so Masons may heal it; whose stays the bugs' */; _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, x, z, 0, default, r)); }
 
     /// <summary>A body that died underground is not one carriers may fetch.</summary>
     private void Undead(int body) { var dead = _hive.Dead; for (var j = dead.Count - 1; j >= 0 && j >= dead.Count - 4; j--) if (dead[j] == body) { dead.RemoveAt(j); _hive.DeadBy.RemoveAt(j); return; } }
