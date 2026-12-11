@@ -237,9 +237,9 @@ public sealed partial class BattleSim
         StepPloughs(); // Build 5 (item 35): the Ploughs' arms, scoop by scoop, every tick (BattleSim.War.Plough.cs)
         var w = _w!; var bd = _d.Builders; GrowBugWorks(); // v0.1.1 (A6.7): the Hive's own grow only while its builders work at them (BattleSim.War.HiveOpen.cs)
         if (_tick % ISimView.TicksPerSecond != 0) return; var any = EngineersLeft(); PayWaiting(); // Build 5 (item 9): ghosts that builders started on are paid now, in the order placed
-        foreach (var s in w.Buildings)
+        for (var bi = 0; bi < w.Buildings.Count; bi++) // v0.3.5 crash check: by index, as Finish can place a pile (Improved > TakeDown > PayShare > SetDown) while this walks the list
         {
-            if (s.Ruin || s.Side != Side.Humans || s.Built >= 1) continue;
+            var s = w.Buildings[bi]; if (s.Ruin || s.Side != Side.Humans || s.Built >= 1) continue;
             if (s.Long > 0) // Build 5 (item 6): a line grows stretch by stretch (BattleSim.War.Stretches.cs)
             {
                 if (s.Machine > 0) { Pieces(s); var m0 = 0; while (m0 < StretchCount(s) - 1 && StretchDone(s, m0)) m0++; s.Mach![m0] += s.Machine; s.Machine = 0; } // a Plough's work not yet on a stretch
