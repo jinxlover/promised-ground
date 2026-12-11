@@ -527,8 +527,9 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
         var needed = 0;
         foreach (var entry in _entries.Values)
             needed += entry.Instances.Length;
-        // Worst case: every instance in the camera's list (shared by the prepass and the colour pass) and in all four cascades.
-        EnsureInstanceCapacity(needed * (ShadowPass.CascadeCount + 2));
+        // Worst case: every instance in the camera's list (Prepare), in all four cascades, and in the prepass's and the colour pass's own lists should either have to gather
+        // again (the picture moved between Prepare and Record): 4 + 3 lists. Record cannot grow the buffer once lists are bound, so this must hold every one.
+        EnsureInstanceCapacity(needed * (ShadowPass.CascadeCount + 3));
         // v0.3.7 (F22): one walk over the instances a frame: the level, the camera fade, and the camera's cull, written once into the instance buffer by level.
         Span<Vector4> planes = stackalloc Vector4[6];
         FrustumPlanes(frame.ViewProj, planes);

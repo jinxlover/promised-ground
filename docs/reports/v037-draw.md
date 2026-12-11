@@ -13,8 +13,14 @@ Fixes only: the same picture, cheaper; the stand-in heap replaced by real models
 | F33 vehicle LOD2 | `vehicle_kit.lod2` (and `build_ox.py`): a 270-640 triangle far level (the far level thinned) for hulls, damaged hulls, wrecks, and the pieces whose far level is over 1,000 (Ox and howitzer turrets, Thatch hood, Sower rack). All five builders re-run: LOD0, LOD1 and every texture came out byte for byte as shipped (hashes); only the LOD2 is new. The builders rewrite four `*.vehicle.json` sidecars that had been hand-edited since: restored to the shipped ones. |
 | F41 bytes | Particle events and ground patches are sent as written, not whole every frame; the crowd sends each view's used list only; MeshPass sends each pass's new bytes once. |
 | F42 spheres | Dumped on the CPU (`scratch/draw/gunner_bounds2.txt`): no bad skin weight; the 18 m comes from the corrupt `killed_tunnel_furrow` clip (root jumps 95 m in a frame; ragdolls' F02 re-bake). Culling now uses a sphere per clip played (walk/idle ~1.2 m), not one round every clip. |
-| F43 kept kinds | `CrowdKind.Load` keeps what it baked between battles (static, by kind and folder); only the card's copies are made again. Freed on exit. Log line: "N of M kinds kept from the last battle". |
+| F43 kept kinds | `CrowdKind.Load` keeps what it baked between battles (static, by kind and folder); only the card's copies are made again. Freed on exit. Log line: "N of M kinds kept from the last battle". A load that throws is not kept (tried again next battle). A stand-in the loader makes for a missing or broken file is kept with the lines its load wrote, and a battle that reuses it writes them again, so "BROKEN FILE" / "MISSING FILE" show in every battle's log. |
 | F44 | Not done: the plan says only after a look shows a pop at 120-155 m. |
+
+## Review fixes
+- F43 log: kept stand-ins went quiet in the log from the second battle. Now their load lines are written again (`CrowdKind.Kept`).
+- F33 bounds: Blender's thinning put some LOD2 corners outside the model (Thatch +0.4 m, Ox wreck 0.7 m below). `vehicle_kit.lod2` now holds every LOD2 vertex inside the far level's bounds. All five builders re-run; LOD0, LOD1 and textures unchanged (see below).
+- F22 room: the instance buffer is sized for 7 lists a frame (camera, 4 cascades, and the prepass and colour pass gathering again if the picture moves between Prepare and Record), not 6, so nothing can be dropped.
+- F27: kept as built, not changed. Reason: the mosaic's main cause was the fades (a 2x2 tile measured twice the ground a pixel, so its middle detail was nearly gone while its neighbour's was half there); that is gone. The extra level bias only matters for the noise reads, where the finest detail is already faded at the switch. A dithered soft band would add a 16 px checker of its own. **If e14 still shows squares, the soft band is owed.**
 
 ## View.cs / WarView.cs / SideView.cs
 Not touched.
