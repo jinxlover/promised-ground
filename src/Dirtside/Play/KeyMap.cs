@@ -38,6 +38,9 @@ public sealed class KeyMap
         // The aim's shape while artillery is aimed (v032-guns): Z field, C walk, V hold line; they share the formation keys on purpose (SharedByDesign): they act only while aiming.
         // Until the track named lands, each key does nothing.
         ("calls", "Calls from orbit", "Y", "CapsLock"), ("aim.field", "Fire: field", "Z", "Z"), ("aim.walk", "Fire: walk", "C", "C"), ("aim.hold", "Fire: hold line", "V", "V"), // v0.3.3 (v033-panel): "Fire" as G is called; C and V also open the guns' Walk and Hold line with only guns in hand (CommandsWalk.cs)
+        // v0.3.4 (v034-hand, B29): the Mend box on K, shared with Split by design (SharedByDesign): it acts only with Engineers or a Construction Vehicle in hand and no squad (Split needs
+        // squads), or with the build list open (which closes for it).
+        ("mend", "Mend", "K", "K"),
     ];
     /// <summary>v0.1.2 (C0; rts-ui W4 reads them, PlayCamera): the camera's own deeds, moved out of hard-coding. They act only on the view, so camera.right may share E with entrench
     /// (<see cref="SharedByDesign"/>: E entrenches with a squad selected and turns the view with nothing selected); no other two share a key, and none takes a key of <see cref="All"/> but that.</summary>
@@ -47,7 +50,7 @@ public sealed class KeyMap
         ("camera.follow", "Follow", "F4", "F4"), ("camera.spot1", "Camera spot 1", "F5", "F5"), ("camera.spot2", "Camera spot 2", "F6", "F6"), ("camera.spot3", "Camera spot 3", "F7", "F7"), ("camera.spot4", "Camera spot 4", "F8", "F8"),
     ];
     /// <summary>v0.1.2 (C0): pairs of deeds that share a key on purpose because they never act at the same moment.</summary>
-    public static readonly (string A, string B)[] SharedByDesign = [("entrench", "camera.right"), /* v0.3.2 (contract; v032-guns): the aim's shapes act only while aiming */ ("aim.field", "line"), ("aim.walk", "column"), ("aim.hold", "ring")];
+    public static readonly (string A, string B)[] SharedByDesign = [("entrench", "camera.right"), /* v0.3.2 (contract; v032-guns): the aim's shapes act only while aiming */ ("aim.field", "line"), ("aim.walk", "column"), ("aim.hold", "ring"), /* v0.3.4 (v034-hand): Mend needs menders and no squad; Split needs squads */ ("mend", "part")];
     /// <summary>v0.3 (review 4): a key of <see cref="Reserved"/> that one deed may still take, because the two never act at the same moment: chat acts only in an online war, where
     /// F2's balance compare is off.</summary>
     public static bool MayTakeOwn(string deed, string key) => deed == "chat" && key == "F2";

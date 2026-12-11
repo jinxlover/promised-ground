@@ -220,7 +220,14 @@ public sealed class WarMarks : IPlayPart, IMarks
     {
         if (c.MapOpen || c.War is not { } war || c.ChosenBuilding < 0 || !Commands.SendsTroops(c, c.ChosenBuilding) || !war.Building(c.ChosenBuilding, out var b)) return;
         var to = new Vector2(b.RallyX, b.RallyZ); if (b.RallyOn >= 0 && war.Building(b.RallyOn, out var on)) to = new Vector2(on.X, on.Z); var from = new Vector2(b.X, b.Z); if (Vector2.Distance(from, to) < 4) return;
-        var wide = c.Camera.ViewWidthMetres; ui.Line(from, to, Bone with { W = 0.45f }, 2); ui.Ring(to, MathF.Max(1.5f, wide / 250), FlagInk, 2);
+        var wide = c.Camera.ViewWidthMetres;
+        if (BugUi.Playing(c)) // v0.3.4 (v034-hand, B22): the bug player's meeting place: a ring of three short pegs in the link's colour, no flag
+        {
+            var ink = BugCircles.LinkInk with { W = 0.95f }; var r = MathF.Max(2.5f, wide / 180); ui.Line(from, to, BugCircles.LinkInk with { W = 0.35f }, 2); ui.Ring(to, r, ink, 2);
+            for (var j = 0; j < 3; j++) { var a = j * MathF.Tau / 3; var out1 = new Vector2(MathF.Sin(a), MathF.Cos(a)); ui.Line(to + out1 * r * 0.6f, to + out1 * r * 1.5f, ink, 3); }
+            if ((ui as Ui)?.Project is null) ui.Word(to, 3, BugUi.Word("mark.meet", "Meeting place"), ink, 14); return;
+        }
+        ui.Line(from, to, Bone with { W = 0.45f }, 2); ui.Ring(to, MathF.Max(1.5f, wide / 250), FlagInk, 2);
         if ((ui as Ui)?.Project is { } project && project(to, 1, out var p)) { ui.Line2(p, p - new Vector2(0, 26), Bone, 2); ui.Box(p - new Vector2(-1, 26), new Vector2(14, 9), FlagInk, 1); } else ui.Word(to, 3, "Meeting point", FlagInk, 14);
     }
 

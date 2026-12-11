@@ -499,6 +499,34 @@ public sealed class Ui(UiPass pass) : IUi
     {
         if (Project is null || part <= 0 || radius <= 0) return; var n = Math.Clamp((int)(MathF.Tau * radius / MathF.Max(0.3f, ViewWidth / 200)), 20, 220); part = MathF.Min(part, 1); Ribbon(i => { var a = i / (float)n * MathF.Tau * part; return middle + radius * new Vector2(MathF.Sin(a), -MathF.Cos(a)); }, n, colour, width);
     }
+    /// <summary>v0.3.4 (v034-hand, B18): a dashed ring on the ground, drawn here with no garbage (the interface's default is made of Line pieces).</summary>
+    public void DashedRing(Vector2 middle, float radius, Vector4 colour, float width = 2, int dashes = 48)
+    {
+        if (Project is null || radius <= 0 || dashes < 2) return; var per = Math.Clamp((int)(MathF.PI * radius / dashes / MathF.Max(0.3f, ViewWidth / 200)), 1, 12); var step = MathF.Tau / dashes;
+        for (var pass = 0; pass < 2; pass++) for (var d = 0; d < dashes; d++) Arc(middle, radius, d * step, d * step + step * 0.5f, per, pass == 0 ? new Vector4(0, 0, 0, 0.35f * colour.W) : colour, pass == 0 ? width + 2 : width);
+    }
+    /// <summary>v0.3.4 (v034-hand, B18): a fan on the ground (two edges from the middle and the arc between, half radians either side of yaw), with no garbage.</summary>
+    public void Fan(Vector2 middle, float yaw, float half, float radius, Vector4 colour, float width = 2)
+    {
+        if (Project is null || radius <= 0 || half <= 0) return; var per = Math.Clamp((int)(2 * half * radius / MathF.Max(0.3f, ViewWidth / 200)), 4, 220); var edge = Math.Clamp((int)(radius / MathF.Max(0.4f, ViewWidth / 160)), 1, 300);
+        for (var pass = 0; pass < 2; pass++)
+        {
+            var ink = pass == 0 ? new Vector4(0, 0, 0, 0.35f * colour.W) : colour; var w = pass == 0 ? width + 2 : width; Arc(middle, radius, yaw - half, yaw + half, per, ink, w);
+            for (var side = -1; side <= 1; side += 2) { var tip = middle + radius * new Vector2(MathF.Sin(yaw + side * half), MathF.Cos(yaw + side * half)); Straight(middle, tip, edge, ink, w); }
+        }
+    }
+    /// <summary>Strokes an arc of a ground circle from angle a to b (radians, x = sin, z = cos) in n pieces.</summary>
+    private void Arc(Vector2 middle, float radius, float a, float b, int n, Vector4 colour, float width)
+    {
+        var had = Project!(middle + radius * new Vector2(MathF.Sin(a), MathF.Cos(a)), 0.12f, out var p);
+        for (var i = 1; i <= n; i++) { var t = a + (b - a) * i / n; var has = Project(middle + radius * new Vector2(MathF.Sin(t), MathF.Cos(t)), 0.12f, out var q); if (had && has && OnWindow(p) && OnWindow(q)) Stroke(p, q, colour, width); (p, had) = (q, has); }
+    }
+    /// <summary>Strokes a straight ground line from a to e in n pieces (following the land).</summary>
+    private void Straight(Vector2 a, Vector2 e, int n, Vector4 colour, float width)
+    {
+        var had = Project!(a, 0.12f, out var p); for (var i = 1; i <= n; i++) { var has = Project(Vector2.Lerp(a, e, i / (float)n), 0.12f, out var q); if (had && has && OnWindow(p) && OnWindow(q)) Stroke(p, q, colour, width); (p, had) = (q, has); }
+    }
+    private bool OnWindow(Vector2 v) => v.X > -200 && v.Y > -200 && v.X < Size.X + 200 && v.Y < Size.Y + 200;
     public void Figure(Vector2 at, float yaw, float tall, Vector4 colour)
     {
         if (Project is null || !Project(at, 0.05f, out var foot) || !Project(at, tall, out var head)) return; var side = new Vector2(MathF.Cos(yaw), -MathF.Sin(yaw)) * 0.24f; if (!Project(at + side, tall * 0.5f, out var s1) || !Project(at - side, tall * 0.5f, out var s2)) return;

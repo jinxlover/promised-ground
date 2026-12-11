@@ -167,16 +167,18 @@ public sealed class UndoRing
     public void Marked(Vector2 a, Vector2 b) => Push(([], new Vector4(a, b.X, b.Y), true));
     private void Push((Spot[], Vector4, bool) step) { _steps.Add(step); while (_steps.Count > Math.Max(1, Most)) _steps.RemoveAt(0); }
 
-    /// <summary>Takes back the newest step: Remove for each of its pieces not yet begun, or Unmark for a box. Returns how many orders were given (-1: nothing to undo).</summary>
-    public int Undo(IWar war, ICommanded battle)
+    /// <summary>Takes back the newest step: Remove for each of its pieces not yet begun, or Unmark for a box. Returns how many orders were given (-1: nothing to undo).
+    /// v0.3.4 (v034-hand, B22): side: whose pieces (the bug player's growings too; a burrow's den may sit up to 3 m from where it was asked, DigDen).</summary>
+    public int Undo(IWar war, ICommanded battle, Side side = Side.Humans)
     {
+        var near = side == Side.Bugs ? 9f : 0.25f;
         if (_steps.Count == 0) return -1; var (spots, box, marks) = _steps[^1]; _steps.RemoveAt(_steps.Count - 1);
         if (marks) { battle.Give(new Order(OrderKind.Unmark, -1, box.X, box.Y, box.Z, box.W)); return 1; }
         var n = war.CopyBuildings(_all); Array.Clear(_used, 0, n); var given = 0;
         foreach (var s in spots)
             for (var i = 0; i < n; i++)
             {
-                ref var b = ref _all[i]; if (_used[i] || b.Kind != s.Kind || b.Side != Side.Humans || b.Ruin || b.Built > 0 || (b.X - s.X) * (b.X - s.X) + (b.Z - s.Z) * (b.Z - s.Z) > 0.25f) continue;
+                ref var b = ref _all[i]; if (_used[i] || b.Kind != s.Kind || b.Side != side || b.Ruin || b.Built > 0 || (b.X - s.X) * (b.X - s.X) + (b.Z - s.Z) * (b.Z - s.Z) > near) continue;
                 _used[i] = true; battle.Give(new Order(OrderKind.Remove, b.Number)); given++; break;
             }
         return given;

@@ -64,6 +64,9 @@ public sealed class PlayContext
     public int Planning { get; set; } = -1;
     /// <summary>The build bar, or a headquarters' bar, has its letters on the keys: whoever commands troops takes no letters now. The bar sets it, every frame.</summary>
     public bool BarOpen { get; set; }
+    /// <summary>v0.3.4 (v034-hand, B29): one of our making buildings is alone in hand (no men), so the twelve build letters make by tile (WarPanels takes them, Order 55). T (first person)
+    /// and R over an outline yield to them. WarPanels sets it every frame.</summary>
+    public bool MakeLetters { get; set; }
     /// <summary>Build 4, direct control: how the player drives a body by hand now (T cycles it), and the body's Id (-1: nobody). While it is not None its own keys win
     /// (KeyMap.Direct as the player set them, mouse, middle click, Esc; v0.1.1: no 1-9). The direct-control part keeps it.</summary>
     public DirectView Direct { get; set; }
@@ -223,6 +226,19 @@ public interface IUi
     void Line(Vector2 a, Vector2 b, Vector4 colour, float width = 2);
     /// <summary>part 0..1 of a ring, for things that fill.</summary>
     void Ring(Vector2 middle, float radius, Vector4 colour, float width = 2, float part = 1);
+    /// <summary>v0.3.4 (v034-hand, B18): a ring of so many dashes on the ground (a sky gun's reach, a least range). Made of <see cref="Line"/> pieces.</summary>
+    void DashedRing(Vector2 middle, float radius, Vector4 colour, float width = 2, int dashes = 48)
+    {
+        if (radius <= 0 || dashes < 2) return; var step = MathF.Tau / dashes;
+        for (var i = 0; i < dashes; i++) { var a = i * step; var b = a + step * 0.5f; Line(middle + radius * new Vector2(MathF.Sin(a), MathF.Cos(a)), middle + radius * new Vector2(MathF.Sin(b), MathF.Cos(b)), colour, width); }
+    }
+    /// <summary>v0.3.4 (v034-hand, B18): what a gun or a beam with an arc covers: its two edges from the middle and the arc between them, turned to face yaw (radians, as BuildingNow.Yaw);
+    /// half: radians either side of the front. Made of <see cref="Line"/> pieces.</summary>
+    void Fan(Vector2 middle, float yaw, float half, float radius, Vector4 colour, float width = 2)
+    {
+        if (radius <= 0 || half <= 0) return; var n = Math.Clamp((int)(half * 24), 4, 64); Vector2 At(float a) => middle + radius * new Vector2(MathF.Sin(a), MathF.Cos(a));
+        Line(middle, At(yaw - half), colour, width); Line(middle, At(yaw + half), colour, width); var was = At(yaw - half); for (var i = 1; i <= n; i++) { var p = At(yaw - half + 2 * half * i / n); Line(was, p, colour, width); was = p; }
+    }
     void Word(Vector2 map, float lift, string text, Vector4 colour, float size = 14);
     /// <summary>A plain stand-in of a man standing there: a see-through upright block this tall (metres), with a nose the way he faces. For the ghosts.</summary>
     void Figure(Vector2 at, float yaw, float tall, Vector4 colour) { }

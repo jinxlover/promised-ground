@@ -43,7 +43,7 @@ public sealed partial class Commands
     // v0.2.1 (v021-bugui): a household's own orders in a war played as the bugs (contract C): grow a Beadle for it, found a colony on a found field, dig a tunnel, back to the swarm.
     // Their words are the bugs' (bug_names.json "button.psybug"...), the words here behind them. Panel buttons only.
     // v0.3.2 (v032-workers): labourers back to the automatic share (G02); the Mend box for Engineers and the Construction Vehicle (G24). Panel buttons only.
-    private static readonly Cell CWork = new("order.work", "Back to work", "-"), CMend = new("order.mend", "Mend", "-");
+    private static readonly Cell CWork = new("order.work", "Back to work", "-"), CMend = new("order.mend", "Mend", "mend") /* v0.3.4 (v034-hand, B29): K */;
     private static readonly Cell CPsybug = new("order.psybug", "Add a Beadle", "-"), CFound = new("order.found", "Found here", "-"), CDig = new("order.dig", "Dig", "-"), CSwarm = new("order.swarm", "Back to the swarm", "-"), CChrism = new("order.chrism", "Add a Medbug", "-"); // v0.3.1 (v031-medbug): the bugs' word is "Add a Chrism"
     private static readonly Cell CSummon = new("order.summon", "Summon", "-"); // v0.3.2 (v032-bugs, G05): one of its Beadles summons a household up through the ground (the bugs' word: bug_names.json button.summon)
     // v0.3.3 (contract; v033-pit, H06): grow a Lych for the household; send one of its Lychs to lie in wait (then a click on the ground: CommandsV033.cs PitArm). Panel buttons only, no keys.

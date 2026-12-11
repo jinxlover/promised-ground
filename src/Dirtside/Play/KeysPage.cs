@@ -119,7 +119,7 @@ public static class KeysPage
         ("Orders", ["move", "attack", "stop", "hold", "holdfire", "patrol", "back", "reverse", "waypoint.drop"]),
         ("Squads", ["entrench", "stance.stand", "stance.crouch", "stance.prone", "getcrate", "unload", "join", "part", "line", "loose", "column", "ring"]),
         ("Guns and calls", ["artillery", "aim.field", "aim.walk", "aim.hold", "packup", "tow", "calls"]),
-        ("Building", ["build", "deconstruct", "pipette", "floorup", "floordown"]),
+        ("Building", ["build", "deconstruct", "mend", "pipette", "floorup", "floordown"]), // v0.3.4 (v034-hand): Mend
         ("Finding", ["idle.squad", "idle.engineers", "idle.labourers", "idle.building", "next", "ship", "map"]),
         ("Pages", ["research", "inventory", "direct", "hide", "chat"]),
     ];
@@ -148,10 +148,10 @@ public static class KeysPage
     [
         ("Space", "Pause"), ("+ and -", "Faster, slower"), ("Esc", "Back one step, then the menu"), ("Ctrl+A", "The whole army"),
         ("1 to 0", "Pick a group. Twice: go there"), ("Ctrl+1 to 0", "Keep a group (loose men: a new squad)"), ("Shift+1 to 0", "Add to a group"), ("Alt+1 to 0", "Only on this number"),
-        ("Shift with an order", "After what they do now"), ("Shift+click", "Add or take out"), ("Ctrl+click", "Every one of its kind on screen"), ("Double click", "Select and follow"),
+        ("Shift with an order", "After what they do now"), ("Shift+click", "Add or take out"), ("Ctrl+click", "Every one of its kind on screen"), ("Double click", "Select and follow; a building: all of its kind on screen"),
         ("Right click", "Go, attack or work there"), ("Double right click", "Charge"), ("Right drag", "Line up facing the drag"), ("Hold Alt", "Orders, health and labels"),
         ("Hold middle, wheel", "Turn, zoom"), (SpotsSlot, "Keep a camera spot"), (SmokeSlot, "Smoke"), ("R, Shift+R", "Turn the building in hand"),
-        ("Tab (build list open)", "Next page of the list"), ("Ctrl+C, Ctrl+V, Ctrl+Z", "Copy, paste, undo buildings"), ("1 to 9 (calls lit)", "Pick a call"), ("Ctrl+U", "Commander"),
+        ("Tab (build list open)", "Next page of the list"), ("Shift+Tab (build list open)", "Page back"), ("Build letters (a maker chosen)", "Make by tile; Shift: five"), ("Drag (a line in hand)", "One piece"), ("Ctrl+C, Ctrl+V, Ctrl+Z", "Copy, paste, undo buildings"), ("1 to 9 (calls lit)", "Pick a call"), ("Ctrl+U", "Commander"),
         ("Ctrl+S, F9", "Quick save, quick load"), ("F1, hold F2", "Battle numbers, compare (not online)"), ("F11", "Window or full screen"), ("F12, Ctrl+F12", "Developer panel, problem report"),
     ];
 

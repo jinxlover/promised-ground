@@ -115,6 +115,7 @@ public sealed partial class Commands : IPlayPart
         if (input.Ctrl || input.Alt || c.BarOpen) return; // Ctrl or Alt held: plain letters do nothing; the build bar's letters are its own
         if (input.Take(m["packup"])) PackUpChosen(c); if (input.Take(m["tow"])) TowArm(c); // v0.1.2 (artillery W2, CommandsGuns.cs)
         if (input.Take(m["idle.squad"])) Idle(c, false); if (input.Take(m["idle.engineers"])) Idle(c, true); if (input.Take(m["idle.labourers"])) IdleHands(c, false); /* v0.3.2 (v032-workers, G03) */ if (input.Take(m["next"])) NextKind(c);
+        if (input.Pressed.Contains(m["mend"]) && MendersInHand() && !SquadsInHand()) { input.Take(m["mend"]); MendArm(c); } // v0.3.4 (v034-hand, B29): K with Engineers or a Construction Vehicle and no squad: the Mend box (shares K with Split by design)
         if (input.Take(m["join"]) && Loose(c)) JoinChosen(c); if (input.Take(m["part"]) && Loose(c)) PartChosen(c); // J and K: squads of one kind fight as one, and apart again (CommandsIntent.cs)
         AimShapeKeys(c, input); // v0.3.2 (contract; v032-guns): Z, C, V pick the aim's shape while aiming (before the formation keys, which share them)
         foreach (var (deed, shape) in Shapes) if (input.Take(m[deed])) Form(c, shape);
@@ -163,7 +164,8 @@ public sealed partial class Commands : IPlayPart
             if (who >= 0 && body >= 0 && c.Battle.GroupOf(body) == who && ManKind(who)) { ClickBody(c, body, who, input); c.ChosenBuilding = -1; return; } // a man: him only (item 24)
             if (input.Ctrl && who >= 0) { KindOnScreen(c, who, input.Shift); c.ChosenBuilding = -1; return; } // a gun, crew, truck or Plough: every one of that kind on screen
             if (input.Ctrl && who < 0 && _at is { } there && House(c, there) is >= 0 and var house) { ClearAll(); SameBuildings(c, house); return; } // v0.1.2 (rtsui, gap 25): every building of that kind on the window
-            Click(c, who, input.Shift, false); if (!input.Shift || who >= 0) c.ChosenBuilding = who < 0 && _at is { } at ? (House(c, at) is >= 0 and var ours ? ours : Warren(c, at)) : -1; return; // v0.1.3 (look, #7): a Warren is chosen too
+            Click(c, who, input.Shift, false); if (!input.Shift || who >= 0) c.ChosenBuilding = who < 0 && _at is { } at ? (House(c, at) is >= 0 and var ours ? ours : Warren(c, at)) : -1; // v0.1.3 (look, #7): a Warren is chosen too
+            TwiceOnBuilding(c, who < 0 && !input.Shift ? c.ChosenBuilding : -1); return; // v0.3.4 (v034-hand, B29): a double click on one of our buildings: all of its kind on screen
         }
         if (c.Marks is { } marks) { _marked.Clear(); marks.Within(_press, input.Mouse, _marked); }
         if (!input.Shift) ClearAll(); c.ChosenBuilding = -1; foreach (var g in _marked) Whole(g); Span<Vector2> q = stackalloc Vector2[4]; if (!Corners(c, _press, input.Mouse, q)) return;
@@ -178,6 +180,16 @@ public sealed partial class Commands : IPlayPart
         if (_chosen.Count == 0 && !_workers) BoxTrucks(c, q); // v0.1.1 (owed-window): a box over cargo trucks only takes them
     }
     private readonly int[] _box = new int[1024]; private int _boxN;
+    /// <summary>v0.3.4 (v034-hand, B29): a second click on the same building of ours within DoubleClick takes every one of its kind on screen (as Ctrl+click: SameBuildings). Our side only;
+    /// a building never moves, so "select and follow" means nothing for it. -1: no building clicked.</summary>
+    private void TwiceOnBuilding(PlayContext c, int house)
+    {
+        var twice = house >= 0 && house == _houseClicked && _now - _houseAt < DoubleClick; _houseClicked = house; _houseAt = _now; if (!twice || _me != Side.Humans || c.War is not { } w || !w.Building(house, out var b) || b.Side != Side.Humans) return;
+        ClearAll(); SameBuildings(c, house); _houseClicked = -1;
+    }
+    private int _houseClicked = -1; private float _houseAt = -100;
+    /// <summary>v0.3.4 (v034-hand, B29): a squad of men is in hand (K splits it; the Mend box waits for none).</summary>
+    private bool SquadsInHand() { for (var i = 0; i < _n; i++) if (_g[i].Kind == GroupKind.Squad && _chosen.Contains(_g[i].Number)) return true; return false; }
 
     private readonly List<int> _marked = [];
     /// <summary>A click on a sign takes all it stands for, whole: a sign is a squad icon (item 24). A second click selects and follows it (item 31).</summary>

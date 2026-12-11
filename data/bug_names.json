@@ -209,6 +209,8 @@
   "label.growing": "Being grown",
   "mark.meet": "Meeting place",
   "why.noplace": "Too far from a place",
+  "button.undo": "Undo",
+  "why.noundo": "Nothing to undo",
   "why.taken.hive_pit": "This place has its dig",
   "why.taken.hive_garden": "This place has its gardens",
   "why.taken.bug_burrow": "This place has its burrow",

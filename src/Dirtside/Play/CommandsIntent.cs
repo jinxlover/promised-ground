@@ -195,6 +195,7 @@ public sealed partial class Commands
     public static bool SendsTroops(PlayContext c, int building)
     {
         if (c.War is not { } w || !w.Building(building, out var b) || b.Side != c.Me || b.Ruin || b.Kind >= w.BuildingKinds.Count) return false; var k = w.BuildingKinds[b.Kind]; if (k.Does == Purpose.Headquarters) return true;
+        if (b.Side == Side.Bugs && k.Does == Purpose.Burrow) return true; // v0.3.4 (v034-hand, B22): a colony's Burrow raises households for its place: its meeting point (the rules refuse a burrow that is no place's)
         for (var i = 0; i < w.Recipes.Count; i++) if (w.Recipes[i].Building == k.Name && w.Recipes[i].Makes == Good.None) return true; return false; // a recipe that makes no goods raises people (the gun truck)
     }
 

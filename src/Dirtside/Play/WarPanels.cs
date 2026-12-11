@@ -44,7 +44,8 @@ public sealed partial class WarPanels : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; if (_war is null) return; c.MapPoint = _rally ? _mapRally : null; _bugs = BugUi.Playing(c); if (_war.Tick - _asked >= 20 || _kinds.Count == 0) Ask();
+        _now += input.Dt; _keyTile = -1; c.MakeLetters = false; if (_war is null) return; c.MapPoint = _rally ? _mapRally : null; _bugs = BugUi.Playing(c); if (_war.Tick - _asked >= 20 || _kinds.Count == 0) Ask();
+        MakeKeys(c, input); // v0.3.4 (v034-hand, B29): a making building alone in hand: the build letters make by tile (first, before any deed that shares a letter)
         if (_groupOf != c.ChosenBuilding) { _groupN = 0; _groupOf = -1; } // the building in hand changed: the group is let go
         if (_groupOf != c.ChosenBuilding && c.ChosenBuilding >= 0 && c.ChosenBuildings.Count > 1 && c.ChosenBuildings.Contains(c.ChosenBuilding)) { _groupN = 0; foreach (var h in c.ChosenBuildings) if (_groupN < _group.Length) _group[_groupN++] = h; _groupOf = c.ChosenBuilding; } // Wave 4 join: a group the commands chose (a building number key, rtsui) is the panel's group too
         if (input.Ctrl && !input.Alt && input.LeftPressed && !input.OverPanel && c.Planning < 0 && !c.BarOpen && c.Direct == DirectView.None && !c.MapOpen) ManyOfKind(c, input); // Ctrl+click: every one of a kind
@@ -124,9 +125,29 @@ public sealed partial class WarPanels : IPlayPart
     /// <summary>The i-th tile of a list (ui.Call its name first). True when clicked and it can be had.</summary>
     private bool Tile(IUi ui, int i, (int Across, float Wide) t, string picture, string label, string? off, in Cost cost, float seconds, string means, int crew, bool now = false)
     {
-        if (i % t.Across != 0) ui.SameLine(); if (ui is not Ui u) return ui.Tile(picture, label, t.Wide, off);
+        var at = _tileN++; _keyHit = _lettersOn && at == _keyTile && off is null; // v0.3.4 (v034-hand, B29): the build letter of this tile was pressed
+        if (i % t.Across != 0) ui.SameLine(); if (ui is not Ui u) return ui.Tile(picture, label, t.Wide, off) || _keyHit;
         var clicked = u.Tile(picture, label, t.Wide, off, cost, _have.Have); var spot = u.LastTile; if (now) ui.Box(spot.At + new Vector2(0, spot.Size.Y - UiStyle.Underline), new Vector2(spot.Size.X, UiStyle.Underline), Ui.Orange);
-        if (u.LastHover) u.Card(picture, label, means, cost, seconds, _have.Have, crew, off); return clicked;
+        if (_lettersOn && at < WarBar.Letters.Length) ui.TextAt(spot.At + new Vector2(5, 3), WarBar.Letters[at], Ui.Glow, 12); // its letter in the corner, as the build list's
+        if (u.LastHover) u.Card(picture, label, means, cost, seconds, _have.Have, crew, off); return clicked || _keyHit;
+    }
+
+    // ---- v0.3.4 (v034-hand, B29): production keys. With one of our making buildings alone in hand (no men, nothing being placed, the build list shut), the twelve build letters
+    // (WarBar.Letters, never in W A S D) pick its tiles in the order drawn; Shift+letter queues five (builders.queueMany) where a click would queue one. The ship, a works, the Muster
+    // hall (its tiles are drawn with Tile), and for the bug player the Great Comb and a Burrow (BugPanels). Not the fitting hall: its kits repeat for every squad near it.
+    private int _tileN, _keyTile = -1; private bool _keyShift, _keyHit, _lettersOn;
+    /// <summary>The pressed letter was Shift+letter and its tile is the one being drawn: queue five.</summary>
+    private bool KeyShift => _keyHit && _keyShift;
+    private void MakeKeys(PlayContext c, PlayInput input)
+    {
+        if (!MakerInHand(c)) return; c.MakeLetters = true; if (input.Ctrl || input.Alt) return;
+        for (var i = 0; i < WarBar.Letters.Length; i++) if (input.Take(WarBar.Letters[i])) { _keyTile = i; _keyShift = input.Shift; c.Deeds.Did("make key"); return; }
+    }
+    /// <summary>One of ours that makes things is alone in hand: built and standing; the ship, a works or a Muster hall (a war played as the bugs: the Great Comb or a Burrow).</summary>
+    private bool MakerInHand(PlayContext c)
+    {
+        if (c.ChosenBuilding < 0 || c.Chosen.Count > 0 || c.ChosenMan >= 0 || c.HandsN > 0 || c.Planning >= 0 || c.BarOpen || TreeOpen || c.Direct != DirectView.None || c.MapOpen || _rally || _point || !_war!.Building(c.ChosenBuilding, out var b) || b.Ruin || b.Built < 1 || KindOf(b) is not { } k) return false;
+        return _bugs ? b.Side == Side.Bugs && k.Does is Purpose.Headquarters or Purpose.Burrow : b.Side == Side.Humans && k.Does is Purpose.Headquarters or Purpose.Works or Purpose.Muster;
     }
     /// <summary>"Rifle squad (3)": a make's name with how many of it wait (v0.1.2, 3-hour run issue 15), kept once made.</summary>
     private string Waiting(string shown, int n) { var key = (shown, n); if (!_waits.TryGetValue(key, out var s)) _waits[key] = s = $"{shown} ({n})"; return s; }
@@ -165,7 +186,7 @@ public sealed partial class WarPanels : IPlayPart
         if (_lessons.Open) { _lessons.Draw(c, ui, w); return; } // the page covers the rest
         if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var b) && KindOf(b) is { } k)
         {
-            if (b.Side == Side.Bugs) _bug.Building(c, ui, at, w, b, k); else Warren(ui, at, b, k); at.X -= Wide + 8;
+            if (b.Side == Side.Bugs) { _bug.KeyTile = c.MakeLetters ? _keyTile : -1; _bug.KeyShift = _keyShift; _bug.Letters = c.MakeLetters; _bug.Building(c, ui, at, w, b, k); _keyTile = -1; } else Warren(ui, at, b, k); at.X -= Wide + 8; // v0.3.4 (v034-hand, B29): the raise tiles' letters
         }
         if (_supply) _bug.Swarm(c, ui, at, w);
     }
@@ -213,10 +234,11 @@ public sealed partial class WarPanels : IPlayPart
         var many = ChosenCount(c); if (many > 1) ui.Text(Count(many), Ui.Glow, 15); // v0.1.2 (ui-build W4): several of one kind
         if (k.Does is Purpose.Depot or Purpose.Crate or Purpose.Magazine /* v0.3.4 (contract; v034-stores) */) { Holder(c, ui, b, k); ui.EndPanel(); return; } // v0.1.1 (A2, the owner): a supply depot or an ammo crate only shows what it holds
         if (k.Means != "") ui.Text(k.Means, Ui.Dim, 14); // v0.1.3 (#35, the owner: "Trench should be very simple"): the trench says nothing more than its name
-        if (b.Ruin) ui.Text("In ruins. Engineers can mend it.", Amber, 14);
-        else if (b.Built < 1) ui.Text($"Being built: {WarBar.Done(b.Built)}%{(b.Why != "" ? ". " + b.Why : "")}", Amber, 14);
+        if (b.Ruin) ui.Text("In ruins. " + WarLabels.RuinWords + ".", Amber, 14); // v0.3.4 (v034-hand for v034-hive, B15)
+        else if (b.Built < 1) ui.Text($"Being built, {WarBar.Done(b.Built)}%{WarLabels.Left(b.Built, b.Gain)}{(b.Why != "" ? ". " + b.Why : "")}", Amber, 14); // v0.3.4 (v034-hand, B20): and about how long is left
         else if (b.Why != "") ui.Text(b.Why, Amber, 14);
         if (b.HealthFull > 0 && !k.Does.IsDug()) /* v0.1.3 (#35): a dug line has no health that could drop (a shell's crater reshapes the ground itself): none shown */ ui.Text($"Health {b.Health / b.HealthFull * 100:0}%{(b.CrewFull > 0 && b.CrewMost <= 0 ? $"    Labourers {b.Crew} of {b.CrewFull}" : "")}", Ui.Bone, 14); // v0.3.2 (v032-workers): our own sites' crew has its own row with - and + (CrewRow, WarPanelsCrew.cs)
+        _tileN = 0; _lettersOn = c.MakeLetters && b.Number == c.ChosenBuilding; // v0.3.4 (v034-hand, B29): the making tiles below carry the build letters
         if (!b.Ruin && b.Built >= 1)
             switch (k.Does)
             {
@@ -228,13 +250,14 @@ public sealed partial class WarPanels : IPlayPart
                 case Purpose.Light: Spotlight(c, ui, b); break; // v0.1.2 (defences W3)
                 case Purpose.Muster: MusterPanel(c, ui, b, k); break; // v0.3.4 (contract; v034-garrison: Play/WarPanels.Muster.cs)
             }
+        _lettersOn = false; _keyTile = -1;
         if (!b.Ruin && b.Built >= 1) { CrewRow(c, ui, b, k); FlagRow(c, ui, b, k); KitRows(c, ui, b, k); } // v0.3.2 (contract; WarPanelsV032.cs): v032-workers, v032-field, v032-orbit
         if (k.Does is not (Purpose.Headquarters or Purpose.Home)) Store(ui, b);
         ui.Space(4); if (k.Does != Purpose.Headquarters && !k.Fixed /* v0.3.4 (contract; v034-garrison): the ship and its sections, whatever they do */ && !(k.Does == Purpose.Home && !k.CanBuild) /* v0.3.3 (v033-ages): a section of the ship is never taken down */)
         {
             Improve(c, ui, b, k); // v0.1.2 (ui-build W4; B13 gap 47)
-            ui.Call("building.remove"); if (ui.Button(b.Doomed ? "Keep it" : "Deconstruct", 140)) { var keep = b.Doomed; foreach (var n in Chosen(c)) if (_war!.Building(n, out var one)) c.Battle.Give(new Order(OrderKind.Deconstruct, n, one.X, one.Z, one.X, one.Z, Then: keep)); c.Deeds.Did(keep ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; } // Build 5 (item 11): smart Deconstruct replaces "Take it down"; v0.1.2: to every one chosen
-            if (b.Doomed) ui.Text("Marked for Deconstruct", Ui.Dim, 13); else if (b.Built < 1) ui.Text("Not built yet: full refund", Ui.Dim, 13);
+            ui.Call("building.remove"); if (ui.Button(b.Doomed ? "Keep it" : b.Built < 1 ? "Cancel" /* v0.3.4 (v034-hand, B29): a site not yet built is cancelled, all paid back */ : "Deconstruct", 140)) { var keep = b.Doomed; foreach (var n in Chosen(c)) if (_war!.Building(n, out var one)) c.Battle.Give(new Order(OrderKind.Deconstruct, n, one.X, one.Z, one.X, one.Z, Then: keep)); c.Deeds.Did(keep ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; } // Build 5 (item 11): smart Deconstruct replaces "Take it down"; v0.1.2: to every one chosen
+            if (b.Doomed) ui.Text("Marked for Deconstruct", Ui.Dim, 13);
         }
         ui.EndPanel();
     }
@@ -323,7 +346,7 @@ public sealed partial class WarPanels : IPlayPart
             if (m.Side != Side.Humans || m.Made == Made.Research) continue; ui.Call("make." + m.Name); var waits = 0; var last = -1; var loop = false; for (var i = 0; i < queued; i++) if (_queue[i].Make == m.Number) { waits++; last = i; loop |= _queue[i].Repeat; }
             var clicked = Tile(ui, n++, tiles, CostCard.MakePicture(m.Name), waits > 0 ? Waiting(m.Shown, waits) : m.Shown, m.Why != "" ? m.Why : null, m.Cost, m.Seconds, m.Means, m.Crew, m.Number == making);
             var u = ui as Ui; if (u is not null && loop) Loop(u, u.LastTile);
-            MakeClicks(c, b.Number, m, waits, last, loop, clicked, u is { Shift: true }, u?.RightOnLastTile == true); // v0.3.3 (v033-panel, H10): the clicks shared with the Make bar (WarPanels.MakeBar.cs)
+            MakeClicks(c, b.Number, m, waits, last, loop, clicked, u is { Shift: true } || KeyShift /* v0.3.4 (v034-hand): Shift+letter */, u?.RightOnLastTile == true); // v0.3.3 (v033-panel, H10): the clicks shared with the Make bar (WarPanels.MakeBar.cs)
         }
         Queue(c, ui, b, false); /* v0.1.1b (tutorial-run note 17): the waiting ones only, as buttons with their x; no heading, no "Nothing queued" */ ui.Space(4); ui.Text("Research", Ui.Bone, 15); Queue(c, ui, b, true); ui.Call("ship.research"); if (ui.Button(_tree.Open ? "Research tree (open)" : "Research tree  (I)", 180)) { _tree.Open = !_tree.Open; if (_tree.Open) c.Deeds.Did("open research"); } /* the tree itself is in the research tree, so this one stays short */
         ui.Space(4); ui.Call("rally"); if (ui.Button(_rally ? "Click on the ground" : "Meeting point", 180)) _rally = !_rally; // v0.1.1b (note 17): the button alone
@@ -390,7 +413,7 @@ public sealed partial class WarPanels : IPlayPart
     /// (lit: that kind is put in it; off: never, what is in it stays and can still be taken).</summary>
     private void Holder(PlayContext c, IUi ui, in BuildingNow b, BuildingInfo k)
     {
-        if (b.Ruin) ui.Text("In ruins", Amber, 14); else if (b.Built < 1) ui.Text($"Being built: {WarBar.Done(b.Built)}%", Amber, 14);
+        if (b.Ruin) ui.Text("In ruins", Amber, 14); else if (b.Built < 1) ui.Text($"Being built, {WarBar.Done(b.Built)}%{WarLabels.Left(b.Built, b.Gain)}", Amber, 14); // v0.3.4 (v034-hand, B20)
         if (b.HealthFull > 0) ui.Text($"Health {b.Health / b.HealthFull * 100:0}%", Ui.Bone, 14);
         if (b.Ruin || b.Built < 1) return; DepotRows(c, ui, b, k); /* v0.3.2 (contract; v032-field): "Running short", the fall-back flag */ var n = _war!.CopyStore(b.Number, _store);
         if (k.Does == Purpose.Crate) { Crate(c, ui, b, n); return; }

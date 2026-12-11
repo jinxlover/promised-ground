@@ -99,6 +99,7 @@ public sealed partial class WarPanels
     /// builders.queueMany; a right click: repeating, stop repeating; some wait, the last taken back; none, keep making it.</summary>
     private void MakeClicks(PlayContext c, int ship, in MakeInfo m, int waits, int last, bool loop, bool clicked, bool shift, bool right)
     {
+        shift |= KeyShift; // v0.3.4 (v034-hand, B29): Shift+letter on a making tile (the ship's, the Muster hall's) queues five as Shift+click does
         if (clicked)
         {
             var times = shift ? Math.Max(1, c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Builders.QueueMany : 5) : 1;
