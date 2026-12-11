@@ -369,7 +369,7 @@ public sealed class FrameRenderer : IDisposable
             Jitter = new Vector4(jitter, frameIndex, 0f),
             Wind = new Vector4(WindNow.Way, WindNow.Travelled.X, WindNow.Travelled.Y), // v0.1.7 (item 6): the one wind
         };
-        HeroShare.Update(ref constants, camera, aspect, width, Quality, Look.Hero); // v0.3.8 (contract): before the look slots, which may read it
+        HeroShare.Update(ref constants, camera, eye, width, Quality, Look.Hero); // v0.3.8 (contract): before the look slots, which may read it
         LookConstants(ref constants, Look, Day);
         for (var c = 0; c < ShadowPass.CascadeCount; c++)
         {
