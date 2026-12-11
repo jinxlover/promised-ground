@@ -445,7 +445,7 @@ public sealed partial class BattleSim
             for (var k = 0; k < men.Length; k++)
             {
                 var v = men[k]; if ((uint)v >= (uint)_b.Length || _b[v].Within != s.Number || !_b[v].Alive || _b[v].Gone) continue; var share = bk.Blast;
-                if (bunker && k < PlacesIn(d, men.Length)) { var p = Spot(s, d, k); if (p.Kind != 0 && Vector2.Distance(p.Face, new Vector2(u.X, u.Z)) < bk.PortNear) share = bk.PortBlast; }
+                if (bunker && k < PlacesIn(d, men.Length)) { var p = Spot(s, d, k); if (p.Kind is 1 or 2 && p.Up < bk.GasHigh && Vector2.Distance(p.Face, new Vector2(u.X, u.Z)) < bk.PortNear) share = bk.PortBlast; } // v0.3.4 (v034-garrison, B09): a gun tower's ring is under its roof and its slits are high over the ground's bursts
                 BlastBody(v, u, share);
             }
         }
