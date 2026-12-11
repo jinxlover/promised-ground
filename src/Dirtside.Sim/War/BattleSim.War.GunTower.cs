@@ -12,7 +12,8 @@ public sealed partial class BattleSim
     /// <summary>The ring in the player's hands (T on the ring's gunner): the sight's word.</summary>
     private const string NestRing = "On the ring";
 
-    /// <summary>See: a squad told into a standing bunker of ours with one of its men inside: its lookout over the middle of the roof (the row's "eye", or its height and bunker.eyeOver).</summary>
+    /// <summary>See: a squad told into a standing bunker of ours with one of its men inside: its lookout over the middle of the roof (the row's "eye", or its height and bunker.eyeOver).
+    /// See then tells the sight which building it stands in (Footing.EyeIn), so it looks over that building's own walls down to the ground round its foot.</summary>
     partial void TowerEye(Squad q, ref Vector3 eye, ref bool found)
     {
         if (_w is null || q.Enter < 0 || BunkerOf(q) is not { } s || !s.Stands || s.Men is null || s.Side != Side.Humans) return; var d = KindOf(s);

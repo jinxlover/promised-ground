@@ -17,7 +17,7 @@ public sealed partial class BattleSim
         if (PopUsed() + PopReserved() + h.PopSpare > PopCap() && PopCap() < _d.Population.Most && !PendingOf(Purpose.Home))
             foreach (var k in n.Homes) { if (k < 0 || !Unlocked(_d.Buildings[k].Needs) || !CanPay(Side.Humans, _d.Buildings[k].Cost)) continue; HumanPlaceNear(KeyHome, k); break; }
         // b. labourers and Engineers; the ship's people line holds at most war.humanAi.makingAtOnce of its makes at once, so research and the rest are never starved behind them
-        var people = 0; var most = h.MakingAtOnce; foreach (var m in ship.Queue) if (_d.Makes[m].Made != Made.Research) people++;
+        var people = PeopleWaiting(); var most = h.MakingAtOnce; // v0.3.4 (v034-garrison, review 2): what waits at every line (the ship, the Muster halls, the Quarters)
         if (people < most && IdleWorkers() < h.IdleLabourers && HumanMake(KeyLabour, n.LabourMake)) people++;
         if (people < most && EngineerTeams() < h.Engineers && HumanMake(KeyEngineers, n.EngineerMake)) people++;
         HumanMines(n); // c.
@@ -35,10 +35,10 @@ public sealed partial class BattleSim
 
     // ---- Makes at the ship
 
-    /// <summary>Make one at the ship, if it may be made and paid now and none of it waits there already. True: decided.</summary>
+    /// <summary>Make one at the ship or another line, if it may be made and paid now and none of it waits at any line already. True: decided.</summary>
     private bool HumanMake(int key, int make)
     {
-        var ship = _w!.Ship; if (make < 0 || ship.Ruin || WhyNot(make) != "" || HumanLine(make) is not { } at) return false; HumanDecide(key, new Told(OrderKind.Make, at.Number, What: make)); return true; // v0.3.4 (v034-garrison, B10): at the ship, a Muster hall or the Quarters, whichever has fewest waiting (BattleSim.War.Muster.cs)
+        var ship = _w!.Ship; if (make < 0 || ship.Ruin || WaitsAnywhere(make) || WhyNot(make) != "" || HumanLine(make) is not { } at) return false; HumanDecide(key, new Told(OrderKind.Make, at.Number, What: make)); return true; // v0.3.4 (v034-garrison, B10): at the ship, a Muster hall or the Quarters, whichever has fewest waiting (BattleSim.War.Muster.cs)
     }
 
     /// <summary>How many of what a make gives stand now: officers with their squads, Clearing squads, transports, Ploughs, rifle squads, Engineers teams, labourers.</summary>

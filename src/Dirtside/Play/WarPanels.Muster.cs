@@ -13,7 +13,17 @@ public sealed partial class WarPanels
     internal static bool MadeAtKind(in MakeInfo m, string kind) { var w = m.Where; if (w is null) return false; for (var i = 0; i < w.Count; i++) if (w[i] == kind) return true; return false; }
 
     /// <summary>Some make of ours may be made at a building of this kind that is not the ship.</summary>
-    private bool LineKind(BuildingInfo k) { if (k.Does == Purpose.Headquarters) return false; foreach (var m in _makes) if (m.Side == Side.Humans && m.Made != Made.Research && MadeAtKind(m, k.Name)) return true; return false; }
+    private bool LineKind(BuildingInfo k)
+    {
+        if (k.Does == Purpose.Headquarters) return false;
+        if (!ReferenceEquals(_lineKindsOf, _makes)) // review 5: the kinds with a line, found again only when the list of makes is new, never per building per frame
+        {
+            _lineKindsOf = _makes; _lineKinds.Clear();
+            for (var i = 0; i < _makes.Count; i++) { var m = _makes[i]; if (m.Side != Side.Humans || m.Made == Made.Research || m.Where is not { } where) continue; for (var j = 0; j < where.Count; j++) _lineKinds.Add(where[j]); }
+        }
+        return _lineKinds.Contains(k.Name);
+    }
+    private readonly HashSet<string> _lineKinds = new(StringComparer.Ordinal); private IReadOnlyList<MakeInfo>? _lineKindsOf;
 
     partial void MusterPanel(PlayContext c, IUi ui, in BuildingNow b, BuildingInfo k)
     {

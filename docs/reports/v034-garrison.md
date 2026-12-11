@@ -2,7 +2,7 @@
 
 Branch `track/v034-garrison` from `d24b96da`, worktree `E:/Dirtside-data/wt/v034-garrison`. Plan: `E:/Dirtside-data/v034-prep/plan-v034-garrison.md`; the contract wins on names.
 
-**Status:** done. Release build: 0 errors, no new warnings. No tests written or run, the game not run (the owner's rule). Every data number has its settings line (a static read of the files).
+**Status:** done, review fixed. Release build: 0 errors, 22 warnings (none new). No tests written or run, the game not run (the owner's rule). Every data number has its settings line (a static read of the files).
 
 ## What is in
 - **B09 Gun tower** (Age 2, research "gun towers"): a bunker row with its places up on a platform (ports' `y`) and a turning gun ring (port kind `ring`, PortSpot.Kind 3). Empty it does
@@ -23,6 +23,16 @@ Branch `track/v034-garrison` from `d24b96da`, worktree `E:/Dirtside-data/wt/v034
 - **Models** (Blender CPU, `build_war.py`): gun_tower (+ `_roof`, `_mount`, `_ruin`), plated_bunker (+ `_roof`, `_ruin`), muster_hall (+ `_ruin`). Cards rendered. Icons `gun_towers`,
   `plating` in `tools/icons/v012/v034garrison.py`. GAME_BIBLE 8.45, CONTROLS 1j.2, `tools/release_needs.d/v034-garrison.txt`.
 
+## Review fixes (all seven findings confirmed and fixed)
+1. **Tower and bunker squads were blind near their foot** (their own roof blocked the sight): the sight now looks over the lookout's own building's walls (`Footing.EyeIn`, set in
+   `See`; `LookFar` skips walls owned by that building). Other buildings still block.
+2. **Computer player over-made people**: `people` now counts what waits at every line (`PeopleWaiting`), and a make waiting at any line is not made again (`WaitsAnywhere`).
+3. **Fall-back flag lost on plating**: `MoveGarrison` moves `FallFlag` to the plated bunker (men inside or not).
+4. **A paid squad could vanish**: `WhyNot` keeps a free squad place for every squad paid and still being made at any line (`SquadsPaid`); if `RaiseSquad` still finds none, the price goes back.
+5. **Make bar allocated per building per frame**: `LineKind` reads a set of line kinds, made again only when the list of makes is new.
+6. **Hand-held bunker gun let go on plating**: `MoveGarrison` moves `_steerBunker` to the new building.
+7. **GAME_BIBLE row**: the Plated bunker's roof edge is plated, not sandbagged, as the model is.
+
 ## Choices made (with reasons)
 - **Plain bunkers see over their roof too** (`bunker.eyeOver` 0.3): checked as the plan asked: a bunker squad's lookout sat inside its own 2.6 m block, which stands in the sight's ground at
   full height, so it saw nothing past 14 m. This changes how far bunker squads see (the plan's instruction).
@@ -34,7 +44,8 @@ Branch `track/v034-garrison` from `d24b96da`, worktree `E:/Dirtside-data/wt/v034
 ## Files outside my own (minimal hunks, each tagged v034-garrison)
 `Battle/BattleSim.cs` (men inside drawn at their floor), `War/HandGuns.cs` (contract-allowed eye/ring hunks), `War/BuildUi.cs` (MoveGarrison before TakeDown), `War/HumanPlan.cs` (HumanMake
 asks HumanLine), `War/HumanMind.cs` (Make at our line buildings), `War/WarData.cs` (BunkerData.EyeOver: my record), `Play/WarPanels.cs` (Quarters' line, sections' beds, Muster idle),
-`Play/CommandsIntent.cs` (right click sets a hall's meeting point), `Play/FieldBook.cs` (sections by beds), `tools/blender/check_assets.py` (budgets).
+`Play/CommandsIntent.cs` (right click sets a hall's meeting point), `Play/FieldBook.cs` (sections by beds), `tools/blender/check_assets.py` (budgets); review fixes:
+`Battle/Footing.cs` + `Footing.Pages.cs` (EyeIn, LookFar's own-walls skip), `War/BattleSim.War.cs` (See calls EyeIn), `War/Build.cs` (WhyNot's squad places, StepLine's refund).
 
 ## View border lines
 - No change to View.cs, WarView.cs or SideView.cs. Filled: `MountView` Kind 3 (`TowerMounts`), `MakeInfo.Where` (via the makes' `also`), `BuildingInfo.Eye` (data).

@@ -156,12 +156,12 @@ internal sealed partial class Footing
         if (was != eye && was != default && MathF.Abs(was.X) <= Half) for (var z = Near(was.Z - 204) >> 5; z <= Near(was.Z + 204) >> 5; z++) for (var x = Near(was.X - 204) >> 5; x <= Near(was.X + 204) >> 5; x++) if (Volatile.Read(ref _seen[z * _across + x]) is { } p && Touches(was, x, z) && !(MathF.Abs(eye.X) <= Half && Touches(eye, x, z))) { var dim = false; for (var i = 0; i < 64; i++) if ((p[off | i] & bit) != 0) { Interlocked.And(ref p[off | i], ~bit); dim = true; } if (dim) lock (_dim) _dim.Add(z * _across + x); }
         if (MathF.Abs(eye.X) > Half) return;
         // Outwards in 640 directions, keeping the steepest line so far: what a body 0.9 m high shows above it is seen. A tenth of the work of one line to every square.
-        const int side = 104; Span<bool> sees = stackalloc bool[side * side]; sees.Clear(); int c0 = CellOf(eye.X) - side / 2, d0 = CellOf(eye.Z) - side / 2; for (var a = 0; a < 640; a++)
+        var own = _ownEye is { } oe && (uint)k < (uint)oe.Length ? oe[k] : 0; const int side = 104; Span<bool> sees = stackalloc bool[side * side]; sees.Clear(); int c0 = CellOf(eye.X) - side / 2, d0 = CellOf(eye.Z) - side / 2; for (var a = 0; a < 640; a++)
         {
             float dx = Ray[a].X, dz = Ray[a].Y, most = -1e9f; Page? p = null; var at = -1; for (var r = 1.2f; r < 200; r += 1.5f)
             {
                 float fx = eye.X + dx * r, fz = eye.Z + dz * r; if (MathF.Abs(fx) >= Half - 1 || MathF.Abs(fz) >= Half - 1) break; int ix = Near(fx), iz = Near(fz), q = (iz >> 5) * _across + (ix >> 5); if (q != at) { at = q; p = PageFor(ix, iz); } var h = p!.Walk[(iz & 31) * Row + (ix & 31)];
-                if (h + 0.9f >= eye.Y + most * r) sees[((iz >> 2) - d0) * side + (ix >> 2) - c0] = true; var s = ((p.Walls is { } w ? w.Top[(iz & 31) << 5 | ix & 31] : h) - eye.Y) / r; if (s > most) most = s;
+                if (h + 0.9f >= eye.Y + most * r) sees[((iz >> 2) - d0) * side + (ix >> 2) - c0] = true; var s = ((p.Walls is { } w && (own == 0 || w.Owner[(iz & 31) << 5 | ix & 31] != own) ? w.Top[(iz & 31) << 5 | ix & 31] : h) - eye.Y) / r; if (s > most) most = s; /* v0.3.4 (v034-garrison, review 1): never its own building's walls (Footing.EyeIn) */
             }
         }
         for (var z = Near(eye.Z - 204) >> 5; z <= Near(eye.Z + 204) >> 5; z++) for (var x = Near(eye.X - 204) >> 5; x <= Near(eye.X + 204) >> 5; x++)

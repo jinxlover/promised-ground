@@ -99,7 +99,8 @@ public sealed partial class BattleSim
     /// The two kinds have the same places (war.json gives the plated bunker the bunker's ports).</summary>
     private void MoveGarrison(Structure old, Structure s)
     {
-        if (old.Men is not { } from || s.Men is not { } to) return; var w = _w!; var n = Math.Min(from.Length, to.Length);
+        var w = _w!; if (w.FallFlag == old.Number && Flaggable(KindOf(s))) w.FallFlag = s.Number; // review 3: the fall-back flag stays on it, men inside or not
+        if (old.Men is not { } from || s.Men is not { } to) return; var n = Math.Min(from.Length, to.Length);
         for (var k = 0; k < n; k++) { to[k] = from[k]; from[k] = -1; var v = to[k]; if ((uint)v >= (uint)_b.Length) continue; ref var b = ref _b[v]; if (b.Within == old.Number) b.Within = s.Number; }
         for (var k = n; k < from.Length; k++) { var v = from[k]; from[k] = -1; if ((uint)v >= (uint)_b.Length) continue; ref var b = ref _b[v]; if (b.Within == old.Number) { OutAtDoor(ref b, old, k); Do(ref b, Act.Idle); } else if (b.Port == k) b.Port = -1; }
         s.Held = old.Held; old.Held = 0; if ((uint)s.Slot < (uint)_doorNext.Length && (uint)old.Slot < (uint)_doorNext.Length) _doorNext[s.Slot] = _doorNext[old.Slot];
@@ -108,21 +109,43 @@ public sealed partial class BattleSim
             var q = _squads[k]; if (q.Enter != old.Number) continue; q.Enter = s.Number; if (q.GoX == old.X && q.GoZ == old.Z) { q.GoX = s.X; q.GoZ = s.Z; } if (q.I < _enterSlot.Length) _enterSlot[q.I] = s.Slot;
         }
         foreach (var t in w.Buildings) if (t.RallyOn == old.Number) t.RallyOn = s.Number; // a line's meeting point on it moves to the new one
+        if (_steerBunker >= 0 && (uint)_steerBunker < (uint)w.Buildings.Count && w.Buildings[_steerBunker] == old) _steerBunker = BunkerSlot(s.Number); // review 6: a gun held by hand stays in the player's hands
         w.CoverVersion++;
     }
 
     // ---- The ship's computer player
 
-    /// <summary>Where the computer player makes this: of the ship and our standing line buildings that may make it, the one with the fewest people waiting that has none of it waiting already.</summary>
+    /// <summary>Where the computer player makes this: of the ship and our standing line buildings that may make it, the one with the fewest people waiting.</summary>
     private Structure? HumanLine(int make)
     {
         var w = _w!; if ((uint)make >= (uint)_d.Makes.Length) return null; var m = _d.Makes[make]; Structure? best = null; var least = int.MaxValue;
         foreach (var s in w.Buildings)
         {
-            if (s.Side != Side.Humans || !s.Stands || s.Queue.Contains(make)) continue; var d = KindOf(s); if (!HasLine(d) || !MakesAt(m, d)) continue; if (m.Made == Made.Research && d.Does != Purpose.Headquarters) continue;
+            if (s.Side != Side.Humans || !s.Stands) continue; var d = KindOf(s); if (!HasLine(d) || !MakesAt(m, d)) continue; if (m.Made == Made.Research && d.Does != Purpose.Headquarters) continue;
             var waits = 0; foreach (var x in s.Queue) if (_d.Makes[x].Made != Made.Research) waits++; if (waits < least || waits == least && s == w.Ship) { least = waits; best = s; }
         }
         return best;
+    }
+
+    /// <summary>The computer player's people waiting at every line of ours (the ship, the Muster halls, the Quarters): what counts against humanAi.makingAtOnce.</summary>
+    private int PeopleWaiting()
+    {
+        var n = 0; foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || s.Ruin || s.Queue.Count == 0 || !HasLine(KindOf(s))) continue; foreach (var x in s.Queue) if (_d.Makes[x].Made != Made.Research) n++; }
+        return n;
+    }
+
+    /// <summary>Some of this make waits at a line of ours already (the computer player makes one of a kind at a time, wherever it is made).</summary>
+    private bool WaitsAnywhere(int make) { foreach (var s in _w!.Buildings) if (s.Side == Side.Humans && !s.Ruin && s.Queue.Count > 0 && HasLine(KindOf(s)) && s.Queue.Contains(make)) return true; return false; }
+
+    /// <summary>WhyNot: squads paid for and being made at our lines now, each holding a free squad place until it comes out (so two lines never both pay for the last place).</summary>
+    private int SquadsPaid()
+    {
+        var n = 0; foreach (var s in _w!.Buildings)
+        {
+            if (s.Side != Side.Humans || s.Ruin || !s.Paid || s.Queue.Count == 0) continue; var h = Head(s, false);
+            if (h >= 0 && _d.Makes[s.Queue[h]].Made is Made.Squad or Made.Engineers or Made.ClearingSquad) n++;
+        }
+        return n;
     }
 
     /// <summary>One plated bunker a thought: once Plating is known and steel is spare (war.json muster.plateKeep over its price), the bunker of ours nearest the ship not yet built over.</summary>
