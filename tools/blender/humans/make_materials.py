@@ -147,13 +147,14 @@ def fit(a, size):
     return np.dstack([np.asarray(Image.fromarray(big[..., c].astype(np.float32)).resize((size + 2 * q, size + 2 * q), Image.LANCZOS)) for c in range(a.shape[2])])[q:q + size, q:q + size]
 
 
-def photo(folder, tile_in, tile_out, tint=(1, 1, 1), rough=1.0, normal=1.0, sat=1.0):
-    """A photographed library set, made seamless (v0.3.7, F40), tiled to this layer's size. sat: how much of its colour is kept (1 all)."""
+def photo(folder, tile_in, tile_out, tint=(1, 1, 1), rough=1.0, normal=1.0, sat=1.0, seam=True):
+    """A photographed library set, made seamless (v0.3.7, F40), tiled to this layer's size. sat: how much of its colour is kept (1 all).
+    seam=False skips the seamless pass for a set whose photo already wraps (it would only soften a band at every edge)."""
     def find(m):
         for e in (".png", ".jpg"):
             p = os.path.join(TEX, folder, m + e)
             if os.path.exists(p): return p
-    k = max(1, round(tile_out / tile_in)); src = tileable([np.asarray(Image.open(find(m)).convert("RGB"), float) / 255 for m in ("Diffuse", "nor_gl", "arm")])
+    k = max(1, round(tile_out / tile_in)); src = [np.asarray(Image.open(find(m)).convert("RGB"), float) / 255 for m in ("Diffuse", "nor_gl", "arm")]; src = tileable(src) if seam else src
     d, n, a = [np.clip(np.tile(fit(x, N // k), (k, k, 1)), 0, 1) for x in src]; l = (d @ np.array([.2126, .7152, .0722]))[..., None]; d = l + (d - l) * sat
     return d * np.array(tint), np.clip(a[..., 1] * rough, 0, 1), a[..., 2], n, a[..., 0]
 
@@ -211,7 +212,7 @@ def fire(s):
 
 
 @layer("earth", 2.0)
-def earth(s): return photo("brown_mud_03", 2.0, 2.0, (.88, .90, .91), sat=.3)   # v0.3.7 (F31): greyer and darker, toward dug tephra (ART.md: 0.30, 0.29, 0.27); was (.95, .90, .84), all its orange kept
+def earth(s): return photo("brown_mud_03", 2.0, 2.0, (.88, .90, .91), sat=.3, seam=False)   # v0.3.7 (F31): greyer and darker, toward dug tephra (ART.md: 0.30, 0.29, 0.27); was (.95, .90, .84), all its orange kept. The photo already wraps (edge jump 1.15/1.01), so no seamless pass
 
 
 # ------------------------------------------------------------------------------------------------ v0.1.1: the bug works' layers (track bugart, plan A1 2.0)
