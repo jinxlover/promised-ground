@@ -17,16 +17,18 @@ NAMES = ["concrete", "plate", "iron", "steel", "rust", "brass", "brick", "sheet"
 STILL, SPIN, SWING, SLIDE, SCROLL, HEAP, STACK, RIDE, OPEN = range(9)
 
 
-# v0.3.7 (F12, F37): each layer's texture tile (layers.json, written by make_materials.py, which this never runs). The v0.3.7 contract's sizes
-# (20-fixes.md) win for plate and turf until that file carries them. UV_SHIFT divides every tile: a face's UVs move by whole multiples of it.
-TILE_CONTRACT = {"plate": 8.0, "turf": 4.0}
+# v0.3.7 (F12, F37): each layer's texture tile comes only from layers.json (written by make_materials.py, which this never runs; plate 8 m and
+# turf 4 m since the v0.3.7 materials track). Every tile must divide UV_SHIFT: a face's UVs move by whole multiples of it, which is only
+# invisible when that is a whole number of tiles. A missing file or a tile that does not divide it stops the build rather than leaving seams.
 UV_SHIFT = 24.0
 
 
 def _tiles():
-    try: t = {l["name"]: float(l["tile"]) for l in json.load(open(os.path.join(ROOT, "assets", "textures", "places", "layers.json"), encoding="utf-8"))["layers"]}
-    except (OSError, ValueError, KeyError): t = {}
-    t.update(TILE_CONTRACT); return t
+    with open(os.path.join(ROOT, "assets", "textures", "places", "layers.json"), encoding="utf-8") as f: t = {l["name"]: float(l["tile"]) for l in json.load(f)["layers"]}
+    for name, tile in t.items():
+        n = UV_SHIFT / tile
+        assert tile > 0 and abs(n - round(n)) < 1e-6, f"layers.json: {name}'s tile {tile} m does not divide UV_SHIFT ({UV_SHIFT} m); seams would show. Change UV_SHIFT to a common multiple."
+    return t
 
 
 TILE = _tiles()

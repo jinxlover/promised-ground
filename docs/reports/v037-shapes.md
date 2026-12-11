@@ -35,8 +35,16 @@ Items: F11, F12, F14, F28, F29, F30, F36, F37, F38, F39. Branch `track/v037-shap
   none new.
 
 ## For the lead
-- `kit.py` uses the contract's tiles (plate 8, turf 4) for whole-tile wraps. If materials ships other sizes, rerun the bug works.
-- The 24 m UV shift is safe only while every layer tile divides 24 m and `place.frag` samples at uv/tile (as today).
+- The places were built with the contract's tiles (plate 8, turf 4). `kit.py` now reads tiles only from `layers.json` (the second copy is
+  gone, after review), so **do not rebuild places in this worktree before materials joins**: its `layers.json` still says plate 4, turf 2.
+  After the join they match. If materials ever ships other sizes, rerun the bug works.
+- The 24 m UV shift is safe only while every layer tile divides 24 m and `place.frag` samples at uv/tile (as today). `kit.py` now stops
+  with a clear message if a tile does not divide it (tried once on purpose with 20 m: it stopped on lumps 1.5 m).
+
+## Review (all nits, kit.py)
+- Fixed: the contract tiles copied in `kit.py` (deleted; `layers.json` is the one place). Fixed: no check that tiles divide 24 m (added).
+- Kept: thin rounds (plate under about 0.64 m radius, turf under 0.32 m, 2 m layers under 0.16 m) still show one seam. Closing them needs
+  the texture squeezed more than 2x round, which looks worse than the seam, or more geometry and another full rebuild. Better than shipped.
 - Capture: e08 Warren (no line down the crown, no grey squares on the band, courses ring the crown); e07/e13 Hive (no stepped crown, no
   brim, no hairy path, no crates); e09 and `to hive 2500` (no colour jump); d05 fronds; `to hive 30` by day; a chimney close up.
 - Crash check: load every place (all 223 rebuilt); a Warren and one of our buildings destroyed (ruins load); the Hive ruin if it can be
