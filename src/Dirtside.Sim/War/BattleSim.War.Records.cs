@@ -65,7 +65,7 @@ public sealed partial class BattleSim
     {
         if (_w is not { } w) return default;
         if (series < WarState.Goods) return (w.In[(int)Side.Humans, series], w.Out[(int)Side.Humans, series]);
-        return series switch { WarRecords.People => (_rec.Sent, Tally.MenLost), WarRecords.Bugs => (Tally.BugsLost, 0), WarRecords.Buildings => (_rec.Built, _rec.Lost), _ => (_rec.ShellsFired, 0) };
+        return series switch { WarRecords.People => (_rec.Sent, Tally.MenLost), WarRecords.Bugs => (Tally.BugsLost, _rec.BugsGrown) /* v0.3.6 (v036-bughand, D24): B is the bugs grown (the humans' panel shows A only) */, WarRecords.Buildings => (_rec.Built, _rec.Lost), _ => (_rec.ShellsFired, 0) };
     }
 
     /// <summary>Bugs killed by laser bolts (and blades), by blasts, by fire.</summary>
@@ -114,7 +114,7 @@ public sealed partial class BattleSim
                 case HappeningKind.Wrecked: if (Find(h.Body) is { Side: Side.Humans } s && s.RuinAt != LongFaded) r.Lost++; break;
             }
         }
-        r.Read = _h.Count;
+        r.Read = _h.Count; r.BugsLost = Tally.BugsLost; // v0.3.6 (v036-bughand, D24): the Hive's dead, the tally's count
         if (_tick % ISimView.TicksPerSecond == 11) KindsSpotted();
         if (_tick % WarRecords.Minute == 0) Minuted();
     }

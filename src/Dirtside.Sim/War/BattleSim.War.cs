@@ -217,7 +217,7 @@ public sealed partial class BattleSim
             var shell = role == Role.Beadle ? 2 : role is Role.Porter or Role.Mason or Role.Biter or Role.Chrism or Role.Verger or Role.Lych or Role.Mourner /* v0.3.3: plain shells (the Verger's heavy ore is its paint) */ ? 0 : _dice.Chance(role == Role.Swarm ? hd.SeamShare : 0.75f) ? seam : 0; var (ahead, aside) = Rank(role, left, size, shields, biers); var i = h.First + m; _b[i] = Insect(NewId(i), h, m, role, shell, ahead, aside); Stand(ref _b[i], Math.Clamp(x + ahead, -edge, edge), Math.Clamp(z + aside, -edge, edge), -1); _task[i] = new Task { Duty = Duty.Rest, X = x + ahead, Z = z + aside, Node = -1, Other = -1 }; if ((uint)i < (uint)_tends.Length) _tends[i] = -1; if ((uint)i < (uint)_fill.Length) _fill[i] = -1; /* v0.3.1: no link left from a body that had this place */
         }
         if (PersonBugs) { for (var i = h.First; i < h.First + h.Count && i < _errand.Length; i++) _errand[i] = ErrandNone; if (at < _hive.Held.Length) _hive.Held[at] = false; } // v0.2.1 (a war played as the bugs): a slot raised again is nobody's errand (a Psybug walking to join), and the swarm's
-        h.Able = size; h.Fighters = h.AbleThen = size - chrisms - lychs; MarkFlight(at, flight); Settled(h, x, z); return at; // v0.3.1: Medbugs are not fighters (Muster counts the same); v0.3.3: nor are Lychs
+        h.Able = size; h.Fighters = h.AbleThen = size - chrisms - lychs; MarkFlight(at, flight); Settled(h, x, z); BugsRaised(size); /* v0.3.6 (v036-bughand, D24): the Records' bugs grown */ return at; // v0.3.1: Medbugs are not fighters (Muster counts the same); v0.3.3: nor are Lychs
     }
 
     /// <summary>A new household waits where it is for the Hive's word.</summary>

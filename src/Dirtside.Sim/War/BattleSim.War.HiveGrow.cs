@@ -52,7 +52,7 @@ public sealed partial class BattleSim
         }
         for (var k = 1; k < m.Places.Count; k++)
         {
-            var p = m.Places[k]; if (p.State != HivePlace.Standing) continue; if (p.Nests == 0 && (p.Tower is null || p.Tower.Ruin) && (p.Pit is null || p.Pit.Ruin)) { p.State = HivePlace.Lost; Think("Lost a place: its tower, dig and nests are gone", p.X, p.Z); ColonyLost(p); /* v0.1.1: every place but the Hive's own is a colony */ }
+            var p = m.Places[k]; if (p.State != HivePlace.Standing) continue; if (p.Nests == 0 && (p.Tower is null || p.Tower.Ruin) && (p.Pit is null || p.Pit.Ruin)) { p.State = HivePlace.Lost; _rec.PlacesLost++; /* v0.3.6 (v036-bughand, D24) */ Think("Lost a place: its tower, dig and nests are gone", p.X, p.Z); ColonyLost(p); /* v0.1.1: every place but the Hive's own is a colony */ }
         }
     }
 
@@ -148,7 +148,7 @@ public sealed partial class BattleSim
         var o = w.Planet.Patches[p.Field]; var parent = m.Places[NearestPlace(o.X, o.Z) is >= 0 and var q ? q : 0]; var back = MathF.Atan2(parent.X - o.X, parent.Z - o.Z);
         if (!Spot(burrowKind, o.X, o.Z, back, 45, 110, out var bx, out var bz) && !Spot(burrowKind, h.X, h.Z, back, 10, 80, out bx, out bz)) { p.State = HivePlace.Lost; _hive.Refused.Add(p.Field); GoHome(h, true); Think("No room to dig a burrow at the new field", o.X, o.Z); return; }
         Pay(Side.Bugs, bc); var yaw = MathF.Atan2(bx - o.X, bz - o.Z); var burrow = DigDen(bx, bz, yaw, out var den); if (burrow < 0) { PayBack(Side.Bugs, bc); return; } m.PaidPlaces++;
-        p.Burrow = burrow; p.Den = den; p.X = bx; p.Z = bz; p.State = HivePlace.Standing; p.Founded = _tick; p.LastRaise = _tick; m.ColoniesMade++; /* v0.1.1: a colony too */ Mend(p, index);
+        p.Burrow = burrow; p.Den = den; p.X = bx; p.Z = bz; p.State = HivePlace.Standing; p.Founded = _tick; p.LastRaise = _tick; m.ColoniesMade++; _rec.PlacesGrown++; /* v0.3.6 (v036-bughand, D24) */ /* v0.1.1: a colony too */ Mend(p, index);
         if (PersonBugs) { p.Tower = Raise("psy_tower", p.X, p.Z, 25, 60) ?? p.Tower; if (h.I < m.Held.Length) m.Held[h.I] = false; } // v0.2.1: its link rises with it (pits and gardens are the person's); the party is the colony's now
         h.Burrow = burrow; h.HomeX = _burrows[burrow].MouthX; h.HomeZ = _burrows[burrow].MouthZ; m.PlaceOf[h.I] = index; GoHome(h, true);
         Think($"A new place on the {NameOf(o.Good).ToLowerInvariant()} field: its burrow, dig, psy tower and gardens rising. Nests once the burrow stands", bx, bz);

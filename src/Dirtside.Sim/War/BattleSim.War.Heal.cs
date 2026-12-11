@@ -64,7 +64,7 @@ public sealed partial class BattleSim
         for (var c = 0; c < WarState.MostCraters; c++)
         {
             if (w.CraterAt[c] < 0 || w.CraterWork[c] < MathF.Max(1, md.HealSeconds) * MathF.Max(1, w.CraterR[c] / 2)) continue; float x = w.CraterX[c], z = w.CraterZ[c], r = w.CraterR[c];
-            w.CraterAt[c] = -1; w.CraterWork[c] = 0; w.CraterMasons[c] = 0; filled = true; GroundFill(x, z, r * 1.15f, Side.Bugs, turf: true); Think("Builder bugs fill a crater with turf", x, z);
+            w.CraterAt[c] = -1; w.CraterWork[c] = 0; w.CraterMasons[c] = 0; filled = true; _rec.CratersHealed++; /* v0.3.6 (v036-bughand, D24) */ GroundFill(x, z, r * 1.15f, Side.Bugs, turf: true); Think("Builder bugs fill a crater with turf", x, z);
         }
         if (filled) for (var i = FirstBug; i < _b.Length; i++) { ref var b = ref _b[i]; ref var t = ref _task[i]; if (b.Role == Role.Mason && t.Duty == Duty.Heal && ((uint)t.Other >= WarState.MostCraters || w.CraterAt[t.Other] < 0)) HealEnds(i, ref b, ref t); }
         if (heal <= 0 || most <= 0 || reach <= 0) return;
