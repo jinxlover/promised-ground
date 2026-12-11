@@ -72,7 +72,7 @@ public sealed partial class BugPanels
         var place = -1; for (var i = 0; i < _placesN; i++) if (_places[i].Building == b.Number) place = i;
         if (place >= 0 && !b.Ruin && b.Built >= 1) Place(c, ui, w, b, _places[place]);
         WorkLines(c, ui, w, b, k); // v0.3.3 (contract; v033-ages): a grown work's own lines (BugPanelsV033.cs)
-        if (k.CanBuild && k.Does is not (Purpose.Headquarters or Purpose.BugHole or Purpose.Growth /* v0.3.3 (contract; v033-ages): a grown work is never taken back */)) // only what the player grows (warrens are the land's, not taken back)
+        if (k.CanBuild && k.Does is not (Purpose.Headquarters or Purpose.BugHole or Purpose.Growth /* v0.3.3 (contract; v033-ages): a grown work is never taken back */) && (k.Does != Purpose.Warren || b.Housing) /* v0.3.4 (contract; v034-hive): only a warren grown as housing */) // only what the player grows (warrens are the land's, not taken back)
         {
             ui.Space(4); ui.Call("building.remove");
             if (ui.Button(BugUi.Word("button.remove", "Take back"), 140)) { c.Battle.Give(new Order(OrderKind.Remove, b.Number)); c.Deeds.Did("remove"); BugHands.Told(c); if (b.Built < 1) c.ChosenBuilding = -1; }
@@ -93,6 +93,7 @@ public sealed partial class BugPanels
         Add(p.Pit, "hive_pit"); Add(p.Tower, "psy_tower"); Add(p.Garden, "hive_garden"); Add(p.Garden2, "hive_garden"); if (has != "") ui.Text(has, Ui.Dim, 13);
         if (!p.Awake) ui.Text(Line("asleep", "Asleep"), Ui.Dim, 13);
         PlaceLines(c, ui, w, b, p); // v0.3.3 (contract): v033-ages the Great Comb's growth; v033-hill its Vergers (BugPanelsV033.cs)
+        PlaceLines034(c, ui, w, b, p); // v0.3.4 (contract; v034-hive: Play/BugPanelsV034.cs): warrens and their room, its Cistern and Listening floor
         if (NestMake(w) is not { } nest) return;
         ui.Space(4); ui.Text(Line("raise", "Raise a household"), Ui.Bone, 15);
         var room = ui is Ui u0 ? u0.Room : Wide - 20; var across = Math.Max(1, (int)((room + 7) / (UiStyle.Tile + 7))); var tile = MathF.Max(UiStyle.Tile, (room - (across - 1) * 7) / across);
