@@ -192,7 +192,7 @@ public sealed partial class BattleSim
     /// <summary>The place a bug work belongs to: the one that holds it, else the nearest within 400 m; -1 none.</summary>
     private int PlaceOfWork(Structure s)
     {
-        var m = _hive; for (var k = 0; k < m.Places.Count; k++) { var p = m.Places[k]; if (s == p.Den || s == p.Pit || s == p.Tower || s == p.Garden || s == p.Garden2) return k; } if (s == _w!.Hive) return 0;
+        var m = _hive; for (var k = 0; k < m.Places.Count; k++) { var p = m.Places[k]; if (s == p.Den || s == p.Pit || s == p.Tower || s == p.Garden || s == p.Garden2 || s == p.Garden3 || s == p.Garden4 || s == p.Cistern || s == p.Feeler /* v0.3.4 (v034-hive) */) return k; } if (s == _w!.Hive) return 0;
         for (var j = 0; j < Math.Min(m.SummonHoleN, HiveMind.SummonHolesMost); j++) if (m.SummonHole[j] == s.Number && (uint)m.SummonHolePlace[j] < (uint)m.Places.Count) return m.SummonHolePlace[j]; // v0.3.2 (v032-bugs): a summons' hole is its answer's colony's
         var best = -1; var bd = 400f * 400; for (var k = 0; k < m.Places.Count; k++) { var p = m.Places[k]; if (p.State == HivePlace.Lost) continue; var d = (p.X - s.X) * (p.X - s.X) + (p.Z - s.Z) * (p.Z - s.Z); if (d < bd) { bd = d; best = k; } } return best;
     }
