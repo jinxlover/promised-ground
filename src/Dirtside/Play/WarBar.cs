@@ -244,7 +244,7 @@ public sealed class WarBar : IPlayPart
             else if (_aiming) _snapYaw = null; // the drag turns it: the lined-up facing lets go
         }
         if (_aimAt is { } held) _at = held; // aiming: the ghost stays where the left button went down
-        if (line) { if (LineHand(c, k, input)) return; } // v0.3.4 (v034-hand, B21): a click as before (on the button's release), or a drag lays one piece
+        if (line) { if (PlateHand(c, k, input) || LineHand(c, k, input)) return; } // v0.3.4 (v034-hand, B21): a click as before (on the button's release), or a drag lays one piece; v0.3.5 (v035-siege, C14): on our wall, the Plated wall plates it
         else if (AimBuilding(c, k, input)) return; // v0.1.2 (ui-build W4, the owner's newest aim): press, drag to turn, let go to place
         if (input.LeftPressed && !input.OverPanel) { input.LeftPressed = false; if (_at is null) Say("Not on the ground"); } // v0.3.2 (playtest, item 5): with a building in hand the left button is the placing's, even where the pointer finds no ground (the sky, the far edge); it never falls through to selecting (which let the selection go)
         if (input.LeftReleased) input.LeftReleased = false; if (input.LeftDown) input.LeftDown = false;
@@ -275,6 +275,33 @@ public sealed class WarBar : IPlayPart
         }
     }
     private static string? Improves(in BuildingInfo k) => k.Improves is { Length: > 0 } f ? f : null;
+
+    /// <summary>v0.3.5 (v035-siege, C14): a line kind that improves another (the Plated wall) in hand, no line begun, the pointer on one of our standing walls of the kind it improves (within
+    /// a crib's half thickness of its axis, drawing.middleSnap or a quarter of its length from its ends, so a new wall drawn on from a wall's end still begins there): a press plates that wall (an Improve over
+    /// it, the rules' CanPlate). Shift keeps it in hand. Off a wall, the line tool as ever. True: this frame's left button was the plating's.</summary>
+    private bool PlateHand(PlayContext c, in BuildingInfo k, PlayInput input)
+    {
+        if (!input.LeftPressed || input.OverPanel || _from is not null || _pressAt is not null || Improves(k) is not { } from || _war is null || _at is not { } at) return false;
+        if (_war.Tick - _mineAt >= 10 || _war.Tick < _mineAt) { _mineAt = _war.Tick; _mineN = _war.CopyBuildings(_mine); }
+        var on = -1; var ends = Drawing(c).MiddleSnap; // the ends kept free: war.json drawing.middleSnap (a crib's length), at most a quarter of a short wall's length
+        for (var i = 0; i < _mineN && on < 0; i++)
+        {
+            ref var b = ref _mine[i]; if (b.Side != _side || b.Ruin || b.Built < 1 || b.Doomed || b.Long <= 0 || (uint)b.Kind >= (uint)_every.Count || _every[b.Kind].Name != from) continue;
+            var dir = Ahead(b.Yaw); var start = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var along = Vector2.Dot(at - start, dir); var off = MathF.Abs(Vector2.Dot(at - start, new Vector2(dir.Y, -dir.X)));
+            var end = MathF.Min(ends, b.Long / 4); var thick = MathF.Max(_every[b.Kind].HalfWide, _every[b.Kind].HalfDeep); // its crib's half thickness (the wall row's halfWide, halfDeep)
+            if (along >= end && along <= b.Long - end && off <= thick) on = i;
+        }
+        if (on < 0) return false;
+        input.LeftPressed = false; var o = new Order(OrderKind.Build, Diggers(c, k), at.X, at.Y, at.X, at.Y, k.Number, Force: true); var g = _war.CanBuild(o); _guess = g;
+        if (!g.Can) { Say(g.Why); return true; }
+        c.Battle.Give(o); c.Deeds.Did("improve " + k.Name);
+        if (!g.CanPay) { var w = _every[_mine[on].Kind].Cost; var steps = Math.Max(1, (int)MathF.Ceiling(_mine[on].Long / MathF.Max(1, _step) - 0.001f)); Say(WaitingFor(PlateStep(k.Cost, w), steps)); } // the plating's price: the plated row's line less the wall's (the rules' PlatePrice)
+        if (!input.Shift) { Drop(c); _open = false; } return true;
+    }
+
+    /// <summary>What plating a wall costs a line step: the plated row's price less the wall's, never below nothing (as the rules' PlatePrice).</summary>
+    private static Cost PlateStep(Cost all, Cost old) => new(Math.Max(0, all.Iron - old.Iron), Math.Max(0, all.Copper - old.Copper), Math.Max(0, all.Coal - old.Coal), Math.Max(0, all.Food - old.Food),
+        Steel: Math.Max(0, all.Steel - old.Steel), Stone: Math.Max(0, all.Stone - old.Stone));
 
     /// <summary>v0.3.4 (v034-hand, B21): a line in hand. A press is remembered; let go within DragPixels it is a click and does what a click always did (the first: where the line
     /// begins; then each: a piece to there). Dragged further, one piece is laid from the press to where the button comes up: from the chain's end when the press was on it, else a new

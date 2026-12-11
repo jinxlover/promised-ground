@@ -16,6 +16,8 @@ namespace Dirtside.Places;
 public sealed partial class PlacesPart
 {
     private KindDraw? _crib, _cribDented, _cribBreached, _cribPost, _leaf, _leafBent, _ridge, _ridgeHurt, _ridgeCharred; private bool _wallsLoaded;
+    /// <summary>v0.3.5 (v035-siege, C14): a plated crib's three states (tools/blender/war/build_walls.py); without the models, the plain crib's.</summary>
+    private KindDraw? _cribPlated, _cribPlatedDented, _cribPlatedBreached;
     /// <summary>A gate's hinges, from gate.place's head (hingeAt: x either side, y, z), and the leaves' swing (degrees).</summary>
     private Vector3 _hingeAt = new(3.95f, 0, 0); private const float LeafSwing = 100;
     /// <summary>How open each gate's leaves are drawn (by its Id), eased towards PlaceView.Open at gate.swing: made once, room for this many gates.</summary>
@@ -25,6 +27,7 @@ public sealed partial class PlacesPart
     {
         _wallsLoaded = true; KindDraw? Own(string n) => PlaceModel.Exists(n) ? Load(n) : null; KindDraw? Moving(KindDraw? k) => k is null ? null : Twin(k);
         _crib = Own("wall_crib"); _cribDented = Own("wall_crib_dented") ?? _crib; _cribBreached = Own("wall_crib_breached"); _cribPost = Own("wall_post");
+        _cribPlated = Own("wall_crib_plated") ?? _crib; _cribPlatedDented = Own("wall_crib_plated_dented") ?? _cribPlated ?? _cribDented; _cribPlatedBreached = Own("wall_crib_plated_breached") ?? _cribBreached; // v0.3.5 (v035-siege, C14)
         _leaf = Moving(Own("gate_leaf")); _leafBent = Moving(Own("gate_leaf_bent")) ?? _leaf; // the leaves swing: drawn as moving, so kept shadows stay kept
         _ridge = Own("ridge_piece"); _ridgeHurt = Own("ridge_piece_hurt") ?? _ridge; _ridgeCharred = Own("ridge_charred");
         try // the hinges, as the art wrote them in gate.place's head
@@ -37,14 +40,14 @@ public sealed partial class PlacesPart
     }
 
     /// <summary>The wall and ridge models' kept shadows are made again (the pieces changed).</summary>
-    private void WallsChanged() { Changed(_crib); Changed(_cribDented); Changed(_cribBreached); Changed(_cribPost); Changed(_ridge); Changed(_ridgeHurt); Changed(_ridgeCharred); }
+    private void WallsChanged() { Changed(_crib); Changed(_cribDented); Changed(_cribBreached); Changed(_cribPlated); Changed(_cribPlatedDented); Changed(_cribPlatedBreached); /* v0.3.5 (v035-siege, C14) */ Changed(_cribPost); Changed(_ridge); Changed(_ridgeHurt); Changed(_ridgeCharred); }
 
     /// <summary>One piece of a wall (kind 4) or a Ridge (kind 5), at its spot on the ground. i: its place in the list (its neighbours are looked at for the run's end).</summary>
     private void WallPiece(LiveContext c, int i, in PieceView p, Vector3 at, float seed)
     {
         if (!_wallsLoaded) LoadWalls();
         if (p.Kind == 5) { var r = p.State switch { 1 => _ridge, 2 => _ridgeHurt, 10 => _ridgeCharred, _ => null }; if (r is not null) Add(r, Piece(at, p.Yaw + (seed - 0.5f) * 0.04f, seed)); return; }
-        var k = p.State switch { 1 => _crib, 2 => _cribDented, 3 => _cribBreached, _ => null }; if (k is null) return; Add(k, Piece(at, p.Yaw, seed));
+        var k = p.Plated ? p.State switch { 1 => _cribPlated, 2 => _cribPlatedDented, 3 => _cribPlatedBreached, _ => null } /* v0.3.5 (v035-siege, C14): a plated crib */ : p.State switch { 1 => _crib, 2 => _cribDented, 3 => _cribBreached, _ => null }; if (k is null) return; Add(k, Piece(at, p.Yaw, seed));
         if (_cribPost is null) return; var (s, co) = MathF.SinCos(p.Yaw); var right = new Vector3(co, 0, -s); // the crib's +X
         Post(c, at + right * 1.5f, p.Yaw, seed);
         var end = at - right * 1.5f; var joined = false; // a crib before or after it in the list whose +X post stands at this crib's -X end: no second post there

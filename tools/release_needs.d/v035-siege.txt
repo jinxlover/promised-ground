@@ -1,0 +1,6 @@
+# v0.3.5 (v035-siege, C14): every new file the game opens: the plated crib in its three states (tools/blender/war/build_walls.py) and the Plated wall's card (on the icon sheet once it
+# is remade). Folded into tools/release_needs.txt by the lead (release_needs.py reads both). C13 (buildings that burn) adds no file: its fire is the Fire happening, its charred ruin a shader branch.
+assets/places/wall_crib_plated.place
+assets/places/wall_crib_plated_dented.place
+assets/places/wall_crib_plated_breached.place
+assets/ui/cards/building.plated_wall.png

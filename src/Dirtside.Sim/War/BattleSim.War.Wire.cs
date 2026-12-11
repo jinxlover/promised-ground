@@ -54,6 +54,8 @@ public sealed partial class BattleSim
     private static bool Lined(Purpose p) => p is Purpose.Wire or Purpose.Traps or Purpose.Mines or Purpose.Wall or Purpose.Ridge; // v0.3.2 (v032-field, G10): land mines are pieces too; v0.3.4 (v034-walls): wall cribs and ridge pieces
     private bool Standing(DefenceBook bk, int p) => bk.State[p] is DefenceBook.Whole or DefenceBook.Hurt && bk.Line[p] >= 0;
     private float PieceHpOf(byte kind) => MathF.Max(1, kind == DefenceBook.Wire ? Wd.PieceHp : kind == DefenceBook.Mine ? Mnd.PieceHp : kind == DefenceBook.WallKind ? Wl.PieceHp : kind == DefenceBook.RidgeKind ? Rd.PieceHp : Trd.PieceHp);
+    /// <summary>v0.3.5 (v035-siege, C14): piece p's whole health: a plated crib walls.plateHp, any other its kind's (PieceHpOf).</summary>
+    private float PieceFull(DefenceBook bk, int p) => bk.Kind[p] == DefenceBook.WallKind && bk.Plated[p] ? MathF.Max(1, Wl.PlateHp) : PieceHpOf(bk.Kind[p]);
     /// <summary>The piece kind a line of that purpose is made of.</summary>
     private static byte PieceKind(Purpose does) => does switch { Purpose.Wire => DefenceBook.Wire, Purpose.Mines => DefenceBook.Mine, Purpose.Wall => DefenceBook.WallKind, Purpose.Ridge => DefenceBook.RidgeKind, _ => DefenceBook.Trap };
     /// <summary>v0.3.4 (v034-walls): metres between the pieces of a one-row line (wire, a wall's cribs, a Ridge).</summary>
@@ -82,9 +84,10 @@ public sealed partial class BattleSim
         for (var k = 0; k < all.Count && k < DefenceBook.Places; k++)
         {
             var s = all[k]; var d = KindOf(s); if (!Lined(d.Does) || s.Long <= 0 || s.Side != Side.Humans && d.Does != Purpose.Ridge) continue; // v0.3.4 (v034-walls): the bugs' Ridge too
+            if (s.Improves >= 0) { PlatingCheck(s); continue; } // v0.3.5 (v035-siege, C14): a plating outline has no pieces of its own: it plates its wall's (BattleSim.War.Plating.cs)
             if (bk.Owner[k] != s.Number) { if (s.Ruin || !MakePieces(bk, s, d.Does)) continue; }
-            if (s.Ruin) continue; var hp = PieceHpOf(PieceKind(d.Does));
-            for (var p = bk.First[k]; p < bk.First[k] + bk.Count[k]; p++) if (bk.State[p] == DefenceBook.Unlaid && (s.Built >= 1 || LaidAt(s, bk.At[p]))) { if (bk.Kind[p] >= DefenceBook.WallKind && !LayWallPiece(bk, p, s)) continue; /* v0.3.4 (v034-walls): a crib stands as a block (or waits, or is a gap); a Ridge piece raises its bank */ bk.State[p] = DefenceBook.Whole; bk.Hp[p] = hp; bk.Found[p] = false; bk.Claim[p] = 0; if (bk.Kind[p] == DefenceBook.Wire) WayChanged(bk, bk.X[p], bk.Z[p]); }
+            if (s.Ruin) continue;
+            for (var p = bk.First[k]; p < bk.First[k] + bk.Count[k]; p++) if (bk.State[p] == DefenceBook.Unlaid && (s.Built >= 1 || LaidAt(s, bk.At[p]))) { if (bk.Kind[p] >= DefenceBook.WallKind && !LayWallPiece(bk, p, s)) continue; /* v0.3.4 (v034-walls): a crib stands as a block (or waits, or is a gap); a Ridge piece raises its bank */ bk.State[p] = DefenceBook.Whole; bk.Hp[p] = PieceFull(bk, p); /* v0.3.5 (v035-siege, C14): a plated crib its plated health */ bk.Found[p] = false; bk.Claim[p] = 0; if (bk.Kind[p] == DefenceBook.Wire) WayChanged(bk, bk.X[p], bk.Z[p]); }
         }
     }
 
@@ -99,7 +102,7 @@ public sealed partial class BattleSim
             for (var i = 0; i < n; i++)
             {
                 var odd = r % 2 == 1; if (odd && n > 1 && i == n - 1) continue; var t = (i + 0.5f + (odd && n > 1 ? 0.5f : 0)) * step; var p = bk.N++; var mid = LinePoint(s, t, 0); var off = right * ((r - (rows - 1) / 2f) * gap);
-                bk.Line[p] = k; bk.Kind[p] = kind; bk.State[p] = DefenceBook.Unlaid; bk.Row[p] = (byte)r; bk.X[p] = mid.X; bk.Z[p] = mid.Y; bk.DX[p] = dir.X; bk.DZ[p] = dir.Y; bk.Len[p] = step; bk.At[p] = t; bk.OffX[p] = off.X; bk.OffZ[p] = off.Y; bk.Hp[p] = 0; bk.Found[p] = false; bk.Claim[p] = 0;
+                bk.Line[p] = k; bk.Kind[p] = kind; bk.State[p] = DefenceBook.Unlaid; bk.Row[p] = (byte)r; bk.X[p] = mid.X; bk.Z[p] = mid.Y; bk.DX[p] = dir.X; bk.DZ[p] = dir.Y; bk.Len[p] = step; bk.At[p] = t; bk.OffX[p] = off.X; bk.OffZ[p] = off.Y; bk.Hp[p] = 0; bk.Found[p] = false; bk.Claim[p] = 0; bk.Plated[p] = kind == DefenceBook.WallKind && PlatingRow(KindOf(s)); /* v0.3.5 (v035-siege, C14): a plated wall drawn new is plated as it is laid */
             }
         bk.First[k] = first; bk.Count[k] = bk.N - first; bk.Owner[k] = s.Number; bk.Version++; return true;
     }
@@ -175,8 +178,8 @@ public sealed partial class BattleSim
     {
         if (!Standing(bk, p) || damage <= 0) return; var wire = bk.Kind[p] == DefenceBook.Wire; var mine = bk.Kind[p] == DefenceBook.Mine; if (mine && _mineBurst) return; // v0.3.2 (v032-field): a mine's own burst never sets off or breaks the next (the belt is staggered for it)
         var kind = bk.Kind[p]; var lineKind = kind >= DefenceBook.WallKind; // v0.3.4 (v034-walls): cribs and ridge pieces
-        var times = lineKind ? by == ByBlast ? kind == DefenceBook.WallKind ? Wl.VsBlast : Rd.VsBlast : 1 : by switch { ByBite => wire ? Wd.Bite : 1, ByLever => wire ? 1 : Trd.Lever, ByBlast => wire ? Wd.VsBlast : mine ? Mnd.VsBlast : Trd.VsBlast, _ => 1 };
-        bk.Hp[p] -= damage * MathF.Max(0, times); var full = PieceHpOf(bk.Kind[p]); var s = _w!.Buildings[bk.Line[p]];
+        var times = lineKind ? by == ByBlast ? kind == DefenceBook.WallKind ? bk.Plated[p] ? Wl.PlateBlast /* v0.3.5 (v035-siege, C14) */ : Wl.VsBlast : Rd.VsBlast : 1 : by switch { ByBite => wire ? Wd.Bite : 1, ByLever => wire ? 1 : Trd.Lever, ByBlast => wire ? Wd.VsBlast : mine ? Mnd.VsBlast : Trd.VsBlast, _ => 1 };
+        bk.Hp[p] -= damage * MathF.Max(0, times); var full = PieceFull(bk, p); /* v0.3.5 (v035-siege, C14) */ var s = _w!.Buildings[bk.Line[p]];
         if (bk.Hp[p] <= 0 && lineKind) { bk.Hp[p] = 0; bk.State[p] = kind == DefenceBook.RidgeKind && _flaming ? DefenceBook.Charred : DefenceBook.Cut; WallPieceDown(bk, p, s); } // a crib breached, a Ridge piece gone back to turf (or charred)
         else if (bk.Hp[p] <= 0) { bk.Hp[p] = 0; bk.State[p] = mine ? DefenceBook.Blown : wire ? by is ByCrush or ByPress ? DefenceBook.Flat : DefenceBook.Cut : DefenceBook.Thrown; if (mine) { bk.Found[p] = false; bk.Claim[p] = 0; } if (wire) WayChanged(bk, bk.X[p], bk.Z[p]); } // a shelled mine breaks quietly: no blast inside a blast
         else if (bk.Hp[p] < full * 0.5f) bk.State[p] = DefenceBook.Hurt;
@@ -187,20 +190,20 @@ public sealed partial class BattleSim
     /// <summary>A wire or trap line's health is its pieces' (in the building's own health). None standing of those laid: it is a ruin.</summary>
     private void LineHealth(DefenceBook bk, Structure s)
     {
-        var k = s.Slot; if (bk.Owner[k] != s.Number || bk.Count[k] == 0) return; var full = PieceHpOf(bk.Kind[bk.First[k]]); float sum = 0; var laid = 0; var up = 0;
-        for (var p = bk.First[k]; p < bk.First[k] + bk.Count[k]; p++) { if (bk.State[p] is DefenceBook.Unlaid or DefenceBook.Gap) continue; laid++; var up1 = Standing(bk, p); sum += up1 || bk.Kind[p] < DefenceBook.WallKind ? bk.Hp[p] : 0; if (up1) up++; } // v0.3.4 (v034-walls): a crib under a gate or tower is no part of the wall's health; a breached crib or a fallen Ridge piece counts nothing until it stands again (mended while a body holds its box, it waits at full)
-        s.Hp = KindOf(s).Health * (laid == 0 ? 1 : sum / (laid * full)); s.Version++; if (laid > 0 && up == 0 && s.Built >= 1) Wreck(s);
+        var k = s.Slot; if (bk.Owner[k] != s.Number || bk.Count[k] == 0) return; float sum = 0, most = 0; var laid = 0; var up = 0; // v0.3.5 (v035-siege, C14): each piece against its own whole health (a plated crib's is more)
+        for (var p = bk.First[k]; p < bk.First[k] + bk.Count[k]; p++) { if (bk.State[p] is DefenceBook.Unlaid or DefenceBook.Gap) continue; laid++; var up1 = Standing(bk, p); sum += up1 || bk.Kind[p] < DefenceBook.WallKind ? bk.Hp[p] : 0; most += PieceFull(bk, p); if (up1) up++; } // v0.3.4 (v034-walls): a crib under a gate or tower is no part of the wall's health; a breached crib or a fallen Ridge piece counts nothing until it stands again (mended while a body holds its box, it waits at full)
+        s.Hp = KindOf(s).Health * (laid == 0 || most <= 0 ? 1 : sum / most); s.Version++; if (laid > 0 && up == 0 && s.Built >= 1) Wreck(s);
     }
 
     /// <summary>Engineers mend a wire or trap line (team-seconds, as any building): the most hurt pieces first; a cut piece is whole again once it has half its health. True: it was such a line.</summary>
     private bool MendPieces(Structure s, float team)
     {
-        if (_def is not { } bk || !Lined(KindOf(s).Does) || bk.Owner[s.Slot] != s.Number) return false; var k = s.Slot; if (bk.Count[k] == 0) return true; var full = PieceHpOf(bk.Kind[bk.First[k]]);
+        if (_def is not { } bk || !Lined(KindOf(s).Does) || bk.Owner[s.Slot] != s.Number) return false; var k = s.Slot; if (bk.Count[k] == 0) return true; var full = bk.Kind[bk.First[k]] == DefenceBook.WallKind && PlatingRow(KindOf(s)) ? MathF.Max(1, Wl.PlateHp) : PieceHpOf(bk.Kind[bk.First[k]]); // v0.3.5 (v035-siege, C14): a plated wall's cribs are mended in its own crib's health
         var give = _d.Builders.Mend * team / MathF.Max(1, KindOf(s).Health) * full * bk.Count[k]; // the building's mending, in pieces' health
         for (var pass = 0; pass < 2 && give > 0; pass++)
             for (var p = bk.First[k]; p < bk.First[k] + bk.Count[k] && give > 0; p++)
             {
-                if (bk.State[p] is DefenceBook.Unlaid or DefenceBook.Gap || bk.Hp[p] >= full && (Standing(bk, p) || bk.Kind[p] < DefenceBook.WallKind) || pass == 0 && Standing(bk, p)) continue; /* v0.3.4 (v034-walls): a mended crib still waiting for its box to empty is tried again */ var add = MathF.Min(give, full - bk.Hp[p]); bk.Hp[p] += add; give -= add;
+                full = PieceFull(bk, p); /* v0.3.5 (v035-siege, C14): each piece to its own whole health */ if (bk.State[p] is DefenceBook.Unlaid or DefenceBook.Gap || bk.Hp[p] >= full && (Standing(bk, p) || bk.Kind[p] < DefenceBook.WallKind) || pass == 0 && Standing(bk, p)) continue; /* v0.3.4 (v034-walls): a mended crib still waiting for its box to empty is tried again */ var add = MathF.Min(give, full - bk.Hp[p]); bk.Hp[p] += add; give -= add;
                 if (!Standing(bk, p) && bk.Hp[p] >= full * 0.5f && bk.Kind[p] >= DefenceBook.WallKind && !LayWallPiece(bk, p, s)) continue; // v0.3.4 (v034-walls): a breached crib stands again only with its gap empty; a Ridge piece's bank rises again
                 if (!Standing(bk, p) && bk.Hp[p] >= full * 0.5f) { bk.State[p] = DefenceBook.Whole; bk.Found[p] = false; bk.Claim[p] = 0; /* v0.3.2 (v032-field): a mine laid again is hidden again */ if (bk.Kind[p] == DefenceBook.Wire) WayChanged(bk, bk.X[p], bk.Z[p]); } else if (Standing(bk, p)) bk.State[p] = bk.Hp[p] < full * 0.5f ? DefenceBook.Hurt : DefenceBook.Whole;
             }
@@ -233,7 +236,7 @@ public sealed partial class BattleSim
         bk.BeginStretches(); var all = _w!.Buildings;
         for (var k = 0; k < all.Count && k < DefenceBook.Places; k++)
         {
-            var s = all[k]; var wall = s.Long > 0 && KindOf(s).Does == Purpose.Wall; if (s.Ruin || s.Side != Side.Humans || s.Long <= 0 || !Dug(KindOf(s)) && !wall) continue; var n = StretchCount(s); // v0.3.4 (v034-walls): a wall's open ditch stretches too (Shield bugs fill them, Hill bugs find the wall)
+            var s = all[k]; var wall = IsWallLine(s); /* v0.3.5 (v035-siege, C14): never a plating outline */ if (s.Ruin || s.Side != Side.Humans || s.Long <= 0 || !Dug(KindOf(s)) && !wall) continue; var n = StretchCount(s); // v0.3.4 (v034-walls): a wall's open ditch stretches too (Shield bugs fill them, Hill bugs find the wall)
             for (var j = 0; j < n && j < 64; j++) { if (!LaidSpan(s, j, out var lo, out var hi) || wall && (s.Ditch >> j & 1) != 0) continue; for (var t = lo; t <= hi + 0.01f; t += 3) { var at = LinePoint(s, MathF.Min(t, hi), 0); bk.AddStretch(at.X, at.Y, k, j); } }
         }
     }
@@ -447,7 +450,7 @@ public sealed partial class BattleSim
             }
             else if (!KnownToViewer(s) && !ShowAllNow) continue; /* v0.2.1: what the viewer's side has seen */
             var yaw = MathF.Atan2(bk.DX[p], bk.DZ[p]); if (bk.Kind[p] == DefenceBook.WallKind) yaw += s.Out * MathF.PI / 2; else if (bk.Kind[p] == DefenceBook.RidgeKind) { yaw += MathF.PI / 2; if (state == DefenceBook.Cut) continue; } // v0.3.4 (v034-walls): a crib's +Z faces out; a Ridge piece runs along its X, and one gone back to turf is not drawn
-            into[n++] = new PieceView(s.Number, bk.Kind[p], bk.X[p] + bk.OffX[p], bk.Z[p] + bk.OffZ[p], yaw, state);
+            into[n++] = new PieceView(s.Number, bk.Kind[p], bk.X[p] + bk.OffX[p], bk.Z[p] + bk.OffZ[p], yaw, state, bk.Kind[p] == DefenceBook.WallKind && bk.Plated[p]); // v0.3.5 (v035-siege, C14): a plated crib
         }
         return n;
     }

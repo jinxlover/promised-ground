@@ -231,8 +231,8 @@ public sealed partial class BattleSim
     {
         if (_def is not { } bk || s.Long <= 0) return false; var d = KindOf(s); if (d.Does is not (Purpose.Wall or Purpose.Ridge)) return false; if (bk.Owner[s.Slot] != s.Number || bk.Count[s.Slot] == 0) return true;
         var best = -1; var bd = float.MaxValue; for (var p = bk.First[s.Slot]; p < bk.First[s.Slot] + bk.Count[s.Slot]; p++) { if (!Standing(bk, p)) continue; var e = (bk.X[p] - x) * (bk.X[p] - x) + (bk.Z[p] - z) * (bk.Z[p] - z); if (e < bd) { bd = e; best = p; } }
-        if (best < 0) return true; var bug = (uint)from < (uint)_b.Length && _b[from].Side == Side.Bugs; var hurt = damage * Math.Clamp(0.55f + (pen - d.Armour) * 0.25f, 0.02f, 1);
-        if (bug && pen < Sure) hurt *= MathF.Max(0, Wl.Teeth) * (_b[from].Role == Role.Biter ? MathF.Max(0, Wl.Bite) : 1);
+        if (best < 0) return true; var bug = (uint)from < (uint)_b.Length && _b[from].Side == Side.Bugs; var plated = bk.Kind[best] == DefenceBook.WallKind && bk.Plated[best]; var armour = plated ? PlatedArmour(d) : d.Armour; var hurt = damage * Math.Clamp(0.55f + (pen - armour) * 0.25f, 0.02f, 1); // v0.3.5 (v035-siege, C14): a plated crib's armour is the plated row's
+        if (bug && pen < Sure) hurt *= MathF.Max(0, plated ? Wl.PlateTeeth : Wl.Teeth) * (_b[from].Role == Role.Biter ? MathF.Max(0, Wl.Bite) : 1); // v0.3.5 (v035-siege, C14): walls.plateTeeth of a bite against a plated crib
         HurtPiece(bk, best, hurt, ByWall, from); return true;
     }
 
@@ -264,6 +264,7 @@ public sealed partial class BattleSim
     /// <summary>LayPiece: a piece of wall from metre t0 to t1 goes in: its bare ditch outside (unless that stretch was filled), its fire step inside (a heap every metre, so it is even).</summary>
     private void LayWall(Structure s, float t0, float t1)
     {
+        if (s.Improves >= 0) { PlateStretch(s, t0, t1); return; } // v0.3.5 (v035-siege, C14): a plating outline digs no ditch and heaps no step: it plates its wall's cribs there (BattleSim.War.Plating.cs)
         float lo = MathF.Min(t0, t1), hi = MathF.Max(t0, t1); var w = Wl; if (hi - lo < 0.01f) return;
         if ((s.Ditch >> StretchOfMetre(s, (lo + hi) / 2) & 1) == 0) DigDitch(s, lo, hi);
         var r = MathF.Max(0.5f, w.StepWide); var h = MathF.Max(0.1f, w.Step) / 1.6f; var any = false; // heaps a metre apart overlap: 1/1.6 of the step each sums to about the step's height (the shape of the heaps, not a game number)

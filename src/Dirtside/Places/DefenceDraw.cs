@@ -47,7 +47,7 @@ public sealed partial class PlacesPart
         if (c.Sim.Tick - _piecesAt >= 10 || c.Sim.Tick < _piecesAt)
         {
             _piecesAt = c.Sim.Tick; _piecesN = _war.CopyPieces(_piecesNow); if (_piecesN == _piecesNow.Length && _piecesNow.Length < 1 << 15) { Array.Resize(ref _piecesNow, _piecesNow.Length * 2); _piecesN = _war.CopyPieces(_piecesNow); }
-            var hash = _piecesN; for (var i = 0; i < _piecesN; i++) hash = hash * 31 + _piecesNow[i].State * 7 + (int)(_piecesNow[i].X * 4) + (int)(_piecesNow[i].Z * 4) * 3;
+            var hash = _piecesN; for (var i = 0; i < _piecesN; i++) hash = hash * 31 + _piecesNow[i].State * 7 + (_piecesNow[i].Plated ? 13 : 0) /* v0.3.5 (v035-siege, C14): a crib plated is drawn anew */ + (int)(_piecesNow[i].X * 4) + (int)(_piecesNow[i].Z * 4) * 3;
             if (hash != _piecesHash) { _piecesHash = hash; Changed(_wireWhole); Changed(_wireSag); Changed(_wireCut); Changed(_wireFlat); Changed(_wirePicket); Changed(_trapUp); Changed(_trapDown); MinesChanged(); /* v0.3.2 (v032-field) */ WallsChanged(); /* v0.3.4 (v034-walls) */ }
         }
         for (var i = 0; i < _piecesN; i++)

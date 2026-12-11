@@ -62,7 +62,7 @@ public sealed partial class BattleSim
     private BuildGuess CanImprove(in Told o)
     {
         if (_w is null || (uint)o.What >= (uint)_d.Buildings.Length || !float.IsFinite(o.X + o.Z)) return new BuildGuess(false, "Nothing like that", -1, 0, false); var d = _d.Buildings[o.What];
-        if (d.Improves is not { Length: > 0 } || Lined(d)) return new BuildGuess(false, "That can't be built over another", -1, 0, false);
+        if (d.Improves is not { Length: > 0 }) return new BuildGuess(false, "That can't be built over another", -1, 0, false); if (Lined(d)) return PlatingRow(d) ? CanPlate(o) : new BuildGuess(false, "That can't be built over another", -1, 0, false); // v0.3.5 (v035-siege, C14): a line that improves a wall plates it (BattleSim.War.Plating.cs)
         if (ImprovedAt(d, o.X, o.Z) is not { } old) return new BuildGuess(false, "Nothing here to improve", -1, d.Seconds, CanPay(d.Whose, d.Cost));
         return CanBuild(new Told(OrderKind.Build, o.Group, old.X, old.Z, old.X + MathF.Sin(old.Yaw) * 10, old.Z + MathF.Cos(old.Yaw) * 10, o.What), old.Number, over: true);
     }
@@ -70,6 +70,7 @@ public sealed partial class BattleSim
     /// <summary>Improve: the better kind's outline over the old one, facing as it does; it waits for goods and builders like any order, and is the chosen Engineers' if they are in hand.</summary>
     private void ImproveOrder(in Told o)
     {
+        if ((uint)o.What < (uint)_d.Buildings.Length && Lined(_d.Buildings[o.What])) { PlateOrder(o); return; } // v0.3.5 (v035-siege, C14): plating a wall (BattleSim.War.Plating.cs)
         if (!CanImprove(o).Can) return; var d = _d.Buildings[o.What]; if (ImprovedAt(d, o.X, o.Z) is not { } old || !Room()) return;
         var s = Place(o.What, old.X, old.Z, old.Yaw, 0); if (s is null) return; if (!_aideGives) _lastPlaced = s.Number; // v0.3.2 (v032-workers, review): Labour Dir 2 after an Improve
         s.Improves = old.Number; s.Waiting = !Free(d.Cost); s.Short = Good.None; s.Why = "Waiting for Engineers"; s.Asked = !_aideGives; s.RallyX = old.RallyX; s.RallyZ = old.RallyZ; s.RallyOn = old.RallyOn;
@@ -80,6 +81,7 @@ public sealed partial class BattleSim
     /// <summary>Finished over an old building (Improve): the old one comes down now, before the new one takes its ground (its share comes back as piles, as any taken down).</summary>
     private void Improved(Structure s)
     {
+        if (Lined(KindOf(s))) { PlatingDone(s); return; } // v0.3.5 (v035-siege, C14): a plating outline is done by Lay before Finish; should one ever reach here, the same end
         var number = s.Improves; s.Improves = -1; if (Find(number) is not { Ruin: false, Side: Side.Humans } old || Fixed(old) /* v0.3.3 (v033-ages) */) return; MoveGarrison(old, s); /* v0.3.4 (v034-garrison, B27): the squad inside a bunker stays in (BattleSim.War.Muster.cs) */ TakeDown(old, _d.Builders.TakenDown);
     }
 }

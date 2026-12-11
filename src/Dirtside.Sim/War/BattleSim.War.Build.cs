@@ -283,7 +283,7 @@ public sealed partial class BattleSim
     private float Seconds(Structure s) => KindOf(s).Seconds * (s.Long > 0 ? s.Long : 1);
     private bool EngineersLeft() { for (var k = 0; k < Infantry; k++) if (_squads[k] is { Trade: Trade.Engineers, Able: > 0 }) return true; return false; }
     /// <summary>Ours, still to be built, or hurt enough to mend.</summary>
-    private bool Wants(Structure s) => s.Side == Side.Humans && !s.Ruin && !s.Doomed && s.Fox < 0 && (s.Built < 1 || s.Hp < FullHp(s) * _d.Builders.Hurt || LightWantsWiping(s) || WallWants(s)); /* v0.3.4 (v034-walls): a filled ditch, a sealed gate */ /* v0.3.4 (contract; v034-garrison): FullHp */ // v0.1.2 (defences W3): a blinded spotlight wants wiping // Build 5: never what is marked for Deconstruct, never a squad's own foxhole
+    private bool Wants(Structure s) => s.Side == Side.Humans && !s.Ruin && !s.Doomed && s.Fox < 0 && (s.Built < 1 || s.Hp < FullHp(s) * _d.Builders.Hurt || LightWantsWiping(s) || WallWants(s) || s.Alight > 0 /* v0.3.5 (v035-siege, C13): a fire to beat out (BattleSim.War.Burning.cs) */); /* v0.3.4 (v034-walls): a filled ditch, a sealed gate */ /* v0.3.4 (contract; v034-garrison): FullHp */ // v0.1.2 (defences W3): a blinded spotlight wants wiping // Build 5: never what is marked for Deconstruct, never a squad's own foxhole
     private Structure? NearestHurt(float x, float z) { Structure? best = null; var bd = float.MaxValue; foreach (var s in _w!.Buildings) { if (!Wants(s) || s.Built < 1) continue; var d = (s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z); if (d < bd) { bd = d; best = s; } } return best; }
     private static Vector2 Along(Structure s) => new(MathF.Sin(s.Yaw), MathF.Cos(s.Yaw));
     private static Vector2 LineStart(Structure s) => new Vector2(s.X, s.Z) - Along(s) * (s.Long / 2);
@@ -369,12 +369,12 @@ public sealed partial class BattleSim
         {
             if (!Wants(s) || s.Waiting && s.Short != Good.None) continue; /* Build 5 (item 9): a ghost short of goods is not gone to */ var line = s.Long > 0 && s.Built < 1; var at = line ? LineWorkAt(s, q.X, q.Z) : WorkAt(s, q.X, q.Z); var d = Vector2.Distance(at, here);
             if (!InReach(q, s)) { if (s.Asked && s.Built < 1 && _crowd![s.Slot] == 0 && (!line || HasFreeStretch(s)) && d < fdist && !TeamReaches(s)) { fdist = d; far = s; } continue; } // far: only the player's own, only one team, and only when no team has it in reach (that one takes it when free)
-            if (s.Built >= 1) d += 1e5f;
+            if (s.Built >= 1) d += 1e5f; if (s.Alight > 0) d -= MathF.Max(0, Bu.First); // v0.3.5 (v035-siege, C13): a fire comes before every outline (burning.first)
             if (bd.FrontBonus > 0 && NearFront(at, bd.FrontBonus)) d -= bd.FrontBonus; if (_ploughed![s.Slot]) d += bd.PloughPenalty;
             if (d < ndist) { ndist = d; nearest = s; } if (line ? !HasFreeStretch(s) : _crowd![s.Slot] >= most) continue; if (d < bdist) { bdist = d; best = s; } if (_crowd![s.Slot] == 0 && d < edist) { edist = d; empty = s; }
         }
         var pick = nearest is not null && nearest != best && empty is not null ? empty : best;
-        return pick is { Built: < 1 } ? pick : far ?? pick; // outlines in reach, then a far one the player placed, then mending in reach
+        return pick is { Built: < 1 } or { Alight: > 0 } ? pick : far ?? pick; // outlines in reach, then a far one the player placed, then mending in reach; v0.3.5 (v035-siege, C13): a fire before a far outline
     }
 
     /// <summary>Where a team gathers to work: a line at the front of its nearest stretch still to dig, a building on the side towards them.</summary>
@@ -457,7 +457,7 @@ public sealed partial class BattleSim
         float lx, lz; Structure? site = null; if (t.Other >= RepairBase) { if (!CodeAt(t.Other, out lx, out lz)) return false; } // Build 5: a vehicle being repaired, a wreck being cleared
         else if (t.Other >= 0)
         {
-            var all = _w!.Buildings; if (t.Other >= all.Count) return false; var s = site = all[t.Other]; if (s.Ruin || !s.Doomed && s.Built >= 1 && s.Hp >= FullHp(s)) return false;
+            var all = _w!.Buildings; if (t.Other >= all.Count) return false; var s = site = all[t.Other]; if (s.Ruin || !s.Doomed && s.Built >= 1 && s.Hp >= FullHp(s) && s.Alight <= 0 /* v0.3.5 (v035-siege, C13): whole but burning, he beats it out */) return false;
             if (s.Long > 0 && s.Fox >= 0) { var yaw = PostYawOf(i, q, b.Slot); if (float.IsNaN(yaw)) yaw = q.Arc; lx = t.X + MathF.Sin(yaw); lz = t.Z + MathF.Cos(yaw); } // dug in (v0.1.2): he digs facing his own place's way (the formation's; a ring outward; a lone man his own)
             else if (s.Long > 0) { var p = LinePoint(s, Metre(s, t.X, t.Z), 0); lx = p.X; lz = p.Y; } else { lx = s.X; lz = s.Z; } // a line: across it at his own piece (Build 5, item 6)
         }
@@ -546,7 +546,7 @@ public sealed partial class BattleSim
     /// <summary>A price of nothing at all (trench and bank lines): such an order is never waiting.</summary>
     private static bool Free(in Cost c) { for (var g = 1; g < WarState.Goods; g++) if (c[(Good)g] > 0) return false; return true; }
     /// <summary>What an ordered building costs: its row's price, a line by its length.</summary>
-    private Cost PriceOf(Structure s) { var d = KindOf(s); return Lined(d) ? LineCost(d, s.Long) : d.Cost; }
+    private Cost PriceOf(Structure s) { var d = KindOf(s); return Lined(d) ? s.Improves >= 0 && PlatingRow(d) ? PlatePrice(d, s.Long) : LineCost(d, s.Long) : d.Cost; } // v0.3.5 (v035-siege, C14): a plating outline costs the plated row's line less the wall's (BattleSim.War.Plating.cs)
     /// <summary>Builders' work landed on it since the last count (men, a Plough, on any stretch).</summary>
     private static bool Worked(Structure s)
     {
