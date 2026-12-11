@@ -52,9 +52,16 @@ void main()
     if (size < 0.02) return;
     float turn = hash(me + 2u) * 6.2831853, c = cos(turn), s = sin(turn);
     vec3 v = inPosition * size, n = inNormal;
-    // A slow sway, more toward the top.
-    float phase = hash(me + 3u) * 6.2831853, up = inColour.g; v.xz += vec2(sin(frame.camera.w * 0.55 + phase), cos(frame.camera.w * 0.43 + phase * 1.7)) * 0.035 * up * up * size;
-    v.xz = vec2(c * v.x + s * v.z, -s * v.x + c * v.z); n.xz = vec2(c * n.x + s * n.z, -s * n.x + c * n.z);
+    // v0.3.8 (shore, G21): they lean with the grass's gusts (gustAt, the one wind), more toward the top (height squared), x look.shore.plantSway, round a slow sway of
+    // their own; veil fronds flutter at their tips, caps nod a little. Kept slow: a plant writes no motion for TAA, so its top moves under about half a rendered
+    // pixel a frame at a 12 m view (at most about 0.15 m/s).
+    float phase = hash(me + 3u) * 6.2831853, up = inColour.g, sway = frame.lookShore2.y * up * up * size, gust = gustAt(wrapped), clock = frame.camera.w;
+    vec2 own = vec2(sin(clock * 0.55 + phase), cos(clock * 0.43 + phase * 1.7)) * (0.025 + 0.012 * gust);
+    vec2 bend = frame.wind.xy * (0.02 + 0.07 * gust), across = vec2(-frame.wind.y, frame.wind.x);
+    if (species == 2) own += across * sin(clock * 6.5 + phase * 3.0 + inPosition.y * 4.0) * 0.007 * (0.4 + gust) * up; // fronds: a quick small flutter, most at the tips
+    else if (species == 0) own += frame.wind.xy * sin(clock * 1.3 + phase) * 0.012 * (0.3 + gust); // caps: a nod along the wind
+    vec2 moved = (own + bend) * sway; // in the world's directions (the wind's), so added after the plant's own turn
+    v.xz = vec2(c * v.x + s * v.z, -s * v.x + c * v.z) + moved; n.xz = vec2(c * n.x + s * n.z, -s * n.x + c * n.z);
     worldPosition = base + v; worldNormal = n; colour = vec4(inColour.b, up, inColour.a, phase); tone = hash(me + 4u);
     gl_Position = pc.viewProj * vec4(worldPosition, 1.0);
 }
