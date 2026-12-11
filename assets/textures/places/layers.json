@@ -3,103 +3,178 @@
  "layers": [
   {
    "name": "concrete",
-   "tile": 4.0
+   "tile": 4.0,
+   "depth": 0.04368,
+   "detail": "pores",
+   "detailStrength": 0.7
   },
   {
    "name": "plate",
-   "tile": 8.0
+   "tile": 8.0,
+   "depth": 0.04153,
+   "detail": "paint",
+   "detailStrength": 0.6
   },
   {
    "name": "iron",
-   "tile": 2.0
+   "tile": 2.0,
+   "depth": 0.0052,
+   "detail": "cast",
+   "detailStrength": 0.7
   },
   {
    "name": "steel",
-   "tile": 2.0
+   "tile": 2.0,
+   "depth": 0.0014,
+   "detail": "scratch",
+   "detailStrength": 0.5
   },
   {
    "name": "rust",
-   "tile": 2.0
+   "tile": 2.0,
+   "depth": 0.0066,
+   "detail": "cast",
+   "detailStrength": 0.6
   },
   {
    "name": "brass",
-   "tile": 1.0
+   "tile": 1.0,
+   "depth": 0.0006,
+   "detail": "scratch",
+   "detailStrength": 0.5
   },
   {
    "name": "brick",
-   "tile": 2.0
+   "tile": 2.0,
+   "depth": 0.01597,
+   "detail": "pores",
+   "detailStrength": 0.6
   },
   {
    "name": "sheet",
-   "tile": 2.0
+   "tile": 2.0,
+   "depth": 0.0216,
+   "detail": "paint",
+   "detailStrength": 0.4
   },
   {
    "name": "timber",
-   "tile": 2.0
+   "tile": 2.0,
+   "depth": 0.01192,
+   "detail": "grain",
+   "detailStrength": 0.6
   },
   {
    "name": "burlap",
-   "tile": 1.0
+   "tile": 1.0,
+   "depth": 0.00509,
+   "detail": "felt",
+   "detailStrength": 0.5
   },
   {
    "name": "lumps",
-   "tile": 1.5
+   "tile": 1.5,
+   "depth": 0.04977,
+   "detail": "soil",
+   "detailStrength": 0.5
   },
   {
    "name": "orange",
-   "tile": 2.0
+   "tile": 2.0,
+   "depth": 0.00151,
+   "detail": "paint",
+   "detailStrength": 0.6
   },
   {
    "name": "bone",
-   "tile": 2.0
+   "tile": 2.0,
+   "depth": 0.00151,
+   "detail": "paint",
+   "detailStrength": 0.6
   },
   {
    "name": "belt",
-   "tile": 1.0
+   "tile": 1.0,
+   "depth": 0.013,
+   "detail": "grit",
+   "detailStrength": 0.4
   },
   {
    "name": "grate",
-   "tile": 1.0
+   "tile": 1.0,
+   "depth": 0.01,
+   "detail": "cast",
+   "detailStrength": 0.5
   },
   {
    "name": "glow",
-   "tile": 1.0
+   "tile": 1.0,
+   "depth": 0.009,
+   "detail": null,
+   "detailStrength": 0
   },
   {
    "name": "fire",
-   "tile": 2.0
+   "tile": 2.0,
+   "depth": 0.02,
+   "detail": null,
+   "detailStrength": 0
   },
   {
    "name": "earth",
-   "tile": 2.0
+   "tile": 2.0,
+   "depth": 0.06446,
+   "detail": "soil",
+   "detailStrength": 0.7
   },
   {
    "name": "turf",
-   "tile": 4.0
+   "tile": 4.0,
+   "depth": 0.04081,
+   "detail": "felt",
+   "detailStrength": 0.7
   },
   {
    "name": "paste",
-   "tile": 2.0
+   "tile": 2.0,
+   "depth": 0.03966,
+   "detail": "grit",
+   "detailStrength": 0.6
   },
   {
    "name": "shell",
-   "tile": 1.0
+   "tile": 1.0,
+   "depth": 0.01081,
+   "detail": "scratch",
+   "detailStrength": 0.6
   },
   {
    "name": "copperrib",
-   "tile": 1.0
+   "tile": 1.0,
+   "depth": 0.0076,
+   "detail": "scratch",
+   "detailStrength": 0.5
   },
   {
    "name": "resin",
-   "tile": 1.0
+   "tile": 1.0,
+   "depth": 0.00277,
+   "detail": "scratch",
+   "detailStrength": 0.2
   },
   {
    "name": "sap",
-   "tile": 1.0
+   "tile": 1.0,
+   "depth": 0.0024,
+   "detail": null,
+   "detailStrength": 0
   },
   {
    "name": "blackglass",
-   "tile": 2.0
+   "tile": 2.0,
+   "depth": 0.002,
+   "detail": null,
+   "detailStrength": 0
   }
  ]
 }
