@@ -129,7 +129,7 @@ public sealed partial class BattleSim
     private void HiveFeeler()
     {
         var w = _w!; var m = _hive; var kind = BuildingKind("listening_floor"); if (kind < 0 || (_tick - m.FeelerAt) * Dt < 60) return; var cost = _d.Buildings[kind].Cost;
-        var at = -1; for (var k = 0; k < m.Places.Count && at < 0; k++) { var p = m.Places[k]; if (p.State != HivePlace.Standing || p.Feeler is { Ruin: false } || (k == 0 ? w.WokenAt < 0 : p.AwakeAt < 0) || k > 0 && p.Den is not { Stands: true }) continue; if (CanPay(Side.Bugs, cost)) at = k; }
+        var at = -1; for (var k = 0; k < m.Places.Count && at < 0; k++) { var p = m.Places[k]; if (p.State != HivePlace.Standing || p.Feeler is { Ruin: false } || w.WokenAt < 0 && (k == 0 || p.AwakeAt < 0) /* v0.3.5 (v035-bugs, C08): once the Hive turned to war every colony may grow its floor, not only one woken by itself */ || k > 0 && p.Den is not { Stands: true }) continue; if (CanPay(Side.Bugs, cost)) at = k; }
         if (!Noticed(FeelerClock, at >= 0) || at < 0) return; var pl = m.Places[at]; m.FeelerAt = _tick;
         var s = (pl.Feeler is { Ruin: true, Lies: true } old ? RaiseOn(old) : null) ?? Raise("listening_floor", pl.X, pl.Z, 30, 90); if (s is null) return; pl.Feeler = s; Think("Woken: grows a floor to feel them coming", s.X, s.Z);
     }
