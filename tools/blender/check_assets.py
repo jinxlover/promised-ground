@@ -812,6 +812,7 @@ BUG_KINDS = ("hive", "hive_pit", "hive_garden", "bug_burrow", "psy_tower", "bug_
 BUG_MORE = ("warren_", "turning_place", "hearth", "moulting_hall", "cistern", "listening_floor")   # v0.1.2 (warrenart): the Warrens, their ruins, the eggs and young are bug works too (not required kinds); v0.3.3 (v033-ages): the grown works
 BUG_LAYERS = {"turf", "paste", "shell", "copperrib", "resin", "sap", "blackglass"}
 SHARED_LAYERS = {"earth", "lumps"}   # dug earth and broken ore belong to both sides
+OURS_HOLDING_BUGS = ("cradle",)   # v0.3.5 (join; v035-raid): ours that hold a bug: the cradle carries a young taken alive (its grubs paste, its stain sap)
 WILD_LAYERS = {"turf", "earth"}      # what reads as more land from far off
 WILD_MOST = .70                      # near level: at most this share of the area in wild-ground layers
 NEAR_MOST = 25000                    # PlaceTests.EveryPlaceLoadsWithThreeShrinkingLevels: every near level under this, whatever its class budget
@@ -873,7 +874,7 @@ def check_bug_places(folder=None, layers_json=None):
         named = {names[l] for l in used}
         if bugs and named - BUG_LAYERS - SHARED_LAYERS:
             problems.append(f"{f}: a bug work with our layers {sorted(named - BUG_LAYERS - SHARED_LAYERS)}")
-        if not bugs and named & BUG_LAYERS:
+        if not bugs and named & BUG_LAYERS and base not in OURS_HOLDING_BUGS:
             problems.append(f"{f}: ours with bug layers {sorted(named & BUG_LAYERS)}")
         if not bugs:
             continue
