@@ -230,7 +230,7 @@ public static class RagdollBake
             var maxFrames = (int)(MathF.Max(MathF.Max(MaxSeconds, (hold?.Seconds ?? 0) + 1.5f), MathF.Min(holdUntil + 3f, MaxSecondsMoving)) * Rate) + 1;
             var rotations = new List<Quaternion>(maxFrames * count);
             var positions = new List<Vector3>(maxFrames * count);
-            var bodyIds = ids.Skip(firstBody).ToArray();
+            var bodyIds = ids.Skip(firstBody).Take(count).ToArray(); // v0.3.7 (F02): his bodies only; a kill move's pins (Holding) come after them in ids and are never recorded
             for (var frame = 0; frame < maxFrames; frame++)
             {
                 if (frame > 0)
