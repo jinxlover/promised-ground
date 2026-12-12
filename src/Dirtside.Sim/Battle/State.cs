@@ -20,6 +20,9 @@ public enum Why : ushort
     None, Nearest, Leader, Dangerous, OpenSide, InMyArc, Empty, Quiet, Pinned, Afraid, Calm, Crowd, BehindCover, TooClose, MateDown, Bleeding, OutOfReach, LowAmmunition, LeaderDown, Ordered, Crowded, Losses, LineBent, LineBroken, LineThin, FriendsMoving,
     MyTurn, TargetNear, NewTarget, OnTarget, FriendsTooNear, OutOfSight, KnowTooLittle, FoundGuns, FoundGap, ScoutsLost, WeakPlace, OthersAgree, Ready, OthersGo, Waited, Shelled, CostTooMuch, Breach, UnderFire, NearEnough, InTheOpen,
     ShieldAhead, Unseen, BeadleDead, OwnDead, TheirDead, NobodyHere, BattleOver, ManyDown, Reached, HeardThem,
+    // v0.3.9 (v039-think): why a squad or a nest does what it does now (Squad.Because, Household.Because) and why somebody stands idle. Appended; the words are in DevThink.cs.
+    CommanderOrdered, PlanOrdered, SpotLost, CalmAgain, BugsNear, DefenceEmpty, Routed, Healing, NoSergeant, NoOrders, Waiting, HoldingFire, NoWork, NeedsHelp,
+    NothingToDo, Asleep, InAttack, HomeThreatened, Founding, Watching, Looking, TooFewLeft, OnPatrol, Summoned, Stung, LinkCut, GoneWild,
 }
 
 /// <summary>One choice: who (a body's id, or a group's number when Group is true), what, why, and where it was aimed.</summary>
@@ -59,7 +62,7 @@ internal struct Body
     /// <summary>v039-medics: what is seen on him (copied to BodyView), and who drags or carries him (Helper in front, Helper2 behind): their places in the list + 1, 0 nobody.</summary>
     public BodyMarks Marks; public int Helper, Helper2;
     /// <summary>v039-temper: the rank he has earned and his temper, 0 none given yet. v039-think: why he made his last choice.</summary>
-    public byte Rank, Temper; public Why Because;
+    public byte Rank, Temper; public Why Because; /* v039-think: what that choice was, and its tick */ public Choice Did; public int DidAt;
     public int Node; public float X, Z, VX, VZ, Yaw, AimYaw, ActTime, Hp, Full, Pace, Skill, WX, WZ; public ushort PartsLost; public Dice Dice;
     /// <summary>Build 4, thrown by a blast: speed upwards (m/s) and height above the ground (m); 0 when on the ground (the blast-rules track). AimPitch: the gun's or rifle's elevation while driven by hand.</summary>
     public float VY, Air, AimPitch;
@@ -237,6 +240,8 @@ internal sealed class Squad
     public bool Manning; public float ManX, ManZ; public int ManPost = -1;
     /// <summary>v0.3.9 (contract two; v039-think): why it does what it does now.</summary>
     public Why Because;
+    /// <summary>v039-think: its last logged choice; who gave the order it has (0 nobody, 1 a person, 2 the AI commander, 3 a spectate battle's plan) and which.</summary>
+    public Choice Did; public byte ToldBy; public OrderKind ToldWhat;
     public Squad(int size) { PlanSector = new byte[size]; PlanTarget = new int[size]; Array.Fill(PlanTarget, -1); PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; PostYaw = new float[size]; Array.Fill(PostYaw, float.NaN); PendX = new float[size]; PendZ = new float[size]; PendYaw = new float[size]; PendAt = new int[size]; Array.Fill(PendAt, -1); QX = new float[size * BattleSim.QueueMost]; QZ = new float[size * BattleSim.QueueMost]; QYaw = new float[size * BattleSim.QueueMost]; }
 }
 
@@ -276,7 +281,7 @@ internal sealed class Household
     /// <summary>When a squad that came to them last hit one of them.</summary>
     public int StungAt = -100000;
     /// <summary>v0.3.9 (contract two; v039-think): why it does what it does now.</summary>
-    public Why Because;
+    public Why Because; public Choice Did; /* v039-think: its last logged choice */
     /// <summary>In a war: it fights. Until then it rests, guards nobody and walks past people. Way: 1 + the map to where it goes.</summary>
     public bool Awake; public int Way; /* March: far from where they go, all walk as fast as the slowest sound one, or a nest would lie strung out over miles. */ public float March = 9;
     /// <summary>For every 4 m square, the cost of the way from there to the goal by what this household knows.</summary>

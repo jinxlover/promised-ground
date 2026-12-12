@@ -100,7 +100,7 @@ public sealed partial class BattleSim
     private void Take(Household h)
     {
         if (!h.Awake) { h.Awake = true; h.AbleThen = h.Fighters; } if (h.I < _hive.Deep.Length) _hive.Deep[h.I] = false; if (h.I < _hive.Held.Length) _hive.Held[h.I] = true; _hive.Seat.Forget(h.I);
-        ForgetOrder(h.I); if (_hive.Doing[h.I] == HiveMind.Defending) SetDoing(h.I, HiveMind.Home); // v0.3.9 (v039-hive): the last order is over, and so is its part in its place's defence (Defend would send it there again)
+        ForgetOrder(h.I); if (_hive.Doing[h.I] == HiveMind.Defending) SetDoing(h.I, HiveMind.Home); /* v039-think */ h.Because = Why.Ordered; // v0.3.9 (v039-hive): the last order is over, and so is its part in its place's defence (Defend would send it there again)
     }
 
     // ---- v0.3.9 (v039-hive, T17; the owner's Q5, Q12, Q11): a nest under the person's order answers a sting from near, then carries on with the order.
@@ -119,7 +119,7 @@ public sealed partial class BattleSim
         var m = _hive; if ((uint)h.I >= (uint)m.AnsweredAt.Length || m.Wild[h.I]) return; if (m.AnsweredAt[h.I] >= 0) m.AnsweredAt[h.I] = _tick; // still being stung: it stays on them
         var doing = m.Doing[h.I]; var kept = m.HeldOrder[h.I]; var past = doing == HiveMind.Attacking && kept is { Group: 1, Kind: OrderKind.Move }; // an attack of before: the order since is a move or a hold
         if (h.Forced || h.Plan == Plan.Attack || !(doing is HiveMind.Home or HiveMind.Scouting || past) || SummonOf(h.I) >= 0) return;
-        m.AnsweredAt[h.I] = _tick; DecideHere(h, new Told(OrderKind.Attack, 0, x, z));
+        m.AnsweredAt[h.I] = _tick; DecideHere(h, new Told(OrderKind.Attack, 0, x, z)); h.Because = Why.Stung;
     }
 
     /// <summary>Once a second, one thread: held nests that answered go back to their order after bugPlayer.answerCalm seconds without a sting. One with no kept order (a meeting point's) stays where the fight left it.</summary>

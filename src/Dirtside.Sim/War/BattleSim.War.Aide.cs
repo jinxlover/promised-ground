@@ -63,6 +63,10 @@ public sealed partial class BattleSim
     {
         if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || !AideMay(o)) return;
         if (o.Kind >= OrderKind.Build) { _aideGives = true; try { GiveWarBand(o); } finally { _aideGives = false; } return; } // Build 5 (builders): what it lays is not the player's own (Structure.Asked)
+        _aideTells = true; try { TellAide(o); } finally { _aideTells = false; } // v0.3.9 (v039-think): whose order it is
+    }
+    private void TellAide(in Told o)
+    {
         var q = _squads[o.Group]; if (q.Band >= 0) { if (o.Kind == OrderKind.Post) PostBand(q.Band, o); else GiveToBand(_squads[q.Band], o); } else GiveSquad(q, o);
         if (o.Kind == OrderKind.Back) CoverOnLanding(q); // v0.3.1 (plan 05 M-m): a fall back the squad chose itself: its covering pair holds from now
     }

@@ -32,7 +32,9 @@ public sealed partial class DevPart : IPlayPart
     public int Tab { get => _tab; set => _tab = value; }
     public DevFeed? Feed => _feed;
 
-    public DevPart(PlayContext c) { _sim = c.Battle as BattleSim; if (_sim is null) return; _feed = new DevFeed(_sim); _sim.OnlyKnown = _onlyKnown; _report = c.Watch.Report; for (var i = 0; i < _more.Length; i++) _more[i] = GameLog.On((Area)i); }
+    /// <summary>v0.3.9: a spectate battle: nothing here may change it, so no Cheats tab, no tools, and everything is seen.</summary>
+    private readonly bool _watch;
+    public DevPart(PlayContext c) { _watch = c.Setup.Spectate; _sim = c.Battle as BattleSim; if (_sim is null) return; _feed = new DevFeed(_sim); _sim.OnlyKnown = _onlyKnown && !_watch; _report = c.Watch.Report; for (var i = 0; i < _more.Length; i++) _more[i] = GameLog.On((Area)i); }
 
     private void Say(string words) { _said = words; _saidFor = 5; }
 
@@ -41,7 +43,7 @@ public sealed partial class DevPart : IPlayPart
     public void Update(PlayContext c, PlayInput input)
     {
         _cursor = input.Mouse;         if (!input.Ctrl && input.Take("F12")) { _open = !_open; if (!_open) _tool = Tool.None; } if (_sim is null) return; if (_saidFor > 0) _saidFor -= input.Dt; if (c.Watch.Report != _report) { _report = c.Watch.Report; _showReport = true; }
-        _at = input.OverPanel ? null : c.Ground(input.Mouse);
+        _at = input.OverPanel ? null : c.Ground(input.Mouse); Point(c, input);
         if (_tool != Tool.None)
         {
             if (input.RightPressed || input.Take("Escape")) { _tool = Tool.None; input.RightPressed = false; } else if (input.LeftPressed && _at is { } at) { Use(c, at); input.LeftPressed = input.LeftReleased = false; }
@@ -72,11 +74,13 @@ public sealed partial class DevPart : IPlayPart
     public void Draw(PlayContext c, IUi ui)
     {
         if (_sim is null) return; if (Environment.TickCount64 / 1000.0 is var now && now - _looked > 3) { _looked = now; _feed!.Look(c.Watch); }
-        _on = ""; foreach (var (k, name) in Switches) if (_sim.On(k)) _on += (_on == "" ? "" : ", ") + name.ToLowerInvariant(); if (_onlyKnown) _on += (_on == "" ? "" : ", ") + "only what our side sees"; if (_on != "") { var line = "CHEATS: " + _on; var w = ((Ui)ui).Measure(line, 14) + 20; var at = new Vector2((ui.Size.X - w) / 2, UiStyle.NoticeY + 30); ui.Box(at, new Vector2(w, 24), UiStyle.Glass, UiStyle.Round); ui.TextAt(new Vector2(ui.Size.X / 2, at.Y + 12), line, Orange, 14, middle: true); c.Labels.Keep(at, new Vector2(w, 24)); }
-        if (_open) Ground(c, ui); if (_tool != Tool.None) Held(ui); if (_showReport) Report(c, ui); if (!_open) return;
-        /* in a war it ends above the order buttons and the small map at the bottom left, and scrolls */ if (ui.Panel("developer", "Developer (F12)", new Vector2(8, UiStyle.PanelsY), new Vector2(MathF.Min(540, ui.Size.X - 16), c.War is not null ? MathF.Max(280, ui.Size.Y - 524) : ui.Size.Y - 160)))
+        _on = ""; foreach (var (k, name) in Switches) if (_sim.On(k)) _on += (_on == "" ? "" : ", ") + name.ToLowerInvariant(); if (_onlyKnown && !_watch) _on += (_on == "" ? "" : ", ") + "only what our side sees"; if (_on != "" && !_watch) { var line = "CHEATS: " + _on; var w = ((Ui)ui).Measure(line, 14) + 20; var at = new Vector2((ui.Size.X - w) / 2, UiStyle.NoticeY + 30); ui.Box(at, new Vector2(w, 24), UiStyle.Glass, UiStyle.Round); ui.TextAt(new Vector2(ui.Size.X / 2, at.Y + 12), line, Orange, 14, middle: true); c.Labels.Keep(at, new Vector2(w, 24)); }
+        Think(c, ui); if (_open) Ground(c, ui); if (_tool != Tool.None) Held(ui); if (_showReport) Report(c, ui); if (!_open) return;
+        /* in a war it ends above the order buttons and the small map at the bottom left, and scrolls */ if (ui.Panel("developer", "Developer (F12)", new Vector2(8, UiStyle.PanelsY), new Vector2(MathF.Min(540, ui.Size.X - 16), c.War is not null && !_watch ? MathF.Max(280, ui.Size.Y - 524) : ui.Size.Y - 160)))
         {
-            ui.Call("dev.tabs"); ui.Tabs("developer tabs", ref _tab, "Cheats", "Look inside", "What happened", "Speed", "Problem", "The Hive thinks"); ui.Space(4); ui.Text(_saidFor > 0 ? _said : " ", Orange, 15); // its line is always there, so that nothing moves away under the mouse
+            ui.Toggle("Thoughts: point at a unit to read what it is thinking", ref _think); ui.Space(4); ui.Call("dev.tabs");
+            if (_watch) { var t = Math.Max(_tab, 1) - 1; ui.Tabs("developer tabs", ref t, "Look inside", "What happened", "Speed", "Problem", "The Hive thinks"); _tab = t + 1; }
+            else ui.Tabs("developer tabs", ref _tab, "Cheats", "Look inside", "What happened", "Speed", "Problem", "The Hive thinks"); ui.Space(4); ui.Text(_saidFor > 0 ? _said : " ", Orange, 15); // its line is always there, so that nothing moves away under the mouse
             switch (_tab) { case 0: Cheats(c, ui); break; case 1: Inside(c, ui); break; case 2: Happened(c, ui); break; case 3: Speed(c, ui); break; case 5: Thoughts(c, ui); break; default: Problem(c, ui); break; }
         }
         ui.EndPanel(); if (_tab == 3) Graph(c, ui);
@@ -185,5 +189,5 @@ public sealed partial class DevPart : IPlayPart
         ui.EndPanel();
     }
 
-    public void Dispose() { if (_report is { WordsIn: false } r) r.AddWords(); }
+    public void Dispose() { Reading = false; if (_report is { WordsIn: false } r) r.AddWords(); }
 }

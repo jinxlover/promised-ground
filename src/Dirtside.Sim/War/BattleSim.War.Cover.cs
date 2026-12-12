@@ -160,7 +160,7 @@ public sealed partial class BattleSim
         }
         finally { _faceAs = default; }
         if (!found) return;
-        _faceAs = face; try { Send(q, Order.Reinforce, to.X, to.Y); } finally { _faceAs = default; } q.Quick = false; q.IdleSince = _tick;
+        _faceAs = face; try { Send(q, Order.Reinforce, to.X, to.Y); } finally { _faceAs = default; } q.Quick = false; q.IdleSince = _tick; q.Because = Why.InTheOpen; // v039-think
     }
 
     /// <summary>A band looks for cover as one (Build 4, item 13): only when every member is idle (one under fire or told Hold keeps it all where it is), from the middle of its members, at the
@@ -195,7 +195,7 @@ public sealed partial class BattleSim
         }
         finally { KeepBand(head, false); }
         if (!found) return; // the places are the player's-ghost places (Pend, this tick): Send takes them. The band stays a band; nobody is marked as sent by hand.
-        _faceAs = face; try { for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I || Standing(m) == 0) continue; Send(m, Order.Reinforce, m.X + to.X, m.Z + to.Y); m.Quick = false; m.IdleSince = _tick; } } finally { _faceAs = default; }
+        _faceAs = face; try { for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head.I || Standing(m) == 0) continue; Send(m, Order.Reinforce, m.X + to.X, m.Z + to.Y); m.Quick = false; m.IdleSince = _tick; m.Because = Why.InTheOpen; } } finally { _faceAs = default; }
         head.IdleSince = _tick;
     }
 

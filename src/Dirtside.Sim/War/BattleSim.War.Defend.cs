@@ -99,13 +99,13 @@ public sealed partial class BattleSim
         if (best < 0)
         {
             if (!q.Defending) return; if (q.Crowd > 0 || AnyAiming(q)) { q.DefendQuiet = 0; return; } /* v0.3.9 (v039-posts): it is fighting what it went for */ if (++q.DefendQuiet < sc.DefendBack || !idle || q.Near > 0) return; // quiet long enough: back to where they stood
-            q.Defending = false; DefendOrder(q, new Told(OrderKind.Move, q.I, q.DefendX, q.DefendZ)); return;
+            q.Defending = false; DefendOrder(q, new Told(OrderKind.Move, q.I, q.DefendX, q.DefendZ)); q.Because = Why.CalmAgain; return;
         }
         q.DefendQuiet = 0; if (!idle) return; var to = _intruders[best]; var far = MathF.Sqrt(bd); var near = DefendFrom(q, sc);
         if (far <= near + 10 || far <= OpensFrom(q) * 0.8f && AnyAiming(q)) return; // close enough, or shooting at it already
         if (!q.Defending) { q.DefendX = q.X; q.DefendZ = q.Z; }
         var dir = (to - at) / MathF.Max(1, far); var edge = _g.Half - 8; var go = Vector2.Clamp(to - dir * near, new Vector2(-edge), new Vector2(edge));
-        DefendOrder(q, new Told(OrderKind.Attack, q.I, go.X, go.Y)); q.Defending = true; q.DefendQuiet = 0;
+        DefendOrder(q, new Told(OrderKind.Attack, q.I, go.X, go.Y)); q.Defending = true; q.DefendQuiet = 0; q.Because = Why.BugsNear; // v039-think
         if (_tick - q.DefendSaid > 30 * ISimView.TicksPerSecond) { q.DefendSaid = _tick; Log(q.I, true, Side.Humans, Choice.CounterAttack, Why.OutOfReach, to.X, to.Y, -1); }
     }
 

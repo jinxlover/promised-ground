@@ -680,7 +680,7 @@ What the orders mean once v0.3.9 is in (`docs/v039-contract.md`). No new key.
 - **Guns** pick their own targets again after a shoot you ordered. Hold (H) and Hold fire (F) keep them quiet; Stop (S) frees them at once.
 - **Damaged idle vehicles** drive to a repair depot near by and back. Hold (H) keeps them where they are.
 - **Squads low on ammunition** fetch a crate by themselves when the way is safe.
-- **F12:** the developer panel, with Thoughts: point at a unit to read what it is thinking.
+- **F12:** the developer panel, in Spectate too (there without its cheats). Tick Thoughts at its top, then point at a unit to read what it is thinking; it stays on when the panel is closed.
 
 ## 2. Two layouts, and no clashes
 **The first start asks** under "Camera control:", with two key pictures to click: the four arrow keys, or W A S D (v0.1.1). The game doesn't choose for you.

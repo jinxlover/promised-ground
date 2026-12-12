@@ -104,7 +104,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < Infantry; k++)
         {
             var m = _squads[k]; if (was >= 0 ? m.Band != was : m != q) continue;
-            m.Band = head; if (m.Lead >= 0 && m.Lead < _b.Length && _b[m.Lead].Acting) m.Lead = -1; m.HasLast = false; m.LineState = 0; if (m.RoutLeg != 0) { m.RoutLeg = 0; m.Holds = false; } /* the yard's Hold is over */ if (ChainMay(m)) WalkTo(m, x, z, forced && m == q);
+            m.Band = head; if (m.Lead >= 0 && m.Lead < _b.Length && _b[m.Lead].Acting) m.Lead = -1; m.HasLast = false; m.LineState = 0; m.ToldBy = 0; m.Because = Why.LeaderDown; /* v039-think */ if (m.RoutLeg != 0) { m.RoutLeg = 0; m.Holds = false; } /* the yard's Hold is over */ if (ChainMay(m)) WalkTo(m, x, z, forced && m == q);
         }
         _squads[head].Band = head; if (!forced) return; q.RallyX = x; q.RallyZ = z; q.RallyClear = false; if (q.Aide != 0) AideBack(q.I, AideHeld); // the men who run go to him too (Rallies leaves it)
     }
@@ -126,7 +126,7 @@ public sealed partial class BattleSim
         ChainSize(); var w = _w!; var (mx, mz) = MidOf(q); if (at is null) { var bd = float.MaxValue; for (var k = 0; k < w.Buildings.Count; k++) { var s = w.Buildings[k]; if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does != Purpose.Hospital) continue; float dx = s.X - mx, dz = s.Z - mz, d = dx * dx + dz * dz; if (d < bd) { bd = d; at = s; } } }
         float x, z; if (at is not null) { var (dx, dz) = DoorOf(at); float ux = -MathF.Sin(at.Yaw), uz = -MathF.Cos(at.Yaw), off = MathF.Max(0, _d.Chain.Yard / 2); while (off > 1 && _g.Stuck(dx + ux * off, dz + uz * off)) off /= 2; x = dx + ux * off; z = dz + uz * off; } else if (w.Ship is { } ship) { x = ship.RallyX; z = ship.RallyZ; } else return false;
         var edge = _g.Half - 6; x = Math.Clamp(x, -edge, edge); z = Math.Clamp(z, -edge, edge); if (q.Band >= 0) { var men = Standing(q); _chMen[q.Band] -= men; _chNerve[q.Band] -= q.Nerve * men; LeaveBand(q); } if (HeadOf(q) == q.I) { _chMen[q.I] = Standing(q); _chNerve[q.I] = q.Nerve * _chMen[q.I]; }
-        q.Routed = true; q.HasLast = false; q.LineState = 0; q.RoutTo = at?.Number ?? -1; q.RoutX = x; q.RoutZ = z; q.X = mx; q.Z = mz; Go(q, x, z, forced); q.RoutLeg = 1; q.RallyX = x; q.RallyZ = z; q.RallyClear = false; if (q.Aide != 0) AideBack(q.I, AideHeld); return true;
+        q.Routed = true; q.HasLast = false; q.LineState = 0; q.RoutTo = at?.Number ?? -1; q.RoutX = x; q.RoutZ = z; q.X = mx; q.Z = mz; Go(q, x, z, forced); q.RoutLeg = 1; q.ToldBy = 0; q.Because = Why.Routed; /* v039-think */ q.RallyX = x; q.RallyZ = z; q.RallyClear = false; if (q.Aide != 0) AideBack(q.I, AideHeld); return true;
     }
 
     /// <summary>Leg 1, running there. The hospital fell: another, or the ship. There: they hold and are seen to. Stopped short (no way on): sent again every ten seconds.</summary>
@@ -134,7 +134,7 @@ public sealed partial class BattleSim
     {
         if (q.RoutTo >= 0 && Find(q.RoutTo) is not { Stands: true }) { ToYard(q, null, true); return; }
         var (x, z) = MidOf(q); float dx = q.RoutX - x, dz = q.RoutZ - z;
-        if (dx * dx + dz * dz <= c.Yard * c.Yard) { q.X = x; q.Z = z; GiveHands(q, new Told(OrderKind.Hold, q.I, x, z), x, z); q.Forced = false; q.RoutLeg = 2; return; }
+        if (dx * dx + dz * dz <= c.Yard * c.Yard) { q.X = x; q.Z = z; GiveHands(q, new Told(OrderKind.Hold, q.I, x, z), x, z); q.Forced = false; q.RoutLeg = 2; q.Because = Why.Healing; return; }
         if (!OnTheMove(q) && (_tick / ISimView.TicksPerSecond + q.I) % 10 == 0) Go(q, q.RoutX, q.RoutZ, true);
     }
 
@@ -142,7 +142,7 @@ public sealed partial class BattleSim
     private void HealInYard(Squad q)
     {
         var whole = true; var heal = MathF.Max(1, _d.Medics.Heal); for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Hp >= b.Full) continue; b.Hp = MathF.Min(b.Full, b.Hp + b.Full / heal); whole &= b.Hp >= b.Full; }
-        if (!whole) return; if (q.Split || !NearestLed(q, 1e6f, false, out var head, out _)) { q.RoutLeg = 3; return; } JoinGroup(q, head); Log(q.I, true, Side.Humans, Choice.Regroup, Why.LeaderDown, q.X, q.Z, head);
+        if (!whole) return; if (q.Split || !NearestLed(q, 1e6f, false, out var head, out _)) { q.RoutLeg = 3; q.Because = Why.NoSergeant; return; } JoinGroup(q, head); Log(q.I, true, Side.Humans, Choice.Regroup, Why.LeaderDown, q.X, q.Z, head);
     }
 
     /// <summary>The last soldier of his squad on his feet comes out of hospital: back to his group when a sergeant leads it, else he forms up in the yard (then the nearest sergeant, or a reserve).</summary>

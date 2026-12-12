@@ -256,7 +256,7 @@ public sealed partial class BattleSim
     {
         for (var n = a.Nests.Count - 1; n >= 0; n--)
         {
-            var i = a.Nests[n]; var h = _houses[i]; if (h.Able == 0 || h.Band != (byte)WillBand.GoHome || _hive.Wild[i]) continue; DecideAs(h, new Told(OrderKind.Back, 0, h.X, h.Z), true); SetDoing(i, HiveMind.Home); LeaveAttack(i); a.Soak.Remove(i);
+            var i = a.Nests[n]; var h = _houses[i]; if (h.Able == 0 || h.Band != (byte)WillBand.GoHome || _hive.Wild[i]) continue; DecideAs(h, new Told(OrderKind.Back, 0, h.X, h.Z), true); SetDoing(i, HiveMind.Home); h.Because = Why.CostTooMuch; LeaveAttack(i); a.Soak.Remove(i);
             Think($"Attack {_hive.Attacks}: a nest has bled too much to go on, fell back twice, and goes home with what it can carry", h.X, h.Z);
         }
     }
