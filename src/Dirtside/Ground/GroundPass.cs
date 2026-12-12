@@ -82,6 +82,8 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     public readonly record struct GrassZoom(float ViewWidth, float Hero, float Tuft, float Wide, float Near);
     public GrassZoom Zoom { get; set; } = new(0, 0, 0.6f, 150, 30);
     public bool DrawGrass { get; set; } = true;
+    /// <summary>v0.3.8 (speed back, ground P8): far stones under this many pixels wide are drawn as an 8-triangle hull (look.frames.stoneHull; 0: never). FrameRenderer sets it.</summary>
+    public float StoneHullPixels { get; set; } = 3;
     public long LastTriangles { get; private set; } public int LastTufts { get; private set; } public int LastStones { get; private set; }
     public long ShadowVersion => Tiles.HeightVersion + Trenches.Version;
 
@@ -145,7 +147,8 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
             _grid = GpuBuffer.CreateStatic<uint>(gpu, GridIndices(), VkBufferUsageFlags.IndexBufferBit);
             var blades = new List<uint>(); for (uint b = 0; b < GrassVertices; b += 5) blades.AddRange([b, b + 1, b + 2, b + 2, b + 1, b + 3, b + 2, b + 3, b + 4]);
             _grassIndex = GpuBuffer.CreateStatic<uint>(gpu, blades.ToArray(), VkBufferUsageFlags.IndexBufferBit);
-            _stoneIndex = GpuBuffer.CreateStatic<uint>(gpu, [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1, 0, 12, 14, 11, 13, 12, 5, 14, 13, 12, 13, 14, 0, 14, 16, 5, 15, 14, 1, 16, 15, 14, 15, 16, 0, 16, 18, 1, 17, 16, 7, 18, 17, 16, 17, 18, 0, 18, 20, 7, 19, 18, 10, 20, 19, 18, 19, 20, 0, 20, 12, 10, 21, 20, 11, 12, 21, 20, 21, 12, 1, 15, 23, 5, 22, 15, 9, 23, 22, 15, 22, 23, 5, 13, 25, 11, 24, 13, 4, 25, 24, 13, 24, 25, 11, 21, 27, 10, 26, 21, 2, 27, 26, 21, 26, 27, 10, 19, 29, 7, 28, 19, 6, 29, 28, 19, 28, 29, 7, 17, 31, 1, 30, 17, 8, 31, 30, 17, 30, 31, 3, 32, 34, 9, 33, 32, 4, 34, 33, 32, 33, 34, 3, 34, 36, 4, 35, 34, 2, 36, 35, 34, 35, 36, 3, 36, 38, 2, 37, 36, 6, 38, 37, 36, 37, 38, 3, 38, 40, 6, 39, 38, 8, 40, 39, 38, 39, 40, 3, 40, 32, 8, 41, 40, 9, 32, 41, 40, 41, 32, 4, 33, 25, 9, 22, 33, 5, 25, 22, 33, 22, 25, 2, 35, 27, 4, 24, 35, 11, 27, 24, 35, 24, 27, 6, 37, 29, 2, 26, 37, 10, 29, 26, 37, 26, 29, 8, 39, 31, 6, 28, 39, 7, 31, 28, 39, 28, 31, 9, 41, 23, 8, 30, 41, 1, 23, 30, 41, 30, 23], VkBufferUsageFlags.IndexBufferBit);
+            _stoneIndex = GpuBuffer.CreateStatic<uint>(gpu, [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1, 0, 12, 14, 11, 13, 12, 5, 14, 13, 12, 13, 14, 0, 14, 16, 5, 15, 14, 1, 16, 15, 14, 15, 16, 0, 16, 18, 1, 17, 16, 7, 18, 17, 16, 17, 18, 0, 18, 20, 7, 19, 18, 10, 20, 19, 18, 19, 20, 0, 20, 12, 10, 21, 20, 11, 12, 21, 20, 21, 12, 1, 15, 23, 5, 22, 15, 9, 23, 22, 15, 22, 23, 5, 13, 25, 11, 24, 13, 4, 25, 24, 13, 24, 25, 11, 21, 27, 10, 26, 21, 2, 27, 26, 21, 26, 27, 10, 19, 29, 7, 28, 19, 6, 29, 28, 19, 28, 29, 7, 17, 31, 1, 30, 17, 8, 31, 30, 17, 30, 31, 3, 32, 34, 9, 33, 32, 4, 34, 33, 32, 33, 34, 3, 34, 36, 4, 35, 34, 2, 36, 35, 34, 35, 36, 3, 36, 38, 2, 37, 36, 6, 38, 37, 36, 37, 38, 3, 38, 40, 6, 39, 38, 8, 40, 39, 38, 39, 40, 3, 40, 32, 8, 41, 40, 9, 32, 41, 40, 41, 32, 4, 33, 25, 9, 22, 33, 5, 25, 22, 33, 22, 25, 2, 35, 27, 4, 24, 35, 11, 27, 24, 35, 24, 27, 6, 37, 29, 2, 26, 37, 10, 29, 26, 37, 26, 29, 8, 39, 31, 6, 28, 39, 7, 31, 28, 39, 28, 31, 9, 41, 23, 8, 30, 41, 1, 23, 30, 41, 30, 23,
+                /* v0.3.8 (speed back, ground P8): the far lump's hull, 8 triangles over corners 0, 1, 2, 3, 4 and 6 (ground_stones.vert STONE_FOLD) */ 0, 1, 6, 0, 6, 2, 1, 0, 4, 0, 2, 4, 3, 4, 2, 3, 2, 6, 3, 6, 1, 4, 3, 1], VkBufferUsageFlags.IndexBufferBit);
         }
         catch { Dispose(); throw; }
     }
@@ -357,11 +360,17 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         }
     }
 
-    /// <param name="indices">0: stones, rough lumps of 20 triangles or worn ones of 80 near the camera.</param>
+    /// <param name="indices">0: stones, rough lumps of 20 triangles or worn ones of 80 near the camera; v0.3.8 (speed back, ground P8) far ones under
+    /// <see cref="StoneHullPixels"/> wide as a hull of 8 (a second draw of the same cells: misc.w tells each stone which of the two it is in, ground_stones.vert).</param>
     private void Things(CommandBuffer commands, VkPipeline pipeline, GpuBuffer index, int indices, List<Batch> batches, Push push)
     {
         if (batches.Count == 0) return; commands.BindPipeline(VkPipelineBindPoint.Graphics, pipeline); commands.BindIndexBuffer(index.Buffer, new ByteSize64(0), VkIndexType.UInt32);
-        foreach (var b in batches) { push.Misc.X = b.Count; push.Misc.Y = b.First; commands.PushConstants(_layout, Stages, ByteSize.Zero, push); var n = indices > 0 ? b.Near ? indices : indices * 4 / 7 / 9 * 9 : b.Near ? 240 : 60; commands.DrawIndexed(n, b.Cells * b.Count, indices > 0 || !b.Near ? 0 : 60, 0, 0); LastTriangles += (long)n / 3 * b.Cells * b.Count; }
+        foreach (var b in batches)
+        {
+            push.Misc.X = b.Count; push.Misc.Y = b.First; var hull = indices == 0 && !b.Near ? Math.Max(StoneHullPixels, 0) : 0; if (indices == 0) push.Misc.W = hull;
+            commands.PushConstants(_layout, Stages, ByteSize.Zero, push); var n = indices > 0 ? b.Near ? indices : indices * 4 / 7 / 9 * 9 : b.Near ? 240 : 60; commands.DrawIndexed(n, b.Cells * b.Count, indices > 0 || !b.Near ? 0 : 60, 0, 0); LastTriangles += (long)n / 3 * b.Cells * b.Count;
+            if (hull > 0) { push.Misc.W = -hull; commands.PushConstants(_layout, Stages, ByteSize.Zero, push); commands.DrawIndexed(24, b.Cells * b.Count, 300, 0, 0); }
+        }
     }
 
     public void Dispose()
