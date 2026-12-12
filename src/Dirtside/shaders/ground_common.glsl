@@ -28,6 +28,9 @@ layout(set = 1, binding = 6) uniform sampler2D landMap;  // the whole land, nort
 layout(set = 1, binding = 7) uniform sampler2D landSeen;
 layout(set = 1, binding = 8) uniform sampler2D glowMap;  // v0.3.7 (F21): where cracks glow, 256 x 256, north up as landMap (Ground/LandMap.cs Glow)
 #define NOISE groundTextures[10]
+// v0.3.8 (speed back, ground P5): the noise texture's width, so no pixel asks the card for it (textureSize). GroundPass.NoiseTexels; the game stops at load if
+// noise.png is another size.
+#define NOISE_TEXELS 512.0
 
 #define BASE_BORDER 3
 #define BASE_TEXELS 72.0
@@ -52,7 +55,7 @@ vec3 kindUv(Patch p, vec2 m) { return vec3((m * p.change.w + p.layers.zw + float
 // seenFrom: metres a pixel covers (0: close by). From far off the fine part is only its mean, or it would show as a grid.
 vec3 grassTone(vec2 whole, vec2 wrapped, float wet, float seenFrom)
 {
-    float texels = log2(max(seenFrom, 1e-4) * float(textureSize(NOISE, 0).x));
+    float texels = log2(max(seenFrom, 1e-4) * NOISE_TEXELS);
     float wide = textureLod(NOISE, whole / 1370.0, max(texels - 10.4, 0.0)).r, field = textureLod(NOISE, whole / 211.0 + 0.3, max(texels - 7.7, 0.0)).g, near = mix(textureLod(NOISE, wrapped / 32.0, max(texels - 5.0, 1.0)).g, 0.5, smoothstep(0.15, 0.6, seenFrom));
     float dry = clamp(0.5 + (wide - 0.5) * 1.0 + (field - 0.5) * 0.75 + (near - 0.5) * 0.7 - wet * 0.6, 0.0, 1.0);
     // Ash olive, between a darker damp green and last year's straw.

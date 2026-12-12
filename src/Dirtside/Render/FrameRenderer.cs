@@ -404,6 +404,7 @@ public sealed class FrameRenderer : IDisposable
         var frames = Look.Frames ?? Effects.LiveVolumes.DefaultFrames; // v0.3.8 (speed): G04 the bounce on every other pixel in a wide view; G05, G28 the grass by the zoom
         if (_rays is not null) _rays.Wide = !camera.HasEye && camera.ViewWidthMetres > frames.BounceWideFrom;
         if (Ground is { } grass) grass.Zoom = new(camera.HasEye ? 0 : camera.ViewWidthMetres, constants.Hero.X, constants.LookTufts.Z, frames.GrassWide, frames.GrassNear);
+        if (Ground is { } stones) stones.StoneHullPixels = frames.StoneHull; // v0.3.8 (speed back, ground P8): far stones as a hull below this many pixels
         if (Ground is not null && _rays is not null) _rays.Ground = new Vector3(Look.Bounce[0], Look.Bounce[1], Look.Bounce[2]); // RT T5: the land bounces light in the look's own ground colour
         Terrain?.PrepareMarks(time);
         if (Ground is { } plants && Look.Day is { } dayLook) { plants.PlantsMost = dayLook.Plants; plants.PlantsNear = dayLook.PlantNear; } // v0.1.2 (night W1): the glowing plants' numbers

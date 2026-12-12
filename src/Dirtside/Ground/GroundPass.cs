@@ -43,6 +43,8 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     }
     private const int MaxPatches = 1 << 16, Row = GroundTiles.Quads + 1, GrassVertices = 35, StoneMost = 900;
     private const float Cell = 8f;
+    /// <summary>v0.3.8 (speed back, ground P5): noise.png's width, as ground_common.glsl NOISE_TEXELS has it (checked at load).</summary>
+    public const int NoiseTexels = 512;
     private const VkShaderStageFlags Stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit;
 
     private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly List<Texture> _textures = []; private readonly DescriptorSets _set = null!;
@@ -80,6 +82,8 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     public readonly record struct GrassZoom(float ViewWidth, float Hero, float Tuft, float Wide, float Near);
     public GrassZoom Zoom { get; set; } = new(0, 0, 0.6f, 150, 30);
     public bool DrawGrass { get; set; } = true;
+    /// <summary>v0.3.8 (speed back, ground P8): far stones under this many pixels wide are drawn as an 8-triangle hull (look.frames.stoneHull; 0: never). FrameRenderer sets it.</summary>
+    public float StoneHullPixels { get; set; } = 3;
     public long LastTriangles { get; private set; } public int LastTufts { get; private set; } public int LastStones { get; private set; }
     public long ShadowVersion => Tiles.HeightVersion + Trenches.Version;
 
@@ -92,6 +96,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
             var folder = Path.Combine(AssetFolder.Find(), "textures", "ground");
             foreach (var (a, n) in TextureFiles(folder)) { _textures.Add(TextureLoad.FromFile(gpu, a, srgb: true)); _textures.Add(TextureLoad.FromFile(gpu, n, srgb: false)); }
             _textures.Add(TextureLoad.FromFile(gpu, Path.Combine(folder, "noise.png"), srgb: false));
+            if (_textures[^1].Width != NoiseTexels) throw new InvalidDataException($"textures/ground/noise.png is {_textures[^1].Width} texels wide; the ground shaders are made for {NoiseTexels} (ground_common.glsl NOISE_TEXELS).");
             _nearest = Sync.CreateSampler(gpu, VkFilter.Nearest); _linear = Sync.CreateSampler(gpu, VkFilter.Linear);
             // Ten look-ups a pixel under a low camera: sixteen times anisotropic would cost more than the rest of the ground together.
             VkSampler Tiling(float anisotropy) => device.CreateSampler(new VkSamplerCreateInfo { MagFilter = VkFilter.Linear, MinFilter = VkFilter.Linear, MipmapMode = VkSamplerMipmapMode.Linear, AnisotropyEnable = anisotropy > 1, MaxAnisotropy = anisotropy, MaxLod = 16f }, null);
@@ -121,7 +126,13 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
             _colour = Colour("ground.vert", "ground.frag", null, VkCullModeFlags.BackBit); if (gpu.RateTexel > 0) _colourRate = Keep(Pipelines.CreateGraphics(gpu, _layout, "ground.vert", "ground.frag", null, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.BackBit, GraphicsOptions.TestOnly with { RateImage = true })); /* v0.3.3 (v033-perf 2d) */
             // v0.3.8 (G23): the near-ground pipeline (ground_near.frag: the open ground with its relief), for the land within look.soil.nearDepth of the eye; with the rate
             // image where the card has one (only such pipelines may be bound in that scope; the image keeps near ground at full rate, it coarsens only far ground).
-            _colourNear = Colour("ground.vert", "ground_near.frag", null, VkCullModeFlags.BackBit); if (gpu.RateTexel > 0) _colourNearRate = Keep(Pipelines.CreateGraphics(gpu, _layout, "ground.vert", "ground_near.frag", null, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.BackBit, GraphicsOptions.TestOnly with { RateImage = true })); _prepass = Pre("ground.vert", "ground_depth.frag", null, VkCullModeFlags.BackBit); _prepassCut = Pre("ground.vert", "ground_depth_cut.frag", null, VkCullModeFlags.BackBit);
+            // v0.3.8 (speed back, ground P1): split by feature, so each near square pays only for what can show on it: ground_relief.frag (the relief alone), and on a card
+            // with rays ground_water.frag (the traced mirror alone) and ground_near.frag (both). Without rays no square is drawn with the mirror (DrawLand: waterReach 0).
+            VkPipeline NearColour(string f) => Colour("ground.vert", f, null, VkCullModeFlags.BackBit);
+            VkPipeline NearRated(string f) => gpu.RateTexel > 0 ? Keep(Pipelines.CreateGraphics(gpu, _layout, "ground.vert", f, null, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.BackBit, GraphicsOptions.TestOnly with { RateImage = true })) : default;
+            _colourRelief = NearColour("ground_relief.frag"); _colourReliefRate = NearRated("ground_relief.frag");
+            if (gpu.HasRays) { _colourNear = NearColour("ground_near.frag"); _colourNearRate = NearRated("ground_near.frag"); _colourWater = NearColour("ground_water.frag"); _colourWaterRate = NearRated("ground_water.frag"); }
+            _prepass = Pre("ground.vert", "ground_depth.frag", null, VkCullModeFlags.BackBit); _prepassCut = Pre("ground.vert", "ground_depth_cut.frag", null, VkCullModeFlags.BackBit);
             _shadow = Cast("ground.vert", "ground_depth.frag", null); _shadowCut = Cast("ground.vert", "ground_depth_cut.frag", null); _sky = Colour("ground_sky.vert", "ground_sky.frag", null, VkCullModeFlags.None);
             _grass = Colour("ground_grass.vert", "ground_grass.frag", null, VkCullModeFlags.None); _grassPrepass = Pre("ground_grass.vert", "ground_depth.frag", null, VkCullModeFlags.None);
             _stones = Colour("ground_stones.vert", "ground_stones.frag", null, VkCullModeFlags.None); _stonesPrepass = Pre("ground_stones.vert", "ground_depth.frag", null, VkCullModeFlags.None); _stonesShadow = Cast("ground_stones.vert", "ground_depth.frag", null);
@@ -136,7 +147,8 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
             _grid = GpuBuffer.CreateStatic<uint>(gpu, GridIndices(), VkBufferUsageFlags.IndexBufferBit);
             var blades = new List<uint>(); for (uint b = 0; b < GrassVertices; b += 5) blades.AddRange([b, b + 1, b + 2, b + 2, b + 1, b + 3, b + 2, b + 3, b + 4]);
             _grassIndex = GpuBuffer.CreateStatic<uint>(gpu, blades.ToArray(), VkBufferUsageFlags.IndexBufferBit);
-            _stoneIndex = GpuBuffer.CreateStatic<uint>(gpu, [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1, 0, 12, 14, 11, 13, 12, 5, 14, 13, 12, 13, 14, 0, 14, 16, 5, 15, 14, 1, 16, 15, 14, 15, 16, 0, 16, 18, 1, 17, 16, 7, 18, 17, 16, 17, 18, 0, 18, 20, 7, 19, 18, 10, 20, 19, 18, 19, 20, 0, 20, 12, 10, 21, 20, 11, 12, 21, 20, 21, 12, 1, 15, 23, 5, 22, 15, 9, 23, 22, 15, 22, 23, 5, 13, 25, 11, 24, 13, 4, 25, 24, 13, 24, 25, 11, 21, 27, 10, 26, 21, 2, 27, 26, 21, 26, 27, 10, 19, 29, 7, 28, 19, 6, 29, 28, 19, 28, 29, 7, 17, 31, 1, 30, 17, 8, 31, 30, 17, 30, 31, 3, 32, 34, 9, 33, 32, 4, 34, 33, 32, 33, 34, 3, 34, 36, 4, 35, 34, 2, 36, 35, 34, 35, 36, 3, 36, 38, 2, 37, 36, 6, 38, 37, 36, 37, 38, 3, 38, 40, 6, 39, 38, 8, 40, 39, 38, 39, 40, 3, 40, 32, 8, 41, 40, 9, 32, 41, 40, 41, 32, 4, 33, 25, 9, 22, 33, 5, 25, 22, 33, 22, 25, 2, 35, 27, 4, 24, 35, 11, 27, 24, 35, 24, 27, 6, 37, 29, 2, 26, 37, 10, 29, 26, 37, 26, 29, 8, 39, 31, 6, 28, 39, 7, 31, 28, 39, 28, 31, 9, 41, 23, 8, 30, 41, 1, 23, 30, 41, 30, 23], VkBufferUsageFlags.IndexBufferBit);
+            _stoneIndex = GpuBuffer.CreateStatic<uint>(gpu, [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1, 0, 12, 14, 11, 13, 12, 5, 14, 13, 12, 13, 14, 0, 14, 16, 5, 15, 14, 1, 16, 15, 14, 15, 16, 0, 16, 18, 1, 17, 16, 7, 18, 17, 16, 17, 18, 0, 18, 20, 7, 19, 18, 10, 20, 19, 18, 19, 20, 0, 20, 12, 10, 21, 20, 11, 12, 21, 20, 21, 12, 1, 15, 23, 5, 22, 15, 9, 23, 22, 15, 22, 23, 5, 13, 25, 11, 24, 13, 4, 25, 24, 13, 24, 25, 11, 21, 27, 10, 26, 21, 2, 27, 26, 21, 26, 27, 10, 19, 29, 7, 28, 19, 6, 29, 28, 19, 28, 29, 7, 17, 31, 1, 30, 17, 8, 31, 30, 17, 30, 31, 3, 32, 34, 9, 33, 32, 4, 34, 33, 32, 33, 34, 3, 34, 36, 4, 35, 34, 2, 36, 35, 34, 35, 36, 3, 36, 38, 2, 37, 36, 6, 38, 37, 36, 37, 38, 3, 38, 40, 6, 39, 38, 8, 40, 39, 38, 39, 40, 3, 40, 32, 8, 41, 40, 9, 32, 41, 40, 41, 32, 4, 33, 25, 9, 22, 33, 5, 25, 22, 33, 22, 25, 2, 35, 27, 4, 24, 35, 11, 27, 24, 35, 24, 27, 6, 37, 29, 2, 26, 37, 10, 29, 26, 37, 26, 29, 8, 39, 31, 6, 28, 39, 7, 31, 28, 39, 28, 31, 9, 41, 23, 8, 30, 41, 1, 23, 30, 41, 30, 23,
+                /* v0.3.8 (speed back, ground P8): the far lump's hull, 8 triangles over corners 0, 1, 2, 3, 4 and 6 (ground_stones.vert STONE_FOLD) */ 0, 1, 6, 0, 6, 2, 1, 0, 4, 0, 2, 4, 3, 4, 2, 3, 2, 6, 3, 6, 1, 4, 3, 1], VkBufferUsageFlags.IndexBufferBit);
         }
         catch { Dispose(); throw; }
     }
@@ -297,8 +309,9 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         // that may hold water (GroundTiles.Node.Water) out to the traced mirror's ShoreMirror.NearReach (frame.lookShore2.z, which the mirror fades out before) or
         // where a pixel is 12 cm, past which it is gone anyway. Dry squares past the relief keep ground.frag. A near feature that joins must keep within these
         // reaches (or add its own), or it shows a line where the squares end.
-        var hero = HeroShare.Last.X > 0; var waterReach = hero && _gpu.HasRays ? MathF.Min(Dirtside.Render.ShoreMirror.NearReach, 0.12f / _pixel) : 0;
-        Land(commands, planes, land, land, 0, rated && Rated ? _colourNearRate : _colourNear, hero ? LookSlots.SoilNearDepth : 0, waterReach);
+        // v0.3.8 (speed back, ground P1): each near square with the pipeline of only what can show on it (relief, mirror, or both); Land sorts them.
+        var hero = HeroShare.Last.X > 0; var waterReach = hero && _gpu.HasRays ? MathF.Min(Dirtside.Render.ShoreMirror.NearReach, 0.12f / _pixel) : 0; var r = rated && Rated;
+        Land(commands, planes, land, land, 0, new NearLand(r ? _colourReliefRate : _colourRelief, r ? _colourWaterRate : _colourWater, r ? _colourNearRate : _colourNear), hero ? LookSlots.SoilNearDepth : 0, waterReach);
     }
 
     /// <summary>v0.3.3 (v033-perf 2d): everything of the ground but the land: trenches, stones, grass, plants, the sky; then the patches go to the card.</summary>
@@ -310,35 +323,55 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         commands.BindPipeline(VkPipelineBindPoint.Graphics, _sky); commands.Draw(3, 1, 0, 0);
         _patches.Flush((long)_cursor * sizeof(GroundPatch));
     }
-    private VkPipeline _colourRate, _colourNear, _colourNearRate; private Vector4 _planes0, _planes1, _planes2, _planes3, _planes4, _planes5; private Push _lastPush;
+    private VkPipeline _colourRate, _colourNear, _colourNearRate, _colourRelief, _colourReliefRate, _colourWater, _colourWaterRate; private Vector4 _planes0, _planes1, _planes2, _planes3, _planes4, _planes5; private Push _lastPush;
+
+    /// <summary>v0.3.8 (speed back, ground P1): the near-ground pipelines: the relief alone, the traced mirror alone, both.</summary>
+    private readonly record struct NearLand(VkPipeline Relief, VkPipeline Water, VkPipeline Both);
+    /// <summary>v0.3.8 (speed back, ground P1): this frame's squares in Land, by pipeline (far, relief, water, both), cut or not and level of detail: one walk over them.</summary>
+    private readonly List<GroundTiles.Node>[] _landSets = [.. Enumerable.Range(0, 4 * 2 * 3).Select(_ => new List<GroundTiles.Node>())];
 
     /// <summary>Draws the squares this matrix sees. In a shadow map whose texels are coarser than the grid, with fewer triangles.
-    /// v0.3.8 (G23): with a <paramref name="near"/> pipeline and a <paramref name="nearDepth"/> over 0, the squares within that many metres of the eye are drawn with it;
-    /// (shore, G19b) so are the squares that may hold water within <paramref name="waterReach"/> m.</summary>
-    private void Land(CommandBuffer commands, ReadOnlySpan<Vector4> planes, VkPipeline plain, VkPipeline cut, float texel, VkPipeline near = default, float nearDepth = 0, float waterReach = 0)
+    /// v0.3.8 (G23): with <paramref name="near"/> pipelines, the squares within <paramref name="nearDepth"/> m of the eye are drawn with the near ground; (shore, G19b)
+    /// so are the squares that may hold water within <paramref name="waterReach"/> m. v0.3.8 (speed back, ground P1): each with the one that has only what can show on
+    /// it: wet = within waterReach and may hold water (Node.Water, or steep untouched land within nearDepth, where main's near shader had the mirror on every square);
+    /// the relief alone (near, not wet), the mirror alone (wet, past nearDepth), both (near and wet), else ground.frag.
+    /// Past nearDepth the relief is exactly 0 (it is gone by 0.8 of it), and where no water can stand the mirror never runs, so the picture is the same.</summary>
+    private void Land(CommandBuffer commands, ReadOnlySpan<Vector4> planes, VkPipeline plain, VkPipeline cut, float texel, NearLand near = default, float nearDepth = 0, float waterReach = 0)
     {
         commands.BindIndexBuffer(_grid.Buffer, new ByteSize64(0), VkIndexType.UInt32);
-        var split = (nearDepth > 0 || waterReach > 0) && !near.IsNull();
-        for (var close = 0; close < (split ? 2 : 1); close++) for (var which = 0; which < 2; which++) for (var l = 0; l < 3; l++)
+        var split = (nearDepth > 0 || waterReach > 0) && !near.Relief.IsNull();
+        foreach (var set in _landSets) set.Clear();
+        var nodes = Tiles.Nodes;
+        for (var i = 0; i < nodes.Count; i++)
         {
-            var first = _cursor;
-            foreach (var n in Tiles.Nodes)
-            {
-                if (n.Cut != (which == 1) || _cursor >= MaxPatches || (split && (n.Distance < nearDepth || n.Water && n.Distance < waterReach) != (close == 1))) continue;
-                // Untouched land is smooth: every fourth step is enough to throw its shadow.
-                var step = n.Size / GroundTiles.Quads; var want = texel <= 0 ? 0 : n.Patch.Layers.Y < 0 ? 2 : step >= 4 * texel ? 0 : step * 2 >= 4 * texel ? 1 : 2; if (want != l || !GroundTiles.BoxVisible(planes, n.Min, n.Max)) continue;
-                _patch[_cursor++] = n.Patch;
-            }
+            var n = nodes[i];
+            // Untouched land is smooth: every fourth step is enough to throw its shadow.
+            var step = n.Size / GroundTiles.Quads; var l = texel <= 0 ? 0 : n.Patch.Layers.Y < 0 ? 2 : step >= 4 * texel ? 0 : step * 2 >= 4 * texel ? 1 : 2; if (!GroundTiles.BoxVisible(planes, n.Min, n.Max)) continue;
+            var close = split && n.Distance < nearDepth; var wet = split && n.Distance < waterReach && (n.Water || n.BaseSteep && close);
+            var kind = close ? wet ? 3 : 1 : wet ? 2 : 0;
+            _landSets[(kind * 2 + (n.Cut ? 1 : 0)) * 3 + l].Add(n);
+        }
+        for (var k = 0; k < _landSets.Length; k++)
+        {
+            var set = _landSets[k]; var first = _cursor;
+            foreach (var n in set) { if (_cursor >= MaxPatches) break; _patch[_cursor++] = n.Patch; }
             if (_cursor == first) continue;
-            commands.BindPipeline(VkPipelineBindPoint.Graphics, close == 1 ? near : which == 1 ? cut : plain); commands.DrawIndexed(_strides[l].Count, _cursor - first, _strides[l].First, 0, first); LastTriangles += (long)_strides[l].Count / 3 * (_cursor - first);
+            int kind = k / 6, which = k / 3 % 2, l = k % 3;
+            commands.BindPipeline(VkPipelineBindPoint.Graphics, kind == 1 ? near.Relief : kind == 2 ? near.Water : kind == 3 ? near.Both : which == 1 ? cut : plain); commands.DrawIndexed(_strides[l].Count, _cursor - first, _strides[l].First, 0, first); LastTriangles += (long)_strides[l].Count / 3 * (_cursor - first);
         }
     }
 
-    /// <param name="indices">0: stones, rough lumps of 20 triangles or worn ones of 80 near the camera.</param>
+    /// <param name="indices">0: stones, rough lumps of 20 triangles or worn ones of 80 near the camera; v0.3.8 (speed back, ground P8) far ones under
+    /// <see cref="StoneHullPixels"/> wide as a hull of 8 (a second draw of the same cells: misc.w tells each stone which of the two it is in, ground_stones.vert).</param>
     private void Things(CommandBuffer commands, VkPipeline pipeline, GpuBuffer index, int indices, List<Batch> batches, Push push)
     {
         if (batches.Count == 0) return; commands.BindPipeline(VkPipelineBindPoint.Graphics, pipeline); commands.BindIndexBuffer(index.Buffer, new ByteSize64(0), VkIndexType.UInt32);
-        foreach (var b in batches) { push.Misc.X = b.Count; push.Misc.Y = b.First; commands.PushConstants(_layout, Stages, ByteSize.Zero, push); var n = indices > 0 ? b.Near ? indices : indices * 4 / 7 / 9 * 9 : b.Near ? 240 : 60; commands.DrawIndexed(n, b.Cells * b.Count, indices > 0 || !b.Near ? 0 : 60, 0, 0); LastTriangles += (long)n / 3 * b.Cells * b.Count; }
+        foreach (var b in batches)
+        {
+            push.Misc.X = b.Count; push.Misc.Y = b.First; var hull = indices == 0 && !b.Near ? Math.Max(StoneHullPixels, 0) : 0; if (indices == 0) push.Misc.W = hull;
+            commands.PushConstants(_layout, Stages, ByteSize.Zero, push); var n = indices > 0 ? b.Near ? indices : indices * 4 / 7 / 9 * 9 : b.Near ? 240 : 60; commands.DrawIndexed(n, b.Cells * b.Count, indices > 0 || !b.Near ? 0 : 60, 0, 0); LastTriangles += (long)n / 3 * b.Cells * b.Count;
+            if (hull > 0) { push.Misc.W = -hull; commands.PushConstants(_layout, Stages, ByteSize.Zero, push); commands.DrawIndexed(24, b.Cells * b.Count, 300, 0, 0); }
+        }
     }
 
     public void Dispose()
