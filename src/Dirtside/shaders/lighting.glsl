@@ -319,14 +319,27 @@ vec4 volumeLightScattered(vec3 u, int i, vec3 p)
     return textureLod(volumeLight, volumeLightAt(u * cells + r, cells, i), 0.0);
 }
 
+// v0.3.8 (light, G16): metres one rendered pixel spans at p, from the lens that draws this frame (first person's too): clip w is p's depth along the view, and the
+// length of viewProj's y row is the lens's 1/tan(half the field of view), so a pixel is 2 w / (that * the render's height). 0 behind the eye.
+// (frame.hero.y/z were the commander's view width and focus: in first person the eye has another lens and stands above that focus, off by up to tenfold.)
+float lightingPixelMetres(vec3 p)
+{
+    mat4 m = frame.viewProjNoJitter;
+    float depth = dot(vec4(m[0][3], m[1][3], m[2][3], m[3][3]), vec4(p, 1.0));
+    float lens = length(vec3(m[0][1], m[1][1], m[2][1]));
+    return depth > 1e-3 && lens > 0.0 ? 2.0 * depth / (lens * frame.screen.y) : 0.0;
+}
+
 // v0.3.8 (air, G14): how many pixels across one cell of slot i's light grid is on screen at p (its widest side).
 float volumeCellPixels(int i, vec3 p)
 {
     mat3 m = mat3(frame.volumeToUnit[i]);
     vec3 perMetre = vec3(length(vec3(m[0].x, m[1].x, m[2].x)), length(vec3(m[0].y, m[1].y, m[2].y)), length(vec3(m[0].z, m[1].z, m[2].z)));
     vec3 cell = 1.0 / max(perMetre * volumeGridCells(i), vec3(1e-6));
-    // Metres a pixel there: frame.hero's metres a pixel at the focus, scaled by the distance; without it, the commander's 18 degree lens.
-    float perPixel = (frame.hero.z > 0.0 ? frame.hero.y / frame.hero.z : 0.3168 * frame.screen.w) * max(distance(p, frame.camera.xyz), 1.0);
+    // Metres a pixel there, from this frame's own lens (v0.3.8 join: frame.hero.y/z are the commander's view, off by up to tenfold at a body's eye, where the
+    // cells then showed as squares unsmoothed); behind the eye (a ray's hit, not on screen), frame.hero's metres a pixel at the focus scaled by the distance.
+    float perPixel = lightingPixelMetres(p);
+    if (perPixel <= 0.0) perPixel = (frame.hero.z > 0.0 ? frame.hero.y / frame.hero.z : 0.3168 * frame.screen.w) * max(distance(p, frame.camera.xyz), 1.0);
     return max(cell.x, max(cell.y, cell.z)) / max(perPixel, 1e-6);
 }
 
@@ -566,18 +579,7 @@ vec3 oursAtNight(vec3 albedo, vec3 n, vec3 p, float fill, float rim)
     return cool * (albedo * fill * lit + rim * 0.25 * edge);
 }
 
-// v0.3.8 (light, G16): metres one rendered pixel spans at p, from the lens that draws this frame (first person's too): clip w is p's depth along the view, and the
-// length of viewProj's y row is the lens's 1/tan(half the field of view), so a pixel is 2 w / (that * the render's height). 0 behind the eye.
-// (frame.hero.y/z were the commander's view width and focus: in first person the eye has another lens and stands above that focus, off by up to tenfold.)
-float lightingPixelMetres(vec3 p)
-{
-    mat4 m = frame.viewProjNoJitter;
-    float depth = dot(vec4(m[0][3], m[1][3], m[2][3], m[3][3]), vec4(p, 1.0));
-    float lens = length(vec3(m[0][1], m[1][1], m[2][1]));
-    return depth > 1e-3 && lens > 0.0 ? 2.0 * depth / (lens * frame.screen.y) : 0.0;
-}
-
-// v0.3.8 (light, G16): the same for something about 'across' metres wide (a man: 0.5). Far off at night a man is a pixel or two, and his soft light, spread over
+// v0.3.8 (light, G16): the same for something about 'across' metres wide (a man: 0.5; the pixel's size is lightingPixelMetres, above by the volumes' light grid). Far off at night a man is a pixel or two, and his soft light, spread over
 // what that pixel also shows of the dark ground, averaged away to nothing: from ten pixels across down to one it grows to look.light.nightFar times (frame.lookLight.w),
 // so a far man keeps about one pixel's worth of the near look.
 vec3 oursAtNight(vec3 albedo, vec3 n, vec3 p, float fill, float rim, float across)
