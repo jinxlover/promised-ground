@@ -26,6 +26,9 @@ vec3 finish(vec3 n, vec3 geo, vec3 albedo, float rough, float metal, float raw, 
     rtBias = 0.04; // RT: a piece's ray mesh is its second level, and squashed whole where the drawn one sinks
     vec3 dryLit = vec3(0.0), wetLit = vec3(0.0);
     float human = p.prevPos.w;
+    // v0.3.8 (light, G10): the dry part is shaded only where the coat leaves some (it differs pixel to pixel), so its normal's spread is taken here, where every
+    // pixel runs, and handed to shadeWithAo.
+    lightingSpread = lightingNormalSpread(normalize(n));
     if (coat > 0.01) wetLit = shadeFluid(n, geo, world, wet, through * 0.2, mix(fluidRough(0.0, 0.0, human) + 0.06, 0.5, dry), mix(0.85, 0.2, dry), ao, noise, fluidMetal(dry, human), fluidFilm(dry, 0.0, human), blotch.x * 2.0 + spat.x);
     if (coat < 0.99)
     {

@@ -499,10 +499,15 @@ vec3 oursAtNight(vec3 albedo, vec3 n, vec3 p, float fill, float rim)
     return cool * (albedo * fill * lit + rim * 0.25 * edge);
 }
 
-// v0.3.8 (light, G16): metres one rendered pixel spans at p (frame.hero.y is that at the focus, frame.hero.z the focus's distance); 0 when the frame doesn't say.
+// v0.3.8 (light, G16): metres one rendered pixel spans at p, from the lens that draws this frame (first person's too): clip w is p's depth along the view, and the
+// length of viewProj's y row is the lens's 1/tan(half the field of view), so a pixel is 2 w / (that * the render's height). 0 behind the eye.
+// (frame.hero.y/z were the commander's view width and focus: in first person the eye has another lens and stands above that focus, off by up to tenfold.)
 float lightingPixelMetres(vec3 p)
 {
-    return frame.hero.y > 0.0 && frame.hero.z > 0.0 ? frame.hero.y * length(p - frame.camera.xyz) / frame.hero.z : 0.0;
+    mat4 m = frame.viewProjNoJitter;
+    float depth = dot(vec4(m[0][3], m[1][3], m[2][3], m[3][3]), vec4(p, 1.0));
+    float lens = length(vec3(m[0][1], m[1][1], m[2][1]));
+    return depth > 1e-3 && lens > 0.0 ? 2.0 * depth / (lens * frame.screen.y) : 0.0;
 }
 
 // v0.3.8 (light, G16): the same for something about 'across' metres wide (a man: 0.5). Far off at night a man is a pixel or two, and his soft light, spread over
@@ -549,6 +554,9 @@ float lightingFuzz = 0.0;
 // v0.3.8 (contract): the surface's own relief shading the sun (1 = no self-shadow, 0 = fully in its own shadow). The ground and places tracks set it before shade();
 // the light track multiplies it into the sun term. Read by nothing yet.
 float lightingSunOcclusion = 1.0;
+// v0.3.8 (light, G10): how much the shading normal turns across the pixel (lightingNormalSpread), given by a caller that shades inside a branch that differs pixel to
+// pixel (gore pieces' dry part), where screen derivatives would be undefined; below 0 (the default) shadeWithAo takes them itself.
+float lightingSpread = -1.0;
 
 // Interleaved gradient noise, moved each frame so TAA averages it away.
 float lightingNoise(vec2 pixel)
@@ -729,6 +737,16 @@ vec3 lightingEnvironment(vec3 r, float roughness)
     return environment;
 }
 
+#ifdef STAGE_FRAGMENT
+// v0.3.8 (light, G10): how much a unit normal n turns across the pixel (squared, halved, at most 0.18), added to the squared roughness. Uses screen derivatives:
+// call it where every pixel of the quad runs (outside branches that differ pixel to pixel).
+float lightingNormalSpread(vec3 n)
+{
+    vec3 dndx = dFdx(n), dndy = dFdy(n);
+    return min(0.5 * (dot(dndx, dndx) + dot(dndy, dndy)), 0.18);
+}
+#endif
+
 vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
 {
     vec3 n = normalize(s.normal);
@@ -741,8 +759,7 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
 #ifdef STAGE_FRAGMENT
     // v0.3.8 (light, G10): a pixel that spans many facing directions (bumps far off, a plate's edge) is as rough as all of them together: its roughness rises by how
     // much the normal turns across the pixel, so far ground and plates never sparkle under TAA now that they shine again.
-    vec3 dndx = dFdx(n), dndy = dFdy(n);
-    spread = min(0.5 * (dot(dndx, dndx) + dot(dndy, dndy)), 0.18);
+    spread = lightingSpread >= 0.0 ? lightingSpread : lightingNormalSpread(n);
     a = sqrt(min(a * a + spread, 1.0));
     roughness = sqrt(a);
 #endif
