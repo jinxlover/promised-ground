@@ -7,6 +7,7 @@ namespace Dirtside.Sim.Battle;
 // - A nest with a Psybug with it takes orders anywhere; one without refuses them out of range: its middle, or the order's point, outside every circle (InNestRange: the standing Hive's
 //   link, any standing psy tower's reach). Psybug, Learn and Auto are never refused for range. A wild nest refuses everything.
 // - Every order to a nest but Auto wakes it and holds it (HiveMind.Held: the swarm's own reflexes leave it be); Auto gives it back to the swarm and wakes nothing.
+//   v0.3.9 (v039-hive, the owner's Q5): but one reflex it keeps: stung from near it answers, then goes back to its order (HeldStung, HeldBack). A charge never stops for that.
 // - Refusals are keys (BugWhy), worded by the window through data/bug_names.json: reach, wild, room, pay, place, field, far, kind, flame, known, busy, full; v0.3.1 (v031-regroup): gone
 //   (an order to a household whose bugs have just joined another).
 // One thread (orders come between steps; StepJoins, RaiseQueued, OpeningPlayed run in the war's step). Joins: a body's own step, any thread, writes only itself.
@@ -44,9 +45,9 @@ public sealed partial class BattleSim
             && NestOf(o.Group) is { } fl && FlightHouse(fl)) { var refused = false; FlightOrder(fl, o, ref refused); if (refused) { if (_bugWhy.Length == 0) _bugWhy = "kind"; return; } } // v0.3.3 (contract; v033-bomber): a flight takes only what it can do
         switch (o.Kind)
         {
-            case OrderKind.Move or OrderKind.Attack: { if (NestOrder(o, true) is { } h) { if (o.Kind == OrderKind.Attack) SetDoing(h.I, HiveMind.Attacking); GiveNest(h, new Told(o.Kind, 0, o.X, o.Z, Force: o.Force)); } break; } // v0.3.1 (v031-medbug, plan 06 B.2): a double right-click carries its Force: a charge
-            case OrderKind.Hold or OrderKind.Stop: { if (NestOrder(o, false) is { } h) GiveNest(h, new Told(OrderKind.Hold, 0, h.X, h.Z)); break; }
-            case OrderKind.Back: { if (NestOrder(o, false) is { } h) { var (x, z) = HomeSpot(h); SetDoing(h.I, HiveMind.Home); GiveNest(h, new Told(OrderKind.Move, 0, x, z)); } break; }
+            case OrderKind.Move or OrderKind.Attack: { if (NestOrder(o, true) is { } h) { if (o.Kind == OrderKind.Attack) SetDoing(h.I, HiveMind.Attacking); GiveNest(h, new Told(o.Kind, 0, o.X, o.Z, Force: o.Force)); KeepOrder(h, o.Kind, o.X, o.Z); /* v0.3.9 (v039-hive) */ } break; } // v0.3.1 (v031-medbug, plan 06 B.2): a double right-click carries its Force: a charge
+            case OrderKind.Hold or OrderKind.Stop: { if (NestOrder(o, false) is { } h) { KeepOrder(h, OrderKind.Move, h.X, h.Z); /* v0.3.9 (v039-hive): back to this spot */ GiveNest(h, new Told(OrderKind.Hold, 0, h.X, h.Z)); } break; }
+            case OrderKind.Back: { if (NestOrder(o, false) is { } h) { var (x, z) = HomeSpot(h); SetDoing(h.I, HiveMind.Home); GiveNest(h, new Told(OrderKind.Move, 0, x, z)); KeepOrder(h, OrderKind.Move, x, z); /* v0.3.9 (v039-hive) */ } break; }
             case OrderKind.Auto: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (h.Able == 0 || SummonOf(h.I) >= 0) { _bugWhy = "busy"; break; } /* v0.3.2: answering a summons */ if (Wild(h)) { _bugWhy = "wild"; break; } EndPatrol(h); BackToSwarm(h); break; } // never refused for range and wakes nothing: the swarm takes it back
             case OrderKind.Psybug: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (Wild(h)) { _bugWhy = "wild"; break; } var many = Math.Clamp(o.What <= 0 ? 1 : o.What, 1, Math.Max(1, Bp.PsybugsAtOnce)); for (var n = 0; n < many; n++) if (!GrowOne(h, Role.Beadle, Bp.Psybug.Cost, Math.Max(0, Bp.PsybugsMost))) break; break; }
             case OrderKind.Chrism: { if (NestOf(o.Group) is not { } h) { _bugWhy = GoneWhy(o.Group); break; } if (ChrismKind < 0) { _bugWhy = "kind"; break; } if (Wild(h)) { _bugWhy = "wild"; break; } var many = Math.Clamp(o.What <= 0 ? 1 : o.What, 1, Math.Max(1, Bp.ChrismsAtOnce)); for (var n = 0; n < many; n++) if (!GrowOne(h, Role.Chrism, Bp.Chrism?.Cost ?? default, Math.Max(0, Bp.ChrismsMost))) break; break; } // v0.3.1 (v031-medbug, plan 06 A.9): Add a Medbug
@@ -99,12 +100,43 @@ public sealed partial class BattleSim
     private void Take(Household h)
     {
         if (!h.Awake) { h.Awake = true; h.AbleThen = h.Fighters; } if (h.I < _hive.Deep.Length) _hive.Deep[h.I] = false; if (h.I < _hive.Held.Length) _hive.Held[h.I] = true; _hive.Seat.Forget(h.I);
+        ForgetOrder(h.I); if (_hive.Doing[h.I] == HiveMind.Defending) SetDoing(h.I, HiveMind.Home); // v0.3.9 (v039-hive): the last order is over, and so is its part in its place's defence (Defend would send it there again)
+    }
+
+    // ---- v0.3.9 (v039-hive, T17; the owner's Q5, Q12, Q11): a nest under the person's order answers a sting from near, then carries on with the order.
+
+    /// <summary>The person's order, kept to go back to. Group 1 marks a kept one (an empty place in the list has 0). An attack that was a charge is kept as a plain one: it is gone back to only once the charge is over.</summary>
+    private void KeepOrder(Household h, OrderKind kind, float x, float z)
+    {
+        var m = _hive; if (m.HeldOrder.Length != m.Held.Length || m.AnsweredAt.Length != m.Held.Length) { m.HeldOrder = new Told[m.Held.Length]; m.AnsweredAt = new int[m.Held.Length]; Array.Fill(m.AnsweredAt, -100000); } // a war saved before v0.3.9
+        if ((uint)h.I < (uint)m.HeldOrder.Length) { m.HeldOrder[h.I] = new Told(kind, 1, x, z); m.AnsweredAt[h.I] = -100000; }
+    }
+    private void ForgetOrder(int nest) { var m = _hive; if ((uint)nest < (uint)m.HeldOrder.Length) m.HeldOrder[nest] = default; if ((uint)nest < (uint)m.AnsweredAt.Length) m.AnsweredAt[nest] = -100000; }
+
+    /// <summary>A held nest was stung from near, from X, Z: it turns on who did it, unless it charges, attacks already, or is on an errand (a patrol fights what it meets; founding, a summons). One thread.</summary>
+    private void HeldStung(Household h, float x, float z)
+    {
+        var m = _hive; if ((uint)h.I >= (uint)m.AnsweredAt.Length || m.Wild[h.I]) return; if (m.AnsweredAt[h.I] >= 0) m.AnsweredAt[h.I] = _tick; // still being stung: it stays on them
+        var doing = m.Doing[h.I]; var kept = m.HeldOrder[h.I]; var past = doing == HiveMind.Attacking && kept is { Group: 1, Kind: OrderKind.Move }; // an attack of before: the order since is a move or a hold
+        if (h.Forced || h.Plan == Plan.Attack || !(doing is HiveMind.Home or HiveMind.Scouting || past) || SummonOf(h.I) >= 0) return;
+        m.AnsweredAt[h.I] = _tick; DecideHere(h, new Told(OrderKind.Attack, 0, x, z));
+    }
+
+    /// <summary>Once a second, one thread: held nests that answered go back to their order after bugPlayer.answerCalm seconds without a sting. One with no kept order (a meeting point's) stays where the fight left it.</summary>
+    private void HeldBack()
+    {
+        var m = _hive; if (!PersonBugs) return; var calm = MathF.Max(0, Bp.AnswerCalm) * ISimView.TicksPerSecond;
+        for (var i = 0; i < m.AnsweredAt.Length && i < _houses.Length; i++)
+        {
+            if (m.AnsweredAt[i] < 0) continue; if (!HeldByPlayer(i)) { ForgetOrder(i); continue; } var h = _houses[i]; if (_tick - m.AnsweredAt[i] <= calm || h.Able == 0 || SummonOf(i) >= 0) continue; // all of it underground: once it is up
+            m.AnsweredAt[i] = -100000; if (m.HeldOrder[i] is { Group: 1 } o) { m.Seat.Forget(i); GiveNest(h, o with { Group = 0 }); }
+        }
     }
 
     /// <summary>Back to the swarm: it goes home and answers stings by itself again.</summary>
     private void BackToSwarm(Household h)
     {
-        if (h.I < _hive.Held.Length) _hive.Held[h.I] = false; if ((uint)h.I >= (uint)_hive.Doing.Length) return; var (x, z) = HomeSpot(h); SetDoing(h.I, HiveMind.Home); _hive.Seat.Forget(h.I);
+        if (h.I < _hive.Held.Length) _hive.Held[h.I] = false; ForgetOrder(h.I); /* v0.3.9 (v039-hive) */ if ((uint)h.I >= (uint)_hive.Doing.Length) return; var (x, z) = HomeSpot(h); SetDoing(h.I, HiveMind.Home); _hive.Seat.Forget(h.I);
         EndRoute(h.I, false); GiveHouse(h, new Told(OrderKind.Move, 0, x, z));
     }
 
