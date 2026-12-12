@@ -134,7 +134,8 @@ void main()
     // v0.3.8 (places G26): close-up detail (paint, cast skin, felt, grit...) where a pixel covers less than look.walls.detailNear (1 cm), full at half of it,
     // a picture every 0.25-0.4 m, the kind and strength layers.json gives the layer.
     float detailRough = 0.0; int kind = int(info.z + 0.5);
-    float dw = info.w * hero * (1.0 - smoothstep(0.5 * frame.lookWalls.z, frame.lookWalls.z, footprint));
+    // detailNear 0 means off: smoothstep with both edges at 0 is undefined, so it is never asked.
+    float dw = frame.lookWalls.z > 0.0 ? info.w * hero * (1.0 - smoothstep(0.5 * frame.lookWalls.z, frame.lookWalls.z, footprint)) : 0.0;
     if (info.z > -0.5 && dw > 0.002 && !inside)
     {
         float k = info.y / table.detail[kind].x; vec4 e = textureGrad(closeMap, vec3(uv * k, kind), uvDx * k, uvDy * k);
