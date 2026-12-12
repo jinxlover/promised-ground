@@ -225,7 +225,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
 
     private void Log(int who, bool group, Side side, Choice what, Why why, float x, float z, int other)
     {
-        _log[_logN++ & (_log.Length - 1)] = new Decision(_tick, who, group, side, what, why, x, z, other); Tally.Choices[(int)what]++;
+        _log[_logN++ & (_log.Length - 1)] = new Decision(_tick, who, group, side, what, why, x, z, other); Tally.Choices[(int)what]++; Chose(who, group, side, what, why); /* v0.3.9 (v039-think) */
     }
 
     /// <summary>What each group is about, for maps and checks.</summary>

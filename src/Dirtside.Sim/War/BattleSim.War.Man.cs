@@ -123,7 +123,7 @@ public sealed partial class BattleSim
         if (Standing(q) == 0 || q.Aide != 0 || q.Trade != Trade.Soldiers || SentOff(q)) { LeaveNest(q); q.Manning = false; return; } // sent elsewhere, by a person or by the rules: that order stands
         if (q.ManPost >= 0) { if ((uint)q.ManPost < (uint)_posts.Length && _posts[q.ManPost] is { Missing: false, Kind: PostNest } p && PostStands(p) && !CrewAt(p)) NestMan(q, p); else LeaveNest(q); }
         if (!q.Manning) return; if (Steered(q) || BugNear(q)) { _manCalmAt[q.I] = (int)_tick; return; } if (_tick - _manCalmAt[q.I] < _d.Manning.Back * ISimView.TicksPerSecond) return;
-        LeaveNest(q); q.Manning = false; DefendOrder(q, new Told(OrderKind.Move, q.I, q.ManX, q.ManZ)); // out by the door, if it is in a bunker
+        LeaveNest(q); q.Manning = false; DefendOrder(q, new Told(OrderKind.Move, q.I, q.ManX, q.ManZ)); q.Because = Why.CalmAgain; // out by the door, if it is in a bunker
     }
 
     /// <summary>A bug it sees, or one of the base's intruders of the last second, within manning.near.</summary>
@@ -174,7 +174,7 @@ public sealed partial class BattleSim
         }
         if (best < 0) return; var kind = _dfKind[best]; if (kind != DfWall) _dfTaken[best] = true; float x = q.X, z = q.Z;
         DefendOrder(q, new Told(OrderKind.Move, q.I, to.X, to.Y, What: kind == DfBunker ? 2 : 0)); if (kind == DfNest) q.ManPost = list[_dfAt[best]].Post;
-        q.Manning = true; q.ManX = x; q.ManZ = z; _manCalmAt[q.I] = (int)_tick; Manned(q);
+        q.Manning = true; q.Because = Why.DefenceEmpty; /* v039-think */ q.ManX = x; q.ManZ = z; _manCalmAt[q.I] = (int)_tick; Manned(q);
     }
 
     /// <summary>The place on wall s's step nearest to here, nearer than most, with no other squad's man within manning.wallGap (looked for outwards from the nearest metre, half a gap at a time).</summary>
