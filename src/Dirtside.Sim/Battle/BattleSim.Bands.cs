@@ -179,7 +179,7 @@ public sealed partial class BattleSim
         x /= Math.Max(1, squads); z /= Math.Max(1, squads); var going = men > 0 && h.Order is Order.Reinforce or Order.Counter or Order.FallBack; float tx = x, tz = z; if (going) { tx = h.PostX[0]; tz = h.PostZ[0]; if (h.Player && h.Anchor < 0) { tx = h.GoX; tz = h.GoZ; } }
         var (l, toNext, kit, sleep) = MenOf(xp, level, able, kits, asleep);
         return new GroupInfo(h.I, Side.Humans, h.Trade == Trade.Engineers ? GroupKind.Engineers : GroupKind.Squad, x, z, tx, tz, men, full, men == 0 ? 0 : ammo / men, men == 0 ? 0 : nerve / men, h.Player && h.Aide == 0, Doing(h, men),
-            _w is null ? 0 : Seasoned(h), officer, h.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(h), h.Suspended && h.HoldFire, h.QueueN, squads, l, toNext, kit, h.Aide, sleep, Stance: h.Stance, HoldFire: h.HoldFire) { Carrying = BandCarriesCrate(h.I), FireX = fireX, FireZ = fireZ }; // v0.1.2 (crates W2): Unload lit
+            _w is null ? 0 : Seasoned(h), officer, h.HoldFire, _w is null ? _d.Squads.FireFrom : OpensFrom(h), FiresBack(h) /* v0.3.9 (v039-orders) */, h.QueueN, squads, l, toNext, kit, h.Aide, sleep, Stance: h.Stance, HoldFire: h.HoldFire) { Carrying = BandCarriesCrate(h.I), FireX = fireX, FireZ = fireZ }; // v0.1.2 (crates W2): Unload lit
     }
 
     /// <summary>One shape over every able man of the band (<see cref="Lay"/>'s places, counted across the members, lowest first), written into each member's posts.
@@ -231,6 +231,8 @@ public sealed partial class BattleSim
         // v0.1.4 (orders, note 11; the owner: squads ordered into a long trench lined up across it): a click on (or within commands.trenchNear of) a dug trench keeps the plain click for
         // every squad, and CopyPosts fills the trench with all of them as one (LayTrenchShared).
         var trench = shape == Formation.Line && _w is not null && _d.Commands.TrenchNear > 0 && TrenchNear(Math.Clamp(to.X, -edge, edge), Math.Clamp(to.Y, -edge, edge), _d.Commands.TrenchNear, default, out _, out _) >= 0;
+        // v0.3.9 (v039-orders, Q4): a wall's fire step the same way: every squad keeps the plain click, and each takes the step places still free (TrenchPosts, Held).
+        if (!trench && shape == Formation.Line && _w is not null && _d.Commands.TrenchNear > 0) { _netKind = Purpose.Wall; try { trench = TrenchNear(Math.Clamp(to.X, -edge, edge), Math.Clamp(to.Y, -edge, edge), _d.Commands.TrenchNear, default, out _, out _) >= 0; } finally { _netKind = Purpose.Trench; } }
         for (var k = 0; k < many; k++) { squad[k] = (uint)groups[k] < (uint)Infantry && _squads[groups[k]].Trade is Trade.Soldiers or Trade.Engineers; if (squad[k]) order[foot++] = k; }
         var rest = foot; for (var k = 0; k < many; k++) if (!squad[k]) order[rest++] = k;
         Span<float> key = stackalloc float[many]; var men = 0;

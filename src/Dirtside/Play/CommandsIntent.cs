@@ -223,7 +223,7 @@ public sealed partial class Commands
     /// <summary>The door said yes: every walker in hand is told to go into what stands there (Move, What 2). The rules choose who fits; the rest take cover around it.</summary>
     private void GoIn(PlayContext c)
     {
-        if (_rAt is not { } p) return; Walkers(int.MaxValue); foreach (var i in _walkers) { var k = _g[i].Number; _chase.Remove(k); Give(c, new Order(OrderKind.Move, k, p.X, p.Y, What: 2, Then: _then)); }
+        if (_rAt is not { } p) return; Walkers(int.MaxValue); foreach (var i in _walkers) { var k = _g[i].Number; _chase.Remove(k); Give(c, new Order(OrderKind.Move, k, p.X, p.Y, What: 2, Then: _then, Force: _force)); } // v0.3.9 (v039-orders): a double right-click on a building is forced too
         c.Deeds.Did("order enter"); _sent = p; _sentAt = _now; _sentWar = false; Say(_door.Truck ? "They get on the transport" : _door.Fit < _able ? "Not all fit" : "They go in");
     }
 
