@@ -126,8 +126,10 @@ void main()
     // (their texture comes from the side).
     float reliefLit = 1.0;
     {
+        // v0.3.8 (join): reach 0 (look.soil.nearDepth 0) can still reach here, on the water squares the shore's mirror draws with this shader: no relief there, and no
+        // smoothstep with both edges at 0, which is undefined.
         float reach = pc.misc.w, dist = distance(worldPosition, frame.camera.xyz);
-        float strength = frame.lookSoil.x * min(frame.hero.x * 2.0, 1.0) * (1.0 - smoothstep(0.015, 0.04, footprint)) * (1.0 - smoothstep(0.55 * reach, 0.8 * reach, dist))
+        float strength = reach <= 0.0 ? 0.0 : frame.lookSoil.x * min(frame.hero.x * 2.0, 1.0) * (1.0 - smoothstep(0.015, 0.04, footprint)) * (1.0 - smoothstep(0.55 * reach, 0.8 * reach, dist))
                        * smoothstep(0.25, 0.75, bare) * (1.0 - smoothstep(0.45, 0.6, steep));
         if (strength > 0.001)
         {
