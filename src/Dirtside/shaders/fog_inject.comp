@@ -97,6 +97,35 @@ void main()
         sigma += s;
         albedo += f.look.rgb * s;
     }
+    // v0.3.8 (air, G24): a thin dust over the ground near what the camera looks at (frame.lookAir, Render/LookSlots.Air.cs), lit below like the smoke, so a
+    // low sun cuts shafts through it past spires, hulls and smoke columns. Only while the view is close (lookAir.x carries the close-up share), and only in the
+    // slices between lookAir.z and .w metres from the camera, faded in and out over half that distance again so the band never shows as a slab. It thins
+    // out upward over lookAir.y metres from the level of the ground where the camera looks, drifts with the wind and is patchy, so open air stays clean and
+    // mostly the difference between sun and shadow shows. Cells: 0.1-0.3 m across at 12-40 m views, 2.4-8 m deep, so shafts across the view are sharp and
+    // shafts along it soft. Its far end comes in toward the near one as the close-up share falls (and its thickness falls with it), so how many cells trace
+    // a sun ray for it fades to none with the zoom too, never all of them for a dust too thin to see. None at a body's eye (lookAir.x 0 there).
+    vec4 air = frame.lookAir;
+    if (air.x > 0.0)
+    {
+        float along = fogDistance(float(cell.z) + o.z), far = mix(air.z, air.w, clamp(frame.hero.x, 0.0, 1.0));
+        float band = smoothstep(air.z, air.z * 1.5, along) * (1.0 - smoothstep(far / 1.5, far, along));
+        if (band > 0.0)
+        {
+            // The level of the ground where the camera looks: the commander's camera looks straight at its focus, which lies on the ground, frame.hero.z away.
+            float ground = eye.y + fogRay(vec2(0.5)).y * frame.hero.z;
+            float h = p.y - ground, high = air.y;
+            // Down to two thicknesses below that level (hollows and craters), nothing past four thicknesses up.
+            float rise = exp(-max(h, 0.0) / high) * (1.0 - smoothstep(3.0 * high, 4.0 * high, h)) * smoothstep(-2.0 * high, -high, h);
+            if (rise > 0.0)
+            {
+                vec3 np = (p - vec3(frame.wind.z, 0.0, frame.wind.w) * length(fogPush.wind.xyz)) / 9.0 + vec3(0.0, frame.camera.w * 0.015, 0.0);
+                float drift = textureLod(fogNoise, np, 0.0).g * 0.7 + textureLod(fogNoise, np * 2.3 + 0.37, 0.0).b * 0.3;
+                float s = air.x * band * rise * mix(0.3, 1.7, drift);
+                sigma += s;
+                albedo += LOOK(LOOK_DUST_PALE) * s; // fine dust in the air reads paler than the ground it rose from
+            }
+        }
+    }
     if (sigma <= 1e-6 && last.a <= 1e-6)
     {
         imageStore(scatterGrid, cell, mix(vec4(0.0), last, keep));
@@ -109,11 +138,6 @@ void main()
     shadowBlockers = 3;
     shadowTaps = 3;
     float noise = fract(scramble.x + frameNo * 0.6180340); // the shadow taps' turn, new each frame so the kept frames average it (a fixed one showed per cell)
-#ifdef RT
-    float sun = rtSunPlain(p, RT_STATIC) * volumeSunTransmittance(p) * cloudShade(p); // RT: one ray a cell, still things only (590,000 cells)
-#else
-    float sun = sunShadow(p, frame.sunDirection.xyz, noise);
-#endif
     float c = dot(dir, frame.sunDirection.xyz);
     vec3 sunFull = frame.sunColour.rgb * mix(hg(c, 0.55), hg(c, -0.2), 0.35) * 0.5;
     vec3 ambient = frame.skyColour.rgb * 0.75 + frame.groundColour.rgb * 0.35;
@@ -139,6 +163,23 @@ void main()
     // shadow taps, turned each frame, still average out.
     vec3 tint = sigma > 1e-6 ? albedo : vec3(1.0);
     vec3 lo = (sigma > 1e-6 ? albedo : vec3(0.0)) * (ambient + quick), hi = tint * (ambient + sunFull + quick);
+#ifdef RT
+    // v0.3.8 (air, G24): look.air.fogEvery (rt.biases.w, RayBudget.FogEvery). With 2, a cell traces its sun ray every other frame, as a chessboard over the
+    // cells that swaps each frame; between, its share of the sun is read back from its kept light (where that sits between no sun and the full sun).
+    // A cell with nothing kept, or after a cut, always traces.
+    int every = max(int(rt.biases.w + 0.5), 1);
+    float sun;
+    if (every <= 1 || keep <= 0.0 || last.a <= 1e-6 || (cell.x + cell.y + cell.z + int(frameNo)) % every == 0)
+        sun = rtSunPlain(p, RT_STATIC) * volumeSunTransmittance(p) * cloudShade(p); // RT: one ray a cell, still things only
+    else
+    {
+        const vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+        float span = dot((hi - lo) * last.a, luma);
+        sun = span > 1e-8 ? clamp(dot(last.rgb - lo * last.a, luma) / span, 0.0, 1.0) : 1.0;
+    }
+#else
+    float sun = sunShadow(p, frame.sunDirection.xyz, noise);
+#endif
     last.rgb = clamp(last.rgb, lo * last.a, hi * last.a);
     vec3 light = sunFull * sun + ambient + quick;
     imageStore(scatterGrid, cell, mix(vec4(albedo * light * sigma, sigma), last, keep));

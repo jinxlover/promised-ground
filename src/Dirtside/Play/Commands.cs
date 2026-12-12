@@ -50,13 +50,21 @@ public sealed partial class Commands : IPlayPart
     /// <summary>v0.2.1: the side the person plays (PlayContext.Me), read each frame: "mine" in every test here. The developer's cheat works only in a war played as the humans.</summary>
     private static Side _me = Side.Humans; private static int _firstNest; /* v0.2.1: the first nest's group number (a nest's card counts from it) */
     private static bool Mine(in GroupInfo g) => g.Side == _me || _bugs;
+    /// <summary>v0.3.8 (light, G27): the middle of the groups in hand, a metre up, in picture metres (null: none in hand). The film blur focuses there when it is on the
+    /// screen (Picture.Draw). Over the array, no garbage.</summary>
+    private Vector3? ChosenMiddle(PlayContext c)
+    {
+        if (_chosen.Count == 0) return null; float x = 0, z = 0; var n = 0;
+        for (var i = 0; i < _n; i++) if (_g[i].Able > 0 && _chosen.Contains(_g[i].Number)) { x += _g[i].X; z += _g[i].Z; n++; }
+        return n == 0 ? null : c.Live.Place(x / n, z / n, 1f);
+    }
     private static bool Guns(in GroupInfo g) => g.Kind is GroupKind.Howitzers or GroupKind.Mortars;
     private int Find(int number) { for (var i = 0; i < _n; i++) if (_g[i].Number == number) return i; return -1; }
     private void Say(string words) { _said = words; _saidUntil = _now + 3.5f; }
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; _me = c.Me; _firstNest = c.Battle is Dirtside.Sim.Battle.BattleSim bs ? bs.FirstHousehold : c.Battle is Net.RemoteWar online ? online.FirstHousehold : 0; /* v0.3: the online guest's war tells it too */ _bugs = _me == Side.Humans && c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); if (!_landed) Landing(c); /* v0.3.3 (v033-playtest, P5): the landing's squads on 1, Engineers on 2 (CommandsLanding.cs) */ _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i])) && !Partial(k)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k); MenTick(c); TruckTick(c); ManQueueTick(c); c.ChosenMan = ChosenMan(); /* the man T takes: the one clicked (v0.1.1), kept up to date each frame */ Builder(c); _fc = c; Return(c);
+        _now += input.Dt; _me = c.Me; _firstNest = c.Battle is Dirtside.Sim.Battle.BattleSim bs ? bs.FirstHousehold : c.Battle is Net.RemoteWar online ? online.FirstHousehold : 0; /* v0.3: the online guest's war tells it too */ _bugs = _me == Side.Humans && c.Battle is ICheatable { } k2 && k2.On(CheatKind.CommandBugs); _n = c.Battle.CopyGroups(_g); Picture.FocusOn = ChosenMiddle(c); /* v0.3.8 (light, G27): the close-up focus */ if (!_landed) Landing(c); /* v0.3.3 (v033-playtest, P5): the landing's squads on 1, Engineers on 2 (CommandsLanding.cs) */ _drop.Clear(); foreach (var k in _chosen) if (Find(k) is var i && (i < 0 || _g[i].Able == 0 || !Mine(_g[i])) && !Partial(k)) _drop.Add(k); foreach (var k in _drop) _chosen.Remove(k); MenTick(c); TruckTick(c); ManQueueTick(c); c.ChosenMan = ChosenMan(); /* the man T takes: the one clicked (v0.1.1), kept up to date each frame */ Builder(c); _fc = c; Return(c);
         if (c.Direct != DirectView.None) { StopFollow(); _hand = Hand.Free; _fires.Clear(); _ghostN = _planN = 0; _over = -1; _want = Want.None; return; } // driving a body by hand: the commander's hands stand down (DirectPart.cs)
         if (_hand != Hand.Right) _force = false; // only the right button's order, released this frame, is forced
         _mouse = input.Mouse; _shift = input.Shift; _alt = input.Alt; _ctrl = input.Ctrl; /* v0.3.5 (v035-orders, C10): Ctrl+right-click, Fire here (CommandsIntent.cs) */ _at = input.OverPanel ? null : c.Ground(input.Mouse); _over = -1; Chase(c); StripTick(input);

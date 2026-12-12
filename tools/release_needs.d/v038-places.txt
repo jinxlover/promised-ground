@@ -1,0 +1,36 @@
+# v0.3.8 (v038-places, G22, G26): every new file the game opens: each layer's height (tools/blender/humans/make_materials.py), the close-up detail kinds
+# and their list (tools/textures/make_detail.py). Places/LayerTextures.cs stops the load without them. Fold into tools/release_needs.txt (release_needs.py reads both).
+assets/textures/places/detail.json
+assets/textures/places/00_concrete.h.png
+assets/textures/places/01_plate.h.png
+assets/textures/places/02_iron.h.png
+assets/textures/places/03_steel.h.png
+assets/textures/places/04_rust.h.png
+assets/textures/places/05_brass.h.png
+assets/textures/places/06_brick.h.png
+assets/textures/places/07_sheet.h.png
+assets/textures/places/08_timber.h.png
+assets/textures/places/09_burlap.h.png
+assets/textures/places/10_lumps.h.png
+assets/textures/places/11_orange.h.png
+assets/textures/places/12_bone.h.png
+assets/textures/places/13_belt.h.png
+assets/textures/places/14_grate.h.png
+assets/textures/places/15_glow.h.png
+assets/textures/places/16_fire.h.png
+assets/textures/places/17_earth.h.png
+assets/textures/places/18_turf.h.png
+assets/textures/places/19_paste.h.png
+assets/textures/places/20_shell.h.png
+assets/textures/places/21_copperrib.h.png
+assets/textures/places/22_resin.h.png
+assets/textures/places/23_sap.h.png
+assets/textures/places/24_blackglass.h.png
+assets/textures/places/detail_00_paint.png
+assets/textures/places/detail_01_cast.png
+assets/textures/places/detail_02_felt.png
+assets/textures/places/detail_03_scratch.png
+assets/textures/places/detail_04_soil.png
+assets/textures/places/detail_05_grain.png
+assets/textures/places/detail_06_pores.png
+assets/textures/places/detail_07_grit.png

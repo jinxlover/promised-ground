@@ -15,7 +15,7 @@ public sealed unsafe class ShoreMirror : IDisposable
     /// <summary>1 when this frame's set holds last frame's picture and depth and they belong to this view (no cut, no fresh TAA), else 0: then water mirrors the sky only.
     /// Read by LookSlots.Shore into frame.lookShore2.x; written by <see cref="Point"/>, before the look slots.</summary>
     public static float Ready { get; private set; }
-    /// <summary>How far from the eye (m) the ground is drawn with the mirror (shaders/ground_mirror.frag), 0: nowhere. LookSlots.Shore sets it each frame from
+    /// <summary>How far from the eye (m) the ground is drawn with the mirror (shaders/ground_near.frag, NEAR_MIRROR), 0: nowhere. LookSlots.Shore sets it each frame from
     /// look.shore.mirrorReach and the hero share; Ground/GroundPass.cs reads it.</summary>
     public static float NearReach { get; set; }
 

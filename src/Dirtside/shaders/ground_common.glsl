@@ -7,7 +7,8 @@ layout(push_constant) uniform Push
 {
     mat4 viewProj;
     vec4 origin; // xy picture origin wrapped to 512 m (detail textures), zw whole (large patterns)
-    vec4 misc;   // grass and stones: x instances a cell, y first cell. Land: x 1 / the map's width (0: no map), y how dark the unseen is. All: z radians a pixel, w 1 in a shadow map
+    vec4 misc;   // grass and stones: x instances a cell, y first cell. Land: x 1 / the map's width (0: no map), y how dark the unseen is. All: z radians a pixel, w 1 in a shadow map;
+                 // v0.3.8 (G23): in the colour and depth passes w is look.soil.nearDepth instead, the near relief's reach (m; ground_near.frag reads it)
 } pc;
 
 struct Patch
@@ -68,13 +69,14 @@ float lifeNoise(vec2 p, float size, uint salt)
     float c = lifeHash(uint(i.x) * 73856093u ^ uint(i.y + 1) * 19349663u ^ salt), d = lifeHash(uint(i.x + 1) * 73856093u ^ uint(i.y + 1) * 19349663u ^ salt);
     return mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
 }
-// 0 dead, 1 alive. whole: the land's own place (m); height (m); wet and water from the land's kinds.
-float living(vec2 whole, float height, float wet, float water)
+// The sum that decides it, before the cut at 0.5 (v0.3.8, G13: the open ground widens the cut to the pixel, so its edge never follows the kinds' grid).
+float livingSum(vec2 whole, float height, float wet, float water)
 {
     float wide = lifeNoise(whole, 1900.0, 0x51u), mid = lifeNoise(whole, 420.0, 0xA3u), high = clamp((height + 20.0) / 190.0, 0.0, 1.0), shore = (water - 0.5) * 32.0;
-    float life = 0.5 + (wide - 0.5) * 1.1 + (mid - 0.5) * 0.45 + wet * 0.45 + 0.35 * smoothstep(-14.0, -4.0, shore) - (high - 0.35) * 0.7 + (frame.lookGround.x - 0.5) * 1.6;
-    return smoothstep(0.42, 0.58, life);
+    return 0.5 + (wide - 0.5) * 1.1 + (mid - 0.5) * 0.45 + wet * 0.45 + 0.35 * smoothstep(-14.0, -4.0, shore) - (high - 0.35) * 0.7 + (frame.lookGround.x - 0.5) * 1.6;
 }
+// 0 dead, 1 alive. whole: the land's own place (m); height (m); wet and water from the land's kinds.
+float living(vec2 whole, float height, float wet, float water) { return smoothstep(0.42, 0.58, livingSum(whole, height, wet, water)); }
 // Ratio of two look colours, so a colour equal to the one it replaces changes nothing.
 vec3 lookRatio(vec3 a, vec3 b) { return a / max(b, vec3(1e-4)); }
 

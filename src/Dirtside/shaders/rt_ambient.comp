@@ -21,6 +21,10 @@ layout(set = 1, binding = 5) uniform sampler2D ambVelocity;                     
 layout(set = 1, binding = 6, rgba16f) uniform image2D ambNow;                   // half size: this frame's blended result
 layout(set = 1, binding = 7, rgba16f) uniform readonly image2D ambDepthBefore;  // half size: r linear depth, g frames blended so far
 layout(set = 1, binding = 8, rgba16f) uniform image2D ambDepthNow;
+// v0.3.8 (light, G15): the land's own colour where a ray lands on the ground (Ground/LandMap.cs, north up, sRGB, as the far ground reads it), and how burnt the ground is
+// round where the camera looks (Render/Rt/BurntNear.cs: r 0 untouched .. 1 burnt through, from the war's own record of the soil).
+layout(set = 1, binding = 9) uniform sampler2D ambLand;
+layout(set = 1, binding = 10) uniform sampler2D ambBurnt;
 #define AMB_STILL 30000.0
 #define AMB_FAR 60000.0
 #define AMB_NONE -1.0
@@ -34,6 +38,9 @@ layout(push_constant) uniform Push
 {
     vec4 params; // x mode, y 1 = no last frame (a cut, or TAA told to start afresh), z how far last frame's depth may be off (share of the depth), w most of the result last frames may be
     vec4 more;   // x rebuild: depth gap that weighs 1/e (share), y rebuild: fall-off by distance, z depth nearer than this is the held view, w ray start: more per metre from the camera
+    vec4 land;   // v0.3.8 (light, G15): x 1 / the land map's width (0: no map), yz the picture's origin on the map (m), w 1 when the burnt picture holds anything
+    vec4 burnt;  // xy its corner on the map (m), z 1 / its width (m)
+    vec4 gain;   // xyz one over the land map's mean colour (linear): the land's colour shifts the look's ground bounce from place to place, not on the whole
 } pc;
 
 float ambLinear(float d) { return frame.skyColour.w / max(d, 1e-7); }
@@ -78,7 +85,31 @@ vec3 ambRay(vec3 n, vec3 t, vec3 b, float u1, float u2, int i)
 // A ray that finds nothing within its reach: the sky's light as shade() has always counted it (frame.skyColour, the same from every side), and
 // below the horizon the land's bounce. Not skyRadiance(): the sky as drawn is 2 to 13 times darker than that fill (planet.json sky against
 // horizon and zenith), and open ground would lose most of its light.
-vec3 ambSky(vec3 d) { return mix(frame.groundColour.rgb, frame.skyColour.rgb, smoothstep(-0.15, 0.0, d.y)); }
+// v0.3.8 (light, G15): brighter on the sun's side, darker away from it, the same over the whole sky (lighting.glsl skyFillSide works out what a surface takes of it).
+vec3 ambSky(vec3 d)
+{
+    vec3 across = vec3(frame.sunDirection.x, 0.0, frame.sunDirection.z);
+    float len = length(across), side = len > 1e-4 ? frame.lookLight.z * dot(vec3(d.x, 0.0, d.z), across / len) * smoothstep(-0.05, 0.1, frame.sunDirection.y) : 0.0;
+    return mix(frame.groundColour.rgb, frame.skyColour.rgb * (1.0 + side), smoothstep(-0.15, 0.0, d.y));
+}
+
+// v0.3.8 (light, G15): what colour the ground is where a ray lands on it: the look's ground bounce (tone, planet.json look.bounce) times the land's own colour there
+// against its mean over the whole map (lilac fungus, grey ash, the land map the far ground draws), and charred where the war burnt it through, so burnt ground throws
+// almost nothing back. Without a map, the look's one ground colour as before.
+vec3 ambGround(vec3 hit, vec3 tone)
+{
+    if (pc.land.x <= 0.0)
+        return tone;
+    vec2 whole = hit.xz + pc.land.yz;
+    vec3 land = min(tone * pow(textureLod(ambLand, whole * pc.land.x + 0.5, 2.0).rgb, vec3(2.2)) * pc.gain.xyz, vec3(1.0));
+    if (pc.land.w > 0.0)
+    {
+        vec2 at = (whole - pc.burnt.xy) * pc.burnt.z;
+        if (all(greaterThanEqual(at, vec2(0.0))) && all(lessThanEqual(at, vec2(1.0))))
+            land = mix(land, LOOK(LOOK_CHAR), smoothstep(0.15, 0.9, textureLod(ambBurnt, at, 0.0).r));
+    }
+    return land;
+}
 
 // How much of the light from l a hit surface takes. A hit says nothing of which way its surface faces: the ground faces up, leaning a little
 // to where the ray came from (back); anything else may face any way that sees the ray, and takes the mean of them all.
@@ -121,7 +152,7 @@ vec3 ambBounce(vec3 o, vec3 d, out float far)
         float window = clamp(1.0 - pow(dist2 / (lp.w * lp.w), 2.0), 0.0, 1.0);
         light += frame.pointLights[i * 2 + 1].rgb * (window * window / (dist2 + 1.0) * ambFacing(ground, back, to * inversesqrt(max(dist2, 1e-4))));
     }
-    vec3 colour = tone.rgb * light + AMB_GLOW * max(tone.a, 0.0);
+    vec3 colour = (ground ? ambGround(hit, tone.rgb) : tone.rgb) * light + AMB_GLOW * max(tone.a, 0.0);
     // One ray a pixel: a ray that lands beside an explosion must not leave a bright speck for the frames after to smear (about six times white at this exposure).
     return min(colour, vec3(6.0 / max(frame.lookFog.z, 0.1)));
 }

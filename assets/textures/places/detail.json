@@ -1,0 +1,37 @@
+{
+ "size": 512,
+ "kinds": [
+  {
+   "name": "paint",
+   "tile": 0.3
+  },
+  {
+   "name": "cast",
+   "tile": 0.3
+  },
+  {
+   "name": "felt",
+   "tile": 0.25
+  },
+  {
+   "name": "scratch",
+   "tile": 0.4
+  },
+  {
+   "name": "soil",
+   "tile": 0.3
+  },
+  {
+   "name": "grain",
+   "tile": 0.4
+  },
+  {
+   "name": "pores",
+   "tile": 0.4
+  },
+  {
+   "name": "grit",
+   "tile": 0.3
+  }
+ ]
+}

@@ -20,6 +20,7 @@ layout(set = 1, binding = 3) uniform sampler2D velocityNow;
 layout(push_constant) uniform Push
 {
     vec4 params; // x focus distance (m, along the view axis), y blur in px per unit of relative depth, z max blur px, w taps
+    vec4 more;   // v0.3.8 (light, G08): x a blur narrower than this (px, at this size) takes a quarter of the taps (look.light.dofSmall)
 } pc;
 
 float viewDepth(float d) { return frame.skyColour.w / max(d, 1e-7); }
@@ -60,7 +61,9 @@ void main()
         return;
     }
 
-    int taps = int(pc.params.w);
+    // v0.3.8 (light, G08): a small circle is filled as well by a quarter of the taps (at least 8): most of a close view is only a little out of focus, and
+    // the full count there was most of the blur's cost.
+    int taps = coc < pc.more.x ? max(int(pc.params.w) / 4, 8) : int(pc.params.w);
     float centreZ = viewDepth(centreDepth);
     vec3 sum = centre;
     float weight = 1.0;
