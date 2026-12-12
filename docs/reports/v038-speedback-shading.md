@@ -5,7 +5,7 @@ Goal: win back GPU time in lighting without changing the picture. Ideas from
 `E:/Dirtside-data/v038-prep/speed-back-study.json` (with the sceptics' corrections).
 
 ## Status
-- All built. Release build passes; all 229 shaders compile fresh on the processor
+- All built, PR #21 (issue #20). Release build passes; all 229 shaders compile fresh on the processor
   (a shader broken on purpose was caught, then put back). Not run on the card: the lead measures.
 
 ## Built
