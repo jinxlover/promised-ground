@@ -40,7 +40,7 @@ public sealed partial class BattleSim
         m.Seat.Size(5 * places); /* v0.3.3 (contract): two more blocks, GrowClock (v033-ages) and FlightClock (v033-bomber) */ _placeUse = new int[places]; _placeMost = new int[places];
         m.Inside = Math.Clamp((int)MathF.Round(Td.Inside), 1, HiveMind.InsideMost); m.InBody = new int[HiveMind.TunnelsMost * m.Inside]; m.InDue = new int[m.InBody.Length]; m.InOut = new byte[m.InBody.Length];
         m.Route = new int[n * HiveMind.RouteMost]; m.RouteN = new int[n]; m.RouteK = new int[n]; m.RouteAt = new int[n]; m.RouteTo = new Told[n]; m.InTunnel = new int[n]; m.CameOut = new int[n]; Array.Fill(m.CameOut, -100000);
-        _errand = new byte[_b.Length]; _joinWay = new int[_b.Length]; m.Held = new bool[n]; // v0.2.1 (playable bugs): a joining Psybug's way, the person's held nests
+        _errand = new byte[_b.Length]; _joinWay = new int[_b.Length]; m.Held = new bool[n]; m.HeldOrder = new Told[n]; m.AnsweredAt = new int[n]; Array.Fill(m.AnsweredAt, -100000); /* v0.3.9 (contract; v039-hive) */ // v0.2.1 (playable bugs): a joining Psybug's way, the person's held nests
     }
 
     // ---- Who may go.

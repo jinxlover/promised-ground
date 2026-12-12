@@ -53,6 +53,8 @@ internal struct Task { public Duty Duty; public float X, Z; public int Node, Oth
 internal struct Body
 {
     public int Id, Group, Slot, Target, Carrier, Carries; public byte Kind, Shell; public Role Role; public Side Side; public Act Act; public bool InTrench, Up, Down, Stable, Gone, Riding, Broken, Rushed, Claimed;
+    /// <summary>v0.3.9 (contract; v039-chain): he leads as a stand-in. Copied with him when he changes squad.</summary>
+    public bool Acting;
     public int Node; public float X, Z, VX, VZ, Yaw, AimYaw, ActTime, Hp, Full, Pace, Skill, WX, WZ; public ushort PartsLost; public Dice Dice;
     /// <summary>Build 4, thrown by a blast: speed upwards (m/s) and height above the ground (m); 0 when on the ground (the blast-rules track). AimPitch: the gun's or rifle's elevation while driven by hand.</summary>
     public float VY, Air, AimPitch;
@@ -219,6 +221,15 @@ internal sealed class Squad
     public int StruckAt = -100000;
     /// <summary>v032-field (G16): the middle of the bugs the squad heard at its last look (where a flare goes). Worked out at each look.</summary>
     [Made("v0.3.2: worked out at each look")] public float HeardX, HeardZ;
+    // ---- v0.3.9 (contract). Each owned by the track named; saved unless marked Made; until it fills them they change nothing. Set back by Fresh039 (BattleSim.V039.cs).
+    /// <summary>v039-chain. Split: the player split it off (K, Ctrl+number): it joins no group by itself until J. Routed: it routed and has had no sergeant since. RoutLeg: 0 none, 1 running to the
+    /// yard, 2 healing, 3 reserve. RoutTo: the hospital's Number, -1 the ship. RoutX, RoutZ: the yard. Chief: the body whose presence steadies the men (own sergeant, else the group's nearest), -1 none.</summary>
+    public bool Split, Routed; public byte RoutLeg; public int RoutTo = -1; public float RoutX, RoutZ; [Made("v0.3.9: worked out each second")] public int Chief = -1;
+    /// <summary>v039-orders. HurtAt: the tick a man of it was last hurt by a bug. LineState: 0 none, 1 fell back by itself, 2 waiting near a lost spot, 3 going back. HasLast, LastOrder: the
+    /// person's last order, which it carries out.</summary>
+    public int HurtAt = -100000; public byte LineState; public bool HasLast; public Dirtside.Sim.Order LastOrder;
+    /// <summary>v039-posts. Manning: it went to man a defence by itself; ManX, ManZ: where it stood; ManPost: the Gun nest post it works, -1 none.</summary>
+    public bool Manning; public float ManX, ManZ; public int ManPost = -1;
     public Squad(int size) { PlanSector = new byte[size]; PlanTarget = new int[size]; Array.Fill(PlanTarget, -1); PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; PostYaw = new float[size]; Array.Fill(PostYaw, float.NaN); PendX = new float[size]; PendZ = new float[size]; PendYaw = new float[size]; PendAt = new int[size]; Array.Fill(PendAt, -1); QX = new float[size * BattleSim.QueueMost]; QZ = new float[size * BattleSim.QueueMost]; QYaw = new float[size * BattleSim.QueueMost]; }
 }
 
@@ -305,6 +316,8 @@ internal sealed class Battery
     /// seen bug last crossed. Quick: quick salvos left. WalkDir: the way a Walk steps (unit, away from the guns); Step of Steps. Waiting: held back by ours inside.</summary>
     public byte Mode; public bool Accepted, HasHold, HoldAccepted, Waiting; public FirePlan HoldPlan; public readonly Vector2[] HoldStake = new Vector2[16]; public Vector2 TripA, TripB, WalkDir;
     public float TripDepth, TripAt; public int Quick, Step, Steps;
+    /// <summary>v0.3.9 (contract; v039-upkeep): the player told it Hold or Hold fire: it starts nothing by itself. Saved.</summary>
+    public bool Kept;
 }
 
 /// <summary>A block of shells on the ground: the middle, its width along Along and its depth across it, and how many guns share it.</summary>

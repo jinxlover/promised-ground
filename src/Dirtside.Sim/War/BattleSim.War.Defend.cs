@@ -66,7 +66,7 @@ public sealed partial class BattleSim
     /// <summary>Whether a squad may go to the base's defence by itself now.</summary>
     private bool MayDefend(Squad q)
     {
-        if (q.Able == 0 || q.Aide != 0 || q.Trade != Trade.Soldiers || q.Holds || q.Forced || HoldsFire(q) || q.Enter >= 0 || q.Truck >= 0 || q.Band >= 0 && q.Band != q.I) return false;
+        if (q.Able == 0 || q.Aide != 0 || q.Trade != Trade.Soldiers || q.Holds || q.Forced || q.HoldFire /* v0.3.9 (contract): told Hold fire, even while it answers an attack */ || q.Enter >= 0 || q.Truck >= 0 || q.Band >= 0 && q.Band != q.I) return false;
         if (_steerI >= 0 && (q.I == _steerGroup || q.Band >= 0 && _steerGroup >= 0 && _squads[_steerGroup].Band == q.Band)) return false;
         if (q.QueueN > 0 || q.Patrols || q.Follows >= 0 || LiftOfSquad(q.I) >= 0) return false; return true;
     }

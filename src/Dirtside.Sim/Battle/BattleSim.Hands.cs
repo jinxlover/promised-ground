@@ -28,6 +28,7 @@ public sealed partial class BattleSim
     /// <summary>A squad's order from the player: now, or after what it does (Shift). False: not one of these.</summary>
     private bool GiveHands(Squad q, in Told o, float x, float z)
     {
+        if (o.Kind is OrderKind.Move or OrderKind.Attack && _w is not null && !o.Then && (_byHand || q.LineState == 3)) { var took = false; MountAt(q, o, ref took); if (took) return true; } // v0.3.9 (contract; v039-posts): only a person's click, or orders' way back to the line, mans a defence
         if (o.Kind == OrderKind.Post) { Posted(q, o); return true; }
         if (o.What == 2 && o.Kind is OrderKind.Move or OrderKind.Attack && _w is not null && Enter(q, o)) { q.Holds = false; q.Forced = o.Force; NotFellBack(q); return true; } // into a bunker or a truck (BattleSim.War.Garrison.cs); else an ordinary move. A new order: Hold (H) is over
         if (!Walks(o.Kind)) return false;

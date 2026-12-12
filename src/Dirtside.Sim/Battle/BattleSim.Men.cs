@@ -42,6 +42,7 @@ public sealed partial class BattleSim
         if (b.Port >= 0 && b.Within < 0 && q.Enter >= 0 && _w is not null) { if (i == q.Fetcher && b.Load == 0 && CanFetch(q)) FetchWar(i, ref b, q, fx); else Approach(i, ref b, b.Load != 0); return; } // told into a bunker: to its door; its runner out for a crate first, his place kept (BattleSim.War.Garrison.cs)
         if (q.Truck >= 0 && Boards(i, ref b, q)) return; if (t.Duty == Duty.Help && Helps(i, ref b, ref t, fx)) return; if (t.Duty == Duty.Fetch) { b.Job = BodyJob.Runner; if (_w is null) Fetch(i, ref b, q, fx); else FetchWar(i, ref b, q, fx); return; } if (t.Duty == Duty.Build && Building(i, ref b, q, ref t, fx)) return;
         if (b.Role == Role.Crew) { Served(i, ref b, q, fx); return; }
+        if (_w is not null && q.ManPost >= 0) { var took = false; ManWork(i, ref b, q, fx, ref took); if (took) return; } // v0.3.9 (contract; v039-posts): he works the Gun nest's gun
         if (think) Look(i, ref b, q, fx);
         if (_aside[i] != 0) { StepAside(i, ref b); return; } // a launcher clearing his back-blast (BattleSim.Rockets.cs)
         var cared = CareSpot(i, ref b, q, t, think, out var tx, out var tz, out var duck); var tn = cared ? -1 : t.Node; // Build 5 self-care (BattleSim.SelfCare.cs): his own spot for now, never the squad's order

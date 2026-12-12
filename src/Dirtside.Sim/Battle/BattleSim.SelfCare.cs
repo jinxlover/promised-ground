@@ -49,7 +49,8 @@ public sealed partial class BattleSim
         var n = FirstBug; if (_careX.Length != n) { _careX = new float[n]; _careZ = new float[n]; _careUntil = new float[n]; _duckUntil = new float[n]; _careKind = new byte[n]; _careFor = new int[n]; _careAt = new int[n]; Array.Fill(_careAt, -100000); }
         BaseSize(); AssignSize(); FootSize(); // v0.3.1 (plan 05 2.1): the base layer's room (BattleSim.FootBase.cs)
         if (_fellAt.Length != Infantry) { _fellAt = new int[Infantry]; Array.Fill(_fellAt, -100000); } if (_fellBack.Length != Infantry) _fellBack = new bool[Infantry];
-        if (_tick % 5 == 0) { Dangers(); HullMarks(); /* v0.3.1 (plan 05 M-q): bugs at our vehicles' hulls */ } if (_tick % 10 == 3) Lanes(); if (_tick % ISimView.TicksPerSecond == 11) for (var k = 0; k < Infantry; k++) Hopeless(_squads[k]); if (_tick % ISimView.TicksPerSecond == 13) DefendTick(); if (_tick % ISimView.TicksPerSecond == 9) CrewTick(); if (_tick % ISimView.TicksPerSecond == 10 && _w is not null) { Rallies(); Remnants(); CratesAgain(); } /* M-f: where broken men run */ /* v0.3.1 (plan 05 H3): gun crews break and run, and come back (War/BattleSim.War.FootCrews.cs) */ // v0.1.3 (orders, #9): squads go for bugs in the base (War/BattleSim.War.Defend.cs)
+        if (_tick % 5 == 0) { Dangers(); HullMarks(); /* v0.3.1 (plan 05 M-q): bugs at our vehicles' hulls */ } if (_tick % 10 == 3) Lanes(); if (_tick % ISimView.TicksPerSecond == 11) for (var k = 0; k < Infantry; k++) Hopeless(_squads[k]); if (_tick % ISimView.TicksPerSecond == 13) DefendTick(); if (_tick % ISimView.TicksPerSecond == 9) CrewTick(); if (_tick % ISimView.TicksPerSecond == 10 && _w is not null) { Rallies(); Remnants(); StepChain(); CratesAgain(); } /* M-f: where broken men run */ /* v0.3.1 (plan 05 H3): gun crews break and run, and come back (War/BattleSim.War.FootCrews.cs) */ // v0.1.3 (orders, #9): squads go for bugs in the base (War/BattleSim.War.Defend.cs)
+        if (_w is not null) { if (_tick % ISimView.TicksPerSecond == 12) ManTick(); if (_tick % ISimView.TicksPerSecond == 15) BackToLine(); } // v0.3.9 (contract; v039-posts, v039-orders)
         SergeantTick(); // v0.1.2 (sergeant W5): kit, Give orders, squads told onto a bug (War/BattleSim.War.Sergeant.cs)
     }
 
@@ -278,8 +279,8 @@ public sealed partial class BattleSim
         else
         {
             _fellAt[q.I] = _tick; var o = new Dirtside.Sim.Order(OrderKind.Back, q.I);
-            if (q.Band >= 0) { GiveToBand(q, o); for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) { _fellAt[k] = _tick; _fellBack[k] = _squads[k].Order == Order.FallBack; _squads[k].CoverUntil = cover; } }
-            else { GiveSquad(q, o); _fellBack[q.I] = q.Order == Order.FallBack; q.CoverUntil = cover; } // after the order (Obey clears the mark): on arrival they hold there
+            if (q.Band >= 0) { GiveToBand(q, o); for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) { _fellAt[k] = _tick; _fellBack[k] = _squads[k].Order == Order.FallBack; _squads[k].CoverUntil = cover; } if (_w is not null) FellBackAlone(q.Band >= 0 ? _squads[q.Band] : q); /* v0.3.9 (contract; v039-orders): once, with the head */ }
+            else { GiveSquad(q, o); _fellBack[q.I] = q.Order == Order.FallBack; q.CoverUntil = cover; if (_w is not null) FellBackAlone(q); } // after the order (Obey clears the mark): on arrival they hold there
         }
         Log(q.I, true, Side.Humans, Choice.FallBack, why == "overrun" ? Why.Crowded : why == "out of ammo" ? Why.Empty : why == "shaken" ? Why.Afraid : why == "early" ? Why.OthersAgree : why == "pinned" ? Why.Pinned /* v0.3.2 (contract; v032-field) */ : Why.Losses, q.X, q.Z, -1);
         if (_w is not null) Lost();

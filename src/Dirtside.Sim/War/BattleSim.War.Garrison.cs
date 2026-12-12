@@ -300,7 +300,7 @@ public sealed partial class BattleSim
         var men = s.Men!; for (var k = 0; k < men.Length; k++)
         {
             var v = men[k]; if (v < 0 || (uint)v >= (uint)_b.Length || (uint)_b[v].Group >= (uint)Infantry) continue; var q = _squads[_b[v].Group]; if (q.Enter != s.Number) continue; Leave(q, s);
-            var to = Behind(q); Send(q, Order.FallBack, to.X, to.Y); q.Suspended = false; Log(q.I, true, Side.Humans, Choice.FallBack, Why.UnderFire, to.X, to.Y, -1);
+            var to = Behind(q); Send(q, Order.FallBack, to.X, to.Y); FellBackAlone(q); /* v0.3.9 (contract; v039-orders) */ q.Suspended = false; Log(q.I, true, Side.Humans, Choice.FallBack, Why.UnderFire, to.X, to.Y, -1);
         }
     }
 

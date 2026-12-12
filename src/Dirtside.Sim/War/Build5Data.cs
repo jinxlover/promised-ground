@@ -32,7 +32,7 @@ public sealed partial class BattleData
 
     /// <summary>The repair depot (the owner's Q4; supply W2, vehicles-wire W4). Reach: vehicles parked this near are mended (m); AtOnce: how many at a time; Mend: health a second;
     /// IronPer: health mended for one iron; RocketsRoom: rockets it stores; DriveBelow: idle damaged trucks below this share of health drive there by themselves.</summary>
-    public sealed record RepairDepotData(float Reach = 25, int AtOnce = 2, float Mend = 40, float IronPer = 100, int RocketsRoom = 64, float DriveBelow = 0.5f);
+    public sealed record RepairDepotData(float Reach = 25, int AtOnce = 2, float Mend = 40, float IronPer = 100, int RocketsRoom = 64, float DriveBelow = 0.5f, /* v0.3.9 (contract; v039-upkeep): no bug within Calm m before a vehicle goes; a depot at most CallReach m away */ float Calm = 80, float CallReach = 600);
 
     /// <summary>Wrecks (C11): seconds a team of workers takes to clear one; IronBack: the share of the vehicle's iron that clearing gives back.</summary>
     public sealed record WrecksData(float ClearSeconds = 30, float IronBack = 0.25f);
