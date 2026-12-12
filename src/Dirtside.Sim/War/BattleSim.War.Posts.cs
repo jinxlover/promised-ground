@@ -183,11 +183,11 @@ public sealed partial class BattleSim
     partial void PostStack(Structure s)
     {
         if (s.Side != Side.Humans) return; if ((uint)s.Post >= (uint)_posts.Length) { s.Crew = 0; if (s.Why.Length == 0) s.Why = PostNoRoom; return; }
-        var p = _posts[s.Post]; s.Crew = PostCrewAble(p, out _); var sky = p.Kind == PostSky; var g = sky ? Good.Shells : Good.Cartridges; var one = sky ? Math.Max(1, _d.SkyGun.PerShell) : Math.Max(1, _d.Supply.RoundsPerCrate);
+        var p = _posts[s.Post]; s.Crew = PostCrewAble(p, out _); var man = p.Kind == PostNest ? ManningSquad(s.Post) : -1; if (man >= 0) s.Crew++; /* v0.3.9 (v039-posts): a rifle squad's man works the gun */ var sky = p.Kind == PostSky; var g = sky ? Good.Shells : Good.Cartridges; var one = sky ? Math.Max(1, _d.SkyGun.PerShell) : Math.Max(1, _d.Supply.RoundsPerCrate);
         var most = sky ? Math.Max(one, _d.SkyGun.Rounds) : Math.Max(one, _d.GunNest.Rounds);
         if (p.Rounds + one <= most && s.Has[(int)g] - s.Going[(int)g] > 0) { s.Has[(int)g]--; _w!.Out[1, (int)g]++; p.Rounds += one; }
-        var none = p.Rounds <= 0 && (sky || NestBelts(p) == 0);
-        s.Why = p.Owed || p.Coming ? PostCrewComing /* v0.3.5 (v035-orders, C11) */ : Standing(_squads[FirstPostSquad + s.Post]) == 0 ? (p.Refused != 0 && _tick - p.RefusedAt < 5 * ISimView.TicksPerSecond ? RecrewRefused(p.Refused) : PostNoCrew) : p.Broken ? PostCrewRan : !none || s.Has[(int)g] > 0 ? "" : sky ? NoShells(s)
+        var none = p.Rounds <= 0 && (sky || NestBelts(p) == 0 && (man < 0 || _manBelt[man] + _manSpare[man] == 0));
+        s.Why = p.Owed || p.Coming ? PostCrewComing /* v0.3.5 (v035-orders, C11) */ : man >= 0 ? none && s.Has[(int)g] <= 0 ? PostNoCartridges : "" : Standing(_squads[FirstPostSquad + s.Post]) == 0 ? (p.Refused != 0 && _tick - p.RefusedAt < 5 * ISimView.TicksPerSecond ? RecrewRefused(p.Refused) : PostNoCrew) : p.Broken ? PostCrewRan : !none || s.Has[(int)g] > 0 ? "" : sky ? NoShells(s)
             : s.Coming[(int)Good.Cartridges] > 0 || Draw(s.X, s.Z, MathF.Max(0, _d.Supply.GunStackFrom), Good.Cartridges) is not null ? PostWaitingCartridges : PostNoCartridges;
     }
 
