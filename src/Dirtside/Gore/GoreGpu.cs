@@ -22,9 +22,11 @@ public sealed unsafe class LiveBuffer<T> : IDisposable where T : unmanaged
     public ByteSize64 Bytes => new((ulong)Length * (ulong)sizeof(T));
 
     /// <param name="mostRanges">See UploadBuffer: how many separate changed ranges are kept before they merge.</param>
-    public LiveBuffer(GpuContext gpu, int length, VkBufferUsageFlags usage = VkBufferUsageFlags.StorageBufferBit, int mostRanges = 32)
+    /// <param name="file">v0.3.8 (speed, G01): the maker's file and member, filled in by the compiler and handed on, so the uploads line names who really sends the bytes (not "GoreGpu..ctor").</param>
+    public LiveBuffer(GpuContext gpu, int length, VkBufferUsageFlags usage = VkBufferUsageFlags.StorageBufferBit, int mostRanges = 32,
+        [System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerMemberName] string member = "")
     {
-        Length = length; _up = new UploadBuffer(gpu, (long)length * sizeof(T), usage, mostRanges); _up.FlushAll(); // cleared
+        Length = length; _up = new UploadBuffer(gpu, (long)length * sizeof(T), usage, mostRanges, file, member); _up.FlushAll(); // cleared
     }
 
     /// <summary>All of it changed.</summary>

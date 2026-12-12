@@ -43,12 +43,13 @@ public sealed class LandMapGpu : IDisposable
         if (_newLand) { _newLand = false; _land.Flush(); Send(c, Land, _land.Buffer); } if (_newSeen) { _newSeen = false; _seen.Flush(); Send(c, Seen, _seen.Buffer); }
         if (_newGlow && _glow is not null && Glow is not null) { _newGlow = false; _glow.Flush(); Send(c, Glow, _glow.Buffer); }
     }
+    // v0.3.8 (light, G15): the rt ambient pass's rays (compute) read the land map too, so a send waits for their last read and its new layout is ready before them.
     private static void Send(CommandBuffer c, GpuImage to, VkBuffer from)
     {
-        to.Transition(c, VkImageLayout.TransferDstOptimal, VkPipelineStageFlags.FragmentShaderBit, VkPipelineStageFlags.TransferBit, VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
+        to.Transition(c, VkImageLayout.TransferDstOptimal, VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit, VkPipelineStageFlags.TransferBit, VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
         var copies = new VkBufferImageCopy[to.Mips]; long at = 0; for (var m = 0; m < to.Mips; m++) { int w = to.Width >> m, h = to.Height >> m; copies[m] = new VkBufferImageCopy { BufferOffset = new ByteSize64((ulong)at), ImageSubresource = new VkImageSubresourceLayers { AspectMask = VkImageAspectFlags.ColorBit, MipLevel = m, BaseArrayLayer = 0, LayerCount = 1 }, ImageExtent = new VkExtent3D { Width = w, Height = h, Depth = 1 } }; at += (long)w * h * 4; }
         c.CopyBufferToImage(from, to.Image, VkImageLayout.TransferDstOptimal, copies);
-        to.Transition(c, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.FragmentShaderBit, VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit);
+        to.Transition(c, VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit, VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit);
     }
     public void Dispose() { _land.Dispose(); _seen.Dispose(); Land.Dispose(); Seen.Dispose(); _glow?.Dispose(); Glow?.Dispose(); }
 }

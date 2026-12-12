@@ -56,10 +56,12 @@ public struct RtUniforms
     /// <summary>x frame number, y instances in the scene this frame, zw where the camera looks on the ground (picture x, z): the traced ground is finest round it.</summary>
     public Vector4 Frame;
 
-    public static RtUniforms From(RayBudget b, int frame, int instances, Vector2 focus = default) => new()
+    /// <param name="wide">v0.3.8 (speed, G04): a wide view (RayScene.Wide): the bounce goes on every other pixel at least, whatever the budget says. Applied here, where the
+    /// numbers go to the card, so the film's RayGovernor (which sets the budget after every frame) and the zoom never undo each other.</param>
+    public static RtUniforms From(RayBudget b, int frame, int instances, Vector2 focus = default, bool wide = false) => new()
     {
         Distances = new Vector4(b.SunDistance, b.AoDistance, b.GiDistance, b.SunStillBeyond),
-        Counts = new Vector4(b.AoRays, b.GiEvery, b.LightShadows, b.BoltShadowRange),
+        Counts = new Vector4(b.AoRays, Math.Max(b.GiEvery, wide ? 2 : 1), b.LightShadows, b.BoltShadowRange),
         Biases = new Vector4(b.Bias, b.BiasPerMetre, b.BounceShare, b.FogEvery),
         Frame = new Vector4(frame, instances, focus.X, focus.Y),
     };
@@ -141,6 +143,8 @@ public sealed unsafe class RayScene : IDisposable
     private int _count, _buildCount, _refitCount, _frame, _dropped;
 
     public RayBudget Budget { get; set; } = new();
+    /// <summary>v0.3.8 (speed, G04): the view is wider than planet.json look.frames.bounceWideFrom (set by FrameRenderer each frame): the bounce light on every other pixel.</summary>
+    public bool Wide { get; set; }
     /// <summary>Where the camera looks on the ground (picture x, z); the traced ground sets it (RtGround) and the shaders read it as rt.frame.zw.</summary>
     public Vector2 Focus { get; set; }
     private RtShapes? _shapes;
@@ -259,7 +263,7 @@ public sealed unsafe class RayScene : IDisposable
         for (var i = 0; i < _refitCount; i++) { _refits[i].RecordRefit(commands); _refits[i] = null!; }
         _buildCount = 0; _refitCount = 0;
         var count = Count;
-        _uniforms.As<RtUniforms>()[0] = RtUniforms.From(Budget, _frame++, count, Focus);
+        _uniforms.As<RtUniforms>()[0] = RtUniforms.From(Budget, _frame++, count, Focus, Wide);
         _uniforms.Flush(UniformBytes); _colours.Flush((ulong)count * 16);
         _tlas.Record(commands, count);
     }
