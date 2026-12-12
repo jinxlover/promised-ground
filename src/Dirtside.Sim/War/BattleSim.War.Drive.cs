@@ -664,6 +664,6 @@ public sealed partial class BattleSim
     /// <summary>What a vehicle's label adds now: "Reversing", "Waiting", "Can't get there", "Turning", "Bogged down"; null for nothing.</summary>
     private string? DriveSays(int truck) => !IsVehicle(truck) || _drive[truck - FirstTruck].Id != _b[truck].Id ? null : _drive[truck - FirstTruck].Says switch
     {
-        DriveSaysReversing => "Reversing", DriveSaysWaiting => "Waiting", DriveSaysCant => "Can't get there", DriveSaysTurning => "Turning", DriveSaysBogged => "Bogged down", _ => null,
+        DriveSaysReversing => "Reversing", DriveSaysWaiting => "Waiting", DriveSaysCant => "Can't get there", DriveSaysTurning => "Turning", DriveSaysBogged => "Bogged down", _ => MendSays(truck - FirstTruck), /* v0.3.9 (v039-upkeep): "Off to the repair depot" (BattleSim.War.RepairDepot.cs) */
     };
 }
