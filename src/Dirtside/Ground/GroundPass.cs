@@ -118,7 +118,10 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
             VkPipeline Colour(string v, string f, VertexInput? input, VkCullModeFlags cull) => Keep(Pipelines.CreateGraphics(gpu, _layout, v, f, input, SceneTargets.ColorFormat, SceneTargets.DepthFormat, cull, GraphicsOptions.TestOnly));
             VkPipeline Pre(string v, string f, VertexInput? input, VkCullModeFlags cull) => Keep(Pipelines.CreateGraphics(gpu, _layout, v, f, input, VkFormat.Undefined, SceneTargets.DepthFormat, cull));
             VkPipeline Cast(string v, string f, VertexInput? input) => Keep(Pipelines.CreateGraphics(gpu, _layout, v, f, input, VkFormat.Undefined, VkFormat.D32SFloat, VkCullModeFlags.None, ShadowPass.CasterOptions));
-            _colour = Colour("ground.vert", "ground.frag", null, VkCullModeFlags.BackBit); if (gpu.RateTexel > 0) _colourRate = Keep(Pipelines.CreateGraphics(gpu, _layout, "ground.vert", "ground.frag", null, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.BackBit, GraphicsOptions.TestOnly with { RateImage = true })); /* v0.3.3 (v033-perf 2d) */ _prepass = Pre("ground.vert", "ground_depth.frag", null, VkCullModeFlags.BackBit); _prepassCut = Pre("ground.vert", "ground_depth_cut.frag", null, VkCullModeFlags.BackBit);
+            _colour = Colour("ground.vert", "ground.frag", null, VkCullModeFlags.BackBit); if (gpu.RateTexel > 0) _colourRate = Keep(Pipelines.CreateGraphics(gpu, _layout, "ground.vert", "ground.frag", null, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.BackBit, GraphicsOptions.TestOnly with { RateImage = true })); /* v0.3.3 (v033-perf 2d) */
+            // v0.3.8 (G23): the near-ground pipeline (ground_near.frag: the open ground with its relief), for the land within look.soil.nearDepth of the eye; with the rate
+            // image where the card has one (only such pipelines may be bound in that scope; the image keeps near ground at full rate, it coarsens only far ground).
+            _colourNear = Colour("ground.vert", "ground_near.frag", null, VkCullModeFlags.BackBit); if (gpu.RateTexel > 0) _colourNearRate = Keep(Pipelines.CreateGraphics(gpu, _layout, "ground.vert", "ground_near.frag", null, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.BackBit, GraphicsOptions.TestOnly with { RateImage = true })); _prepass = Pre("ground.vert", "ground_depth.frag", null, VkCullModeFlags.BackBit); _prepassCut = Pre("ground.vert", "ground_depth_cut.frag", null, VkCullModeFlags.BackBit);
             _shadow = Cast("ground.vert", "ground_depth.frag", null); _shadowCut = Cast("ground.vert", "ground_depth_cut.frag", null); _sky = Colour("ground_sky.vert", "ground_sky.frag", null, VkCullModeFlags.None);
             _grass = Colour("ground_grass.vert", "ground_grass.frag", null, VkCullModeFlags.None); _grassPrepass = Pre("ground_grass.vert", "ground_depth.frag", null, VkCullModeFlags.None);
             _stones = Colour("ground_stones.vert", "ground_stones.frag", null, VkCullModeFlags.None); _stonesPrepass = Pre("ground_stones.vert", "ground_depth.frag", null, VkCullModeFlags.None); _stonesShadow = Cast("ground_stones.vert", "ground_depth.frag", null);
@@ -265,7 +268,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     {
         static float Wrap(double v) => (float)(v - Math.Floor(v / 512) * 512);
         commands.BindDescriptorSets(VkPipelineBindPoint.Graphics, _layout, 0, [_frame.Set, _set[0], Liquid.Set], []);
-        push = new Push { ViewProj = viewProj, Origin = new Vector4(Wrap(Tiles.OriginX), Wrap(Tiles.OriginZ), (float)Tiles.OriginX, (float)Tiles.OriginZ), Misc = new Vector4(Map.Scale, Unseen, _pixel, shadow) };
+        push = new Push { ViewProj = viewProj, Origin = new Vector4(Wrap(Tiles.OriginX), Wrap(Tiles.OriginZ), (float)Tiles.OriginX, (float)Tiles.OriginZ), Misc = new Vector4(Map.Scale, Unseen, _pixel, shadow > 0 ? shadow : LookSlots.SoilNearDepth /* v0.3.8 (G23): the near relief's reach */) };
         commands.PushConstants(_layout, Stages, ByteSize.Zero, push);
     }
 
@@ -288,7 +291,9 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     public void DrawLand(CommandBuffer commands, Matrix4x4 viewProj, bool rated)
     {
         Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(viewProj, planes); Bind(commands, viewProj, 0, out _lastPush); _planes0 = planes[0]; _planes1 = planes[1]; _planes2 = planes[2]; _planes3 = planes[3]; _planes4 = planes[4]; _planes5 = planes[5];
-        var land = rated && Rated ? _colourRate : _colour; Land(commands, planes, land, land, 0);
+        var land = rated && Rated ? _colourRate : _colour;
+        // v0.3.8 (G23): the squares within look.soil.nearDepth of the eye with the near-ground pipeline, while the close-up share is on (never at low quality).
+        var near = HeroShare.Last.X > 0 ? LookSlots.SoilNearDepth : 0; Land(commands, planes, land, land, 0, rated && Rated ? _colourNearRate : _colourNear, near);
     }
 
     /// <summary>v0.3.3 (v033-perf 2d): everything of the ground but the land: trenches, stones, grass, plants, the sky; then the patches go to the card.</summary>
@@ -300,24 +305,26 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         commands.BindPipeline(VkPipelineBindPoint.Graphics, _sky); commands.Draw(3, 1, 0, 0);
         _patches.Flush((long)_cursor * sizeof(GroundPatch));
     }
-    private VkPipeline _colourRate; private Vector4 _planes0, _planes1, _planes2, _planes3, _planes4, _planes5; private Push _lastPush;
+    private VkPipeline _colourRate, _colourNear, _colourNearRate; private Vector4 _planes0, _planes1, _planes2, _planes3, _planes4, _planes5; private Push _lastPush;
 
-    /// <summary>Draws the squares this matrix sees. In a shadow map whose texels are coarser than the grid, with fewer triangles.</summary>
-    private void Land(CommandBuffer commands, ReadOnlySpan<Vector4> planes, VkPipeline plain, VkPipeline cut, float texel)
+    /// <summary>Draws the squares this matrix sees. In a shadow map whose texels are coarser than the grid, with fewer triangles.
+    /// v0.3.8 (G23): with a <paramref name="near"/> pipeline and a <paramref name="nearDepth"/> over 0, the squares within that many metres of the eye are drawn with it.</summary>
+    private void Land(CommandBuffer commands, ReadOnlySpan<Vector4> planes, VkPipeline plain, VkPipeline cut, float texel, VkPipeline near = default, float nearDepth = 0)
     {
         commands.BindIndexBuffer(_grid.Buffer, new ByteSize64(0), VkIndexType.UInt32);
-        for (var which = 0; which < 2; which++) for (var l = 0; l < 3; l++)
+        var split = nearDepth > 0 && !near.IsNull();
+        for (var close = 0; close < (split ? 2 : 1); close++) for (var which = 0; which < 2; which++) for (var l = 0; l < 3; l++)
         {
             var first = _cursor;
             foreach (var n in Tiles.Nodes)
             {
-                if (n.Cut != (which == 1) || _cursor >= MaxPatches) continue;
+                if (n.Cut != (which == 1) || _cursor >= MaxPatches || (split && (n.Distance < nearDepth) != (close == 1))) continue;
                 // Untouched land is smooth: every fourth step is enough to throw its shadow.
                 var step = n.Size / GroundTiles.Quads; var want = texel <= 0 ? 0 : n.Patch.Layers.Y < 0 ? 2 : step >= 4 * texel ? 0 : step * 2 >= 4 * texel ? 1 : 2; if (want != l || !GroundTiles.BoxVisible(planes, n.Min, n.Max)) continue;
                 _patch[_cursor++] = n.Patch;
             }
             if (_cursor == first) continue;
-            commands.BindPipeline(VkPipelineBindPoint.Graphics, which == 1 ? cut : plain); commands.DrawIndexed(_strides[l].Count, _cursor - first, _strides[l].First, 0, first); LastTriangles += (long)_strides[l].Count / 3 * (_cursor - first);
+            commands.BindPipeline(VkPipelineBindPoint.Graphics, close == 1 ? near : which == 1 ? cut : plain); commands.DrawIndexed(_strides[l].Count, _cursor - first, _strides[l].First, 0, first); LastTriangles += (long)_strides[l].Count / 3 * (_cursor - first);
         }
     }
 
