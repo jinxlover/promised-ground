@@ -98,7 +98,7 @@ A household has about four Psybugs today and its neighbours' circles overlap, so
 
 ### 3.3 Wild: short, because it is rare
 1. **Waver,** about 15 seconds. They stop striking, stop lifting, and walk to the last circle they knew. Any circle that touches them ends it. Most cases end here.
-2. **Wild.** No sum, no carrying, no partners, a nerve that never breaks. What each kind does is the table in `DOCTRINE.md` 3b. They attack whatever moved last, their own kind too.
+2. **Wild.** No sum, no carrying, no partners, a nerve that never breaks. What each kind does is the table in `DOCTRINE.md` 3b. They attack whatever moved last, never their own kind (the owner, v0.3.9).
 3. **Back.** A link calms them in a few seconds. The hive sends one if the way is cheap, because partners are worth more than ground.
 
 ### 3.4 How humans use an overreach

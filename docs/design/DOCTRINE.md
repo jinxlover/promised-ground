@@ -135,7 +135,7 @@ A human *player* may fight more carefully than this. The computer commander lean
 - **What people feel.** Close to a Psybug or under a tower: pressure behind the eyes, a taste of copper, hands a little slow. Some hear a voice they know, from somebody buried. Command calls it fatigue. Signallers hear it in the static first, so a good one can tell roughly where a link is.
 - **Between battles:** a wild band is rare and talked about: a danger to both sides, until somebody brings it back or kills it.
 
-**You can see it from the highest camera.** Linked: they flow in lanes, turn together, breathe in time, step over each other. Wild: ragged, jerking, in every direction, fighting among themselves. The ear knows it too: one low tone under everything, felt more than heard, and then it stops.
+**You can see it from the highest camera.** Linked: they flow in lanes, turn together, breathe in time, step over each other. Wild: ragged, jerking, in every direction. (v0.3.9, the owner: bugs of one Hive never fight each other, wild or not; a wild nest joins another, else goes for the nearest enemy, else home.) The ear knows it too: one low tone under everything, felt more than heard, and then it stops.
 
 **Keeping it ours.** The idea of a swarm that falls apart without its leaders belongs to many stories. Ours is a partnership and not a master; it runs on grown copper; it includes the dead, ours among them; wild bugs lose their *care*, not only their orders. Don't use *synapse*, *hive mind*, *overlord*, or another game's rules, words or creature shapes for it.
 

@@ -87,7 +87,7 @@ public sealed partial class BattleSim
     /// (its nest waking pours it out, on the one thread). Any thread (reads only).</summary>
     private bool Resting(int i, in Body b) { var at = i < _rmAt.Length ? _rmAt[i] - 1 : -1; return (uint)at < (uint)_rooms.Length && _rooms[at] is { Stirred: false } && b.Hurt <= 0 && b.Act != Act.Dead; }
 
-    private int NearestPlace(float x, float z) { var best = -1; var bd = float.MaxValue; for (var k = 0; k < _hive.Places.Count; k++) { var p = _hive.Places[k]; if (p.State != HivePlace.Standing) continue; var d = (p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z); if (d < bd) { bd = d; best = k; } } return best; }
+    private int NearestPlace(float x, float z, bool notHive = false) { var best = -1; var bd = float.MaxValue; for (var k = notHive ? 1 : 0; /* v0.3.9 (v039-households): place 0 is the Hive, left out when it has fallen */ k < _hive.Places.Count; k++) { var p = _hive.Places[k]; if (p.State != HivePlace.Standing) continue; var d = (p.X - x) * (p.X - x) + (p.Z - z) * (p.Z - z); if (d < bd) { bd = d; best = k; } } return best; }
 
     private BattleData.MakeData? NestMake() { foreach (var m in _d.Makes) if (m.Made == Made.Nest) return m; return null; }
 
