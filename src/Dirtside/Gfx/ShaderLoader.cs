@@ -189,6 +189,8 @@ public static unsafe partial class ShaderLoader
             var match = IncludeLine().Match(line);
             if (match.Success)
                 builder.Append(Expand(Path.Combine(Path.GetDirectoryName(path)!, match.Groups[1].Value), included, depth + 1));
+            else if (depth > 0 && line.TrimStart().StartsWith("#version", StringComparison.Ordinal))
+                { } // v0.3.8 (G23): a whole shader included by a variant of it (ground_near.frag: a define, then ground.frag) keeps only the variant's own #version line
             else
                 builder.Append(line);
             builder.Append('\n');

@@ -8,7 +8,7 @@ namespace Dirtside.Render.Rt;
 /// The film's frames are told the current numbers through <see cref="Budget"/>, which <see cref="ShowcaseRt"/> hands to the renderer after every frame.
 /// Every rung is taken only while the card itself is over its limit (<see cref="GovernorStep.CardOver"/>): the first stills (8 December 2026) showed the
 /// governor spending all six on a frame held up by the processor, with the card at 13 ms, for nothing the frame could use.
-/// Fog slices (the plan's rung 3) is not here: no shader reads <see cref="RayBudget.FogEvery"/>. Sun rays past 600 m are already the start.
+/// Fog sun rays (the plan's rung 3) are not here: <see cref="RayBudget.FogEvery"/> is planet.json look.air.fogEvery, a look number. Sun rays past 600 m are already the start.
 /// </summary>
 public sealed class RayGovernor
 {

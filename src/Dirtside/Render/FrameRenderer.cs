@@ -164,6 +164,8 @@ public sealed class FrameRenderer : IDisposable
     /// <summary>v0.1.5: the lighting this renderer was made with.</summary>
     public LightingPlan Plan { get; }
     private readonly PostPass _post;
+    /// <summary>v0.3.8 (light, G18): the small shadows close up, after the prepass.</summary>
+    private readonly ContactShadowPass _contact = null!;
     /// <summary>v0.3.3 (v033-perf 2d): the far ground's rate image, on a card that can (null: every pixel shaded, as before).</summary>
     private readonly GroundRate? _groundRate;
     private readonly GpuTimer _timer;
@@ -224,6 +226,10 @@ public sealed class FrameRenderer : IDisposable
     public bool LastStaticShadowKept => _shadow.LastStaticKept;
     public (string Name, double Ms)[] LastTimings { get; private set; } = [];
     public Dictionary<string, double> Writing => _timer.Writing;
+    /// <summary>v0.3.8 (speed, G01): told after each step of choosing what to draw (before the frame is written), with the step's name, so the window's
+    /// watch (Play/PlayWatch) and --live --bench can time it: the crowd placing its bodies, the meshes choosing theirs, adding what rays can hit.
+    /// The names are constant strings (nothing is made per frame). Null: nobody times it.</summary>
+    public Action<string>? Lap { get; set; }
 
     public FrameRenderer(GpuContext gpu, int width, int height, Terrain terrain, Quality quality) : this(gpu, width, height, terrain, null, quality, 0, 0) { }
 
@@ -264,6 +270,8 @@ public sealed class FrameRenderer : IDisposable
             else
                 Terrain = new TerrainPass(gpu, _frame, terrain!);
             _post = new PostPass(gpu, _frame, Scene);
+            _contact = new ContactShadowPass(gpu, _frame, Scene); // v0.3.8 (light, G18)
+            if (Ground is not null) _ambient?.BindLand(Ground.Map.Land); // v0.3.8 (light, G15): the bounce rays take the land's own colour
             if (Ground is { Rated: true }) _groundRate = new GroundRate(gpu, _frame, Scene); // v0.3.3 (v033-perf 2d): the card can shade the far ground coarser
             _timer = new GpuTimer(gpu);
             Casters.Add(Ground is not null ? Ground : Terrain);
@@ -276,15 +284,16 @@ public sealed class FrameRenderer : IDisposable
         }
     }
 
-    /// <summary>Film settings that follow the camera: depth of field off at wide, visible at extreme zoom.</summary>
-    public static PostSettings SettingsFor(OrbitCamera camera, float aspect, int outputHeight, int dofTaps)
+    /// <summary>Film settings that follow the camera: depth of field off at wide, visible at extreme zoom. v0.3.8 (light, G27): <paramref name="focusDistance"/>, when given,
+    /// is where it focuses (Play/Picture.cs: the selected squad, eased); else the middle of the screen, as before.</summary>
+    public static PostSettings SettingsFor(OrbitCamera camera, float aspect, int outputHeight, int dofTaps, float? focusDistance = null)
     {
         // A driven eye (direct control) has no film blur: the commander's zoom would otherwise focus it on the ground at its feet.
         var strength = camera.HasEye ? 0f : Math.Clamp((30f - camera.ViewWidthMetres) / 18f, 0f, 1f);
         var scale = outputHeight / 1080f;
         return new PostSettings
         {
-            FocusDistance = Vector3.Distance(camera.Position(aspect), camera.Focus),
+            FocusDistance = focusDistance ?? Vector3.Distance(camera.Position(aspect), camera.Focus),
             DofPixels = strength * 30f * scale,
             DofMaxPixels = 20f * scale,
             DofTaps = dofTaps,
@@ -371,6 +380,7 @@ public sealed class FrameRenderer : IDisposable
         };
         HeroShare.Update(ref constants, camera, eye, width, Quality, Look.Hero); // v0.3.8 (contract): before the look slots, which may read it
         LookConstants(ref constants, Look, Day);
+        var hero = constants.Hero; // v0.3.8 (light, G18): the close-up share, for the contact shadows
         for (var c = 0; c < ShadowPass.CascadeCount; c++)
         {
             constants.Cascades[c] = cascades.ViewProj[c];
@@ -388,18 +398,29 @@ public sealed class FrameRenderer : IDisposable
         _frame.Update(constants);
 
         _rays?.Begin(info.CameraPosition); // RT: before any part's Prepare adds to the scene
+        var frames = Look.Frames ?? Effects.LiveVolumes.DefaultFrames; // v0.3.8 (speed): G04 the bounce on every other pixel in a wide view; G05, G28 the grass by the zoom
+        if (_rays is not null) _rays.Wide = !camera.HasEye && camera.ViewWidthMetres > frames.BounceWideFrom;
+        if (Ground is { } grass) grass.Zoom = new(camera.HasEye ? 0 : camera.ViewWidthMetres, constants.Hero.X, constants.LookTufts.Z, frames.GrassWide, frames.GrassNear);
         if (Ground is not null && _rays is not null) _rays.Ground = new Vector3(Look.Bounce[0], Look.Bounce[1], Look.Bounce[2]); // RT T5: the land bounces light in the look's own ground colour
         Terrain?.PrepareMarks(time);
         if (Ground is { } plants && Look.Day is { } dayLook) { plants.PlantsMost = dayLook.Plants; plants.PlantsNear = dayLook.PlantNear; } // v0.1.2 (night W1): the glowing plants' numbers
+        Lap?.Invoke("frame set-up (lights, smoke)");
         Ground?.Prepare(info);
+        if (_ambient is not null && Ground is { } land) _ambient.Land(land.Earth, land.Map.Scale, land.Tiles.OriginX, land.Tiles.OriginZ, camera.Focus); // v0.3.8 (light, G15)
+        Lap?.Invoke("ground, choosing");
         foreach (var pass in Opaque)
+        {
             pass.Prepare(info);
+            Lap?.Invoke(pass is Dirtside.Crowd.CrowdPass ? "crowd, placing bodies" : pass is MeshPass ? "meshes, choosing" : "other passes, choosing"); // v0.3.8 (speed, G01)
+        }
         Particles?.Prepare(info);
         Held?.Prepare(info);
+        Lap?.Invoke("particles and held view, choosing");
         if (_rays is not null)
             foreach (var caster in Casters) // RT: what casts a shadow is what rays can hit
                 if (caster is Rt.IRayCaster rays)
                     rays.AddRays(_rays, info);
+        Lap?.Invoke("rays, adding");
         var settings = reset ? post with { TaaReset = true } : post;
         // v0.2 (frames): the slot this frame records into is free once the frame two before it has finished; its times are read then.
         _gpu.BeginFrame(); var slot = _gpu.Slot; if (_gpu.SlotHadFrame) LastTimings = _timer.Read(slot);
@@ -454,6 +475,8 @@ public sealed class FrameRenderer : IDisposable
                 _ambient!.Record(commands, info, _post.NextSlot, settings.TaaReset); // RT: forgets when TAA does
                 _timer.Mark(commands, "rt ambient");
             }
+            _contact.Record(commands, hero, Look.Light); // v0.3.8 (light, G18): skipped in wide views
+            _timer.Mark(commands, "contact");
 
             foreach (var before in BeforeGround)
                 before(commands, info);
@@ -463,7 +486,7 @@ public sealed class FrameRenderer : IDisposable
             if (_groundRate is not null && Ground is not null)
             {
                 // v0.3.3 (v033-perf 2d): the land first, in its own scope with the rate image (planet.json look.frames.groundCoarse); then the rest without it.
-                _groundRate.Record(commands, _frame, (Look.Frames ?? Effects.LiveVolumes.DefaultFrames).GroundCoarse);
+                _groundRate.Record(commands, _frame, (Look.Frames ?? Effects.LiveVolumes.DefaultFrames).GroundCoarse, (Look.Frames ?? Effects.LiveVolumes.DefaultFrames).GroundCoarser); // v0.3.8 (speed, G06): 4x4 farthest
                 Scene.Begin(commands, new float4(Sun.SkyColour.X, Sun.SkyColour.Y, Sun.SkyColour.Z, 1f), _groundRate.View, _groundRate.Texel);
                 Ground.DrawLand(commands, jittered, true);
                 Scene.Again(commands);
@@ -500,6 +523,7 @@ public sealed class FrameRenderer : IDisposable
                 _timer.Mark(commands, "particles");
             }
 
+            _post.Light = Look.Light; // v0.3.8 (light, G11, G08): the grade's and the blur's numbers
             _post.Record(commands, Output, settings);
             _timer.Mark(commands, "post (TAA, DoF, bloom, grade)");
             foreach (var over in Overlay)
@@ -554,6 +578,7 @@ public sealed class FrameRenderer : IDisposable
         _gpu?.Settle(); // v0.2 (frames): nothing a frame still uses goes while the card draws it
         _timer?.Dispose();
         _post?.Dispose();
+        _contact?.Dispose(); // v0.3.8 (light): before FrameLighting, whose set it points back at its white stand-in
         _groundRate?.Dispose(); // v0.3.3 (v033-perf 2d)
         Ground?.Dispose();
         Terrain?.Dispose();

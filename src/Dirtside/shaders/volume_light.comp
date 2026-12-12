@@ -1,6 +1,6 @@
 #version 450
 
-// Light grid of every active volume (one 48x64x48 slot each in FrameLighting.VolumeLight):
+// Light grid of every active volume (one slot each in FrameLighting.VolumeLight; v0.3.8, air: up to 64x64x64 cells of it, near-cubic, sized by its box):
 //   r = transmittance from the cell to where the sun ray leaves the box (self-shadow; sunShadow() reads it too),
 //   g = sky visibility (how little smoke is above),
 //   b = fire light reaching the cell: hot material out to ~5 m, dimmed by the smoke in between (v0.1.4),
@@ -14,7 +14,7 @@ layout(set = 1, binding = 6, rgba16f) uniform writeonly image3D lightGrid;
 
 layout(push_constant) uniform Push
 {
-    vec4 params; // x volume slot
+    vec4 params; // x volume slot, yzw the cells in use (v0.3.8, air: near-cubic, sized by the box; fewer for a small or far cloud; VolumePass.GridFor)
 } pc;
 
 // Unshaped density at a coarse mip for the fill: a mip averages the raw density, so the optical depth of the dense body
@@ -66,14 +66,19 @@ void main()
 {
     ivec3 cell = ivec3(gl_GlobalInvocationID);
     int slot = int(pc.params.x);
+    ivec3 cells = ivec3(pc.params.yzw + 0.5);
+    if (any(greaterThanEqual(cell, cells)))
+        return;
     ivec3 local = cell;
     cell.z += slot * LIGHT_Z;
-    vec3 u = (vec3(local) + 0.5) / vec3(LIGHT_X, LIGHT_Y, LIGHT_Z);
+    vec3 u = (vec3(local) + 0.5) / vec3(cells);
     vec3 box = vols.v[slot].box.xyz;
 
-    // Toward the sun: unit-space direction per metre, stepped one cell (about 0.35 m) at a time.
+    // Toward the sun: unit-space direction per metre, stepped one cell (about 0.35 m; twice that at half detail) at a time.
     vec3 du = mat3(vols.v[slot].worldToUnit) * frame.sunDirection.xyz;
-    float ds = min(min(box.x / float(LIGHT_X), box.y / float(LIGHT_Y)), box.z / float(LIGHT_Z));
+    float ds = min(min(box.x / float(cells.x), box.y / float(cells.y)), box.z / float(cells.z));
+    // The asset read at the mip that matches a cell (mip 1 at full detail, as before; coarser at half detail).
+    float sunLod = max(1.0, log2(max(ds / max(vols.v[slot].box.w, 1e-3), 1e-3)));
     // Start offset varies cell to cell (fixed hash, so repeatable), so the step positions do not line up.
     float phase = fract(sin(dot(vec3(local), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
     // Direct sun: two parallel rays 0.45 m either side of the cell, horizontally across the sun, averaged. One thin
@@ -83,8 +88,8 @@ void main()
     // across the sun). Real smoke softens such shadows by scattering light sideways; the pair spreads each cell's sun
     // ray over about a lump's width instead.
     vec3 across = mat3(vols.v[slot].worldToUnit) * normalize(cross(frame.sunDirection.xyz, vec3(0.0, 1.0, 0.0)) + vec3(1e-5, 0.0, 0.0));
-    float sun = 0.5 * (exp(-sunOpticalDepth(slot, u + across * 0.45, du, ds, phase, 1.0, 12.0, false))
-                     + exp(-sunOpticalDepth(slot, u - across * 0.45, du, ds, fract(phase + 0.5), 1.0, 12.0, false)));
+    float sun = 0.5 * (exp(-sunOpticalDepth(slot, u + across * 0.45, du, ds, phase, sunLod, 12.0, false))
+                     + exp(-sunOpticalDepth(slot, u - across * 0.45, du, ds, fract(phase + 0.5), sunLod, 12.0, false)));
     // Optical depth for the multiple-scattering fill (volume.comp raises exp(-tau) to 0.3 and 0.09). Those powers
     // bring out differences deep in the shadow (tau 4..12) that the direct term never shows, and along a grazing sun
     // ray they are long streaks with hard sides: the broad dark bands along the sun in the above view (gone with a

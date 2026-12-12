@@ -8,6 +8,8 @@
 #define MUD 3
 #define PLANKS 4
 #define TILE 2.56
+// v0.3.8 (G23): how deep each slot's relief is, lowest to highest (m), as tools/textures/build_ground.py made it (fungus mat, ash clods, tephra, ash mud, planks).
+const float SLOT_DEPTH[5] = float[](0.070, 0.085, 0.075, 0.050, 0.050);
 
 struct Stuff { vec3 albedo; float height; vec2 bend; float rough; float ao; }; // bend: slope of the small relief
 
@@ -39,7 +41,23 @@ float over(float a, float b, float t, float soft)
 
 vec4 noiseAt(vec2 p, float size) { return textureGrad(NOISE, p / size, gradX / size, gradY / size); }
 
+// v0.3.8 (G17): how much of ground wet by `wet` (0..1) has a film of water on it: none while it is only damp (under about 0.35), then its low parts first (the
+// slot's height, the colour map's alpha), so thin water lies in the pits and the tops stay matte until it is soaked through.
+float wetFilm(float height, float wet) { return smoothstep(0.0, 0.3, wet * 1.6 - 0.55 - height); }
+
+// v0.3.8 (G17): the film's roughness, look.soil.wetGloss, but never finer than the pixel can hold: far off the pits and tops fall in one pixel and a glossy film
+// would sparkle under the moving jitter.
+float wetGlossHere() { return max(frame.lookSoil.y, min(0.6, max(length(gradX), length(gradY)) * 6.0)); }
+
+// Soaked ground. v0.3.8 (G17): it darkens the way porous soil does: water fills the pores, so pale and rough (porous) soil darkens most and dark soil hardly
+// (it has little light to lose); a little richer in colour; look.soil.wetDark scales it (1 as made). Roughness: damp soil is matte, and only where the water
+// stands as a film (the low parts first) does it fall to look.soil.wetGloss, so wet ground shines in its pits. (It was 0.48x darker everywhere and never shone.)
 void wetten(inout Stuff s, float wet)
 {
-    s.albedo *= mix(1.0, 0.48, wet); s.rough = mix(max(s.rough, 0.66), 0.56, wet * 0.8);
+    float lum = dot(s.albedo, vec3(0.3, 0.6, 0.1)), porous = smoothstep(0.4, 0.85, s.rough);
+    float most = 0.72 - 0.30 * smoothstep(0.03, 0.30, lum) - 0.08 * porous; // what is left of the light at full soak: 0.34 pale porous ash .. 0.72 dark slick mud
+    float soaked = clamp(wet * frame.lookSoil.z, 0.0, 2.0);
+    s.albedo *= max(1.0 - soaked * (1.0 - most), 0.05);
+    float grey = dot(s.albedo, vec3(0.3, 0.6, 0.1)); s.albedo = max(mix(vec3(grey), s.albedo, 1.0 + 0.25 * min(soaked, 1.0)), vec3(0.0));
+    s.rough = mix(max(s.rough, 0.62), wetGlossHere(), wetFilm(s.height, wet));
 }
