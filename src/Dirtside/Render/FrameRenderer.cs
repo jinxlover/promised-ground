@@ -226,6 +226,10 @@ public sealed class FrameRenderer : IDisposable
     public bool LastStaticShadowKept => _shadow.LastStaticKept;
     public (string Name, double Ms)[] LastTimings { get; private set; } = [];
     public Dictionary<string, double> Writing => _timer.Writing;
+    /// <summary>v0.3.8 (speed, G01): told after each step of choosing what to draw (before the frame is written), with the step's name, so the window's
+    /// watch (Play/PlayWatch) and --live --bench can time it: the crowd placing its bodies, the meshes choosing theirs, adding what rays can hit.
+    /// The names are constant strings (nothing is made per frame). Null: nobody times it.</summary>
+    public Action<string>? Lap { get; set; }
 
     public FrameRenderer(GpuContext gpu, int width, int height, Terrain terrain, Quality quality) : this(gpu, width, height, terrain, null, quality, 0, 0) { }
 
@@ -394,19 +398,29 @@ public sealed class FrameRenderer : IDisposable
         _frame.Update(constants);
 
         _rays?.Begin(info.CameraPosition); // RT: before any part's Prepare adds to the scene
+        var frames = Look.Frames ?? Effects.LiveVolumes.DefaultFrames; // v0.3.8 (speed): G04 the bounce on every other pixel in a wide view; G05, G28 the grass by the zoom
+        if (_rays is not null) _rays.Wide = !camera.HasEye && camera.ViewWidthMetres > frames.BounceWideFrom;
+        if (Ground is { } grass) grass.Zoom = new(camera.HasEye ? 0 : camera.ViewWidthMetres, constants.Hero.X, constants.LookTufts.Z, frames.GrassWide, frames.GrassNear);
         if (Ground is not null && _rays is not null) _rays.Ground = new Vector3(Look.Bounce[0], Look.Bounce[1], Look.Bounce[2]); // RT T5: the land bounces light in the look's own ground colour
         Terrain?.PrepareMarks(time);
         if (Ground is { } plants && Look.Day is { } dayLook) { plants.PlantsMost = dayLook.Plants; plants.PlantsNear = dayLook.PlantNear; } // v0.1.2 (night W1): the glowing plants' numbers
+        Lap?.Invoke("frame set-up (lights, smoke)");
         Ground?.Prepare(info);
         if (_ambient is not null && Ground is { } land) _ambient.Land(land.Earth, land.Map.Scale, land.Tiles.OriginX, land.Tiles.OriginZ, camera.Focus); // v0.3.8 (light, G15)
+        Lap?.Invoke("ground, choosing");
         foreach (var pass in Opaque)
+        {
             pass.Prepare(info);
+            Lap?.Invoke(pass is Dirtside.Crowd.CrowdPass ? "crowd, placing bodies" : pass is MeshPass ? "meshes, choosing" : "other passes, choosing"); // v0.3.8 (speed, G01)
+        }
         Particles?.Prepare(info);
         Held?.Prepare(info);
+        Lap?.Invoke("particles and held view, choosing");
         if (_rays is not null)
             foreach (var caster in Casters) // RT: what casts a shadow is what rays can hit
                 if (caster is Rt.IRayCaster rays)
                     rays.AddRays(_rays, info);
+        Lap?.Invoke("rays, adding");
         var settings = reset ? post with { TaaReset = true } : post;
         // v0.2 (frames): the slot this frame records into is free once the frame two before it has finished; its times are read then.
         _gpu.BeginFrame(); var slot = _gpu.Slot; if (_gpu.SlotHadFrame) LastTimings = _timer.Read(slot);
@@ -472,7 +486,7 @@ public sealed class FrameRenderer : IDisposable
             if (_groundRate is not null && Ground is not null)
             {
                 // v0.3.3 (v033-perf 2d): the land first, in its own scope with the rate image (planet.json look.frames.groundCoarse); then the rest without it.
-                _groundRate.Record(commands, _frame, (Look.Frames ?? Effects.LiveVolumes.DefaultFrames).GroundCoarse);
+                _groundRate.Record(commands, _frame, (Look.Frames ?? Effects.LiveVolumes.DefaultFrames).GroundCoarse, (Look.Frames ?? Effects.LiveVolumes.DefaultFrames).GroundCoarser); // v0.3.8 (speed, G06): 4x4 farthest
                 Scene.Begin(commands, new float4(Sun.SkyColour.X, Sun.SkyColour.Y, Sun.SkyColour.Z, 1f), _groundRate.View, _groundRate.Texel);
                 Ground.DrawLand(commands, jittered, true);
                 Scene.Again(commands);
