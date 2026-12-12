@@ -124,7 +124,7 @@ public sealed partial class RemoteWar
     private void New(FrameState f, int ci)
     {
         if ((_chMask[ci] & (BodyBits.Ident | BodyBits.Place | BodyBits.Act)) != (BodyBits.Ident | BodyBits.Place | BodyBits.Act)) throw new BrokenFrame("new body");
-        var e = default(BodyView); var g = -1; e.Carrier = e.Within = e.By = e.Killer = -1; BodyWire.Take(ref e, ref g, _chMask[ci], _chV[ci], _chGroup[ci]); Check(e); f.Bodies[f.N] = e; f.Groups[f.N++] = g;
+        var e = default(BodyView); var g = -1; e.Carrier = e.Within = e.By = e.Killer = e.Helper = e.Helper2 = -1; BodyWire.Take(ref e, ref g, _chMask[ci], _chV[ci], _chGroup[ci]); Check(e); f.Bodies[f.N] = e; f.Groups[f.N++] = g;
     }
 
     private void Check(in BodyView e)
@@ -142,7 +142,7 @@ public sealed partial class RemoteWar
     /// <summary>The fields of a mask, read exactly as BodyWire.Write writes them.</summary>
     private static void ReadBody(PackR r, BodyBits m, ref BodyView b, ref int group)
     {
-        if ((m & BodyBits.Ident) != 0) { b.Kind = r.U16(); b.Side = (Side)r.U8(); b.Look = r.U8(); b.Level = r.U8(); b.Slot = r.U8(); b.Role = r.U8(); b.Officer = r.Bool(); b.Born = r.I32(); }
+        if ((m & BodyBits.Ident) != 0) { b.Kind = r.U16(); b.Side = (Side)r.U8(); b.Look = r.U8(); b.Level = r.U8(); b.Slot = r.U8(); b.Role = r.U8(); b.Officer = r.Bool(); b.Born = r.I32(); b.Rank = r.U8(); }
         if ((m & BodyBits.Act) != 0) b.Act = (Act)r.U8();
         if ((m & BodyBits.Place) != 0) { b.X = r.I32() / 1000.0; b.Z = r.I32() / 1000.0; }
         if ((m & BodyBits.Lift) != 0) b.Lift = r.F32();
@@ -164,6 +164,7 @@ public sealed partial class RemoteWar
         if ((m & BodyBits.Group) != 0) group = r.I32();
         if ((m & BodyBits.Tip) != 0) b.Tip = r.F32();
         if ((m & BodyBits.Grow) != 0) { b.GrowPart = r.U8(); b.Grow = r.U8(); }
+        if ((m & BodyBits.Marks) != 0) { b.Marks = (BodyMarks)r.U16(); b.Helper = r.I32(); b.Helper2 = r.I32(); }
     }
 
     private void ReadPlaces(PackR r, FrameState? b, FrameState f)

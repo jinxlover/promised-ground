@@ -165,6 +165,10 @@ public enum OrderKind : byte
     Recrew,
     /// <summary>v035-raid (C17): Group = a squad of ours; What = a bug Warren's Number. The squad clears it, and its first man in takes one young alive in a cradle. A war order (GiveWar).</summary>
     TakeAlive,
+
+    // ---- v0.3.9 (contract two). Appended; until the track named fills it, the rules ignore it (nothing happens).
+    /// <summary>v039-medics (N5): Group = a Medic team of ours; Man = a man of ours who is hurt: they go and treat him. A war order (GiveWar).</summary>
+    Tend,
 }
 
 public enum FireSize { Short, Full, UntilTold }
@@ -186,7 +190,12 @@ public enum GroupKind : byte { Squad, Howitzers, Mortars, Household, Engineers,
     /// <summary>A gun truck: a truck with a gun and its crew. It takes every order a squad takes and is driven like a truck.</summary>
     Vehicle,
     /// <summary>A Plough: the Engineers' digging machine. It digs trenches and builds in the rear by itself.</summary>
-    Plough }
+    Plough,
+    /// <summary>v0.3.9 (contract two; v039-medics): a Medic team. It takes every order a squad takes, and looks after the wounded by itself.</summary>
+    Medics }
+
+/// <summary>v0.3.9 (contract two; v039-signs, G1): the one word over a squad while it is selected, None when it is well.</summary>
+public enum SquadStatus : byte { None, UnderFire, Wounded, Pinned, Broken, Routed }
 
 /// <summary>A group at a glance, for the player's eye and hand. Ammo, Nerve: 0..1. Skill: 0 green .. 1 veterans. Officer: one is with them or near. Opens: metres from which they shoot by themselves.
 /// Suspended: hold fire is on but off while an attack order lasts. Queued: orders waiting after this one (<see cref="ICommanded.CopyQueue"/>).
@@ -201,7 +210,7 @@ public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, f
     int Packed = 0, // v0.1.2 (artillery W2): guns of a battery out of their pits (packed up, dragged, towed): a Move to the battery drags them
     bool Flight = false, // v0.3.3 (contract; v033-bomber): a household of the Hive raised as a flight of Mourners (its panel is the Flight panel)
     float FireX = float.NaN, float FireZ = float.NaN, // v0.3.5 (contract; v035-orders, C10): where the squad fires here now (NaN: it doesn't)
-    bool Idle = false); // v0.3.6 (contract): idle now. Squads, vehicles and Engineers: Holding or Ready with nothing queued (filled by the contract); a household: the person's, with nothing left to do (v036-bughand, where told)
+    bool Idle = false, /* v0.3.9 (contract two; v039-signs) */ SquadStatus Status = SquadStatus.None); // v0.3.6 (contract): idle now. Squads, vehicles and Engineers: Holding or Ready with nothing queued (filled by the contract); a household: the person's, with nothing left to do (v036-bughand, where told)
 
 /// <summary>How well a place hides a man: in the open, behind low cover, behind high cover.</summary>
 public enum CoverLevel : byte { Open, Low, High }
@@ -298,7 +307,15 @@ public readonly record struct SteerNow(int Body = -1, bool Able = false, string 
 /// <summary>Build 5 (item 24, the profile cards; select W1): one man as his card shows him. Role and Slot as <see cref="BodyView.Role"/> and Slot; Level 0..3 and ToNext 0..1 (veterancy, his rank);
 /// Health 0..1; Rounds and Mags of his weapon; Kit: a bit for each kit kind he carries; Officer: he is one; Where as <see cref="BodyView.Where"/>; Group: his squad; Heavy: a heavy wound;
 /// Broken: running in panic (not controllable). Ammo: 0..1, rounds and magazines out of a full load (select W1).</summary>
-public readonly record struct ManInfo(byte Role, byte Slot, byte Level, float ToNext, float Health, int Rounds, int Mags, int Grenades, uint Kit, bool Officer, byte Where, int Group, bool Heavy = false, bool Broken = false, float Ammo = 1);
+public readonly record struct ManInfo(byte Role, byte Slot, byte Level, float ToNext, float Health, int Rounds, int Mags, int Grenades, uint Kit, bool Officer, byte Where, int Group, bool Heavy = false, bool Broken = false, float Ammo = 1,
+    /* v0.3.9 (contract two): v039-temper's rank earned (0 none) and temper (0 not given yet); v039-medics' marks */ byte Rank = 0, byte Temper = 0, BodyMarks Marks = BodyMarks.None);
+
+/// <summary>v0.3.9 (contract two; v039-think, N3): what one body has in mind, asked for only while somebody looks at it (<see cref="ICommanded.CopyThought"/>); never sent every frame.
+/// Body: its Id; Group: its group, -1 none. Told: the order its group has, HasOrder false: none; ByHand: a person gave it. What, Because: its last choice and the reason, as codes stored
+/// where the choice was made. X, Z: where it means to go or aim (NaN nowhere). Target: the body it is after, Follows: the body it follows, -1 none. Nerve: 0..1.
+/// Reached: a bug that a nest or a Psybug reaches (true for anybody else).</summary>
+public readonly record struct ThoughtNow(int Body, int Group, bool HasOrder, OrderKind Told, bool ByHand, Battle.Choice What, Battle.Why Because, float X = float.NaN, float Z = float.NaN,
+    int Target = -1, int Follows = -1, float Nerve = 1, bool Reached = true);
 
 /// <summary>A battle somebody can command. Everything here is called between steps, from one thread.</summary>
 public interface ICommanded : ISim
@@ -347,4 +364,6 @@ public interface ICommanded : ISim
     // ---- v0.1.1 (select W2)
     /// <summary>Whether this man (body Id) holds fire now: told so alone (<see cref="Order.Man"/>), or with his squad. Default: no.</summary>
     bool ManHoldsFire(int body) => false;
+    /// <summary>v0.3.9 (contract two; v039-think): what this body has in mind now, by its Id. False: nobody there, or nothing known. Asking changes nothing.</summary>
+    bool CopyThought(int body, out ThoughtNow thought) { thought = default; return false; }
 }

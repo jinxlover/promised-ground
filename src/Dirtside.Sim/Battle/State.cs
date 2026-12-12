@@ -55,6 +55,11 @@ internal struct Body
     public int Id, Group, Slot, Target, Carrier, Carries; public byte Kind, Shell; public Role Role; public Side Side; public Act Act; public bool InTrench, Up, Down, Stable, Gone, Riding, Broken, Rushed, Claimed;
     /// <summary>v0.3.9 (contract; v039-chain): he leads as a stand-in. Copied with him when he changes squad.</summary>
     public bool Acting;
+    // ---- v0.3.9 (contract two). Each owned by the track named; saved; until it fills them they change nothing.
+    /// <summary>v039-medics: what is seen on him (copied to BodyView), and who drags or carries him (Helper in front, Helper2 behind): their places in the list + 1, 0 nobody.</summary>
+    public BodyMarks Marks; public int Helper, Helper2;
+    /// <summary>v039-temper: the rank he has earned and his temper, 0 none given yet. v039-think: why he made his last choice.</summary>
+    public byte Rank, Temper; public Why Because;
     public int Node; public float X, Z, VX, VZ, Yaw, AimYaw, ActTime, Hp, Full, Pace, Skill, WX, WZ; public ushort PartsLost; public Dice Dice;
     /// <summary>Build 4, thrown by a blast: speed upwards (m/s) and height above the ground (m); 0 when on the ground (the blast-rules track). AimPitch: the gun's or rifle's elevation while driven by hand.</summary>
     public float VY, Air, AimPitch;
@@ -230,6 +235,8 @@ internal sealed class Squad
     public int HurtAt = -100000; public byte LineState; public bool HasLast; public Dirtside.Sim.Order LastOrder;
     /// <summary>v039-posts. Manning: it went to man a defence by itself; ManX, ManZ: where it stood; ManPost: the Gun nest post it works, -1 none.</summary>
     public bool Manning; public float ManX, ManZ; public int ManPost = -1;
+    /// <summary>v0.3.9 (contract two; v039-think): why it does what it does now.</summary>
+    public Why Because;
     public Squad(int size) { PlanSector = new byte[size]; PlanTarget = new int[size]; Array.Fill(PlanTarget, -1); PostX = new float[size]; PostZ = new float[size]; PostNode = new int[size]; PostYaw = new float[size]; Array.Fill(PostYaw, float.NaN); PendX = new float[size]; PendZ = new float[size]; PendYaw = new float[size]; PendAt = new int[size]; Array.Fill(PendAt, -1); QX = new float[size * BattleSim.QueueMost]; QZ = new float[size * BattleSim.QueueMost]; QYaw = new float[size * BattleSim.QueueMost]; }
 }
 
@@ -255,7 +262,9 @@ internal enum Trade : byte { Soldiers, Engineers, Crew, Trucks, Workers,
     Tank,
     /// <summary>v0.3.4 (contract; v034-thatch, B04): the crew of the Thatch, the anti-air vehicle: they ride it; its mount fires only at flyers, its back gun at the ground (BattleSim.War.Thatch.cs).
     /// Never handed to the AI commander (HumanArmy's Fights leaves it out).</summary>
-    Thatch }
+    Thatch,
+    /// <summary>v0.3.9 (contract two; v039-medics, N5): a Medic team. Nothing raises one until that track does.</summary>
+    Medics }
 
 internal sealed class Household
 {
@@ -266,6 +275,8 @@ internal sealed class Household
     public bool Player, Spare; public int Used;
     /// <summary>When a squad that came to them last hit one of them.</summary>
     public int StungAt = -100000;
+    /// <summary>v0.3.9 (contract two; v039-think): why it does what it does now.</summary>
+    public Why Because;
     /// <summary>In a war: it fights. Until then it rests, guards nobody and walks past people. Way: 1 + the map to where it goes.</summary>
     public bool Awake; public int Way; /* March: far from where they go, all walk as fast as the slowest sound one, or a nest would lie strung out over miles. */ public float March = 9;
     /// <summary>For every 4 m square, the cost of the way from there to the goal by what this household knows.</summary>

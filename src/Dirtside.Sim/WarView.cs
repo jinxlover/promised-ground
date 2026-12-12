@@ -157,7 +157,9 @@ public enum Made : byte { Squad, Engineers, Labourers, Transport, Research, Nest
     /// <summary>Build 5 (item 20): the Sower, the unguided rocket truck that replaces the gun truck (shown "Sower"; the sower track). It is made at the gun works behind Rocketry; its crew of 3 comes from idle workers.</summary>
     Sower,
     /// <summary>v0.1.2 (C0; economy makes it, rooms uses it): the Clearing squad of eight (a sergeant, five short guns, two riflemen with grenade baskets).</summary>
-    ClearingSquad }
+    ClearingSquad,
+    /// <summary>v0.3.9 (contract two; v039-medics, N5): a Medic team. No row of war.json makes it until that track adds one.</summary>
+    MedicTeam }
 
 /// <summary>One thing a headquarters can make: people, trucks, research. Number: what <see cref="OrderKind.Make"/> calls it. Why: "" or why it can't be ordered now.
 /// Needs (Build 4): the names of what must be researched first, all of them (empty: nothing). Icon: the picture's name for the research tree's card ("" none yet).</summary>
@@ -371,6 +373,8 @@ public interface IWar : ICommanded
     (bool Can, string Why) CanEntrench(in Order entrench) => (false, "");
     /// <summary>crates W2: crates being carried now (to draw them in the men's hands).</summary>
     int CopyLifts(Span<LiftNow> into) => 0;
+    /// <summary>v0.3.9 (contract two; v039-medics): the stretchers out now, to draw them between their bearers.</summary>
+    int CopyStretchers(Span<StretcherView> into) => 0;
     /// <summary>crates W2: the crate a squad (or band) carries could be set down at x, z (Unload's aim is red where not). True when it carries none.</summary>
     bool CrateStands(int squad, float x, float z) => true;
     /// <summary>v0.1.3 (orders, playtest #15): why the last Get crate (OrderKind.Fetch) was refused ("Depot empty"), or "" when a team went for it.</summary>
@@ -457,6 +461,9 @@ public readonly record struct LiftNow(float X, float Y, float Z, float Yaw, floa
 {
     public int Crate { get; init; } = -1; public float Cartridges { get; init; } public float Shells { get; init; } public float Rockets { get; init; }
 }
+/// <summary>v0.3.9 (contract two; v039-medics, G5): a stretcher: the middle of its bed (X, Y up, Z), its facing (the front bearer's way), how far it is lifted (0 on the ground .. 1 carried), and
+/// the body Ids of the front and the back bearer and of the man on it (-1 none).</summary>
+public readonly record struct StretcherView(float X, float Y, float Z, float Yaw, float Up, int Front = -1, int Back = -1, int Man = -1);
 /// <summary>defences W3: a spotlight: its number, where it stands, how high its lamp is, the middle and radius of its pool on the ground, whether it shines, whether resin blinded it, and its shutters (0..1 shut).</summary>
 public readonly record struct LightView(int Number, float X, float Z, float Height, float PoolX, float PoolZ, float Radius, bool On, bool Blinded, float Shutters);
 

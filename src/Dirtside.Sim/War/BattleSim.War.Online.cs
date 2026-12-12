@@ -77,7 +77,7 @@ public sealed partial class BattleSim
     private bool Fits(Side side, in Told o)
     {
         var edge = (float)_g.Half + 64;
-        if ((uint)o.Kind > (uint)OrderKind.TakeAlive /* v0.3.5 (contract): the last kind */ || (uint)o.Shape > (uint)Formation.Ring || o.Dir > 3) return false;
+        if ((uint)o.Kind > (uint)OrderKind.Tend /* v0.3.9 (contract two): the last kind */ || (uint)o.Shape > (uint)Formation.Ring || o.Dir > 3) return false;
         var struck = o.Kind == OrderKind.Waypoint && float.IsNaN(o.X) && float.IsNaN(o.Z); // a queued order struck out: X, Z NaN
         if (!struck && (!Near(o.X, edge) || !Near(o.Z, edge)) || !Near(o.ToX, edge) || !Near(o.ToZ, edge)) return false;
         if (o.What < -1 && o.Kind != OrderKind.Waypoint || o.What > 1 << 24) return false;
@@ -126,6 +126,7 @@ public sealed partial class BattleSim
             // ---- v0.3.5 (contract, docs/ONLINE.md section 13). FireAt (v035-orders) passes by the default below: one of the side's own groups, X and Z on the map (checked above).
             case OrderKind.Recrew: return OwnBuilding(side, o.Group) && o.Man == -1; // v035-orders (C11): a post of ours
             case OrderKind.TakeAlive: return OwnGroup(side, o.Group) && o.Man == -1 && Find(o.What) is { Side: Side.Bugs }; // v035-raid (C17): a squad of ours, a bug building
+            case OrderKind.Tend: return OwnGroup(side, o.Group) && o.Man != -1; // v0.3.9 (contract two; v039-medics): Man, a body of ours, was checked above
             case OrderKind.Move or OrderKind.Stop or OrderKind.Hold or OrderKind.Reverse or OrderKind.Face or OrderKind.Unload when o.Group == -1 && o.Man != -1: return true; // one vehicle by its body (TruckOrder, VehicleOrder): Man was checked above
             default: return OwnGroup(side, o.Group); // every squad, battery and vehicle order: Group is one of the side's groups
         }
