@@ -27,7 +27,7 @@ layout(set = 0, binding = 9) uniform RtUniforms
 {
     vec4 distances;   // x sun ray m, y AO ray m, z bounce ray m, w past this from the camera the sun ray tests still things only
     vec4 counts;      // x AO rays, y bounce every n-th pixel, z shadowed lights per pixel, w bolt lights cast shadows within this of the camera, m
-    vec4 biases;      // x ray start bias m, y more per metre from the camera, z share of the traced bounce in ambient, w fog slices per sun ray
+    vec4 biases;      // x ray start bias m, y more per metre from the camera, z share of the traced bounce in ambient, w frames between a fog cell's sun rays (fog_inject.comp)
     vec4 frame;       // x frame number, y instances in the scene, zw where the camera looks on the ground (picture x, z): the traced ground is finest round it
 } rt;
 // Per instance, by the custom index a hit reports: rgb flat colour, a glow (how strongly it burns); a below 0 marks the ground, which faces up
@@ -70,6 +70,8 @@ bool rtClosest(vec3 o, vec3 d, float tMin, float tMax, uint mask, out float t, o
 float rtBias = 0.03;
 bool rtSkip = false;
 
+// v0.3.8 (light, G14): the point on the sun's disc comes from lighting.glsl lightingSunSample (two independent numbers a pixel, an even two-number walk over frames),
+// no longer from one noise value and a number made from it.
 // rt-prove: whether moving things (crowds, gore, vehicles) are asked too: within rt.distances.w (m) of where the camera looks, across the
 // ground. Not from the eye: the orbit camera stands 70 m back for a 40 m view and 270 m back for a 150 m one, so from the eye a wide view lost
 // every body's shadow. Crowd/CrowdPass.cs measures the crowd's reach from the same point.
@@ -120,7 +122,7 @@ vec3 rtAmbient(vec3 hemisphere, float occlusion, float own, vec3 n, vec3 ng)
     {
         vec4 bounce = texture(rtBounce, gl_FragCoord.xy * frame.screen.zw);
         const vec3 weigh = vec3(0.3, 0.6, 0.1);
-        float level = dot(mix(frame.groundColour.rgb, frame.skyColour.rgb, ng.y * 0.5 + 0.5), weigh);
+        float level = dot(mix(frame.groundColour.rgb, frame.skyColour.rgb * (1.0 + skyFillSide(ng)), ng.y * 0.5 + 0.5), weigh); // v0.3.8 (light, G15): the flat surface's own share of the sun-side sky, as the bumped one's
         float bumps = clamp(dot(hemisphere, weigh) / max(level, 1e-4), 0.5, 1.5);
         return mix(hemisphere * occlusion, bounce.rgb * (own * bumps), clamp(rt.biases.z * bounce.a, 0.0, 1.0));
     }

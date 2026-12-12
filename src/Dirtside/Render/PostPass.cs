@@ -28,7 +28,6 @@ public sealed record PostSettings
     public float Exposure { get; init; } = 0.6f;
     /// <summary>Contrast-adaptive sharpening in the grade, 0..1 (0 = off).</summary>
     public float Sharpen { get; init; } = 0.5f;
-    public float BloomStrength { get; init; } = 0.05f;
     public float Grain { get; init; } = 0.012f;
     public float Vignette { get; init; } = 0.12f;
     public float Saturation { get; init; } = 0.86f;
@@ -57,7 +56,11 @@ public sealed unsafe class PostPass : IDisposable
     private struct Push1 { public Vector4 Params; }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Push2 { public Vector4 Params; public Vector4 Grade; public Vector4 Sharpen; }
+    private struct Push2 { public Vector4 Params; public Vector4 Grade; public Vector4 Sharpen; public Vector4 Adapt; }
+
+    /// <summary>v0.3.8 (light, G08): the blur's numbers (dof.comp): params as Push1's, more x the blur (half pixels) under which a quarter of the samples are taken.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PushDof { public Vector4 Params, More; }
 
     private readonly GpuContext _gpu;
     private readonly FrameLighting _frame;
@@ -72,6 +75,15 @@ public sealed unsafe class PostPass : IDisposable
     private readonly VkPipeline _mergePipeline;
     private readonly GpuImage[] _owned = [];
     private readonly GpuImage _bloom = null!;
+    /// <summary>v0.3.8 (light, G11): the eye's adaptation, 1x1 (r the frame's mean brightness after the hour's exposure, log2, eased over time; g 1 once it holds one).
+    /// adapt.comp reads and writes it once a frame, after the bloom chain; the grade reads it. Kept on the card from frame to frame (nothing read back).</summary>
+    private readonly GpuImage _adapt = null!;
+    private readonly DescriptorSets _adaptSets = null!;
+    private readonly VkPipelineLayout _adaptLayout;
+    private readonly VkPipeline _adaptPipeline;
+    private long _adaptAt;
+    /// <summary>v0.3.8 (light, G11): which bloom level the grade reads as the wide light level for local contrast.</summary>
+    private readonly int _wideMip;
     private readonly VkSampler _linear, _nearest;
     private readonly DescriptorSets _taaSets = null!, _dofSets = null!, _dofDepthSets = null!, _bloomSets = null!, _gradeSets = null!;
     private readonly VkPipelineLayout _computeLayout, _bloomLayout, _gradeLayout;
@@ -80,6 +92,10 @@ public sealed unsafe class PostPass : IDisposable
     private int _current;
 
     public int BloomMips { get; }
+
+    /// <summary>v0.3.8 (light): planet.json look.light, set by the renderer before each <see cref="Record"/>: the glow, local contrast, the eye's adaptation and the cheaper
+    /// blur. Null: the glow as it was (0.05) and none of the rest.</summary>
+    public Dirtside.Sim.Battle.BattleData.LightLook? Light { get; set; }
 
     private IPostBolts? _bolts;
     /// <summary>v0.1.2 (lasers W2): the bolts, drawn after TAA and depth of field, before bloom (null: none).</summary>
@@ -111,6 +127,8 @@ public sealed unsafe class PostPass : IDisposable
         int bw = Math.Max(1, w / 2), bh = Math.Max(1, h / 2);
         BloomMips = Math.Clamp((int)Math.Floor(Math.Log2(Math.Min(bw, bh))) - 2, 1, 6);
         _bloom = new GpuImage(gpu, bw, bh, VkFormat.R16G16B16A16SFloat, usage, mips: BloomMips);
+        _wideMip = Math.Min(4, BloomMips - 1);
+        _adapt = new GpuImage(gpu, 1, 1, VkFormat.R16G16B16A16SFloat, usage | VkImageUsageFlags.TransferDstBit); // a basic storage format on every card
 
         _linear = Sync.CreateSampler(gpu, VkFilter.Linear);
         _nearest = Sync.CreateSampler(gpu, VkFilter.Nearest);
@@ -173,7 +191,18 @@ public sealed unsafe class PostPass : IDisposable
             _mergeSets.WriteSampled(i, 4, scene.Velocity[i].View, _nearest, SceneTargets.VelocityReadLayout);
             _mergeSets.WriteStorage(i, 5, _dof.View);
         }
-        _owned = [_history[0], _history[1], _dof, _dofHalf, _dofDepth, _bloom];
+        _owned = [_history[0], _history[1], _dof, _dofHalf, _dofDepth, _bloom, _adapt];
+        // v0.3.8 (light, G11): the eye starts with nothing measured (g 0): its first frame takes the measure whole.
+        gpu.SubmitAndWait(c =>
+        {
+            _adapt.Transition(c, VkImageLayout.General, VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.TransferBit, VkAccessFlags.None, VkAccessFlags.TransferWriteBit, discard: true);
+            var clear = new VkClearColorValue { Float32 = new Brutal.Numerics.float4(0f, 0f, 0f, 0f) };
+            c.ClearColorImage(_adapt.Image, VkImageLayout.General, &clear, [_adapt.FullRange]);
+            Sync.Memory(c, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.ComputeShaderBit | VkPipelineStageFlags.FragmentShaderBit, VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
+        });
+        _adaptSets = new DescriptorSets(gpu, [new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.StorageImage)]);
+        _adaptSets.WriteSampled(0, 0, _bloom.MipViews[BloomMips - 1], _nearest, general); // the smallest level: the upsampling never writes it
+        _adaptSets.WriteStorage(0, 1, _adapt.View);
 
         // Bloom: sets 0..2 = first downsample from history[0], history[1], dof; then one per further step.
         var bloomSetCount = 3 + (BloomMips - 1) * 2;
@@ -195,25 +224,31 @@ public sealed unsafe class PostPass : IDisposable
             _bloomSets.WriteStorage(up, 1, _bloom.MipViews[m - 1]);
         }
 
-        // Grade: sets 0..2 read history[0], history[1], dof.
+        // Grade: sets 0..2 read history[0], history[1], dof. v0.3.8 (light, G11): also the eye's adaptation and a wide bloom level for local contrast.
         _gradeSets = new DescriptorSets(gpu,
-            [new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler)], 3);
+            [new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler),
+             new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.CombinedImageSampler)], 3);
         for (var s = 0; s < 3; s++)
         {
             _gradeSets.WriteSampled(s, 0, sources[s].View, _nearest, general);
             _gradeSets.WriteSampled(s, 1, _bloom.MipViews[0], _linear, general);
+            _gradeSets.WriteSampled(s, 2, _adapt.View, _nearest, general);
+            _gradeSets.WriteSampled(s, 3, _bloom.MipViews[_wideMip], _linear, general);
         }
 
         var push1 = new VkPushConstantRange { StageFlags = VkShaderStageFlags.ComputeBit, Offset = (ByteSize)0, Size = ByteSize.Of<Push1>() };
         _computeLayout = device.CreatePipelineLayout([frame.Layout, _taaSets.Layout], [push1], null);
         _taa = Pipelines.CreateCompute(gpu, _computeLayout, "taa.comp");
-        _dofLayout = device.CreatePipelineLayout([frame.Layout, _dofSets.Layout], [push1], null);
+        _dofLayout = device.CreatePipelineLayout([frame.Layout, _dofSets.Layout],
+            [new VkPushConstantRange { StageFlags = VkShaderStageFlags.ComputeBit, Offset = (ByteSize)0, Size = ByteSize.Of<PushDof>() }], null); // v0.3.8 (light, G08)
         _dofPipeline = Pipelines.CreateCompute(gpu, _dofLayout, "dof.comp");
         _dofDepthLayout = device.CreatePipelineLayout([frame.Layout, _dofDepthSets.Layout], [push1], null);
         _dofDepthPipeline = Pipelines.CreateCompute(gpu, _dofDepthLayout, "dof_depth.comp");
         _mergeLayout = device.CreatePipelineLayout([frame.Layout, _mergeSets.Layout], [push1], null);
         _mergePipeline = Pipelines.CreateCompute(gpu, _mergeLayout, "dof_merge.comp");
         _bloomLayout = device.CreatePipelineLayout([_bloomSets.Layout], [push1], null);
+        _adaptLayout = device.CreatePipelineLayout([frame.Layout, _adaptSets.Layout], [push1], null); // v0.3.8 (light, G11)
+        _adaptPipeline = Pipelines.CreateCompute(gpu, _adaptLayout, "adapt.comp");
         _bloomPipeline = Pipelines.CreateCompute(gpu, _bloomLayout, "bloom.comp");
         _gradeLayout = device.CreatePipelineLayout([frame.Layout, _gradeSets.Layout],
             [new VkPushConstantRange { StageFlags = VkShaderStageFlags.FragmentBit, Offset = (ByteSize)0, Size = ByteSize.Of<Push2>() }],
@@ -273,7 +308,8 @@ public sealed unsafe class PostPass : IDisposable
             commands.BindPipeline(VkPipelineBindPoint.Compute, _dofPipeline);
             commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _dofLayout, 0, [_frame.Set, _dofSets[cur]], []);
             commands.PushConstants(_dofLayout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
-                new Push1 { Params = new Vector4(settings.FocusDistance, settings.DofPixels * 0.5f, settings.DofMaxPixels * 0.5f, settings.DofTaps) });
+                new PushDof { Params = new Vector4(settings.FocusDistance, settings.DofPixels * 0.5f, settings.DofMaxPixels * 0.5f, settings.DofTaps),
+                    More = new Vector4((Light?.DofSmall ?? 0f) * 0.5f, 0f, 0f, 0f) }); // v0.3.8 (light, G08): in half pixels, as the gather works
             commands.Dispatch(hx, hy, 1);
             Sync.ComputeToRead(commands);
             commands.BindPipeline(VkPipelineBindPoint.Compute, _mergePipeline);
@@ -300,6 +336,18 @@ public sealed unsafe class PostPass : IDisposable
         for (var m = BloomMips - 1; m >= 1; m--)
             BloomStep(commands, 3 + (BloomMips - 1) + (m - 1), 2f, MipTexel(m), m - 1);
 
+        // v0.3.8 (light, G11): the eye adapts to this frame's mean brightness (the smallest bloom level), eased over look.light.adaptSeconds; a cut takes it whole.
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        var dt = _adaptAt == 0 ? 0f : (float)Math.Clamp(System.Diagnostics.Stopwatch.GetElapsedTime(_adaptAt, now).TotalSeconds, 0, 0.25);
+        _adaptAt = now;
+        commands.BindPipeline(VkPipelineBindPoint.Compute, _adaptPipeline);
+        commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _adaptLayout, 0, [_frame.Set, _adaptSets[0]], []);
+        commands.PushConstants(_adaptLayout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
+            new Push1 { Params = new Vector4(dt, Light?.AdaptSeconds ?? 4f, settings.TaaReset || dt == 0f ? 1f : 0f, 0f) });
+        commands.Dispatch(1, 1, 1);
+        Sync.ComputeToRead(commands);
+
+        var light = Light;
         output.Record(commands, new Brutal.Numerics.float4(0f, 0f, 0f, 1f), c =>
         {
             c.BindPipeline(VkPipelineBindPoint.Graphics, _grade);
@@ -308,9 +356,12 @@ public sealed unsafe class PostPass : IDisposable
             c.BindDescriptorSets(VkPipelineBindPoint.Graphics, _gradeLayout, 0, [_frame.Set, _gradeSets[source]], []);
             c.PushConstants(_gradeLayout, VkShaderStageFlags.FragmentBit, ByteSize.Zero, new Push2
             {
-                Params = new Vector4(settings.Exposure, settings.BloomStrength / BloomMips, settings.Grain, settings.Vignette),
+                Params = new Vector4(settings.Exposure, light?.Bloom ?? 0.05f, settings.Grain, settings.Vignette),
                 Grade = new Vector4(settings.Saturation, settings.Contrast, settings.ShadowCool, settings.HighlightWarm),
-                Sharpen = new Vector4(settings.Sharpen, 0f, 0f, 0f),
+                // v0.3.8 (light, G11): y one over the bloom levels summed in level 0, z the same for the wide level, w the most local contrast moves (stops)
+                Sharpen = new Vector4(settings.Sharpen, 1f / BloomMips, 1f / (BloomMips - _wideMip), light?.LocalContrast ?? 0f),
+                // x log2 of the mean the eye adapts toward, y the most it adapts by day (stops), z at night
+                Adapt = new Vector4(MathF.Log2(light?.AdaptKey ?? 0.085f), light?.AdaptStops ?? 0f, light?.AdaptNight ?? 0f, 0f),
             });
             c.Draw(3, 1, 0, 0);
         });
@@ -333,9 +384,9 @@ public sealed unsafe class PostPass : IDisposable
     {
         // Safe after a failed constructor: only what exists is destroyed.
         var device = _gpu.Device;
-        foreach (var p in new[] { _taa, _dofPipeline, _dofDepthPipeline, _mergePipeline, _bloomPipeline, _grade })
+        foreach (var p in new[] { _taa, _dofPipeline, _dofDepthPipeline, _mergePipeline, _bloomPipeline, _grade, _adaptPipeline })
             if (!p.IsNull()) device.DestroyPipeline(p, null);
-        foreach (var l in new[] { _computeLayout, _dofLayout, _dofDepthLayout, _mergeLayout, _bloomLayout, _gradeLayout })
+        foreach (var l in new[] { _computeLayout, _dofLayout, _dofDepthLayout, _mergeLayout, _bloomLayout, _gradeLayout, _adaptLayout })
             if (!l.IsNull()) device.DestroyPipelineLayout(l, null);
         _taaSets?.Dispose();
         _dofSets?.Dispose();
@@ -343,6 +394,7 @@ public sealed unsafe class PostPass : IDisposable
         _mergeSets?.Dispose();
         _bloomSets?.Dispose();
         _gradeSets?.Dispose();
+        _adaptSets?.Dispose();
         if (!_linear.IsNull()) device.DestroySampler(_linear, null);
         if (!_nearest.IsNull()) device.DestroySampler(_nearest, null);
         _history[0]?.Dispose();
@@ -351,5 +403,6 @@ public sealed unsafe class PostPass : IDisposable
         _dofDepth?.Dispose();
         _dofHalf?.Dispose();
         _bloom?.Dispose();
+        _adapt?.Dispose();
     }
 }

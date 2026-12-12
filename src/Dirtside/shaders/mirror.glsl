@@ -1,5 +1,5 @@
 // v0.3.8 (shore, G19b): what water and pools mirror close up: the world round them, not only the sky. Included by ground.frag (its near variant,
-// ground_mirror.frag, is the one that looks) and liquid_surface.frag, after lighting.glsl. On a card with rays only; without, a mirror shows the sky (skySeen), a
+// ground_near.frag, is the one that looks) and liquid_surface.frag, after lighting.glsl. On a card with rays only; without, a mirror shows the sky (skySeen), a
 // hardware path, not a setting.
 // In this order, per pixel:
 //   1. last frame's finished picture (the TAA history) searched along the mirrored ray against last frame's half-size depth, through last frame's lens

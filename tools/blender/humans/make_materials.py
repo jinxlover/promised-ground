@@ -1,9 +1,10 @@
 """The bastion's materials: one shared set of tiling layers for everything in assets/places (src/Dirtside/Places reads them).
 
-    python tools/blender/humans/make_materials.py [--sheet FILE] [layer ...]
+    python tools/blender/humans/make_materials.py [--sheet FILE] [--heights] [layer ...]
 
 Each layer is made from a height field and masks (numpy, seamless, 1024 px): assets/textures/places/<nn>_<name>.c.png = sRGB colour,
-alpha roughness; <nn>_<name>.d.png = normal x, normal y (OpenGL), occlusion, metal. Tile size in metres is in LAYERS (and goes to layers.json).
+alpha roughness; <nn>_<name>.d.png = normal x, normal y (OpenGL), occlusion, metal; v0.3.8: <nn>_<name>.h.png = height (8 bit over the layer's
+own depth). Tile size in metres is in LAYERS; tile, depth (m) and the close-up detail kind and strength go to layers.json.
 """
 import json, os, sys
 import numpy as np
@@ -51,8 +52,31 @@ def stamp(points, r, f):
 def dome(d): return np.sqrt(np.maximum(0, 1 - d * d))
 
 
-def save(i, name, tile, col, rough, metal, h, ao=None):
-    """h in metres."""
+DEPTH = {}   # v0.3.8 (G22): each layer's relief depth in metres (the span of its height), written to layers.json as "depth"
+
+
+def save_height(i, name, h):
+    """v0.3.8 (places G22): <nn>_<name>.h.png, 8-bit height over the layer's own span (1 the highest point), the span in metres kept for layers.json.
+    place.frag marches into it up close. A flat layer gets a flat map and depth 0."""
+    lo, hi = float(h.min()), float(h.max()); span = hi - lo; DEPTH[name] = round(span, 5) if span > 1e-5 else 0.0
+    v = (h - lo) / span if span > 1e-5 else np.zeros_like(h); os.makedirs(OUT, exist_ok=True)
+    Image.fromarray((np.clip(v, 0, 1) * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, f"{i:02d}_{name}.h.png"), optimize=True)
+
+
+def height_of_normals(n, tile):
+    """v0.3.8 (G22): a photographed layer has a normal map but no height: integrate its slopes (seamless, in the frequency domain) back to metres.
+    Same channels as save() writes: x = -dh/du, y = +dh/dv (rows). Slopes added up drift over long distances (the photo's tilt and the map's own
+    error), so what is broader than about 15 cm is taken out: the march needs the grain of the surface, not a slow swell that slides the picture."""
+    nx, ny = n[..., 0] * 2 - 1, n[..., 1] * 2 - 1; nz = np.sqrt(np.maximum(.05, 1 - nx * nx - ny * ny)); px = tile / N; gx, gy = -nx / nz, ny / nz
+    f = np.fft.fftfreq(N) * 2 * np.pi / px; wx, wy = np.meshgrid(f, f); k2 = wx * wx + wy * wy; k2[0, 0] = 1
+    H = (-1j * wx * np.fft.fft2(gx) - 1j * wy * np.fft.fft2(gy)) / k2; H[0, 0] = 0; h = np.fft.ifft2(H).real; return h - blur(h, .15 / px)
+
+
+def save(i, name, tile, col, rough, metal, h, ao=None, relief=None, write=True):
+    """h in metres. write=False: only the height (a layer kept as shipped, v0.3.8). relief: the height the march reads, when it is not all of h
+    (a plate's dish is in its normal only: as relief it would slide the whole plate's picture about)."""
+    save_height(i, name, h if relief is None else relief)
+    if not write: return
     px = tile / N; gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * px); gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * px); inv = 1 / np.sqrt(1 + gx * gx + gy * gy)
     if ao is None: ao = np.clip(1 - np.maximum(0, blur(h, .012 / px) - h) * 55, .25, 1) * np.clip(1 - np.maximum(0, blur(h, .05 / px) - h) * 12, .5, 1)
     c = np.dstack([np.clip(col, 0, 1), np.clip(rough, .05, 1)]); d = np.dstack([-gx * inv * .5 + .5, gy * inv * .5 + .5, ao, np.clip(metal, 0, 1)]); os.makedirs(OUT, exist_ok=True)
@@ -85,12 +109,30 @@ def plate(s):
     """Riveted armour plate, 1 m by 2 m in straight rows, soot black-grey paint, worn, a little rust weeping under the rivets.
     v0.3.7 (F09, F08): an 8 m tile of 32 plates (was 4 m of 8, seen ~170 times on the ship); rows not offset (the half-plate stagger read as brickwork); each plate's own
     shade .1 (was .4: a checkerboard on the ship's ends); a faint rim (it read as mortar); about half the chips, less metal; soot paint, sRGB about 40-70, less rust.
-    Every noise keeps its size in metres (frequencies doubled with the tile), except the blotches: one per tile, low contrast."""
-    d, ids, riv, ring = plates(8, 4, .021, .165, 8.0); n1, n2, n3 = noise(11, 2.2, 1), noise(12, 1.6, 24), noise(13, 1.9, 6, sx=.15); seam = step(d, .011, .004); lap = step(d, .10, .094); buckle = noise(14, 3.2, 4, 28)
-    chip = step(n2 + .25 * seam + .30 * (riv > .55) * n1, .79, .84); run = np.zeros((N, N))
-    for k in range(1, 23): run = np.maximum(run, np.roll(ring, k, 0) * (1 - k / 23) * step(n3, .48, .66))
-    h = riv * .0115 + lap * .0012 - seam * .010 + buckle * .012 + n2 * .0008 - chip * .0012; base = mix(rgb(47, 46, 44), rgb(58, 56, 53), step(n1 * .9 + ids * .1, .2, .8)); rust = np.clip(step(n1 + seam * .3, .72, .92) * .3 + run * .6, 0, 1)
-    base = mix(base, mix(rgb(82, 54, 37), rgb(108, 70, 46), step(n2, .4, .6)), rust * .6); base = mix(base, rgb(98, 96, 92), chip * (1 - rust * .6)); base = mix(base, rgb(22, 21, 20), seam * .85 + ring * .25 * (riv <= 0)); return base, .58 + .26 * rust - .12 * chip, chip * (1 - rust) * .6 + .12, h
+    Every noise keeps its size in metres (frequencies doubled with the tile), except the blotches: one per tile, low contrast.
+    v0.3.8 (places G12): each plate its own gloss (roughness .40-.62, not its own colour) and a 1-2 degree dish with a slight lean; a real 1.5 cm lap step
+    where each plate lies over the one below; weld beads on some upright seams; chips on edges, rivets, the lap and handled places, rare mid-plate (they
+    were scattered evenly like terrazzo); grime held in the seams by a millimetre cavity shade; dark oily gloss weeping below some rivets."""
+    d, ids, riv, ring = plates(8, 4, .021, .165, 8.0); n1, n2, n3 = noise(11, 2.2, 1), noise(12, 1.6, 24), noise(13, 1.9, 6, sx=.15); seam = step(d, .011, .004); buckle = noise(14, 3.2, 4, 28)
+    _, _, dx, dy = cells(8, 4, 0.0); row = np.floor(Y * 4); fy = Y * 4 - row; fx = X * 8 - np.floor(X * 8); key = lambda m: (np.sin(ids * m) * 43758.5453) % 1
+    ux, uy = (fx - .5) * 1.0, (fy - .5) * 2.0                                                                # metres from the plate's middle (1 m by 2 m)
+    dish = -(ux / .5) ** 2 * .0065 * (.6 + .7 * key(12.9)) - (uy / 1.0) ** 2 * .013 * (.6 + .7 * key(78.2))     # 1-2 degrees at its edges
+    lean = (key(31.4) - .5) * .02 * ux + (key(47.7) - .5) * .02 * uy                                          # about half a degree either way
+    lap = .015 * np.clip(fy * 1.08, 0, 1) * step(fy, 1.0, .992)                                                 # each plate lies over the next: a 1.5 cm step at its lower edge
+    weld = (key(91.3) > .55) & (dx * 8 < .02); bead = np.exp(-(dx * 8 / .006) ** 2) * (.85 + .15 * np.sin(Y * 8 / .006)) * weld   # upright seams, a 4 mm bead
+    groove = seam * (1 - weld)
+    edge = step(d, .05, .012); lapedge = step(fy, .955, .99); handled = step(noise(15, 2.4, 3), .70, .78) * step(fy, .55, .85); rare = step(noise(16, 2.0, 6, 60), .86, .88) * step(n2, .66, .70)
+    chip = np.clip(step(n2 * .45 + .55 * np.maximum.reduce([edge, ring * .95, lapedge * .9, handled * .85]), .74, .79) + rare, 0, 1) * (1 - weld)
+    run = np.zeros((N, N)); oil = np.zeros((N, N)); n4 = noise(17, 1.9, 6, sx=.2)
+    for k in range(1, 23): run = np.maximum(run, np.roll(ring, k, 0) * (1 - k / 23) * step(n3, .52, .70))
+    for k in range(1, 36): oil = np.maximum(oil, np.roll(ring, k, 0) * (1 - k / 36) ** .7 * step(n4, .58, .74))
+    h = riv * .0115 + lap + dish + lean + bead * .004 - groove * .010 + buckle * .004 + n2 * .0008 - chip * .0012
+    px = 8.0 / N; cav = np.clip(1 - np.maximum(0, blur(h, .004 / px) - h) * 140, .30, 1) * np.clip(1 - np.maximum(0, blur(h, .02 / px) - h) * 30, .55, 1)
+    base = mix(rgb(47, 46, 44), rgb(58, 56, 53), step(n1 * .9 + ids * .1, .2, .8)); rust = np.clip(step(n1 + seam * .3, .72, .92) * .3 + run * .5, 0, 1)
+    base = mix(base, mix(rgb(82, 54, 37), rgb(108, 70, 46), step(n2, .4, .6)), rust * .6); base = mix(base, rgb(98, 96, 92), chip * (1 - rust * .6)); base = mix(base, rgb(22, 21, 20), groove * .85 + ring * .25 * (riv <= 0))
+    base = mix(base, rgb(30, 27, 24), (1 - cav) * .6 + oil * .5); base = mix(base, rgb(66, 63, 58), bead * .5)
+    gloss = .40 + .22 * key(63.1); rough = np.clip(gloss + .24 * rust - .12 * chip - .20 * oil + .12 * (1 - cav), .2, .95)
+    return base, rough, chip * (1 - rust) * .6 + .12 + bead * .2, h, cav * np.clip(1 - np.maximum(0, blur(h, .05 / px) - h) * 12, .5, 1), h - dish - lean
 
 
 @layer("iron", 2.0)
@@ -224,24 +266,67 @@ def swirl(seed, rings, warp=.06, fine=None):
     fine = warp if fine is None else fine; w = (noise(seed, 2.4, 2, 24) - .5) * fine; v = (Y + w + (noise(seed + 1, 2.6, 1, 4) - .5) * warp) * rings; return v - np.floor(v), np.floor(v) % rings
 
 
+def noise1(seed, beta=2.0, low=1, high=8):
+    """v0.3.8: seamless 1-D noise along the tile (N samples), centred on 0, about unit spread."""
+    r = np.random.default_rng(seed); f = np.abs(np.fft.fftfreq(N) * N); f[0] = 1; a = np.where((f >= low) & (f <= high), f ** (-beta / 2), 0)
+    n = np.fft.ifft(np.fft.fft(r.normal(size=N)) * a).real; return (n - n.mean()) / max(n.std(), 1e-9)
+
+
+def mounds(seed, count, rmin, rmax, hmin, hmax, tile, soft=.004, warp=.35):
+    """v0.3.8 (turf): cushions (radius and height in metres) grown into one mat: their heights joined by a soft maximum (soft m), so they merge with
+    soft clefts between rather than sitting as balls; their outlines wander (warp, a share of the radius). Height (m), which cushion is on top (0..1)
+    and how far out from its middle (0..1) at each pixel. Wraps."""
+    r = np.random.default_rng(seed); k = 1 / soft; acc = np.ones((N, N)); top = np.full((N, N), -1.0); who = np.zeros((N, N)); out = np.ones((N, N))
+    wx, wy = (noise(seed + 1, 2.2, 8, 80) - .5) * 5, (noise(seed + 2, 2.2, 8, 80) - .5) * 5                       # in units of radius x warp below
+    for _ in range(count):
+        cx, cy = r.random(2) * N; R = r.uniform(rmin, rmax) / tile * N; hc = r.uniform(hmin, hmax); t = r.random(); kk = int(R * (1 + warp)) + 1
+        xs = np.arange(int(cx) - kk, int(cx) + kk + 1); ys = np.arange(int(cy) - kk, int(cy) + kk + 1); ix = np.ix_(ys % N, xs % N)
+        dd = np.hypot(xs[None] + .5 - cx + wx[ix] * warp * R, ys[:, None] + .5 - cy + wy[ix] * warp * R) / R
+        z = np.where(dd < 1, hc * (.5 + .5 * np.cos(np.pi * np.minimum(dd, 1) ** 1.4)), -1); acc[ix] += np.exp(k * np.minimum(z, .2)) - (z < 0) * np.exp(-k)
+        m = z > top[ix]; top[ix] = np.where(m, z, top[ix]); who[ix] = np.where(m, t, who[ix]); out[ix] = np.where(m, dd, out[ix])
+    return np.log(np.maximum(acc, 1)) / k, who, out
+
+
 @layer("turf", 4.0)
 def turf(s):
     """Living fungus mat grown over a work: mauve-grey felt, fine fibres, a few pale cap buttons, darker where it is thick.
     v0.3.7 (F13): a 4 m tile (was 2 m); its darkest blotches one per tile and softer, its dark patches rounder and fainter (they repeated as a houndstooth).
-    Fibres, caps and fine noise keep their size in metres (frequencies doubled with the tile, four times the caps at half the radius)."""
-    n1, n2, n3 = noise(141, 2.0, 1), noise(142, 1.2, 60), noise(143, 1.6, 8, sx=.7); r = np.random.default_rng(144); caps = stamp(r.random((1040, 2)), .003, dome); fib = noise(145, 1.0, 120, sy=4.0)
-    base = mix(rgb(93, 83, 99), rgb(109, 99, 113), step(n1, .2, .8)); base = base * (.86 + .22 * fib[..., None]); base = mix(base, rgb(64, 52, 72), step(n3, .58, .82) * .32); base = mix(base, rgb(150, 136, 158), caps * .8)
-    return base, .92 - .05 * caps, n1 * 0, n2 * .004 + n1 * .004 + caps * .006 + fib * .0015
+    v0.3.8 (places G12): grown in cushions of 5-15 cm, 2-3 cm proud, each its own shade (mauve-grey, fleshy, lilac, plum, ash), paler on top and dark
+    in the clefts between them; pores and fibres that show. The tile's own blotches stay one a tile and faint (place.frag breaks the 4 m grid)."""
+    n1, n2, n3 = noise(141, 2.0, 1), noise(142, 1.2, 60), noise(143, 1.6, 8, sx=.7); r = np.random.default_rng(144); fib = noise(145, 1.0, 120, sy=4.0); fib2 = noise(146, 1.0, 140, sx=3.5)
+    hm, who, out = mounds(147, 4200, .03, .075, .018, .028, 4.0, soft=.005, warp=.2)
+    caps = stamp(r.random((1040, 2)), .003, dome); pores = stamp(np.random.default_rng(148).random((6000, 2)), .0011, lambda d: 1 - d * d)
+    pal = np.array([rgb(93, 83, 99), rgb(112, 99, 116), rgb(118, 96, 106), rgb(76, 63, 84), rgb(102, 97, 103), rgb(124, 110, 128), rgb(86, 72, 88)])
+    tone = pal[np.minimum((who * len(pal)).astype(int), len(pal) - 1)]; tone = mix(tone, pal[np.minimum((((who * 7.31) % 1) * len(pal)).astype(int), len(pal) - 1)], np.full((N, N), .35))
+    tone = np.dstack([blur(tone[..., c], 1.3) for c in range(3)]); base = mix(tone, mix(rgb(93, 83, 99), rgb(109, 99, 113), step(n1, .2, .8)), np.full((N, N), .25)); base = base * (.80 + .16 * blur(1 - out * out, 1.3) + .08 * n2)[..., None]
+    base = base * (.84 + .14 * fib[..., None] + .08 * fib2[..., None]); base = mix(base, rgb(58, 46, 66), step(n3, .62, .86) * .22); base = mix(base, rgb(44, 36, 50), pores * .55); base = mix(base, rgb(150, 136, 158), caps * .8)
+    base = base * 1.08   # the same mean colour as v0.3.7's turf (the cushions' clefts darkened it)
+    h = hm + n1 * .003 + caps * .006 + fib * .0012 + fib2 * .0008 + n2 * .001 - pores * .002
+    return base, .90 - .05 * caps + .04 * pores - .03 * (1 - out), n1 * 0, h
 
 
 @layer("paste", 2.0)
 def paste(s):
-    """Packed paste laid by Masons in thick, lumpy, swirling courses, seven to a tile; dry: packed-earth grey-brown and matt, soft broken grooves between courses.
-    The game wets new growth. v0.3.7 (F07): was 22 thin even courses (wood grain), the palest layer in the set (sRGB 160-196), and a seam every tile (ids now wrap)."""
-    f, ids = swirl(151, 7, .15, .022); n1, n2 = noise(152, 2.1, 1), noise(153, 1.3, 24); lump = noise(154, 2.0, 10, 60); broken = step(noise(156, 1.8, 3, 30), .3, .62)
-    groove = step(np.minimum(f, 1 - f), .16, .03) * (.35 + .65 * broken); r = np.random.default_rng(155); pits = stamp(r.random((300, 2)), .0025, lambda d: 1 - d * d); course = (np.sin(ids * 12.9898) * 43758.5453) % 1
-    base = mix(rgb(114, 106, 96), rgb(134, 126, 114), step(n1 * .6 + course * .4, .2, .8)); base = base * (.92 + .12 * lump[..., None]) * (.95 + .08 * n2[..., None]); base = mix(base, rgb(76, 70, 62), groove * .5 + pits * .35)
-    return base, .88 + .06 * groove, n1 * 0, np.sin(f * np.pi) ** .7 * .010 - groove * .005 + lump * .005 + n2 * .0012 - pits * .002
+    """Packed paste laid by Masons in thick, lumpy, swirling courses; dry: packed-earth grey-brown and matt, soft broken grooves between courses.
+    The game wets new growth. v0.3.7 (F07): was 22 thin even courses (wood grain), the palest layer in the set (sRGB 160-196), and a seam every tile (ids now wrap).
+    v0.3.8 (places G12, the owner: smoother bands, not pellets): nine courses of their own thickness (12-30 cm), each swelling and thinning along its
+    length, some pinching out into the next, tilting a little; rounded, smoothed by hand (long smear marks along them), joints soft and damp-dark only
+    in places, the colour step between courses small and wandering along each: no layer cake."""
+    K = 9; r = np.random.default_rng(151); t = r.uniform(.12, .30, K); B0 = np.concatenate([[0], np.cumsum(t)[:-1]]) / t.sum(); gap = t / t.sum()
+    amp = r.uniform(.15, .45, K) * np.minimum(gap, np.roll(gap, 1))
+    wob = np.stack([noise1(1510 + k, 2.8, 1, 4) for k in range(K)], 1); Bx = np.sort(B0[None] + amp[None] * np.clip(wob, -2, 2) * .5, 1)                  # (x, K)
+    E = np.concatenate([Bx[:, -2:] - 1, Bx, Bx[:, :2] + 1], 1); vv = (Y + (noise(152, 2.6, 1, 3) - .5) * .10 + (noise(1520, 2.4, 2, 12) - .5) * .02) % 1
+    idx = (vv[..., None] >= E[None]).sum(-1); col = np.broadcast_to(np.arange(N)[None], (N, N)); lower = E[col, idx - 1]; upper = E[col, np.minimum(idx, E.shape[1] - 1)]
+    thick = np.maximum(upper - lower, 1e-4) * 2.0; f = np.clip((vv - lower) / np.maximum(upper - lower, 1e-6), 0, 1); ids = (idx - 3) % K
+    jd = np.minimum(f, 1 - f) * thick; bulge = 1 - np.exp(-(jd / (.035 + .04 * noise(153, 2.2, 1, 6))) ** 2); swell = .75 + .5 * noise(1530, 2.2, 1, 6); relief = np.clip(thick * .13, .012, .028) * swell
+    n1, n2 = noise(154, 2.1, 1), noise(155, 1.3, 24); smear = noise(156, 1.6, 4, 90, sy=.18); lump = noise(157, 2.0, 6, 40); grit = noise(158, .9, 120)
+    damp = np.exp(-(jd / .03) ** 2) * step(noise(159, 1.8, 2, 20), .40, .70); joint = np.exp(-(jd / .012) ** 2) * step(noise(160, 1.8, 3, 30), .35, .65)
+    pits = stamp(np.random.default_rng(161).random((300, 2)), .0025, lambda d: 1 - d * d); course = blur((np.sin(ids * 12.9898) * 43758.5453) % 1, 5); drift = noise(162, 2.3, 1, 5)
+    base = mix(rgb(116, 108, 97), rgb(132, 124, 112), step(n1 * .55 + course * .25 + drift * .20, .2, .8)); base = mix(base, rgb(122, 110, 100), step(blur((ids * 3.7 % 1), 5), .7, 1) * .3)
+    base = base * (.94 + .06 * bulge + .08 * lump + .05 * smear)[..., None] * (.96 + .06 * n2[..., None]); base = mix(base, rgb(72, 64, 56), damp * .40 + joint * .15 + pits * .35)
+    base = base * .95   # v0.3.7's mean: paste is not to be the palest layer again (F07)
+    h = bulge * relief - joint * .002 + lump * .004 + smear * .0012 + grit * .0005 + n2 * .0008 - pits * .002
+    return base, .86 + .05 * joint - .06 * damp + .03 * grit, n1 * 0, h
 
 
 def scales(g, seed, jitter=.6, size=(.68, .86)):
@@ -300,19 +385,35 @@ def blackglass(s):
     return base, .04 + .04 * n1, n1 * 0, n2 * .002
 
 
+# v0.3.8 (places G26): the close-up detail each layer wears (tools/textures/make_detail.py makes the kinds) and how strongly. None: no detail.
+DETAIL = {"concrete": ("pores", .7), "plate": ("paint", .6), "iron": ("cast", .7), "steel": ("scratch", .5), "rust": ("cast", .6), "brass": ("scratch", .5),
+          "brick": ("pores", .6), "sheet": ("paint", .4), "timber": ("grain", .6), "burlap": ("felt", .5), "lumps": ("soil", .5), "orange": ("paint", .6),
+          "bone": ("paint", .6), "belt": ("grit", .4), "grate": ("cast", .5), "earth": ("soil", .7), "turf": ("felt", .7), "paste": ("grit", .6),
+          "shell": ("scratch", .6), "copperrib": ("scratch", .5), "resin": ("scratch", .2)}
+
+
 def main():
-    args = sys.argv[1:]; sheet_path = args[args.index("--sheet") + 1] if "--sheet" in args else None; only = [a for a in args if not a.startswith("--") and a != sheet_path]
+    """python make_materials.py [--sheet FILE] [--heights] [layer ...]: the named layers (all when none) are made anew; --heights also writes the height
+    of every other layer (from the same recipe, its colour and normal pictures left as shipped). layers.json keeps the depths it had for layers not run."""
+    args = sys.argv[1:]; sheet_path = args[args.index("--sheet") + 1] if "--sheet" in args else None; only = [a for a in args if not a.startswith("--") and a != sheet_path]; heights = "--heights" in args
+    try: DEPTH.update({l["name"]: l["depth"] for l in json.load(open(os.path.join(OUT, "layers.json")))["layers"] if "depth" in l})
+    except (OSError, ValueError, KeyError): pass
     for i, (name, tile, f) in enumerate(LAYERS):
-        if only and name not in only: continue
+        write = not only or name in only
+        if not write and not heights: continue
         r = f(i)
-        if len(r) == 5:   # photographed: the normal map is given
-            col, rough, metal, n, ao = r; os.makedirs(OUT, exist_ok=True)
-            for k, a in (("c", np.dstack([np.clip(col, 0, 1), rough])), ("d", np.dstack([n[..., 0], n[..., 1], ao, metal]))): Image.fromarray((a * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, f"{i:02d}_{name}.{k}.png"), optimize=True)
-        else: save(i, name, tile, *r)
-        print(i, name, flush=True)
-    json.dump({"size": N, "layers": [{"name": n, "tile": t} for n, t, _ in LAYERS]}, open(os.path.join(OUT, "layers.json"), "w"), indent=1)
+        if len(r) == 5 and np.ndim(r[3]) == 3:   # photographed: the normal map is given; its height is its slopes added up (v0.3.8)
+            col, rough, metal, n, ao = r; os.makedirs(OUT, exist_ok=True); save_height(i, name, height_of_normals(n, tile))
+            if write:
+                for k, a in (("c", np.dstack([np.clip(col, 0, 1), rough])), ("d", np.dstack([n[..., 0], n[..., 1], ao, metal]))): Image.fromarray((a * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, f"{i:02d}_{name}.{k}.png"), optimize=True)
+        else: save(i, name, tile, *r, write=write)
+        print(i, name, "made" if write else "height", DEPTH[name], flush=True)
+    missing = [n for n, _, _ in LAYERS if n not in DEPTH]
+    if missing: raise SystemExit(f"no height yet for {missing}: run with --heights")
+    json.dump({"size": N, "layers": [{"name": n, "tile": t, "depth": DEPTH[n], "detail": DETAIL.get(n, (None, 0))[0], "detailStrength": DETAIL.get(n, (None, 0))[1]} for n, t, _ in LAYERS]},
+              open(os.path.join(OUT, "layers.json"), "w"), indent=1)
     if sheet_path:
-        S = 480; im = Image.new("RGB", (S * 4, S * 5))
+        S = 480; im = Image.new("RGB", (S * 4, S * ((len(LAYERS) + 3) // 4)))
         for i, (name, _, _) in enumerate(LAYERS):
             c = np.asarray(Image.open(os.path.join(OUT, f"{i:02d}_{name}.c.png")))[::2, ::2][:S, :S].astype(float) / 255; d = np.asarray(Image.open(os.path.join(OUT, f"{i:02d}_{name}.d.png")))[::2, ::2][:S, :S].astype(float) / 255
             nx, ny = d[..., 0] * 2 - 1, d[..., 1] * 2 - 1; nz = np.sqrt(np.maximum(0, 1 - nx * nx - ny * ny)); L = np.array([-.6, .5, .62]); L /= np.linalg.norm(L); lit = np.clip(nx * L[0] + ny * L[1] + nz * L[2], 0, 1) * 1.3 * d[..., 2] + .25; im.paste(Image.fromarray((np.clip(c[..., :3] * lit[..., None], 0, 1) * 255).astype(np.uint8)), ((i % 4) * S, (i // 4) * S))

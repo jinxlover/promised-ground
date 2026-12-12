@@ -19,6 +19,11 @@ Checker's findings fixed (below); pushed, PR #16 (Fixes #11), not merged. Nothin
 4. **Sun counted twice** (fixed): mirrors use `skyMirrored()` (the sky without the sun's disc); water, pools and gore draw the sun as their own highlight. The drawn sky keeps the disc (`skySeen`).
 5. **Outside the file list / statics** (kept): disclosed below. `ShoreMirror.Ready`/`NearReach` stay static (one renderer at a time; worst case one frame of sky-only water on a swap), because LookSlots is static too.
 
+## Merge with main (after speed, light, air, ground, places)
+- One near split for the ground: `ground_mirror.frag` is gone; `NEAR_MIRROR` joined `ground_near.frag` beside the ground track's `NEAR_DEPTH` (its code stays under `#if defined(RT) && defined(NEAR_MIRROR)`, so the plain card compiles none of it). `GroundPass.DrawLand` splits at max(look.soil.nearDepth, min(ShoreMirror.NearReach, 12 cm a pixel) on a card with rays) while the close-up share is on; each feature fades out inside its own reach, so no line on the water or the relief.
+- `planet.json`: look.shore (ours) beside look.frames (speed's new numbers). `FrameRenderer`: ShoreMirror beside the light track's contact shadow pass (bindings 13/14 and 12 as the contract set).
+- Release build 0 errors. All 227 shader variants compiled fresh without the card (throwaway program); broken once on purpose inside the mirror code, and only `ground_near.frag` (rays) failed.
+
 ## Changed outside the plan's file list (say so at review)
 - `Gfx/ShaderLoader.cs`: an included file's own `#version` line is dropped, so `ground_mirror.frag` can include `ground.frag`. Same lines as the ground track's.
 - `Render/FrameRenderer.cs`: 4 lines (the ShoreMirror field, its creation, `Point()` before the look slots, Dispose). `Render/PostPass.cs`: `LastHistory` (4 lines) and `_recorded` in Record.

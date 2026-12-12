@@ -9,8 +9,8 @@ public static partial class LookSlots
     /// lookShore: x the sun disc's brightness (sunDiscGlow), y how far water mirrors the world (mirrorReach, m), z light through grass blades (grassThrough),
     /// w the scum at the water's edge (scum). lookShore2: x 1 when last frame's picture and depth are bound for this frame (ShoreMirror.Ready), y how far plants and
     /// grass sway (plantSway), z how far from the eye the ground is drawn with the mirror (ShoreMirror.NearReach, m): out to twice the mirror's reach, only while the
-    /// hero share is above 0 (zoomed in; never on the Low quality). GroundPass splits the land by the same number and the shaders fade the traced mirror out before
-    /// it, so a near band of any reach ends with no seam on the water.</summary>
+    /// hero share is above 0 (zoomed in; never on the Low quality). GroundPass splits the land at no less than this (the larger of it and look.soil.nearDepth) and the shaders fade the traced mirror
+    /// out before it, so a near band of any reach ends with no seam on the water.</summary>
     static partial void Shore(ref FrameConstants c, Dirtside.Sim.Battle.BattleData.PlanetLook look, DayLight? day)
     {
         var shore = look.Shore;
