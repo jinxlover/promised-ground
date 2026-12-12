@@ -57,7 +57,7 @@ public sealed partial class BattleSim
         var reach = MathF.Max(0, rg.Reach); var bd = reach * reach; var best = -1; if (need == 0) return -1;
         foreach (var t in _houses)
         {
-            if (t == h) continue; var d = (t.X - h.X) * (t.X - h.X) + (t.Z - h.Z) * (t.Z - h.Z); if (d >= bd || !Takes(t, need, h)) continue;
+            if (t == h || Wild(t) && !Wild(h)) continue; /* only a wild nest joins a wild one */ var d = (t.X - h.X) * (t.X - h.X) + (t.Z - h.Z) * (t.Z - h.Z); if (d >= bd || !Takes(t, need, h)) continue;
             if (_hive.Doing[t.I] is HiveMind.Watching or HiveMind.Looking or HiveMind.Patrolling or HiveMind.Answering) continue; bd = d; best = t.I;
         }
         return best;
@@ -84,7 +84,7 @@ public sealed partial class BattleSim
     /// <summary>Home to the nearest place still standing, whose own it is from now on. False: there is none.</summary>
     private bool StrayHome(Household h)
     {
-        var k = NearestPlace(h.X, h.Z); if (k < 0 || k == 0 && _w!.Hive.Ruin) return false; var m = _hive; if (m.PlaceOf[h.I] != k) { m.PlaceOf[h.I] = k; Think("A nest left to itself makes for the nearest place of theirs", h.X, h.Z); }
+        var k = NearestPlace(h.X, h.Z, _w!.Hive.Ruin); if (k < 0) return false; var m = _hive; if (m.PlaceOf[h.I] != k) { m.PlaceOf[h.I] = k; Think("A nest left to itself makes for the nearest place of theirs", h.X, h.Z); }
         var (x, z) = HomeSpot(h); if (h.Plan == Plan.Mass && (h.GoX - x) * (h.GoX - x) + (h.GoZ - z) * (h.GoZ - z) < 1) return true; // on its way, or there
         if (m.Doing[h.I] != HiveMind.Home) SetDoing(h.I, HiveMind.Home); GiveHouse(h, new Told(OrderKind.Move, 0, x, z)); h.Because = Wild(h) ? Why.GoneWild : Why.LinkCut; return true;
     }

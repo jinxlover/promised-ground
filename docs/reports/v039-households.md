@@ -12,7 +12,7 @@ The owner: "some households idling and not rejoining others ... They just idle a
 - **A wounded bug** waits 30 seconds, longer only while a Medbug is at it or coming to it. Then it goes on and does not break off again until its nest's next attack order.
 - **A nest nothing reaches or calls back** (`War/BattleSim.War.Strays.cs`, once a second): its middle stays within 15 m for 20 seconds and nobody of it is fighting. Then it joins the nearest nest with room for all of it within 500 m; else it goes for the nearest of ours within 350 m; else it goes home to the nearest place still standing, and is that place's from then on.
 - **A nest of the Hive's own**, left over after a sting or an attack, goes home. If few are left it joins another first, now without a Psybug too. If it was stung in the last 20 seconds and somebody of ours is near, it goes for them.
-- **A wild nest** does not wait the 20 seconds. It joins, or goes for ours, or heads home.
+- **A wild nest** does not wait the 20 seconds. It joins, or goes for ours, or heads home. Only a wild nest may join another wild one.
 - **Bugs never fight bugs.** The game has one Hive, so there are no rival nests to keep fighting.
 - Psybugs, Basket bugs, Builders and Medbugs left alone join or go home; they are not sent to attack.
 
