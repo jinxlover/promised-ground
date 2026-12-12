@@ -239,7 +239,7 @@ public sealed partial class BattleSim
         if (_tick % ISimView.TicksPerSecond != 0) return; var any = EngineersLeft(); PayWaiting(); // Build 5 (item 9): ghosts that builders started on are paid now, in the order placed
         for (var bi = 0; bi < w.Buildings.Count; bi++) // v0.3.5 crash check: by index, as Finish can place a pile (Improved > TakeDown > PayShare > SetDown) while this walks the list
         {
-            var s = w.Buildings[bi]; if (s.Ruin || s.Side != Side.Humans || s.Built >= 1) continue;
+            var s = w.Buildings[bi]; if (s.Ruin || s.Side != Side.Humans || s.Built >= 1) continue; Rise(s); // v0.3.9 (v039-small, N1): begun, it stops shots
             if (s.Long > 0) // Build 5 (item 6): a line grows stretch by stretch (BattleSim.War.Stretches.cs)
             {
                 if (s.Machine > 0) { Pieces(s); var m0 = 0; while (m0 < StretchCount(s) - 1 && StretchDone(s, m0)) m0++; s.Mach![m0] += s.Machine; s.Machine = 0; } // a Plough's work not yet on a stretch
@@ -391,7 +391,7 @@ public sealed partial class BattleSim
     private Vector2 Spot(Structure s, int slot, Squad? q)
     {
         var near = _d.Builders.Near; if (s.Long > 0) { if (q is not null) return LineSpot(s, q, slot); return LinePoint(s, MathF.Min(s.Long, (slot % 8 + 0.5f) * s.Long / 8), (slot & 1) == 0 ? 1.6f : -1.6f); }
-        var d = KindOf(s); var a = slot * 1.9f + (s.Number & 7); float u = (d.HalfWide + near * 0.5f + 0.6f) * MathF.Cos(a), v = (d.HalfDeep + near * 0.5f + 0.6f) * MathF.Sin(a), c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw); return new(s.X + u * c + v * n, s.Z - u * n + v * c);
+        var d = KindOf(s); var a = slot * 1.9f + (s.Number & 7); float u = (d.HalfWide + near * 0.5f + 0.6f) * MathF.Cos(a), v = (d.HalfDeep + near * 0.5f + 0.6f) * MathF.Sin(a); /* v0.3.9 (v039-small): the ring cut a big building's corners, so some stood inside it: those step straight out of its nearer wall */ float iu = d.HalfWide + 1.5f - MathF.Abs(u), iv = d.HalfDeep + 1.5f - MathF.Abs(v); if (iu > 0 && iv > 0) { if (iu < iv) u += u < 0 ? -iu : iu; else v += v < 0 ? -iv : iv; } float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw); return new(s.X + u * c + v * n, s.Z - u * n + v * c);
     }
 
     /// <summary>Once a second for every squad: its engineer's kit is full again where it has moved on; field works near a squad that holds; what an attack may shoot at; the way for new men.</summary>
