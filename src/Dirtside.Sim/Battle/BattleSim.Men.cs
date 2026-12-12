@@ -73,12 +73,12 @@ public sealed partial class BattleSim
 
     private void Feel(ref Body b, Squad q, BattleData.PeopleData p)
     {
-        const float dt = 0.25f; var full = p.Nerve + (b.Skill - 1) * 30 + (q.Ammo < 0.15f ? -15 : 0) + (Step(b.Level)?.Nerve ?? 0); /* veterans: steadier (war.json veterancy) */ var leader = q.Leader >= 0 && _s[q.Leader].Alive && !_s[q.Leader].Down && MathF.Abs(_s[q.Leader].X - b.X) + MathF.Abs(_s[q.Leader].Z - b.Z) < 22;
-        if (b.Threat >= 0) b.Nerve -= p.Near * dt * (CountNear(b.X, b.Z, 5, Side.Bugs) is var n ? MathF.Min(4, 0.5f + n * 0.5f) : 1) * (2 - b.Skill) * (leader ? 0.7f : 1);
-        else if (b.Nerve < full) b.Nerve += (p.NerveBack * (q.Near == 0 ? 1 : 0.4f) + (leader ? p.LeaderBack : 0)) * dt;
+        const float dt = 0.25f; var full = p.Nerve + (b.Skill - 1) * 30 + (q.Ammo < 0.15f ? -15 : 0) + (Step(b.Level)?.Nerve ?? 0); /* veterans: steadier (war.json veterancy) */ var chief = _w is null ? q.Leader : q.Chief; var leader = chief >= 0 && _s[chief].Alive && !_s[chief].Down && MathF.Abs(_s[chief].X - b.X) + MathF.Abs(_s[chief].Z - b.Z) < 22; /* v0.3.9 (v039-chain): in a war his sergeant, his group's, or a stand-in, who steadies them less (StepChain) */ var hand = _w is not null && (uint)q.I < (uint)_chActs.Length && _chActs[q.I] ? Math.Clamp(_d.Chain.ActingSteady, 0, 1) : 1; var steadied = leader ? 1 - 0.3f * hand : 1;
+        if (b.Threat >= 0) b.Nerve -= p.Near * dt * (CountNear(b.X, b.Z, 5, Side.Bugs) is var n ? MathF.Min(4, 0.5f + n * 0.5f) : 1) * (2 - b.Skill) * steadied;
+        else if (b.Nerve < full) b.Nerve += (p.NerveBack * (q.Near == 0 ? 1 : 0.4f) + (leader ? p.LeaderBack * hand : 0)) * dt;
         if (_w is null || b.Side != Side.Humans) return;
         // v0.3.1 (plan 05 M-h): a big wave in range drains him too (more of them than of us, the more the worse, less with his leader); friends close by steady him; covering fire frees the pinned.
-        if (q.Crowd > q.Able && q.Able > 0) b.Nerve -= MathF.Max(0, p.CrowdFear) * MathF.Min(3, (q.Crowd - q.Able) / (float)q.Able) * dt * (leader ? 0.7f : 1);
+        if (q.Crowd > q.Able && q.Able > 0) b.Nerve -= MathF.Max(0, p.CrowdFear) * MathF.Min(3, (q.Crowd - q.Able) / (float)q.Able) * dt * steadied;
         var mates = 0; var firing = false; for (var o = q.First; o < q.First + q.Count; o++) { if (o == b.Slot + q.First) continue; ref var m = ref _b[o]; if (!m.Able || m.Broken) continue; var d2 = (m.X - b.X) * (m.X - b.X) + (m.Z - b.Z) * (m.Z - b.Z); if (d2 < 36) mates++; if (d2 < 225 && m.Act == Act.Fire) firing = true; }
         if (b.Threat < 0 && b.Nerve < full) b.Nerve += MathF.Max(0, p.FriendsBack) * MathF.Min(3, mates) * dt;
         var me = q.First + b.Slot; if ((uint)me < (uint)_fadeFast.Length) _fadeFast[me] = (byte)(leader || firing ? 1 : 0);

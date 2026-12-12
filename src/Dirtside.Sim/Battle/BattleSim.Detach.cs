@@ -70,9 +70,11 @@ public sealed partial class BattleSim
     private void Muster(ReadOnlySpan<int> men, int size)
     {
         // v0.1.2 (squads W4): a band never passes squads.most men; past it the next squad heads a band of its own.
+        Span<bool> took = stackalloc bool[Infantry]; took.Clear(); foreach (var m in men) if (RealLead(_squads[_b[m].Group]) == m) took[_b[m].Group] = true; // v0.3.9 (v039-chain): squads that lose their sergeant to this split
         var head = -1; var inBand = 0; for (var from = 0; from < men.Length;)
         {
-            var k = FreeSquad(); if (k < 0) return; var q = _squads[k]; var take = men.Slice(from, Math.Min(Math.Min(Math.Min(size, q.Count), MostInSquad), men.Length - from)); if (take.IsEmpty) return; from += take.Length; NewSquad(q, _squads[_b[take[0]].Group], take);
+            var k = FreeSquad(); if (k < 0) return; var q = _squads[k]; var take = men.Slice(from, Math.Min(Math.Min(Math.Min(size, q.Count), MostInSquad), men.Length - from)); if (take.IsEmpty) return; from += take.Length; NewSquad(q, _squads[_b[take[0]].Group], take); q.Split = true; // v0.3.9 (v039-chain): split off by hand, it doesn't join up again by itself; nor does a squad whose sergeant was taken
+            foreach (var m in take) if (_b[m].Group is var g && took[g] && RealLead(_squads[g]) < 0) _squads[g].Split = true;
             if (head >= 0 && inBand + take.Length > MostInSquad) head = -1;
             if (head < 0) { head = k; inBand = take.Length; if (_madeN < _made.Length) _made[_madeN++] = k; } else { q.Band = head; _squads[head].Band = head; inBand += take.Length; }
         }

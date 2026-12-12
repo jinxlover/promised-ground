@@ -82,7 +82,7 @@ public sealed partial class BattleSim
         return null;
     }
 
-    private void Part(int head) { for (var k = 0; k < Infantry; k++) if (_squads[k].Band == head) _squads[k].Band = -1; }
+    private void Part(int head) { for (var k = 0; k < Infantry; k++) if (_squads[k].Band == head) { if (RealLead(_squads[k]) < 0) _squads[k].Split = true; /* v0.3.9 (v039-chain): parted by hand, it doesn't join up again by itself */ _squads[k].Band = -1; } }
 
     /// <summary>The groups fighting as one band with this one, itself included, lowest first; 0 if it stands alone.</summary>
     public int CopyBand(int group, Span<int> into)

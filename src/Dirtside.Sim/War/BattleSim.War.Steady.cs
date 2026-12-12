@@ -38,7 +38,7 @@ public sealed partial class BattleSim
     {
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Able + Standing(q) == 0) continue; var running = false; for (var i = q.First; i < q.First + q.Count && !running; i++) running = _b[i].Alive && !_b[i].Down && _b[i].Broken;
+            var q = _squads[k]; if (q.Able + Standing(q) == 0) continue; if (q.Routed && (q.RoutLeg is 1 or 2 || q.Forced && float.IsFinite(q.RallyX))) continue; /* v0.3.9 (v039-chain): routed, they run where StepChain sent them */ var running = false; for (var i = q.First; i < q.First + q.Count && !running; i++) running = _b[i].Alive && !_b[i].Down && _b[i].Broken;
             if (!running) { q.RallyX = q.RallyZ = float.NaN; q.RallyClear = false; continue; }
             if (q.RallyClear && float.IsFinite(q.RallyX) && float.IsFinite(q.RallyZ) && RallyHolds(q, new Vector2(q.X, q.Z), new Vector2(q.RallyX, q.RallyZ))) continue; // kept while it holds, so it never moves on ahead of the men running there
             var to = BackTo(q, out var clear); q.RallyX = to.X; q.RallyZ = to.Y; q.RallyClear = clear;
