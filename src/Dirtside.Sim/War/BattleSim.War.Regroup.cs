@@ -102,13 +102,19 @@ public sealed partial class BattleSim
             }
             return false;
         }
-        var dst = _houses[t]; if (m.Doing[h.I] == HiveMind.Founding) CallOffFounding(h);
+        return JoinNow(h, t, movers, "A weak household's Beadle leads it to the nearest household with room");
+    }
+
+    /// <summary>The household's movers (Movers, just called) go into household t; the rest follow (Follow). True: bugs moved.</summary>
+    private bool JoinNow(Household h, int t, int movers, string words)
+    {
+        var m = _hive; var dst = _houses[t]; if (m.Doing[h.I] == HiveMind.Founding) CallOffFounding(h);
         var moved = MoveAll(h, dst, movers); if (moved == 0) return false;
         m.Seat.Forget(h.I); EndRoute(h.I, false); SetDoing(h.I, HiveMind.Home);
         var left = Members(h, out _); m.RegroupTo[h.I] = left > 0 ? t : -1; m.RegroupAt[h.I] = _tick; if (left == 0) LeaveAttack(h.I);
         var r = (m.Regroups + 1) & (_rgSaid.Length - 1); _rgSaid[r] = (m.Regroups + 1, h.I, t); // the window's list first, then the count it watches
         m.Regroups++; m.RegroupFrom = h.I; m.RegroupTo1 = t; m.RegroupX = dst.X; m.RegroupZ = dst.Z;
-        Think("A weak household's Beadle leads it to the nearest household with room", dst.X, dst.Z); return true;
+        Think(words, dst.X, dst.Z); return true;
     }
 
     /// <summary>The nearest household (by its middle) within hive.regroup.reach that can take need bugs and is above the line with them: the Hive's, living, not wild, not underground,
@@ -284,7 +290,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Whether a household is still one for who to join with so many: the Hive's, living, with its own, not regrouping, room for them besides the places owed to others.</summary>
-    private bool Takes(Household t, int need, Household who) => MayRegroup(t) && OwnMembers(t) > 0 && Room(t) - Owed(t, who) >= need;
+    private bool Takes(Household t, int need, Household who) => (MayRegroup(t) || Astray(who) && Hosts(t) /* v0.3.9 (v039-households) */) && OwnMembers(t) > 0 && Room(t) - Owed(t, who) >= need;
 
     /// <summary>A household going home to regroup is home (within hive.regroup.home m of its spot), or the person has given it an order: it is a household at home again.</summary>
     private void HomeYet(Household h) { if (h.Used == 0 || h.Able == 0 || SwarmLeaves(h) || NearHome(h, MathF.Max(1, Rgd.Home))) SetDoing(h.I, HiveMind.Home); }
