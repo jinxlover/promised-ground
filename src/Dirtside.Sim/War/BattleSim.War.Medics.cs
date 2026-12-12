@@ -6,9 +6,9 @@ namespace Dirtside.Sim.Battle;
 // A squad's medic, when no bugs have been within medics.danger for medics.calm seconds, goes for the nearest of ours lying asleep from gas, or lying bandaged with a heavy wound
 // (Body.Heavy; never one still bleeding: he would die on the way), within medics.reach and not inside a danger (BattleSim.SelfCare.cs); picks him up, carries him to the nearest
 // standing hospital with a free bed and puts him in. A sleeper wakes after medics.wake seconds there; a wounded man is healed after medics.heal: full health, his count of wounds
-// cleared. He comes out at the door and walks back to his squad (if nobody else of it stands, the squad is sent to the ship's meeting point). Squads grow back ONLY this way
-// (the owner: "Fill a squad" is gone). If his squad is gone (nobody of it standing, down or in a ward) he becomes a worker, his kit and rank lost (the owner); with every worker's
-// place taken he waits at the meeting point until one frees. No hospital: they lie where they fell; a bandaged heavy wound bleeds out over medics.heavyBleed (BattleSim.Men.cs).
+// cleared. He comes out at the door and walks back to his squad. Squads grow back ONLY this way (the owner: "Fill a squad" is gone). v0.3.9 (v039-chain, the owner: "they rejoin as
+// soldiers"): if nobody else of his squad stands, a soldier keeps his place, kit and rank and forms up in the hospital's yard: the nearest sergeant with room, or a reserve
+// (FormUp, BattleSim.War.Chain.cs); Engineers go to the ship's meeting point. No hospital: they lie where they fell; a bandaged heavy wound bleeds out over medics.heavyBleed (BattleSim.Men.cs).
 // A hospital that falls puts its sleepers out at the door, still asleep. Who goes for whom, lifting and letting in are decided once a second on one thread
 // (StepMedics); the medic only walks there (MedicDuty, every tick, writing only himself).
 public sealed partial class BattleSim
@@ -22,7 +22,7 @@ public sealed partial class BattleSim
     /// <summary>What the ship's Why line about sleepers last said: 0 nothing, else 2 x sleepers, + 1 when hospitals stand but are full.</summary>
     private int _wardWhy;
     private const string NoHospital = "No hospital: ", WardsFull = "Hospitals full: ";
-    /// <summary>By body (ours): healed, his squad gone, waiting at the meeting point for a worker's place.</summary>
+    /// <summary>By body (ours): only from a save older than v0.3.9, where a healed man with no squad waited for a worker's place: he forms up as a soldier now. Never set any more.</summary>
     private bool[] _toWorker = [];
     /// <summary>Waiting to be carried in: asleep from gas, or bandaged with a heavy wound; outside, not riding, not already carried by a bug.</summary>
     private static bool WaitsForMedic(in Body b) => b.Side == Side.Humans && b.Alive && !b.Gone && b.Within < 0 && !b.Riding && (b.Asleep || b.Down && b.Stable && b.Heavy);
@@ -49,7 +49,7 @@ public sealed partial class BattleSim
         var w = _w!; var m = _d.Medics; var n = FirstBug;
         if (_medicFor.Length != n) { _medicFor = new int[n]; _medicWard = new int[n]; _medicCalm = new float[n]; Array.Fill(_medicFor, -1); Array.Fill(_medicWard, -1); }
         if (_sleepers.Length != n) { _sleepers = new int[n]; _sleeperTaken = new bool[n]; } if (_toWorker.Length != n) _toWorker = new bool[n];
-        for (var i = 0; i < n; i++) if (_toWorker[i]) ToWorker(i); // healed with his squad gone: a worker, as soon as there is a place
+        for (var i = 0; i < n; i++) if (_toWorker[i]) { _toWorker[i] = false; if ((uint)_b[i].Group < (uint)Infantry && _squads[_b[i].Group] is { Trade: Trade.Soldiers } q && Standing(q) == 1 && ChainMay(q)) ToYard(q, null, false); }
         // The hospitals: who wakes, who is let out, and what a fallen one puts out at its door.
         var beds = 0; var standing = false; for (var bi = 0; bi < w.Buildings.Count; bi++) { var s = w.Buildings[bi]; /* v0.3.6 (contract, D01): by index, as WakeUp gives an order */ if (s.Side != Side.Humans || s.Men is null || KindOf(s).Does != Purpose.Hospital) continue; WardSecond(s, m); if (s.Stands) { standing = true; beds += s.Men.Length - s.Held; } }
         // Ours lying asleep outside, and who is already being fetched.
@@ -111,27 +111,14 @@ public sealed partial class BattleSim
     }
 
     /// <summary>He wakes, or is healed, in hospital: up at the door, and back to his squad. A wounded man comes out whole, his count of wounds cleared (a hospital's cure; a field bandage keeps it).
-    /// If his squad is gone he becomes a worker; if only nobody else of it stands (they lie wounded or in a ward), the squad is sent to the ship's meeting point.</summary>
+    /// If nobody else of his squad stands, a soldier forms up in the yard (v0.3.9, v039-chain) and the others' squad is sent to the ship's meeting point.</summary>
     private void WakeUp(int v, ref Body b, Structure s, int bed)
     {
         var cured = !b.Asleep; if (cured) SavedOne(); /* v0.1.2 (app): records */ OutAtDoor(ref b, s, bed); b.Asleep = false; b.Down = false; b.Stable = false; b.Heavy = false; b.Gassed = 0; b.Bleed = 0; b.Work = 0; b.Nerve = MathF.Max(b.Nerve, 55); b.Broken = false; Do(ref b, Act.Idle);
         if (cured) { b.Hp = b.Full; b.Downs = 0; b.PartsLost &= unchecked((ushort)~0x1F); } else b.Hp = MathF.Max(b.Hp, b.Full * _d.People.BackHealth); // v031-melee (plan 07 B.6): he comes out whole and armed (his weapon and four limbs)
         if ((uint)b.Group >= (uint)Infantry) return; var q = _squads[b.Group];
-        if (Gone(q, v)) { if ((uint)v < (uint)_toWorker.Length) _toWorker[v] = true; if (ToWorker(v)) return; } // nobody of his squad left: a worker (or he waits for a place, at the meeting point)
-        if (Standing(q) > 1 || _w!.Ship is not { } ship) return; var edge = _g.Half - 6; float x = Math.Clamp(ship.RallyX, -edge, edge), z = Math.Clamp(ship.RallyZ, -edge, edge);
+        if (Standing(q) > 1) return; if (ChainMay(q)) { FormUp(q, s); return; } if (_w!.Ship is not { } ship) return; var edge = _g.Half - 6; float x = Math.Clamp(ship.RallyX, -edge, edge), z = Math.Clamp(ship.RallyZ, -edge, edge);
         GiveHands(q, new Dirtside.Sim.Order(OrderKind.Move, b.Group, x, z), x, z); // as the player's Move, without the player's door
-    }
-
-    /// <summary>His squad is gone: nobody of it but him alive (standing, down, asleep or in a ward).</summary>
-    private bool Gone(Squad q, int v) { for (var i = q.First; i < q.First + q.Count; i++) if (i != v && _b[i].Alive && !_b[i].Gone) return false; return true; }
-
-    /// <summary>A healed man whose squad is gone becomes a worker where he stands: a new worker there (no kit, no rank), and he leaves his old squad. False: every worker's place is taken
-    /// (he stays, waiting at the meeting point, and is tried again each second). Dropped if he was hurt or another of his squad came back meanwhile.</summary>
-    private bool ToWorker(int v)
-    {
-        ref var b = ref _b[v]; if (!b.Able || b.Broken || b.Riding || b.Within >= 0 || (uint)b.Group >= (uint)Infantry || !Gone(_squads[b.Group], v)) { if (!b.Alive || b.Gone || (uint)b.Group < (uint)Infantry && !Gone(_squads[b.Group], v)) _toWorker[v] = false; return false; }
-        if (!RaiseHand(Trade.Workers, b.X, b.Z)) return false; // the cap: he waits (StepMedics tries again)
-        _toWorker[v] = false; if (b.Carries >= 0) Put(v); TakeOff(v); b.Act = Act.Dead; b.ActTime = 0; b.Target = b.Threat = -1; return true; // his place in the squad is nobody now: the slot can be raised anew
     }
 
     /// <summary>Out of the building at its door, as he is (asleep or not).</summary>

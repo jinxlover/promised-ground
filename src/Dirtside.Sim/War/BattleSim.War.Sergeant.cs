@@ -148,6 +148,7 @@ public sealed partial class BattleSim
         // Who leads: the man with the chevron. Gone: slow until the next man takes the lead.
         var lead = SquadLead(q);
         if (lead < 0 && q.Trade == Trade.Engineers && (uint)k < (uint)_sgLeadTeam.Length && _sgLeadTeam[k] != q.Team) { for (var i = q.First; i < q.First + q.Count && lead < 0; i++) if (_b[i].Able && !_b[i].Broken && _b[i].Role != Role.Medic) lead = i; if (lead >= 0) SetLead(q, lead); } // M-c: a new Engineers team leads from its first man
+        if (lead < 0 && q.Trade == Trade.Soldiers && GroupLed(q)) { _sgLeadGone[k] = -1; _sgNext[k] = (int)_tick + Math.Max(5, (int)((q.Led ? s.Officer : 1) * tps)); Think(q, fx, true); return; } // v0.3.9 (v039-chain): a sergeant of its group leads it too
         if (lead < 0)
         {
             if (_sgLeadGone[k] < 0) _sgLeadGone[k] = (int)_tick; var hand = s.HandOverGreen + (s.HandOverVeteran - s.HandOverGreen) * Math.Clamp(q.Sure, 0, 1); // L5: green squads wait longer for the next man to lead
@@ -159,9 +160,19 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The next man takes the lead: the first able rifleman (else a gunner's mate), who keeps his rifle; v0.3.1 (plan 05 M-c) else any able man but the medic, who keeps his own
-    /// job (an Engineer who leads still builds).</summary>
+    /// job (an Engineer who leads still builds). v0.3.9 (v039-chain): among soldiers the most senior man but the medic (level, then what he has lived through; a rifleman wins a tie), who only
+    /// stands in (Body.Acting); Engineers as before.</summary>
     private bool Promote(Squad q, FxList fx)
     {
+        if (q.Trade == Trade.Soldiers)
+        {
+            var best = -1; for (var i = q.First; i < q.First + q.Count; i++)
+            {
+                ref var m = ref _b[i]; if (!m.Able || m.Broken || m.Role == Role.Medic) continue; if (best < 0) { best = i; continue; } ref var t = ref _b[best];
+                if (m.Level != t.Level ? m.Level > t.Level : m.Xp != t.Xp ? m.Xp > t.Xp : m.Role == Role.Rifleman && t.Role != Role.Rifleman) best = i;
+            }
+            if (best < 0) return false; ref var a = ref _b[best]; if (a.Role is Role.Rifleman or Role.Assistant) a.Role = Role.Leader; a.Acting = true; SetLead(q, best); fx.Decide(q.I, true, Choice.TakeLead, Why.LeaderDown, a.X, a.Z, a.Id); return true;
+        }
         for (var pass = 0; pass < 3; pass++) for (var i = q.First; i < q.First + q.Count; i++)
         {
             ref var b = ref _b[i]; if (!b.Able || b.Broken || pass < 2 && b.Role != (pass == 0 ? Role.Rifleman : Role.Assistant) || pass == 2 && b.Role == Role.Medic) continue;
