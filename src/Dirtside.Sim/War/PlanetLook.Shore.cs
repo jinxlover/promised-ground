@@ -6,7 +6,7 @@ public sealed partial class BattleData
 {
     /// <summary>v0.3.8 (contract; the shore track's): planet.json look.shore, the picture only. Every key is needed (a missing one stops the load by name).
     /// PlantSway: how far plants and grass sway in the wind, times as made (0: still).
-    /// SunDiscGlow: how bright the sun's disc is in the sky and in every mirror, a share of the sun's own light (its size is look.light.sunDisc, the shadows' own sun).
+    /// SunDiscGlow: how bright the sun's disc is in the drawn sky (mirrors show the sun as their own highlight instead), a share of the sun's own light (its size is look.light.sunDisc, the shadows' own sun).
     /// MirrorReach: how far (m) water and pools mirror what stands round them, close up, on a card with rays (0: they mirror the sky only).
     /// GrassThrough: how much of a low sun shows through grass blades seen against it.
     /// Scum: how strong the pale band at the water's edge is (0: none).

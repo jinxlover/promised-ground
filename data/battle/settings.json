@@ -2132,7 +2132,7 @@
       "speed": {"name": "Wind near the ground (m/s)", "means": "", "range": [0, 10]},
       "high": {"name": "Wind over the chimneys (m/s)", "means": "", "range": [0, 10]} } },
     {"tab": "Planet", "group": "Water and plants", "at": "planet.look.shore", "track": "v038-shore", "numbers": {"plantSway": {"name": "Plants sway in the wind", "means": "How far plants and grass sway (1 as made, 0 still). The picture only.", "range": [0, 3]},
-      "sunDiscGlow": {"name": "Sun disc brightness", "means": "How bright the sun's disc is in the sky and in water (0: no disc).", "range": [0, 4]},
+      "sunDiscGlow": {"name": "Sun disc brightness", "means": "How bright the sun's disc is in the sky (0: no disc).", "range": [0, 4]},
       "mirrorReach": {"name": "Water mirrors what stands round it within (m)", "means": "Close up, with ray tracing. 0: water shows only the sky.", "range": [0, 200]},
       "grassThrough": {"name": "Light through grass blades", "means": "How much low sun shows through grass seen against it.", "range": [0, 2]},
       "scum": {"name": "Scum at the water's edge", "means": "The pale band where water meets the bank (0: none).", "range": [0, 1]}}},
