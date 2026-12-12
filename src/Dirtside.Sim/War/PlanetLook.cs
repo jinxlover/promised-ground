@@ -96,9 +96,9 @@ public sealed partial class BattleData
     /// on every other pixel (G04); GrassWide: from this view width (m) grass ends where a tuft is under a pixel (G05); GrassNear: full grass this near (m) a low camera, times the close-up
     /// share (G28); GroundCoarser: from how many metres of ground a pixel the far ground is shaded once per 4x4 pixels (G06).
     /// v0.3.8 (speed back, bodies): CrowdBetween: where the bodies' in-between detail level sits between the middle and the far level's triangles, as powers (0.5 their
-    /// geometric mean; P4); GoreTiny: a gore piece this many pixels in radius or less is drawn with its coarsest shape (P8).</summary>
+    /// geometric mean; P4).</summary>
     public sealed record FramesLook(int Relight = 4, int RelightNew = 2, float GroundCoarse = 0.2f, float BounceWideFrom = 100, float GrassWide = 150,
-        float GrassNear = 30, float GroundCoarser = 0.9f, float CrowdBetween = 0.5f, float GoreTiny = 3);
+        float GrassNear = 30, float GroundCoarser = 0.9f, float CrowdBetween = 0.5f);
 
     /// <summary>How the ground varies over the planet (planet.json "look" "ground"; item 32, look-wire W4). The picture only: the rules never read it. Every key is needed:
     /// Dirtside.Ground.GroundNumbers checks them and stops with the missing one's name. Colours stay in the colour slots; these are amounts.
