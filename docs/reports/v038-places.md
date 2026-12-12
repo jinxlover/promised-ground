@@ -1,8 +1,8 @@
 # v0.3.8 places track (issue #10): building surfaces
 
 Plan: `E:/Dirtside-data/v038-prep/plan-v038-places.md`. Items G12, G22, G25 (velvet), G26. Branch `upstairs/v038-places`, worktree
-`E:/Dirtside-data/wt/v038-places`, built on `origin/upstairs/v038-contract` (PR #12 was still open): **rebase onto main once the contract merges.**
-Pushed after the checker's fixes: PR #17 (needs #12 merged first).
+`E:/Dirtside-data/wt/v038-places`. PR #17. Main (contract, speed, light, air, ground) merged in without conflicts; the light track now reads
+`lightingFuzz` and `lightingSunOcclusion`, so turf velvet and the depth self-shadow show.
 
 ## Done
 - **G12 texture round** (`tools/blender/humans/make_materials.py`). Ship plate: each plate its own gloss (roughness .40-.62), a 1-2 degree dish
@@ -43,8 +43,8 @@ Pushed after the checker's fixes: PR #17 (needs #12 merged first).
 - Owner's sheet: `E:/Dirtside-data/v038-prep/scratch/places/sheet-g12.png` (plate, turf, paste, 2x2 tiles, v0.3.7 left, v0.3.8 right).
 
 ## Checks
-Release build 0 errors (18 older warnings, none in these files). All 221 shaders compiled fresh in both variants without the card (broken once on
-purpose: caught). `check_assets.py --places-only` passes (`--bugs-only` ridge_piece fail is older). The generator reproduces every unchanged layer
+Release build 0 errors (18 older warnings, none in these files). All shaders compiled fresh in both variants without the card (broken once on
+purpose: caught; 227 after the merge with main). `check_assets.py --places-only` passes (`--bugs-only` ridge_piece fail is older). The generator reproduces every unchanged layer
 byte for byte. No game run.
 
 ## For the lead
