@@ -333,7 +333,8 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     /// <summary>Draws the squares this matrix sees. In a shadow map whose texels are coarser than the grid, with fewer triangles.
     /// v0.3.8 (G23): with <paramref name="near"/> pipelines, the squares within <paramref name="nearDepth"/> m of the eye are drawn with the near ground; (shore, G19b)
     /// so are the squares that may hold water within <paramref name="waterReach"/> m. v0.3.8 (speed back, ground P1): each with the one that has only what can show on
-    /// it: wet = may hold water and within waterReach; the relief alone (near, not wet), the mirror alone (wet, past nearDepth), both (near and wet), else ground.frag.
+    /// it: wet = within waterReach and may hold water (Node.Water, or steep untouched land within nearDepth, where main's near shader had the mirror on every square);
+    /// the relief alone (near, not wet), the mirror alone (wet, past nearDepth), both (near and wet), else ground.frag.
     /// Past nearDepth the relief is exactly 0 (it is gone by 0.8 of it), and where no water can stand the mirror never runs, so the picture is the same.</summary>
     private void Land(CommandBuffer commands, ReadOnlySpan<Vector4> planes, VkPipeline plain, VkPipeline cut, float texel, NearLand near = default, float nearDepth = 0, float waterReach = 0)
     {
@@ -346,7 +347,7 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
             var n = nodes[i];
             // Untouched land is smooth: every fourth step is enough to throw its shadow.
             var step = n.Size / GroundTiles.Quads; var l = texel <= 0 ? 0 : n.Patch.Layers.Y < 0 ? 2 : step >= 4 * texel ? 0 : step * 2 >= 4 * texel ? 1 : 2; if (!GroundTiles.BoxVisible(planes, n.Min, n.Max)) continue;
-            var wet = split && n.Water && n.Distance < waterReach; var close = split && n.Distance < nearDepth;
+            var close = split && n.Distance < nearDepth; var wet = split && n.Distance < waterReach && (n.Water || n.BaseSteep && close);
             var kind = close ? wet ? 3 : 1 : wet ? 2 : 0;
             _landSets[(kind * 2 + (n.Cut ? 1 : 0)) * 3 + l].Add(n);
         }

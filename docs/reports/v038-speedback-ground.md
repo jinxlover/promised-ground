@@ -7,7 +7,7 @@ Study: `E:/Dirtside-data/v038-prep/speed-back-study.json` (areas ground and mesh
 Built, Release build clean, all 231 shaders compile fresh on the processor (one broken on purpose first: caught). Not run on the card (the lead measures).
 
 ## Built
-- **P1** near ground only where it can show. Three near shaders now: relief alone (`ground_relief.frag`), traced mirror alone (`ground_water.frag`), both (`ground_near.frag`). Land sorts its squares in one walk. A square counts as "may hold water" only if its own land can (kinds as before, or steep: slope over 0.12 anywhere), or a change page under it or within a metre was dug deeper than 0.25 m. Footprints no longer count. Flags are set after the frame's copies. Sceptic's corrections in.
+- **P1** near ground only where it can show. Three near shaders now: relief alone (`ground_relief.frag`), traced mirror alone (`ground_water.frag`), both (`ground_near.frag`). Land sorts its squares in one walk. A square counts as "may hold water" only if its own land can (kinds as before), or it has a change page and is steep (slope over 0.12 anywhere) or was dug deeper than 0.25 m under it or within a metre. Steep untouched squares take the mirror only inside the relief's reach, as on main. Footprints on flat ground no longer count. Flags are set after the frame's copies. Sceptic's corrections in.
 - **P2** the water's sky and mirror, the moon on it, the cracks' glow, the far wall's light and the unseen fade's weights are worked out before `shade()`; only their sum and two numbers cross it. Full move in every build.
 - **P4** smoke-column loop skipped at or above the columns' height (its mix was by 0).
 - **P5** (sceptic's form) no `textureSize` on every pixel (grid sizes and the noise size passed in; the game stops at load if `noise.png` is not 512 wide); no plain mask read where the smooth read has the whole say.
@@ -22,7 +22,7 @@ Built, Release build clean, all 231 shaders compile fresh on the processor (one 
 `FrameRenderer.cs` (one line: pass the number), `PlanetLook.cs` (FramesLook.StoneHull), `planet.json` and `settings.json` (stoneHull). No View.cs change.
 
 ## Small picture notes
-- P1 (c): steep untouched squares now count as water squares. Before, a hillside puddle got the traced mirror inside the relief's reach and not past it (a seam at a square edge); now alike on both sides.
+- P1 (c), fixed after the sceptic's second look: my first version made every steep untouched square a water square out to 120 m. That changed the picture (hillside puddles gained the mirror past the relief's reach) and cost speed on hills (most hillside squares ran the heavier mirror shader). Now slope is its own flag (BaseSteep): it counts only inside the relief's reach or on changed ground, exactly where main drew the mirror. Main's picture is back, including main's hillside-puddle seam at the relief's edge (the owner's look call, with the question below).
 - P2: three adds summed before shade(): rounding only.
 
 ## Question for the owner
