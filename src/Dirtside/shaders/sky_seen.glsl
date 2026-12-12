@@ -68,8 +68,10 @@ vec3 skySeenWith(vec3 d, float blur, float sunK)
     vec3 seen = LOOK(LOOK_CLOUDS_SEEN); c = mix(c, lit, high * seen.x * fade); c = mix(c, mix(frame.horizon.rgb * LOOK(LOOK_CLOUD_SHADE), lit, smoothstep(0.50, 0.70, sunSide) * 0.4 + 0.5), low * seen.y * fade);
     // Far smoke columns (planet.json look skySmoke: how many, how high, how dark): the planet burns somewhere beyond the horizon. Fixed bearings, leaning
     // with the wind (v0.1.7: the one wind, frame.wind) and widening as they climb; the wisp noise is read only inside a column. 0 columns: nothing here runs.
+    // v0.3.8 (speed back, ground P4): not at or above the columns' height (up >= sm.y): there rise is 1, every body is times (1 - smoothstep(0.55, 1, 1)) = 0
+    // and the mix below is by 0, so the loop (atan and five trips of sines) only cost time. Most mirrored rays on water climb higher than that.
     vec3 sm = LOOK(LOOK_SKY_SMOKE); int columns = min(int(sm.x), 8);
-    if (columns > 0 && d.y > -0.02)
+    if (columns > 0 && d.y > -0.02 && up < max(sm.y, 0.01))
     {
         float bearing = atan(d.z, d.x), rise = clamp(up / max(sm.y, 0.01), 0.0, 1.0), smoke = 0.0;
         for (int i = 0; i < columns; i++)

@@ -101,7 +101,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
     private uint _inUse, _relight;
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Push { public Vector4 Params; }
+    private struct Push { public Vector4 Params; /* v0.3.8 (speed back, air G): volume_light.comp only, the unit-box corners round all the density of the slot's two frames (VolumeAsset.Occupied) */ public Vector4 Lo, Hi; }
 
     private readonly GpuContext _gpu;
     private readonly FrameLighting _frame;
@@ -475,8 +475,15 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
             // v0.3.8 (air, G14/G07): only the cells this grid uses (FinishPrepare); the shader skips the few past them in the last groups.
             var slot = BitOperations.TrailingZeroCount(bits);
             var cells = _cells[slot];
+            // v0.3.8 (speed back, air G): where the slot's two frames hold any density at all (both read as the table says now); none known: the whole box.
+            ref readonly var v = ref _staging[slot]; var asset = (int)v.Asset.X & 15; int a = (int)v.Frames.X, b = (int)v.Frames.Y;
+            Vector3 lo = Vector3.Zero, hi = Vector3.One;
+            if (asset < _assets.Count && (uint)a < (uint)_assets[asset].Occupied.Length && (uint)b < (uint)_assets[asset].Occupied.Length)
+            {
+                var occupied = _assets[asset].Occupied; lo = Vector3.Min(occupied[a].Min, occupied[b].Min); hi = Vector3.Max(occupied[a].Max, occupied[b].Max);
+            }
             commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
-                new Push { Params = new Vector4(slot, cells.X, cells.Y, cells.Z) });
+                new Push { Params = new Vector4(slot, cells.X, cells.Y, cells.Z), Lo = new Vector4(lo, 0f), Hi = new Vector4(hi, 0f) });
             commands.Dispatch(((int)cells.X + 3) / 4, ((int)cells.Y + 3) / 4, ((int)cells.Z + 3) / 4);
         }
         Sync.Memory(commands, VkPipelineStageFlags.ComputeShaderBit,
