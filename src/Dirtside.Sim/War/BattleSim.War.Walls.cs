@@ -465,7 +465,7 @@ public sealed partial class BattleSim
     /// <summary>A builder at its work stands near enough to count: within ridge.frontReach of a Ridge's front, else the work's box.</summary>
     private bool AtGrowth(Structure s, float bx, float bz, float reach)
     {
-        if (!IsRidgeLine(s)) { var d = KindOf(s); var r = MathF.Max(d.HalfWide, d.HalfDeep) + reach; return (bx - s.X) * (bx - s.X) + (bz - s.Z) * (bz - s.Z) <= r * r; }
+        if (!IsRidgeLine(s)) { var d = KindOf(s); var r = MathF.Max(d.HalfWide, d.HalfDeep) + reach; return (bx - s.X) * (bx - s.X) + (bz - s.Z) * (bz - s.Z) <= r * r || Edge(s, bx, bz, out _) <= reach; /* v0.3.9 (v039-small): or at its wall, so one held at a corner of a begun work still builds */ }
         var f = LinePoint(s, Math.Clamp(s.Laid + 1, 0, s.Long), 0); var rr = MathF.Max(0.5f, Rd.FrontReach) + reach; return (bx - f.X) * (bx - f.X) + (bz - f.Y) * (bz - f.Y) <= rr * rr;
     }
 

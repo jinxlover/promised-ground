@@ -84,6 +84,9 @@ internal sealed class Structure
     public float Alight, Beat;
     /// <summary>v035-raid (C17): the tick a young's study here ends (0: none). The view's BuildingNow.Study is the seconds left.</summary>
     public int Study;
+    // ---- v0.3.9 (v039-small, N1). Saved with the war.
+    /// <summary>Its block stands although it is not finished: begun, it stops shots and looks, and bodies, as the finished building will (BattleSim.Rise).</summary>
+    public bool Risen;
     public bool Stands => Built >= 1 && !Ruin;
 }
 
@@ -266,16 +269,26 @@ public sealed partial class BattleSim
     /// <summary>v0.3.4 (contract; v034-stores): a mine row digs this good (its "digs" list; none given: every good but stone).</summary>
     private static bool Digs(BattleData.BuildingData row, Good g) => row.Digs is { } digs ? Array.IndexOf(digs, g) >= 0 : g != Good.Stone;
 
+    /// <summary>v0.3.9 (v039-small, N1; the owner: "units shoot through buildings that are in construction and they shouldnt do that"): once work on an outline has begun, its whole block stands,
+    /// so shots and looks stop at it as at the finished building. An outline nobody has begun blocks nothing. One built over a standing one of ours (Improve) waits while that one stands: its
+    /// block does it already. A gate's leaves don't swing before it is finished, so until then it is no door: the ways go round it. Bodies inside walk out (Move refuses only steps in).
+    /// One thread, where buildings grow.</summary>
+    private void Rise(Structure s)
+    {
+        if (s.Risen || s.Ruin || s.Built <= 0 || s.Built >= 1 || s.Long > 0) return; var d = KindOf(s); if (!Solid(d) || s.Improves >= 0 && Find(s.Improves) is { Ruin: false }) return;
+        s.Risen = true; _g.Stand(Box(d, s.X, s.Z, s.Yaw) with { Door = false }, true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); _w.CoverVersion++;
+    }
+
     /// <summary>The last stone is laid: it stands in the way, works, and can be hurt.</summary>
     private void Finish(Structure s)
     {
-        if (s.Improves >= 0) Improved(s); /* v0.1.2 (ui-build W4): built over an old one (Improve): it comes down first (BattleSim.War.BuildUi.cs) */ DecideEdge(s); /* Build 5 (item 19): an edge building's circle is the larger (BattleSim.War.Influence.cs) */ var d = KindOf(s); s.Built = 1; s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Side != Side.Bugs && d.Does != Purpose.Mines /* v0.3.2 (v032-field): a belt leaves no worn patch to give it away */) GroundWear(_field.Land!, s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f, true, s.Side); /* v0.1.1 (A1 W6): no grey wear round bug works */ if (d.Does == Purpose.Gun) SetGun(s); Finished034(s); /* v0.3.4 (contract): v034-sky posts a crew, v034-walls a gate fills its ditch */ _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); InfluenceMoved(s);
+        if (s.Improves >= 0) Improved(s); /* v0.1.2 (ui-build W4): built over an old one (Improve): it comes down first (BattleSim.War.BuildUi.cs) */ DecideEdge(s); /* Build 5 (item 19): an edge building's circle is the larger (BattleSim.War.Influence.cs) */ var d = KindOf(s); s.Built = 1; s.Risen = false; /* v0.3.9 (v039-small): its own block takes the place of the outline's */ s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Side != Side.Bugs && d.Does != Purpose.Mines /* v0.3.2 (v032-field): a belt leaves no worn patch to give it away */) GroundWear(_field.Land!, s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f, true, s.Side); /* v0.1.1 (A1 W6): no grey wear round bug works */ if (d.Does == Purpose.Gun) SetGun(s); Finished034(s); /* v0.3.4 (contract): v034-sky posts a crew, v034-walls a gate fills its ditch */ _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); InfluenceMoved(s);
     }
 
     /// <summary>It falls: the ground is open again, what was in it is lost, a ruin stays.</summary>
     private void Wreck(Structure s, bool quiet = false)
     {
-        if (s.Ruin) return; NetFell(s); /* v0.1.4 (note 9): a linked store's pooled goods aren't lost (BattleSim.War.Store.cs) */ Evict(s); var d = KindOf(s); var stood = s.Built >= 1; s.Ruin = true; s.RuinAt = stood && !quiet && d.Does != Purpose.Pile ? _tick : LongFaded; /* final pass: a pile blown apart is scattered, no ruin stands */  /* owed-rules review: LongFaded, not a tick before the fade, which was below 0 in a war's first ruins.fade seconds and so never faded */ /* Build 5 (buildings-wire W4): a ruin fades from now (RuinAge); one taken down or never finished is gone at once */ s.Doomed = false; if (stood) InfluenceMoved(s); /* Build 5: a ruin gives no influence */ s.Hp = 0; s.Busy = 0; s.Version++; MagazineFalls(s, quiet); /* v0.3.4 (contract; v034-stores): before its goods are lost */ Array.Clear(s.Has); if (stood && Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Tube >= 0) { _tubes[s.Tube].Missing = true; _tubes[s.Tube].Rounds = 0; s.Tube = -1; }
+        if (s.Ruin) return; NetFell(s); /* v0.1.4 (note 9): a linked store's pooled goods aren't lost (BattleSim.War.Store.cs) */ Evict(s); var d = KindOf(s); var stood = s.Built >= 1; s.Ruin = true; s.RuinAt = stood && !quiet && d.Does != Purpose.Pile ? _tick : LongFaded; /* final pass: a pile blown apart is scattered, no ruin stands */  /* owed-rules review: LongFaded, not a tick before the fade, which was below 0 in a war's first ruins.fade seconds and so never faded */ /* Build 5 (buildings-wire W4): a ruin fades from now (RuinAge); one taken down or never finished is gone at once */ s.Doomed = false; if (stood) InfluenceMoved(s); /* Build 5: a ruin gives no influence */ s.Hp = 0; s.Busy = 0; s.Version++; MagazineFalls(s, quiet); /* v0.3.4 (contract; v034-stores): before its goods are lost */ Array.Clear(s.Has); if ((stood || s.Risen /* v0.3.9 (v039-small): or begun */) && Solid(d)) { s.Risen = false; _g.Stand(Box(d, s.X, s.Z, s.Yaw), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Tube >= 0) { _tubes[s.Tube].Missing = true; _tubes[s.Tube].Rounds = 0; s.Tube = -1; }
         FellBurning(s, quiet); // v0.3.5 (contract; v035-siege, C13): a building that falls alight falls Burnt (BattleSim.V035.cs)
         if (_flaming && !quiet) s.Burnt = true; // v0.1.1 (A1 W7, W10): flame brought it down (BattleSim.War.BugRules.cs)
         if (stood && !quiet && (s.Side == Side.Bugs ? s.Burnt : d.HalfWide > 0)) if (_field.Land is { } scorched) GroundScorch(scorched, s.X, s.Z, s.Side == Side.Bugs ? MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep)) : MathF.Max(d.HalfWide, d.HalfDeep), Side.Nobody); // Build 5 (buildings-wire W4): the soil under it is burnt, and stays so when the ruin has faded; v0.1.1: under a bug work only if flame killed it
