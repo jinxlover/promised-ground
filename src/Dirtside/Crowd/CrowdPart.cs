@@ -186,6 +186,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     public CrowdPart(LiveContext c)
     {
         _c = c; _infos = [.. c.Sim.Kinds]; _kindOf = new int[_infos.Length]; var kinds = new List<CrowdKind>(); static void Say(string s) => Console.WriteLine($"crowd: {s}"); var made = new CrowdKind?[_infos.Length];
+        CrowdKind.BetweenShare = (c.Renderer.Look.Frames ?? Effects.LiveVolumes.DefaultFrames).CrowdBetween; // v0.3.8 (speed back, P4): the battle's own number, before any kind loads
         Parallel.For(0, _infos.Length, i => { if (!_infos[i].IsPlace) made[i] = CrowdKind.Load(_infos[i], Say); });
         for (var i = 0; i < _infos.Length; i++) { _kindOf[i] = made[i] is null ? -1 : kinds.Count; if (made[i] is { } k) { kinds.Add(k); k.Grows = _infos[i].Side == Side.Bugs; } } // v0.3.1 (v031-medbug): bugs' parts grow back
         // Build 5 (item 20): the Sower, a truck the rules mark (BodyView.Look 1), drawn as its own kind with its rack riding it (CrowdPieces.cs), its rods and legs (SowerParts).

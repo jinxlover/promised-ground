@@ -56,6 +56,12 @@ public sealed partial class CrowdKind
     /// <summary>Red blood, not violet.</summary>
     public required bool Human { get; init; }
     public required CrowdLod[] Lods { get; init; }
+    /// <summary>v0.3.8 (speed back, P4): levels below this draw two baked frames blended (and the clip being left); the rest the nearest frame. The coarsest of three or more
+    /// levels is the only one that does not blend (with two levels or one, all blend), as before the in-between level came.</summary>
+    public int BlendBelow => Lods.Length >= 3 ? Lods.Length - 1 : Lods.Length;
+    /// <summary>v0.3.8 (speed back, P4): where the in-between level's triangles sit between the middle level's and the far one's, as powers (0.5: their geometric mean).
+    /// planet.json look.frames.crowdBetween; set from the battle's look before its kinds load (CrowdPart). Kinds already kept with another share are made again.</summary>
+    public static float BetweenShare { get; set; } = new Dirtside.Sim.Battle.BattleData.FramesLook().CrowdBetween;
     public required int Joints { get; init; }
     /// <summary>Three rows for each joint of each frame of each clip: point (x, y, z, 1) dotted with row 0, 1, 2 is the posed point.</summary>
     public required Vector4[] Rows { get; init; }
@@ -167,7 +173,7 @@ public sealed partial class CrowdKind
     public static int KeptCount => KeptKinds.Count;
     /// <summary>v0.3.7 (F43): lets every kept kind go (the game is closing).</summary>
     public static void ForgetKept() => KeptKinds.Clear();
-    private static string Key(KindInfo i) => FormattableString.Invariant($"{i.Name}|{i.Side}|{i.IsPlace}|{i.Radius:R}|{i.Height:R}|{string.Join(",", i.Looks)}|{string.Join(",", i.Parts)}");
+    private static string Key(KindInfo i) => FormattableString.Invariant($"{i.Name}|{i.Side}|{i.IsPlace}|{i.Radius:R}|{i.Height:R}|{string.Join(",", i.Looks)}|{string.Join(",", i.Parts)}|{BetweenShare:R}"); // v0.3.8 (speed back, P4): the in-between level depends on it
     private static CrowdKind Kept(string key, Action<string> say, Func<Action<string>, CrowdKind> make)
     {
         var fresh = new Lazy<KeptKind>(() => { var said = new List<string>(); var kind = make(line => { lock (said) said.Add(line); say(line); }); lock (said) return new KeptKind(kind, [.. said]); },
@@ -499,8 +505,19 @@ public sealed partial class CrowdKind
         var lods = new List<CrowdLod>(); var given = model.Lods.Select(l => l.Parts).ToList(); var first = given[0].Sum(p => p.Indices.Length / 3);
         if (given.Count < 2 && first > 2500) { given.Add(Simpler(given[0], Math.Max(1800, first / 8))); }
         if (given.Count < 3 && first > 600) { given.Add(Simpler(given[^1], Math.Max(300, first / 60))); }
-        foreach (var parts in given.Take(3)) lods.Add(CrowdLod.Pack(model, parts, partOf, partOfMaterial));
+        var taken = given.Take(3).ToList();
+        // v0.3.8 (speed back, P4): a level between the middle one and the far one, so a body just too big for the far level no longer carries the middle one's 3-10 times
+        // the triangles. Its triangles sit BetweenShare of the way (as powers) from the middle level's to the far one's. It is drawn only up to the size the detail rule
+        // gives it (CrowdPass), at most about 90 pixels across, and keeps texture seams and hard edges (CrowdLod.Coarser's seams). None when the two are close.
+        if (taken.Count == 3 && Count(taken[1]) is var middle && Count(taken[2]) is var far && middle >= 2 * far)
+        {
+            var share = Math.Clamp(BetweenShare, 0.05f, 0.95f); var want = (int)MathF.Round(MathF.Pow(middle, 1 - share) * MathF.Pow(far, share));
+            var inBetween = CrowdLod.Coarser(taken[1], want, seams: true); var got = Count(inBetween);
+            if (got < middle && got > far) taken.Insert(2, inBetween);
+        }
+        foreach (var parts in taken) lods.Add(CrowdLod.Pack(model, parts, partOf, partOfMaterial));
         static IReadOnlyList<ModelPart> Simpler(IReadOnlyList<ModelPart> p, int t) => CrowdLod.Coarser(p, t);
+        static int Count(IReadOnlyList<ModelPart> p) => p.Sum(q => q.Indices.Length / 3);
 
         // A sphere round everything the body does in any clip, from its simplest level.
         var min = new Vector3(float.MaxValue); var max = new Vector3(float.MinValue); var coarse = lods[^1].Points;
