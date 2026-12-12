@@ -72,7 +72,7 @@ public sealed class PieceShapes
             var b = new Builder(); b.V.AddRange(v); b.I.AddRange(ix); b.Middle(out shape.Middle); Measure(shape, b.V, shape.Middle); shape.Triangles = ix.Count / 3;
             if (place.LengthSquared() > 1e-6f) shape.Home = place + shape.Middle;
             var set = meshes.Resolve(skin, biggest.Material).Set; var all = ix.ToArray();
-            shape.Levels = [Keep(v, all, set, shape.Middle), Keep2(v, all, set, shape, 5f), Keep2(v, all, set, shape, 3f, false)];
+            shape.Levels = [Keep(v, all, set, shape.Middle), Keep2(v, all, set, shape, 5f), Keep2(v, all, set, shape, 3f, false, once: true)];
             found[node.Name] = All.Count; if (shape.Meat) chunks.Add(All.Count); All.Add(shape);
         }
         changed = Real = true; return _kinds[kind] = (parts.Select(p => found.GetValueOrDefault(p, -1)).ToArray(), chunks.ToArray());
@@ -83,8 +83,10 @@ public sealed class PieceShapes
         var m = new PieceMesh(Indices.Count, i.Length, Vertices.Count, set); foreach (var x in v) Vertices.Add(x with { Position = x.Position - middle }); Indices.AddRange(i); return m;
     }
 
-    /// <summary>A coarser level: vertices in the same small box become one.</summary>
-    private PieceMesh Keep2(MeshVertex[] v, uint[] i, int set, PieceShape shape, float cells, bool sides = true)
+    /// <summary>A coarser level: vertices in the same small box become one. v0.3.8 (speed back, P8): <paramref name="once"/>, for the far level (pieces up to 20 pixels in radius,
+    /// most of them a few pixels): a triangle the boxes made more than once is kept only the first time. Its copies cover the very same pixels with the very same
+    /// corners, so the picture is the same; about a tenth of the far level's triangles go. (Not the middle level: the rays use it as it is, RtGore.)</summary>
+    private PieceMesh Keep2(MeshVertex[] v, uint[] i, int set, PieceShape shape, float cells, bool sides = true, bool once = false)
     {
         var size = MathF.Max(shape.Half.X, MathF.Max(shape.Half.Y, shape.Half.Z)) * 2f / cells; var map = new Dictionary<(int, int, int, int), uint>(); var to = new uint[v.Length]; var outV = new List<MeshVertex>();
         for (var k = 0; k < v.Length; k++)
@@ -94,7 +96,20 @@ public sealed class PieceShapes
         }
         if (!sides) for (var k = 0; k < outV.Count; k++) outV[k] = outV[k] with { Normal = outV[k].Normal.LengthSquared() > 1e-6f ? Vector3.Normalize(outV[k].Normal) : Vector3.UnitY };
         var outI = new List<uint>(); for (var k = 0; k + 2 < i.Length; k += 3) { uint a = to[i[k]], b = to[i[k + 1]], c = to[i[k + 2]]; if ((outV[(int)a].Position - outV[(int)b].Position).LengthSquared() > 1e-10f && (outV[(int)b].Position - outV[(int)c].Position).LengthSquared() > 1e-10f && (outV[(int)c].Position - outV[(int)a].Position).LengthSquared() > 1e-10f) { outI.Add(a); outI.Add(b); outI.Add(c); } }
-        return outI.Count < 6 ? Keep(v, i, set, shape.Middle) : Keep(outV.ToArray(), outI.ToArray(), set, shape.Middle);
+        return outI.Count < 6 ? Keep(v, i, set, shape.Middle) : Keep(outV.ToArray(), once ? Once(outI) : outI.ToArray(), set, shape.Middle);
+    }
+
+    /// <summary>v0.3.8 (speed back, P8): the triangles of <paramref name="i"/> in their order, each one that is there again (the same three corners turned the same way)
+    /// kept only the first time.</summary>
+    public static uint[] Once(IReadOnlyList<uint> i)
+    {
+        var seen = new HashSet<(uint, uint, uint)>(); var kept = new List<uint>(i.Count);
+        for (var k = 0; k + 2 < i.Count; k += 3)
+        {
+            uint a = i[k], b = i[k + 1], c = i[k + 2]; var turned = a < b && a < c ? (a, b, c) : b < c ? (b, c, a) : (c, a, b);
+            if (seen.Add(turned)) { kept.Add(a); kept.Add(b); kept.Add(c); }
+        }
+        return [.. kept];
     }
 
     private static void Measure(PieceShape shape, List<MeshVertex> v, Vector3 middle)
