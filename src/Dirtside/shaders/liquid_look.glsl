@@ -59,7 +59,7 @@ vec3 shadeFluid(vec3 n, vec3 geo, vec3 p, vec3 albedo, vec3 through, float rough
 {
     vec3 v = normalize(frame.camera.xyz - p), l = frame.sunDirection.xyz;
     float nv = max(dot(n, v), 1e-3), nl = dot(n, l), a = max(rough * rough, 0.002);
-    float shadow = sunShadow(p, geo, noise);
+    float shadow = lightingSunGiven >= 0.0 ? lightingSunGiven : sunShadow(p, geo, noise); // v0.3.8 (speed back, P3): a gore piece gives it
     vec3 tint = mix(vec3(1.0), filmTint(nv, thickness) * 1.6, clamp(film, 0.0, 1.0));
     vec3 f0 = mix(vec3(0.052, 0.043, 0.047), clamp(albedo * tint * 2.2, 0.0, 1.0), metal), diffuse = albedo * (1.0 - metal);
     vec3 h = normalize(l + v), f = fresnelSchlick(f0, max(dot(v, h), 0.0));

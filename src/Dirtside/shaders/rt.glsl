@@ -181,6 +181,10 @@ vec3 rtLightsBack(vec3 p, vec3 n)
 {
     if (rtLightRays == 0 || rtLightWeighA <= 0.0)
         return vec3(0.0);
+#ifdef STAGE_FRAGMENT
+    if (gl_HelperInvocation) // v0.3.8 (speed back, P2): a helper pixel's light is never drawn (lighting.glsl lightingHelper)
+        return vec3(0.0);
+#endif
     vec3 eye = frame.camera.xyz - p;
     float far = length(eye);
     if (dot(n, eye) < 0.0) n = -n;
@@ -199,6 +203,9 @@ vec3 rtLightsBack(vec3 p, vec3 n)
 bool mirrorHit(vec3 o, vec3 d, float reach, out vec3 at, out vec4 tone)
 {
     float t; int custom;
+#ifdef STAGE_FRAGMENT
+    if (gl_HelperInvocation) { at = o + d * reach; tone = vec4(0.0); return false; } // v0.3.8 (speed back, P2): a helper pixel's mirror is never drawn
+#endif
     if (!rtClosest(o, d, 0.15, reach, RT_ALL, t, custom)) { at = o + d * reach; tone = vec4(0.0); return false; }
     at = o + d * t; tone = rtInstances.colour[custom];
     return true;

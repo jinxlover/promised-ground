@@ -101,7 +101,10 @@ void main()
     vec3 at = pattern.xyz + shift;
     float own = mood.x, size = max(length(fwidth(pattern.xyz)), 1e-5);
     vec4 lookShell = crowdLooks[lookAge.x * 2u], lookWear = crowdLooks[lookAge.x * 2u + 1u];
-    float broad = noise3(at * 3.1), fine = mix(noise3(at * 23.0), 0.5, smoothstep(0.02, 0.06, size));
+    // v0.3.8 (speed back, P1): the fine grain is exactly 0.5 once a pixel is 6 cm of pattern or more (every body in a wide view), so it isn't worked out there.
+    float broad = noise3(at * 3.1), fine = 0.5;
+    if (size < 0.06)
+        fine = mix(noise3(at * 23.0), 0.5, smoothstep(0.02, 0.06, size));
 
     vec3 albedo, n = n0;
     float roughness, metallic, occlusion, shell = 0.0, wet = 0.0;
@@ -149,8 +152,13 @@ void main()
             float tone = brightness(base.rgb) / max(pc.material.y, 0.01);
             vec3 plate = lookShell.rgb * mix(vec3(tone), base.rgb / max(pc.material.y, 0.01), 0.3);
             // The worn rims are broken by dirt and chips: never a clean stripe.
-            float stay = smoothstep(0.30, 0.62, noise3(at * 5.3 + 17.0) * 0.6 + noise3(at * 17.0 + 3.0) * 0.4);
-            plate = mix(plate, lookWear.rgb * min(tone * 0.38, 1.0), smoothstep(1.5, 2.3, tone) * mix(0.16, 0.92, stay));
+            // v0.3.8 (speed back, P1): only the palest edges wear at all, so the noise that breaks the wear is asked only there.
+            float wearT = smoothstep(1.5, 2.3, tone);
+            if (wearT > 0.0)
+            {
+                float stay = smoothstep(0.30, 0.62, noise3(at * 5.3 + 17.0) * 0.6 + noise3(at * 17.0 + 3.0) * 0.4);
+                plate = mix(plate, lookWear.rgb * min(tone * 0.38, 1.0), wearT * mix(0.16, 0.92, stay));
+            }
             albedo = mix(albedo * vec3(0.66, 0.50, 0.56), plate, shell); // raw wine red, not pink
             roughness = mix(roughness, clamp(arm.g * lookShell.a / 0.75, 0.08, 1.0), shell);
             metallic = mix(metallic, lookWear.a, shell);
@@ -166,7 +174,7 @@ void main()
             vec3 coatOf = crowdPaint[s0].rgb * max(0.0, 1.0 - m.r - m.g - m.b - m.a) + crowdPaint[s0 + 1].rgb * m.r + crowdPaint[s0 + 2].rgb * m.g + crowdPaint[s0 + 3].rgb * m.b + (crowdPaint[k0 + 3].w > 0.5 ? crowdPaint[k0 + 3].rgb : crowdPaint[s0 + 4].rgb) * m.a; // the band, or a kind's own zone there (the worker's smock)
             // His number, on the chest.
             vec2 q = vec2(0.5 - (number.x + pattern.z) / max(number.z, 1e-3), 0.5 + (pattern.y - number.y) / max(number.w, 1e-3));
-            if (m.g > 0.5 && pattern.x > 0.0 && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0)
+            if (m.g > 0.5 && pattern.x > 0.0 && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 && size < 0.02) // v0.3.8 (speed back, P1): from 2 cm a pixel the number is faded to nothing (below)
             {
                 int n = int(own * 98.99) + 1, d = q.x < 0.5 ? n / 10 : n % 10;
                 coatOf = mix(coatOf, crowdPaint[s0 + 5].rgb, 0.92 * digit(vec2(fract(q.x * 2.0) * 1.18 - 0.09, q.y), d, clamp(size / number.w, 0.02, 0.5)) * smoothstep(0.02, 0.006, size));
@@ -264,7 +272,9 @@ void main()
     if (pc.kind.y > 1) rtBias = 0.07; // RT: a skinned body's ray mesh is a nearby pose at the far level: it and the drawn skin differ by centimetres
     // v0.3.8 (light, G25): a living bug's shell wears a clear wet coat (look.light.coat, frame.lookLight2.z) that glints; mud, char and death take it off.
     lightingCoat = shell * (1.0 - dead) * (1.0 - man) * (1.0 - mud) * (1.0 - raw) * frame.lookLight2.z * (1.0 - smoothstep(0.02, 0.3, burnt));
-    vec3 lit = (flags & 32) != 0 ? shadeWithAo(s, worldPosition, 1.0, lightingNoise(gl_FragCoord.xy)) : shade(s, worldPosition);
+    // v0.3.8 (speed back, L4): one call (shade() is shadeWithAo with the screen's AO), so the shader holds one copy of the lighting, not two.
+    float screenAo = texture(ambientOcclusionMap, gl_FragCoord.xy * frame.screen.zw).r;
+    vec3 lit = shadeWithAo(s, worldPosition, (flags & 32) != 0 ? 1.0 : screenAo, lightingNoise(gl_FragCoord.xy));
     // A thin bright edge of sunlight round the living.
     if (lookAge.y == 0u)
     {
@@ -276,7 +286,9 @@ void main()
     if (mood.w > 0.0)
         lit += pc.glow.rgb * mood.w * (1.0 - shell) * mix(1.0, 0.15, colour.b) * (0.6 + 0.8 * broad);
     // v0.1.3 (look, playtest #8/#32): our living men, labourers and vehicles stay readable at night (mixed, not branched).
-    lit += oursAtNight(albedo, n, worldPosition, frame.nightSeen.x, frame.nightSeen.y, 0.5) * man * (1.0 - dead); // v0.3.8 (light, G16): stronger once a man is only a pixel or two across
+    // v0.3.8 (speed back, L5): it is nothing by day (both numbers 0), so by day it isn't worked out.
+    if (frame.nightSeen.x != 0.0 || frame.nightSeen.y != 0.0)
+        lit += oursAtNight(albedo, n, worldPosition, frame.nightSeen.x, frame.nightSeen.y, 0.5) * man * (1.0 - dead); // v0.3.8 (light, G16): stronger once a man is only a pixel or two across
     lit += bugDots(size);
     lit += ember; // light of its own: the burns' ember cracks
     lit += salveLight; // v0.3.1: the salve's own light

@@ -1,0 +1,35 @@
+#version 450
+
+// v0.3.8 (speed back): the clouds' noise on a map round the cloud layer's point over the camera (Render/CloudMap.cs; lighting.glsl cloudNoiseAt reads it).
+// CLOUD_MAP_SIZE squares a side, CLOUD_MAP_TEXEL metres each, wrapping round: a square holds the noise at the point that falls on it nearest the map's middle.
+// The noise itself never changes, only where the middle is: a square is worked out again only when the point it holds changes (as the camera and the wind
+// move, a strip at the far edge), or every square when asked (the first frame).
+#include "lighting.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 1, binding = 0, r32f) uniform writeonly image2D cloudOut;
+
+layout(push_constant) uniform Push
+{
+    vec4 middle; // xy the map's middle this frame, zw where it was when the map was last worked out
+    vec4 more;   // x 1: work out every square
+} pc;
+
+// Which copy of the map, counted from 0, holds square 'at' (its middle, in metres on the cloud layer) nearest 'middle'.
+vec2 cloudCopy(vec2 middle, vec2 at)
+{
+    return floor((middle - at) / (float(CLOUD_MAP_SIZE) * CLOUD_MAP_TEXEL) + 0.5);
+}
+
+void main()
+{
+    ivec2 i = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(i, ivec2(CLOUD_MAP_SIZE))))
+        return;
+    vec2 at = (vec2(i) + 0.5) * CLOUD_MAP_TEXEL;
+    vec2 copy = cloudCopy(pc.middle.xy, at);
+    if (pc.more.x < 0.5 && all(equal(copy, cloudCopy(pc.middle.zw, at))))
+        return; // the same point as before: its noise is there already
+    imageStore(cloudOut, i, vec4(cloudNoise(at + copy * (float(CLOUD_MAP_SIZE) * CLOUD_MAP_TEXEL)), 0.0, 0.0, 0.0));
+}

@@ -29,6 +29,9 @@ vec3 finish(vec3 n, vec3 geo, vec3 albedo, float rough, float metal, float raw, 
     // v0.3.8 (light, G10): the dry part is shaded only where the coat leaves some (it differs pixel to pixel), so its normal's spread is taken here, where every
     // pixel runs, and handed to shadeWithAo.
     lightingSpread = lightingNormalSpread(normalize(n));
+    // v0.3.8 (speed back, P3): the wet and the dry part asked for the same sun ray, smoke and clouds (same point, normal and noise); where a piece is partly
+    // coated both ran, one after the other. Traced once here, where every pixel runs, and given to both.
+    lightingSunGiven = sunShadow(world, normalize(geo), noise);
     if (coat > 0.01) wetLit = shadeFluid(n, geo, world, wet, through * 0.2, mix(fluidRough(0.0, 0.0, human) + 0.06, 0.5, dry), mix(0.85, 0.2, dry), ao, noise, fluidMetal(dry, human), fluidFilm(dry, 0.0, human), blotch.x * 2.0 + spat.x);
     if (coat < 0.99)
     {
