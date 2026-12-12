@@ -201,6 +201,10 @@ public sealed unsafe class FrameLighting : IDisposable
     /// <summary>v0.2 (performance, Step 2b): the bolts' glow in the air, worked out once a frame (<see cref="AirGlow"/>, shaders/air_glow.comp), read by lighting.glsl hazed.
     /// RGBA16F, <see cref="AirGlow.Across"/> x <see cref="AirGlow.Down"/> x <see cref="AirGlow.Depth"/> (two texels a slice), kept in General layout.</summary>
     public GpuVolume AirGlowGrid { get; } = null!;
+    /// <summary>v0.3.8 (speed back): the clouds' noise round the camera, worked out by <see cref="Render.CloudMap"/> at the start of each frame and read by lighting.glsl
+    /// cloudNoiseAt. R32F, <see cref="Render.CloudMap.Size"/> squares a side, kept in General layout; it starts as "not made" (<see cref="Render.CloudMap.NotMade"/>).</summary>
+    public GpuImage CloudMapImage { get; } = null!;
+    private readonly VkSampler _cloudSampler; // nearest, repeating: the map wraps round (cloudNoiseAt gathers four squares and blends them itself)
     private readonly UploadBuffer _constants; // v0.2 (frames): copied to the card at the submit, so the last frame's stay whole while it draws
     private readonly VkSampler _compareSampler;
     private readonly VkSampler _rawSampler;
@@ -270,6 +274,26 @@ public sealed unsafe class FrameLighting : IDisposable
         });
         for (var slot = 0; slot < GpuContext.FramesInFlight; slot++) _sets.WriteSampled(slot, AirGlowBinding(gpu.HasRays), AirGlowGrid.View, _linearSampler, VkImageLayout.General);
 
+        // v0.3.8 (speed back): the cloud map, "not made" in every square until its first frame (the shaders then work the noise out themselves).
+        CloudMapImage = new GpuImage(gpu, CloudMap.Size, CloudMap.Size, VkFormat.R32SFloat,
+            VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit);
+        gpu.SubmitAndWait(commands =>
+        {
+            CloudMapImage.Transition(commands, VkImageLayout.General, VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.TransferBit,
+                VkAccessFlags.None, VkAccessFlags.TransferWriteBit, discard: true);
+            var notMade = new VkClearColorValue { Float32 = new Brutal.Numerics.float4(CloudMap.NotMade, CloudMap.NotMade, CloudMap.NotMade, CloudMap.NotMade) };
+            commands.ClearColorImage(CloudMapImage.Image, VkImageLayout.General, &notMade, [CloudMapImage.FullRange]);
+            Sync.Memory(commands, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.AllCommandsBit,
+                VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
+        });
+        _cloudSampler = gpu.Device.CreateSampler(new VkSamplerCreateInfo
+        {
+            MagFilter = VkFilter.Nearest, MinFilter = VkFilter.Nearest, MipmapMode = VkSamplerMipmapMode.Nearest,
+            AddressModeU = VkSamplerAddressMode.Repeat, AddressModeV = VkSamplerAddressMode.Repeat, AddressModeW = VkSamplerAddressMode.Repeat,
+            CompareOp = VkCompareOp.Never, MaxLod = 0f,
+        }, null);
+        for (var slot = 0; slot < GpuContext.FramesInFlight; slot++) _sets.WriteSampled(slot, CloudMapBinding(gpu.HasRays), CloudMapImage.View, _cloudSampler, VkImageLayout.General);
+
         // v0.3.8 (contract): the tracks' pictures start as 1x1 white (contact shadow: all lit), left in General, in every slot's set.
         _blank = new GpuImage(gpu, 1, 1, VkFormat.R8G8B8A8UNorm, VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit);
         gpu.SubmitAndWait(commands =>
@@ -318,13 +342,18 @@ public sealed unsafe class FrameLighting : IDisposable
         new Binding(VkDescriptorType.CombinedImageSampler), // v0.3.8 (contract): 12 the contact shadow, light track (8 on a card without rays)
         new Binding(VkDescriptorType.CombinedImageSampler), // v0.3.8 (contract): 13 last frame's TAA history, shore track (rays only)
         new Binding(VkDescriptorType.CombinedImageSampler), // v0.3.8 (contract): 14 last frame's half depth, shore track (rays only)
+        new Binding(VkDescriptorType.CombinedImageSampler), // v0.3.8 (speed back): 15 the clouds' noise round the camera (9 on a card without rays)
     ];
 
     /// <summary>v0.1.5: set 0 for the card: with rays all of <see cref="Bindings"/>; without, the first seven, as v0.1.4 (no acceleration structure, which such a card has no type for),
-    /// then (v0.2) the air glow grid as binding 7 and (v0.3.8) the contact shadow as binding 8. Public for the checks.</summary>
-    public static Binding[] BindingsFor(bool rays) => rays ? Bindings : [.. Bindings[..PlainAirGlowBinding], Bindings[RaysAirGlowBinding], Bindings[RaysContactShadowBinding]];
+    /// then (v0.2) the air glow grid as binding 7, (v0.3.8) the contact shadow as binding 8 and the cloud map as binding 9. Public for the checks.</summary>
+    public static Binding[] BindingsFor(bool rays) => rays ? Bindings
+        : [.. Bindings[..PlainAirGlowBinding], Bindings[RaysAirGlowBinding], Bindings[RaysContactShadowBinding], Bindings[RaysCloudMapBinding]];
     /// <summary>How many bindings set 0 has on a card without rays.</summary>
-    public const int PlainBindings = 9;
+    public const int PlainBindings = 10;
+    /// <summary>v0.3.8 (speed back): where the cloud map is bound (lighting.glsl CLOUD_MAP_BINDING must match): last on either card.</summary>
+    public const int RaysCloudMapBinding = 15, PlainCloudMapBinding = 9;
+    public static int CloudMapBinding(bool rays) => rays ? RaysCloudMapBinding : PlainCloudMapBinding;
     /// <summary>v0.3.8 (contract): where the contact shadow is bound (lighting.glsl CONTACT_SHADOW_BINDING must match): after the air glow grid on either card.</summary>
     public const int RaysContactShadowBinding = 12, PlainContactShadowBinding = 8;
     /// <summary>v0.3.8 (contract): the shore track's two pictures, on a card with rays only (rt.glsl): last frame's TAA history and last frame's half depth.</summary>
@@ -394,6 +423,8 @@ public sealed unsafe class FrameLighting : IDisposable
         Bolts?.Dispose();
         VolumeLight?.Dispose();
         AirGlowGrid?.Dispose();
+        CloudMapImage?.Dispose();
+        if (!_cloudSampler.IsNull()) _gpu.Device.DestroySampler(_cloudSampler, null);
         if (!_volumeSampler.IsNull()) _gpu.Device.DestroySampler(_volumeSampler, null);
         if (!_compareSampler.IsNull()) _gpu.Device.DestroySampler(_compareSampler, null);
         if (!_rawSampler.IsNull()) _gpu.Device.DestroySampler(_rawSampler, null);
