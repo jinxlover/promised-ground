@@ -15,7 +15,36 @@ layout(set = 1, binding = 6, rgba16f) uniform writeonly image3D lightGrid;
 layout(push_constant) uniform Push
 {
     vec4 params; // x volume slot, yzw the cells in use (v0.3.8, air: near-cubic, sized by the box; fewer for a small or far cloud; VolumePass.GridFor)
+    vec4 lo, hi; // v0.3.8 (speed back, air G): xyz the unit-box corners round every voxel of the two frames whose density is not 0 (VolumeAsset.Occupied)
 } pc;
+
+// v0.3.8 (speed back, air G): the box outside which every volumeRaw(slot, q, lod) of the given lods reads exactly 0. Outside pc.lo/hi every voxel is 0, and so
+// is every mip texel made only of them (plain means). A read at mip m takes texels within one texel of q, so voxels within 1.5 * 2^m of it; volumeRaw first
+// moves q inward by up to half a texel of the mip it asks for (z, and x with stacks); and one voxel more for rounding. lods past the files' coarsest
+// mip read it (the sampler stops at VolumeAsset.MipCount - 1 = 3).
+vec3 readsZeroPast(int slot, float lodA, float lodB)
+{
+    float fewer = float(int(vols.v[slot].asset.x) >> 12);
+    float a = ceil(max(lodA - fewer, 0.0)), b = ceil(max(lodB - fewer, 0.0));
+    float voxels = max(1.5 * exp2(min(a, 3.0)) + 0.5 * exp2(a), 1.5 * exp2(min(b, 3.0)) + 0.5 * exp2(b)) + 1.0;
+    return voxels * vols.v[slot].box.w / max(vols.v[slot].box.xyz, vec3(1e-6));
+}
+
+// The part of the ray u + du * s inside that box, widened by margin: (from, to); from > to when it misses. Before from and after to every read is 0.
+vec2 readsNonZero(vec3 u, vec3 du, vec3 margin)
+{
+    vec3 d = mix(du, vec3(1e-6), lessThan(abs(du), vec3(1e-6)));
+    vec3 inv = 1.0 / d;
+    vec3 a = (pc.lo.xyz - margin - u) * inv, b = (pc.hi.xyz + margin - u) * inv;
+    vec3 near_ = min(a, b), far_ = max(a, b);
+    return vec2(max(max(near_.x, near_.y), near_.z), min(min(far_.x, far_.y), far_.z));
+}
+
+// Whether q is outside that box (every read there is 0).
+bool readsZero(vec3 q, vec3 margin)
+{
+    return any(lessThan(q, pc.lo.xyz - margin)) || any(greaterThan(q, pc.hi.xyz + margin));
+}
 
 // Unshaped density at a coarse mip for the fill: a mip averages the raw density, so the optical depth of the dense body
 // is kept (shaping a blurred value would erode it away).
@@ -46,10 +75,20 @@ float sunOpticalDepth(int slot, vec3 u, vec3 du, float ds, float phase, float lo
 {
     u = clamp(u, vec3(0.0), vec3(1.0));
     vec2 span = unitBoxInterval(u, mix(du, vec3(1e-6), lessThan(abs(du), vec3(1e-6))));
-    float sEnd = max(span.y, 0.0);
+    // v0.3.8 (speed back, air G): before the ray reaches the density and after it leaves, every read below is 0: the test there skips the next step as it always
+    // did, and no density is added, so those reads are left out with the very same steps and sum. Missing it: nothing at all.
+    vec2 dense = readsNonZero(u, du, readsZeroPast(slot, 3.0, lod));
+    if (dense.x > dense.y)
+        return 0.0;
+    float sEnd = min(max(span.y, 0.0), dense.y);
     float tau = 0.0;
     for (float s = ds * (0.25 + 0.75 * phase); s < sEnd && tau < maxTau; s += ds)
     {
+        if (s < dense.x)
+        {
+            s += ds;
+            continue;
+        }
         vec3 q = u + du * s;
         // Skip empty space a few cells at a time.
         if (volumeRaw(slot, q, 3.0).x < 0.003)
@@ -102,6 +141,7 @@ void main()
     // Sky: optical depth straight up over ~12 m, coarse.
     float tauUp = 0.0;
     float h = 0.0;
+    vec3 upZero = readsZeroPast(slot, 2.0, 2.0); // v0.3.8 (speed back, air G): no read where it is 0
     for (int k = 0; k < 6; k++)
     {
         float len = 0.5 * float(k + 1);
@@ -109,6 +149,8 @@ void main()
         vec3 q = u + vec3(0.0, h / box.y, 0.0);
         if (q.y > 1.0)
             break;
+        if (readsZero(q, upZero))
+            continue;
         tauUp += lightDensity(slot, q, 2.0) * len;
     }
     float sky = exp(-tauUp * 0.5);

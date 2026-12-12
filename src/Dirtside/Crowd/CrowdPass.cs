@@ -42,14 +42,16 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     private sealed record Run(int First, int Count, int Set, bool DoubleSided, Vector4 Material, Vector4 Tint);
     private sealed record Level(int Vertex, int First, int SingleSided, int Count, int Triangles, Run[] Runs);
 
-    private const int Views = 1 + ShadowPass.CascadeCount, MaxLods = 3;
+    private const int Views = 1 + ShadowPass.CascadeCount;
+    /// <summary>Levels of detail a kind may have (v0.3.8, speed back P4: four, the in-between one included). A body's key in the lists is kind * MaxLods + level (RtCrowd reads it too).</summary>
+    public const int MaxLods = 4;
     /// <summary>v0.2: views listed this frame: all of them when the cascades are drawn, the camera's alone with rays (FrameInfo.Cascaded).</summary>
     private int _views = Views;
     private readonly GpuContext _gpu; private readonly FrameLighting _frame; private readonly MeshPass _materials; private readonly CrowdKind[] _kinds; private readonly Level[][] _levels;
     private readonly GpuBuffer? _points, _skins, _indices, _rows, _looks, _paint; private readonly PaintMasks? _masks; private readonly int[] _maskOf; private readonly int[] _trackRow; private readonly UploadBuffer _bodies, _visible, _uniform; /* v0.2 (frames): written here, copied to the card at the submit */ private readonly UploadBuffer? _liveRows; /* v0.3.1 (v031-melee): the live ragdolls' and stills' poses (Anim/RagdollLive.cs LiveRows) */ private readonly DescriptorSets? _set;
     private readonly VkPipelineLayout _colourLayout, _depthLayout; private readonly VkPipeline _colour, _colourTwoSided, _shadow, _velocity, _velocityTwoSided;
 
-    // This frame. _seen[i * Views + v] = key of body i in view v (kind * 3 + level), 0xFFFF unseen.
+    // This frame. _seen[i * Views + v] = key of body i in view v (kind * MaxLods + level), 0xFFFF unseen.
     private ushort[] _seen = []; private int _room, _count; private readonly int[,] _first, _many; private readonly Vector4[] _planes = new Vector4[6 * Views]; private Vector3 _eye; private float _pixelsPerRadian; private readonly float[] _texel = new float[ShadowPass.CascadeCount];
     private readonly float[] _cameraMost, _shadowMost; private readonly Action<int> _list; private CascadeSet? _cascades; private Matrix4x4 _viewProj;
     // Build 5 (fp W1): the held view. By kind: the runs of its best level that are only arms and rifle (null: none); this frame's held body, if any (Crowd/HeldView.cs).
@@ -57,7 +59,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     /// <summary>The material bit (crowd.frag, crowd_velocity.vert) of the held view: no ambient occlusion, and it moves with the camera.</summary>
     public const int HeldBit = 32;
 
-    // RT: what rays can hit of the crowd. By body: what was placed (a copy on this side: the card's own memory is never read back) and its kind * 3 + the level the camera drew, or RtCrowd.None.
+    // RT: what rays can hit of the crowd. By body: what was placed (a copy on this side: the card's own memory is never read back) and its kind * MaxLods + the level the camera drew, or RtCrowd.None.
     private readonly Dirtside.Render.Rt.RtCrowd? _rt; private Body[] _rayBody = []; private ushort[] _rayKey = []; private float _rayNear, _raySeen; private Vector2 _rayFrom;
     /// <summary>RT: the scene the crowd is put into (its numbers say how far round the camera bodies still cast). Null: none of it is traced.</summary>
     public Dirtside.Render.Rt.RayScene? Rays { get; set; }
@@ -263,7 +265,7 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
 
     private const VkShaderStageFlags Stages = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit;
 
-    private Push PushFor(int kind, int lod, Matrix4x4 viewProj, bool shadow) => new() { ViewProj = viewProj, FirstRow = _kinds[kind].FirstRow, Joints = _kinds[kind].Joints, Between = shadow ? (lod == 0 ? 1 : 0) : lod < 2 ? 1 : 0, Glow = new Vector4(_kinds[kind].Source.Glow, _trackRow[kind]), Mask = _maskOf[kind] };
+    private Push PushFor(int kind, int lod, Matrix4x4 viewProj, bool shadow) => new() { ViewProj = viewProj, FirstRow = _kinds[kind].FirstRow, Joints = _kinds[kind].Joints, Between = shadow ? (lod == 0 ? 1 : 0) : lod < _kinds[kind].BlendBelow ? 1 : 0, /* v0.3.8 (speed back, P4): the in-between level blends as the middle one does */ Glow = new Vector4(_kinds[kind].Source.Glow, _trackRow[kind]), Mask = _maskOf[kind] };
 
     public void DrawDepth(CommandBuffer commands, Matrix4x4 viewProj, DepthPassKind kind)
     {

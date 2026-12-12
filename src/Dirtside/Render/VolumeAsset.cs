@@ -46,6 +46,9 @@ public sealed unsafe class VolumeAsset : IDisposable
     public Vector3[] HotCentre { get; }
     /// <summary>Per frame: the unit-box corners round everything that is not empty (six voxels of margin: the live shading reads blurred mips).</summary>
     public (Vector3 Min, Vector3 Max)[] Bounds { get; }
+    /// <summary>v0.3.8 (speed back, air G): per frame, the unit-box corners round every voxel whose density is not 0, with no margin (Min above Max: none). Every mip
+    /// of the frame is 0 outside it (the mips are plain means, <see cref="Halve"/>), so volume_light.comp passes over what lies farther off than a read reaches.</summary>
+    public (Vector3 Min, Vector3 Max)[] Occupied { get; }
     /// <summary>The largest of <see cref="Emission"/>.</summary>
     public float PeakEmission { get; }
     public GpuVolume Volume { get; }
@@ -82,7 +85,7 @@ public sealed unsafe class VolumeAsset : IDisposable
         if (Stacked == 0 || DimX * Columns > limit || DimY > limit)
             throw new PlainTrouble("The graphics card in this PC is too old for the game's explosions.\n\n" + PlainTrouble.Driver, $"{path}: {FrameCount} frames of {DimX}x{DimY}x{DimZ} don't fit a 3D image of at most {limit} a side");
 
-        (Emission, HotCentre, Burns, Bounds) = Measure(seq);
+        (Emission, HotCentre, Burns, Bounds, Occupied) = Measure(seq);
         PeakEmission = MathF.Max(Emission.Max(), 1e-6f);
         var format = Burns ? VkFormat.R8G8UNorm : VkFormat.R8UNorm;
         const VkFormatFeatureFlags needed = VkFormatFeatureFlags.SampledImageFilterLinearBit | VkFormatFeatureFlags.SampledImageBit;
@@ -102,27 +105,34 @@ public sealed unsafe class VolumeAsset : IDisposable
         }
     }
 
-    private static (float[], Vector3[], bool, (Vector3, Vector3)[]) Measure(VolumeSequence seq)
+    private static (float[], Vector3[], bool, (Vector3, Vector3)[], (Vector3, Vector3)[]) Measure(VolumeSequence seq)
     {
         var emission = new float[seq.FrameCount];
         var centres = new Vector3[seq.FrameCount];
         var glowOfByte = new float[256];
         for (var b = 0; b < 256; b++)
             glowOfByte[b] = Glow(b / 255f * seq.TemperatureMax);
-        var bounds = new (Vector3, Vector3)[seq.FrameCount];
+        var bounds = new (Vector3, Vector3)[seq.FrameCount]; var occupied = new (Vector3, Vector3)[seq.FrameCount];
         var size = new Vector3(seq.DimX, seq.DimY, seq.DimZ);
         Parallel.For(0, seq.FrameCount, f =>
         {
             var frame = seq.Frame(f);
             int x0 = seq.DimX, y0 = seq.DimY, z0 = seq.DimZ, x1 = -1, y1 = -1, z1 = -1;
+            int ox0 = seq.DimX, oy0 = seq.DimY, oz0 = seq.DimZ, ox1 = -1, oy1 = -1, oz1 = -1; // v0.3.8 (speed back, air G): any density at all
             for (int z = 0, v = 0; z < seq.DimZ; z++)
             for (var y = 0; y < seq.DimY; y++)
             for (var x = 0; x < seq.DimX; x++, v += 2)
+            {
+                if (frame[v] == 0)
+                    continue;
+                ox0 = Math.Min(ox0, x); ox1 = Math.Max(ox1, x); oy0 = Math.Min(oy0, y); oy1 = Math.Max(oy1, y); oz0 = Math.Min(oz0, z); oz1 = Math.Max(oz1, z);
                 if (frame[v] > 1)
                 {
                     x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y);
                     z0 = Math.Min(z0, z); z1 = Math.Max(z1, z);
                 }
+            }
+            occupied[f] = ox1 < 0 ? (Vector3.One, Vector3.Zero) : (new Vector3(ox0, oy0, oz0) / size, new Vector3(ox1 + 1, oy1 + 1, oz1 + 1) / size);
             bounds[f] = x1 < 0 ? (Vector3.Zero, Vector3.Zero)
                 : (Vector3.Max(new Vector3(x0 - 6, y0 - 6, z0 - 6), Vector3.Zero) / size, Vector3.Min(new Vector3(x1 + 7, y1 + 7, z1 + 7), size) / size);
         });
@@ -151,7 +161,7 @@ public sealed unsafe class VolumeAsset : IDisposable
                 ? new Vector3((float)((sx / sum + 0.5) / seq.DimX), (float)((sy / sum + 0.5) / seq.DimY), (float)((sz / sum + 0.5) / seq.DimZ))
                 : new Vector3(0.5f, 0f, 0.5f);
         });
-        return (emission, centres, burnsIn.Contains(true), bounds);
+        return (emission, centres, burnsIn.Contains(true), bounds, occupied);
     }
 
     private void Upload(VolumeSequence seq)
