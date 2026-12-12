@@ -79,4 +79,12 @@ float livingSum(vec2 whole, float height, float wet, float water)
 float living(vec2 whole, float height, float wet, float water) { return smoothstep(0.42, 0.58, livingSum(whole, height, wet, water)); }
 // Ratio of two look colours, so a colour equal to the one it replaces changes nothing.
 vec3 lookRatio(vec3 a, vec3 b) { return a / max(b, vec3(1e-4)); }
+
+// v0.3.8 (shore, G21): the one gust field, for the grass and the glowing plants alike, so a field moves together: gusts 64 m across walking over the land the way the
+// one wind blows (frame.wind), 0 in a lull to 1.5 in a gust. wrapped: the place, wrapped as the detail textures are. Moved from ground_grass.vert (v0.1.7, item 6).
+float gustAt(vec2 wrapped)
+{
+    float gust = textureLod(NOISE, (wrapped - frame.wind.zw * 5.8) / 64.0, 0.0).g;
+    return gust * gust * 1.5;
+}
 #endif

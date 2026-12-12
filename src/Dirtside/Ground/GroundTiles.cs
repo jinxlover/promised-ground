@@ -40,9 +40,12 @@ public sealed unsafe class GroundTiles : IDisposable
     public sealed class Node
     {
         public int Level, X, Z; public float Low, High; public float Size; public Vector2 Corner; public Vector3 Min, Max; public GroundPatch Patch; public bool Cut; public float Distance;
+        /// <summary>v0.3.8 (shore, G19b): standing water may lie here (ground.frag's river shore, bog or wheel ruts in its untouched land, or anything changed: crater
+        /// floors), so GroundPass may draw it with the near shader's traced mirror past the relief's reach. Set in Finish.</summary>
+        public bool Water;
     }
 
-    private sealed class BaseTile { public int Layer = -1; public long Used; public float[] Height = null!; public uint[] Kind = null!; public float Low, High; }
+    private sealed class BaseTile { public int Layer = -1; public long Used; public float[] Height = null!; public uint[] Kind = null!; public float Low, High; public bool Water; }
     private sealed class ChangeTile { public int Level, X, Z, Layer; public long Used; public bool Trench; public int X0, Z0, X1 = -1, Z1 = -1; public int SX0, SZ0, SX1 = -1, SZ1 = -1; }
 
     private readonly GpuContext _gpu; private readonly Earth _earth;
@@ -158,10 +161,10 @@ public sealed unsafe class GroundTiles : IDisposable
 
     private void Finish(Node n)
     {
-        n.Patch.Layers = new Vector4(_base[(n.Level, n.X, n.Z)].Layer, -1, 0, 0); n.Patch.Change = new Vector4(0, 0, 0, Quads / n.Size); n.Cut = false;
+        var b = _base[(n.Level, n.X, n.Z)]; n.Patch.Layers = new Vector4(b.Layer, -1, 0, 0); n.Patch.Change = new Vector4(0, 0, 0, Quads / n.Size); n.Cut = false; n.Water = b.Water;
         var cl = Math.Max(n.Level, ChangeMinLevel); var shift = cl - n.Level; int tx = n.X >> shift, tz = n.Z >> shift;
         if (ChangeAt(cl, tx, tz) is not { } t) return;
-        var scale = ChangeCells / SizeOf(cl); n.Patch.Layers.Y = t.Layer; n.Cut = t.Trench;
+        var scale = ChangeCells / SizeOf(cl); n.Patch.Layers.Y = t.Layer; n.Cut = t.Trench; n.Water = true; // v0.3.8 (shore): changed ground may hold crater water
         n.Patch.Change = new Vector4((n.X - (tx << shift)) * n.Size * scale + ChangeBorder, (n.Z - (tz << shift)) * n.Size * scale + ChangeBorder, scale, Quads / n.Size);
     }
 
@@ -176,7 +179,15 @@ public sealed unsafe class GroundTiles : IDisposable
             var (x, z, level, t) = _missing[row / (BaseTexels / 4)]; var first = row % (BaseTexels / 4) * 4; var step = (double)SizeOf(level) / Quads; double x0 = (double)x * SizeOf(level), z0 = (double)z * SizeOf(level);
             for (var j = first; j < first + 4; j++) for (var i = 0; i < BaseTexels; i++) { t.Height[j * BaseTexels + i] = _earth.Land.Sample(x0 + (i - BaseBorder) * step, z0 + (j - BaseBorder) * step, out var kind); t.Kind[j * BaseTexels + i] = kind.Pack(); }
         });
-        foreach (var (_, _, _, t) in _missing) { t.Low = float.MaxValue; t.High = float.MinValue; foreach (var h in t.Height) { t.Low = Math.Min(t.Low, h); t.High = Math.Max(t.High, h); } }
+        foreach (var (_, _, _, t) in _missing) { t.Low = float.MaxValue; t.High = float.MinValue; foreach (var h in t.Height) { t.Low = Math.Min(t.Low, h); t.High = Math.Max(t.High, h); } t.Water = MayHoldWater(t.Kind); }
+    }
+    /// <summary>v0.3.8 (shore, G19b): whether ground.frag can show standing water anywhere on this untouched land, kept wide of its own thresholds so no water square is
+    /// missed: the river shore needs water over about 0.46 (taken from 0.35), bog wet over about 0.17 (from 0.1), wheel ruts road over about 0.7 (from 0.5).
+    /// Bytes as <see cref="Dirtside.Sim.Earth.LandKind.Pack"/> packs them.</summary>
+    private static bool MayHoldWater(uint[] kinds)
+    {
+        foreach (var k in kinds) if ((k & 0xFF) >= 128 || (k >> 8 & 0xFF) >= 90 || (k >> 16 & 0xFF) >= 26) return true;
+        return false;
     }
     private readonly Stack<float[]> _spareHeights = new(); private readonly Stack<uint[]> _spareKinds = new();
 

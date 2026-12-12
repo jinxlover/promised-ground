@@ -35,6 +35,10 @@ layout(set = 0, binding = 9) uniform RtUniforms
 layout(std430, set = 0, binding = 10) readonly buffer RtInstances { vec4 colour[]; } rtInstances;
 // v0.3.8 (contract): 11 is the air glow grid and 12 the contact shadow (lighting.glsl). 13, 14: reserved for the shore track (last frame's TAA history,
 // last frame's half depth: FrameLighting.ShoreHistoryBinding, ShoreDepthBinding), cards with rays only. FrameLighting binds 1x1 placeholders until it fills them.
+// v0.3.8 (shore, G19b): what water mirrors close up (mirror.glsl). Render/ShoreMirror.cs points them at last frame's pictures for the slot each frame records
+// into; until then they are 1x1 white, and frame.lookShore2.x is 0, so nothing reads them.
+layout(set = 0, binding = 13) uniform sampler2D shoreHistory;  // last frame's finished picture (TAA's history, the output's size), linear
+layout(set = 0, binding = 14) uniform sampler2D shoreDepth;    // last frame's depth at half the render's size: r metres from the eye (AMB_FAR where the sky shows)
 
 // Anything between tMin and tMax along dir? Stops at the first thing found (shadows, AO).
 bool rtHit(vec3 origin, vec3 dir, float tMin, float tMax, uint mask)
@@ -188,6 +192,16 @@ vec3 rtLightsBack(vec3 p, vec3 n)
     if (rtLightStopped(o, rtLightAtA, mask)) back += rtLightAddA;
     if (rtLightRays > 1 && rtLightWeighB > 0.0 && rtLightStopped(o, rtLightAtB, mask)) back += rtLightAddB;
     return back;
+}
+
+// v0.3.8 (shore, G19b): the nearest thing a mirrored ray meets within reach: where (at) and its flat colour and glow (rtInstances; a below 0 marks the ground).
+// Only what is drawn as seen: what the cut-away view hides is not mirrored either. false: nothing within reach.
+bool mirrorHit(vec3 o, vec3 d, float reach, out vec3 at, out vec4 tone)
+{
+    float t; int custom;
+    if (!rtClosest(o, d, 0.15, reach, RT_ALL, t, custom)) { at = o + d * reach; tone = vec4(0.0); return false; }
+    at = o + d * t; tone = rtInstances.colour[custom];
+    return true;
 }
 
 #endif // RT

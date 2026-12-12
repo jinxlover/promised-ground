@@ -16,7 +16,10 @@ void main()
     vec3 cap = LOOK(LOOK_FUNGUS_CAP), grey = vec3(dot(cap, vec3(0.3333)));
     vec3 albedo = mix(cap, grey, 0.45) * (0.8 + 0.4 * tone) * mix(0.75, 1.1, colour.y) * frame.lookColour[LOOK_FUNGUS_CAP].w; // v0.3.7 (F50): look plantDay (by day they read as white specks)
     float grain = texture(NOISE, worldPosition.xz * 1.7 + worldPosition.y * 0.9).g; albedo *= 0.8 + 0.4 * grain;
-    Surface s; s.albedo = albedo; s.normal = n; s.geometricNormal = g; s.roughness = 0.62; s.metallic = 0.0; s.occlusion = clamp(colour.x, 0.35, 1.0); s.translucency = 0.6;
+    // v0.3.8 (shore, G20): how much light comes through follows the part: thin cap edges and fronds high up let a low sun through, stems low down hardly (colour.y how
+    // far up, each plant a little its own). shade()'s light through thin things (the light track) reads it.
+    float thin = clamp(mix(0.2, 0.9, smoothstep(0.2, 0.8, colour.y)) * (0.85 + 0.3 * tone), 0.0, 1.0);
+    Surface s; s.albedo = albedo; s.normal = n; s.geometricNormal = g; s.roughness = 0.62; s.metallic = 0.0; s.occlusion = clamp(colour.x, 0.35, 1.0); s.translucency = thin;
     rtBias = rtGroundBias(worldPosition); // RT: a plant stands in the ground
     vec3 lit = shade(s, worldPosition);
     // The glow: only as the night falls, in step with the rules' night; seen through the same haze as everything else.

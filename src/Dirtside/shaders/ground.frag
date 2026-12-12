@@ -8,6 +8,8 @@
 #define LIQUID_SET 2
 #include "liquid_look.glsl"
 #include "liquid_common.glsl"
+// v0.3.8 (shore, G19b): the traced mirror, drawn by the near variant (ground_near.frag, NEAR_MIRROR)
+#include "mirror.glsl"
 
 layout(location = 0) in vec3 worldPosition;
 layout(location = 1) in vec2 slope;
@@ -316,12 +318,13 @@ void main()
     reliefLit = mix(reliefLit, 1.0, puddle); lit.occlusion *= mix(1.0, reliefLit, 0.35); lightingSunOcclusion = reliefLit;
 #endif
     // ---- shore track: water ----
+    vec2 ripple = vec2(0.0); float scum = 0.0;
     if (puddle > 0.0)
     {
         // Water: muddy, level, with a breath of wind on it; most of its light is the sky's (the metal share stands in for a strong mirror).
         vec2 t = frame.wind.zw * 0.354; float calm = smoothstep(0.35, 0.02, footprint);
         vec2 wave = (vec2(textureLod(NOISE, (wrapped + t * 3.0) / 16.0, 1.0).b, textureLod(NOISE, (wrapped.yx - t * 2.0) / 16.0, 1.0).b) - 0.5) * 0.16 * smoothstep(0.5, 4.0, shore) * smoothstep(1.2, 0.1, footprint);
-        vec2 ripple = wave + (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.11 + 0.05 * step(0.0, shore)) * calm;
+        ripple = wave + (vec2(textureLod(NOISE, (wrapped + t) / 2.0, 0.0).g, textureLod(NOISE, (wrapped.yx - t) / 2.0, 0.0).g) - 0.5) * (0.11 + 0.05 * step(0.0, shore)) * calm;
         // Shallow water is the mud seen through it, deep water is brown; how much sky it shows is up to the angle it is seen at.
         lit.albedo = mix(lit.albedo, mix(lit.albedo * LOOK(LOOK_SHALLOW_WATER), frame.lookWater.rgb, smoothstep(0.15, 0.9, deep)), puddle); lit.metallic = 0.0; lit.normal = normalize(mix(lit.normal, vec3(ripple.x, 1.0, ripple.y), puddle)); lit.roughness = puddle > 0.5 ? mix(0.08, 0.3, away) : max(lit.roughness, 0.60); lit.occlusion = mix(lit.occlusion, 0.62, puddle); lit.translucency *= 1.0 - puddle; // v0.1.3 (look, #44): metallic 0, the mirror is drawn below (review: this comment had swallowed the occlusion and translucency)
         // Where blood or juice ran into a river or lake: a short coloured plume at the inflow, leaning out from the bank, drawn in streaks downstream and fading (liquid-look W3).
@@ -338,9 +341,28 @@ void main()
         }
         plumeK = clamp(plumeK * frame.lookSoakJuice.w, 0.0, 1.0) * puddle;
         if (plumeK > 0.0) { lit.albedo = mix(lit.albedo, mix(frame.lookBlood.rgb, frame.lookJuice.rgb, plumeJuice) * 0.6, plumeK); lit.metallic = max(lit.metallic, plumeK * plumeJuice * frame.lookJuice.w * 0.5); }
+        // v0.3.8 (shore, G29): a thin pale scum where the water meets the bank (a ring just inside its edge, crater pools and lakes alike), broken up by a pattern that drifts
+        // with the one wind; the bank's own pale (ash drift on dead ground, spores on living), matte, and it hides the mirror. Gone where a pixel is over 0.3 m, and
+        // a close-up extra: it follows the close-up share (frame.hero.x), so the wide view never reads it (checker: a pixel at the wide view's focus is under 0.3 m).
+        if (frame.lookShore.w > 0.0 && footprint < 0.3 && frame.hero.x > 0.0)
+        {
+            vec2 drift = wrapped - frame.wind.zw * 0.25;
+            float band = smoothstep(0.03, 0.22, puddle) * (1.0 - smoothstep(0.30, 0.75, puddle)), broken = textureLod(NOISE, drift / 1.7, 0.0).r * 0.65 + textureLod(NOISE, drift.yx / 0.45 + 0.3, 0.0).g * 0.35;
+            scum = band * smoothstep(0.42, 0.62, broken) * frame.lookShore.w * (1.0 - smoothstep(0.15, 0.3, footprint)) * (1.0 - plumeK) * smoothstep(0.0, 0.5, frame.hero.x);
+            lit.albedo = mix(lit.albedo, mix(LOOK(LOOK_ASH_DRIFT), LOOK(LOOK_SPORES), alive) * 0.85, scum); lit.roughness = mix(lit.roughness, 0.85, scum); lit.normal = normalize(mix(lit.normal, lit.geometricNormal, scum));
+        }
     }
+    // v0.3.8 (shore, G19b): how much the traced mirror looks for the world here: in the near variant on a card with rays, while zoomed in (the hero share), where a pixel
+    // is under 6 cm (gone by 12 cm), fading out before the near squares end, on water. Elsewhere 0: the sky and the rim below. The near squares' reach is
+    // frame.lookShore2.z (ShoreMirror.NearReach); Ground/GroundPass.cs splits the land at no less than that (the larger of it and the relief's look.soil.nearDepth),
+    // so the mirror is gone before the near squares end whatever reach they are given (checker: tied to the squares, not to a second copy of the distance).
+    float traced = 0.0;
+#if defined(RT) && defined(NEAR_MIRROR)
+    if (puddle > 0.3) traced = frame.hero.x * (1.0 - smoothstep(0.06, 0.12, footprint)) * (1.0 - smoothstep(0.8, 1.0, length(worldPosition - frame.camera.xyz) / max(frame.lookShore2.z, 1e-3))) * smoothstep(0.3, 0.45, puddle);
+#endif
     // v0.2 (performance, Step 2c): only near the camera. It fades out as a pixel grows from the search's first step (0.35 m) to twice it, where its steps fall within a pixel or two.
-    float mirrorNear = 1.0 - smoothstep(0.35, 0.7, footprint);
+    // v0.3.8 (shore, G19b): and where the traced mirror takes over (it shows the rim itself).
+    float mirrorNear = (1.0 - smoothstep(0.35, 0.7, footprint)) * (1.0 - traced);
     if (puddle > 0.0 && changeAt.z >= 0.0 && mirrorNear > 0.0)
     {
         // What stands round a shell hole is mirrored in its water: feel along the mirrored ray for the rim.
@@ -354,11 +376,31 @@ void main()
     {
         // v0.1.3 (look, playtest #44): water is water, near or far, by day and by night. It mirrors the sky (at least look waterMirror of it, more at a grazing look) and at night
         // the moon: a soft sheen over all of it and a brighter path towards the moon (look.day.lakeMoon x the night, frame.nightSeen.w), so a lake reads as moonlit water, not a pit.
-        vec3 v = normalize(frame.camera.xyz - worldPosition), nw = normalize(lit.normal), r = reflect(-v, nw);
+        // v0.3.8 (shore, G19a): the sky it mirrors is the drawn sky (skyMirrored: cloud, smoke columns, stars and the moon's disc; the sun is its highlight in shade()), spread by the pixel and the
+        // ripples, so stars stay out of rippled water. The moon's disc is in that sky now, so calm water shows the disc and only rippled water keeps the brighter path
+        // (ripples spread the moon into one; so does water seen from far, whose ripples are smaller than a pixel), and the moon is not counted twice.
+        // G19b: close up on a card with rays, what stands round the water too (mirror.glsl), from where the eye's ray meets the water's level, not the floor under it.
+        vec3 eyeWay = normalize(worldPosition - frame.camera.xyz), v = -eyeWay, nw = normalize(lit.normal), r = reflect(-v, nw);
         float fres = 0.02 + 0.98 * pow(1.0 - max(dot(nw, v), 0.0), 5.0);
-        vec3 mirror = skyRadiance(normalize(vec3(r.x, max(r.y, 0.02), r.z))) * max(fres, frame.lookWater.w) * lit.occlusion;
+        // How far the look is spread: the pixel's own angle, the ripples', and (mirrorSpread) the ripples a pixel over a quarter metre holds and the zoom: no stars and
+        // no fine cloud on far water or in the wide view, which saves their sums there.
+        float blur = min(length(dfdx), length(dfdy)) / max(length(worldPosition - frame.camera.xyz), 0.1) + length(ripple) * 0.1 + mirrorSpread(footprint);
+        vec3 seenWay = normalize(vec3(r.x, max(r.y, 0.02), r.z)), seen = skyMirrored(seenWay, blur);
+#if defined(RT) && defined(NEAR_MIRROR)
+        if (traced > 0.0)
+        {
+            float level = mix(0.42, 1.60, smoothstep(0.25, 0.75, textureLod(NOISE, wrapped / 64.0, 2.0).g)), flatGround = 1.0 - smoothstep(0.10, 0.22, length(slope)); // as the standing water above
+            float waterY = worldPosition.y + max(-sunk - level, 0.0) * flatGround, toFloor = length(worldPosition - frame.camera.xyz), toWater = min((waterY - frame.camera.y) / min(eyeWay.y, -1e-3), toFloor);
+            vec3 surface = toWater > 0.0 ? frame.camera.xyz + eyeWay * toWater : vec3(worldPosition.x, waterY, worldPosition.z); // between the eye and the floor it shows
+            // The ray (after the screen search misses) only where the water mirrors more than its floor (look waterMirror) by the angle: a low look, first person. Seen
+            // steeply it shows its floor's share of whatever it finds, so the search alone does there (checker: from the high camera most missed rays go to the sky).
+            float rayK = mix(0.55, 1.0, smoothstep(0.01, 0.05, length(ripple))) * smoothstep(0.25, 1.0, fres / max(frame.lookWater.w, 0.04));
+            seen = mirrorSeen(surface, seenWay, seen, traced, rayK, lightingNoise(gl_FragCoord.xy));
+        }
+#endif
+        vec3 mirror = seen * max(fres, frame.lookWater.w) * lit.occlusion * (1.0 - 0.8 * scum);
         float toMoon = max(dot(r, frame.moonDirection.xyz), 0.0);
-        vec3 moon = frame.moonColour.rgb * frame.moonColour.w * frame.nightSeen.w * (0.4 + 0.6 * pow(toMoon, 8.0) + 2.0 * pow(toMoon, 64.0));
+        vec3 moon = frame.moonColour.rgb * frame.moonColour.w * frame.nightSeen.w * (0.4 + 0.6 * pow(toMoon, 8.0) + 2.0 * pow(toMoon, 64.0) * max(smoothstep(0.01, 0.05, length(ripple)), smoothstep(0.3, 0.9, footprint))) * (1.0 - 0.8 * scum);
         colour += (mirror + moon) * hazeKeep(worldPosition) * puddle; // v0.2 (Step 2a): through the haze (was hazed(x) - hazed(0), the same)
     }
     if (crack > 0.0) colour += LOOK(LOOK_GLOW_CRACK) * crack * (1.0 - puddle) * hazeKeep(worldPosition); // the glow, through the haze (v0.2, Step 2a: was hazed(x) - hazed(0), the same)

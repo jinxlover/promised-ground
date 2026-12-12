@@ -45,16 +45,13 @@ vec3 filmTint(float nv, float thickness)
     return 0.5 + 0.5 * cos(6.2831853 * (phase + vec3(0.0, 0.33, 0.67)));
 }
 
-// The sky a wet surface mirrors: brighter at the horizon, a wide glow round the sun, broken cloud (without light and dark to mirror, wet looks like paint).
-vec3 fluidSky(vec3 r)
+// The sky a wet surface mirrors. v0.3.8 (shore, G19a): the sky itself (skySeen: the same cloud, smoke, sun, moon and stars the player sees; its own invented clouds are
+// gone), so every wet thing mirrors one sky; below the horizon the ground's dim bounce, as before. blur: radians the look is spread over (sky_seen.glsl).
+// Without the sun's disc (skyMirrored): every caller adds the sun's own highlight.
+vec3 fluidSky(vec3 r, float blur)
 {
     float up = smoothstep(-0.12, 0.1, r.y);
-    vec3 sky = mix(vec3(dot(frame.skyColour.rgb, vec3(0.33))), frame.skyColour.rgb, 0.45) * mix(1.05, 0.34, sqrt(clamp(r.y, 0.0, 1.0)));
-    vec2 c = r.xz / (max(r.y, 0.0) + 0.35); float cloud = smoothstep(0.38, 0.62, lnoise(c * 2.6 + 50.0, 71u) * 0.65 + lnoise(c * 6.5 + 90.0, 73u) * 0.35);
-    sky *= mix(0.18, 1.45, cloud);
-    float toSun = max(dot(r, frame.sunDirection.xyz), 0.0);
-    sky += frame.sunColour.rgb * (0.05 * pow(toSun, 5.0) + 0.10 * pow(toSun, 40.0));
-    return mix(frame.groundColour.rgb * 0.25, sky, up);
+    return mix(frame.groundColour.rgb * 0.25, skyMirrored(normalize(vec3(r.x, max(r.y, 0.02), r.z)), blur), up);
 }
 
 // Lights a fluid surface. metal: share that is a coloured mirror (bug juice); film: how strongly the mirror's tint shifts; thickness: the film's (drifts with noise and flow).
@@ -71,7 +68,7 @@ vec3 shadeFluid(vec3 n, vec3 geo, vec3 p, vec3 albedo, vec3 through, float rough
     c += through * frame.sunColour.rgb * shadow * (0.10 * max(-nl, 0.0) + 0.55 * pow(max(dot(-v, l), 0.0), 4.0) + 0.06);
     vec3 irradiance = mix(frame.groundColour.rgb * 0.5, frame.skyColour.rgb, n.y * 0.5 + 0.5);
     c += (diffuse + through * 0.25) * irradiance * ao;
-    c += fluidSky(reflect(-v, n)) * environmentBrdf(f0, rough, nv) * ao * mix(0.55, 1.0, shadow) * max(gloss, metal * 0.6);
+    c += fluidSky(reflect(-v, n), 0.03) * environmentBrdf(f0, rough, nv) * ao * mix(0.55, 1.0, shadow) * max(gloss, metal * 0.6); // v0.3.8: small and curved, so spread (no stars, the coarse cloud)
     int lights = int(frame.jitter.w);
     for (uint lightBits = pointLightsAt(p); lightBits != 0u; lightBits &= lightBits - 1u) // v0.1.3 (perf): only the lights that may reach p
     {
