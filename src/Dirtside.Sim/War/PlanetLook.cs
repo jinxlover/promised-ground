@@ -54,6 +54,7 @@ public sealed partial class BattleData
         /* v0.3.7 (F50): the little glowing plants' brightness by day, times the greyed fungus-cap colour (1: as v0.3.6; the shader reads it from the w of the fungusCap slot) */ float PlantDay = 1,
         // ---- v0.3.8 (contract): one block for each looks-and-speed track, each record in its own file (PlanetLook.Hero.cs, .Light.cs, .Air.cs, .Soil.cs, .Walls.cs, .Shore.cs).
         // Required: a planet.json without one stops the load by its name (the defaults below only let the record follow the optional members before them).
+        // A save never carries the look: a loaded war reads today's planet.json with the save's changed numbers (Save/Marks.cs, "BattleData"), so old saves get these blocks too.
         [property: JsonRequired] HeroLook Hero = null!, [property: JsonRequired] LightLook Light = null!, [property: JsonRequired] AirLook Air = null!,
         [property: JsonRequired] SoilLook Soil = null!, [property: JsonRequired] WallsLook Walls = null!, [property: JsonRequired] ShoreLook Shore = null!)
     {

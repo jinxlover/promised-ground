@@ -21,7 +21,7 @@ The shared ground the six looks-and-speed tracks build on. **Nothing on screen c
 ## Checks
 - Release build: 0 errors, 22 warnings (all older, none in these files).
 - Every shader compiled fresh in both variants, without the card (221). The check was broken on purpose once and caught it.
-- No game run (the lead's crash check comes at the join). Old saves may not load (a war's own look lacks the new blocks).
+- No game run (the lead's crash check comes at the join). Old saves still load: a save carries no look; the war's data is read from today's files with the save's changed numbers (Save/Marks.cs, "BattleData"), so the six blocks come from today's planet.json.
 
 ## State
 Built. PR: see below.
