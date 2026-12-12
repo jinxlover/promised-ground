@@ -192,6 +192,8 @@ internal sealed class HiveMind
     /// <summary>v0.2.1 (playable bugs): by nest, the person's last order stands (the swarm's own reflexes leave it be; the link and going wild do not). Sized in SizeMind.
     /// Points: lesson points (bodies carried home). Learning: the lesson being learnt (its place in hive.json "lessons"), -1 none.</summary>
     public bool[] Held = []; public int Points, Learning = -1;
+    /// <summary>v0.3.9 (contract; v039-hive). By nest: the person's last order to it (while Held), and the tick it last answered a sting. Sized in SizeMind.</summary>
+    public Dirtside.Sim.Order[] HeldOrder = []; public int[] AnsweredAt = [];
     /// <summary>v0.3.1 (contract; v031-regroup, plan 02). By nest: the household its bugs are joining (-1 none) and the tick it began. Sized lazily at the top of StepRegroup (an old save
     /// lacks them). Regroups: regroups so far (rises only when bugs moved); the last went from RegroupFrom to RegroupTo1 (nest numbers), its bugs running to RegroupX, RegroupZ.</summary>
     public int[] RegroupTo = [], RegroupAt = []; public int Regroups, RegroupFrom = -1, RegroupTo1 = -1; public float RegroupX, RegroupZ;

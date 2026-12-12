@@ -85,7 +85,7 @@ public sealed partial class BattleSim
         LeaveBand(q); q.Trade = from.Trade; q.Team = q.Trade == Trade.Engineers && _w is not null ? ++_w.TeamsMade : 0; /* owed-rules review: men split off a team are a new team, with the next number */ q.HoldFire = from.HoldFire; q.Holds = from.Holds; q.Shape = from.Shape; q.Sure = from.Sure; q.Arc = from.Arc; q.RearX = from.RearX; q.RearZ = from.RearZ; q.FleeX = from.FleeX; q.FleeZ = from.FleeZ; q.Nerve = from.Nerve;
         q.Player = true; q.Aide = 0; q.Band = -1; q.Kills = 0; q.Site = -1; q.SiteAt = -1; q.Way = 0; q.Fetcher = -1; q.Truck = -1; q.Enter = -1; q.Follows = -1; q.Face = float.NaN; q.Patrols = q.Suspended = q.Forced = q.Away = q.Quick = q.Led = false;
         q.QueueN = 0; Array.Clear(q.QHas); Array.Fill(q.PendAt, -1); q.Hand = q.Trade == Trade.Engineers ? 1 : 0; q.Heaped = 0; q.HeapWork = 0; q.JoinWay = 0; q.Wall = -1; q.Officer = -1; q.OfficerId = 0; q.Lookout = q.Anchor = -1; q.AnchorX = q.AnchorZ = float.NaN;
-        q.SeenN = q.ReportN = q.ToldN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; q.Opened = -1000; q.OwnAt = -1; q.CoverSeen = 0; q.IdleSince = q.Since = q.Quiet = _tick; q.Order = q.Before = Order.Hold; q.Spare = true; q.Used = men.Length; q.Able = q.Fit = men.Length; q.Ammo = from.Ammo;
+        q.SeenN = q.ReportN = q.ToldN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; q.Opened = -1000; q.OwnAt = -1; q.CoverSeen = 0; q.IdleSince = q.Since = q.Quiet = _tick; q.Order = q.Before = Order.Hold; q.Spare = true; q.Used = men.Length; q.Able = q.Fit = men.Length; q.Ammo = from.Ammo; Fresh039(q);
         float x = 0, z = 0; for (var j = 0; j < men.Length; j++)
         {
             var src = men[j]; var dst = q.First + j; var old = _squads[_b[src].Group]; ref var b = ref _b[dst];
@@ -124,7 +124,7 @@ public sealed partial class BattleSim
                 var d = (r.X - q.X) * (r.X - q.X) + (r.Z - q.Z) * (r.Z - q.Z); if (d >= bd || FreePlaces(r) < able || Standing(r) + able > MostInSquad) continue; bd = d; into = r;
             }
             if (into is null) continue; var n = 0; for (var i = q.First; i < q.First + q.Count && n < _detachTake.Length; i++) if (_b[i].Able && CantDetach(i) is null) _detachTake[n++] = i;
-            if (n == 0) continue; MergeInto(into, _detachTake.AsSpan(0, n)); Log(into.I, true, Side.Humans, Choice.Regroup, Why.Losses, into.X, into.Z, q.I);
+            if (n == 0) continue; MergeInto(into, _detachTake.AsSpan(0, n)); MenMerged(q, into); /* v0.3.9 (contract; v039-orders) */ Log(into.I, true, Side.Humans, Choice.Regroup, Why.Losses, into.X, into.Z, q.I);
         }
     }
     /// <summary>Places of a squad nobody holds (never had a man, or his body is gone).</summary>

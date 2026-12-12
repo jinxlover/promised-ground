@@ -70,7 +70,7 @@ public sealed partial class BattleSim
         if (_w is null || side is not (Side.Humans or Side.Bugs)) return false;
         if (side == PlayerSide) { if (!Fits(side, order)) return false; Give(order); return true; }
         if (_online is not { } seat || side != seat.Far || !PlayedByPerson(side) || !Fits(side, order)) return false;
-        if (side == Side.Bugs) BugGive(order); else GiveAny(order); return true;
+        if (side == Side.Bugs) BugGive(order); else GiveByHand(order); return true;
     }
 
     /// <summary>Every field of an order from a person of this side: what GiveAny and BugGive take on trust from the window.</summary>
