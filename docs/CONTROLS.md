@@ -19,13 +19,13 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 
 | Order | Key | What the troops do exactly | Guns | Same in | Ours |
 |---|---|---|---|---|---|
-| **Move** | Right click, or M then click | Go there, shooting on the way only if attacked. Then take cover, and automatic fire is back | Section 3 | SC2, WC3 | Change: right click guesses today |
+| **Move** | Right click, or M then click | Go there, fighting through bugs that stand in the way, then go on (v0.3.9). Then take cover, and automatic fire is back. Double right click on the same spot: go and don't stop | Section 3 | SC2, WC3 | Change: right click guesses today |
 | **Line up there** | Right-drag | Section 6 | Same | TW, BAR, GoH | New ✔ |
 | **Attack-move** | A, then click or drag | Advance and fight whatever they meet, half moving while half shoots. Veterans go closer before they fire | Follow behind, set up once in range | SC2, WC3, CoH2, DoW, AoE4 | Rule exists, key new |
 | **Attack this** | Right click a bug, or A then click it | Follow it and fight until it is dead, shooting others on the way | In range: a short shoot. Else they say why not | SC2, WC3 | Exists |
 | **Stop** | S | Drop every order and halt. Later they may shift to better cover or give ground | Stop firing at once, and stop packing up | SC2, WC3, RA2, CCR, CoH2 | New for squads |
 | **Hold** | H | Use the cover here, never chase, never give ground by choice. Keep shooting | Finish this shoot, then start none by themselves. Label: *S stops, F holds fire* | SC2, WC3 | Change: guns stop at once today |
-| **Hold fire** | F, on or off | Shoot at nothing until they or the people beside them are attacked. Then they defend themselves | Start nothing by themselves. G still fires | AoE2 (F is "no attack") | New |
+| **Hold fire** | F, on or off | Start nothing. Once they or a squad right beside them are attacked they fight freely until it is calm, then go quiet again (v0.3.9) | Start nothing by themselves. G still fires | AoE2 (F is "no attack") | New |
 | **Patrol** | P, then click | Back and forth, fighting what they meet. With hold fire on they only walk and look. They refill when low, then go on | Stay: *guns don't patrol* | SC2, WC3 | New |
 | **Fall back** | O | Run to the fall-back flag if one is set and it is safe (v0.3.2), else to the nearest trench or supply depot of ours, away from the bugs. With none, to headquarters. O again: one further | Pack up and leave. The label shows the seconds | CoH1, CoH2 (theirs goes to base) | Change: was T (Build 4), before that B |
 | **Direct control** | T | Take one man (or a vehicle) by hand. T: through his eyes; T again: over the shoulder; T a third time: back to commanding. Esc also leaves. Inside: W A S D, mouse, Shift sprint, C crouch (C while sprinting: slide), Z prone, R reload, G grenade, Space vault, middle click orders the squad. v0.1.1: every key but Esc can be changed on the Keys page; 1-9 no longer switch men; T takes the man or vehicle under the mouse, else the man in hand, else a random man of the squad in hand | Vehicles: the gunner's sight, then the chase camera. The howitzer tank and the Sower: their top-down aim view, then the chase camera. The Construction Vehicle: the cab, then the chase camera | Call to Arms | New (Build 4) |
@@ -41,7 +41,7 @@ Games: **SC2** StarCraft II, **WC3** Warcraft III, **AoE2 / AoE4** Age of Empire
 | **Back to the computer** | Ctrl+U, or its button | Label: *the computer commands them*. Before the war they stay inside our own ground, keep hold fire and never advance | Find their own targets. Before the war, none | Ours | Change: U today, and it may send them to the front |
 | **Hand to the commander** (Build 3, item 21) | In a war: Ctrl+U or the Commander button opens a strip: Advance or Defend. Advance then asks for one click on the ground (right click: its own goal). Ctrl+U twice repeats the last choice | Squads, Engineers and Sowers. Teal C badge on their cards; its lines and arrow on the ground and map; one status line above the squad bar | Advance: dig a line, man it, then dig the next one further on. Defend: hold and strengthen. Build 5: Defend at the base digs a base line all round it, in depth; Advance leaves a quarter at home. Never spends, never makes troops. **Any order you give a squad takes it back;** Take all back gives back every one | Ours | New ✔ |
 
-**Hold fire is never lost by accident.** An attack order only **suspends** it. It returns when that order is over, or at once on S, H or a plain move. If some selected squads hold fire and some don't, F turns it **on** for all. Only a second press turns it off.
+**Hold fire is never lost by accident.** Being attacked only **suspends** it: they fight back, and it returns by itself once it is calm (v0.3.9). If some selected squads hold fire and some don't, F turns it **on** for all. Only a second press turns it off.
 
 **Removed in v0.1.1: starting the war no longer takes one second; every order is instant.** What it was: until it had begun, every order that attacks needs the button **held on the target for one second** while a red ring fills. It is the gesture we already use for firing near our own people.
 - **Right click on a bug:** hold it. A short click only sends them near, stopping where they won't open fire.
@@ -668,6 +668,20 @@ No new keys or clicks. One change for every player: Engineers no longer stand at
 - **Records** now opens for the bug player: the Hive's goods gathered and used, bugs lost and grown, the men killed, their buildings wrecked, and for the whole war households raised,
   loads taken home, places grown and lost, craters healed. Its words are in `data/bug_names.json` (`records.*`, `idle.*`). The end's Numbers are unchanged.
 
+## 1m. v0.3.9
+What the orders mean once v0.3.9 is in (`docs/v039-contract.md`). No new key.
+- **Right click the ground:** they go there, fight through what stands in the way, then go on. **Double right click the same spot:** go and don't stop. It works on buildings too.
+- **Right click a wall or a Gun nest with no crew:** they man it, one squad or several.
+- **Hold fire (F):** they start nothing. Once they or a squad beside them are attacked they fight until it is calm, then go quiet.
+- **Fallen back by themselves:** once steady and calm they go back to your last order. If the spot is lost they wait near it.
+- **Idle squads** man an empty defence when bugs come near, and go after bugs they can see, then walk back.
+- **The sergeant** steadies his men. If he falls, the squad joins a sergeant near by, or the most senior man leads. Groups you split with K or Ctrl+number stay split until J.
+- **Routed squads** run to a steady sergeant, else to the hospital (none: the ship), heal, and join up or wait in reserve.
+- **Guns** pick their own targets again after a shoot you ordered. Hold (H) and Hold fire (F) keep them quiet; Stop (S) frees them at once.
+- **Damaged idle vehicles** drive to a repair depot near by and back. Hold (H) keeps them where they are.
+- **Squads low on ammunition** fetch a crate by themselves when the way is safe.
+- **F12:** the developer panel, with Thoughts: point at a unit to read what it is thinking.
+
 ## 2. Two layouts, and no clashes
 **The first start asks** under "Camera control:", with two key pictures to click: the four arrow keys, or W A S D (v0.1.1). The game doesn't choose for you.
 
@@ -734,7 +748,7 @@ The cursor changes **before** the click, so you know what it will do.
 - **Trucks:** right-click our cargo truck: they climb in; the next move is driven; Stop or Hold lets them off.
 - **Squad bar:** move the mouse to the bottom to show it. Arrows or the wheel slide it. Dead squads leave it. `xN` = joined squads, amber bars = veterancy.
 - **Hold Shift:** ghosts of where squads on their way will stand.
-- **Idle squads** go into new cover within 25 m by themselves (a trench, a bank, behind a building), unless told Hold (H).
+- **Idle squads** go into new cover within 25 m by themselves (a trench, a bank, a bunker, a wall step, behind a building), unless told Hold (H). v0.3.9: when bugs come near, they also man an empty defence within 40 m, and walk back once it is calm.
 - **The Construction Vehicle** (was the Plough; research Steel, then the Construction Vehicle, then make it at the ship for 30 steel; 2 idle workers crew it): v0.1.1 it builds everything Engineers build, faster. It digs and builds outlines by itself within its reach. Select it and right-click an unfinished outline (hammer), or select it before drawing a trench line, and it digs that, scoop by scoop. Bugs within 80 m: it backs off; under Hold it stays with its arm folded.
 - **Kit:** click a Fitting hall. Squads near it get a button per kit (two kits a squad). A selected squad further off gets **Come here**. Veterancy is never bought: the amber bars on the card come from fighting.
 
