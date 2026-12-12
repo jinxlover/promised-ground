@@ -168,18 +168,23 @@ public sealed record CrowdLod(CrowdPoint[] Points, CrowdSkin[] Skins, uint[] Ind
 
     /// <summary>A rough lower level of detail for a model that came with one level only: vertices in the same small box and
     /// on the same joint become one. Good enough below about 60 pixels; real models bring their own levels.</summary>
-    public static List<ModelPart> Coarser(IReadOnlyList<ModelPart> parts, int triangles)
+    /// <param name="seams">v0.3.8 (speed back, P4): for a level that can be seen larger than that. The same boxes, the same corners and the same triangles,
+    /// but a box's corners split again where the model's own were split: along a texture seam or a hard edge (corners no edge of the model joins inside
+    /// the box), and between a stump cap and the body. Each side keeps its own texture place, normal and tangent (the mean of its own corners), so seams
+    /// and hard edges are kept; all of them share the box's place and weights, so nothing opens up when the body moves.</param>
+    public static List<ModelPart> Coarser(IReadOnlyList<ModelPart> parts, int triangles, bool seams = false)
     {
-        List<ModelPart>? best = null; float small = 0.002f, large = 0.6f;
+        List<ModelPart>? best = null; float small = 0.002f, large = 0.6f, chosen = 0;
         for (var step = 0; step < 14; step++)
         {
             var cell = MathF.Sqrt(small * large); var tried = parts.Select(p => Cluster(p, cell)).Where(p => p.Indices.Length > 0).ToList(); var count = tried.Sum(p => p.Indices.Length / 3);
-            if (count > triangles) small = cell; else { large = cell; best = tried; }
+            if (count > triangles) small = cell; else { large = cell; best = tried; chosen = cell; }
         }
-        return best is { Count: > 0 } ? best : [.. parts];
+        if (best is not { Count: > 0 }) return [.. parts];
+        return seams ? [.. parts.Select(p => Cluster(p, chosen, true)).Where(p => p.Indices.Length > 0)] : best;
     }
 
-    private static ModelPart Cluster(ModelPart part, float cell)
+    private static ModelPart Cluster(ModelPart part, float cell, bool seams = false)
     {
         var map = new Dictionary<(int, int, int, int), int>(); var to = new int[part.Vertices.Length]; var sum = new List<(Vector3 P, Vector3 N, int Count, int Kept)>();
         for (var i = 0; i < part.Vertices.Length; i++)
@@ -188,6 +193,7 @@ public sealed record CrowdLod(CrowdPoint[] Points, CrowdSkin[] Skins, uint[] Ind
             if (!map.TryGetValue(key, out var k)) { map[key] = k = sum.Count; sum.Add((default, default, 0, i)); }
             var a = sum[k]; sum[k] = (a.P + v.Position, a.N + v.Normal, a.Count + 1, a.Kept); to[i] = k;
         }
+        if (seams) return ClusterSeams(part, to, sum);
         var vertices = new MeshVertex[sum.Count]; var skin = part.Skin is null ? null : new SkinVertex[sum.Count]; var glow = part.Glow is null ? null : new uint[sum.Count];
         for (var k = 0; k < sum.Count; k++)
         {
@@ -203,6 +209,49 @@ public sealed record CrowdLod(CrowdPoint[] Points, CrowdSkin[] Skins, uint[] Ind
             if (a == b || b == c || a == c) continue;
             var turned = a < b && a < c ? (a, b, c) : b < c ? (b, c, a) : (c, a, b);
             if (seen.Add(turned)) { indices.Add((uint)a); indices.Add((uint)b); indices.Add((uint)c); }
+        }
+        return new ModelPart(part.Material, vertices, [.. indices], skin, glow);
+    }
+
+    /// <summary>v0.3.8 (speed back, P4): <see cref="Cluster"/>'s boxes (<paramref name="to"/>, <paramref name="sum"/>), each split into the groups of its corners that
+    /// edges of the model join inside it (a stump cap's corners never with the body's). Triangles are the same as Cluster's: one for each different
+    /// three boxes, the first met; its corners are then the groups its own corners fell in.</summary>
+    private static ModelPart ClusterSeams(ModelPart part, int[] to, List<(Vector3 P, Vector3 N, int Count, int Kept)> sum)
+    {
+        var n = part.Vertices.Length; var root = new int[n]; for (var i = 0; i < n; i++) root[i] = i;
+        int Find(int x) { while (root[x] != x) { root[x] = root[root[x]]; x = root[x]; } return x; }
+        int Cap(int i) => part.Vertices[i].Uv.X < -0.5f ? (int)MathF.Floor(part.Vertices[i].Uv.Y) : -1; // a stump cap's corner (CrowdLod.Pack): its part in v
+        for (var t = 0; t + 2 < part.Indices.Length; t += 3)
+            for (var e = 0; e < 3; e++)
+            {
+                int a = (int)part.Indices[t + e], b = (int)part.Indices[t + (e + 1) % 3];
+                if (to[a] == to[b] && Cap(a) == Cap(b)) { a = Find(a); b = Find(b); if (a != b) root[Math.Max(a, b)] = Math.Min(a, b); }
+            }
+        var group = new int[n]; var first = new Dictionary<int, int>(); var members = new List<(Vector3 N, Vector4 T, Vector2 Uv, Vector4 Colour, int Count, int Kept, int Box)>();
+        for (var i = 0; i < n; i++)
+        {
+            var r = Find(i); ref var v = ref part.Vertices[i];
+            if (!first.TryGetValue(r, out var g)) { first[r] = g = members.Count; members.Add((default, default, default, default, 0, i, to[i])); }
+            var m = members[g]; members[g] = (m.N + v.Normal, m.T + v.Tangent, m.Uv + v.Uv, m.Colour + v.Color, m.Count + 1, m.Kept, m.Box); group[i] = g;
+        }
+        var vertices = new MeshVertex[members.Count]; var skin = part.Skin is null ? null : new SkinVertex[members.Count]; var glow = part.Glow is null ? null : new uint[members.Count];
+        for (var g = 0; g < members.Count; g++)
+        {
+            var (nsum, tsum, uv, colour, count, kept, box) = members[g]; var shared = sum[box]; ref var w = ref vertices[g]; w = part.Vertices[kept];
+            w.Position = shared.P / shared.Count; w.Uv = uv / count; w.Color = colour / count;
+            if (nsum.LengthSquared() > 1e-6f) w.Normal = Vector3.Normalize(nsum);
+            var t = new Vector3(tsum.X, tsum.Y, tsum.Z); t -= w.Normal * Vector3.Dot(w.Normal, t);
+            if (t.LengthSquared() > 1e-8f) w.Tangent = new Vector4(Vector3.Normalize(t), part.Vertices[kept].Tangent.W);
+            if (skin is not null) skin[g] = part.Skin![shared.Kept]; // the box's weights for every group in it: the split corners move together
+            if (glow is not null) glow[g] = part.Glow![kept];
+        }
+        var indices = new List<uint>(); var seen = new HashSet<(int, int, int)>();
+        for (var t = 0; t < part.Indices.Length; t += 3)
+        {
+            int ia = (int)part.Indices[t], ib = (int)part.Indices[t + 1], ic = (int)part.Indices[t + 2]; int a = to[ia], b = to[ib], c = to[ic];
+            if (a == b || b == c || a == c) continue;
+            var turned = a < b && a < c ? (a, b, c) : b < c ? (b, c, a) : (c, a, b);
+            if (seen.Add(turned)) { indices.Add((uint)group[ia]); indices.Add((uint)group[ib]); indices.Add((uint)group[ic]); }
         }
         return new ModelPart(part.Material, vertices, [.. indices], skin, glow);
     }
