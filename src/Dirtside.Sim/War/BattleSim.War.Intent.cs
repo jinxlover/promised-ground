@@ -41,7 +41,8 @@ public sealed partial class BattleSim
         if ((uint)q.I >= (uint)_pushFor.Length || q.Trade is not (Trade.Soldiers or Trade.Engineers)) return;
         if (q.Order == Order.Reinforce && !q.Forced && q.Enter < 0 && q.Truck < 0 && q.Follows < 0 && !HoldsFire(q) && Barred(q)) { _pushFor[q.I] = (int)q.Since; _pushSeen[q.I] = (int)_tick; }
         var hit = _tick - q.HurtAt < ISimView.TicksPerSecond; for (var n = 0; n < q.SeenN && !hit; n++) hit = q.SeenAt[n] < _d.Intent.QuietRange && _s[q.Seen[n]].Alive; if (hit) _attackedAt[q.I] = (int)_tick;
-        if (q.HoldFire && (hit || Provoked(q) && q.Near + q.Crowd > 0)) _provokedAt[q.I] = (int)_tick;
+        var quiet = q.HoldFire; if (hit) for (var i = q.First; i < q.First + q.Count && !quiet; i++) quiet = QuietOf(i) == 1; // one man told alone to hold fire answers too
+        if (quiet && (hit || Provoked(q) && q.Near + q.Crowd > 0)) _provokedAt[q.I] = (int)_tick;
     }
 
     /// <summary>A bug it sees stands on its way (within intent.lane of the line to where it goes, from intent.behind behind it to its opening range ahead), or one of its men was just hurt by a bug.</summary>
