@@ -6,6 +6,7 @@
 // or a hillside never makes it coarse: the next pixel's own depth, and the next pixel's ray met with a level plane at this height. Every sample
 // at least push x metres a pixel (or only sky): the land there is shaded once per 2x2 pixels (rate 5); else every pixel (rate 0). Only the land's
 // pipeline reads it (Ground/GroundPass.cs DrawLand); everything else shades every pixel.
+// v0.3.8 (speed, G06): every sample at least push z metres a pixel (z above 0: the card shades 4x4): once per 4x4 pixels (rate 10).
 #include "lighting.glsl"
 
 layout(local_size_x = 8, local_size_y = 8) in;
@@ -15,7 +16,7 @@ layout(set = 1, binding = 1, r8ui) uniform writeonly uimage2D rate;
 
 layout(push_constant) uniform Push
 {
-    vec4 params; // x metres of ground a pixel from which it is shaded coarser, y pixels a side of one texel
+    vec4 params; // x metres of ground a pixel from which it is shaded coarser, y pixels a side of one texel, z coarser still (4x4; 0: never)
 } pc;
 
 vec3 unproject(vec2 px, float d)
@@ -55,16 +56,16 @@ void main()
     ivec2 base = t * texel;
     ivec2 screenMax = ivec2(frame.screen.xy) - 2;
     ivec2 samples[5] = ivec2[5](base + ivec2(texel / 2), base + ivec2(1, 1), base + ivec2(texel - 2, 1), base + ivec2(1, texel - 2), base + ivec2(texel - 2, texel - 2));
-    bool coarse = true;
-    for (int i = 0; i < 5 && coarse; i++)
+    float least = 1e9; // the finest sample's metres a pixel (sky counts as no limit)
+    for (int i = 0; i < 5 && least >= pc.params.x; i++)
     {
         ivec2 p = clamp(samples[i], ivec2(0), max(screenMax, ivec2(0)));
         float d = depthAt(p);
         if (d <= 0.0)
             continue; // sky
         vec3 at = unproject(vec2(p), d);
-        float footprint = max(across(p, at, ivec2(1, 0)), across(p, at, ivec2(0, 1)));
-        coarse = footprint >= pc.params.x;
+        least = min(least, max(across(p, at, ivec2(1, 0)), across(p, at, ivec2(0, 1))));
     }
-    imageStore(rate, t, uvec4(coarse ? 5u : 0u)); // 5: 2x2 ((log2 w) << 2 | log2 h); 0: 1x1
+    uint shading = least < pc.params.x ? 0u : (pc.params.z > 0.0 && least >= pc.params.z) ? 10u : 5u;
+    imageStore(rate, t, uvec4(shading)); // 10: 4x4, 5: 2x2 ((log2 w) << 2 | log2 h); 0: 1x1
 }

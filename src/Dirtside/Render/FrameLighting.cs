@@ -185,8 +185,10 @@ public sealed unsafe class FrameLighting : IDisposable
     /// <summary>Squares a side of the repeating sun grid, and their size in metres (lighting.glsl SUN_TILE).</summary>
     public const int SunTiles = 32;
     public const float SunTileMetres = 7f;
-    /// <summary>Cells of one volume's light grid (x, y, z); slot i fills atlas Z slices i*LightZ .. i*LightZ+LightZ-1.</summary>
-    public const int LightX = 48, LightY = 64, LightZ = 48;
+    /// <summary>Room for one volume's light grid (x, y, z); slot i fills atlas Z slices i*LightZ .. i*LightZ+LightZ-1. v0.3.8 (air, G14): 48x64x48 -> 64x64x64,
+    /// so a grid can follow its box: each uses at most <see cref="VolumePass.GridCells"/> near-cubic cells of it (more along the box's long sides), the
+    /// numbers in use in frame.volumeToUnit's spare row (VolumePass). The atlas is 64 MB, was 36 MB.</summary>
+    public const int LightX = 64, LightY = 64, LightZ = 64;
 
     private readonly GpuContext _gpu;
     private readonly VkSampler _volumeSampler;

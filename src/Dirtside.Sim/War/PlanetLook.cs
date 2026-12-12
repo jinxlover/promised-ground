@@ -54,6 +54,7 @@ public sealed partial class BattleData
         /* v0.3.7 (F50): the little glowing plants' brightness by day, times the greyed fungus-cap colour (1: as v0.3.6; the shader reads it from the w of the fungusCap slot) */ float PlantDay = 1,
         // ---- v0.3.8 (contract): one block for each looks-and-speed track, each record in its own file (PlanetLook.Hero.cs, .Light.cs, .Air.cs, .Soil.cs, .Walls.cs, .Shore.cs).
         // Required: a planet.json without one stops the load by its name (the defaults below only let the record follow the optional members before them).
+        // A save never carries the look: a loaded war reads today's planet.json with the save's changed numbers (Save/Marks.cs, "BattleData"), so old saves get these blocks too.
         [property: JsonRequired] HeroLook Hero = null!, [property: JsonRequired] LightLook Light = null!, [property: JsonRequired] AirLook Air = null!,
         [property: JsonRequired] SoilLook Soil = null!, [property: JsonRequired] WallsLook Walls = null!, [property: JsonRequired] ShoreLook Shore = null!)
     {
@@ -90,8 +91,12 @@ public sealed partial class BattleData
     public sealed record LandingLook(Dictionary<string, float[][]>? Engines = null, float Flame = 2.5f, float Light = 60, float[]? Smoke = null, float DustFrom = 40, float Reach = 40,
         float[]? Glow = null, float SmokeChance = 0.35f, float[]? Sway = null, float[]? Dust = null);
     /// <summary>v0.3.3 (contract; v033-perf, H04): Relight: smoke light grids redone a frame; RelightNew: new clouds lit at once on top; GroundCoarse: from how many metres of ground a pixel the
-    /// far ground is shaded once per 2x2 pixels (planet.json look.frames).</summary>
-    public sealed record FramesLook(int Relight = 4, int RelightNew = 2, float GroundCoarse = 0.2f);
+    /// far ground is shaded once per 2x2 pixels (planet.json look.frames).
+    /// v0.3.8 (speed): BounceWideFrom: from this view width (m) the bounce light is worked out
+    /// on every other pixel (G04); GrassWide: from this view width (m) grass ends where a tuft is under a pixel (G05); GrassNear: full grass this near (m) a low camera, times the close-up
+    /// share (G28); GroundCoarser: from how many metres of ground a pixel the far ground is shaded once per 4x4 pixels (G06).</summary>
+    public sealed record FramesLook(int Relight = 4, int RelightNew = 2, float GroundCoarse = 0.2f, float BounceWideFrom = 100, float GrassWide = 150,
+        float GrassNear = 30, float GroundCoarser = 0.9f);
 
     /// <summary>How the ground varies over the planet (planet.json "look" "ground"; item 32, look-wire W4). The picture only: the rules never read it. Every key is needed:
     /// Dirtside.Ground.GroundNumbers checks them and stops with the missing one's name. Colours stay in the colour slots; these are amounts.
