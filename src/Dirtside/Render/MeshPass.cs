@@ -185,6 +185,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
     private readonly List<Texture> _ownTextures = [];
     /// <summary>Own sets loaded so far: folder (full path, lower case) -> descriptor set index.</summary>
     private readonly Dictionary<string, int> _ownSets = [];
+    private int _prepared; // v0.3.8 (speed, G02): frames prepared so far (an own set loaded after the first is a freeze in play)
     private readonly DescriptorSets? _materials;
     private readonly VkPipelineLayout _layout, _depthLayout;
     private readonly VkPipeline _colour, _colourTwoSided, _shadow, _prepass, _prepassTwoSided;
@@ -226,9 +227,15 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
         try
         {
             var root = Path.Combine(AssetFolder.Find(), "textures");
-            foreach (var material in MaterialLibrary)
-            foreach (var map in Maps)
-                _textures.Add(TextureLoad.FromFile(gpu, FindMap(root, FolderFor(material), map), map == "Diffuse"));
+            // v0.3.8 (speed, G02): every library map decoded side by side on the processor's threads, then each material's three sent in one submit (load time).
+            var paths = MaterialLibrary.SelectMany(material => Maps.Select(map => FindMap(root, FolderFor(material), map))).ToArray();
+            var decoded = TextureLoad.DecodeAll(paths);
+            bool[] colour = [.. Maps.Select(map => map == "Diffuse")];
+            for (var m = 0; m < MaterialLibrary.Length; m++)
+            {
+                _textures.AddRange(TextureLoad.UploadMany(gpu, decoded.AsSpan(m * Maps.Length, Maps.Length).ToArray(), colour));
+                for (var k = 0; k < Maps.Length; k++) decoded[m * Maps.Length + k] = null!; // let the pixels go once on the card
+            }
             var snow = Array.IndexOf(MaterialLibrary, "snow") * Maps.Length;
             var earth = Array.IndexOf(MaterialLibrary, "earth") * Maps.Length;
 
@@ -455,18 +462,11 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
             if (_ownSets.Count >= MaxOwnSets)
                 throw new AssetException(model.Path, $"more than {MaxOwnSets} own texture sets are loaded at once");
             set = MaterialLibrary.Length + _ownSets.Count;
-            var loaded = new List<Texture>();
-            try
-            {
-                foreach (var map in Maps)
-                    loaded.Add(TextureLoad.FromFile(_gpu, Path.Combine(folder, map + ".png"), map == "Diffuse"));
-            }
-            catch
-            {
-                foreach (var t in loaded)
-                    t.Dispose();
-                throw;
-            }
+            // v0.3.8 (speed, G02): the three maps are decoded side by side and sent in one submit (they were decoded one after another, each with its own wait).
+            // Every kind the war can field has its sets loaded here at battle load (CrowdPass's constructor); one loaded after the first frame is a freeze, said in the log.
+            var began = System.Diagnostics.Stopwatch.GetTimestamp();
+            var loaded = TextureLoad.FromFiles(_gpu, [Path.Combine(folder, Maps[0] + ".png"), Path.Combine(folder, Maps[1] + ".png"), Path.Combine(folder, Maps[2] + ".png")], [true, false, false]);
+            if (_prepared > 0) GameLog.Say(Area.Graphics, FormattableString.Invariant($"A model's own textures were loaded on first sight, mid-play: {model.Name} {Path.GetFileName(folder)}, {System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds:0} ms"));
             _ownTextures.AddRange(loaded);
             // Between frames (draws are given before a frame is recorded), so the set is not in use yet.
             var snow = Array.IndexOf(MaterialLibrary, "snow") * Maps.Length;
@@ -521,6 +521,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
 
     public void Prepare(in FrameInfo frame)
     {
+        if (_prepared++ == 1) GameLog.Say(Area.Graphics, TextureSummary + " after the first frame"); // v0.3.8 (speed, G02, G09): what the model textures take on the card in a battle
         _instanceCursor = 0; _camReady = false;
         var eye = frame.CameraPosition;
         var pixelsPerRadian = frame.PixelsPerRadian;

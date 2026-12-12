@@ -26,12 +26,16 @@ public sealed unsafe class RtAmbientPass : IDisposable
     public const float BiasPerMetre = 0.002f;
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct Push { public Vector4 Params, More; }
+    private struct Push { public Vector4 Params, More, Land, Burnt, Gain; }
 
     private readonly GpuContext _gpu;
     private readonly GpuImage _traced = null!;
     private readonly GpuImage[] _history = new GpuImage[2], _depth = new GpuImage[2];
-    private readonly VkSampler _nearest;
+    private readonly VkSampler _nearest, _linear;
+    /// <summary>v0.3.8 (light, G15): how burnt the ground is round the focus, for the bounce rays.</summary>
+    private readonly BurntNear _burnt = null!;
+    private Vector4 _land, _burntAt, _gain = Vector4.One;
+    private Dirtside.Ground.LandMap? _gainMap; private int _gainVersion = -1;
     private readonly DescriptorSets _sets = null!;
     private readonly VkPipelineLayout _layout;
     private readonly VkPipeline _pipeline;
@@ -134,6 +138,8 @@ public sealed unsafe class RtAmbientPass : IDisposable
             Output = new GpuImage(gpu, scene.Width, scene.Height, VkFormat.R32SFloat, usage);
             Bounce = new GpuImage(gpu, scene.Width, scene.Height, colour, usage);
             _nearest = Sync.CreateSampler(gpu, VkFilter.Nearest);
+            _linear = Sync.CreateSampler(gpu, VkFilter.Linear);
+            _burnt = new BurntNear(gpu);
             // Everything starts open and never traced, in the layout it keeps, so nothing ever reads a picture nobody wrote.
             gpu.SubmitAndWait(commands =>
             {
@@ -152,6 +158,8 @@ public sealed unsafe class RtAmbientPass : IDisposable
                 new Binding(VkDescriptorType.StorageImage),         // 6 this frame's result
                 new Binding(VkDescriptorType.StorageImage),         // 7 last frame's depth and frame count
                 new Binding(VkDescriptorType.StorageImage),         // 8 this frame's
+                new Binding(VkDescriptorType.CombinedImageSampler), // 9 v0.3.8 (light, G15): the land map (BindLand; the burnt picture until then)
+                new Binding(VkDescriptorType.CombinedImageSampler), // 10 how burnt the ground is round the focus
             ], 4);
             for (var slot = 0; slot < 2; slot++)
                 for (var turn = 0; turn < 2; turn++)
@@ -166,6 +174,8 @@ public sealed unsafe class RtAmbientPass : IDisposable
                     _sets.WriteStorage(set, 6, _history[turn].View);
                     _sets.WriteStorage(set, 7, _depth[1 - turn].View);
                     _sets.WriteStorage(set, 8, _depth[turn].View);
+                    _sets.WriteSampled(set, 9, _burnt.Image.View, _linear, VkImageLayout.ShaderReadOnlyOptimal);
+                    _sets.WriteSampled(set, 10, _burnt.Image.View, _linear, VkImageLayout.ShaderReadOnlyOptimal);
                 }
             _layout = gpu.Device.CreatePipelineLayout([frame.Layout, _sets.Layout],
                 [new VkPushConstantRange { StageFlags = VkShaderStageFlags.ComputeBit, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() }],
@@ -190,12 +200,54 @@ public sealed unsafe class RtAmbientPass : IDisposable
             VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit | VkAccessFlags.ShaderWriteBit);
     }
 
+    /// <summary>v0.3.8 (light, G15): the bounce rays read the land's own colour from <paramref name="land"/> (GroundPass.Map.Land, kept in ShaderReadOnlyOptimal). Once,
+    /// when the ground exists (a descriptor write waits for the card).</summary>
+    public void BindLand(GpuImage land)
+    {
+        for (var set = 0; set < 4; set++)
+            _sets.WriteSampled(set, 9, land.View, _linear, VkImageLayout.ShaderReadOnlyOptimal);
+    }
+
+    /// <summary>v0.3.8 (light, G15): each frame before it is recorded (the rules stand still): where the land map lies (<paramref name="mapScale"/> one over its width,
+    /// 0 none; the picture's origin on the map), a few more rows of how burnt the ground is round <paramref name="focus"/> (picture m), and the land's mean colour, so
+    /// the land's colour only shifts the look's ground bounce (planet.json look.bounce) from place to place and doesn't change it on the whole.</summary>
+    public void Land(Dirtside.Sim.Earth earth, float mapScale, double originX, double originZ, Vector3 focus)
+    {
+        _burnt.Step(earth, focus.X + originX, focus.Z + originZ);
+        var map = Dirtside.Ground.LandMap.Current;
+        if (map is not null && (map != _gainMap || map.Version != _gainVersion))
+        {
+            (_gainMap, _gainVersion) = (map, map.Version);
+            if (map.Version >= 1) _gain = LandGain(map.Pixels);
+        }
+        _land = new Vector4(mapScale > 0f && map is not null && map.Version >= 1 ? mapScale : 0f, (float)originX, (float)originZ, 0f);
+    }
+
+    private static readonly float[] Linear = MakeLinear();
+    private static float[] MakeLinear() { var t = new float[256]; for (var i = 0; i < 256; i++) t[i] = MathF.Pow(i / 255f, 2.2f); return t; }
+
+    /// <summary>One over the land map's mean colour (linear, as rt_ambient.comp reads it), from its smallest level (128 squared).</summary>
+    public static Vector4 LandGain(ReadOnlySpan<uint> pixels)
+    {
+        int at = 0, side = Dirtside.Ground.LandMap.Side;
+        for (var m = 1; m < Dirtside.Ground.LandMap.Levels; m++) { at += side * side; side /= 2; }
+        if (at + side * side > pixels.Length) return Vector4.One;
+        double r = 0, g = 0, b = 0;
+        foreach (var p in pixels.Slice(at, side * side)) { r += Linear[p & 255]; g += Linear[p >> 8 & 255]; b += Linear[p >> 16 & 255]; }
+        var n = (double)side * side;
+        return new Vector4((float)(n / Math.Max(r, n * 1e-3)), (float)(n / Math.Max(g, n * 1e-3)), (float)(n / Math.Max(b, n * 1e-3)), 0f);
+    }
+
     /// <summary>Record after SceneTargets.EndDepthPrepass (depth and this frame's velocity are readable) and before the opaque shading pass.
     /// <paramref name="velocitySlot"/> is the velocity target this frame's prepass wrote (PostPass.NextSlot). After a cut (<see cref="FrameInfo.Cut"/>)
     /// or when <paramref name="taaReset"/> (the flag the post pass gets, <see cref="PostSettings.TaaReset"/>) the frames before are forgotten.</summary>
     public void Record(CommandBuffer commands, in FrameInfo frame, int velocitySlot, bool taaReset)
     {
         var forget = Forgets(frame.Cut, taaReset);
+        _burnt.Record(commands); // v0.3.8 (light, G15): a finished fill of the burnt picture
+        if (_burnt.Holds) { _land.W = 1f; _burntAt = new Vector4(_burnt.Corner, 1f / (BurntNear.Side * BurntNear.Metres), 0f); }
+        // The land map may have been sent this frame (GroundPass's Record): its copy finishes before the rays read it.
+        Sync.Memory(commands, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.ComputeShaderBit, VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit);
         // Last frame's shading read Output and Bounce; this frame overwrites them.
         Sync.Memory(commands, VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit,
             VkPipelineStageFlags.ComputeShaderBit, VkAccessFlags.ShaderReadBit, VkAccessFlags.ShaderWriteBit);
@@ -206,7 +258,7 @@ public sealed unsafe class RtAmbientPass : IDisposable
         for (var mode = 0; mode < 3; mode++)
         {
             commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
-                new Push { Params = new Vector4(mode, forget ? 1f : 0f, RejectShare, MostHistory), More = more });
+                new Push { Params = new Vector4(mode, forget ? 1f : 0f, RejectShare, MostHistory), More = more, Land = _land, Burnt = _burntAt, Gain = _gain });
             if (mode < 2)
                 commands.Dispatch(Groups(_traced.Width), Groups(_traced.Height), 1);
             else
@@ -222,6 +274,8 @@ public sealed unsafe class RtAmbientPass : IDisposable
         if (!_layout.IsNull()) _gpu.Device.DestroyPipelineLayout(_layout, null);
         _sets?.Dispose();
         if (!_nearest.IsNull()) _gpu.Device.DestroySampler(_nearest, null);
+        if (!_linear.IsNull()) _gpu.Device.DestroySampler(_linear, null);
+        _burnt?.Dispose();
         _traced?.Dispose();
         foreach (var image in _history) image?.Dispose();
         foreach (var image in _depth) image?.Dispose();
