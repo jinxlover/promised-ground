@@ -80,6 +80,9 @@ public sealed class LandMap
     {
         // The colours are the planet's look (planet.json "look", map*): damp valleys, dry ground, high stony ground, wet, bare, roads, water.
         var look = Dirtside.Sim.Battle.BattleData.GameLook; static Vector3 V(float[] a) => new(a[0], a[1], a[2]); var share = GroundNumbers.Of(look).Alive;
+        // v0.3.8 (G13, the owner's Q2): the map is only ever seen from far, so it takes look.soil.farCalm of the living/dead gap away, as the near ground does from
+        // about 4 cm a pixel (ground.frag aliveSeen); without it the gap came back where the near ground hands over to this map (0.9-5 m a pixel).
+        var calm = look.Soil.FarCalm;
         // Dead ground as the near ground draws it: the look's ash over its fungus (equal colours: no change), in the map's own shown (sRGB) values.
         var ash = V(look.WildAsh) / Vector3.Max(V(look.FungusMat), new Vector3(1e-4f)); ash = new Vector3(MathF.Pow(ash.X, 1 / 2.2f), MathF.Pow(ash.Y, 1 / 2.2f), MathF.Pow(ash.Z, 1 / 2.2f));
         Vector3 low = V(look.MapLow), highC = V(look.MapHigh), stone = V(look.MapStone), wet = V(look.MapWet), bare = V(look.MapBare), road = V(look.MapRoad), waterC = V(look.MapWater);
@@ -92,7 +95,7 @@ public sealed class LandMap
                 var at = (j + 1) * (n + 2) + i + 1; ref readonly var k = ref kinds[at]; float dx = (h[at + 1] - h[at - 1]) / (float)(2 * metre), dz = (h[at + n + 2] - h[at - n - 2]) / (float)(2 * metre);
                 // Damp valleys dark olive, dry ground straw, high ground pale and stony. Light from the north-west, steeper than it is: from up here real slopes hardly show.
                 var high = Math.Clamp((h[at] + 20) / 190, 0, 1); var c = Vector3.Lerp(low, highC, MathF.Sqrt(high)); c = Vector3.Lerp(c, stone, Smooth(0.55f, 1, high));
-                c *= Vector3.Lerp(ash, Vector3.One, Living.At((float)((i + 0.5) * metre - Half), (float)((j + 0.5) * metre - Half), h[at], k, share));
+                c *= Vector3.Lerp(ash, Vector3.One, float.Lerp(Living.At((float)((i + 0.5) * metre - Half), (float)((j + 0.5) * metre - Half), h[at], k, share), 0.5f, calm));
                 c = Vector3.Lerp(c, wet, Math.Clamp(k.Wet, 0, 1) * 0.32f); c = Vector3.Lerp(c, bare, k.Bare * 0.35f); if (k.Road > 0.1f) c = Vector3.Lerp(c, road, 0.6f);
                 var light = Math.Clamp(1 + (dx * 0.75f + dz * 0.95f) * 4.2f, 0.45f, 1.55f); c *= light;
                 // A river is hardly wider than a point: it is drawn a point wider on both sides, and half a point from its middle the point still has it, so it never breaks.
