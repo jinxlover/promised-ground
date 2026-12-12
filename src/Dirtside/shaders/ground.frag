@@ -16,6 +16,35 @@ layout(location = 3) in vec3 changeAt;
 layout(location = 4) flat in float changeScale;
 layout(location = 0) out vec4 outColour;
 
+// v0.3.8 (G13): a grid mask (the land's kinds, the change layer's soil) read through a smooth B-spline: four linear reads, as fog_apply.comp reads the fog grid.
+// Read once and linearly and then cut sharply, its edges went in squares and stairs along the grid where a pixel is half a metre or more.
+vec4 smoothRead(sampler2DArray grid, vec3 uv)
+{
+    vec2 size = vec2(textureSize(grid, 0).xy);
+    vec2 t = uv.xy * size - 0.5, i = floor(t), f = t - i;
+    vec2 f2 = f * f, f3 = f2 * f;
+    vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0, w3 = f3 / 6.0;
+    vec2 g0 = w0 + w1, g1 = w2 + w3;
+    vec2 h0 = (i - 0.5 + w1 / g0) / size, h1 = (i + 1.5 + w3 / g1) / size;
+    return g0.x * g0.y * textureLod(grid, vec3(h0.x, h0.y, uv.z), 0.0) + g1.x * g0.y * textureLod(grid, vec3(h1.x, h0.y, uv.z), 0.0)
+         + g0.x * g1.y * textureLod(grid, vec3(h0.x, h1.y, uv.z), 0.0) + g1.x * g1.y * textureLod(grid, vec3(h1.x, h1.y, uv.z), 0.0);
+}
+
+// v0.3.8 (G13): over()'s softness, widened so its edge spans at least 1.5 pixels; fw: how much its cover changes from one pixel to the next.
+float overSoft(float soft, float fw) { float q = min(1.5 * fw, 0.9); return max(soft, q / (1.0 - q)); }
+
+#ifdef NEAR_DEPTH
+// v0.3.8 (G23): the bare earth's height (0 lowest .. 1 highest, the colour map's alpha) at p (wrapped m): ash clods, with tephra or mud over them by `second`, as the
+// bare earth below mixes them (without their crisp edges). Read with the pixel's own gradients, wherever p has moved to.
+float slotHeight(int set, vec2 p, mat2 turn) { return textureGrad(groundTextures[set * 2], turn * p / TILE, turn * gradX / TILE, turn * gradY / TILE).a; }
+float reliefHeight(vec2 p, bool tephra, float second)
+{
+    float h = second < 1.0 ? slotHeight(CLODS, p, TURN_B) : 0.0;
+    if (second > 0.0) h = mix(h, tephra ? slotHeight(CHALK, p, TURN_A) : slotHeight(MUD, p, STRAIGHT), second);
+    return h;
+}
+#endif
+
 void main()
 {
     // ---- ground track ----
@@ -27,6 +56,8 @@ void main()
     vec3 dfdx = dFdx(worldPosition) / shadeRate.x, dfdy = dFdy(worldPosition) / shadeRate.y; gradX = dfdx.xz; gradY = dfdy.xz;
     float footprint = max(length(gradX), length(gradY));
     vec4 kind = texture(baseKinds, kindAt, rateBias);
+    float gridSmooth = smoothstep(0.4, 0.6, footprint); // v0.3.8 (G13): the masks read smoothly from about half a metre a pixel
+    if (gridSmooth > 0.0) kind = mix(kind, smoothRead(baseKinds, kindAt), gridSmooth);
     vec4 soil = vec4(0.0); float rise = 0.0, trench = 4.0, sunk = 0.0; vec2 bend = vec2(0.0);
     if (changeAt.z >= 0.0)
     {
@@ -35,10 +66,17 @@ void main()
         // What was trodden or thrown has no straight edge: where it is looked up wanders by up to a metre.
         // v0.2 (performance, Step 2c): in a trench's floor (trench 1 m or less) it doesn't wander, so the four reads are skipped there. Nor where a pixel is 1.6 m wide
         // or more: the wander is a pixel or two by then, and it fades out from 0.8 m so nothing jumps.
+        // v0.3.8 (G13): from 0.8 m a pixel a broader wander of one read takes its place instead of nothing (with it gone the grid showed in the edges, at 300 m at night).
         vec2 stray = vec2(0.0);
-        float strayBy = 2.6 * smoothstep(1.0, 3.2, trench) * (1.0 - smoothstep(0.8, 1.6, footprint));
-        if (strayBy > 0.0) stray = vec2(textureGrad(NOISE, whole / 6.7, gradX / 6.7, gradY / 6.7).g, textureGrad(NOISE, whole.yx / 6.7 + 0.37, gradX / 6.7, gradY / 6.7).b) - 0.5 + 0.45 * (vec2(textureGrad(NOISE, whole.yx / 1.9, gradX / 1.9, gradY / 1.9).b, textureGrad(NOISE, whole / 1.9 + 0.6, gradX / 1.9, gradY / 1.9).g) - 0.5);
-        soil = textureLod(changeSoil, changeAt + vec3(stray * strayBy * changeScale / CHANGE_TEXELS, 0.0), 0.0);
+        float strayBy = 2.6 * smoothstep(1.0, 3.2, trench), strayNear = 1.0 - smoothstep(0.8, 1.6, footprint);
+        if (strayBy > 0.0)
+        {
+            if (strayNear > 0.0) stray = strayNear * (vec2(textureGrad(NOISE, whole / 6.7, gradX / 6.7, gradY / 6.7).g, textureGrad(NOISE, whole.yx / 6.7 + 0.37, gradX / 6.7, gradY / 6.7).b) - 0.5 + 0.45 * (vec2(textureGrad(NOISE, whole.yx / 1.9, gradX / 1.9, gradY / 1.9).b, textureGrad(NOISE, whole / 1.9 + 0.6, gradX / 1.9, gradY / 1.9).g) - 0.5));
+            if (strayNear < 1.0) stray += (1.0 - strayNear) * 1.4 * (textureGrad(NOISE, whole / 23.0, gradX / 23.0, gradY / 23.0).gb - 0.5);
+        }
+        vec3 soilAt = changeAt + vec3(stray * strayBy * changeScale / CHANGE_TEXELS, 0.0);
+        soil = textureLod(changeSoil, soilAt, 0.0);
+        if (gridSmooth > 0.0) soil = mix(soil, smoothRead(changeSoil, soilAt), gridSmooth);
         float e = 0.75 / CHANGE_TEXELS; float k = changeScale / 1.5;
         bend = vec2(textureLod(changeShape, changeAt + vec3(e, 0.0, 0.0), 0.0).r - textureLod(changeShape, changeAt - vec3(e, 0.0, 0.0), 0.0).r,
                     textureLod(changeShape, changeAt + vec3(0.0, e, 0.0), 0.0).r - textureLod(changeShape, changeAt - vec3(0.0, e, 0.0), 0.0).r) * k;
@@ -55,29 +93,85 @@ void main()
     float patches_ = texture(NOISE, whole.yx / 83.0, rateBias).g * 0.75 + texture(NOISE, whole / 37.0, rateBias).g * 0.25; // wets and drys, without a pattern that repeats in the wide view
     if (footprint < 0.2) fine = mix(noiseAt(wrapped, 4.0), vec4(0.5), smoothstep(0.04, 0.2, footprint));
     float road = (1.0 - kind.r) * 8.0, shore = (kind.g - 0.5) * 32.0 + (mid.g - 0.5) * 2.0 + (fine.g - 0.5) * 0.5, wet = kind.b;
+    // v0.3.8 (G13): what the grid masks change by from one pixel to the next (per pixel at either shading rate, as the cracks' width): their cuts are kept at least
+    // 1.5 pixels wide, so an edge read from the grid never shows the grid's steps.
+    float roadCut = 1.5 * (abs(dFdx(road)) / shadeRate.x + abs(dFdy(road)) / shadeRate.y), shoreCut = 1.5 * (abs(dFdx(shore)) / shadeRate.x + abs(dFdy(shore)) / shadeRate.y);
 
     float blurred = clamp(footprint * 1.2, 0.0, 0.9); // what is under a pixel can only be mixed
     // ---- how bare
     float ragged = (mid.b - 0.5) * 0.9 + (fine.g - 0.5) * 0.5;
     float bare = soil.r + ragged * 0.9 * clamp(4.0 * soil.r * (1.0 - soil.r), 0.0, 1.0);
-    float track = 1.0 - smoothstep(1.5, 2.7, road + ragged * 1.2); float wheel = smoothstep(0.55, 0.15, abs(road - 0.95 + ragged * 0.2));
+    float track = 1.0 - smoothstep(2.1 - max(0.6, roadCut), 2.1 + max(0.6, roadCut), road + ragged * 1.2); float wheel = smoothstep(0.35 + max(0.2, roadCut), 0.35 - max(0.2, roadCut), abs(road - 0.95 + ragged * 0.2));
     bare = max(bare, track * mix(0.62, 1.0, wheel));
     bare = max(bare, smoothstep(0.30, 1.0, kind.a + (mid.g - 0.5) * 0.7 + (patches_ - 0.5) * 1.6) * 0.66);
     bare = max(bare, smoothstep(0.55, 0.95, steep + ragged * 0.25));
     bare = max(bare, smoothstep(0.70, 1.25, wet + (patches_ - 0.5) * 1.5) * 0.72);
     bare *= 1.0 - smoothstep(0.7, 2.2, footprint) * step(1e-9, pc.misc.x); // its edges are the grid's when a pixel is metres wide; the map has the colour by then
-    bare = max(bare, smoothstep(-2.6, -0.6, shore));
+    bare = max(bare, smoothstep(-1.6 - max(1.0, shoreCut), -1.6 + max(1.0, shoreCut), shore));
     bare = clamp(bare, 0.0, 1.0);
+    // What the bare earth is made of (v0.3.8: worked out here, not only under the bare earth below, because the near relief needs it before the fetches): damp, trodden
+    // to mud, dug to tephra; and how much each cover changes from one pixel to the next, for over()'s edges (G13).
+    float low = smoothstep(-0.15, -0.75, sunk), damp = clamp(max(max(wet * 1.1, low * 0.9), smoothstep(-5.0, -1.0, shore)) + (mid.r - 0.5) * 0.5 + 0.05, 0.0, 1.0);
+    float trodden = clamp(max(wheel * track, smoothstep(0.5, 1.0, wet) * 0.8) + (soil.g * 0.7 - soil.r * 0.25) * smoothstep(0.35, 0.6, mid.g) , 0.0, 1.0);
+    float mudT = max(trodden, smoothstep(0.55, 0.9, damp) * 0.8);
+    float chalk = max(soil.a, smoothstep(0.7, 1.1, steep) * smoothstep(0.50, 0.62, wide.g) * 0.8) * (0.55 + 0.9 * mid.g), chalkT = min(chalk, 0.92);
+    float bareW = abs(dFdx(bare)) / shadeRate.x + abs(dFdy(bare)) / shadeRate.y, mudW = abs(dFdx(mudT)) / shadeRate.x + abs(dFdy(mudT)) / shadeRate.y, chalkW = abs(dFdx(chalkT)) / shadeRate.x + abs(dFdy(chalkT)) / shadeRate.y;
+#ifdef NEAR_DEPTH
+    // v0.3.8 (G23): ground with real depth up close, in the near-ground pipeline only (ground_near.frag: the land within look.soil.nearDepth of the eye, while the
+    // close-up share frame.hero.x is on). The bare earth's height (each slot's colour alpha, depths in SLOT_DEPTH) is felt for along the view ray, so clods and
+    // crusts hide each other, and every slot below is read where the ray met it; then four steps toward the sun give each lump a small shadow, sharp where it
+    // touches. Fades out by 4 cm a pixel, by 0.8 of the reach (no seam where the near squares end), under the living mat (its blades are real) and on steep faces
+    // (their texture comes from the side).
+    float reliefLit = 1.0;
+    {
+        float reach = pc.misc.w, dist = distance(worldPosition, frame.camera.xyz);
+        float strength = frame.lookSoil.x * min(frame.hero.x * 2.0, 1.0) * (1.0 - smoothstep(0.015, 0.04, footprint)) * (1.0 - smoothstep(0.55 * reach, 0.8 * reach, dist))
+                       * smoothstep(0.25, 0.75, bare) * (1.0 - smoothstep(0.45, 0.6, steep));
+        if (strength > 0.001)
+        {
+            bool tephra = chalkT > mudT; float second = tephra ? chalkT : mudT; second = second < 0.02 ? 0.0 : second > 0.98 ? 1.0 : second;
+            float deep = mix(SLOT_DEPTH[CLODS], tephra ? SLOT_DEPTH[CHALK] : SLOT_DEPTH[MUD], second) * strength;
+            vec3 v = normalize(worldPosition - frame.camera.xyz); float down = max(-v.y, 0.12);
+            vec2 slide = v.xz / down * deep; // sideways (m) over the relief's whole depth
+            // Normal 6 steps, High 9, more at a grazing look (up to 12); the start jittered a little each frame, so TAA smooths the steps away; one refine between the last two.
+            int steps = clamp(int(round(6.0 * frame.hero.w * frame.hero.x * mix(1.0, 2.0, smoothstep(0.7, 0.2, down)))), 3, 12);
+            float dt = 1.0 / float(steps), t = dt * lightingNoise(gl_FragCoord.xy), last = 0.0, lastGap = -1.0;
+            for (int i = 0; i < 12; i++)
+            {
+                if (i >= steps) break;
+                float gap = 1.0 - reliefHeight(wrapped + slide * t, tephra, second) - t;
+                if (gap <= 0.0) { if (lastGap >= 0.0) t = mix(last, t, lastGap / max(lastGap - gap, 1e-4)); break; }
+                last = t; lastGap = gap; t = min(t + dt, 1.0);
+            }
+            vec2 hit = wrapped + slide * t;
+            vec3 sun = frame.sunDirection.xyz;
+            if (sun.y > 0.02 && t > 0.02)
+            {
+                vec2 climb = sun.xz / max(sun.y, 0.1) * deep; float block = 0.0;
+                for (int k = 1; k <= 4; k++)
+                {
+                    float up = t * float(k) * 0.2, there = 1.0 - reliefHeight(hit + climb * up, tephra, second);
+                    block = max(block, clamp((t - up - there) * 10.0 / float(k), 0.0, 1.0));
+                }
+                reliefLit = 1.0 - block * min(strength, 1.0);
+            }
+            wrapped = hit;
+        }
+    }
+#endif
 
     Stuff s; float leaf = 1.0;
     vec3 tone = grassTone(whole, wrapped, wet, footprint);
     // ---- alive or dead (item 32): fungus with fleshy patches and pale caps where the planet lives, ash with pale drifts where it is dead; trodden ground is grey paste.
-    float alive = living(whole, worldPosition.y, kind.b, kind.g);
+    // v0.3.8 (G13): the cut between living and dead ground kept at least 1.5 pixels wide (it is read from the kinds' grid); and (the owner's Q2) calmer far off:
+    // from about 4 cm a pixel look.soil.farCalm of the gap between their colours goes, toward their own mix (no new tint). Up close the full contrast stays. The far land map (LandMap.Make) is made with the same share gone, so the hand-over below keeps it calm.
+    float life = livingSum(whole, worldPosition.y, kind.b, kind.g), lifeCut = max(0.08, 1.5 * (abs(dFdx(life)) / shadeRate.x + abs(dFdy(life)) / shadeRate.y));
+    float alive = smoothstep(0.5 - lifeCut, 0.5 + lifeCut, life), aliveSeen = mix(alive, 0.5, frame.lookSoil.w * smoothstep(0.04, 0.35, footprint));
     float drift = smoothstep(0.5, 0.75, patches_ * 0.7 + mid.r * 0.3 + (frame.lookGround.w - 0.5) * 0.6);
     vec3 deadTint = mix(lookRatio(LOOK(LOOK_WILD_ASH), LOOK(LOOK_FUNGUS_MAT)), lookRatio(LOOK(LOOK_ASH_DRIFT), LOOK(LOOK_FUNGUS_MAT)), drift);
     float flesh = smoothstep(0.5, 0.72, mid.r * 0.6 + patches_ * 0.4 + (frame.lookGround.y - 0.5) * 0.8), cap = smoothstep(0.62, 0.8, fine.r * 0.7 + mid.g * 0.3 + (frame.lookGround.z - 0.5) * 0.8);
     vec3 lifeTint = mix(mix(vec3(1.0), lookRatio(LOOK(LOOK_FUNGUS_FLESH), LOOK(LOOK_FUNGUS_MAT)), flesh), lookRatio(LOOK(LOOK_FUNGUS_CAP), LOOK(LOOK_FUNGUS_MAT)), cap * (1.0 - flesh));
-    vec3 groundTint = mix(mix(deadTint, lifeTint, alive), lookRatio(LOOK(LOOK_TRODDEN), LOOK(LOOK_FUNGUS_MAT)), clamp(soil.g * 0.85, 0.0, 1.0));
+    vec3 groundTint = mix(mix(deadTint, lifeTint, aliveSeen), lookRatio(LOOK(LOOK_TRODDEN), LOOK(LOOK_FUNGUS_MAT)), clamp(soil.g * 0.85, 0.0, 1.0));
     if (bare < 0.97)
     {
         s = fetch(GRASS, wrapped, STRAIGHT, TILE); s = mixed(s, fetch(GRASS, wrapped, TURN_A, TILE * 2.0), smoothstep(0.35, 0.65, mid.g));
@@ -124,8 +218,6 @@ void main()
     float puddle = 0.0, deep = 0.0;
     if (bare > 0.02)
     {
-        float low = smoothstep(-0.15, -0.75, sunk), damp = clamp(max(max(wet * 1.1, low * 0.9), smoothstep(-5.0, -1.0, shore)) + (mid.r - 0.5) * 0.5 + 0.05, 0.0, 1.0);
-        float trodden = clamp(max(wheel * track, smoothstep(0.5, 1.0, wet) * 0.8) + (soil.g * 0.7 - soil.r * 0.25) * smoothstep(0.35, 0.6, mid.g) , 0.0, 1.0);
         Stuff e = fetch(CLODS, wrapped, TURN_B, TILE), m = fetch(MUD, wrapped, STRAIGHT, TILE);
         if (steep > 0.6)
         {
@@ -138,9 +230,8 @@ void main()
         // Bare dead ground on steep and high faces is basalt (item 32).
         float basalt = (1.0 - alive) * max(smoothstep(frame.lookTufts.x, frame.lookTufts.x + 0.3, steep + ragged * 0.2), smoothstep(0.55, 0.85, clamp((worldPosition.y + 20.0) / 190.0, 0.0, 1.0) + (mid.g - 0.5) * 0.3));
         e.albedo *= mix(vec3(1.0), lookRatio(LOOK(LOOK_BASALT), LOOK(LOOK_CLOD_DARK)), basalt);
-        e = mixed(e, m, over(e.height, m.height, max(trodden, smoothstep(0.55, 0.9, damp) * 0.8), 0.15));
-        float chalk = max(soil.a, smoothstep(0.7, 1.1, steep) * smoothstep(0.50, 0.62, wide.g) * 0.8) * (0.55 + 0.9 * mid.g);
-        if (chalk > 0.03) { Stuff c = fetch(CHALK, wrapped, TURN_A, TILE); c.albedo *= LOOK(LOOK_CHALK_TINT) * lookRatio(LOOK(LOOK_TEPHRA), LOOK(LOOK_STONE_CHALK)); /* dug tephra: foxholes, spoil, deep digging */ c.bend *= 0.5; e = mixed(e, c, over(e.height, c.height, min(chalk, 0.92), 0.12)); }
+        e = mixed(e, m, over(e.height, m.height, mudT, overSoft(0.15, mudW)));
+        if (chalk > 0.03) { Stuff c = fetch(CHALK, wrapped, TURN_A, TILE); c.albedo *= LOOK(LOOK_CHALK_TINT) * lookRatio(LOOK(LOOK_TEPHRA), LOOK(LOOK_STONE_CHALK)); /* dug tephra: foxholes, spoil, deep digging */ c.bend *= 0.5; e = mixed(e, c, over(e.height, c.height, chalkT, overSoft(0.12, chalkW))); }
         e.albedo *= 0.82 + 0.36 * wide.b * mid.g * 2.0;
         e.albedo *= 1.0 - 0.28 * track; wetten(e, damp * 0.9);
 
@@ -149,8 +240,9 @@ void main()
         float flatGround = 1.0 - smoothstep(0.10, 0.22, length(slope));
         float hole = (-sunk - level) * 4.0 * flatGround; float rut = wheel * track * (wet * 0.8 + patches_ * 2.0 - 1.62) * 2.2; float bog = (wet * 0.9 + mid.r * 0.35 + patches_ * 1.7 - 2.30) * 2.2 - 3.0 * smoothstep(0.03, 0.12, length(slope)) - 9.0 * step(0.1, rise);
         float stand = max(max(hole, rut), bog) - e.height * 0.18 - 0.04 - 6.0 * smoothstep(3.6, 2.4, trench); stand += (fine.g - 0.5) * 0.22 + (mid.b - 0.5) * 0.25; deep = max(stand, shore * 1.2); puddle = smoothstep(-0.02 - blurred * 0.35, 0.34 + blurred * 0.8, deep);
-        float rim = smoothstep(-0.95, 0.02, stand); e.albedo *= 1.0 - 0.60 * rim; e.rough = max(e.rough, 0.60); e.bend *= 1.0 - 0.5 * rim; // a wide soft border of wet mud
-        leaf = bare > 0.97 ? 0.0 : 1.0 - over(s.height, e.height, bare, 0.10 + blurred); if (bare > 0.97) s = e; else s = mixed(e, s, leaf);
+        // A wide soft border of wet mud; v0.3.8 (G17): glossy in its low parts as it nears the water (wetFilm), not held matte at 0.60.
+        float rim = smoothstep(-0.95, 0.02, stand); e.albedo *= 1.0 - 0.60 * rim; e.rough = mix(max(e.rough, 0.60), wetGlossHere(), wetFilm(e.height, rim)); e.bend *= 1.0 - 0.5 * rim;
+        leaf = bare > 0.97 ? 0.0 : 1.0 - over(s.height, e.height, bare, overSoft(0.10 + blurred, bareW)); if (bare > 0.97) s = e; else s = mixed(e, s, leaf);
         puddle *= 1.0 - leaf;
     }
     if (bare > 0.02) s.albedo *= mix(vec3(1.0), LOOK(LOOK_EARTH_UNDER_SKY), 1.0 - leaf); // earth stays umber under the blue of the sky
@@ -177,7 +269,7 @@ void main()
         float soaked = smoothstep(0.02, 0.9, soilNow.x * (0.75 + 0.5 * grainL));
         vec3 soakTint = mix(frame.lookSoakBlood.rgb, frame.lookSoakJuice.rgb, juiceSoak);
         s.albedo = mix(s.albedo, s.albedo * soakTint, soaked * frame.lookSoakBlood.w) * (1.0 - frame.lookBloodThrough.w * soaked * 0.6);
-        s.rough = mix(s.rough, 0.38, soaked * 0.55);
+        s.rough = mix(mix(s.rough, 0.38, soaked * 0.55), wetGlossHere(), wetFilm(s.height, soaked)); // v0.3.8 (G17): glossy in its pits once soaked through
         float stain = soilNow.y * (0.55 + 0.9 * grainL) * (0.8 + 0.4 * broadL), cover = smoothstep(0.06, 0.40, stain);
         float juiceStain = marbled(soilNow.z, whole, 0.0, 30.0);
         s.albedo = mix(s.albedo, mix(frame.lookBloodDry.rgb, frame.lookJuiceDry.rgb, juiceStain) * (0.8 + 0.4 * grainL), cover * 0.92);
@@ -219,6 +311,10 @@ void main()
     // v0.1.7 (item 4): under the card's own pools the floor is seen through the liquid, tinted and darker with depth, without a shine of its own (liquid_common.glsl).
     { float under_; lit.albedo *= poolSwallows(worldPosition, whole, under_); lit.roughness = mix(lit.roughness, 1.0, under_); lit.metallic *= 1.0 - under_; }
     lit.occlusion = mix(1.0, s.ao, 0.85) * mix(1.0, 0.95, smoothstep(-0.2, -1.3, sunk));
+#ifdef NEAR_DEPTH
+    // v0.3.8 (G23): the relief's own small shadows: a little in the shade, all of it in the sun (lighting.glsl multiplies lightingSunOcclusion into the sun); not on water.
+    reliefLit = mix(reliefLit, 1.0, puddle); lit.occlusion *= mix(1.0, reliefLit, 0.35); lightingSunOcclusion = reliefLit;
+#endif
     // ---- shore track: water ----
     if (puddle > 0.0)
     {

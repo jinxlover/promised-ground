@@ -7,12 +7,17 @@
 
 layout(set = 1, binding = 0) uniform sampler2D hdrColour;
 layout(set = 1, binding = 1) uniform sampler2D bloom;
+// v0.3.8 (light, G11): what the eye has got used to (adapt.comp: r the frame's mean brightness after the hour's exposure, log2; g 1 once measured), and a wide bloom
+// level (the sum of the levels from it down, each the mean light round a pixel at a wider reach) as the light level of the area round each pixel.
+layout(set = 1, binding = 2) uniform sampler2D adaptation;
+layout(set = 1, binding = 3) uniform sampler2D wideLight;
 
 layout(push_constant) uniform Push
 {
-    vec4 params; // x exposure, y bloom strength, z grain, w vignette
+    vec4 params; // x exposure, y glow mixed in (look.light.bloom), z grain, w vignette
     vec4 grade;  // x saturation, y contrast, z shadow coolness, w highlight warmth
-    vec4 sharpen; // x sharpening 0..1 (0 = off)
+    vec4 sharpen; // x sharpening 0..1 (0 = off); v0.3.8 (light): y one over the levels summed in the bloom, z the same for the wide level, w local contrast's most (stops)
+    vec4 adapt;  // v0.3.8 (light, G11): x log2 of the mean the eye adapts toward (look.light.adaptKey), y the most it adapts by day (stops), z at night
 } pc;
 
 layout(location = 0) in vec2 uv;
@@ -48,8 +53,25 @@ float hash(uvec2 q, uint f)
 void main()
 {
     vec3 hdr = texture(hdrColour, uv).rgb;
-    hdr += texture(bloom, uv).rgb * pc.params.y;
-    vec3 c = acesFitted(hdr * pc.params.x);
+    // v0.3.8 (light, G11): the glow is mixed in (its share of the picture is the glow round it), no longer added on top, so it never brightens the whole frame.
+    hdr = mix(hdr, texture(bloom, uv).rgb * pc.sharpen.y, pc.params.y);
+    // v0.3.8 (light, G11): the eye. The hour's exposure (and the player's brightness) as before, then at most look.light.adaptStops (adaptNight at night) toward
+    // the key: a dark close-up opens up a little, a bright wide view closes a little. Then local contrast: the area round the pixel (the wide bloom level) is
+    // brought toward the frame's mean by at most look.light.localContrast stops, the same for its neighbours, so wide bright and dark areas come together and
+    // the fine detail keeps its contrast. Both multiply: black stays black (the shade's fill stays rust, never grey).
+    vec4 eye = texelFetch(adaptation, ivec2(0), 0);
+    float exposure = pc.params.x;
+    if (eye.g > 0.5)
+    {
+        float most = mix(pc.adapt.y, pc.adapt.z, clamp(frame.night.x, 0.0, 1.0));
+        exposure *= exp2(clamp(pc.adapt.x - eye.r, -most, most));
+        if (pc.sharpen.w > 0.0)
+        {
+            float wide = log2(max(dot(texture(wideLight, uv).rgb * pc.sharpen.z, vec3(0.2126, 0.7152, 0.0722)) * max(frame.lookFog.z, 1e-4), 1e-5));
+            exposure *= exp2(-pc.sharpen.w * tanh(0.5 * (wide - eye.r)));
+        }
+    }
+    vec3 c = acesFitted(hdr * exposure);
 
     // Sharpen, contrast-adaptive: TAA, the upscale and the smoke's history leave the picture soft; the reference is crisp. The cross of four
     // neighbours (tone-mapped) is pulled away from by an amount that falls where the neighbourhood already has strong contrast or sits near
@@ -57,10 +79,10 @@ void main()
     // Stronger when the picture was drawn smaller and rebuilt (frame.screen against frame.outputSize).
     ivec2 px = ivec2(gl_FragCoord.xy);
     ivec2 last = textureSize(hdrColour, 0) - 1;
-    vec3 e1 = acesFitted(texelFetch(hdrColour, clamp(px + ivec2(1, 0), ivec2(0), last), 0).rgb * pc.params.x);
-    vec3 e2 = acesFitted(texelFetch(hdrColour, clamp(px - ivec2(1, 0), ivec2(0), last), 0).rgb * pc.params.x);
-    vec3 e3 = acesFitted(texelFetch(hdrColour, clamp(px + ivec2(0, 1), ivec2(0), last), 0).rgb * pc.params.x);
-    vec3 e4 = acesFitted(texelFetch(hdrColour, clamp(px - ivec2(0, 1), ivec2(0), last), 0).rgb * pc.params.x);
+    vec3 e1 = acesFitted(texelFetch(hdrColour, clamp(px + ivec2(1, 0), ivec2(0), last), 0).rgb * exposure);
+    vec3 e2 = acesFitted(texelFetch(hdrColour, clamp(px - ivec2(1, 0), ivec2(0), last), 0).rgb * exposure);
+    vec3 e3 = acesFitted(texelFetch(hdrColour, clamp(px + ivec2(0, 1), ivec2(0), last), 0).rgb * exposure);
+    vec3 e4 = acesFitted(texelFetch(hdrColour, clamp(px - ivec2(0, 1), ivec2(0), last), 0).rgb * exposure);
     vec3 lo = min(c, min(min(e1, e2), min(e3, e4)));
     vec3 hi = max(c, max(max(e1, e2), max(e3, e4)));
     vec3 amp = sqrt(clamp(min(lo, 1.0 - hi) / max(hi, vec3(1e-4)), 0.0, 1.0));
