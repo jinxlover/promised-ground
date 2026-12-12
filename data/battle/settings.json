@@ -575,7 +575,10 @@
       "ringWidth": {"name": "Ring round a found field (m)", "means": "The picture only.", "range": [0, 5], "more": true},
       "emptyLumps": {"name": "Lumps left on a field dug out", "means": "The picture only.", "range": [0, 40], "step": 1, "more": true}
     } },
-    {"tab": "Planet", "group": "Building surfaces", "at": "planet.look.walls", "track": "v038-contract", "numbers": {"placeDepth": {"name": "Building relief depth", "means": "How deep the buildings' surface relief reads up close (1 as made, 0 flat). The picture only.", "range": [0, 3]}}},
+    {"tab": "Planet", "group": "Building surfaces", "at": "planet.look.walls", "track": "v038-places", "numbers": {"placeDepth": {"name": "Building relief depth", "means": "How deep the buildings' surface relief reads up close (1 as made, 0 flat). The picture only.", "range": [0, 3]},
+      "placeNear": {"name": "Full building relief below (m a pixel)", "means": "Up close, the relief is traced fully where a pixel covers less than this; a lighter step up to twice it. The picture only.", "range": [0, 0.1], "step": 0.001},
+      "detailNear": {"name": "Close-up surface detail below (m a pixel)", "means": "Paint, cast iron skin, felt and grit show where a pixel covers less than this (full at half). The picture only.", "range": [0, 0.1], "step": 0.001},
+      "turfFuzz": {"name": "Turf's velvet sheen", "means": "How much the bug works' turf glows softly at its edges against the light. The picture only.", "range": [0, 2], "step": 0.05}}},
     { "tab": "Planet", "group": "The planet's look", "at": "planet.look", "numbers": {
       "sunElevation": {"name": "Sun height (degrees)", "means": "The picture only.", "range": [2, 89], "acts": "new", "more": true},
       "haze": {"name": "Haze", "means": "Light lost a metre near the ground. The picture only.", "range": [0, 0.001], "step": 0.00001, "acts": "new", "more": true},

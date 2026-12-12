@@ -78,8 +78,11 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, Dirtside.Rende
     public PlacePass(GpuContext gpu, FrameLighting frame, LayerTextures textures)
     {
         _gpu = gpu; _frame = frame; Textures = textures; Moving = new MovingParts(this); _instances = new UploadBuffer(gpu, VkBufferUsageFlags.VertexBufferBit); _partBuffer = new UploadBuffer(gpu, VkBufferUsageFlags.StorageBufferBit);
-        _set = new DescriptorSets(gpu, [new Binding(VkDescriptorType.CombinedImageSampler, 1, VkShaderStageFlags.FragmentBit), new Binding(VkDescriptorType.CombinedImageSampler, 1, VkShaderStageFlags.FragmentBit), new Binding(VkDescriptorType.StorageBuffer, 1, VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit)]);
+        // v0.3.8 (places track): 3 each layer's height (G22), 4 the close-up detail kinds (G26), 5 place.frag's layer table (LayerTextures.Table).
+        _set = new DescriptorSets(gpu, [new Binding(VkDescriptorType.CombinedImageSampler, 1, VkShaderStageFlags.FragmentBit), new Binding(VkDescriptorType.CombinedImageSampler, 1, VkShaderStageFlags.FragmentBit), new Binding(VkDescriptorType.StorageBuffer, 1, VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit),
+            new Binding(VkDescriptorType.CombinedImageSampler, 1, VkShaderStageFlags.FragmentBit), new Binding(VkDescriptorType.CombinedImageSampler, 1, VkShaderStageFlags.FragmentBit), new Binding(VkDescriptorType.UniformBuffer, 1, VkShaderStageFlags.FragmentBit)]);
         _set.WriteSampled(0, 0, textures.Colour, textures.Sampler, Assets.Texture.Layout); _set.WriteSampled(0, 1, textures.Detail, textures.Sampler, Assets.Texture.Layout);
+        _set.WriteSampled(0, 3, textures.Height, textures.Sampler, Assets.Texture.Layout); _set.WriteSampled(0, 4, textures.Close, textures.Sampler, Assets.Texture.Layout); _set.WriteUniform(0, 5, textures.Table.Buffer, new ByteSize64((ulong)textures.TableBytes));
         var push = new VkPushConstantRange { StageFlags = VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() };
         _colourLayout = gpu.Device.CreatePipelineLayout([frame.Layout, _set.Layout], [push], null); _depthLayout = gpu.Device.CreatePipelineLayout([_set.Layout], [push], null);
         var input = new VertexInput(2, 6 + InstanceVectors).AddBinding(0, ByteSize.Of<PlaceVertex>(), VkVertexInputRate.Vertex).AddBinding(1, ByteSize.Of<PlaceInstance>(), VkVertexInputRate.Instance)
@@ -102,11 +105,13 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, Dirtside.Rende
 
     /// <summary>RT T5: the flat colour of one of place.frag's material layers, for a bounce: masonry and concrete, iron and steel, timber, loose
     /// goods, glass, the black of a fire's bed. First numbers by eye from the layers' names, not measured from their pictures; plate, iron and farm earth
-    /// (v0.3.7, repainted soot black and dug grey) are their new pictures' mean linear colour, so a bounce off them is no longer the old pale tone.</summary>
+    /// (v0.3.7, repainted soot black and dug grey) are their new pictures' mean linear colour, so a bounce off them is no longer the old pale tone.
+    /// v0.3.8 (places G12): the plate's new picture is about 8% darker on average (chips kept to edges, grime in the seams): its own tone, iron keeps its.</summary>
     public static Vector3 LayerTone(int layer) => layer switch
     {
         0 or 6 => new(0.30f, 0.29f, 0.27f),
-        1 or 2 => new(0.045f, 0.042f, 0.038f),
+        1 => new(0.041f, 0.039f, 0.035f),
+        2 => new(0.045f, 0.042f, 0.038f),
         4 or 7 => new(0.14f, 0.13f, 0.12f),
         8 or 9 => new(0.22f, 0.15f, 0.09f),
         10 => new(0.20f, 0.17f, 0.13f),
