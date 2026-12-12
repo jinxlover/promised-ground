@@ -18,7 +18,7 @@ public sealed partial class BattleSim
     {
         q.Split = q.Routed = false; q.RoutLeg = 0; q.RoutTo = -1; q.RoutX = q.RoutZ = 0; q.Chief = -1;
         q.HurtAt = -100000; q.LineState = 0; q.HasLast = false; q.LastOrder = default;
-        q.Manning = false; q.ManX = q.ManZ = 0; q.ManPost = -1;
+        q.Manning = false; q.ManX = q.ManZ = 0; q.ManPost = -1; q.Because = Why.None; /* contract two */
     }
 
     // ---- Hooks, by track (each implemented once, in the track's own file). Called in a war only.

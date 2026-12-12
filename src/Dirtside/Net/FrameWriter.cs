@@ -213,6 +213,8 @@ public enum Panel : byte
     /// <summary>v0.3.4 (protocol 5; contract). Mounts: IWar.CopyMounts, only those on buildings the guest's Buildings list holds (a packer list of MountView: v034-sky, v034-garrison).
     /// SkyRings: IBugWar.CopySkyRings for the bug guest only (a packer list of SkyRingNow; empty for the ship's guest; v034-thatch).</summary>
     Mounts, SkyRings,
+    /// <summary>v0.3.9 (protocol 8; contract two). Stretchers: IWar.CopyStretchers: the ship's guest all, a bug guest those where it watches (a packer list of StretcherView; v039-medics).</summary>
+    Stretchers,
 }
 
 /// <summary>The war at a glance through the guest's eyes (Panel.Head): what IWar, IBugWar and BattleSim answer without a list. End: the rules' BattleEnd as a byte.
@@ -232,7 +234,9 @@ public enum BodyBits : uint
     None = 0, Ident = 1, Act = 1 << 1, Place = 1 << 2, Lift = 1 << 3, Yaw = 1 << 4, Velocity = 1 << 5, ActTime = 1 << 6, Health = 1 << 7, Parts = 1 << 8, Load = 1 << 9, Carrier = 1 << 10,
     Where = 1 << 11, Flags = 1 << 12, AimPitch = 1 << 13, Rack = 1 << 14, Job = 1 << 15, Move = 1 << 16, Wheel = 1 << 17, Charge = 1 << 18, Group = 1 << 19,
     /// <summary>v0.3.1 (protocol 2): a vehicle's roll (BodyView.Tip, f32); a part a Medbug grows back (GrowPart, Grow: u8 u8). Born goes with Ident (i32).</summary>
-    Tip = 1 << 20, Grow = 1 << 21, All = (1 << 22) - 1,
+    Tip = 1 << 20, Grow = 1 << 21,
+    /// <summary>v0.3.9 (protocol 8): what is seen on a man and who drags or carries him (Marks u16, Helper and Helper2 i32). Rank goes with Ident (u8, last).</summary>
+    Marks = 1 << 22, All = (1 << 23) - 1,
 }
 
 /// <summary>Body fields on the wire: a place in millimetres (i32), the rest as BodyBits says. <see cref="Write"/> and <see cref="Read"/> mirror each other exactly.</summary>
@@ -244,7 +248,7 @@ public static class BodyWire
     public static BodyBits Differ(in BodyView now, int groupNow, in BodyView was, int groupWas)
     {
         var m = BodyBits.None;
-        if (now.Kind != was.Kind || now.Side != was.Side || now.Look != was.Look || now.Level != was.Level || now.Slot != was.Slot || now.Role != was.Role || now.Officer != was.Officer || now.Born != was.Born) m |= BodyBits.Ident;
+        if (now.Kind != was.Kind || now.Side != was.Side || now.Look != was.Look || now.Level != was.Level || now.Slot != was.Slot || now.Role != was.Role || now.Officer != was.Officer || now.Born != was.Born || now.Rank != was.Rank) m |= BodyBits.Ident;
         if (now.Act != was.Act) m |= BodyBits.Act;
         if (Mm(now.X) != Mm(was.X) || Mm(now.Z) != Mm(was.Z)) m |= BodyBits.Place;
         if (!Same(now.Lift, was.Lift)) m |= BodyBits.Lift;
@@ -265,6 +269,7 @@ public static class BodyWire
         if (groupNow != groupWas) m |= BodyBits.Group;
         if (!Same(now.Tip, was.Tip)) m |= BodyBits.Tip;
         if (now.GrowPart != was.GrowPart || now.Grow != was.Grow) m |= BodyBits.Grow;
+        if (now.Marks != was.Marks || now.Helper != was.Helper || now.Helper2 != was.Helper2) m |= BodyBits.Marks;
         return m;
     }
     private static bool Same(float a, float b) => BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(b);
@@ -272,7 +277,7 @@ public static class BodyWire
     /// <summary>Writes the fields of <paramref name="m"/>.</summary>
     public static void Write(PackW w, BodyBits m, in BodyView b, int group)
     {
-        if ((m & BodyBits.Ident) != 0) { w.U16(b.Kind); w.U8((byte)b.Side); w.U8(b.Look); w.U8(b.Level); w.U8(b.Slot); w.U8(b.Role); w.Bool(b.Officer); w.I32(b.Born); }
+        if ((m & BodyBits.Ident) != 0) { w.U16(b.Kind); w.U8((byte)b.Side); w.U8(b.Look); w.U8(b.Level); w.U8(b.Slot); w.U8(b.Role); w.Bool(b.Officer); w.I32(b.Born); w.U8(b.Rank); }
         if ((m & BodyBits.Act) != 0) w.U8((byte)b.Act);
         if ((m & BodyBits.Place) != 0) { w.I32(Mm(b.X)); w.I32(Mm(b.Z)); }
         if ((m & BodyBits.Lift) != 0) w.F32(b.Lift);
@@ -294,12 +299,13 @@ public static class BodyWire
         if ((m & BodyBits.Group) != 0) w.I32(group);
         if ((m & BodyBits.Tip) != 0) w.F32(b.Tip);
         if ((m & BodyBits.Grow) != 0) { w.U8(b.GrowPart); w.U8(b.Grow); }
+        if ((m & BodyBits.Marks) != 0) { w.U16((ushort)b.Marks); w.I32(b.Helper); w.I32(b.Helper2); }
     }
 
     /// <summary>What the guest holds after taking <paramref name="m"/> of <paramref name="now"/> onto <paramref name="held"/> (the host keeps this mirror; the guest does the same in Read).</summary>
     public static void Take(ref BodyView held, ref int heldGroup, BodyBits m, in BodyView now, int group)
     {
-        if ((m & BodyBits.Ident) != 0) { held.Kind = now.Kind; held.Side = now.Side; held.Look = now.Look; held.Level = now.Level; held.Slot = now.Slot; held.Role = now.Role; held.Officer = now.Officer; held.Born = now.Born; }
+        if ((m & BodyBits.Ident) != 0) { held.Kind = now.Kind; held.Side = now.Side; held.Look = now.Look; held.Level = now.Level; held.Slot = now.Slot; held.Role = now.Role; held.Officer = now.Officer; held.Born = now.Born; held.Rank = now.Rank; }
         if ((m & BodyBits.Act) != 0) held.Act = now.Act;
         if ((m & BodyBits.Place) != 0) { held.X = Mm(now.X) / 1000.0; held.Z = Mm(now.Z) / 1000.0; }
         if ((m & BodyBits.Lift) != 0) held.Lift = now.Lift;
@@ -321,6 +327,7 @@ public static class BodyWire
         if ((m & BodyBits.Group) != 0) heldGroup = group;
         if ((m & BodyBits.Tip) != 0) held.Tip = now.Tip;
         if ((m & BodyBits.Grow) != 0) { held.GrowPart = now.GrowPart; held.Grow = now.Grow; }
+        if ((m & BodyBits.Marks) != 0) { held.Marks = now.Marks; held.Helper = now.Helper; held.Helper2 = now.Helper2; }
         held.Id = now.Id;
     }
 }

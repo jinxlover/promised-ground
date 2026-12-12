@@ -480,12 +480,13 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     private readonly CallNow[] _calls = new CallNow[16]; private readonly CallInfo[] _callInfos = new CallInfo[32]; private readonly KitLeftNow[] _crateKits = new KitLeftNow[64]; private readonly FlareView[] _flares = new FlareView[64]; // v0.3.2 (contract)
     private readonly TremorView[] _cracks = new TremorView[64]; // v0.3.3 (contract; v033-pit): at most hive.json lych.most (12) are settled at once; 64 is room
     private readonly MountView[] _mounts = new MountView[Wire.MostListItems], _mountsSeen = new MountView[Wire.MostListItems]; private readonly SkyRingNow[] _skyRings = new SkyRingNow[64]; // v0.3.4 (contract): the gun mounts; the bug side's sky rings (at most 32)
+    private readonly StretcherView[] _stretchers = new StretcherView[256]; // v0.3.9 (contract two; v039-medics)
 
     /// <summary>Section Panels: the lists that changed (all in a full frame), in order, while they fit in <paramref name="most"/> bytes (the first always goes); the rest wait.</summary>
     private void Panels(PackW w, bool full, int most)
     {
         w.U8(Sec.Panels); var at = w.BeginLength(); var start = w.Length;
-        for (var id = (byte)Panel.Head; id <= (byte)Panel.SkyRings /* v0.3.4: the last panel */; id++)
+        for (var id = (byte)Panel.Head; id <= (byte)Panel.Stretchers /* v0.3.9: the last panel */; id++)
         {
             _scratch.Clear(); Gather((Panel)id, _scratch); var bytes = _scratch.Written;
             if (!full && _panelSent[id] is { } was && _panelLen[id] == bytes.Length && bytes.SequenceEqual(was.AsSpan(0, bytes.Length))) continue;
@@ -575,7 +576,7 @@ public sealed class NetHost : MatchLink, IOnlineSeat
                 {
                     // The guest's own groups whole; the other side's only where it watches them now, and never where they are going or firing at (review 1).
                     var got = Fit(c.CopyGroups(_groups), _groups.Length); _groupsN = 0;
-                    for (var i = 0; i < got; i++) { var g = _groups[i]; if (g.Side == Far) _groups[_groupsN++] = g; else if (w.WatchedAt(g.X, g.Z)) _groups[_groupsN++] = g with { ToX = g.X, ToZ = g.Z }; }
+                    for (var i = 0; i < got; i++) { var g = _groups[i]; if (g.Side == Far) _groups[_groupsN++] = g; else if (w.WatchedAt(g.X, g.Z)) _groups[_groupsN++] = g with { ToX = g.X, ToZ = g.Z, Status = SquadStatus.None /* v0.3.9 (contract two) */ }; }
                     s.List<GroupInfo>(_groups.AsSpan(0, _groupsN)); break;
                 }
             case Panel.GroupMore:
@@ -616,6 +617,12 @@ public sealed class NetHost : MatchLink, IOnlineSeat
                     s.List<MountView>(_mountsSeen.AsSpan(0, n)); break;
                 }
             case Panel.SkyRings: s.List<SkyRingNow>(_skyRings.AsSpan(0, Far == Side.Bugs ? Fit(b.CopySkyRings(_skyRings), _skyRings.Length) : 0)); break; // v034-thatch: the bug guest's own knowledge
+            case Panel.Stretchers: // v0.3.9 (protocol 8; contract two; v039-medics): the men's stretchers: a bug guest has those where it watches
+                {
+                    var got = Fit(w.CopyStretchers(_stretchers), _stretchers.Length); var n = 0;
+                    for (var i = 0; i < got; i++) if (Far == Side.Humans || w.WatchedAt(_stretchers[i].X, _stretchers[i].Z)) _stretchers[n++] = _stretchers[i];
+                    s.List<StretcherView>(_stretchers.AsSpan(0, n)); break;
+                }
         }
     }
 

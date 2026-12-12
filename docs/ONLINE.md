@@ -4,7 +4,7 @@ The one description of everything that travels between a game and the server, an
 (`src/Dirtside/Net/Wire.cs`) and the server (`server/src`) both follow it. The design and its reasons are in
 `E:/Dirtside-data/mp-prep/00-plan.md`; who builds what is in `E:/Dirtside-data/mp-prep/contract.md`.
 
-**Protocol number: 6** (`Wire.Protocol`; the server's `PROTOCOL`). Any change to a message, frame, field, limit or word below raises it, here first.
+**Protocol number: 8** (`Wire.Protocol`; the server's `PROTOCOL`). Any change to a message, frame, field, limit or word below raises it, here first.
 
 v0.3.1 raised it from 1 to 2, once, for everything below marked v0.3.1 (the contract, `E:/Dirtside-data/v031-prep/contract.md`): v0.3.0 and v0.3.1 never meet.
 
@@ -189,7 +189,7 @@ The server passes every frame to the other seat unchanged, except as the table s
 | 3 | Pages | host to guest | u8 last (1: the last piece of this catch-up), u16 n (at most `Wire.MostPagesPerMessage`), n x (i32 x, i32 z, 4096 x u32 heights, rows from the lowest z). Always Brotli; at most `match.pieceBytes` packed; at most `match.pagesPerSecond` a second. The guest sets them with `Earth.SetHeights`. |
 | 4 | Frame | host to guest | i64 tick (the newest tick in it), u8 ticks (`match.ticksPerFrame`), u8 full (1: a full frame), i64 base (the tick of the acknowledged frame it differs from; -1 full), then the sections in 7.1. Always Brotli. |
 | 5 | Ack | guest to host | i64 tick (the newest frame it holds), f32 cameraX, f32 cameraZ, f32 cameraWide (metres). At least twice a second. |
-| 6 | Order | guest to host | u32 seq, u8 kind, i32 group, f32 x, f32 z, f32 toX, f32 toZ, i32 what, u8 shape, u8 then, u8 dir, u8 force, i32 man (the `Order` record's fields in order). v0.3.1: kind up to `Chrism` (the bugs' "Add a Medbug", refused for the ship's side); force on a nest's Move or Attack is a charge. v0.3.2: kind up to `Summon`. The ship's: `Labour` (group = a block of body slots, slot >> 5, 0..2047; man = a 32-bit mask of the slots in it, not a body; dir 0 what = a building of ours or -1, dir 1 what = a wreck, dir 2 the last outline, dir 3 walk to x, z, what = how many of those sent came before this block), `Crew` (group = our building, what 0..64), `FallFlag` (group = our building, what 0 or 1), `FireHold` and `FireWalk` (group = our battery or squad, what -1..64), `Shell` (group = our squad, what 0..3), `Call` (group -1, man -1, what = a call in war.json `calls`); `Mend` with dir 1 is a box (x, z to toX, toZ; what = k + 1000 x n). The bugs': `Summon` and a nest's `Patrol` (own nest, man -1). Each side's are refused for the other. v0.3.3: kind up to `Grow`. The bugs': `Lych` (own nest, man -1, what 0..`bugPlayer.lychsAtOnce`: grow Lychs), `Pit` (own nest, man -1, x, z on the map: a Lych lies in wait there), `Grow` (group -1, man -1, what = a bugs' building kind whose purpose is Growth: the Hive's next work); `Make` at a place of the Hive carries the nest kind in toX (0 mixed, 1 fire, 2 a Verger household with what = the make `verger`, 3 a flight of Mourners with what = the make `flight`); an order to a flight's group is checked by the host's rules (only Move, Attack, Hold, Stop, Back, Patrol take). The ship refuses `Lych`, `Pit`, `Grow`. |
+| 6 | Order | guest to host | u32 seq, u8 kind, i32 group, f32 x, f32 z, f32 toX, f32 toZ, i32 what, u8 shape, u8 then, u8 dir, u8 force, i32 man (the `Order` record's fields in order). v0.3.1: kind up to `Chrism` (the bugs' "Add a Medbug", refused for the ship's side); force on a nest's Move or Attack is a charge. v0.3.2: kind up to `Summon`. The ship's: `Labour` (group = a block of body slots, slot >> 5, 0..2047; man = a 32-bit mask of the slots in it, not a body; dir 0 what = a building of ours or -1, dir 1 what = a wreck, dir 2 the last outline, dir 3 walk to x, z, what = how many of those sent came before this block), `Crew` (group = our building, what 0..64), `FallFlag` (group = our building, what 0 or 1), `FireHold` and `FireWalk` (group = our battery or squad, what -1..64), `Shell` (group = our squad, what 0..3), `Call` (group -1, man -1, what = a call in war.json `calls`); `Mend` with dir 1 is a box (x, z to toX, toZ; what = k + 1000 x n). The bugs': `Summon` and a nest's `Patrol` (own nest, man -1). Each side's are refused for the other. v0.3.3: kind up to `Grow`. The bugs': `Lych` (own nest, man -1, what 0..`bugPlayer.lychsAtOnce`: grow Lychs), `Pit` (own nest, man -1, x, z on the map: a Lych lies in wait there), `Grow` (group -1, man -1, what = a bugs' building kind whose purpose is Growth: the Hive's next work); `Make` at a place of the Hive carries the nest kind in toX (0 mixed, 1 fire, 2 a Verger household with what = the make `verger`, 3 a flight of Mourners with what = the make `flight`); an order to a flight's group is checked by the host's rules (only Move, Attack, Hold, Stop, Back, Patrol take). The ship refuses `Lych`, `Pit`, `Grow`. v0.3.5 and v0.3.9 (kind up to `Tend`): sections 13 and 15. |
 | 7 | Steer | guest to host | u32 seq, i32 body, f32 moveX, f32 moveY, f32 yaw, f32 pitch, u16 keys, f32 aimX, f32 aimZ, u8 view. Once a frame while driving. |
 | 8 | Ask | guest to host | u32 seq, u8 side (the asker's; the host refuses one that isn't the guest's), u8 kind (`AskKind`), args (7.2). |
 | 9 | AskReply | host to guest | u32 seq, u8 kind, answer (7.2). |
@@ -270,7 +270,7 @@ the tower or its pool is watched, Influence only circles round a work it knows o
 u16 amount); 10 Carrier (i32 carrier, i32 within); 11 Where (u8 where, i32 by); 12 Flags (u8: 1 asleep, 2 broken; u8 pose); 13 AimPitch
 (f32; NaN allowed); 14 Rack (u8 rockets, u8 legs); 15 Job (u8 job, u16 jobOf; v0.3.1 v031-melee: job up to ReArming); 16 Move (u8 move, i32 killer); 17 Wheel (f16 steer,
 f16 slip); 18 Charge (u8; v0.3.1: also a Medbug's sac); 19 Group (i32, `GroupOf`); v0.3.1: 20 Tip (f32, a vehicle's roll, radians); 21 Grow (u8 part + 1, u8
-0..255: a lost part a Medbug grows back). v0.3.1: Ident also carries i32 born (`BodyView.Born`, the body's first id; the picture hashes its look by it).
+0..255: a lost part a Medbug grows back); v0.3.9: 22 Marks (u16 `BodyMarks`, i32 helper, i32 helper2). v0.3.9: Ident also carries u8 rank, last. v0.3.1: Ident also carries i32 born (`BodyView.Born`, the body's first id; the picture hashes its look by it).
 
 **The guest checks** every count against section 8, every body's and place's kind against the war's kinds, side, act and pose,
 every number for being finite (v0.3.1: acts up to Ready, Brace, Skid and Stumble included; happenings up to Salve); a frame that fails is dropped and counted broken, and the guest asks for a full one.
@@ -324,6 +324,7 @@ questions a second (every one is answered by one host message). It answers `InNe
 | 22 LineWay | `LineNow` (both ends known buildings) | list `Vector2` |
 | 23 RoundsNear | f32 x, z, reach | zigzag varint |
 | 24 GuessCall | order as in frame 6 (kind `Call`) | `CallGuess` (v0.3.2; the ship's guest only, a bug guest gets the default) |
+| 25 Thought | i32 body (seen, of one of the guest's own groups) | u8 has, then `ThoughtNow` if has (v0.3.9) |
 
 Kinds 15-24 are mp-netwar's and later (`AskMore`); `AskKind` names 0-14.
 
@@ -491,3 +492,18 @@ v0.3.6 is a fixes-only update (the owner, 11 December 2026). One thing on the wi
   nothing left to do (v036-bughand), sent only where its goals are told. For the idle buttons and keys (v036-bughand).
 - **Not sent.** `WarRecords` (Records, and the end's Numbers) are read from the host's own war only; the guest shows none, as before. The bug counters added to it are not sent either.
 - **Orders, panels, ground ops, limits.** Unchanged.
+
+## 15. v0.3.9 (protocol 8): minds, medics, motions, signs
+
+One raise for the whole second half of v0.3.9 (issue 36, `docs/reports/v039-contract2.md`), so the protocol is 8 (server `PROTOCOL` 8; redeploy the lobby with it at release, not before).
+Everything here is empty until the track named fills it. Nobody raises the number again for v0.3.9.
+
+- **Body fields.** Bit 22 Marks: u16 `BodyMarks` (1 limping, 2 bandaged, 4 calls for a medic, 8 being dragged, 16 on a stretcher, 32 raises an arm), then i32 helper and i32 helper2 (the body
+  that drags him; on a stretcher the front and the back bearer; they mean something only with 8 or 16 set, and -1 is nobody). Ident gains u8 rank at its end (v039-temper).
+- **Values that ride bytes already sent.** `Act` Bandage to LeanRight; `BodyJob` Bandaging to Flanking; `GroupKind` Medics; `Made` MedicTeam.
+- **View fields, by the packer.** `GroupInfo.Status` (`SquadStatus`, at the record's end; the other side's groups are sent with None). `ManInfo` gains Rank, Temper and Marks.
+- **Panel 41 Stretchers.** A packer list of `StretcherView` (`IWar.CopyStretchers`): to the ship's guest all of them, to a bug guest those where it watches.
+- **Order `Tend`** (the last kind). Group = a Medic team of the ship's, man = a body of the ship's: go and treat him. The ship's only.
+- **Ask 25 Thought.** What one body has in mind, asked only while somebody looks at him: never in a frame, and never answered about the other side's bodies.
+- **Not sent.** Temper, but for the card's `ManInfo`.
+- **Ground ops, limits.** Unchanged.

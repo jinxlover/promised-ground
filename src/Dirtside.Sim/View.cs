@@ -47,6 +47,17 @@ public enum Act : byte
     /// <summary>v033-pit (H06): a man of ours at the rim of a Lych's pit hauling a caught mate out. v033-bomber (H08): a Mourner touching down from a glide, legs thrown forward;
     /// a Mourner falling out of the sky with a wing shot off.</summary>
     Haul, Land, Fall,
+    // ---- v0.3.9 (contract two, docs/reports/v039-contract2.md). Appended; the rules never set them until the track named fills its part. Chains for kinds with no clip: CrowdKind.cs.
+    /// <summary>v039-medics (N5): a man bandaging himself; a medic kneeling over a man, treating him; pressing on his chest.</summary>
+    Bandage, Tend, Compress,
+    /// <summary>v039-medics (N5): a medic walking backwards, both hands on a man's collar, and the man he drags; the front and the back bearer of a stretcher, and the man lying on it;
+    /// a man down who raises an arm for a medic.</summary>
+    DragMan, Dragged, BearFront, BearBack, OnStretcher, CallMedic,
+    /// <summary>v039-motions (N6): down into a trench; over a low wall.</summary>
+    DropIn, Vault,
+    /// <summary>v039-signs (N7): a sergeant's hand signal; looking over his weapon; an idle fidget; up over low cover to look or fire; firing over the top blind; leaning out at a
+    /// corner, to his left or right.</summary>
+    Signal, CheckWeapon, Fidget, PopUp, BlindFire, LeanLeft, LeanRight,
 }
 
 /// <summary>v0.1.2 (C0): what a body is doing, for the hover's job label (rts-ui W4 draws it; data/interface.json "jobs" holds the words). Every track sets
@@ -61,7 +72,14 @@ public enum BodyJob : byte
     Salvaging,
     // ---- v0.3.3 (contract), appended. v033-bomber (H08): a Mourner on a raid with a stone in its cradle (data/interface.json jobs "bombing").
     Bombing,
+    // ---- v0.3.9 (contract two), appended (data/interface.json jobs, by the name with a small first letter). v039-medics: the first four; v039-temper: going round a flank.
+    Bandaging, CarryingStretcher, CrawlingToCover, CallingMedic, Flanking,
 }
+
+/// <summary>v0.3.9 (contract two): what can be seen on a man besides his act. v039-medics sets them all: a leg wound not yet healed; a bandage on; he calls for a medic; a medic drags him
+/// (<see cref="BodyView.Helper"/>); two men carry him on a stretcher (Helper in front, Helper2 behind); he raises an arm.</summary>
+[Flags]
+public enum BodyMarks : ushort { None = 0, Limping = 1, Bandaged = 2, CallsMedic = 4, Dragged = 8, OnStretcher = 16, ArmUp = 32 }
 
 /// <summary>Build 5 (item 2): the pose a man keeps out of cover until his next order. In cover the cover decides. Poses change how well he aims and how hard he is to hit (men track).</summary>
 public enum BodyPose : byte { Stand, Crouch, Prone }
@@ -137,6 +155,13 @@ public struct BodyView
     public float Tip;
     /// <summary>v031-medbug (plan 06 round 2): the part a Medbug grows back (its PartsLost bit + 1, 0 none; the bit stays set until it has grown) and how far, 0..255: the picture scales it in.</summary>
     public byte GrowPart, Grow;
+
+    // ---- v0.3.9 (contract two). Defaults change nothing; the track named fills each.
+    /// <summary>v039-medics: what is seen on him (<see cref="BodyMarks"/>). Helper, Helper2: the bodies that drag or carry him, -1 none; they mean something only while Marks says Dragged or
+    /// OnStretcher.</summary>
+    public BodyMarks Marks; public int Helper, Helper2;
+    /// <summary>v039-temper: the rank he has earned, 0 none (his veterancy is <see cref="Level"/>).</summary>
+    public byte Rank;
 }
 
 /// <summary>A building, chamber, belt piece, track piece, trench piece, pile: things that stand still.</summary>

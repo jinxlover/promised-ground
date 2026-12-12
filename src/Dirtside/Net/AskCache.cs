@@ -14,7 +14,9 @@ public static class AskMore
     public const AskKind Unlocks = (AskKind)15, Modules = (AskKind)16, InspectBug = (AskKind)17, Kit = (AskKind)18, KitOf = (AskKind)19, Man = (AskKind)20, HoldsFire = (AskKind)21, LineWay = (AskKind)22, RoundsNear = (AskKind)23;
     /// <summary>v0.3.2 (protocol 3; contract; v032-orbit): GuessCall (an order) answered with a CallGuess through the guest's side (the ship's only).</summary>
     public const AskKind GuessCall = (AskKind)24;
-    public const byte Last = 24;
+    /// <summary>v0.3.9 (protocol 8; contract two; v039-think): what one of the guest's own bodies has in mind: u8 has, then a ThoughtNow.</summary>
+    public const AskKind Thought = (AskKind)25;
+    public const byte Last = 25;
 }
 
 /// <summary>The guest's answers, per question. Any thread; its own lock.</summary>
@@ -143,6 +145,7 @@ public sealed class AskHost
                 case AskMore.Kit: { var body = r.I32(); if (!SeenBody(body)) return false; var n = Math.Clamp(w.CopyKit(body, _kit), 0, _kit.Length); reply.List<KitSlot>(_kit.AsSpan(0, n)); return true; }
                 case AskMore.KitOf: { var of = r.I32(); if (!SeenBody(of) && !KnownBuilding(of)) return false; var n = Math.Clamp(w.CopyKitOf(of, _kit), 0, _kit.Length); reply.List<KitSlot>(_kit.AsSpan(0, n)); return true; }
                 case AskMore.Man: { var body = r.I32(); if (!SeenBody(body)) return false; var has = c.CopyMan(body, out var man); reply.Bool(has); if (has) reply.One(man); return true; }
+                case AskMore.Thought: { var body = r.I32(); if (!SeenBody(body) || !OwnGroup(c.GroupOf(body))) return false; var has = c.CopyThought(body, out var mind); reply.Bool(has); if (has) reply.One(mind); return true; } // v0.3.9 (contract two)
                 case AskMore.HoldsFire: { var body = r.I32(); if (!SeenBody(body)) return false; reply.Bool(c.ManHoldsFire(body)); return true; }
                 case AskMore.LineWay:
                     {

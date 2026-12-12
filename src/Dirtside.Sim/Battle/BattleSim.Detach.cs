@@ -158,7 +158,7 @@ public sealed partial class BattleSim
         float toNext = 0; var steps = _d.Veterancy.Levels; if (steps is not null && b.Level < steps.Length) { float from = b.Level == 0 ? 0 : steps[b.Level - 1].Xp, to = steps[b.Level].Xp; toNext = to > from ? Math.Clamp((b.Xp - from) / (to - from), 0, 1) : 0; }
         var w = WeaponOf(b); var ammo = w.Magazine > 0 ? Math.Clamp((b.Mags + b.Rounds / (float)w.Magazine) / (w.Magazines + 1), 0, 1) : 1;
         var officer = b.Group < Infantry && _squads[b.Group].Officer == i && _squads[b.Group].OfficerId == b.Id;
-        man = new ManInfo((byte)b.Role, (byte)Math.Min(255, b.Slot), b.Level, toNext, b.Full > 0 ? Math.Clamp(b.Hp / b.Full, 0, 1) : 0, b.Rounds, b.Mags, b.Grenades, b.Kit, officer, b.Where, GroupOf(body), b.Heavy, b.Broken && b.Act != Act.Dead, ammo);
+        man = new ManInfo((byte)b.Role, (byte)Math.Min(255, b.Slot), b.Level, toNext, b.Full > 0 ? Math.Clamp(b.Hp / b.Full, 0, 1) : 0, b.Rounds, b.Mags, b.Grenades, b.Kit, officer, b.Where, GroupOf(body), b.Heavy, b.Broken && b.Act != Act.Dead, ammo, b.Rank, b.Temper, b.Marks);
         return true;
     }
 }

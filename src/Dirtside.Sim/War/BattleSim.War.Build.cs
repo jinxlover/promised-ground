@@ -72,6 +72,7 @@ public sealed partial class BattleSim
             // ---- v0.3.5 (contract; BattleSim.V035.cs hooks): each track fills its own.
             case OrderKind.Recrew: RecrewOrder(o); break; // v035-orders (C11): Crew it again
             case OrderKind.TakeAlive: TakeAliveOrder(o); break; // v035-raid (C17): Take alive (a squad's war order, as the Sower's FireMission)
+            case OrderKind.Tend: TendOrder(o); break; // v0.3.9 (contract two; v039-medics): a Medic team sent to a man
         }
     }
 
