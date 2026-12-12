@@ -253,6 +253,8 @@ Read in `E:/Dirtside-data/wt/join`, 4 December 2026, the newest code. Files are 
 | **Link** | n/a / no | Section 3.2 | Scenes: kill one Psybug of a good plan, nobody wavers. Remove every link: waver, turn back, wild, and a link brings most back in 10 s. One Psybug and no tower: the spare rule refuses. Pair: under 2 in 100 ever wild | 1 |
 | **Sums** | no / no | `DOCTRINE.md` 6 | Pair: most bug dead within reach go home. Swap the two sums: battles look wrong at once | 2 |
 
+v0.3.9 adds the chain of command, orders as intent and manned defences: `docs/v039-contract.md`.
+
 ## 7. Testing, inside the user's rule ✔
 *Test only major changes or large batches. None designed over 15 minutes. Cut at 20.*
 - **Scene:** a small fixed fight in `tests/Dirtside.Sim.Tests/TacticsTests.cs`. At most 120 men and 900 bugs, 90 simulated seconds, under 10 seconds of real time. Run only the scenes of the step you built. All of them run once, at integration: about 5 minutes.

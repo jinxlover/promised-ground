@@ -3,7 +3,13 @@
 Written 4 December 2026. Kept current by whoever runs the work. **Done is marked only when it was seen working.**
 
 ## 1. What the user has asked for, newest first (these win over everything)
-**v0.3.6, fixes only (the owner's latest words, 11 December 2026; these win over every plan).** The owner:
+**v0.3.9, macro over micro, medics, and soldiers who look alive (the owner, 11-12 December 2026; the newest words).** The owner: *"start the 0.3.9 work on the basement PC"*. The pillar: *"One of the main pillars is that player agency matters in macro decisions more than in micro decisions that I want players to feel like they have the ability to micro if they want to, but that it's obvious that its more effective to play the macro strategy instead. For example troops should act intelligently on their own as opposed to other RTS games where they hardly do anything at all unless you are dirrectly moving them from point to point requiring insane levels of micromanagement."*
+- **Asked for by the owner, so not blocked by "fixes only":** the chain of command, joining and the rout; orders as intent; Hold fire that answers; back to the line; manning defences; troops, guns, vehicles and the Hive looking after themselves (answers Q1-Q15 and A-H); a medic in every squad, only medics treat and carry, and a **Medic team** that can be made and ordered; the wounded crawling to cover and limping; F12 back with a readout of what a unit is thinking; all of G1-G17 for the soldiers' look and behaviour, temper and rank per man included; no flares in this update; idle bug households fixed; unfinished buildings stopping shots.
+- The owner's 6 and 7 December rulings that crates and repair-depot runs happen only when ordered are undone by the owner: *"Yes, flip both"*.
+- *"make sure no elements overlap or crowd eachother"*: icons, badges, rings and labels.
+- Everything else stays fixes only (next paragraph). Entry page: `docs/v039-contract.md`. Built on the basement PC as pull requests; the upstairs PC releases.
+
+**v0.3.6, fixes only (the owner, 11 December 2026).** The owner:
 - *"We dont need to worry about late war and megastructures or game enders or wonders ok? The win condition was already set, destroy the high HP HQ to win, its supposed to take a few hours or even a few play sessions like other games do"*
 - *"focus on patches/fixes for now and no new features unless I specifiy"*
 - So: **no superweapons, wonders, megastructures or game enders.** The win stays: destroy the other side's headquarters. The Deep Bore is cut for good; so are meeting points with legs, the households' Shift-queue, bug raise repeats, the bug Make bar, several places acting together, Ctrl+double-click across the map and the end panel's second Numbers column. **New features wait until the owner names them.** When unsure whether something is a fix or a feature, leave it out and list it as an idea for the owner. What v0.3.6 keeps: `docs/reports/v036-strip.md`.

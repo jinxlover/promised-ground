@@ -109,8 +109,8 @@ The player says *what*. Soldiers work out *how*.
 
 | Order | What they do | Phase |
 |---|---|---|
-| **Move** | Go by a safe route, firing back | P0 |
-| **Run** | Shortest way, less careful | P1 |
+| **Move** | Go there; fight through what stands in the way, then go on (v0.3.9) | P0 |
+| **Run** | Double right click: go and don't stop | P1 |
 | **Fight forward** | Advance cover to cover, fighting | P1 |
 | **Attack / Suppress** | One target, or a patch of ground | P1 |
 | **Hold** | Stay, use the best cover. Will not withdraw unless morale breaks | P0 |
@@ -121,7 +121,7 @@ The player says *what*. Soldiers work out *how*.
 | **Repair / Salvage** | Fix, or strip for supply | P2 |
 | **Bring in** | Wounded first, or the dead | P1 |
 | **Top up** | A thinned squad near a base or Picket draws new men from Manpower. The new men are green. Disbanding near a base returns the Manpower | P2 |
-| **Occupy** | Building, roof, trench, bunker, wreck | P1 trench, P2 rest |
+| **Occupy** | Building, roof, trench, bunker, wreck. Idle squads also man empty defences when bugs come near (v0.3.9) | P1 trench, P2 rest |
 | **Take the building** | Let them choose, or pick the window to grenade, the way in and the first floor to clear | P2 |
 | **Open a wall** | Blow a new way in | P2 |
 | **Leapfrog** | Fire teams take turns | P1 |
@@ -132,16 +132,16 @@ The player says *what*. Soldiers work out *how*.
 
 **Settings per squad**
 - **Press:** *careful, normal, at all costs.* Careful squads stop when it goes bad. At all costs means exactly that, with a morale price later.
-- **Fire:** at will, return fire only, hold until I say (ambush).
+- **Fire:** at will, return fire only, hold until I say (ambush). Hold fire (v0.3.9): start nothing; once attacked, fight freely until calm.
 - **Casualties:** *rescue now, after the fight, medics only.* Attacks don't dissolve because one man fell.
-- **Re-arm:** by themselves, only by a safe route. If there isn't one they stay and say so.
+- **Re-arm:** by themselves, only by a safe route. If there isn't one they stay and say so. v0.3.9: crates too.
 - **Save ammunition:** on or off.
 - **Target first:** nearest, armour, crews, callers, aircraft.
 - **Stance:** auto, crouched, prone. Smoke, grenades and rockets can be ordered by hand.
 
 **Orders can be delayed or refused,** by pinned, broken or cut-off men, or when a shot would hit a friend. **The reason is always shown.**
 
-**Squads** can be made, joined, split, renamed and disbanded. Standard is ten: three fire teams and a leader. The most experienced man leads, and the next takes over.
+**Squads** can be made, joined, split, renamed and disbanded. Standard is ten: three fire teams and a leader. The sergeant leads and steadies the men. If he falls (v0.3.9), the squad joins a sergeant within 150 m, else the most senior man acts. Routed squads go to a steady sergeant or the hospital, heal, and join up or wait as a reserve.
 
 **Formations:** Auto, file, line, wedge, staggered, spread, ring.
 
