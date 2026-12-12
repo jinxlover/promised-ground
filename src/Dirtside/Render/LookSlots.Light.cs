@@ -10,7 +10,8 @@ public static partial class LookSlots
     static partial void Light(ref FrameConstants c, Dirtside.Sim.Battle.BattleData.PlanetLook look, DayLight? day)
     {
         var l = look.Light;
-        c.LookLight = new Vector4(l.SheenFrom, l.SheenTo, l.SkySide, l.NightFar);
+        // sheenTo at or below sheenFrom (the settings allow it): all the shine goes at sheenFrom, a hundredth wide, so the shader's smoothstep keeps an edge.
+        c.LookLight = new Vector4(l.SheenFrom, MathF.Max(l.SheenTo, l.SheenFrom + 0.01f), l.SkySide, l.NightFar);
         c.LookLight2 = new Vector4(l.Through, l.ThroughPower, l.Coat, l.ThroughDepth);
     }
 }

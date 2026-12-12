@@ -12,11 +12,12 @@ namespace Dirtside.Render.Rt;
 /// v0.3.8 (light, G15): how burnt the ground is round where the camera looks, for the bounce rays (rt_ambient.comp ambGround): burnt ground throws almost no light
 /// back. A small picture (<see cref="Side"/> squared, one byte a square of <see cref="Metres"/>), read from the war's own record of the soil (<see cref="Earth.Soil"/>, its
 /// burnt share). It is refilled a few rows a frame (<see cref="RowsAFrame"/>) round the focus, snapped to <see cref="Snap"/> m, and sent whole to the card when a fill is
-/// done, so the card never sees half of a fill. 16 KB on the card. Allocates nothing after it is made.
+/// done, so the card never sees half of a fill. A new fill starts only when the snapped focus moved or the earth changed (its change count, as GroundTiles reads it),
+/// and otherwise once every <see cref="Refresh"/> frames in case. 16 KB on the card. Allocates nothing after it is made.
 /// </summary>
 public sealed unsafe class BurntNear : IDisposable
 {
-    public const int Side = 128, RowsAFrame = 16;
+    public const int Side = 128, RowsAFrame = 16, Refresh = 240;
     public const float Metres = 2f, Snap = 32f;
 
     private readonly GpuContext _gpu;
@@ -24,7 +25,8 @@ public sealed unsafe class BurntNear : IDisposable
     private readonly LiveBuffer<byte> _send;
     private readonly VkBufferImageCopy[] _copy = new VkBufferImageCopy[1];
     private double _fillX, _fillZ; // the corner of the fill under way (map metres)
-    private int _row = -1;
+    private double _heldX = double.NaN, _heldZ = double.NaN; // the corner of the last fill finished
+    private int _row = -1, _seen = -1, _idle;
     private bool _due;
 
     /// <summary>The picture (R8, ShaderReadOnlyOptimal outside <see cref="Record"/>).</summary>
@@ -57,9 +59,16 @@ public sealed unsafe class BurntNear : IDisposable
     {
         if (_row < 0)
         {
-            // A new fill, centred on the focus snapped to Snap metres, so a camera that drifts doesn't start one every frame.
-            _fillX = Math.Round(focusX / Snap) * Snap - Side * Metres * 0.5;
-            _fillZ = Math.Round(focusZ / Snap) * Snap - Side * Metres * 0.5;
+            // A new fill, centred on the focus snapped to Snap metres, so a camera that drifts doesn't start one every frame; none while the patch and the earth
+            // stand as they were (the count is taken as the fill starts, so a change during it brings another).
+            var fx = Math.Round(focusX / Snap) * Snap - Side * Metres * 0.5;
+            var fz = Math.Round(focusZ / Snap) * Snap - Side * Metres * 0.5;
+            var changes = earth.Changes.Count;
+            if (fx == _heldX && fz == _heldZ && changes == _seen && ++_idle < Refresh) return;
+            _idle = 0;
+            _seen = changes;
+            _fillX = fx;
+            _fillZ = fz;
             _row = 0;
         }
         var end = Math.Min(_row + RowsAFrame, Side);
@@ -74,6 +83,8 @@ public sealed unsafe class BurntNear : IDisposable
         _filling.CopyTo(_send.Span);
         _send.Flush();
         Corner = new Vector2((float)_fillX, (float)_fillZ);
+        _heldX = _fillX;
+        _heldZ = _fillZ;
         _due = true;
         _row = -1;
     }

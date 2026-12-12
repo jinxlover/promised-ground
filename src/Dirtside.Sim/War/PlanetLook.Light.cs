@@ -39,7 +39,7 @@ public sealed partial class BattleData
             static void In(string name, float v, float lo, float hi) { if (!(float.IsFinite(v) && v >= lo && v <= hi)) throw new InvalidDataException($"planet.json look.light.{name}: {v} is out of range"); }
             if (!(float.IsFinite(sunDisc) && sunDisc > 0 && sunDisc < 0.2f)) throw new InvalidDataException($"planet.json look.light.sunDisc: {sunDisc} is out of range");
             In("sheenFrom", sheenFrom, 0, 1); In("sheenTo", sheenTo, 0, 1);
-            if (sheenTo <= sheenFrom) throw new InvalidDataException($"planet.json look.light.sheenTo: {sheenTo} must be above sheenFrom ({sheenFrom})");
+            // sheenTo at or below sheenFrom is allowed (the settings let a player set it): the shine then goes all at once at sheenFrom (Render/LookSlots.Light.cs).
             In("skySide", skySide, 0, 1); In("nightFar", nightFar, 1, 10); In("through", through, 0, 4); In("throughPower", throughPower, 1, 64); In("throughDepth", throughDepth, 0, 2);
             In("coat", coat, 0, 2); In("contactReach", contactReach, 0.1f, 10); In("contactSteps", contactSteps, 2, 64); In("contactThick", contactThick, 0.01f, 3); In("contactShade", contactShade, 0, 1);
             In("localContrast", localContrast, 0, 2); In("adaptStops", adaptStops, 0, 3); In("adaptSeconds", adaptSeconds, 0.05f, 60); In("adaptNight", adaptNight, 0, 3);

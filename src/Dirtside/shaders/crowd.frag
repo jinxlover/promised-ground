@@ -74,9 +74,12 @@ vec3 bugDots(float size)
     {
         vec3 c = 0.25 + 0.5 * vec3(hash31(i + 11.0), hash31(i + 23.0), hash31(i + 37.0));
         // v0.3.8 (light, G16): never narrower than about a rendered pixel (size is a pixel in pattern units, cell one cell's), so far off a dot covers its pixel
-        // and TAA keeps it, where a smaller one fell between the jittered samples and was averaged away. Its brightness stays as it was.
-        float r = max(0.10 + 0.10 * hash31(i + 5.0), 0.75 * size / cell);
-        star = (1.0 - smoothstep(r * 0.35, r, length(f - c))) * (0.55 + 0.45 * hash31(i + 71.0));
+        // and TAA keeps it, where a smaller one fell between the jittered samples and was averaged away. Its light stays as it was: a dot widened past its own
+        // radius is dimmed by (own radius / new radius) squared, so it carries the same light spread wider, and the far mean below still matches it.
+        float own = 0.10 + 0.10 * hash31(i + 5.0);
+        float r = max(own, 0.75 * size / cell);
+        float keep = own / r;
+        star = (1.0 - smoothstep(r * 0.35, r, length(f - c))) * (0.55 + 0.45 * hash31(i + 71.0)) * keep * keep;
     }
     // The mean brightness of a cell, for when the dots are smaller than a pixel.
     float mean = share * 0.011;
