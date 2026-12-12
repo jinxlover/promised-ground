@@ -42,14 +42,17 @@ public sealed unsafe class GroundTiles : IDisposable
         public int Level, X, Z; public float Low, High; public float Size; public Vector2 Corner; public Vector3 Min, Max; public GroundPatch Patch; public bool Cut; public float Distance;
         /// <summary>v0.3.8 (shore, G19b): standing water may lie here (ground.frag's river shore, bog or wheel ruts in its untouched land, or anything changed: crater
         /// floors), so GroundPass may draw it with the near shader's traced mirror past the relief's reach.
-        /// v0.3.8 (speed back, ground P1): only where the traced mirror can really show: the untouched land's own water (MayHoldWater, or steep: Steep), or a change
-        /// page under or within a metre of it dug deeper than 0.25 m (DeepRise). A footprint or a shallow scrape no longer counts. Set in Prepare once the frame's
-        /// changes are copied, so it never lags the texels the card reads.</summary>
+        /// v0.3.8 (speed back, ground P1): only where the traced mirror can really show: the untouched land's own water (MayHoldWater), or changed ground that is
+        /// steep (BaseSteep) or has a change page under or within a metre of it dug deeper than 0.25 m (DeepRise). A footprint or a shallow scrape on flat ground no
+        /// longer counts. Set in Prepare once the frame's changes are copied, so it never lags the texels the card reads.</summary>
         public bool Water;
+        /// <summary>v0.3.8 (speed back, ground P1): the untouched land's slope here is over SteepSlope somewhere (Steep). Kept apart from Water so a steep square
+        /// takes the mirror only where main's drew it: within the relief's reach (GroundPass.Land: every near square had it) or with a change page (main's Water).</summary>
+        internal bool BaseSteep;
         internal bool BaseWater; internal ChangeTile? Changed;
     }
 
-    private sealed class BaseTile { public int Layer = -1; public long Used; public float[] Height = null!; public uint[] Kind = null!; public float Low, High; public bool Water; }
+    private sealed class BaseTile { public int Layer = -1; public long Used; public float[] Height = null!; public uint[] Kind = null!; public float Low, High; public bool Water, Steep; }
     /// <summary>A change layer. v0.3.8 (speed back, ground P1): Deep holds one bit for each Earth page of the layer's 6 x 6 window (row by row from its corner page) that was ever copied
     /// with a rise under <see cref="DeepRise"/>; never cleared while the layer lives (a filled hole stays marked: only ever too many water squares, never too few).</summary>
     internal sealed class ChangeTile { public int Level, X, Z, Layer; public long Used; public bool Trench; public int X0, Z0, X1 = -1, Z1 = -1; public int SX0, SZ0, SX1 = -1, SZ1 = -1; public ulong Deep; }
@@ -126,7 +129,7 @@ public sealed unsafe class GroundTiles : IDisposable
             if (t.SX1 >= t.SX0 && (_frame + t.Layer) % 16 == 0) { Grow(ref t.X0, ref t.Z0, ref t.X1, ref t.Z1, t.SX0, t.SZ0, t.SX1, t.SZ1); t.SX0 = t.SZ0 = 0; t.SX1 = t.SZ1 = -1; }
             if (t.X1 >= t.X0) PutChange(t);
         }
-        foreach (var n in _nodes) n.Water = n.BaseWater || n.Changed is { } c && DeepNear(n, c); // v0.3.8 (speed back, ground P1): after the copies, as the card will read them
+        foreach (var n in _nodes) n.Water = n.BaseWater || n.Changed is { } c && (n.BaseSteep || DeepNear(n, c)); // v0.3.8 (speed back, ground P1): after the copies, as the card will read them
         if (_cursor > 0) _staging.Flush(_cursor);
         LastUploadBytes = _cursor; LastMs = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
     }
@@ -168,7 +171,7 @@ public sealed unsafe class GroundTiles : IDisposable
 
     private void Finish(Node n)
     {
-        var b = _base[(n.Level, n.X, n.Z)]; n.Patch.Layers = new Vector4(b.Layer, -1, 0, 0); n.Patch.Change = new Vector4(0, 0, 0, Quads / n.Size); n.Cut = false; n.BaseWater = b.Water; n.Changed = null;
+        var b = _base[(n.Level, n.X, n.Z)]; n.Patch.Layers = new Vector4(b.Layer, -1, 0, 0); n.Patch.Change = new Vector4(0, 0, 0, Quads / n.Size); n.Cut = false; n.BaseWater = b.Water; n.BaseSteep = b.Steep; n.Changed = null;
         var cl = Math.Max(n.Level, ChangeMinLevel); var shift = cl - n.Level; int tx = n.X >> shift, tz = n.Z >> shift;
         if (ChangeAt(cl, tx, tz) is not { } t) return;
         var scale = ChangeCells / SizeOf(cl); n.Patch.Layers.Y = t.Layer; n.Cut = t.Trench; n.Changed = t; // v0.3.8 (shore): changed ground may hold crater water (speed back P1: where dug deep, DeepNear)
@@ -186,7 +189,7 @@ public sealed unsafe class GroundTiles : IDisposable
             var (x, z, level, t) = _missing[row / (BaseTexels / 4)]; var first = row % (BaseTexels / 4) * 4; var step = (double)SizeOf(level) / Quads; double x0 = (double)x * SizeOf(level), z0 = (double)z * SizeOf(level);
             for (var j = first; j < first + 4; j++) for (var i = 0; i < BaseTexels; i++) { t.Height[j * BaseTexels + i] = _earth.Land.Sample(x0 + (i - BaseBorder) * step, z0 + (j - BaseBorder) * step, out var kind); t.Kind[j * BaseTexels + i] = kind.Pack(); }
         });
-        foreach (var (_, _, level, t) in _missing) { t.Low = float.MaxValue; t.High = float.MinValue; foreach (var h in t.Height) { t.Low = Math.Min(t.Low, h); t.High = Math.Max(t.High, h); } t.Water = MayHoldWater(t.Kind) || Steep(t.Height, SizeOf(level) / Quads); }
+        foreach (var (_, _, level, t) in _missing) { t.Low = float.MaxValue; t.High = float.MinValue; foreach (var h in t.Height) { t.Low = Math.Min(t.Low, h); t.High = Math.Max(t.High, h); } t.Water = MayHoldWater(t.Kind); t.Steep = Steep(t.Height, SizeOf(level) / Quads); }
     }
 
     /// <summary>v0.3.8 (speed back, ground P1): the untouched land's slope (as ground.vert makes it, over one grid step and over two) over <see cref="SteepSlope"/>
