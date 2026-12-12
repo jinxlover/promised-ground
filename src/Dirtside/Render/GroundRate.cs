@@ -13,6 +13,8 @@ namespace Dirtside.Render;
 /// least planet.json look.frames.groundCoarse metres of ground (where ground.frag has already faded its finest detail), else 1x1. Only the land's own pipeline reads it
 /// (Ground/GroundPass.cs DrawLand, in its own scope: SceneTargets.Begin with the rate image); units, buildings, trenches, stones, grass, plants and the gore shade every
 /// pixel. Made only on a card that can (GpuContext.RateTexel &gt; 0); without, nothing changes. Not a player setting.
+/// v0.3.8 (speed, G06): where every pixel of the block covers at least look.frames.groundCoarser metres (the farthest ground), once per 4x4 pixels, on a card that lists 4x4
+/// (GpuContext.RateFour; else 2x2 stays the coarsest). ground.frag already corrects its texture levels for any rate (v0.3.7 F27).
 /// </summary>
 public sealed unsafe class GroundRate : IDisposable
 {
@@ -54,15 +56,15 @@ public sealed unsafe class GroundRate : IDisposable
     }
 
     /// <summary>After the depth prepass (depth readable), before the shading scope: the rate image for this frame. <paramref name="coarse"/>: metres of ground a pixel
-    /// from which the land is shaded once per 2x2 pixels.</summary>
-    public void Record(CommandBuffer commands, FrameLighting frame, float coarse)
+    /// from which the land is shaded once per 2x2 pixels; <paramref name="coarser"/>: once per 4x4 (v0.3.8, G06; not on a card without 4x4).</summary>
+    public void Record(CommandBuffer commands, FrameLighting frame, float coarse, float coarser)
     {
         // Last frame's land read it as its rate; this frame writes it.
         _image.Transition(commands, VkImageLayout.General, VkPipelineStageFlags.FragmentShadingRateAttachmentBitKHR | VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.ComputeShaderBit,
             VkAccessFlags.None, VkAccessFlags.ShaderWriteBit, discard: true);
         commands.BindPipeline(VkPipelineBindPoint.Compute, _pipeline);
         commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _layout, 0, [frame.Set, _sets[0]], []);
-        commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero, new Push { Params = new Vector4(MathF.Max(1e-3f, coarse), Texel, 0f, 0f) });
+        commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero, new Push { Params = new Vector4(MathF.Max(1e-3f, coarse), Texel, _gpu.RateFour ? MathF.Max(MathF.Max(1e-3f, coarse), coarser) : 0f, 0f) });
         commands.Dispatch((_image.Width + 7) / 8, (_image.Height + 7) / 8, 1);
         _image.Transition(commands, VkImageLayout.FragmentShadingRateAttachmentOptimalKHR, VkPipelineStageFlags.ComputeShaderBit, VkPipelineStageFlags.FragmentShadingRateAttachmentBitKHR,
             VkAccessFlags.ShaderWriteBit, VkAccessFlags.FragmentShadingRateAttachmentReadBitKHR);

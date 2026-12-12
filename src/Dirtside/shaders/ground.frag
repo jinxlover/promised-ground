@@ -18,6 +18,7 @@ layout(location = 0) out vec4 outColour;
 
 void main()
 {
+    // ---- ground track ----
     vec2 wrapped = worldPosition.xz + pc.origin.xy, whole = worldPosition.xz + pc.origin.zw;
     // v0.3.7 (F27): where the far ground is shaded once per 2x2 pixels (Render/GroundRate.cs), the card's differences span two pixels, so that square took a blurrier
     // texture level and faded its detail early, and stood out from its full-rate neighbours as a mosaic. A fragment's own size (gl_FragCoord moves by it) brings them
@@ -218,6 +219,7 @@ void main()
     // v0.1.7 (item 4): under the card's own pools the floor is seen through the liquid, tinted and darker with depth, without a shine of its own (liquid_common.glsl).
     { float under_; lit.albedo *= poolSwallows(worldPosition, whole, under_); lit.roughness = mix(lit.roughness, 1.0, under_); lit.metallic *= 1.0 - under_; }
     lit.occlusion = mix(1.0, s.ao, 0.85) * mix(1.0, 0.95, smoothstep(-0.2, -1.3, sunk));
+    // ---- shore track: water ----
     if (puddle > 0.0)
     {
         // Water: muddy, level, with a breath of wind on it; most of its light is the sky's (the metal share stands in for a strong mirror).

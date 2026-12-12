@@ -31,7 +31,7 @@ public sealed unsafe class SsaoPass : IDisposable
     public SsaoPass(GpuContext gpu, FrameLighting frame, SceneTargets scene)
     {
         _gpu = gpu;
-        _frameSet = frame.Set;
+        _frame = frame;
         try
         {
         var usage = VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit;
@@ -60,7 +60,7 @@ public sealed unsafe class SsaoPass : IDisposable
         }
     }
 
-    private readonly VkDescriptorSet _frameSet;
+    private readonly FrameLighting _frame; // v0.3.8 (contract): set 0 is per frame slot, so its set is read each frame
 
     /// <summary>Puts both images in General layout once (before the first frame records anything that reads them).</summary>
     public void Prepare(CommandBuffer commands)
@@ -82,7 +82,7 @@ public sealed unsafe class SsaoPass : IDisposable
         if (!enabled)
             return;
         commands.BindPipeline(VkPipelineBindPoint.Compute, _pipeline);
-        commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _layout, 0, [_frameSet, _sets[0]], []);
+        commands.BindDescriptorSets(VkPipelineBindPoint.Compute, _layout, 0, [_frame.Set, _sets[0]], []);
         var groupsX = (Output.Width + 7) / 8;
         var groupsY = (Output.Height + 7) / 8;
 
