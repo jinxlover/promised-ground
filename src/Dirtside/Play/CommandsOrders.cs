@@ -187,7 +187,7 @@ public sealed partial class Commands
     private void RightDown(PlayContext c, PlayInput input)
     {
         // What the button does was decided once this frame (Hover, CommandsIntent.cs), so the badge by the pointer never says one thing while the click does another.
-        var again = _now - _rightAt < ForceWindow(c); _rightAt = _now; if (!Loose(c)) return; _force = again; // item 24: loose men split off now; a double right-click forces the order, the new squad's if they were just split (0.35 s)
+        var again = _now - _rightAt < ForceWindow(c) && Vector2.Distance(input.Mouse, _rightPos) <= ForcePixels(c); /* v0.3.9 (v039-orders): two quick clicks on two places are two orders */ _rightAt = _now; _rightPos = input.Mouse; if (!Loose(c)) return; _force = again; // item 24: loose men split off now; a double right-click forces the order, the new squad's if they were just split (0.35 s)
         if (_menN == 0 && _now - _splitAt < ForceWindow(c)) Hover(c, input.Mouse, true); // the new squad is in hand: what the click does is asked again
         _rPress = input.Mouse; _rAt = _at; _rHeld = 0; _then = input.Shift; _swallow = false; _planN = _ghostN = 0; _points = false;
         _rBug = _want == Want.Attack ? _wantBug : -1; _faceMode = _want == Want.Face; _rFollow = _want == Want.Follow ? _wantUnder : -1; _rEnter = _want == Want.Enter; _rWant = _want is Want.Mend or Want.Repair or Want.Wrench or Want.Clear or Want.Labour or Want.FireHere /* v0.3.5 (v035-orders) */ ? _want : Want.None; _rDir = _wantDir; _rWhat = _wantWhat; /* v0.3.2 (v032-workers): labourers sent */ _rMend = _wantHouse; _rBody = _wantBody; _rWantAt = _wantAt; /* Build 5 (C5): the intent, as decided now */
@@ -211,7 +211,7 @@ public sealed partial class Commands
         if (_rAt is { } to) Go(c, OrderKind.Move, to, then: _then);
     }
 
-    private float _rightAt = -9; private bool _force, _forceSaid; private int _ringMen; private int _ringWas = -1; private string _ringWords = "";
+    private float _rightAt = -9; private Vector2 _rightPos; private bool _force, _forceSaid; private int _ringMen; private int _ringWas = -1; private string _ringWords = "";
     /// <summary>What a forced squad's card says (the rules' Doing).</summary>
     private const string Forced = "Running (forced)";
     /// <summary>v0.3.1 (v031-medbug, plan 06 B.3): what a double right-click does: for men they go whatever the danger; for bugs (a war played as the bugs, data/bug_names.json hint.charge) they charge.</summary>
@@ -225,6 +225,8 @@ public sealed partial class Commands
     }
     /// <summary>Seconds a split, and a first right-click, are remembered for a forced order (weapons.json commands.forceWindow).</summary>
     private static float ForceWindow(PlayContext c) => c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Commands.ForceWindow : 0.35f;
+    /// <summary>v0.3.9 (v039-orders): pixels between two right-clicks that still make one double right-click (weapons.json commands.forcePixels).</summary>
+    private static float ForcePixels(PlayContext c) => c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Commands.ForcePixels : 12;
 
     /// <summary>v0.1.2 (sergeant W5; the owner: right-clicking an enemy makes the squad engage intelligently): each squad in hand is told onto the bug (Attack, What = -10 - its Id); its
     /// sergeant takes places in reach of it, in cover, and puts it first (War/BattleSim.War.Sergeant.cs). Guns and vehicles go at it as before.</summary>

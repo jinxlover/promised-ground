@@ -22,8 +22,8 @@ public sealed partial class BattleSim
     private bool BuildBusy(Squad q) => _w is not null && q.Trade is Trade.Engineers or Trade.Plough && q.Hand == 0 && Site(q) is { } s && (Wants(s) || HoleToFill(s));
     /// <summary>This order will wait in the squad's queue (Shift, and it is busy).</summary>
     private bool Queued(Squad q, in Told o) => o.Then && Walks(o.Kind) && (Busy(q) || BuildBusy(q));
-    /// <summary>Hold fire as it works now: an attack order suspends it (only in a war).</summary>
-    private bool HoldsFire(Squad q) => q.HoldFire && !(_w is not null && q.Suspended);
+    /// <summary>Hold fire as it works now: v0.3.9 (v039-orders, Q12): once attacked they fight freely until it has been calm (only in a war; War/BattleSim.War.Intent.cs).</summary>
+    private bool HoldsFire(Squad q) => q.HoldFire && !(_w is not null && Provoked(q));
 
     /// <summary>A squad's order from the player: now, or after what it does (Shift). False: not one of these.</summary>
     private bool GiveHands(Squad q, in Told o, float x, float z)

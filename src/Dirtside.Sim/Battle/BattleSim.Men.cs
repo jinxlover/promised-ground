@@ -100,7 +100,7 @@ public sealed partial class BattleSim
     private void Look(int i, ref Body b, Squad q, FxList fx)
     {
         if (b.Target >= 0 && !_s[b.Target].Alive) b.Target = -1; if (q.SeenN == 0 || b.Reload > 0) { if (q.SeenN == 0) { b.Target = -1; if (_w is not null) AimsAtWall(i, ref b, q, WeaponOf(b), fx); } return; } // build: with no bug in sight an attack fires at walls
-        var gun = b.Role == Role.Gunner; var marks = b.Role == Role.Marksman; var eye = EyeOf(b); int one = -1, two = -1, three = -1; float s1 = 1e9f, s2 = 1e9f, s3 = 1e9f; var w = WeaponOf(b); var open = q.Near > 0 || _tick - q.Opened < 100; var from = _w is null ? _d.Squads.FireFrom : OpensFrom(q); if (QuietOf(i) is var quiet && quiet != 0) from = quiet == 1 ? MathF.Min(from, 12) : MathF.Max(from, _d.Squads.FireFrom); // v0.1.1: his own hold fire (12 m: as a squad holding fire)
+        var gun = b.Role == Role.Gunner; var marks = b.Role == Role.Marksman; var eye = EyeOf(b); int one = -1, two = -1, three = -1; float s1 = 1e9f, s2 = 1e9f, s3 = 1e9f; var w = WeaponOf(b); var open = q.Near > 0 || _tick - q.Opened < 100; var from = _w is null ? _d.Squads.FireFrom : OpensFrom(q); if (QuietOf(i) is var quiet && quiet != 0 && !(quiet == 1 && _w is not null && Provoked(q)) /* v0.3.9 (v039-orders): he answers with his squad */) from = quiet == 1 ? MathF.Min(from, _d.Intent.QuietRange) : MathF.Max(from, _d.Squads.FireFrom); // v0.1.1: his own hold fire (12 m: as a squad holding fire)
         var arc = _w is not null ? SectorArc(q, b.Slot) : q.Arc; var given = _w is not null && (uint)b.Slot < (uint)q.PlanTarget.Length ? q.PlanTarget[b.Slot] : -1; // v0.1.2 (sergeant W5): his side and his given target
         for (var n = 0; n < q.SeenN; n++)
         {
@@ -115,7 +115,7 @@ public sealed partial class BattleSim
         if (_w is not null && b.Target < 0) AimsAtWall(i, ref b, q, w, fx);
         if (b.Target >= 0 && b.Target != before && _tick - b.LastDeed > 60) { b.LastDeed = _tick; ref var s = ref _s[b.Target]; fx.Decide(i, false, Choice.Fire, s.Kind == BeadleKind ? Why.Leader : s.Kind is Shoveller or BierKind || s.Kind == VergerKind /* v0.3.3 (v033-hill) */ ? Why.OpenSide : gun ? Why.InMyArc : Why.Nearest, s.X, s.Z, b.Target); }
         if (b.Role == Role.Launcher && b.Mounds > 0 && b.Wait <= 0 && b.Press < 0.5f) Launcher(i, ref b, q, eye, fx);
-        if (b.Grenades > 0 && b.Grenade <= 0 && q.Near > 0 && !HoldsFire(q) && QuietOf(i) != 1) Grenades(i, ref b, q, fx); // v0.1.2 (sergeant W5): into a crowd of sergeant.grenadeCrowd with none of ours near, never under Hold fire (was a 35% dice)
+        if (b.Grenades > 0 && b.Grenade <= 0 && q.Near > 0 && !HoldsFire(q) && (QuietOf(i) != 1 || _w is not null && Provoked(q))) Grenades(i, ref b, q, fx); // v0.1.2 (sergeant W5): into a crowd of sergeant.grenadeCrowd with none of ours near, never under Hold fire (was a 35% dice)
     }
 
     /// <summary>v0.1.3 (orders, #9): what a man's rounds would put through a bug's plate from here, 0 (they glance off) to 1, as a round's hit reckons it (Fight.cs RoundHit) for its

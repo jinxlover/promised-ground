@@ -124,7 +124,7 @@ public sealed partial class BattleSim
     /// <param name="harm">v0.3.2 (playtest, item 7): what did it, for the count of what took our people (kept for him if he goes down and bleeds out).</param>
     private void HurtPerson(int i, float damage, Vector3 push, float torn, float at, float downShare, ushort cause = 0, LossCause harm = LossCause.Other)
     {
-        HarmIs(i, harm); ref var b = ref _b[i]; if (_on != 0) { if (On(CheatKind.OursLive)) { b.Hurt = 1; return; } if (On(CheatKind.OneHit)) { Kill(i, push, torn, at, cause); return; } }
+        HarmIs(i, harm); ref var b = ref _b[i]; if (harm is LossCause.Bites or LossCause.BugFire or LossCause.BugSpit && b.Side == Side.Humans && (uint)b.Group < (uint)_squads.Length) _squads[b.Group].HurtAt = (int)_tick; /* v0.3.9 (v039-orders) */ if (_on != 0) { if (On(CheatKind.OursLive)) { b.Hurt = 1; return; } if (On(CheatKind.OneHit)) { Kill(i, push, torn, at, cause); return; } }
         var fresh = b.Hurt <= 0 && _w is not null; if (b.Kit != 0 || b.Level > 0) damage /= 1 + ArmourOf(b, push); /* shell plate, the veteran's slabs, front and sides (BattleSim.War.Kit.cs) */ b.Hp -= damage; b.Hurt = 1; b.Nerve -= damage * 0.15f; Spilled(b, damage); /* Build 5: the wound spills (BattleSim.Liquid.cs) */
         if (b.Hp > 0) { if (fresh) b.Xp += _d.Veterancy.Wound; return; } /* a wound lived through (not one within a second of the last) */ if (b.Role == Role.Driver) { Kill(i, push, 1, at, cause); return; }
         if (b.Down) { Tally.DownKilled++; Kill(i, push, torn, at, cause); return; }

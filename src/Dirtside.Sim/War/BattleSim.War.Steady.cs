@@ -25,7 +25,7 @@ public sealed partial class BattleSim
         if (man < 0) return; s.Officer = man; s.OfficerId = _b[man].Id;
     }
     /// <summary>The distance at which this squad opens fire by itself.</summary>
-    private float OpensFrom(Squad q) => HoldsFire(q) ? 12 : _d.Squads.FireFrom * (_d.Steady.Far + (_d.Steady.Near - _d.Steady.Far) * q.Sure);
+    private float OpensFrom(Squad q) => HoldsFire(q) ? _d.Intent.QuietRange : _d.Squads.FireFrom * (_d.Steady.Far + (_d.Steady.Near - _d.Steady.Far) * q.Sure);
     /// <summary>Times the ordinary spread of their rounds.</summary>
     private float Aims(Squad q) => 1 - Math.Clamp(_d.Steady.Aim, 0, 0.95f) * q.Sure;
     /// <summary>Where this squad's broken men run to. Any thread, reads only. In a war: away from the bugs it knows of (<see cref="Lives"/>), never home to the ship far away.</summary>
