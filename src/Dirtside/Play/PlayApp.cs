@@ -392,7 +392,8 @@ public sealed partial class PlayApp : IKeysHost
     {
         var stall = _gpu.LastStall; var r = Real;
         return FormattableString.Invariant($"fast time: {_effective}x asked, {RealSpeed:0.0}x real; last batch asked {_lastAsk}, did {_lastDone} ticks in {_fastMs:0.00} ms (Show {r?.ShowMs ?? 0:0.000} ms), {_msPerTick:0.00} ms a tick; since the start {_batches} batches, {_batchTicks} ticks ({(_batches > 0 ? _batchTicks / (double)_batches : 0):0.0} a batch), {r?.ClockStops ?? 0} ended by the clock; the main thread {_mainMs:0.0} ms a frame")
-            + $"\n  uploads: {_gpu.UploadTop(5)}\n  " + FormattableString.Invariant($"waited for the card outside a frame's turn {_gpu.MidFrameWaits} times{(stall == "" ? "" : $", the last at {stall}")}");
+            + $"\n  uploads: {_gpu.UploadTop(5)}\n  " + FormattableString.Invariant($"waited for the card outside a frame's turn {_gpu.MidFrameWaits} times{(stall == "" ? "" : $", the last at {stall}")}")
+            + FormattableString.Invariant($"\n  close-up share {Dirtside.Render.HeroShare.Last.X:0.00} (view {_c?.Camera.ViewWidthMetres ?? 0:0} m wide, {Dirtside.Render.HeroShare.Last.Y * 100:0.0} cm a pixel, eye {Dirtside.Render.HeroShare.Last.Z:0} m from the focus)"); // v0.3.8 (speed, G03)
     }
     private int _fastAsk, _fastDone; private string _fastWhy = ""; private double _fastMs, _mainMs; private long _workAt; private readonly Action _fastStep;
     /// <summary>The rules' share beside the card in fast time: what is left of one frame at app.fastFps after the frame's own work, at most the frame budget. v0.3.7 (pace, F03):
@@ -427,7 +428,7 @@ public sealed partial class PlayApp : IKeysHost
         _sound!.Volume = Settings.Volume * (_menu.Open ? AudioData.Current.MenuDuck : 1); var master = Master(); _sound.Audio.Levels(master, Settings.InterfaceVolume, Settings.AmbienceVolume); _sound.Music(Fighting(), _menu.Front, Settings.MusicVolume * master); /* v0.1.2 (app): master, interface, ambience, quiet behind */ _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect, _camera.OriginX, _camera.OriginZ); _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");
         if (_menu.Open) _menu.Draw(ui); else if (_bare.On) { c.Labels.Skip(); BareNote(ui); } else { ui.Deeds = c.Deeds; foreach (var p in _parts) { p.Draw(c, ui); _watch.Lap(p.Name); } c.Labels.Draw(ui, input.Mouse); _watch.Lap("Labels"); _script?.Draw(ui); TopLine(c, ui); RealSpeedLine(c, ui); SlowedLine(c, ui); if (_online is not null) OnlineEnding(ui); else if (!Setup.Spectate) Ending(ui); } _online?.Draw(ui, Now, _menu.Open || _bare.On); /* v0.3: over the menu too: the war goes on behind it; with the interface hidden only the line of where the war stands */ SaveWords(ui); ui.End(); _watch.Lap("window");
         if (!_swapchain.TryAcquire(out var image, out var poor)) { _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); return; }
-        _watch.Lap("waiting for the screen"); if (_wantReport) { _wantReport = false; _photo = true; _swapchain.RequestCapture(); } AskShot(); var (wrote, waited) = (_gpu.RecordMs, _gpu.WaitMs); _gpu.WhileWaiting = _whileWaiting; try { _picture.Draw(_index++, commands => _swapchain.RecordBlit(commands, image, _picture.Renderer.Output, Over, cover: true), _swapchain.SyncFor(image)); } finally { _gpu.WhileWaiting = null; } TookShot();
+        _watch.Lap("waiting for the screen"); if (_wantReport) { _wantReport = false; _photo = true; _swapchain.RequestCapture(); } AskShot(); var (wrote, waited) = (_gpu.RecordMs, _gpu.WaitMs); _picture.Renderer.Lap ??= _lap ??= _watch.Lap; /* v0.3.8 (speed, G01): choosing what to draw, timed by name */ _gpu.WhileWaiting = _whileWaiting; try { _picture.Draw(_index++, commands => _swapchain.RecordBlit(commands, image, _picture.Renderer.Output, Over, cover: true), _swapchain.SyncFor(image)); } finally { _gpu.WhileWaiting = null; } TookShot();
         _drawn = _time; _watch.Add("writing for the card", _gpu.RecordMs - wrote); _watch.Add("the card", _gpu.WaitMs - waited); _watch.Skip(); if (!_swapchain.Present(image) || poor) _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); _watch.Lap("waiting for the screen"); if (_photo) Photographed(c); Measured();
     }
 
@@ -445,12 +446,13 @@ public sealed partial class PlayApp : IKeysHost
         _photo = false; Wait(); (int, int, byte[])? picture = null; try { picture = _swapchain.TakeCapture(); } catch (InvalidOperationException e) { GameLog.Say(Area.Graphics, "WRONG: no picture for the report: " + e.Message); } _watch.Report = ProblemReport.Save(_watch.Report is { WordsIn: false } r ? r.Words : "", _tape, Settings, Real is { } real ? ProblemReport.State(real, c) : GuestState(), picture);
     }
 
-    private double _lastFrame;
+    private double _lastFrame; private Action<string>? _lap;
     /// <summary>The frame is done: where its time went, and a line in the log if it was a slow one.</summary>
     private void Measured()
     {
         var now = Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency; var ms = _lastFrame > 0 ? now - _lastFrame : 0; _lastFrame = now; if (_index == 5 && Battles == 1) Unmark(); if (ms <= 0 || ms > 5000) return; var (part, worst) = _watch.End(ms); _sinceSlow += ms / 1000;
-        if (ms > 50 && _sinceSlow > 2 && _index > 60 && _script is null) { _sinceSlow = 0; GameLog.Say(Area.Graphics, FormattableString.Invariant($"A slow frame: {ms:0} ms, {part} {worst:0} ms")); }
+        // v0.3.8 (speed, G01): script runs log their slow frames too, marked; never in a battle's first 60 frames (the ground fills without a budget in its first 20, Picture.cs).
+        if (ms > 50 && _sinceSlow > 2 && _index > 60) { _sinceSlow = 0; GameLog.Say(Area.Graphics, FormattableString.Invariant($"A slow frame{(_script is null ? "" : " (scripted)")}: {ms:0} ms, {part} {worst:0} ms")); }
     }
 
     private static void Typed(PlayInput i)
