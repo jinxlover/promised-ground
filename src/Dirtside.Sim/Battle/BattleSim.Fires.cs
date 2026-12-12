@@ -30,18 +30,21 @@ public sealed partial class BattleSim
         {
             case OrderKind.Fire or OrderKind.Smoke:
             {
-                var plan = Lay(y, o, y.Next); if (!plan.Can) return; if (!y.Player) Take(y); y.Plan = plan; y.Next.AsSpan(0, plan.Guns).CopyTo(y.Stake); y.Firing = true; y.Smoke = o.Kind == OrderKind.Smoke; y.Salvo = y.Watched = 0; y.Shot = false; y.Seen = Watched(plan.Mid.X, plan.Mid.Y);
+                var plan = Lay(y, o, y.Next); if (!plan.Can) return; if (!y.Player) Take(y); y.Kept = false; /* v0.3.9 (v039-upkeep): once this shoot is over the guns find their own targets again */ y.Plan = plan; y.Next.AsSpan(0, plan.Guns).CopyTo(y.Stake); y.Firing = true; y.Smoke = o.Kind == OrderKind.Smoke; y.Salvo = y.Watched = 0; y.Shot = false; y.Seen = Watched(plan.Mid.X, plan.Mid.Y);
                 y.Salvos = Salvos(o.What); y.From = _tick * Dt; y.Down = 0; y.Land = y.From + plan.Wait + plan.Flight; Array.Clear(y.Fired); Log(_b[_tubes[y.First].First].Id, false, Side.Humans, Choice.FireForEffect, Why.Ordered, plan.Mid.X, plan.Mid.Y, plan.Guns);
                 y.Mode = 0; y.Accepted = o.Force; y.Waiting = false; break; // v0.3.2 (v032-guns, G04): a Field; a Hold laid before waits under it and comes back when it is over (FireEnded)
             }
             case OrderKind.FireHold: HoldOrder(y, o); break; // v0.3.2 (v032-guns, G04): BattleSim.War.Guns032.cs
             case OrderKind.FireWalk: WalkOrder(y, o); break;
-            case OrderKind.Hold when _w is not null: if (!y.Player) Take(y); LiftHold(y); break; // in a war: this shoot is finished, then they start none by themselves (CONTROLS.md); v0.3.2: a Hold line is lifted too
-            case OrderKind.Cease or OrderKind.Hold or OrderKind.Stop: if (!y.Player) Take(y); y.Firing = false; LiftHold(y); y.Mode = 0; break;
-            case OrderKind.Auto: y.Player = y.Firing = false; LiftHold(y); y.Mode = 0; for (var i = y.First; i < y.First + y.Count; i++) { _tubes[i].Busy = false; _tubes[i].Left = 0; _tubes[i].Error = -1; } break;
+            case OrderKind.Hold when _w is not null: if (!y.Player) Take(y); y.Kept = true; LiftHold(y); break; // in a war: this shoot is finished, then they start none by themselves (CONTROLS.md); v0.3.2: a Hold line is lifted too
+            case OrderKind.Cease or OrderKind.Hold: if (!y.Player) Take(y); y.Kept = true; y.Firing = false; LiftHold(y); y.Mode = 0; break;
+            case OrderKind.Stop: if (!y.Player) Take(y); y.Firing = false; LiftHold(y); y.Mode = 0; GunsFree(y); break; // v0.3.9 (v039-upkeep): they stop at once, then find their own targets again
+            case OrderKind.Auto: y.Player = y.Firing = y.Kept = false; LiftHold(y); y.Mode = 0; for (var i = y.First; i < y.First + y.Count; i++) { _tubes[i].Busy = false; _tubes[i].Left = 0; _tubes[i].Error = -1; } break;
         }
     }
 
+    /// <summary>v0.3.9 (v039-upkeep): the guns are their own again (Guns, BattleSim.Squads.cs): nothing laid, so each finds its range anew. Not the one in the player's hands.</summary>
+    private void GunsFree(Battery y) { y.Player = y.Kept = false; for (var i = y.First; i < y.First + y.Count; i++) { if (SteeredTube(i)) continue; _tubes[i].Busy = false; _tubes[i].Left = 0; _tubes[i].Error = -1; } }
     private void Take(Battery y) { y.Player = true; for (var i = y.First; i < y.First + y.Count; i++) { _tubes[i].Busy = false; _tubes[i].Left = 0; } }
     private int Salvos(int size) => size switch { (int)FireSize.Short => Math.Max(1, _d.Fire.Short), (int)FireSize.Full => Math.Max(1, _d.Fire.Full), _ => int.MaxValue };
 
@@ -123,7 +126,7 @@ public sealed partial class BattleSim
             if (!y.Player) continue; var d = KindOf(y);
             if (y.Mode == 1 && !y.Firing) { HoldLaid(y, d, now, ready, atOnce); continue; } // v0.3.2 (v032-guns, G04): laid on a Hold line: no shell until a seen bug crosses the trip line (BattleSim.War.Guns032.cs)
             if (y.Mode != 0 && GunsWait(y, d, now, ready)) continue; // v0.3.2: a tripped Hold lays again when it is quiet; a Hold or a Walk waits while ours stand in its next salvo's edge
-            var done = y.Firing && y.Salvo >= y.Salvos; if (done && now >= y.Down) { y.Firing = done = false; FireEnded(y); /* v0.3.2: a Hold laid before comes back */ } var waiting = false; var slot = 0; var rounds = 0;
+            var done = y.Firing && y.Salvo >= y.Salvos; if (done && now >= y.Down) { y.Firing = done = false; FireEnded(y); /* v0.3.2: a Hold laid before comes back */ if (!y.Kept && y.Mode == 0 && !y.HasHold) GunsFree(y); /* v0.3.9 (v039-upkeep): back to their own targets, unless told Hold */ } var waiting = false; var slot = 0; var rounds = 0;
             for (var n = 0; n < y.Count; n++)
             {
                 if (SteeredTube(y.First + n)) continue; /* v0.3.2 (v032-guns, G06): a gun in the player's hands is his (BattleSim.War.HandGuns.cs) */ var t = _tubes[y.First + n]; ref var place = ref _places[y.First + n]; var held = t.Hold; t.Hold = 0; t.Cool = MathF.Max(0, t.Cool - Dt); if (f.Resupply > 0 && _w is null && t.Rounds < d.Rounds && (y.Supply[n] += Dt) >= f.Resupply) { y.Supply[n] = 0; t.Rounds++; place.Full = t.Rounds / (float)d.Rounds; }

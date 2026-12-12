@@ -15,14 +15,16 @@ internal struct CrateLift
     public float X, Z, Yaw, Up, ToX, ToZ, Still, StillX;
     /// <summary>v0.3.5 (v035-raid, C17): the team carries a cradle with a young in it, not an ammo crate (raid.pace; never set down for danger; Into: the ship, for the study).</summary>
     public bool Young;
+    /// <summary>v0.3.9 (v039-upkeep): the squad sent for it by itself (CratesSelf), so it is set down by the squad with no order.</summary>
+    public bool Self;
 }
 
 // v0.1.2 (crates W2; B2 with the owner's decisions of 6 December). Ammo crates are fetched, never built. Get crate, then a click on one of our supply depots (crates come from supply depots
 // only) or a crate lying on the ground: supply.crateTeam men of the squad (never its leader, machine gunner or engineer) walk there, take hold of the four rope handles, lift together, and
 // carry it slowly, unable to fire, after their squad. Unload, then a click: they walk there, lower it and go back to their squad. A carrier who falls (killed, wounded, broken, knocked down,
 // split off, merged away, taken in direct control, told alone) sets it down where it is with everything kept; so do Stop, and a squad going into a building or onto a transport (at the
-// door or the tailgate). A crate destroyed while carried is lost. It holds ten times what it did, in the same box, and takes in only the kinds switched on. A fetch starts only when
-// ordered. Planned and stepped on one thread (StepLifts, each tick, before anybody moves); the men walk on many (Carrier: they write only themselves).
+// door or the tailgate). A crate destroyed while carried is lost. It holds ten times what it did, in the same box, and takes in only the kinds switched on. A fetch starts when
+// ordered, or (v0.3.9, v039-upkeep, the owner's Q6) by itself when a standing squad is low on ammunition with no store near and the way is safe (CratesSelf). Planned and stepped on one thread (StepLifts, each tick, before anybody moves); the men walk on many (Carrier: they write only themselves).
 public sealed partial class BattleSim
 {
     internal const byte LiftNone = 0, LiftToStore = 1, LiftLifting = 2, LiftCarrying = 3, LiftToSpot = 4, LiftLowering = 5; private const int MostLifts = 64;
@@ -241,6 +243,7 @@ public sealed partial class BattleSim
     {
         if (_w is null) return; var was = GC.GetAllocatedBytesForCurrentThread(); if (_liftOf.Length != _b.Length) _liftOf = new int[_b.Length];
         for (var k = 0; k < _lifts.Length; k++) if (_lifts[k].Stage != LiftNone) StepLift(k);
+        if (_tick % ISimView.TicksPerSecond == 16) CratesSelf();
         _crateBytes += GC.GetAllocatedBytesForCurrentThread() - was;
     }
 
@@ -249,6 +252,47 @@ public sealed partial class BattleSim
     private bool Holds(int slot, in CrateLift l)
     {
         ref readonly var b = ref _b[slot]; return b.Able && !b.Broken && b.Group == l.Squad && slot != _steerI && b.KnockUntil <= _tick && b.Move == 0 && b.Carrier < 0 && !b.Riding && b.Within < 0 && !b.Asleep;
+    }
+
+    /// <summary>By squad: when it last said no way to a depot was safe; and the crate (its Number + 1, 0 none) it fetched by itself, so one set down for danger and taken up again
+    /// (CratesAgain, BattleSim.War.FootCrews.cs) is still its own.</summary>
+    [Save.Made("a minute's quiet between two feed lines")] private int[] _crateSelfSaid = [];
+    private int[] _crateSelf = [];
+
+    /// <summary>v0.3.9 (v039-upkeep, T16; the owner's Q6): once a second, one thread: a standing squad of the player's, calm, low on ammunition and with no store its runner can reach, sends a
+    /// team for a crate from the nearest supply depot within supply.crateFrom if neither the depot nor the way there is in danger. Back by the squad, they set it down.</summary>
+    private void CratesSelf()
+    {
+        var w = _w!; if (CrateKind < 0) return; if (_crateSelf.Length != Infantry) _crateSelf = new int[Infantry]; if (_crateSelfSaid.Length != Infantry) { _crateSelfSaid = new int[Infantry]; Array.Fill(_crateSelfSaid, -100000); }
+        var near = MathF.Max(0, _d.Supply.CrateSetFrom); near *= near; var from = _d.Supply.CrateFrom; var back = (_d.SelfCare?.HandsBack ?? 20) * ISimView.TicksPerSecond;
+        for (var i = 0; i < Infantry; i++)
+        {
+            var q = _squads[i]; if (q.Trade != Trade.Soldiers) { _crateSelf[i] = 0; continue; } var k = LiftOfSquad(i); var calm = q.Near + q.Inside + q.Crowd == 0;
+            if (k >= 0)
+            {
+                ref var l = ref _lifts[k]; if (!l.Self && _crateSelf[i] != 0 && l.Crate + 1 == _crateSelf[i]) l.Self = true; _crateSelf[i] = l.Self && l.Crate >= 0 ? l.Crate + 1 : 0;
+                if (!l.Self || l.Unload || l.Stage != LiftCarrying || !calm || q.Order != Order.Hold) continue;
+                // LeadGoal brings it to the leader; a squad spread along a trench may have its middle further off
+                var lead = q.Leader >= 0 && q.Leader < _b.Length && _b[q.Leader].Able && !IsCarrier(q.Leader) ? q.Leader : -1; float dx = l.X - q.X, dz = l.Z - q.Z;
+                if (dx * dx + dz * dz <= near) { UnloadOne(new Told(OrderKind.Unload, i, q.X, q.Z)); continue; }
+                if (lead < 0) continue; dx = l.X - _b[lead].X; dz = l.Z - _b[lead].Z; if (dx * dx + dz * dz <= near) UnloadOne(new Told(OrderKind.Unload, i, l.X, l.Z)); continue;
+            }
+            if (_crateSelf[i] != 0 && ((uint)i >= (uint)_crateBack.Length || _crateBack[i] != _crateSelf[i])) _crateSelf[i] = 0; else if (_crateSelf[i] != 0) continue; // set down for danger: CratesAgain takes it up
+            if (!calm || q.Aide != 0 || q.Order != Order.Hold || q.Forced || q.QueueN > 0 || q.Patrols || q.Follows >= 0 || q.Truck >= 0 || q.Enter >= 0 || q.Band >= 0 && q.Band != q.I || q.Ammo >= _d.Squads.LowAmmo || _tick - q.Quiet < back
+                || i == SteeredSquad || q.Manning || q.LineState != 0 || q.RoutLeg != 0 || OnErrand(i) || (uint)i < (uint)_crateBack.Length && _crateBack[i] != 0 || Standing(q) == 0 || CanFetch(q)) continue;
+            Structure? best = null; var bd = from * from; for (var n = 0; n < w.Buildings.Count; n++)
+            {
+                var s = w.Buildings[n]; if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does != Purpose.Depot || s.Has[(int)Good.Cartridges] - s.Going[(int)Good.Cartridges] <= 0) continue;
+                float dx = s.X - q.X, dz = s.Z - q.Z, d = dx * dx + dz * dz; if (d <= bd) { bd = d; best = s; }
+            }
+            if (best is null) continue;
+            if (InDanger(best.X, best.Z) || InDanger((best.X + q.X) / 2, (best.Z + q.Z) / 2))
+            {
+                if (_tick - _crateSelfSaid[i] >= 60 * ISimView.TicksPerSecond) { _crateSelfSaid[i] = (int)_tick; Log(i, true, Side.Humans, Choice.FetchAmmunition, Why.Dangerous, best.X, best.Z, -1); } continue;
+            }
+            var why = _fetchWhy; FetchOrder(new Told(OrderKind.Fetch, i, 7, What: best.Number)); _fetchWhy = why; // 7: every kind it takes; the answer is the player's own last one
+            if (LiftOfSquad(i) is >= 0 and var mine) { _lifts[mine].Self = true; Log(i, true, Side.Humans, Choice.FetchAmmunition, Why.LowAmmunition, best.X, best.Z, -1); }
+        }
     }
 
     private void StepLift(int k)

@@ -39,7 +39,7 @@ public sealed partial class BattleSim
     private void HoldOrder(Battery y, in Told o)
     {
         if (o.What == -1) { LiftHold(y); if (!y.Firing) GiveGuns(y, o with { Kind = OrderKind.Auto }); return; }
-        var plan = Lay(y, o, y.Next); if (!plan.Can) return; if (!y.Player) Take(y);
+        var plan = Lay(y, o, y.Next); if (!plan.Can) return; if (!y.Player) Take(y); y.Kept = false; // v0.3.9 (v039-upkeep)
         y.HoldPlan = plan; y.Next.AsSpan(0, plan.Guns).CopyTo(y.HoldStake); TripLine(y, plan, out y.TripA, out y.TripB, out y.TripDepth); y.HasHold = true; y.HoldAccepted = o.Force;
         if (y.Mode == 1 || !y.Firing) { y.TripAt = -100000; EnterHold(y); } // a Field or a Walk under way goes on, its step times (TripAt) kept; the Hold waits under it
         Log(_b[_tubes[y.First].First].Id, false, Side.Humans, Choice.Hold, Why.Ordered, plan.Mid.X, plan.Mid.Y, plan.Guns);
@@ -175,7 +175,7 @@ public sealed partial class BattleSim
     /// <summary>FireWalk to a battery: a line of shells along the front, stepping away from the guns.</summary>
     private void WalkOrder(Battery y, in Told o)
     {
-        var plan = LayWalk(y, o, y.Next, out var dir); if (!plan.Can) return; var steps = WalkSteps(y, plan, dir, o.What); if (steps <= 0) return; if (!y.Player) Take(y);
+        var plan = LayWalk(y, o, y.Next, out var dir); if (!plan.Can) return; var steps = WalkSteps(y, plan, dir, o.What); if (steps <= 0) return; if (!y.Player) Take(y); y.Kept = false; // v0.3.9 (v039-upkeep)
         var now = _tick * Dt; y.Plan = plan; y.Next.AsSpan(0, plan.Guns).CopyTo(y.Stake); y.WalkDir = dir; y.Mode = 2; y.Step = 0; y.Steps = steps; y.Firing = true; y.Smoke = false; y.Salvo = y.Watched = 0; y.Shot = false;
         y.Seen = PatchSeen(plan); y.Salvos = steps * Math.Max(1, _d.Walk.Shells); y.From = now; y.Down = 0; y.Land = now + plan.Wait + plan.Flight; y.TripAt = y.Land; Array.Clear(y.Fired); y.Accepted = o.Force; y.Waiting = false;
         Log(_b[_tubes[y.First].First].Id, false, Side.Humans, Choice.FireForEffect, Why.Ordered, plan.Mid.X, plan.Mid.Y, steps);
