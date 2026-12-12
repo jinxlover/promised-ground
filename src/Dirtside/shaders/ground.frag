@@ -20,9 +20,10 @@ layout(location = 0) out vec4 outColour;
 
 // v0.3.8 (G13): a grid mask (the land's kinds, the change layer's soil) read through a smooth B-spline: four linear reads, as fog_apply.comp reads the fog grid.
 // Read once and linearly and then cut sharply, its edges went in squares and stairs along the grid where a pixel is half a metre or more.
-vec4 smoothRead(sampler2DArray grid, vec3 uv)
+// v0.3.8 (speed back, ground P5): texels, the grid's width (BASE_TEXELS or CHANGE_TEXELS), given rather than asked of the card (textureSize) on every pixel.
+vec4 smoothRead(sampler2DArray grid, vec3 uv, float texels)
 {
-    vec2 size = vec2(textureSize(grid, 0).xy);
+    vec2 size = vec2(texels);
     vec2 t = uv.xy * size - 0.5, i = floor(t), f = t - i;
     vec2 f2 = f * f, f3 = f2 * f;
     vec2 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0, w3 = f3 / 6.0;
@@ -57,9 +58,11 @@ void main()
     vec2 shadeRate = max(vec2(abs(dFdx(gl_FragCoord.x)), abs(dFdy(gl_FragCoord.y))), vec2(1.0)); float rateBias = -log2(max(shadeRate.x, shadeRate.y));
     vec3 dfdx = dFdx(worldPosition) / shadeRate.x, dfdy = dFdy(worldPosition) / shadeRate.y; gradX = dfdx.xz; gradY = dfdy.xz;
     float footprint = max(length(gradX), length(gradY));
-    vec4 kind = texture(baseKinds, kindAt, rateBias);
     float gridSmooth = smoothstep(0.4, 0.6, footprint); // v0.3.8 (G13): the masks read smoothly from about half a metre a pixel
-    if (gridSmooth > 0.0) kind = mix(kind, smoothRead(baseKinds, kindAt), gridSmooth);
+    // v0.3.8 (speed back, ground P5): the plain read only where it still counts (gridSmooth under 1). Kinds has one level and a linear sampler with no anisotropy,
+    // so textureLod(.., 0) is the old texture(.., rateBias) read exactly, and safe in a branch.
+    vec4 kind = gridSmooth < 1.0 ? textureLod(baseKinds, kindAt, 0.0) : vec4(0.0);
+    if (gridSmooth > 0.0) kind = mix(kind, smoothRead(baseKinds, kindAt, BASE_TEXELS), gridSmooth);
     vec4 soil = vec4(0.0); float rise = 0.0, trench = 4.0, sunk = 0.0; vec2 bend = vec2(0.0);
     if (changeAt.z >= 0.0)
     {
@@ -77,8 +80,8 @@ void main()
             if (strayNear < 1.0) stray += (1.0 - strayNear) * 1.4 * (textureGrad(NOISE, whole / 23.0, gradX / 23.0, gradY / 23.0).gb - 0.5);
         }
         vec3 soilAt = changeAt + vec3(stray * strayBy * changeScale / CHANGE_TEXELS, 0.0);
-        soil = textureLod(changeSoil, soilAt, 0.0);
-        if (gridSmooth > 0.0) soil = mix(soil, smoothRead(changeSoil, soilAt), gridSmooth);
+        if (gridSmooth < 1.0) soil = textureLod(changeSoil, soilAt, 0.0); // v0.3.8 (speed back, ground P5): not where the smooth read has the whole say
+        if (gridSmooth > 0.0) soil = mix(soil, smoothRead(changeSoil, soilAt, CHANGE_TEXELS), gridSmooth);
         float e = 0.75 / CHANGE_TEXELS; float k = changeScale / 1.5;
         bend = vec2(textureLod(changeShape, changeAt + vec3(e, 0.0, 0.0), 0.0).r - textureLod(changeShape, changeAt - vec3(e, 0.0, 0.0), 0.0).r,
                     textureLod(changeShape, changeAt + vec3(0.0, e, 0.0), 0.0).r - textureLod(changeShape, changeAt - vec3(0.0, e, 0.0), 0.0).r) * k;
@@ -240,6 +243,8 @@ void main()
         e.albedo *= 1.0 - 0.28 * track; wetten(e, damp * 0.9);
 
         // ---- standing water: crater floors below a level that differs from place to place, wheel ruts, bog, the river
+        // v0.3.8 (speed back, ground P1): Ground/GroundTiles.cs marks the squares where the traced mirror below can show (puddle over 0.3, so deep over about 0.11)
+        // from these sums: a rise under -0.25 m (DeepRise), a slope over 0.12 (SteepSlope), the land's kinds (MayHoldWater). Change them with these.
         float level = mix(0.42, 1.60, smoothstep(0.25, 0.75, textureLod(NOISE, wrapped / 64.0, 2.0).g));
         float flatGround = 1.0 - smoothstep(0.10, 0.22, length(slope));
         float hole = (-sunk - level) * 4.0 * flatGround; float rut = wheel * track * (wet * 0.8 + patches_ * 2.0 - 1.62) * 2.2; float bog = (wet * 0.9 + mid.r * 0.35 + patches_ * 1.7 - 2.30) * 2.2 - 3.0 * smoothstep(0.03, 0.12, length(slope)) - 9.0 * step(0.1, rise);
@@ -372,8 +377,10 @@ void main()
         for (int i = 0; i < 5; i++) { float d = 0.35 * exp2(float(i) * 0.8); rim = max(rim, smoothstep(-0.08, 0.10, textureLod(changeShape, changeAt + vec3(way * d * changeScale / CHANGE_TEXELS, 0.0), 0.0).r - rise - climb * d)); }
         lit.occlusion *= 1.0 - 0.72 * rim * puddle * mirrorNear;
     }
-    rtBias = rtGroundBias(worldPosition); // RT
-    vec3 colour = shade(lit, worldPosition);
+    // v0.3.8 (speed back, ground P2): everything shade() does not touch is worked out before it (the water's sky and mirror, the moon on it, the cracks' glow, the
+    // far wall's light, the unseen fade's weights), so only their sum and two numbers stay alive across shade(), not the surface, the ripples, the scum and the
+    // pixel's spread. shade() takes lit as a copy and writes nothing these read (mirrorHit takes no rtBias); the three adds are summed first (rounding only).
+    vec3 extra = vec3(0.0);
     if (puddle > 0.0)
     {
         // v0.1.3 (look, playtest #44): water is water, near or far, by day and by night. It mirrors the sky (at least look waterMirror of it, more at a grazing look) and at night
@@ -387,7 +394,7 @@ void main()
         // How far the look is spread: the pixel's own angle, the ripples', and (mirrorSpread) the ripples a pixel over a quarter metre holds and the zoom: no stars and
         // no fine cloud on far water or in the wide view, which saves their sums there.
         float blur = min(length(dfdx), length(dfdy)) / max(length(worldPosition - frame.camera.xyz), 0.1) + length(ripple) * 0.1 + mirrorSpread(footprint);
-        vec3 seenWay = normalize(vec3(r.x, max(r.y, 0.02), r.z)), seen = skyMirrored(seenWay, blur);
+        vec3 seenWay = normalize(vec3(r.x, max(r.y, 0.02), r.z)), skyIn = skyMirrored(seenWay, blur);
 #if defined(RT) && defined(NEAR_MIRROR)
         if (traced > 0.0)
         {
@@ -397,17 +404,21 @@ void main()
             // The ray (after the screen search misses) only where the water mirrors more than its floor (look waterMirror) by the angle: a low look, first person. Seen
             // steeply it shows its floor's share of whatever it finds, so the search alone does there (checker: from the high camera most missed rays go to the sky).
             float rayK = mix(0.55, 1.0, smoothstep(0.01, 0.05, length(ripple))) * smoothstep(0.25, 1.0, fres / max(frame.lookWater.w, 0.04));
-            seen = mirrorSeen(surface, seenWay, seen, traced, rayK, lightingNoise(gl_FragCoord.xy));
+            skyIn = mirrorSeen(surface, seenWay, skyIn, traced, rayK, lightingNoise(gl_FragCoord.xy));
         }
 #endif
-        vec3 mirror = seen * max(fres, frame.lookWater.w) * lit.occlusion * (1.0 - 0.8 * scum);
+        vec3 mirror = skyIn * max(fres, frame.lookWater.w) * lit.occlusion * (1.0 - 0.8 * scum);
         float toMoon = max(dot(r, frame.moonDirection.xyz), 0.0);
         vec3 moon = frame.moonColour.rgb * frame.moonColour.w * frame.nightSeen.w * (0.4 + 0.6 * pow(toMoon, 8.0) + 2.0 * pow(toMoon, 64.0) * max(smoothstep(0.01, 0.05, length(ripple)), smoothstep(0.3, 0.9, footprint))) * (1.0 - 0.8 * scum);
-        colour += (mirror + moon) * hazeKeep(worldPosition) * puddle; // v0.2 (Step 2a): through the haze (was hazed(x) - hazed(0), the same)
+        extra = (mirror + moon) * hazeKeep(worldPosition) * puddle; // v0.2 (Step 2a): through the haze (was hazed(x) - hazed(0), the same)
     }
-    if (crack > 0.0) colour += LOOK(LOOK_GLOW_CRACK) * crack * (1.0 - puddle) * hazeKeep(worldPosition); // the glow, through the haze (v0.2, Step 2a: was hazed(x) - hazed(0), the same)
+    if (crack > 0.0) extra += LOOK(LOOK_GLOW_CRACK) * crack * (1.0 - puddle) * hazeKeep(worldPosition); // the glow, through the haze (v0.2, Step 2a: was hazed(x) - hazed(0), the same)
     // Sunlight from the far wall of a hole, which no shadow map knows: without it every crater is a black disc.
-    float down = smoothstep(-0.05, -0.9, sunk); if (down > 0.0) colour += lit.albedo * (1.0 - 0.8 * puddle) * s.ao * frame.sunColour.rgb * LOOK(LOOK_WALL_LIGHT) * 0.085 * down;
-    if (seen < 1.0) colour = mix(colour, dot(colour, vec3(0.3, 0.6, 0.1)) * LOOK(LOOK_UNSEEN) * (1.0 - 0.8 * beyond), (1.0 - seen) * mix(pc.misc.y, smoothstep(0.0, 0.3, pc.misc.y), beyond));
+    float down = smoothstep(-0.05, -0.9, sunk); if (down > 0.0) extra += lit.albedo * (1.0 - 0.8 * puddle) * s.ao * frame.sunColour.rgb * LOOK(LOOK_WALL_LIGHT) * 0.085 * down;
+    // The land nobody has seen, darker and grey: its weight and dimming, for after shade().
+    float unseenK = seen < 1.0 ? (1.0 - seen) * mix(pc.misc.y, smoothstep(0.0, 0.3, pc.misc.y), beyond) : 0.0, unseenDim = 1.0 - 0.8 * beyond;
+    rtBias = rtGroundBias(worldPosition); // RT
+    vec3 colour = shade(lit, worldPosition) + extra;
+    if (unseenK > 0.0) colour = mix(colour, dot(colour, vec3(0.3, 0.6, 0.1)) * LOOK(LOOK_UNSEEN) * unseenDim, unseenK);
     outColour = vec4(colour, 1.0);
 }
