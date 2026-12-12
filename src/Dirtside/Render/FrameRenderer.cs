@@ -153,6 +153,7 @@ public sealed class FrameRenderer : IDisposable
     private readonly GpuContext _gpu;
     private readonly FrameLighting _frame;
     private readonly AirGlow _airGlow = null!; // v0.2 (Step 2b): the bolts' glow in the air, once a frame
+    private readonly CloudMap _cloudMap = null!; // v0.3.8 (speed back): the clouds' noise round the camera, once a frame
     private readonly ShadowPass _shadow;
     private readonly SsaoPass? _ssao; // a card without rays
     private readonly Rt.RtAmbientPass? _ambient; // RT: in the place of SsaoPass
@@ -249,6 +250,7 @@ public sealed class FrameRenderer : IDisposable
             Output = new OffscreenTarget(gpu, Scene.OutputWidth, Scene.OutputHeight);
             _frame = new FrameLighting(gpu);
             _airGlow = new AirGlow(gpu, _frame);
+            _cloudMap = new CloudMap(gpu, _frame);
             Plan = LightingPlan.For(gpu.HasRays, quality);
             _shadow = new ShadowPass(gpu, Plan.ShadowMapResolution); // RT: the sun's shadows are traced; the cascade map is kept tiny and empty so bindings 1 and 2 stay valid
             if (Plan.Rays)
@@ -399,6 +401,7 @@ public sealed class FrameRenderer : IDisposable
         PointLightTiles.Bin(ref constants, jittered); // v0.1.3 (perf, playtest 13): only lights that light what is seen, each asked only where it reaches
         Fog?.Prepare(info, ref constants);
         _frame.Update(constants);
+        _cloudMap.Prepare(constants); // v0.3.8 (speed back)
 
         _rays?.Begin(info.CameraPosition); // RT: before any part's Prepare adds to the scene
         var frames = Look.Frames ?? Effects.LiveVolumes.DefaultFrames; // v0.3.8 (speed): G04 the bounce on every other pixel in a wide view; G05, G28 the grass by the zoom
@@ -432,6 +435,7 @@ public sealed class FrameRenderer : IDisposable
         {
             _timer.Begin(commands, slot);
             _airGlow.Record(commands); // v0.2 (Step 2b): before anything lit reads it
+            _cloudMap.Record(commands); // v0.3.8 (speed back): before anything lit reads it (its time counts in "air glow")
             _timer.Mark(commands, "air glow");
             if (_rays is not null)
             {
@@ -591,6 +595,7 @@ public sealed class FrameRenderer : IDisposable
         _rays?.Dispose(); // RT
         _shadow?.Dispose();
         _airGlow?.Dispose();
+        _cloudMap?.Dispose(); // v0.3.8 (speed back): before FrameLighting, which holds its map
         _frame?.Dispose();
         _shore?.Dispose(); // v0.3.8 (shore): its samplers, after the set that points at them
         Scene?.Dispose();

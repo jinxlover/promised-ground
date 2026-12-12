@@ -353,6 +353,56 @@ vec2 unitBoxInterval(vec3 o, vec3 d)
     return vec2(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
 }
 
+// The same, also giving each axis's own entry (lo): the largest is the face the ray comes in by.
+vec2 unitBoxInterval(vec3 o, vec3 d, out vec3 lo)
+{
+    vec3 inv = 1.0 / d;
+    vec3 t0 = (vec3(0.0) - o) * inv;
+    vec3 t1 = (vec3(1.0) - o) * inv;
+    lo = min(t0, t1);
+    vec3 hi = max(t0, t1);
+    return vec2(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
+}
+
+// v0.3.8 (speed back, A): the smooth read on the face of the box the sun's ray enters by (q on it), four taps. Across the face it is the same B-spline as
+// volumeLightSmooth. Along the face's own axis that filter, at a point on the face, weighs the first layer of cells 47/48 and the next 1/48 (its two taps
+// there: one clamped onto the first layer, one 1/24 of the way to the next); one linear tap 1/48 of a cell in from the first layer's middle gives exactly
+// that, so the two reads meet at the face with no step.
+float volumeLightSmoothFace(vec3 q, int i, int k, bool high)
+{
+    vec3 cells = volumeGridCells(i);
+    vec3 t = q * cells - 0.5, b = floor(t), f = t - b;
+    vec3 f2 = f * f, f3 = f2 * f;
+    vec3 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0, w3 = f3 / 6.0;
+    vec3 g0 = w0 + w1, g1 = w2 + w3;
+    vec3 h0 = b - 0.5 + w1 / g0, h1 = b + 1.5 + w3 / g1;
+    float onFace = high ? cells[k] - 0.5 - 1.0 / 48.0 : 0.5 + 1.0 / 48.0;
+    h0[k] = onFace; h1[k] = onFace; g0[k] = 1.0; g1[k] = 0.0;
+    ivec2 across = k == 0 ? ivec2(1, 2) : k == 1 ? ivec2(0, 2) : ivec2(0, 1);
+    float sum = 0.0;
+    for (int j = 0; j < 4; j++)
+    {
+        vec3 side = vec3(0.0);
+        side[across.x] = float(j & 1);
+        side[across.y] = float(j >> 1);
+        vec3 g = mix(g0, g1, side);
+        sum += g.x * g.y * g.z * textureLod(volumeLight, volumeLightAt(mix(h0, h1, side), cells, i), 0.0).r;
+    }
+    return sum;
+}
+
+// The smooth read of slot i's sun light at q: on the entry face (entry > 0: the point was outside the box) four taps, inside the box all eight.
+// lo: each axis's entry (unitBoxInterval), d: the sun's direction in the box's units.
+float volumeLightSmoothFrom(vec3 q, int i, float entry, vec3 lo, vec3 d)
+{
+    if (entry > 0.0)
+    {
+        int k = lo.x >= lo.y ? (lo.x >= lo.z ? 0 : 2) : (lo.y >= lo.z ? 1 : 2);
+        return volumeLightSmoothFace(q, i, k, d[k] < 0.0); // going down an axis, the ray comes in by its far face
+    }
+    return volumeLightSmooth(q, i).r;
+}
+
 // 2D gradient noise (quintic), about 0..1. Value noise was tried first: its iso-lines follow the lattice, and shifting
 // a sharp shadow edge by it drew straight, hard-cornered notches.
 // The lattice hash is integer arithmetic. The old fract(sin(dot(i, k)) * 43758.5453) hash gave one lattice corner
@@ -414,7 +464,8 @@ float volumeSunTransmittance(vec3 p)
         vec3 u = (frame.volumeToUnit[i] * vec4(p, 1.0)).xyz;
         vec3 d = mat3(frame.volumeToUnit[i]) * frame.sunDirection.xyz;
         d = mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6)));
-        vec2 span = unitBoxInterval(u, d);
+        vec3 lo;
+        vec2 span = unitBoxInterval(u, d, lo);
         if (span.y < max(span.x, 0.0))
             continue;
         vec3 q = u + d * max(span.x, 0.0);
@@ -426,9 +477,18 @@ float volumeSunTransmittance(vec3 p)
         // v0.3.8 (air, G14): close up (frame.hero.x, the close-up share), where a cell of the grid is two pixels or more across, read it smoothly as well
         // (eight taps more), so its cells never show as squares; eased in over the first quarter of the share, so there is no jump. Wide views (share 0)
         // read one tap, as before: they cost what they did.
-        float lit = textureLod(volumeLight, volumeLightCoord(q, i), 0.0).r;
-        if (frame.hero.x > 0.0 && volumeCellPixels(i, p) >= 2.0)
-            lit = mix(lit, volumeLightSmooth(q, i).r, min(frame.hero.x * 4.0, 1.0));
+        // v0.3.8 (speed back, A): from a quarter of the share on, the smooth read is the whole answer, so the plain tap isn't read then. And a point outside
+        // the box (most shadows on the ground: they land well away from the cloud) reads on the face the sun's ray enters by: four taps, not eight.
+        float share = min(frame.hero.x * 4.0, 1.0), lit;
+        bool smoothed = frame.hero.x > 0.0 && volumeCellPixels(i, p) >= 2.0;
+        if (smoothed && share >= 1.0)
+            lit = volumeLightSmoothFrom(q, i, span.x, lo, d);
+        else
+        {
+            lit = textureLod(volumeLight, volumeLightCoord(q, i), 0.0).r;
+            if (smoothed)
+                lit = mix(lit, volumeLightSmoothFrom(q, i, span.x, lo, d), share);
+        }
         t *= mix(1.0, lit, smoothstep(0.0, 2.5, path));
     }
     return t;
@@ -589,14 +649,54 @@ vec3 oursAtNight(vec3 albedo, vec3 n, vec3 p, float fill, float rim, float acros
     return oursAtNight(albedo, n, p, fill, rim) * far;
 }
 
-// Shadows of slow fair-weather clouds over the land.
+// Shadows of slow fair-weather clouds over the land: their noise at q, the point on the cloud layer's own map (cloudShade below works it out from p).
+float cloudNoise(vec2 q)
+{
+    return volumeGradientNoise(q / 1150.0 + 3.7) * 0.72 + volumeGradientNoise(q / 390.0) * 0.28;
+}
+
+// v0.3.8 (speed back): the cloud noise worked out once a frame (Render/CloudMap.cs, shaders/cloud_map.comp) on a map of CLOUD_MAP_SIZE squares a side,
+// CLOUD_MAP_TEXEL metres each, round the cloud layer's point over the camera. Every lit pixel worked out two gradient noises for it (8 hashes, 8 sines and 8
+// cosines); now it reads four numbers and blends them. The noise's features are 390 and 1150 m across, so over 8 m it is as good as straight: the blend is
+// off by about a ten-thousandth of its range, and the shade is made from it after (the steep edge, smoothstep, is never blended). The map wraps round
+// (a square holds the point nearest the camera's that falls on it), so as the camera and the wind move only the strip at the far edge is worked out again.
+// Off the map (more than ~4 km away) and outside fragment shaders (which may run before it is made) the noise is worked out here, as before.
+#define CLOUD_MAP_SIZE 1024
+#define CLOUD_MAP_TEXEL 8.0
+// FrameLighting.CloudMapBinding must match: after the shore track's pictures on a card with rays, after the contact shadow on one without.
+#ifdef RT
+#define CLOUD_MAP_BINDING 15
+#else
+#define CLOUD_MAP_BINDING 9
+#endif
+layout(set = 0, binding = CLOUD_MAP_BINDING) uniform sampler2D cloudMap; // r the noise; nearest, repeating (gathered and blended here)
+
+// The point on the cloud layer's map over the camera (the map's middle): cloud_map.comp is given the same from Render/CloudMap.cs.
+vec2 cloudMapMiddle() { return frame.camera.xz + frame.world.xy + vec2(6.0, 2.5) * frame.camera.w; }
+
+float cloudNoiseAt(vec2 q)
+{
+#ifdef STAGE_FRAGMENT
+    // Two squares short of the edge: the four squares read are then all the ones nearest the camera's point, even if the map's middle moved by a hair.
+    if (all(lessThan(abs(q - cloudMapMiddle()), vec2((float(CLOUD_MAP_SIZE) * 0.5 - 2.0) * CLOUD_MAP_TEXEL))))
+    {
+        vec2 t = q / CLOUD_MAP_TEXEL - 0.5, i = floor(t), f = t - i;
+        // The four squares round t: asked for at their shared corner, so the card can't pick another four by rounding. x (i, i+1), y (i+1, i+1), z (i+1, i), w (i, i).
+        vec4 g = textureGather(cloudMap, (i + 1.0) / float(CLOUD_MAP_SIZE));
+        float n = mix(mix(g.w, g.z, f.x), mix(g.x, g.y, f.x), f.y);
+        if (n > -1e20) // the map starts as "not made" (-1e30 in every square) until its first frame
+            return n;
+    }
+#endif
+    return cloudNoise(q);
+}
+
 float cloudShade(vec3 p)
 {
     if (frame.world.z <= 0.0)
         return 1.0;
     vec2 q = (p.xz + frame.world.xy - frame.sunDirection.xz / max(frame.sunDirection.y, 0.2) * p.y) + vec2(6.0, 2.5) * frame.camera.w;
-    float n = volumeGradientNoise(q / 1150.0 + 3.7) * 0.72 + volumeGradientNoise(q / 390.0) * 0.28;
-    return 1.0 - frame.world.z * smoothstep(0.56, 0.70, n);
+    return 1.0 - frame.world.z * smoothstep(0.56, 0.70, cloudNoiseAt(q));
 }
 
 struct Surface
@@ -626,6 +726,9 @@ float lightingSunOcclusion = 1.0;
 // v0.3.8 (light, G10): how much the shading normal turns across the pixel (lightingNormalSpread), given by a caller that shades inside a branch that differs pixel to
 // pixel (gore pieces' dry part), where screen derivatives would be undefined; below 0 (the default) shadeWithAo takes them itself.
 float lightingSpread = -1.0;
+// v0.3.8 (speed back, P3): the sun's shadow at the surface (sunShadow(p, normalize(its geometric normal), noise)), given by a caller that has it already for
+// another shading of the same pixel (gore pieces: wet and dry parts); below 0 (the default) shadeWithAo and shadeFluid trace it themselves.
+float lightingSunGiven = -1.0;
 
 // Interleaved gradient noise, moved each frame so TAA averages it away.
 float lightingNoise(vec2 pixel)
@@ -736,14 +839,36 @@ vec2 lightingSunSample(float noise)
 #endif
 }
 
-// Sun visibility at p: one traced ray (RT: rt.glsl; the cascades above are no longer drawn) times the light let through by explosion and smoke volumes.
+// v0.3.8 (speed back, P2): a fragment shader runs in 2 x 2 blocks of pixels, and the pixels of a block that the triangle doesn't cover ("helpers") run only so
+// their neighbours can take screen slopes. Nothing they work out is drawn, and nothing after the sun's shadow takes slopes of it, so they skip the ray, the smoke
+// and the clouds: the picture is the same to the bit.
+bool lightingHelper()
+{
+#ifdef STAGE_FRAGMENT
+    return gl_HelperInvocation;
+#else
+    return false;
+#endif
+}
+
+// The sun's ray alone (RT: one traced ray, rt.glsl; the cascades above are no longer drawn. A card without rays: the cascades).
+float sunRay(vec3 p, vec3 geometricNormal, float noise)
+{
+    if (lightingHelper())
+        return 1.0;
+#ifdef RT
+    return rtSunShadow(p, geometricNormal, lightingSunSample(noise));
+#else
+    return cascadeSunShadow(p, geometricNormal, noise);
+#endif
+}
+
+// Sun visibility at p: the sun's ray times the light let through by explosion and smoke volumes and by the clouds.
 float sunShadow(vec3 p, vec3 geometricNormal, float noise)
 {
-#ifdef RT
-    return rtSunShadow(p, geometricNormal, lightingSunSample(noise)) * volumeSunTransmittance(p) * cloudShade(p);
-#else
-    return cascadeSunShadow(p, geometricNormal, noise) * volumeSunTransmittance(p) * cloudShade(p); // a card without rays: the cascades
-#endif
+    if (lightingHelper())
+        return 1.0;
+    return sunRay(p, geometricNormal, noise) * volumeSunTransmittance(p) * cloudShade(p);
 }
 
 // GGX / Smith / Schlick, in the renderer's convention where diffuse is albedo * E * cos (no 1/pi).
@@ -798,13 +923,22 @@ vec2 lightingContact()
 }
 
 // v0.3.8 (light): what the sky and the ground's bounce look like mirrored along r by something this rough.
-vec3 lightingEnvironment(vec3 r, float roughness)
+// The real sky along r as smooth things mirror it (read in open air only: lightingEnvironment).
+vec3 lightingSkyAlong(vec3 r)
+{
+    return skyRadiance(normalize(vec3(r.x, max(r.y, 0.01), r.z)));
+}
+
+// The same, given that sky (lightingSkyAlong(r)), so two mirrors of one r look at it once.
+vec3 lightingEnvironment(vec3 r, float roughness, vec3 skyR)
 {
     vec3 environment = mix(frame.groundColour.rgb, frame.skyColour.rgb, smoothstep(-0.2, 0.3, r.y));
     if (frame.horizon.w > 0.0) // open air: smooth things mirror the real sky
-        environment = mix(environment, mix(frame.groundColour.rgb, skyRadiance(normalize(vec3(r.x, max(r.y, 0.01), r.z))), smoothstep(-0.08, 0.04, r.y)), (1.0 - roughness) * (1.0 - roughness));
+        environment = mix(environment, mix(frame.groundColour.rgb, skyR, smoothstep(-0.08, 0.04, r.y)), (1.0 - roughness) * (1.0 - roughness));
     return environment;
 }
+
+vec3 lightingEnvironment(vec3 r, float roughness) { return lightingEnvironment(r, roughness, lightingSkyAlong(r)); }
 
 #ifdef STAGE_FRAGMENT
 // v0.3.8 (light, G10): how much a unit normal n turns across the pixel (squared, halved, at most 0.18), added to the squared roughness. Uses screen derivatives:
@@ -822,6 +956,52 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
     vec3 ng = normalize(s.geometricNormal);
     vec3 v = normalize(frame.camera.xyz - p);
     vec3 l = frame.sunDirection.xyz;
+    float nlRaw = dot(n, l);
+
+    // Sun, worked out first (v0.3.8 speed back): the ray needs only p, ng and the noise, so little else is held while it is traced.
+    // v0.3.8 (light, G20): light through thin things (caps, fronds, grass, wet shells and flesh) with the sun behind them, glowing in their own colour, as tight round
+    // the sun as look.light.throughPower (frame.lookLight2), the same shape the wet liquids use (liquid_look.glsl). A thing lit from behind shades itself, so the sun's
+    // shadow is asked past it (look.light.throughDepth m on toward the sun): the far side's shadow is what counts. Close up only (frame.hero.x), within 150 m of the focus.
+    float behind = 0.0;
+    bool thru = false;
+    if (s.translucency > 0.0 && frame.hero.x > 0.0 && frame.lookLight2.x > 0.0)
+    {
+        behind = pow(clamp(dot(-v, l), 0.0, 1.0), max(frame.lookLight2.y, 1.0));
+        bool near = true;
+#ifdef RT
+        near = length(p.xz - rt.frame.zw) < 150.0;
+#endif
+        thru = behind > 1e-3 && nlRaw < 0.0 && frame.lookLight2.w > 0.0 && near;
+    }
+    // v0.3.8 (speed back, L1): one ray, not two, where the surface faces the sun's far side by more than 0.36: there the sun on the surface itself (its wrap
+    // reaches 0.3 past the edge at most) and crowd.frag's rim (0.35) are nothing, so only the light through needs a ray, the far side's. Nearer the edge both
+    // are traced (in one loop, so the shader holds one copy of the ray). E, P6: the smoke and the clouds are read once, at the surface, for both.
+    bool deep = thru && nlRaw < -0.36;
+    float shadow = 1.0, through = 1.0;
+    if (lightingSunGiven >= 0.0 && !thru)
+    {
+        shadow = lightingSunGiven; // v0.3.8 (speed back, P3): the caller traced it already (a gore piece's wet and dry parts share one)
+        through = shadow;
+    }
+    else
+    {
+        float smoke = 1.0, clouds = 1.0;
+        if (!lightingHelper())
+        {
+            smoke = volumeSunTransmittance(p);
+            clouds = cloudShade(p);
+        }
+        int rays = thru && !deep ? 2 : 1;
+        for (int k = 0; k < rays; k++)
+        {
+            float past = deep || k == 1 ? frame.lookLight2.w : 0.0; // the far side, or the surface itself (p + l * 0 is p to the bit)
+            float lit = sunRay(p + l * past, ng, noise) * smoke * clouds;
+            if (k == 0)
+                shadow = lit;
+            through = lit;
+        }
+    }
+
     float nv = max(dot(n, v), 1e-3);
     float roughness = clamp(s.roughness, 0.03, 1.0);
     float a = roughness * roughness, spread = 0.0;
@@ -836,11 +1016,9 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
     vec3 diffuseColour = s.albedo * (1.0 - s.metallic);
     vec2 contact = lightingContact();
 
-    // Sun. v0.3.8: the surface's own relief (lightingSunOcclusion, set by the ground and the buildings) and the small shadows close up (G18) take from it too.
-    float shadow = sunShadow(p, ng, noise);
+    // v0.3.8: the surface's own relief (lightingSunOcclusion, set by the ground and the buildings) and the small shadows close up (G18) take from the sun too.
     float sunLit = shadow * lightingSunOcclusion * contact.x;
     lightingSunShadow = sunLit;
-    float nlRaw = dot(n, l);
     float nl = max(nlRaw, 0.0);
     float wrap = s.translucency * 0.3;
     float diffuse = max((nlRaw + wrap) / (1.0 + wrap), 0.0);
@@ -872,24 +1050,9 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
     if (lightingFuzz > 0.0)
         sun += sqrt(diffuseColour) * (lightingFuzz * pow(1.0 - nv, 5.0) * diffuse);
     vec3 colour = sun * frame.sunColour.rgb * sunLit;
-    // v0.3.8 (light, G20): light through thin things (caps, fronds, grass, wet shells and flesh) with the sun behind them, glowing in their own colour, as tight round
-    // the sun as look.light.throughPower (frame.lookLight2), the same shape the wet liquids use (liquid_look.glsl). A thing lit from behind shades itself, so the sun's
-    // shadow is asked past it (look.light.throughDepth m on toward the sun): the far side's shadow is what counts. Close up only (frame.hero.x), within 150 m of the focus.
-    if (s.translucency > 0.0 && frame.hero.x > 0.0 && frame.lookLight2.x > 0.0)
-    {
-        float behind = pow(clamp(dot(-v, l), 0.0, 1.0), max(frame.lookLight2.y, 1.0));
-        if (behind > 1e-3)
-        {
-            float through = shadow;
-            bool near = true;
-#ifdef RT
-            near = length(p.xz - rt.frame.zw) < 150.0;
-#endif
-            if (nlRaw < 0.0 && frame.lookLight2.w > 0.0 && near)
-                through = sunShadow(p + l * frame.lookLight2.w, ng, noise);
-            colour += frame.sunColour.rgb * diffuseColour * (s.translucency * through * lightingSunOcclusion * frame.lookLight2.x * behind * frame.hero.x);
-        }
-    }
+    // v0.3.8 (light, G20): the light through thin things (its ray is above).
+    if (behind > 1e-3)
+        colour += frame.sunColour.rgb * diffuseColour * (s.translucency * through * lightingSunOcclusion * frame.lookLight2.x * behind * frame.hero.x);
 
     // Sky above, snow bounce below; ambient occlusion from the material and from SSAO. v0.3.8 (light, G15): more of the sky's fill from the sun's side; G18: the
     // small shadows darken the shade a little too (contact.y).
@@ -903,9 +1066,10 @@ vec3 shadeWithAo(Surface s, vec3 p, float ao, float noise)
     vec3 r = reflect(-v, n);
     float specularOcclusion = clamp(pow(nv + occlusion, exp2(-16.0 * a - 1.0)) - 1.0 + occlusion, 0.0, 1.0) * occlusion;
     float coatSeen = lightingCoat > 0.0 ? fresnelSchlick(vec3(0.04), nv).x * lightingCoat : 0.0; // what the coat reflects of the sky, gone from under it
-    colour += lightingEnvironment(r, roughness) * environmentBrdf(f0, roughness, nv) * specularOcclusion * sheen * (1.0 - coatSeen);
+    vec3 skyR = lightingSkyAlong(r); // v0.3.8 (speed back, L6): the mirrored sky once, for the surface and its coat
+    colour += lightingEnvironment(r, roughness, skyR) * environmentBrdf(f0, roughness, nv) * specularOcclusion * sheen * (1.0 - coatSeen);
     if (lightingCoat > 0.0) // the coat mirrors the sky too
-        colour += lightingEnvironment(r, 0.2) * environmentBrdf(vec3(0.04), 0.2, nv) * (specularOcclusion * lightingCoat);
+        colour += lightingEnvironment(r, 0.2, skyR) * environmentBrdf(vec3(0.04), 0.2, nv) * (specularOcclusion * lightingCoat);
 
     // Point lights: inverse square with a smooth cut at the radius. RT: the strongest cast shadows (rt.glsl, "Shadows of lights").
     int lights = int(frame.jitter.w);
