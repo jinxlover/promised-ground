@@ -103,6 +103,10 @@ public sealed unsafe class PostPass : IDisposable
 
     /// <summary>The velocity target (SceneTargets.Velocity index) the next <see cref="Record"/> reads as this frame's.</summary>
     public int NextSlot => _current ^ 1;
+    /// <summary>v0.3.8 (shore track, G19b): the history TAA wrote last (last frame's finished picture before depth of field, in General layout), null until
+    /// <see cref="Record"/> has run once. Render/ShoreMirror.cs points set 0 at it, so water can mirror what was on screen.</summary>
+    public GpuImage? LastHistory => _recorded ? _history[_current] : null;
+    private bool _recorded;
 
     public PostPass(GpuContext gpu, FrameLighting frame, SceneTargets scene)
     {
@@ -276,7 +280,7 @@ public sealed unsafe class PostPass : IDisposable
     public void Record(CommandBuffer commands, OffscreenTarget output, PostSettings settings)
     {
         Prepare(commands);
-        _current ^= 1;
+        _current ^= 1; _recorded = true; // v0.3.8 (shore): LastHistory
         var cur = _current;
         // Last frame's reads (grade, bloom, DoF) finish before this frame overwrites the images.
         Sync.Memory(commands, VkPipelineStageFlags.FragmentShaderBit | VkPipelineStageFlags.ComputeShaderBit,

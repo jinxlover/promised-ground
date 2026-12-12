@@ -292,8 +292,13 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     {
         Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(viewProj, planes); Bind(commands, viewProj, 0, out _lastPush); _planes0 = planes[0]; _planes1 = planes[1]; _planes2 = planes[2]; _planes3 = planes[3]; _planes4 = planes[4]; _planes5 = planes[5];
         var land = rated && Rated ? _colourRate : _colour;
-        // v0.3.8 (G23): the squares within look.soil.nearDepth of the eye with the near-ground pipeline, while the close-up share is on (never at low quality).
-        var near = HeroShare.Last.X > 0 ? LookSlots.SoilNearDepth : 0; Land(commands, planes, land, land, 0, rated && Rated ? _colourNearRate : _colourNear, near);
+        // v0.3.8 (G23): the squares near the eye with the near-ground pipeline (ground_near.frag: every close-up feature), while the close-up share is on (never at
+        // low quality): all squares within the relief's look.soil.nearDepth (it fades out by 0.8 of that itself), and (shore, G19b), on a card with rays, the squares
+        // that may hold water (GroundTiles.Node.Water) out to the traced mirror's ShoreMirror.NearReach (frame.lookShore2.z, which the mirror fades out before) or
+        // where a pixel is 12 cm, past which it is gone anyway. Dry squares past the relief keep ground.frag. A near feature that joins must keep within these
+        // reaches (or add its own), or it shows a line where the squares end.
+        var hero = HeroShare.Last.X > 0; var waterReach = hero && _gpu.HasRays ? MathF.Min(Dirtside.Render.ShoreMirror.NearReach, 0.12f / _pixel) : 0;
+        Land(commands, planes, land, land, 0, rated && Rated ? _colourNearRate : _colourNear, hero ? LookSlots.SoilNearDepth : 0, waterReach);
     }
 
     /// <summary>v0.3.3 (v033-perf 2d): everything of the ground but the land: trenches, stones, grass, plants, the sky; then the patches go to the card.</summary>
@@ -308,17 +313,18 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
     private VkPipeline _colourRate, _colourNear, _colourNearRate; private Vector4 _planes0, _planes1, _planes2, _planes3, _planes4, _planes5; private Push _lastPush;
 
     /// <summary>Draws the squares this matrix sees. In a shadow map whose texels are coarser than the grid, with fewer triangles.
-    /// v0.3.8 (G23): with a <paramref name="near"/> pipeline and a <paramref name="nearDepth"/> over 0, the squares within that many metres of the eye are drawn with it.</summary>
-    private void Land(CommandBuffer commands, ReadOnlySpan<Vector4> planes, VkPipeline plain, VkPipeline cut, float texel, VkPipeline near = default, float nearDepth = 0)
+    /// v0.3.8 (G23): with a <paramref name="near"/> pipeline and a <paramref name="nearDepth"/> over 0, the squares within that many metres of the eye are drawn with it;
+    /// (shore, G19b) so are the squares that may hold water within <paramref name="waterReach"/> m.</summary>
+    private void Land(CommandBuffer commands, ReadOnlySpan<Vector4> planes, VkPipeline plain, VkPipeline cut, float texel, VkPipeline near = default, float nearDepth = 0, float waterReach = 0)
     {
         commands.BindIndexBuffer(_grid.Buffer, new ByteSize64(0), VkIndexType.UInt32);
-        var split = nearDepth > 0 && !near.IsNull();
+        var split = (nearDepth > 0 || waterReach > 0) && !near.IsNull();
         for (var close = 0; close < (split ? 2 : 1); close++) for (var which = 0; which < 2; which++) for (var l = 0; l < 3; l++)
         {
             var first = _cursor;
             foreach (var n in Tiles.Nodes)
             {
-                if (n.Cut != (which == 1) || _cursor >= MaxPatches || (split && (n.Distance < nearDepth) != (close == 1))) continue;
+                if (n.Cut != (which == 1) || _cursor >= MaxPatches || (split && (n.Distance < nearDepth || n.Water && n.Distance < waterReach) != (close == 1))) continue;
                 // Untouched land is smooth: every fourth step is enough to throw its shadow.
                 var step = n.Size / GroundTiles.Quads; var want = texel <= 0 ? 0 : n.Patch.Layers.Y < 0 ? 2 : step >= 4 * texel ? 0 : step * 2 >= 4 * texel ? 1 : 2; if (want != l || !GroundTiles.BoxVisible(planes, n.Min, n.Max)) continue;
                 _patch[_cursor++] = n.Patch;

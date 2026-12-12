@@ -34,15 +34,22 @@ float sunAt(vec3 p)
 }
 #endif
 
-void light(vec3 p, vec3 n, vec3 albedo, float open)
+// v0.3.8 (shore, G20): a low sun seen through the blade: the same lobe as light through blood (liquid_look.glsl), strongest looking straight into the sun and more
+// at the thin tips (tip 0 at the foot .. 1 at the tip), x look.shore.grassThrough. It goes with the sun's own share, so the pixel's traced shadow (RT) or the
+// shadow map takes it away where the blade is in shade.
+float backlit(vec3 look, vec3 l, float tip) { return frame.lookShore.z * 0.55 * pow(max(dot(look, l), 0.0), 4.0) * mix(0.35, 1.0, tip); }
+
+void light(vec3 p, vec3 n, vec3 albedo, float open, float tip)
 {
 #ifdef RT
     vec3 l = frame.sunDirection.xyz; float sun = volumeSunTransmittance(p) * cloudShade(p);
     float through = max((dot(n, l) + 0.27) / 1.27, 0.0); vec3 d = p - frame.camera.xyz; float far = length(d);
+    through += backlit(d / max(far, 1e-4), l, tip); // v0.3.8 (shore, G20)
     sunOnly = albedo * through * sun * frame.sunColour.rgb; sunlit = vec3(0.0); skylit = vec4(albedo * open * mix(frame.groundColour.rgb, frame.skyColour.rgb, n.y * 0.5 + 0.5), 1.0);
 #else
     vec3 l = frame.sunDirection.xyz; float sun = sunAt(p) * volumeSunTransmittance(p) * cloudShade(p);
     float through = max((dot(n, l) + 0.27) / 1.27, 0.0); vec3 d = p - frame.camera.xyz; float far = length(d);
+    through += backlit(d / max(far, 1e-4), l, tip); // v0.3.8 (shore, G20)
     sunlit = albedo * through * sun * frame.sunColour.rgb; skylit = vec4(albedo * open * mix(frame.groundColour.rgb, frame.skyColour.rgb, n.y * 0.5 + 0.5), 1.0);
 #endif
     for (uint lightBits = pointLightsAt(p); lightBits != 0u; lightBits &= lightBits - 1u) // v0.1.3 (perf, playtest 13): only the lights that may reach p, and none past its reach
@@ -88,8 +95,9 @@ void main()
     vec3 foot = root + vec3(hash(b + 2u) - 0.5, 0.0, hash(b + 3u) - 0.5).xyz * vec3(0.30, 0.0, 0.30); foot.y -= 0.015;
     // Gusts walk over the field; each blade also trembles by itself.
     // v0.1.7 (item 6): the one wind (frame.wind: its way, and how far the air has gone), so gusts walk the way the smoke drifts and turn with it.
-    float gust = textureLod(NOISE, (wrapped - frame.wind.zw * 5.8) / 64.0, 0.0).g; gust = gust * gust * 1.5;
-    vec2 wind = frame.wind.xy * (0.10 + 0.75 * gust) + out_.yx * 0.10 * sin(frame.camera.w * (3.0 + 2.0 * hash(b + 4u)) + turn * 5.0) * (0.3 + gust);
+    // v0.3.8 (shore, G21): the gust field is gustAt (ground_common.glsl), which the glowing plants bend by too; how far they sway is look.shore.plantSway.
+    float gust = gustAt(wrapped);
+    vec2 wind = (frame.wind.xy * (0.10 + 0.75 * gust) + out_.yx * 0.10 * sin(frame.camera.w * (3.0 + 2.0 * hash(b + 4u)) + turn * 5.0) * (0.3 + gust)) * frame.lookShore2.y;
     float high = size * (0.65 + 0.7 * hash(b + 5u)), lean = 0.30 + 0.55 * hash(b + 6u) + 1.1 * laid;
     vec2 over = (out_ * lean + wind * (1.0 - 0.75 * laid)) * high; float drop = 1.0 / sqrt(1.0 + dot(over, over) / (high * high) * 0.9);
     vec2 bendAt = over * t * t * (1.0 + 1.6 * frame.lookTufts.w); vec3 q = foot + vec3(bendAt.x, high * t * mix(1.0, drop, t) * (1.0 - 0.45 * frame.lookTufts.w * t * t), bendAt.y); // curl: fungal fronds fold over at the tip
@@ -109,5 +117,5 @@ void main()
     // Far tufts lose their own colour: single pale blades would sparkle.
     c = mix(c, LOOK(LOOK_BLADE_FAR) * grassTone(whole, wrapped, kind.b, 0.0), smoothstep(60.0, 300.0, far) * 0.85 * (1.0 - burnt));
     c *= mix(tint, vec3(1.0), burnt * 0.93);
-    c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.70) * 0.92; light(q, normal, c * mix(0.75, 1.15, t), mix(0.62, 1.0, t)); worldPosition = q; gl_Position = pc.viewProj * vec4(q, 1.0);
+    c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.70) * 0.92; light(q, normal, c * mix(0.75, 1.15, t), mix(0.62, 1.0, t), t); worldPosition = q; gl_Position = pc.viewProj * vec4(q, 1.0);
 }
