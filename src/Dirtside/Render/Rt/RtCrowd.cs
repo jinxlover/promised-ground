@@ -35,7 +35,7 @@ public sealed unsafe class RtCrowd : IDisposable
     public const int HeroDeadEighths = 40;
     /// <summary>In the list the crowd hands over: this body is not in the scene.</summary>
     public const ushort None = ushort.MaxValue;
-    private const int Lods = 3, Chunk = 256;
+    private const int Lods = Dirtside.Crowd.CrowdPass.MaxLods, Chunk = 256; // v0.3.8 (speed back, P4): the crowd's own count (four with the in-between level)
 
     // ---- The numbers, without a card (tests/Dirtside.Tests/RtCrowdTests.cs) ------------------------------------------------
 
@@ -212,7 +212,8 @@ public sealed unsafe class RtCrowd : IDisposable
         return [.. kept];
     }
 
-    /// <summary>What rays hit of a rigid kind: its second level (or its only one) as it rests. Null: nothing solid.</summary>
+    /// <summary>What rays hit of a rigid kind: its second level (or its only one) as it rests. Null: nothing solid. (v0.3.8, speed back P4: the in-between level comes after
+    /// the second, so this is the same mesh as before.)</summary>
     public static (float[] Positions, uint[] Indices)? RigidMesh(CrowdKind kind)
     {
         var lod = kind.Lods[Math.Min(1, kind.Lods.Length - 1)]; var indices = SolidIndices(lod); if (indices.Length < 3 || lod.Points.Length < 3) return null;
@@ -334,7 +335,7 @@ public sealed unsafe class RtCrowd : IDisposable
     }
 
     /// <summary>
-    /// Puts this frame's bodies into the scene. <paramref name="keys"/>[i]: body i's kind * 3 + the level the camera drew it at, or <see cref="None"/>
+    /// Puts this frame's bodies into the scene. <paramref name="keys"/>[i]: body i's kind * CrowdPass.MaxLods + the level the camera drew it at, or <see cref="None"/>
     /// when it is not near enough (CrowdPass.Place decides); <paramref name="bodies"/>[i] is then what was placed.
     /// </summary>
     public void Emit(RayScene scene, CrowdPass.Body[] bodies, ushort[] keys, int count)
@@ -410,7 +411,7 @@ public sealed unsafe class RtCrowd : IDisposable
         for (var j = chunk * Chunk; j < end; j++)
         {
             var i = _list[j]; var key = keys[i]; var k = key / Lods; var kind = _kinds[k]; ref readonly var b = ref bodies[i]; var pose = new Vector3(b.Pose.X, b.Pose.Y, b.Pose.Z); var m = BodyMatrix(b);
-            if (kind.Joints == 1) _slots[j] = RtInstance.Make(_rigid[k], RigidPose(kind.Rows, pose, key % Lods < 2) * m, RayScene.Rigid, _first + j);
+            if (kind.Joints == 1) _slots[j] = RtInstance.Make(_rigid[k], RigidPose(kind.Rows, pose, key % Lods < kind.BlendBelow) * m, RayScene.Rigid, _first + j);
             else
             {
                 // The nearest kept frame of the clip it is in (the one it is leaving while most of that is left, as the far level is drawn).
@@ -427,7 +428,7 @@ public sealed unsafe class RtCrowd : IDisposable
     private void Skin(int h)
     {
         var i = _heroBody[h]; ref readonly var body = ref _bodies![i]; var key = _bodyKeys![i]; var kind = _kinds[key / Lods]; var level = Math.Min(key % Lods, kind.Lods.Length - 1); var lod = kind.Lods[level];
-        Span<Vector4> palette = stackalloc Vector4[kind.Joints * 3]; LivePalette(kind, new Vector3(body.Pose.X, body.Pose.Y, body.Pose.Z), level < 2, palette);
+        Span<Vector4> palette = stackalloc Vector4[kind.Joints * 3]; LivePalette(kind, new Vector3(body.Pose.X, body.Pose.Y, body.Pose.Z), level < kind.BlendBelow, palette); // v0.3.8 (speed back, P4): blended as crowd.vert draws that level (CrowdPass.PushFor)
         var place = new Vector3(body.Place.X, body.Place.Y, body.Place.Z) - _origin; var size = body.Place.W; var turn = body.Turn; Sink(body.Glow, out var sunk, out var low); var lost = body.Lost;
         var to = _heroPoints + _heroPoint[h] * 3; var from = lod.Points;
         for (var v = 0; v < from.Length; v++, to += 3)
