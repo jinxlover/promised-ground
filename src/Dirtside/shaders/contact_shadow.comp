@@ -77,24 +77,46 @@ void main()
     float grow = pow(reach / first, 1.0 / float(steps - 1));
     float jitter = contactHash(uvec2(px), uint(max(frame.jitter.z, 0.0))); // moved every frame: TAA averages the steps' gaps away
     float sun = 1.0, near = 0.0;
-    for (int i = 0; i < steps; i++)
+    // v0.3.8 (speed back, L3): the same steps and tests, a fraction of the work. Clip space is straight along the ray (c0 + t * cl: no matrix a step), the
+    // steps grow by one multiply each (not a pow), and they go four at a time, so the card fetches four depths together instead of waiting on each in turn.
+    // Once a step is behind the eye or off the picture every later one is too (the ray is a straight line), so stopping at the first such step in a four
+    // leaves the answer as it was; and past a find that has made both answers final, the rest of its four can change neither.
+    vec4 cl = frame.viewProj * vec4(l, 0.0);
+    float tRaw = first * pow(grow, jitter - 0.5); // never clamped: the next step grows from this
+    bool going = true;
+    for (int i = 0; i < steps && going; i += 4)
     {
-        float t = min(first * pow(grow, float(i) + jitter - 0.5), reach);
-        vec4 c = frame.viewProj * vec4(p + l * t, 1.0);
-        if (c.w <= 1e-3)
-            break;
-        vec2 at = c.xy / c.w * 0.5 + 0.5;
-        if (any(lessThan(at, vec2(0.0))) || any(greaterThan(at, vec2(1.0))))
-            break; // off the picture: nothing known there
-        float behind = c.w - contactDepthAt(ivec2(at * frame.screen.xy), size);
-        if (behind > 0.01 + slope + 0.02 * t && behind < pc.params.z)
+        vec4 t;
+        t.x = tRaw; t.y = t.x * grow; t.z = t.y * grow; t.w = t.z * grow;
+        tRaw = t.w * grow;
+        t = min(t, vec4(reach));
+        vec4 eye, z;
+        bvec4 ok;
+        for (int j = 0; j < 4; j++)
         {
-            sun = min(sun, smoothstep(0.75, 1.0, t / reach)); // the farthest finds fade, so the reach has no hard end
-            if (t < 0.3)
-                near = 1.0;
-            if (sun <= 0.0 && near > 0.0)
-                break;
+            vec4 c = c0 + t[j] * cl;
+            vec2 at = c.xy / max(c.w, 1e-3) * 0.5 + 0.5;
+            ok[j] = i + j < steps && c.w > 1e-3 && all(greaterThanEqual(at, vec2(0.0))) && all(lessThanEqual(at, vec2(1.0))); // off the picture: nothing known there
+            eye[j] = c.w;
+            z[j] = contactDepthAt(ivec2(clamp(at, 0.0, 1.0) * frame.screen.xy), size);
         }
+        for (int j = 0; j < 4; j++)
+        {
+            if (!ok[j])
+            {
+                going = false;
+                break;
+            }
+            float behind = eye[j] - z[j];
+            if (behind > 0.01 + slope + 0.02 * t[j] && behind < pc.params.z)
+            {
+                sun = min(sun, smoothstep(0.75, 1.0, t[j] / reach)); // the farthest finds fade, so the reach has no hard end
+                if (t[j] < 0.3)
+                    near = 1.0;
+            }
+        }
+        if (sun <= 0.0 && near > 0.0)
+            going = false;
     }
     imageStore(contactOut, px, vec4(sun, 1.0 - pc.params.w * near, code));
 }
