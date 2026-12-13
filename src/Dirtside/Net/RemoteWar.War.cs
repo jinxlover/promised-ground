@@ -207,7 +207,7 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     {
         lock (Gate)
         {
-            if (IsOver) return; var s = steer; if (_steerWant is { } was && was.Body == s.Body) s = s with { Keys = s.Keys | was.Keys }; _steerWant = s; SendOut();
+            if (IsOver) return; var s = steer; if (_steerWant is { } was && was.Body == s.Body && was.Craft == s.Craft /* v0.3.10 (v0310-hand) */) s = s with { Keys = s.Keys | was.Keys }; _steerWant = s; SendOut();
         }
     }
     public SteerNow Steering() => _steer;

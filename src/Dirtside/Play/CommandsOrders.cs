@@ -32,7 +32,7 @@ public sealed partial class Commands
     private void Do(PlayContext c, string deed, bool then)
     {
         if (_truckN > 0) { TruckDeed(c, deed); return; } // v0.1.1 (owed-window): cargo trucks in hand (CommandsTrucks.cs)
-        if (_chosen.Count == 0) { Say("Nobody selected"); return; } if (!Loose(c)) return; // loose men split off as a new squad first (item 24)
+        if (_airHand != 0) { Say("Not for aircraft"); return; } /* v0.3.10 (v0310-hand) */ if (_chosen.Count == 0) { Say("Nobody selected"); return; } if (!Loose(c)) return; // loose men split off as a new squad first (item 24)
         switch (deed)
         {
             case "move" or "attack" or "patrol": if (!HasWalkers()) { Say("Guns stay where they are"); return; } _hand = Hand.Move; _armedKind = deed == "move" ? OrderKind.Move : deed == "attack" ? OrderKind.Attack : OrderKind.Patrol; _then = then; _saidUntil = 0; return;
@@ -190,8 +190,8 @@ public sealed partial class Commands
         var again = _now - _rightAt < ForceWindow(c) && Vector2.Distance(input.Mouse, _rightPos) <= ForcePixels(c); /* v0.3.9 (v039-orders): two quick clicks on two places are two orders */ _rightAt = _now; _rightPos = input.Mouse; if (!Loose(c)) return; _force = again; // item 24: loose men split off now; a double right-click forces the order, the new squad's if they were just split (0.35 s)
         if (_menN == 0 && _now - _splitAt < ForceWindow(c)) Hover(c, input.Mouse, true); // the new squad is in hand: what the click does is asked again
         _rPress = input.Mouse; _rAt = _at; _rHeld = 0; _then = input.Shift; _swallow = false; _planN = _ghostN = 0; _points = false;
-        _rBug = _want == Want.Attack ? _wantBug : -1; _faceMode = _want == Want.Face; _rFollow = _want == Want.Follow ? _wantUnder : -1; _rEnter = _want == Want.Enter; _rWant = _want is Want.Mend or Want.Repair or Want.Wrench or Want.Clear or Want.Labour or Want.FireHere /* v0.3.5 (v035-orders) */ or Want.Tend /* v0.3.9 (v039-medics) */ or Want.Craft /* v0.3.10 */ ? _want : Want.None; _rDir = _wantDir; _rWhat = _wantWhat; /* v0.3.2 (v032-workers): labourers sent */ _rMend = _wantHouse; _rBody = _wantBody; _rWantAt = _wantAt; /* Build 5 (C5): the intent, as decided now */
-        if (_want != Want.None && (_rBug >= 0 || _faceMode || _rFollow >= 0 || _rWant == Want.Craft || _rAt is not null)) _hand = Hand.Right;
+        _rBug = _want == Want.Attack ? _wantBug : -1; _faceMode = _want == Want.Face; _rFollow = _want == Want.Follow ? _wantUnder : -1; _rEnter = _want == Want.Enter; _rWant = _want is Want.Mend or Want.Repair or Want.Wrench or Want.Clear or Want.Labour or Want.FireHere /* v0.3.5 (v035-orders) */ or Want.Tend /* v0.3.9 (v039-medics) */ or Want.Craft or Want.Aboard /* v0.3.10 */ ? _want : Want.None; _rDir = _wantDir; _rWhat = _wantWhat; /* v0.3.2 (v032-workers): labourers sent */ _rMend = _wantHouse; _rBody = _wantBody; _rWantAt = _wantAt; /* Build 5 (C5): the intent, as decided now */
+        if (_want != Want.None && (_rBug >= 0 || _faceMode || _rFollow >= 0 || _rWant is Want.Craft or Want.Aboard || _rAt is not null)) _hand = Hand.Right;
     }
 
     private void RightHeld(PlayContext c, PlayInput input)

@@ -69,6 +69,7 @@ public sealed partial class CallMarks : IPlayPart
     public void Update(PlayContext c, PlayInput input)
     {
         _clock += input.Dt; var aim = CallAim.Of(c); aim.Read(c.Me == Side.Humans ? c.War : null); _over = _rowOver = -1;
+        if (RadioHit(c, input)) return; // v0.3.10 (v0310-hand, RadioLine.cs): a sergeant's request
         if (!BarShown(c, aim)) { aim.Bar = false; aim.LitFor = 0; return; } // v0.3.3 (v033-panel, P2): lit only while it can be seen
         if (aim.Bar && InterfaceData.Now.Calls.LitSeconds > 0) { aim.LitFor -= input.Dt; if (aim.LitFor <= 0) { aim.Bar = false; aim.LitFor = 0; } } // no pick in time: it goes out by itself
         if (RowHit(input, aim)) return; // v0.3.10 (v0310-hand): the loads, land or ropes
@@ -86,7 +87,7 @@ public sealed partial class CallMarks : IPlayPart
         _nowN = war.CopyCalls(_now); for (var k = 0; k < _nowN; k++) OnGround(c, ui, _now[k], bugs);
         if (!bugs && c.Direct == DirectView.None && !c.MapOpen) Told(c, ui, war); // v0.3.10 (v0310-hand, CallMarks.Air.cs)
         if (!bugs && aim.InHand >= 0 && c.Direct == DirectView.None) if (aim.Flies) AimAir(c, ui, war, aim); else Aim(c, ui, war, aim);
-        if (BarShown(c, aim)) { _have.Refresh(war); Bar(c, ui, aim); Row(c, ui, aim); MapLine(c, ui, war, aim); } aim.OnMap = null; // the map says it anew each frame it is drawn
+        if (BarShown(c, aim)) { _have.Refresh(war); Bar(c, ui, aim); Row(c, ui, aim); MapLine(c, ui, war, aim); Radio(c, ui, war, aim); /* v0.3.10 (v0310-hand, RadioLine.cs) */ } aim.OnMap = null; // the map says it anew each frame it is drawn
     }
 
     // ---- On the ground

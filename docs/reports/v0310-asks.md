@@ -1,7 +1,7 @@
 # v0310-asks (issue 84)
 
 Sergeants ask for aircraft and you answer; Sparrows kept up; ready aircraft leave the ground when Bomber bugs come. Plan 20, sections 5.1, 5.2, 5.3 and 9.
-**Built and read, never run.** No test and no game run, as the rules say. First numbers only. **Nothing of it shows yet:** the radio line, the marks, Send and Keep up's buttons are the hand's (90), the bubbles issue 91's.
+**Built and read, never run.** No test and no game run, as the rules say. First numbers only. **Joined with the hand's half (90):** the radio line, the marks on both maps, Look and Send show it, and Keep up has its buttons on the strip's panel. The men's bubbles are issue 91's.
 Files in `src/Dirtside.Sim/War/`: `BattleSim.War.Asks.cs` (who is in trouble, the one request), `...AsksLay.cs` (what would help, the answer), `...CraftKeep.cs` (Keep up, a raid).
 
 ## A sergeant asks
@@ -27,7 +27,7 @@ Files in `src/Dirtside.Sim/War/`: `BattleSim.War.Asks.cs` (who is in trouble, th
 - **A Warren you let stand** after one request isn't asked for again (the last 16). Not in the plan: it never goes away, and would have kept him asking for ever.
 
 ## The answer
-- `GuessCall` with an order of kind `AskSend` says what Send would do: line, seconds, bugs, ours, or why not. `AskSend` asks the very same again and then flies it. With ours inside: "Ours are there", nothing is sent.
+- `GuessCall` with an order of kind `AskSend` (the very order Send gives: the Number in `Group`, `Dir` 0) says what Send would do: line, seconds, bugs, ours, or why not. `AskSend` asks the very same again and then flies it. With ours inside: "Ours are there", nothing is sent.
 - **He who asked points the line out himself** if he sees the place; `Marker` in the answer says so. Else the nearest who does, as for any line. With the ship's own run in place of his load: the nearest.
 - **For wounded and rounds it is one flight.** It is a supply route that the rules end when its lifter is in the air, with the route's own "the player wants no more of it". So it does what it set out for, comes home and stays. A lifter whose route waits may be taken; the route gets it back.
   It can't get off in about 76 s: given up, and the aircraft says why. If you click a route to that very place meanwhile, it becomes one.
@@ -51,13 +51,16 @@ Everything is in `AskNow` (`CopyAsks`, one or none; the last one stays when it i
 
 He waves as he asks (act Signal, 1.6 s), unless something is upon him: that is in the rules.
 
-## For hand (90)
-- The line's own words are yours. Squad: `Squad` (the first of those joined). It stands from `Since` to `Until`; the mark until `Since + craft.asks.marked`. Send works as long as State is Asking.
-- Ask `GuessCall(new Order(OrderKind.AskSend, -1, What: number))` for seconds, mark, ours and why not. **The Number goes in `What` there:** online the question is dropped with it in `Group`. The order itself has it in `Group`.
-- For a lifter `Mark` is its landing square; for a Billygoat the circle.
-- At 16x and 64x, with the big map or a menu open, or the interface hidden, show nothing: the rules don't know of those. Requests nobody sees count as let pass, so they only get rarer.
-- Keep up: `CraftDo` 2 with the strip's Number; `StripNow.KeepUp` is what was asked for. `CraftWhy.NoCoal` on a Sparrow in its bay: not enough coal to keep it up. Task KeptUp on others than Sparrows, or with Keep up 0: out of a raid.
-- Requests for a Billygoat or a Lifter Mach 1 begin by themselves once those rows have `canCall` true.
+## With hand (90): how the two halves meet
+- **One answer to what Send does:** `GuessAsk` (`AsksLay.cs`). Hand's stand-in (`AskLine.cs`: `AskCall`, `AskGuess`) is gone; it would have made a lifter's flight a route. The window asks with the very order it gives. **The Number is in `Group`
+  everywhere:** window, question, order, both online gates (`AskCache.cs` lets any Number through for an `AskSend`).
+- **The window sends `Dir` 0,** not the load it last saw: while he asks the rules may change bombs for the cannon, and the old load on the new line would have been refused, or flown wide. His words change with the load.
+- The line stands from `Since` to `Until`, the mark and Send until `Since + craft.asks.marked`: for all of that State is Asking. Any other State: nothing is shown.
+- **Ours inside:** `Can` false, "Ours are there", with `Ours` and the mark filled, so the window can be red, ring them and look there.
+- A Billygoat's circle, and a line over a known Rocket bug, have both ends alike in `AskNow`: the window and the maps draw them from the answer's `Mark`.
+- **Nobody can see it** at 16x and 64x, with the big map or a menu open, or with the interface hidden: the rules don't know of those. Requests nobody sees count as let pass, so they only get rarer. Left so on purpose.
+- **Keep up:** `CraftDo` 2 with the strip's Number in `Group`, how many in `Dir`; `StripNow.KeepUp` is what was asked for, lit on the panel. How many circle is counted there from Task KeptUp, "No coal" from `CraftWhy.NoCoal` on a Sparrow at home. Task KeptUp on others than Sparrows, or with Keep up 0: out of a raid.
+- **Come home** on one that still rolls out only to be kept up did nothing: it goes back into its bay now (`BattleSim.War.Craft.cs`, one line). Keep up itself stays as it was set, so another one goes, or the same again after a minute.
 
 ## For bugs and minds (85)
 - The computer's humans: `_ask.State == AskState.Asking`, then `HumanDecide` an `AskSend` with the Number in Group. `GuessAsk` says whether it can. Keep up: `CraftDo` 2.
@@ -68,6 +71,7 @@ He waves as he asks (act Signal, 1.6 s), unless something is upon him: that is i
 - `Overhead.cs` (strike): one line at the top of `GuessCall`. `CraftStrike.cs`: `CanFly` lets a line have a Sparrow that is on its way out only to be kept up. `StripQueue.cs` (hangar): `BesideTurn` asks `RaidLeaves` before it sends the waiting one back in.
 - `CraftLiftRoute.cs` (lift): `RouteGiven` makes a one-flight trip a route. `Signs.cs`: `Signals` asks `AskWaves`.
 - `V0310Data.cs`, `craft.json`, `settings.json`: seven numbers more in `asks`, `raidCalm` in `craft`. Ranges narrowed where an end would have switched a thing off (Keep up at most: 1 to 8; ammunition from 5 %; leaves from 45 s).
+- Joined with hand: `RadioLine.cs`, `WarMap.Asks.cs`, `CallMarks.Air.cs`, `WarPanels.Strip.cs`, `StripBook.Hangar.cs` (hand's), `BattleSim.War.Craft.cs` (craft's), each a line or two but the strip's panel; `AskLine.cs` is gone.
 - `docs/ONLINE.md` 16, `docs/CONTROLS.md` 1n. Protocol stays 9.
 
 ## Every new array, and the line that clears it
@@ -88,7 +92,7 @@ He waves as he asks (act Signal, 1.6 s), unless something is upon him: that is i
 A man moved to another squad: `StillAsks` finds him by his Born in the squad he asked for; not there, the request is over. So nothing is kept by body.
 
 ## Checked
-Release build, whole, with origin/main (lift) merged in: 0 errors, the 18 old warnings. Number check: the same 266 old faults, none about aircraft. Save check: the one old fault (`s_postsFull`). **Not run:** tests, the game, saving with a request standing, anything online.
+Release build, whole, with origin/main (lift, then hand) merged in: 0 errors, the 18 old warnings. Number check: the same 266 old faults, none about aircraft. Save check: the one old fault (`s_postsFull`). **Not run:** tests, the game, saving with a request standing, anything online.
 **Garbage:** none made in a tick, by reading.
 **Cost:** as the issue and plan 7.4 want it. Without an aircraft, a look through 64 places. With one, a second is shared out over its ticks: in each of eight an eighth of the squads (their 64 nearest bugs and 24 reports) and, if
 something is looked for, one look: one walk over the bodies for up to four rows, and one `GuessCall`. In two others all bodies once for the great ones, our men once for the wounded. A whole search takes a second at most, as a rule.
@@ -109,7 +113,8 @@ something is looked for, one look: one walk over the bodies for up to four rows,
 
 ## Left
 - **Never run:** asking, sending, Keep up, leaving before a raid, saving with a request standing, and online play. The one crash check should walk through a request, a save with it standing, and a raid.
-- **It asks at any speed:** see "For hand".
+- **It asks at any speed:** see "With hand".
+- A lifter's flight for a request that is given up in its bay says why only on its panel: hand's words over the place are for lifts, not for Task Route.
 - A lifter that is told to come home while it waits for a request in its bay ends that flight, as a route.
 - The comments line "Hurry up" (on its way) needs the aircraft, not `AskNow`: `CraftView.Task` and the place.
 
@@ -121,4 +126,4 @@ something is looked for, one look: one walk over the bodies for up to four rows,
 - `RoomFor` is 0 for coal at a hangar (coal is a shared good). A hangar's own room: `HangarRoom` less what it has.
 - To end a supply route after one flight set `TripSlot.Ends` once its lifter is in the air; on the ground use `RouteStops`.
 - An aircraft you send off yourself needs its Task at once after `SendsOut`, or the hangar pulls it back in (`BaysGiven`), and a `...Stays` hook for when it can't leave.
-- `AskCache` drops a question whose `Group` isn't one of the guest's groups: put any other Number in `What`.
+- `AskHost.TakeOrder` (`AskCache.cs`) drops a question whose `Group` isn't one of the guest's groups, but for an `AskSend`: a new order whose `Group` is another Number needs its own word there.

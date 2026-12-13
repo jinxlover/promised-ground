@@ -13,6 +13,8 @@ public sealed partial class BattleSim
 
     /// <summary>The eye: over the gun's ball and behind it (m), so that the model's nose and barrel stand below the sight. It goes with the model (billygoat.vehicle.json, turret).</summary>
     private const float ChinEyeUp = 0.55f, ChinEyeBack = 0.5f;
+    /// <summary>The same from its middle, in its own frame (X metres ahead, Y up): the window stands the eye on the aircraft as it is drawn between two ticks, so the view doesn't jerk (v0310-hand).</summary>
+    public static readonly Vector2 ChinEye = new(ChinAhead - ChinEyeBack, ChinUp + ChinEyeUp);
 
     /// <summary>The Number of the aircraft whose gun the player holds (0 none), and the one the window last asked for: asked again for one that ended, nothing happens.</summary>
     [Save.Made("the player's hands: held state, not an order; a loaded war starts with nobody driven")] private int _steerCraft, _steerCraftAsked;

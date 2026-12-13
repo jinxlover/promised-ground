@@ -7,7 +7,7 @@ namespace Dirtside.Sim.Battle;
 // - Bombs: a line across the way to the bugs, on the rows behind those upon him, never with ours inside its danger: tried farther and farther out. Nowhere for bombs: the cannon, whose danger is half as wide. The
 //   crew's own choice of load, if nobody of ours is inside for that one too. On a Rocket bug: a click on its mark, as the player would give it, so that the line goes with it.
 // - Smoke: a wall between his men, where they will be by then, and those behind them. A Billygoat: the circle round his place. A Lifter Mach 1: one flight to where the wounded lie, or to where he stands.
-// - What is shown and what flies is one question: GuessCall with an order of kind AskSend (What: the request's Number; Dir: another load, 0 his own) answers for the aim, AskSendOrder asks the very same and then
+// - What is shown and what flies is one question: GuessCall with an order of kind AskSend (Group: the request's Number; Dir: another load, 0 his own) answers for the aim, AskSendOrder asks the very same and then
 //   gives it. Nothing is sent with ours inside ("Ours are there"). He who asked points it out, if he sees the place.
 // - It is looked for a look at a time (AskLook): each look asks GuessCall once at the most, as that goes through all bodies.
 // - For wounded and for rounds it is ONE flight: a supply route that the rules end as soon as its lifter is in the air (TripSlot.Ends: it does what it set out for, comes home and stays there). It goes for wounded
@@ -181,10 +181,10 @@ public sealed partial class BattleSim
 
     // ---- The player's answer
 
-    /// <summary>GuessCall, for an order of kind AskSend: what Send would do now. The request's Number is in What (or in Group, as in the order itself); Dir: another load than his.</summary>
+    /// <summary>GuessCall, for an order of kind AskSend: what Send would do now. It is the very order Send gives: the request's Number in Group; Dir: another load than his.</summary>
     private CallGuess GuessAsk(in Told o)
     {
-        if (_w is null || BugEyes) return new CallGuess(false, _w is null ? CallOnlyWar : CallNotOurs, -1, 0, 0, 0); if (_ask.State != AskState.Asking || (o.Group > 0 ? o.Group : o.What) != _ask.Number) return new CallGuess(false, AskGone, -1, 0, 0, 0);
+        if (_w is null || BugEyes) return new CallGuess(false, _w is null ? CallOnlyWar : CallNotOurs, -1, 0, 0, 0); if (_ask.State != AskState.Asking || o.Group != _ask.Number) return new CallGuess(false, AskGone, -1, 0, 0, 0);
         if (_ask.What is AskWhat.Wounded or AskWhat.Rounds) { AskLift(_ask, false, out var lift, out _); return lift; } var g = GuessCall(AskOrder(_ask, o.Dir)); if (_ask.What == AskWhat.Billygoat) return g;
         if (g.Marker >= 0 && g.Load != CraftLoad.Ship && Asker() is >= 0 and var he && StillSignals(he, g.Mark.Mid.X, g.Mark.Mid.Y)) g = g with { Marker = _b[he].Id }; return g.Can && g.Ours > 0 ? g with { Can = false, Why = AskOurs } : g;
     }

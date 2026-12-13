@@ -176,7 +176,7 @@ public enum OrderKind : byte
     /// <summary>v0310-craft: What = a <see cref="CraftJob"/>; Group = the Number of an aircraft of ours (<see cref="CraftJob.KeepUp"/>: of a strip); Dir = the load (<see cref="CraftLoad"/>) or how
     /// many to keep up; X, Z, ToX, ToZ: the circle's middle, or the two ends of a route.</summary>
     CraftDo,
-    /// <summary>v0310-asks: what a sergeant asked for is sent. Group = the request's Number (<see cref="AskNow.Number"/>), Dir = the load (0: the crew choose).</summary>
+    /// <summary>v0310-asks: what a sergeant asked for is sent. Group = the request's Number (<see cref="AskNow.Number"/>), Dir = another load than he asks for (0: his).</summary>
     AskSend,
 }
 
@@ -232,8 +232,9 @@ public enum CoverLevel : byte { Open, Low, High }
 public readonly record struct PostGuess(int Body, float X, float Z, float Yaw, float Cover, Act Act, bool Trench, CoverLevel Level = CoverLevel.Open);
 
 /// <summary>Whether a group could go into what stands at a point (a bunker or a truck) if told now. Fit: how many of its men there is room for. Why: when it can't, in a few words. Truck: it is a truck.
-/// v0.1.2 (C0; rooms W4): Rooms, Windows: the rooms and windows of the building it would go into (0: none, or not a building with rooms).</summary>
-public readonly record struct EnterGuess(bool Can, int Fit, string Why, bool Truck = false, int Rooms = 0, int Windows = 0);
+/// v0.1.2 (C0; rooms W4): Rooms, Windows: the rooms and windows of the building it would go into (0: none, or not a building with rooms).
+/// v0.3.10 (v0310-hand, for the medics' lifter, issue 83): Craft: the answer is about our aircraft with this Number (0: it isn't about one); Can: a Medic team goes aboard.</summary>
+public readonly record struct EnterGuess(bool Can, int Fit, string Why, bool Truck = false, int Rooms = 0, int Windows = 0, int Craft = 0);
 
 /// <summary>What the player would get from a fire order given now. Seconds until the first salvo lands, how loose it will be, how many of ours are inside.
 /// v0.1.2 (C0; artillery W2, B8 critic 4): Mark: the patch every shell lands in (<see cref="LandMark"/>); Danger: the reach (m) round it in which our men are in danger (the halo).
