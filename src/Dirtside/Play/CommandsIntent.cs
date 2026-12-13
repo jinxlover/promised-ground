@@ -311,6 +311,8 @@ public sealed partial class Commands
     {
         if (_hand != Hand.Free || _want is Want.None or Want.Attack or Want.Face or Want.Follow or Want.Shells || _at is null || c.Camera.ViewWidthMetres > 480) return;
         var b = Look.Badge; var s = b.Size / 16f; var at = _mouse + new Vector2(b.OffsetX, b.OffsetY);
+        c.Labels.Keep(at - new Vector2(7, 3) * s, new Vector2(26, 22) * s); var said = _want == Want.Enter ? _door.Fit < _able ? _fitText : "" : _want == Want.Move ? _door.Can ? "" : _door.Why ?? "" : _wantWords; // v0.3.9: no label over the badge or its words
+        if (said != "") c.Labels.Keep(at + new Vector2(-4, 21) * s, new Vector2(UnderWide(said), 17));
         switch (_want)
         {
             case Want.Enter: Door(ui, at, s, true); if (_door.Fit < _able) { if (_fitN != _door.Fit) { _fitN = _door.Fit; _fitText = $"{_door.Fit} go in"; } Under_(ui, at, s, _fitText, BoneInk); } return;
@@ -362,7 +364,8 @@ public sealed partial class Commands
         ui.Line2(P(0, 2), P(12, 14), ink, w); ui.Line2(P(0, 14), P(12, 2), ink, w); ui.Line2(P(0, 0), P(12, 0), BoneInk, w); ui.Line2(P(0, 16), P(12, 16), BoneInk, w);
     }
 
-    private static void Under_(IUi ui, Vector2 at, float s, string text, Vector4 ink) { var wide = text.Length * 6.6f + 10; ui.Box(at + new Vector2(-4, 21) * s, new Vector2(wide, 17), Backing, 3); ui.TextAt(at + new Vector2(0, 22) * s, text, ink, 12); }
+    private static float UnderWide(string text) => text.Length * 6.6f + 10;
+    private static void Under_(IUi ui, Vector2 at, float s, string text, Vector4 ink) { var wide = UnderWide(text); ui.Box(at + new Vector2(-4, 21) * s, new Vector2(wide, 17), Backing, 3); ui.TextAt(at + new Vector2(0, 22) * s, text, ink, 12); }
 
     /// <summary>STAND-IN door: a frame, its leaf swung out and an arrow going in; shut: the leaf closed and a red stroke across.</summary>
     private static void Door(IUi ui, Vector2 at, float s, bool open)

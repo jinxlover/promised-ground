@@ -17,6 +17,8 @@ internal struct CrateLift
     public bool Young;
     /// <summary>v0.3.9 (v039-upkeep): the squad sent for it by itself (CratesSelf), so it is set down by the squad with no order.</summary>
     public bool Self;
+    /// <summary>v0.3.9: the way round, for <see cref="BattleSim.GoingRound"/>: where the leader was when he last got on (MarkX, MarkZ), and the metres he has walked since he last came nearer.</summary>
+    public float MarkX, MarkZ, Round;
 }
 
 // v0.1.2 (crates W2; B2 with the owner's decisions of 6 December). Ammo crates are fetched, never built. Get crate, then a click on one of our supply depots (crates come from supply depots
@@ -258,6 +260,8 @@ public sealed partial class BattleSim
     /// (CratesAgain, BattleSim.War.FootCrews.cs) is still its own.</summary>
     [Save.Made("a minute's quiet between two feed lines")] private int[] _crateSelfSaid = [];
     private int[] _crateSelf = [];
+    /// <summary>v0.3.9: by squad: the tick before which it doesn't fetch a crate by itself again (<see cref="WaitForCrate"/>).</summary>
+    private int[] _crateWait = [];
 
     /// <summary>v0.3.9 (v039-upkeep, T16; the owner's Q6): once a second, one thread: a standing squad of the player's, calm, low on ammunition and with no store its runner can reach, sends a
     /// team for a crate from the nearest supply depot within supply.crateFrom if neither the depot nor the way there is in danger. Back by the squad, they set it down.</summary>
@@ -279,7 +283,7 @@ public sealed partial class BattleSim
             }
             if (_crateSelf[i] != 0 && ((uint)i >= (uint)_crateBack.Length || _crateBack[i] != _crateSelf[i])) _crateSelf[i] = 0; else if (_crateSelf[i] != 0) continue; // set down for danger: CratesAgain takes it up
             if (!calm || q.Aide != 0 || q.Order != Order.Hold || q.Forced || q.QueueN > 0 || q.Patrols || q.Follows >= 0 || q.Truck >= 0 || q.Enter >= 0 || q.Band >= 0 && q.Band != q.I || q.Ammo >= _d.Squads.LowAmmo || _tick - q.Quiet < back
-                || i == SteeredSquad || q.Manning || q.LineState != 0 || q.RoutLeg != 0 || OnErrand(i) || (uint)i < (uint)_crateBack.Length && _crateBack[i] != 0 || Standing(q) == 0 || CanFetch(q)) continue;
+                || i == SteeredSquad || q.Manning || q.LineState != 0 || q.RoutLeg != 0 || OnErrand(i) || (uint)i < (uint)_crateBack.Length && _crateBack[i] != 0 || (uint)i < (uint)_crateWait.Length && _tick < _crateWait[i] || Standing(q) == 0 || CanFetch(q)) continue;
             Structure? best = null; var bd = from * from; for (var n = 0; n < w.Buildings.Count; n++)
             {
                 var s = w.Buildings[n]; if (s.Side != Side.Humans || !s.Stands || s.Doomed || KindOf(s).Does != Purpose.Depot || s.Has[(int)Good.Cartridges] - s.Going[(int)Good.Cartridges] <= 0) continue;
@@ -320,6 +324,7 @@ public sealed partial class BattleSim
                 var ready = true; var near = true; for (var p = 0; p < 4; p++) { var s = SlotOf(ManOf(l, p)); if (s < 0) continue; var (cx, cz) = Corner(l.X, l.Z, l.Yaw, p); var d = MathF.Sqrt((_b[s].X - cx) * (_b[s].X - cx) + (_b[s].Z - cz) * (_b[s].Z - cz)); if (d > 0.9f) ready = false; if (d > 2.5f) near = false; }
                 var waited = Waited(ref l, lead); if (ready || near && waited) { if (!LiftUp(k)) return; break; }
                 if (waited && l.Still > MathF.Max(1, _d.Supply.CrateStuck) * 3 || NotGetting(ref l, lead)) { Cancel(k); return; } // they can't all get there: given up
+                AskThere(ref l, lead);
                 break;
             }
             case LiftLifting: l.Up = 1 - Math.Clamp((l.Until - _tick) / (float)LiftTicks, 0, 1); if (_tick >= l.Until) { l.Up = 1; l.Stage = l.Unload ? LiftToSpot : LiftCarrying; l.Still = 0; } break;
@@ -327,13 +332,38 @@ public sealed partial class BattleSim
             {
                 l.Up = 1; if (lead >= 0) Walked(ref l, lead, q);
                 if (l.Stage == LiftToSpot) { float dx = l.ToX - l.X, dz = l.ToZ - l.Z; if (dx * dx + dz * dz < 0.8f * 0.8f) { l.Stage = LiftLowering; l.Until = _tick + LiftTicks; break; } }
-                if (Stuck(ref l, lead)) { Settle(k, l.X, l.Z, false); return; }
+                if (Stuck(ref l, lead)) { if (l.Self) WaitForCrate(l.Squad); Settle(k, l.X, l.Z, false); return; }
                 break;
             }
             case LiftLowering: l.Up = Math.Clamp((l.Until - _tick) / (float)LiftTicks, 0, 1); if (_tick >= l.Until) { Settle(k, l.X, l.Z, true); return; } break;
         }
         if (crate is { Ruin: false } && l.Stage >= LiftLifting) { crate.X = l.X; crate.Z = l.Z; crate.Yaw = l.Yaw; }
-        if (lead >= 0) _task[lead].Way = l.Way;
+        if (l.Stage == LiftToStore) { for (var p = 0; p < 4; p++) if (SlotOf(ManOf(l, p)) is >= 0 and var s) _task[s].Way = l.Way; } // v0.3.9: on the way there each walks by himself, so each has the long way
+        else if (lead >= 0) _task[lead].Way = l.Way;
+    }
+
+    /// <summary>v0.3.9: on the way to the store the team walks the war's long way, asked again every 5 s while one of them is far, as the leader does with the crate (Walked): before, they went
+    /// straight at it and stood at the first wall or river. Near it (LongWay's 60 m, less the crate's own size) the fine way leads them.</summary>
+    private void AskThere(ref CrateLift l, int lead)
+    {
+        if (lead < 0 || _tick - l.AskedAt < 100) return; l.AskedAt = _tick; var far = false;
+        for (var p = 0; p < 4 && !far; p++) { var s = SlotOf(ManOf(l, p)); if (s < 0) continue; float dx = l.X - _b[s].X, dz = l.Z - _b[s].Z; far = dx * dx + dz * dz >= 55 * 55; }
+        l.Way = far ? 1 + CrateWay(l.X, l.Z, _b[lead].X, _b[lead].Z) : 0;
+    }
+
+    /// <summary>v0.3.9: the leader came nearer: the count of his way round starts again from here.</summary>
+    private void Nearer(ref CrateLift l, int lead, float d) { l.StillX = d; l.MarkX = _b[lead].X; l.MarkZ = _b[lead].Z; l.Round = 0; }
+    /// <summary>v0.3.9: no nearer in a straight line, yet he walks on (3 m or more since he last got on): he is on his way round a wall or a river, so he isn't stuck, for supply.crateRound metres
+    /// at most. So a team shut in, or one that walks to and fro, still gives up.</summary>
+    private bool GoingRound(ref CrateLift l, int lead)
+    {
+        float dx = _b[lead].X - l.MarkX, dz = _b[lead].Z - l.MarkZ, m = MathF.Sqrt(dx * dx + dz * dz); if (m < 3) return false; l.MarkX = _b[lead].X; l.MarkZ = _b[lead].Z; l.Round += m; return l.Round <= _d.Supply.CrateRound;
+    }
+
+    /// <summary>v0.3.9: a squad's own fetch came to nothing: it tries again only after supply.crateRetry seconds, so its men stay with it meanwhile.</summary>
+    private void WaitForCrate(int squad)
+    {
+        if ((uint)squad >= (uint)Infantry) return; if (_crateWait.Length != Infantry) _crateWait = new int[Infantry]; _crateWait[squad] = _tick + (int)(MathF.Max(0, _d.Supply.CrateRetry) * ISimView.TicksPerSecond);
     }
 
     /// <summary>The leader is at his handle and waits for the rest: true once he has (the time counted in Still).</summary>
@@ -342,11 +372,12 @@ public sealed partial class BattleSim
         if (lead < 0) return false; var (cx, cz) = Corner(l.X, l.Z, l.Yaw, 0); float dx = _b[lead].X - cx, dz = _b[lead].Z - cz; if (dx * dx + dz * dz > 0.9f * 0.9f) { l.Still = 0; return false; } l.Still += Dt; return l.Still > 2;
     }
 
-    /// <summary>On the way to the store the leader hasn't come 0.5 m nearer his handle for supply.crateStuck x 2 seconds: true (the fetch is given up). Counted in Until (ticks).</summary>
+    /// <summary>On the way to the store the leader hasn't come 0.5 m nearer his handle for supply.crateStuck x 2 seconds, nor got on round something in his way (GoingRound): true (the fetch is
+    /// given up). Counted in Until (ticks).</summary>
     private bool NotGetting(ref CrateLift l, int lead)
     {
         if (lead < 0 || _d.Supply.CrateStuck <= 0) return false; var (cx, cz) = Corner(l.X, l.Z, l.Yaw, 0); float dx = _b[lead].X - cx, dz = _b[lead].Z - cz, d = MathF.Sqrt(dx * dx + dz * dz);
-        if (d < 0.9f) { l.Until = 0; return false; } if (l.Until == 0 || d < l.StillX - 0.5f) { l.StillX = d; l.Until = _tick; return false; } return (_tick - l.Until) * Dt > _d.Supply.CrateStuck * 2;
+        if (d < 0.9f) { l.Until = 0; return false; } if (l.Until == 0 || d < l.StillX - 0.5f) { Nearer(ref l, lead, d); l.Until = _tick; return false; } if (GoingRound(ref l, lead)) { l.Until = _tick; return false; } return (_tick - l.Until) * Dt > _d.Supply.CrateStuck * 2;
     }
 
     /// <summary>The team takes hold: a new crate is filled from the supply depot (what was promised, as far as it is there), or the crate on the ground is lifted as it is. False: nothing
@@ -375,7 +406,7 @@ public sealed partial class BattleSim
         // the middle is behind and right of the leader's handle
         var (along, across) = Hands; var (fx, fz, rx, rz) = CrateFrame(l.Yaw); l.X = b.X - fx * along + rx * across; l.Z = b.Z - fz * along + rz * across;
         // the long way, asked again every 5 s when it is far
-        if (_tick - l.AskedAt >= 100) { l.AskedAt = _tick; float wx = gx - b.X, wz = gz - b.Z; l.Way = wx * wx + wz * wz < 80 * 80 ? 0 : 1 + CrateWay(gx, gz, b.X, b.Z); }
+        if (_tick - l.AskedAt >= 100) { l.AskedAt = _tick; float wx = gx - b.X, wz = gz - b.Z; l.Way = wx * wx + wz * wz < 55 * 55 ? 0 : 1 + CrateWay(gx, gz, b.X, b.Z); } // v0.3.9: from 55 m (was 80, so from 60 to 80 m he went blind)
     }
     private int CrateWay(float x, float z, float fromX, float fromZ) { var was = GC.GetAllocatedBytesForCurrentThread(); var way = _w!.Ways.Ask(x, z, _tick, fromX, fromZ); _crateBytes -= GC.GetAllocatedBytesForCurrentThread() - was; return way; }
 
@@ -387,11 +418,12 @@ public sealed partial class BattleSim
         var (cx, cz) = Corner(gx, gz, l.Yaw, 0); return (cx, cz, true);
     }
 
-    /// <summary>The crate has come no nearer where it goes (by 0.5 m) for supply.crateStuck seconds: the team sets it down there (B2 4). StillX: the nearest it came; Still: seconds since.</summary>
+    /// <summary>The crate has come no nearer where it goes (by 0.5 m) for supply.crateStuck seconds: the team sets it down there (B2 4). StillX: the nearest it came; Still: seconds since.
+    /// v0.3.9: with a crate for a place that stands still (the squad holds, or the spot told), a way round counts as getting on (GoingRound).</summary>
     private bool Stuck(ref CrateLift l, int lead)
     {
         var (gx, gz, go) = LeadGoal(l); if (!go || lead < 0) { l.Still = 0; return false; } float dx = gx - _b[lead].X, dz = gz - _b[lead].Z; var d = MathF.Sqrt(dx * dx + dz * dz);
-        if (l.Still <= 0 || d < l.StillX - 0.5f) { l.StillX = d; l.Still = Dt; return false; } l.Still += Dt; return _d.Supply.CrateStuck > 0 && l.Still >= _d.Supply.CrateStuck;
+        if (l.Still <= 0 || d < l.StillX - 0.5f) { Nearer(ref l, lead, d); l.Still = Dt; return false; } if ((l.Stage == LiftToSpot || _squads[l.Squad].Order == Order.Hold) && GoingRound(ref l, lead)) { l.Still = Dt; return false; } l.Still += Dt; return _d.Supply.CrateStuck > 0 && l.Still >= _d.Supply.CrateStuck;
     }
 
     /// <summary>The squad goes into a building or onto a transport: the team sets the crate down at the door or the tailgate, then goes in with them.</summary>
@@ -424,7 +456,7 @@ public sealed partial class BattleSim
     /// <summary>A fetch given up before anything was lifted: the depot's promise is freed, the team goes back to its squad.</summary>
     private void Cancel(int k)
     {
-        ref var l = ref _lifts[k]; if (l.Crate < 0 && Find(l.Store) is { } s) foreach (var g in AmmoGoods) { var n = WantOf(l, g); if (n > 0) s.Going[(int)g] = Math.Max(0, s.Going[(int)g] - n); SetWant(ref l, g, 0); }
+        ref var l = ref _lifts[k]; if (l.Self) WaitForCrate(l.Squad); if (l.Crate < 0 && Find(l.Store) is { } s) foreach (var g in AmmoGoods) { var n = WantOf(l, g); if (n > 0) s.Going[(int)g] = Math.Max(0, s.Going[(int)g] - n); SetWant(ref l, g, 0); }
         Release(k);
     }
 

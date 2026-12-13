@@ -168,4 +168,12 @@ public sealed partial class CrowdPart
         if (!s.Drawn || s.Kind == ushort.MaxValue || s.Act == Act.Dead || !float.IsFinite(s.WasAt.X + s.WasAt.Y + s.WasAt.Z)) return false;
         at = s.WasAt; turn = s.WasTurn; kind = _kinds[s.Kind]; return true;
     }
+
+    /// <summary>v0.3.9 (v039-fix-picture): for a stretcher (StretcherDraw.cs): where body <paramref name="id"/> stands in the frame being drawn (picture space), eased between the ticks as he is
+    /// drawn himself. Asked after this part's Frame. False: he is not in the picture, or does something else than <paramref name="act"/> (a bearer climbing out of a trench still bears).</summary>
+    public bool CarryNow(int id, Act act, out Vector3 at)
+    {
+        at = default; var i = id < 0 ? -1 : Find(id); if (i < 0) return false; ref var s = ref _slots[i]; if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Act != act && !(s.Act == Act.Emerge && act != Act.OnStretcher)) return false;
+        at = Where(ref s).Item1; return float.IsFinite(at.X + at.Y + at.Z);
+    }
 }

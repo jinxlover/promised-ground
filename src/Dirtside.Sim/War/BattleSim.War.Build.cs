@@ -27,7 +27,7 @@ public sealed partial class BattleSim
                 if (d.Does == Purpose.Works && s.Recipe >= 0 && (_d.Recipes[s.Recipe].Raises is not null || _d.Recipes[s.Recipe].Makes is Good.Howitzer or Good.Mortar)) s.Recipe = -1; // v0.1.2 (3-hour run issue 6): a new gun works starts on "Nothing to make"
                 s.Waiting = !Free(price); s.Short = Good.None; // Build 5 (item 9): nothing is paid yet; the price is taken when builders start, in the order placed (PayWaiting)
                 s.Long = len; s.Why = "Waiting for Engineers"; s.Asked = !_aideGives; if (line) Pieces(s); // Build 5: the player's own (a far one is still built), and its stretches
-                if (TeamOf(o.Group) is { } q) { if (q.Trade == Trade.Plough) s.Why = WaitingForPlough; if (!(o.Then && QueueSite(q, s))) { if (!o.Then) q.QueueN = 0; /* a plain order replaces what waited (review) */ q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); } } /* v0.1.2 (the Engineers bug): with Shift it waits its turn, first to last (QueueSite) */ // owed-rules: given to a Construction Vehicle, it waits for that // assigned: the team's anchor moves there (items 3, 34)
+                if (TeamOf(o.Group) is { } q) { if (q.Trade == Trade.Plough) s.Why = WaitingForPlough; if (!(o.Then && QueueSite(q, s))) { if (!o.Then) q.QueueN = 0; /* a plain order replaces what waited (review) */ q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); JobTaken(q); } } /* v0.1.2 (the Engineers bug): with Shift it waits its turn, first to last (QueueSite) */ // owed-rules: given to a Construction Vehicle, it waits for that // assigned: the team's anchor moves there (items 3, 34)
                 else if ((line && Dug(d) || SquadBuilds(d) || d.Does == Purpose.Wire) && SquadDigs(o.Group, s)) { } // v0.1.2 (defences W3): and barbed wire (a squad's engineer carries a coil and stakes) // Build 5 (item 4): a rifle squad's Trench button: its own engineer digs it (BattleSim.Squads.cs); v0.1.1 (A2): an ammo crate too
                 else if ((line && (Dug(d) || d.Does == Purpose.Wall) || SquadBuilds(d)) && IsHands(o.Group) && _handLines.Count < WarState.Most) { _handLines.Add(s.Number); s.Why = WaitingDiggers; } /* v0.3.4 (v034-walls): labourers build walls too */ // Build 4: workers dig trench and bank lines they are given (never bunkers); v0.1.1 (A2): and put up ammo crates
                 else if (s.Asked) SendFar(s); // Build 5 (items 3, 34): placed beyond every team's reach, the nearest idle team walks there (BattleSim.War.Jobs.cs)
@@ -84,7 +84,7 @@ public sealed partial class BattleSim
         if (o.Dir == 1) { MendBox(o); return; } // v0.3.2 (v032-workers, G24): the Mend box: every hurt building of ours in it (BattleSim.War.HandJobs.cs)
         if (IsHands(o.Group)) { var l = o.What >= 0 ? Find(o.What) : WantsAt(o.X, o.Z); if (l is { Ruin: false, Side: Side.Humans, Doomed: false, Built: < 1, Long: > 0 } && (Dug(KindOf(l)) || KindOf(l).Does == Purpose.Wall) /* v0.3.4 (v034-walls): a wall outline too */ && !_handLines.Contains(l.Number) && _handLines.Count < WarState.Most) { _handLines.Add(l.Number); l.Why = WaitingDiggers; } return; }
         if (TeamOf(o.Group) is not { } q) return; var s = o.What >= 0 ? Find(o.What) : WantsAt(o.X, o.Z);
-        if (s is null && o.What < 0) s = NearestHurt(o.X, o.Z); if (s is null || !Wants(s)) return; if (o.Then && QueueSite(q, s)) return; /* v0.1.2: Shift: after what they do */ if (!o.Then) q.QueueN = 0; /* a plain order replaces what waited (review) */ q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z);
+        if (s is null && o.What < 0) s = NearestHurt(o.X, o.Z); if (s is null || !Wants(s)) return; if (o.Then && QueueSite(q, s)) return; /* v0.1.2: Shift: after what they do */ if (!o.Then) q.QueueN = 0; /* a plain order replaces what waited (review) */ q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); JobTaken(q);
     }
 
     /// <summary>v0.1.2 (entrench W2; the owner, 6 Dec: "with Shift held, Engineers go to the last order given instead of working through the chain from the first"). The cause: a Build or
@@ -99,7 +99,7 @@ public sealed partial class BattleSim
     /// <summary>A job queued with Shift: its turn now (from the queue; one thread). A job gone or done meanwhile: nothing, the next waits.</summary>
     private void TakeSite(Squad q, int number)
     {
-        if (_w is null || Find(number) is not { } s || !Wants(s) && !HoleToFill(s)) return; q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); if (q.Trade == Trade.Plough) s.Why = WaitingForPlough;
+        if (_w is null || Find(number) is not { } s || !Wants(s) && !HoleToFill(s)) return; q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); JobTaken(q); if (q.Trade == Trade.Plough) s.Why = WaitingForPlough;
     }
 
     /// <summary>A building of ours at x, z that wants work (to be built or mended): a building before a line through it. Null: none.</summary>
@@ -318,7 +318,7 @@ public sealed partial class BattleSim
             var q = _squads[k]; if (q.Trade != Trade.Engineers || q.Able == 0) continue;
             if (q.Aide > 0) { if (q.Hand == 0 && !(q.Site >= RepairBase && Righted(q.Site - RepairBase)) && ChooseTipped(q) is var ta and >= 0 && Vector2.DistanceSquared(VehicleAt(ta), new(q.X, q.Z)) < _d.Builders.Reach * _d.Builders.Reach) { if (Site(q) is { } was) _crowd[was.Slot]--; q.Site = RepairBase + ta; q.SiteAt = -1; GoWork(q, VehicleAt(ta)); continue; } /* v031-melee: a tipped vehicle near it is righted first */ if (q.Site >= RepairBase && Righted(q.Site - RepairBase)) { GoWork(q, VehicleAt(q.Site - RepairBase)); continue; } if (Site(q) is { Long: > 0, Built: < 1 } a) TeamStretch(q, a, true); continue; } // the commander's: its orders, no range; only a stretch on its line
             if (q.Hand == 2) continue; if (q.Hand == 1) { if (q.Order == Order.Hold && (_tick - q.Since) * Dt > _d.Builders.DigAfter) q.Hand = 0; else continue; }
-            if (q.QueueN == 0 && !(q.Site >= RepairBase && Righted(q.Site - RepairBase)) && ChooseTipped(q) is var tv and >= 0) { if (Site(q) is { } was) _crowd[was.Slot]--; q.Site = RepairBase + tv; q.SiteAt = -1; GoWork(q, VehicleAt(tv)); continue; } // v031-melee (N8): righting a tipped vehicle in reach comes before building and mending
+            if (q.QueueN == 0 && !(q.Site >= RepairBase && Righted(q.Site - RepairBase)) && ChooseTipped(q) is var tv and >= 0) { if (Site(q) is { } was) _crowd[was.Slot]--; q.Site = RepairBase + tv; q.SiteAt = -1; JobTaken(q); GoWork(q, VehicleAt(tv)); continue; } // v031-melee (N8): righting a tipped vehicle in reach comes before building and mending
             if (q.Site >= RepairBase) { if ((Righted(q.Site - RepairBase) || Choose(q) is null) && VehicleHurt(q.Site - RepairBase)) { GoWork(q, VehicleAt(q.Site - RepairBase)); continue; } q.Site = -1; } // repairing: until done, or a build job in reach comes first (never before a righting is done)
             var s = Site(q); if (s is not null && (!Wants(s) || s.Waiting && NoBeds(s)) && !HoleToFill(s)) { _crowd[s.Slot]--; s = null; } /* v0.1.1: a marked bug hole (BattleSim.War.BugRules.cs) */ /* v0.3.6 (v036-minds, D04): an outline that can't get beds is left, as one short of goods; the team comes back once a home stands */
             if (s is { Long: > 0, Built: < 1 }) { if (TeamStretch(q, s, false) < 0) { _crowd[s.Slot]--; s = null; } } // its stretch, or help; a full line: other work
@@ -330,9 +330,9 @@ public sealed partial class BattleSim
                 {
                     float ax = q.AnchorX, az = q.AnchorZ; if (Recentre(q)) { s = Choose(q); if (s is not null && !InInfluence(s.X, s.Z)) s = null; if (s is null) SetAnchor(q, ax, az); }
                 }
-                if (s is null) { var v = ChooseVehicle(q); if (v >= 0) { q.Site = RepairBase + v; q.SiteAt = -1; GoWork(q, VehicleAt(v)); } continue; } // nothing to build or mend in reach: a hurt vehicle
+                if (s is null) { var v = ChooseVehicle(q); if (v >= 0) { q.Site = RepairBase + v; q.SiteAt = -1; JobTaken(q); GoWork(q, VehicleAt(v)); } continue; } // nothing to build or mend in reach: a hurt vehicle
                 q.Site = s.Number; q.SiteAt = s.Slot; _crowd[s.Slot]++; if (!InReach(q, s)) SetAnchor(q, s.X, s.Z); // a far one the player placed: the team's anchor goes with it
-                if (s is { Long: > 0, Built: < 1 } && TeamStretch(q, s, false) < 0) { q.Site = -1; _crowd[s.Slot]--; continue; }
+                if (s is { Long: > 0, Built: < 1 } && TeamStretch(q, s, false) < 0) { q.Site = -1; _crowd[s.Slot]--; continue; } JobTaken(q);
             }
             GoWork(q, s is { Long: > 0, Built: < 1 } ? TeamWorkAt(s, q) : WorkAt(s, q.X, q.Z));
         }

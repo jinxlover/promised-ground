@@ -32,6 +32,6 @@ Protocol 7 to 8 in the game (`Wire.Protocol`) and the lobby (`server/src/common.
 - An act with no clip plays the nearest one there is (`CrowdKind.cs`), so a track can set one before its clip comes.
 - `Household.Because` is not set back when a household is raised again: the think track writes it with each choice.
 
-**Saves:** older ones load; the new fields start empty.
+**Saves:** wars saved in v0.3.8 or older can't be opened: the Medic team took a new place in the list of things the ship makes, so the game says the save is from another version. (Corrected at the release; this line said older ones load. The fields added here would only have started empty.)
 **Checked:** Release build, 0 errors, 18 warnings, as on main. No tests and no game runs (the one crash check comes at issue 43). The server's change is one number; it was not type checked.
 **Cost a tick:** four plain copies a body shown; nothing allocated.
