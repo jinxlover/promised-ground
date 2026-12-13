@@ -427,7 +427,7 @@ def build(model, shell_parts, head, src, root, gunmat):
     if not bare:
         fx = max(ray_x(coat, y, z) or 0 for y in (-.08, 0, .08) for z in (.78, .86, .93)) + .004; b = common.MeshBuilder(); bent(b, [[V((fx - d, y, z)) for y, d in ((-w, .030), (-w * .62, 0), (w * .62, 0), (w, .030))] for z, w in ((.868, .128), (.948, .134))], .012, .004, "belly", every=.2)
         slab(b, [V((fx - .006, y, z)) for y, z in ((-.066, .742), (.066, .742), (.104, .785), (.108, .880), (-.108, .880), (-.104, .785))], (1, 0, 0), .012, .004, "belly"); near("belly", "plate", b, lambda o: tail_weights(o, z_top, z_hem, .55))
-    z_b = 1.005; belt = S.band(model + ".belt", coll, S.bvh_of([jacket, tails, P["smock"]]) if hangar else coat, z_b - .030, z_b + .030, .016 if hangar else .010, rings=1, n_ang=40 if hangar else 20, inner=False); S.weights_nearest(belt, src); add("belt", "web", belt); bv = S.bvh_of([belt], skip_arms=False)
+    z_b = 1.005; belt = S.band(model + ".belt", coll, S.bvh_of([jacket, tails, P["smock"]]) if hangar else coat, z_b - .030, z_b + .030, .016 if hangar or flyer else .010, rings=1, n_ang=40 if hangar or flyer else 20, inner=False); S.weights_nearest(belt, src); add("belt", "web", belt); bv = S.bvh_of([belt], skip_arms=False)
 
     def kit(key, look, boxes, anchor):
         bb = common.MeshBuilder()

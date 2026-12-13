@@ -113,7 +113,7 @@ def flyer(U, coll, model, P, add, near, on, src, jacket, trousers, body):
     S.grid_faces(c, rows + rows[:1], mat, closed=False)
     for k in (0, n - 1): c.face([r_[k] for r_ in (rows if k else rows[::-1])], mat)
     near("collar", "coat", c, flat=False)
-    for side, name in ((1, "Left"), (-1, "Right")): cuff(U, coll, model, P, add, near, src, side, name, [(.76, .004), (.79, .012), (.90, .012), (1.0, .009), (1.07, .006)], "knit", "wrist", limbs=(jacket, P["hands"]), bare=.86)
+    for side, name in ((1, "Left"), (-1, "Right")): cuff(U, coll, model, P, add, near, src, side, name, [(.66, .005), (.69, .012), (.74, .012), (.80, .006), (.92, .005), (1.07, .005)], "knit", "wrist", limbs=(jacket, P["hands"]), bare=.76)
 
 
 def mitts(U, coll, model, hands, src):
@@ -139,7 +139,7 @@ def hangar(U, coll, model, P, add, near, on, src, jacket, smock, limb, legs):
     own = common.own_material(S.SET); hands = P.pop("hands"); hang_coat(P, src); add("mitts", "sack", mitts(U, coll, model, hands, src)); hands.hide_render = hands.hide_viewport = True; bpy.data.objects.remove(hands)
     for side, name in ((1, "Left"), (-1, "Right")):
         # The mitt's long cuff, from over the wrist to the elbow, wide open at its end, a band sewn round it.
-        cuff(U, coll, model, P, add, near, src, side, name, [(.06, .022), (.12, .019), (.34, .014), (.60, .012), (.80, .010), (.82, .013), (.88, .013), (.90, .009), (1.07, .006)], "sack", "cuff", limbs=(jacket, P["mitts"]), bare=.80)
+        cuff(U, coll, model, P, add, near, src, side, name, [(.10, .014), (.16, .013), (.34, .012), (.60, .011), (.80, .010), (.82, .013), (.88, .013), (.90, .009), (1.07, .006)], "sack", "cuff", limbs=(jacket, P["mitts"]), bare=.80)
         # The knee pad: a fat quilted cushion, its strap behind the knee above and below.
         vs = [v.co for v in legs_verts(P["trousers"], side, .49)]; ky = sum(v.y for v in vs) / len(vs); grid = []
         for z, w, x0 in ((.395, .052, .012), (.415, .066, .004), (.455, .072, 0), (.505, .072, 0), (.545, .066, .004), (.565, .052, .012)):
@@ -183,7 +183,7 @@ def cuff(U, coll, model, P, add, near, src, side, name, line, look, key, limbs, 
         r = [rays_out(tree, a + d * (L * t), q, most) for q in way]; known = [x for x in r if x]; assert len(known) > n // 2, (key, name, t, len(known)); return S.smooth_circular([x or sum(known) / len(known) for x in r], 2)
     last, wrist = round_(sl, bare - .03, .11), round_(hd, 1.08, .09)
     for t, o in line:
-        q = S_(bare - .03, 1.06, t); rows.append((t, o, round_(sl, t, .11) if t < bare - .03 else [x * (1 - q) + y * q for x, y in zip(last, wrist)]))
+        q = S_(bare - .03, bare + .20, t); rows.append((t, o, round_(sl, t, .11) if t < bare - .03 else [x * (1 - q) + y * q for x, y in zip(last, wrist)]))
     b = common.MeshBuilder()
     def ring(t, rr, off): return [b.vertex(a + d * (L * t) + way[k] * (rr[k] + off), d, (0, 0)) for k in range(n)]
     R = [ring(rows[2][0], rows[2][2], -.005), ring(rows[0][0], rows[0][2], rows[0][1] - .006)] + [ring(t, rr, o) for t, o, rr in rows] + [ring(rows[-1][0] + .01, wrist, .001), ring(rows[-1][0] - .04, wrist, -.007)]  # turned in at both ends, down to the sleeve and the hand
