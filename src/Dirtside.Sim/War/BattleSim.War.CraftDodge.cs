@@ -28,7 +28,7 @@ public sealed partial class BattleSim
             if (c.Breaks == 0 || _tick < c.Breaks) return; c.Breaks = 0; if (c.Boxes <= 0) HomeCraft(k, CraftWhy.RocketBug); else if (!c.Home) CraftShookOff(k); return;
         }
         if (c.Boxes > 0 && near > Ck.Late && near <= Ck.Throws && !ClinkerOut(c.Number)) ThrowClinker(ref c);
-        if (!CanBreak(c)) return; if (c.Breaks == 0) c.BreakYaw = BreakWay(c, _darts[dart]); c.Breaks = (int)_tick + Math.Max(1, (int)(Ck.Breaks * ISimView.TicksPerSecond));
+        if (!CanBreak(c) || SceneHolds(c.Number) /* v0310-spectate */) return; if (c.Breaks == 0) c.BreakYaw = BreakWay(c, _darts[dart]); c.Breaks = (int)_tick + Math.Max(1, (int)(Ck.Breaks * ISimView.TicksPerSecond));
     }
 
     /// <summary>It can leave what it is doing: not while it climbs away or lands, and not with men on its ropes.</summary>

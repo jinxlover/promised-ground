@@ -11,7 +11,7 @@ namespace Dirtside.Sim.Battle;
 /// sent at it. It starts at dusk, so the fight runs into the night. The battle's own script (<see cref="BattleSim"/>, War/BattleSim.War.Spectate.cs) sends the waves, the barrages,
 /// the Ox tanks' advance and the tanks' shells; nothing from outside can give an order or cheat (<see cref="BattleSim.Spectated"/>).
 /// </summary>
-public sealed record SpectatePlan
+public sealed partial record SpectatePlan // v0.3.10 (v0310-spectate): its aircraft and how it goes on are in SpectateAir.cs
 {
     [JsonPropertyName("_")] public string? Note { get; init; }
     /// <summary>The planet's seed: the land, where the ship and the Hive stand.</summary>
@@ -135,7 +135,7 @@ public sealed record SpectatePlan
             if (t.Switch is not null && t.Recipe is null) No($"the economy step at {t.At} s switches without a recipe");
             if (t.Squads > 0 && t.Build is null) No($"the economy step at {t.At} s has squads but builds nothing");
         }
-        return p;
+        if (CheckAir(p) is { Length: > 0 } air) No(air); /* v0.3.10 (v0310-spectate) */ return p;
     }
 
     /// <summary>The battle's numbers: the game's own with this plan's changes. A key the game doesn't know is an error.</summary>
