@@ -67,7 +67,12 @@ public sealed class PieceShapes
     /// <summary>The pieces of a kind: index by breakable part, and loose lumps. Null: no file, use stand-ins.</summary>
     public (int[] Parts, int[] Chunks)? For(string kind, IReadOnlyList<string> parts, MeshPass meshes, out bool changed)
     {
-        changed = false; if (_kinds.TryGetValue(kind, out var had)) return had;
+        changed = false; return _kinds.TryGetValue(kind, out var had) ? had : Load(kind, parts, meshes, out changed); // v0.3.11 (gore): asked for every piece thrown, so apart from the loading: its lambda's room was made new at every call
+    }
+
+    private (int[] Parts, int[] Chunks)? Load(string kind, IReadOnlyList<string> parts, MeshPass meshes, out bool changed)
+    {
+        changed = false;
         var path = Path.Combine(AssetFolder.Find(), "models", kind + ".gore.glb"); if (!File.Exists(path)) return _kinds[kind] = null;
         if (!_read.Remove(path, out var model)) model = GlbLoader.Load(path); // Pieces wear the textures of the whole animal: own.body is textures/models/<kind>/body.
         var skin = new Model { Path = Path.Combine(Path.GetDirectoryName(path)!, kind + ".glb"), Materials = model.Materials, Lods = model.Lods }; var found = new Dictionary<string, int>(); var chunks = new List<int>();
