@@ -51,6 +51,7 @@ public sealed partial class BattleSim
     /// Any thread.</summary>
     private (float X, float Z, float Up) JointAim(in Snap v)
     {
+        if (v.Kind == SnufferKind) return (v.X - MathF.Sin(v.Yaw) * Sn.RootAt, v.Z - MathF.Cos(v.Yaw) * Sn.RootAt, Sn.RootUp); // v0.3.10 (v0310-rocket-bug): a Rocket bug's bladders
         if (v.Kind != VergerKind || VergerKind < 0) return (v.X, v.Z, 0.5f); var r = Vg.JointAt * _d.Kinds[v.Kind].Radius; return (v.X + MathF.Sin(v.Yaw) * r, v.Z + MathF.Cos(v.Yaw) * r, Vg.JointUp);
     }
 

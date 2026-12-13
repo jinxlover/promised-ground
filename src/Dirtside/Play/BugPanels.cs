@@ -112,19 +112,19 @@ public sealed partial class BugPanels
         for (var i = 0; i < _shellsN; i++) { var s = _shells[i]; if (Tile("shell." + s.Name, BugUi.Shell(s.Name, s.Shown), s.Number + 1)) Raise(c, b.Number, nest, s.Number + 1); }
         // v0.3.3 (contract): a Verger household at the Great Comb once "hill" is known (v033-hill); a flight of Mourners at any place once "sky" is known (v033-bomber). Each its own make,
         // its own card and price; the rules refuse with their words (BugWhy) where it can't be raised.
-        for (var kind = 2; kind <= 3; kind++)
+        for (var kind = 2; kind <= 4; kind++) // v0.3.10 (v0310-rocket-bug): 4, a Rocket bug household at the Great Comb; no lesson, the rules say when a Hearth is missing
         {
-            if (NestKindMake(w, kind) is not { } km || !Known(kind == 2 ? "hill" : "sky") || kind == 2 && !(b.Kind >= 0 && b.Kind < w.BuildingKinds.Count && w.BuildingKinds[b.Kind].Name == "hive")) continue;
-            var koff = km.Why != "" ? km.Why : null; var keyed = Keyed(n, koff); if (n++ % across != 0) ui.SameLine(); var label = BugUi.Word(kind == 2 ? "button.verger" : "button.flight", kind == 2 ? "Verger" : "Mourners"); ui.Call(kind == 2 ? "raise.verger" : "raise.flight");
+            if (NestKindMake(w, kind) is not { } km || kind < 4 && !Known(kind == 2 ? "hill" : "sky") || kind != 3 && !(b.Kind >= 0 && b.Kind < w.BuildingKinds.Count && w.BuildingKinds[b.Kind].Name == "hive")) continue;
+            var koff = km.Why != "" ? km.Why : null; var keyed = Keyed(n, koff); if (n++ % across != 0) ui.SameLine(); var label = kind == 4 ? BugUi.Word("button.snuffer", "Snuffer") : BugUi.Word(kind == 2 ? "button.verger" : "button.flight", kind == 2 ? "Verger" : "Mourners"); ui.Call(kind switch { 2 => "raise.verger", 4 => "raise.snuffer", _ => "raise.flight" });
             var clicked = (ui is Ui uk ? uk.Tile(CostCard.MakePicture(km.Name), label, tile, koff, km.Cost, _have.Have) : ui.Tile(CostCard.MakePicture(km.Name), label, tile, koff)) || keyed; if (ui is Ui ul) LetterOn(ui, ul.LastTile, n - 1); // v0.3.4 (v034-hand, B29)
             if (ui is Ui uh && uh.LastHover) uh.Card(CostCard.MakePicture(km.Name), label, km.Means, km.Cost, km.Seconds, _have.Have, 0, koff);
-            if (clicked) { c.Battle.Give(new Order(OrderKind.Make, b.Number, 0, 0, kind, 0, km.Number)); c.Deeds.Did(kind == 2 ? "make verger" : "make flight"); BugHands.Told(c); }
+            if (clicked) { c.Battle.Give(new Order(OrderKind.Make, b.Number, 0, 0, kind, 0, km.Number)); c.Deeds.Did(kind switch { 2 => "make verger", 4 => "make snuffer", _ => "make flight" }); BugHands.Told(c); }
         }
         if (FlameKnown()) { ui.Call("raise.fire"); ui.Toggle(BugUi.Word("button.fire", "Taper household"), ref _fire); } else _fire = false;
-        var q = w.CopyQueue(b.Number, _queue); var shown = 0; var word = BugUi.Word("place.nest", "Household"); var verger = BugUi.Word("place.verger", "Verger household"); var flight = BugUi.Word("place.flight", "Flight");
+        var q = w.CopyQueue(b.Number, _queue); var shown = 0; var word = BugUi.Word("place.nest", "Household"); var verger = BugUi.Word("place.verger", "Verger household"); var flight = BugUi.Word("place.flight", "Flight"); var snuffer = BugUi.Word("place.snuffer", "Snuffer household");
         for (var i = 0; i < q; i++)
         {
-            var e = _queue[i]; ui.Call($"queue.nest.{shown++}"); var said = e.Nest switch { 2 => verger, 3 => flight, _ => word }; // v0.3.3 (contract): the household asked for
+            var e = _queue[i]; ui.Call($"queue.nest.{shown++}"); var said = e.Nest switch { 2 => verger, 3 => flight, 4 => snuffer, _ => word }; // v0.3.3 (contract): the household asked for
             if (ui.Button($"{said}{(e.Part > 0 ? $"  {e.Part * 100:0}%" : "")}{(e.Why != "" ? "  (" + e.Why + ")" : "")}   x", Wide - 28)) { c.Battle.Give(new Order(OrderKind.Unmake, b.Number, What: i)); c.Deeds.Did("unmake"); BugHands.Told(c); }
         }
     }

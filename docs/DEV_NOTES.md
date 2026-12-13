@@ -58,6 +58,11 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - `Body.Riding` does not mean there is a truck: in an aircraft (`Where` 7) `Carrier` is -1. Look at `Where` before you look up `Carrier`.
 - `Footing.Walk` and `Top` make a ground page wherever they are asked. For a height far away or far ahead ask `Footing.Drawn`.
 
+## The Rocket bug
+- Its decisions are made on one thread (`StepSnuffer`, from `StepDarts`); its own tick (`SnufferTick`, many threads) only does what `_snuff` says. A new thought of its own goes in the first.
+- `BodyView.Legs` and `Rockets` mean something else by kind: a Sower's legs and rack, a Rocket bug's stem and darts. Look at the kind first.
+- A new nest kind has six places: `NestMakeName`, `RaiseHouse`, the two clamps in `BugHand.cs`, the one in `CopyNestQueue`, `BugPanels.cs`. Its make needs a row in the names block near the top of `settings.json`.
+
 ## Two PCs
 - Main's history was rewritten on 11 December 2026. Never push or merge a branch made before that; take single commits across instead.
 - The basement PC: 6 GB graphics card, little room on C:, plenty on E:. The upstairs PC: 12 GB card, releases.

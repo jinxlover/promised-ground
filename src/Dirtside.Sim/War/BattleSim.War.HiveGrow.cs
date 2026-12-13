@@ -99,7 +99,7 @@ public sealed partial class BattleSim
         if (_tick % 12000 == 9 && !PersonBugs) Lean(); // v0.2.1: the person picks shells
         var total = 0; foreach (var p in m.Places) if (p.State == HivePlace.Standing) total += p.Bugs;
         if (PersonBugs) { RaiseQueued(total, size, nest); return; } // v0.2.1: only what the person asked for, at once (War/BattleSim.War.BugHand.cs); no spreading of its own
-        { var raised = false; HillGrow(0, ref raised); if (raised) { Spread(total, size); return; } } // v0.3.3 (contract; v033-hill): a Verger household at the Great Comb, before the ordinary raise
+        { var raised = false; HillGrow(0, ref raised); if (raised || SnufferGrow() /* v0.3.10 (v0310-rocket-bug) */) { Spread(total, size); return; } } // v0.3.3 (contract; v033-hill): a Verger household at the Great Comb, before the ordinary raise
         // One nest a second at most, the places in turn; a new place only once its burrow stands. Each raise is a decision: it waits hive.delay once it could be made.
         var n = m.Places.Count; var from = (int)(_tick / 20 % n); for (var j = 0; j < n; j++)
         {

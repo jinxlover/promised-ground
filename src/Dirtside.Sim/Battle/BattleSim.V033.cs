@@ -18,8 +18,8 @@ public sealed partial class BattleSim
     /// (A Lych burrowing reads BugBurrows 5, coming up BugRises 7.) Words: Play/HoverLabel.cs.</summary>
     public const byte BugDigsIn = 13, BugSpent = 14, BugFills = 15, BugBombs = 16, BugFlies = 17;
     /// <summary>Nest kinds (RaiseHouse, RaiseNest, the bug player's queue entry shell + 1000 x kind): mixed, a fire nest (Flame bugs), a Verger household (v033-hill: a Verger first, then
-    /// the plain mix), a flight of Mourners (v033-bomber: Mourners only).</summary>
-    internal const byte NestMixed = 0, NestFire = 1, NestHill = 2, NestFlight = 3;
+    /// the plain mix), a flight of Mourners (v033-bomber: Mourners only), a Rocket bug household (v0310-rocket-bug: a Rocket bug first, then the plain mix).</summary>
+    internal const byte NestMixed = 0, NestFire = 1, NestHill = 2, NestFlight = 3, NestSnuffer = 4;
     /// <summary>The grab class of a Lych's strike (Kills.cs Fits: only pit moves, kills.json victim "pit"), after the maul's MaulClass = 3 (BattleSim.Charge.cs). v033-pit sets
     /// _grabClass to it before Grab.</summary>
     private const byte LychGrab = 4;
@@ -55,7 +55,7 @@ public sealed partial class BattleSim
     private bool FlightHouse(Household h) => (uint)h.I < (uint)_hive.Flight.Length && _hive.Flight[h.I];
     /// <summary>A household the Hive keeps out of every other plan: a flight (v033-bomber) or a Verger household (v033-hill, <see cref="HillKept"/>). Asked at the attack, scout, probe, founding,
     /// watcher, colony scout and summons pickers, in GiveNest (never by tunnel) and the regroup (never weighed). The defence may still use a Verger household (Free already refuses a flight).</summary>
-    private bool KeptOut(Household h) { var kept = FlightHouse(h); if (!kept) HillKept(h, ref kept); return kept; }
+    private bool KeptOut(Household h) { var kept = FlightHouse(h); if (!kept) HillKept(h, ref kept); return kept || _snufferN > 0 && SnufferOf(h) >= 0 /* v0.3.10 (v0310-rocket-bug) */; }
     /// <summary>RaiseHouse: the household in slot at is a flight or not (sized lazily to the households).</summary>
     private void MarkFlight(int at, bool flight) { if (_hive.Flight.Length < _houses.Length) { if (!flight) return; Array.Resize(ref _hive.Flight, _houses.Length); } if ((uint)at < (uint)_hive.Flight.Length) _hive.Flight[at] = flight; }
     /// <summary>v033-pit: places a war played as the bugs keeps in each nest for the person's Lychs (bugPlayer.lychsMost once hive.json gives a Lych's price; 0 until then).</summary>
@@ -65,7 +65,7 @@ public sealed partial class BattleSim
     /// <summary>v033-ages: the Hive's growth now, 1 + the works that stood (1..4). Lessons with a higher hive.json "growth" wait.</summary>
     private int GrowthNow => 1 + Math.Max(0, _hive.WorksGrown);
     /// <summary>The make a nest kind is paid with: "verger" (v033-hill), "flight" (v033-bomber), else "nest" (war.json makes, Made nest). Null: no such row.</summary>
-    private static string NestMakeName(byte kind) => kind switch { NestHill => "verger", NestFlight => "flight", _ => "nest" };
+    private static string NestMakeName(byte kind) => kind switch { NestHill => "verger", NestFlight => "flight", NestSnuffer => "snuffer", _ => "nest" };
     private BattleData.MakeData? NestMakeOf(byte kind) { if (kind < NestHill) return NestMake(); var name = NestMakeName(kind); foreach (var m in _d.Makes) if (m.Made == Made.Nest && m.Name == name) return m; return null; }
 
     // ================================================================================================================================================================

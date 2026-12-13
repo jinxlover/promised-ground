@@ -163,6 +163,7 @@ public sealed partial class BattleSim
         {
             case Role.Shield: { var wide = Math.Max(1, Math.Min(shields, 10)); return (6.5f - n / wide * 4.2f, Row(n, wide, 4.4f) + j); }
             case Role.Verger: return (14, 0); // v0.3.3 (contract; v033-hill): the Verger in front of everything, its household in its lee
+            case Role.Snuffer: return (-Sn.RankBack, 0); // v0.3.10 (v0310-rocket-bug): behind everybody
             case Role.Bier: return (-11, Row(n, Math.Max(1, biers), 24)); case Role.Beadle: return (-4.5f - n % 2 * 4, Row(n, 4, 10)); case Role.Censer: return (-5.5f, Row(n, 6, 6) + 2); case Role.Porter: return (-12.5f - n / 8 * 2, Row(n, 8, 2.6f)); case Role.Chrism: return (-6.5f - n % 2 * 3.5f + j, Row(n, 6, 5.5f) - 2); /* v0.3.1 (plan 06 A.2): Medbugs beside the Psybugs, 6 to 10 m behind the swarm, where the hurt come back to */ default: return (2.5f - n / 24 * 1.7f + j, Row(n, 24, 1.75f) + j);
         }
     }
