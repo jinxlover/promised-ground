@@ -58,6 +58,10 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - `Body.Riding` does not mean there is a truck: in an aircraft (`Where` 7) `Carrier` is -1. Look at `Where` before you look up `Carrier`.
 - `Footing.Walk` and `Top` make a ground page wherever they are asked. For a height far away or far ahead ask `Footing.Drawn`.
 
+## Woods
+- Trees are never kept: they come from the seed each time (`PlanetLand.Trees`). What is burnt is a square of 64 m (`WoodBurnt`); whoever asks about trees must ask that too (`TreesHide` does).
+- Only the 64 m squares of `WayMaps` know of woods; the 8 m ones never did. So a wood changes which way is chosen, never how fast anybody walks.
+
 ## The Rocket bug
 - Its decisions are made on one thread (`StepSnuffer`, from `StepDarts`); its own tick (`SnufferTick`, many threads) only does what `_snuff` says. A new thought of its own goes in the first.
 - An aircraft that flies somewhere steers by `Around` (`BattleSim.War.CraftDodge.cs`), or it flies through the known rings. What falls keeps where it left in `Flying.FromX` and when in `Left`: `RoundPath.At` gives where it is now.
