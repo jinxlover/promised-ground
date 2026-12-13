@@ -190,6 +190,7 @@ internal sealed unsafe class Uploads : IDisposable
             foreach (var b in _changed) { b.Pending = false; b.Ranges = 0; }
             _changed.Clear();
         }
+        _gpu.RecordSoon(commands); // v0.3.11 (card): new models' buffers and ray meshes, after the copies they may read
         commands.End();
     }
 

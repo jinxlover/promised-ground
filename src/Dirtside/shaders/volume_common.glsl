@@ -97,6 +97,12 @@ vec2 volumeRaw(int i, vec3 u, float lod)
     return vec2(r.x * vols.v[i].asset.w, r.y * vols.v[i].params.x);
 }
 
+// The rounded outline every cloud is kept inside (volumeEdgeFade): its middle and half sides in the unit box, where it has faded to nothing (in those half
+// sides), and how far the noise moves it in and out in all.
+const vec3 VOL_MIDDLE = vec3(0.5, 0.3, 0.5), VOL_ROUND = vec3(0.5, 0.75, 0.5);
+#define VOL_FADED 0.86
+float volumeSway(int i) { return abs(vols.v[i].look.x - 0.25) < 0.01 ? 0.42 : 0.24; } // bursts: deeper bays and capes, so nothing shows of the box
+
 // Fades density to 0 well inside the box so no box face can show. The baked blast is dense to ~2-2.6 m from its sides
 // with flat walls there (top projection of frame 52), and any fade measured from the faces (planes) leaves a straight
 // silhouette: a ray running along a face picks up the furthest reach of the fade wherever it passes. So the fade is
@@ -106,17 +112,24 @@ vec2 volumeRaw(int i, vec3 u, float lod)
 // fine = false skips the small noise octave (the light grid, 0.35 m cells, cannot hold it anyway).
 float volumeEdgeFade(int i, vec3 u, bool fine)
 {
+    // v0.3.11 (card): what needs no noise first. The noise only moves the outline in and out by half of 'sway' (0.3 of it without the small octave, whose
+    // place is then a flat 0.5), so well inside it the fade is 1 and well outside 0 whatever the noise says: the same answer without its one or two reads.
+    vec3 face = smoothstep(vec3(0.0), vec3(0.03), min(u, 1.0 - u));
+    float walls = face.x * face.z * smoothstep(0.0, 0.03, 1.0 - u.y) * smoothstep(0.0, 0.012, u.y);
+    if (walls <= 0.0)
+        return 0.0;
+    // Ellipsoid centred 30% up, reaching the side faces' centres and 105% of the box height above its centre.
+    float len = length((u - VOL_MIDDLE) / VOL_ROUND), sway = volumeSway(i), most = sway * (fine ? 0.5 : 0.3);
+    if (len - most >= VOL_FADED)
+        return 0.0;
+    if (len + most <= 0.56)
+        return walls;
     vec3 box = vols.v[i].box.xyz / vols.v[i].params.w; // unscaled metres
     vec3 seedOff = vec3(fract(vols.v[i].params.z * 0.0731), fract(vols.v[i].params.z * 0.1913), fract(vols.v[i].params.z * 0.0457)) * 23.0;
     float big = textureLod(detailNoise, u * box / 8.0 + seedOff, 0.0).r;
     float small = fine ? textureLod(detailNoise, u * box / 3.5 + seedOff.zxy, 0.0).g : 0.5;
     float lumpy = big * 0.6 + small * 0.4;
-    // Ellipsoid centred 30% up, reaching the side faces' centres and 105% of the box height above its centre.
-    vec3 q = (u - vec3(0.5, 0.3, 0.5)) / vec3(0.5, 0.75, 0.5);
-    float r = length(q) + (abs(vols.v[i].look.x - 0.25) < 0.01 ? 0.42 : 0.24) * (0.5 - lumpy); // bursts: deeper bays and capes, so nothing shows of the box
-    float fade = 1.0 - smoothstep(0.56, 0.86, r);
-    vec3 face = smoothstep(vec3(0.0), vec3(0.03), min(u, 1.0 - u));
-    return fade * face.x * face.z * smoothstep(0.0, 0.03, 1.0 - u.y) * smoothstep(0.0, 0.012, u.y);
+    return walls * (1.0 - smoothstep(0.56, VOL_FADED, len + sway * (0.5 - lumpy)));
 }
 
 // Kind 0.25 live bursts, 0.28 fires and black smoke, 0.22 white smoke that goes on.

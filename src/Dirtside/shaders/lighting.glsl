@@ -447,8 +447,25 @@ float volumeSunTransmittance(vec3 p)
     uint tileAt = tile.y * 32u + tile.x, inUse = frame.sunTiles[tileAt >> 2][tileAt & 3u];
     if (inUse == 0u)
         return 1.0;
+    // v0.3.11 (card): a square of the sun's grid is a whole column along the sun's ray, so most points in one stand beside, before or above its clouds. First which clouds
+    // the way to the sun can meet at all, each box a little wider than the shift below ever moves the point (n is 0.5 and at most 0.495 either way: 1.09 m);
+    // with none, nothing is in the way and the noise (eight hashes, sixteen sines and cosines) isn't worked out. The same answer.
+    uint may = 0u;
+    for (uint bits = inUse; bits != 0u; bits &= bits - 1u)
     {
-        vec3 across = normalize(vec3(-frame.sunDirection.z, 0.0, frame.sunDirection.x) + vec3(1e-5, 0.0, 0.0));
+        int i = findLSB(bits);
+        mat3 m = mat3(frame.volumeToUnit[i]);
+        vec3 u = (frame.volumeToUnit[i] * vec4(p, 1.0)).xyz, d = m * frame.sunDirection.xyz, wider = abs(m * sunA) * 1.15 + 1e-4;
+        d = mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6)));
+        vec3 a = (-wider - u) / d, b = (1.0 + wider - u) / d, in_ = min(a, b), out_ = max(a, b);
+        if (min(min(out_.x, out_.y), out_.z) >= max(max(max(in_.x, in_.y), in_.z), 0.0))
+            may |= 1u << i;
+    }
+    inUse = may;
+    if (inUse == 0u)
+        return 1.0;
+    {
+        vec3 across = sunA;
         // Two octaves on rotated grids (no square-cell pattern), lump-sized.
         vec2 g = p.xz;
         float n = volumeGradientNoise(mat2(0.8, -0.6, 0.6, 0.8) * g / 4.5) * 0.75
