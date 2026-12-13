@@ -22,7 +22,7 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed partial class PlayApp : IKeysHost
 {
-    public const string Usage = "usage: Dirtside --play [--war [--half METRES] [--apart METRES]] [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high] [--log]   (--log: the log says everything)\n       Dirtside --play --replay REPORT.zip [--check]   (plays a problem report back exactly; --check: without a window, only to see whether it comes out the same)\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER; with --minutes N it only plays, at 1x, that long; --only dev|crash|lost|start|low|panels: that part; --script FILE: what the file says, see PlaySmoke.Script.cs; --pretend novulkan|old|feature|noray|norate|full|small: as on a PC like that)";
+    public const string Usage = "usage: Dirtside --play [--war [--half METRES] [--apart METRES]] [--bugs N] [--men N] [--seed N] [--data FOLDER] [--quality low|normal|high] [--log] [--spectate]   (--log: the log says everything; --spectate: straight into the Spectate battle)\n       Dirtside --play --replay REPORT.zip [--check]   (plays a problem report back exactly; --check: without a window, only to see whether it comes out the same)\n       Dirtside --play-smoke FOLDER   (the same in a window that is never shown, by a script, without sound; pictures go to FOLDER; with --minutes N it only plays, at 1x, that long; --only dev|crash|lost|start|low|panels: that part; --script FILE: what the file says, see PlaySmoke.Script.cs; --pretend novulkan|old|feature|noray|norate|full|small: as on a PC like that)";
     private const double Tick = 1.0 / ISimView.TicksPerSecond; private static readonly float[] BattleSpeeds = [0.25f, 0.5f, 1, 2, 4], WarSpeeds = [0.25f, 0.5f, 1, 2, 4, 16, 64];
     /// <summary>A war has fast time too: 16x and 64x, which run through IWar.Run and stop by themselves when something happens.</summary>
     private float[] Speeds => _link is not null ? [] : _sim is IWar { AtWar: true } && Real is not { Spectated: true } ? WarSpeeds : BattleSpeeds; // v0.1.5: a spectate battle is a war, watched at the battle's speeds; v0.3: an online war has 1x only (no speed buttons)
@@ -74,7 +74,7 @@ public sealed partial class PlayApp : IKeysHost
         {
             for (var i = 0; i < args.Length; i++)
             {
-                if (args[i] == "--play") continue; if (args[i] == "--check") { check = true; continue; } if (args[i] == "--war") { war ??= WarSetup.Standard; continue; } if (args[i] == "--log") { GameLog.More = ~0; continue; } if (i + 1 >= args.Length) throw new ArgumentException($"{args[i]} needs a value."); var (flag, v) = (args[i], args[++i]); int N() => int.Parse(v, CultureInfo.InvariantCulture);
+                if (args[i] == "--play") continue; if (args[i] == "--check") { check = true; continue; } if (args[i] == "--spectate") { spectate = true; continue; } /* v0.3.11: straight into the Spectate battle */ if (args[i] == "--war") { war ??= WarSetup.Standard; continue; } if (args[i] == "--log") { GameLog.More = ~0; continue; } if (i + 1 >= args.Length) throw new ArgumentException($"{args[i]} needs a value."); var (flag, v) = (args[i], args[++i]); int N() => int.Parse(v, CultureInfo.InvariantCulture);
                 switch (flag)
                 {
                     case "--play-smoke": folder = Path.GetFullPath(v); break; case "--minutes": minutes = double.Parse(v, CultureInfo.InvariantCulture); break; case "--bugs": bugs = Math.Max(1, N()); break; case "--men": men = Math.Max(1, N()); break; case "--seed": seed = ulong.Parse(v, CultureInfo.InvariantCulture); break;
@@ -94,7 +94,7 @@ public sealed partial class PlayApp : IKeysHost
             var last = SettingsState.LastUsed(new PlaySetup(seed, settings.Bugs, settings.Men)); settings = settings with { Bugs = last.Bugs, Men = last.Men };
             DisableProcessWindowsGhosting(); if (!Glfw.Init()) { var code = Glfw.GetError(out var message); throw new PlainTrouble("Windows could not open a window for the game.\n\n" + PlainTrouble.Driver, $"GLFW: {code} {message}"); }
             try { if (GpuContext.Pretend != "novulkan") _ = Vulkan.GetInstanceProcAddr; } catch (Exception e) { Glfw.Terminate(); throw new PlainTrouble("This PC has no Vulkan, which the game draws with.\n\n" + PlainTrouble.Driver, "Vulkan could not be loaded", e); } // loads Vulkan, which Glfw can't find by itself
-            try { return new PlayApp(settings, file, new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, replay is null ? data ?? last.Data : data) { Replay = replay, Spectate = spectate, War = war is null || bugs is null || replay is not null ? war : war with { Bugs = bugs.Value } }, smoke ? new PlaySmoke(folder!, minutes) { Only = only, Script = script } : null, note).Run(); } finally { Glfw.Terminate(); }
+            try { return new PlayApp(settings, file, spectate && replay is null ? new PlaySetup(0, 0, 0) { Spectate = true } : new PlaySetup(seed, bugs ?? settings.Bugs, men ?? settings.Men, replay is null ? data ?? last.Data : data) { Replay = replay, Spectate = spectate, War = war is null || bugs is null || replay is not null ? war : war with { Bugs = bugs.Value } }, smoke ? new PlaySmoke(folder!, minutes) { Only = only, Script = script } : null, note).Run(); } finally { Glfw.Terminate(); }
         }
         catch (NotNow) { GameLog.Say(Area.Game, "The player chose not to start."); return 0; } catch (Exception e) { Trouble(e, smoke); return 1; } finally { GameLog.End(); }
     }
@@ -175,7 +175,7 @@ public sealed partial class PlayApp : IKeysHost
     {
         Settings = settings; Gore.GorePart.Level = settings.Gore; _settingsFile = file; Setup = setup; _script = script; _bank = Task.Run(async () => { await Dirtside.Assets.AssetFiles.Pictures; return SoundBank.Load(); }); /* v0.3.11 (load): beside the rest, after the pictures are read: it was the first thing, and 19 s of a cold start before there was a window */ _whileWaiting = StepAhead; _step = StepOnce; _fastStep = FastAhead; _pacedStep = PacedAhead; /* v0.3.3 (v033-perf 4a) */ _watch.AskReport = () => _wantReport = true; _watch.Sound = Heard; _watch.Parts = () => _picture?.Summaries() ?? []; _watch.Card = () => _picture?.Renderer.LastTimings ?? []; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
         Glfw.WindowHint(GlfwWindowHint.ClientApi, Glfw.Constants.GLFW_NO_API); Glfw.WindowHint(GlfwWindowHint.Resizable, Glfw.Constants.GLFW_TRUE); Glfw.WindowHint(GlfwWindowHint.Visible, Glfw.Constants.GLFW_FALSE); Glfw.WindowHint(GlfwWindowHint.Focused, shown); Glfw.WindowHint(GlfwWindowHint.FocusOnShow, shown);
-        _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = Homes.Name, Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); Fitted(script is not null); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); Apply(Settings, first: true); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _strip = new HudStrip(_ui.Measure); _menu = new PlayMenu(this); if (setup.Replay is not null) _menu.Close(); _menu.Trouble = note;
+        _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = Homes.Name, Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); Fitted(script is not null); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); Apply(Settings, first: true); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _strip = new HudStrip(_ui.Measure); _menu = new PlayMenu(this); if (setup.Replay is not null || setup.Spectate) _menu.Close(); _menu.Trouble = note;
         Console.WriteLine($"Letters: {_pass.Font.Name}"); _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); if (script is not null) return; _window.Maximize(); GoWindow(Settings.Window); _window.Visible = true;
     }
 
@@ -209,13 +209,13 @@ public sealed partial class PlayApp : IKeysHost
             GameLog.Say(Area.Game, $"Settings: {System.Text.Json.JsonSerializer.Serialize(Settings)}"); GameLog.Say(Area.Game, $"Battle: {Setup}"); _want = Setup; _first = Setup with { Replay = null }; var watch = _clock; watch.Restart(); var last = 0.0; _script?.Attach(this, _window);
             while (!_window.ShouldClose)
             {
-                Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = _frameBegan = now; if (_gaveAt > 0) { _tail += (Math.Clamp(now - _gaveAt - _aside, 0, 0.034) - _tail) * 0.1; _gaveAt = 0; } /* v0.3.11 (frame): up to this very reading, the window's messages with it */ _realDt = Math.Clamp(real, 0, 0.5f); _dt = _script is null or { Long: true } or { RealTime: true } ? Math.Clamp(real, 0, 0.1f) : 1 / 60f; _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
+                Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = _frameBegan = now; if (_gaveAt > 0) { _tail += (Math.Clamp(now - _gaveAt - _aside, 0, 0.034) - _tail) * 0.1; _gaveAt = 0; } /* v0.3.11 (frame): up to this very reading, the window's messages with it */ var byClock = _script is null or { Long: true } or { RealTime: true }; _dt = byClock ? Even(Math.Clamp(real, 0, 0.1f)) : 1 / 60f; _realDt = byClock ? _dt + (float)Over(real) : Math.Clamp(real, 0, 0.5f); /* v0.3.11 (seams): online by the same even steps, or the step ahead is asked for by another than the frame takes */ _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
                 if (_script is not null) Wait(); // v0.1.3 (perf): a script reads the battle; never while fast time steps it beside the card
                 if (_c is not null && _script is not null && !_script.Before()) break; var size = _script?.Size ?? _window.FramebufferSize;
                 if (size.X <= 0 || size.Y <= 0 || _script is null && _window.IsIconified)
                 {
                     // Nobody can see it: everything waits. v0.3: but an online war goes on (its keeper steps it meanwhile, PlayApp.Online.cs), and its link is heard.
-                    lock (_warLock) { Wait(); FrameOnline(); if (_c is { } c) _sound?.Frame(_time, 0, true, c.Camera, 1.6f); } if (_swapchain.IsUsable) _swapchain.Rebuild(0, 0); _script?.Skipped(); if (_script is null) Glfw.WaitEventsTimeout(0.1); last = watch.Elapsed.TotalSeconds; continue;
+                    lock (_warLock) { Wait(); FrameOnline(); if (_c is { } c) _sound?.Frame(_time, 0, true, c.Camera, 1.6f); } if (_swapchain.IsUsable) _swapchain.Rebuild(0, 0); _script?.Skipped(); if (_script is null) Glfw.WaitEventsTimeout(0.1); last = watch.Elapsed.TotalSeconds; (_usual, _owed) = _evenWas; _lastFrame = 0; /* v0.3.11 (seams): no frame was drawn, so it says nothing of how long one lasts */ continue;
                 }
                 if ((!_swapchain.IsUsable || _swapchain.Width != size.X || _swapchain.Height != size.Y) && !_swapchain.Rebuild(size.X, size.Y)) { Glfw.WaitEventsTimeout(0.05); continue; }
                 lock (_warLock) { Work(); Worked(); } var idle = watch.Elapsed.TotalSeconds; if (_script is not null) { Wait(); _script.After(); } /* v0.3.6 (contract, D02): the script reads the war only after the step ahead is done */ if (_script is null) Limit(watch); _aside = watch.Elapsed.TotalSeconds - idle; /* v0.3.11 (frame): the limit's wait, or a script's for the rules */
@@ -333,7 +333,7 @@ public sealed partial class PlayApp : IKeysHost
     private void Remake(PlayContext c)
     {
         var watch = Stopwatch.StartNew(); _gpu.Settle(); _picture!.Dispose(); _picture = null; _picture = Paint(_sim!, ((IEarthed)_sim!).Earth, c.Camera, "Making the picture again"); var (w, h) = (_picture.Width, _picture.Height); _picture.SetOrigin(_camera!.OriginX, _camera.OriginZ); c.Live = _picture.Live;
-        _told = _sim!.Tick; c.Live.TickTime = Math.Max(0, _told - 1) * Tick; _time = Math.Max(_time, _told * Tick - 1e-4); if (_told > 0) _picture.Tick(); c.Sight?.Again();
+        _told = _sim!.Tick; c.Live.TickTime = Math.Max(0, _told - 1) * Tick; _time = Math.Max(_time, _told * Tick - 1e-4); if (_told > 0) _picture.Tick(); c.Sight?.Again(); _lastFrame = 0; // v0.3.11 (seams): no slow frame of the battle's
         Console.WriteLine(FormattableString.Invariant($"Picture made again: {w}x{h} {Settings.Quality} in {watch.Elapsed.TotalSeconds:F1} s"));
     }
 
@@ -350,17 +350,35 @@ public sealed partial class PlayApp : IKeysHost
     private double ThisFrame()
     {
         if (_script is not (null or { Long: true } or { RealTime: true })) return _dt; var now = _clock.Elapsed.TotalSeconds; _gaveAt = now; var all = now - _frameBegan + _tail;
-        if (_script is null && Settings.FrameLimit > 0) all = Math.Max(all, _frameAt + 1.0 / Settings.FrameLimit - _frameBegan); return all;
+        if (_script is null && Settings.FrameLimit > 0) all = Math.Max(all, _frameAt + 1.0 / Settings.FrameLimit - _frameBegan); return Step(Math.Clamp(all, 0, 0.1), out _, out _) + (_link is null ? 0 : Over(all));
     }
+    /// <summary>v0.3.11 (evenness): what a frame usually lasts, and the time that has passed but the picture hasn't gone on by yet (seconds).</summary>
+    private double _usual = 1 / 60.0, _owed; private (double Usual, double Owed) _evenWas = (1 / 60.0, 0);
+    /// <summary>v0.3.11 (evenness): by how much the picture goes on this frame. The screen shows its pictures at even times, but the loop comes round unevenly (it waits for the card and the
+    /// screen by turns: 12 ms, then 22, at a steady 60 pictures a second), and going on by the loop's own time moved everything too far in one picture and too little in the next. So it goes
+    /// on by what a frame usually lasts, and a tenth of what is owed on top: no time is lost, and a long frame is made up over the next ones instead of in one jump.</summary>
+    private float Even(double real) { _evenWas = (_usual, _owed); var step = Step(real, out var usual, out var owed); (_usual, _owed) = (usual, owed); return (float)step; }
+    /// <summary>What <see cref="Even"/> would give for a frame that lasted so long; nothing is changed.</summary>
+    /// <remarks>v0.3.11 (seams): at most 0.1 s is owed and 0.05 s given too early, and what would go past either goes into this very step: it was dropped, so the clock lost or won about a fifth
+    /// of a second each time the frame rate changed much (60 to 10 a second and back, the end of loading), and 1.5 s in a thousand at 12 a second.</remarks>
+    private double Step(double real, out double usual, out double owed)
+    {
+        usual = _usual + (real - _usual) * 0.04; var all = _owed + real; var step = Math.Clamp(usual + (all - usual) * 0.1, usual * 0.5, Math.Max(usual * 1.5, real * 0.5)); step = Math.Max(Math.Min(step, Math.Min(0.1, all + 0.05)), all - 0.1); owed = all - step; return step;
+    }
+    /// <summary>v0.3.11 (seams): what a frame lasted beyond the 0.1 s an even step knows. Only an online war makes it up (to 0.5 s), as its clock is the other player's too.</summary>
+    private static double Over(double real) => Math.Clamp(real - 0.1, 0, 0.4);
     /// <summary>v0.3.11 (frame): the rules have stepped a tick the picture's clock hasn't quite reached (or a batch). It is shown now and the clock moved up to it. It waited for
     /// the next frame, and all that asks the rules each frame (signs, marks, labels, the hand's own camera) stood a tick ahead of the crowd for one frame. What the clock gained is given back over the next frames, a fifth of each at most.</summary>
     private void Ahead(ref double to, double least) { if (to >= least) return; _lead = Math.Min(Tick, _lead + least - to); to = least; }
     private double _lead;
+    /// <summary>v0.3.11 (seams): how far the picture's clock goes on for a frame of dt seconds at the chosen speed, less what it gives back of <see cref="_lead"/>. The frame and the step ahead ask the same.</summary>
+    private double On(double dt) => dt * _effective - Back(dt);
+    private double Back(double dt) => _lead > 0 && _effective < 2 ? Math.Min(_lead, dt * _effective * 0.2) : 0;
     /// <summary>The card has its work and we would only wait: the next tick, if the next frame will want it. v0.1.3 (perf, playtest 10): in fast time, the next frame's
     /// whole batch of ticks, as many as fit beside the card's drawing (<see cref="AheadMs"/>); the next frame shows them to the picture, the sound and the parts once.</summary>
     private void StepAhead()
     {
-        _mainMs = Stopwatch.GetElapsedTime(_workAt).TotalMilliseconds; if (_ahead is not null || _effective <= 0 || _sim!.Tick != _told) return; var dt = ThisFrame(); var need = (_link is not null ? Need(_due + Math.Min(dt, 0.5)) : Need(_time + Math.Min(dt, 0.1) * _effective)) - _told; if (need <= 0 || _host is { MayStep: false }) return; // v0.3: an online war follows its own clock (_due); the host's war only while it may step
+        _mainMs = Stopwatch.GetElapsedTime(_workAt).TotalMilliseconds; if (_ahead is not null || _effective <= 0 || _sim!.Tick != _told) return; var dt = ThisFrame(); var need = (_link is not null ? Need(_due + Math.Min(dt, 0.5)) : Need(_time + On(Math.Min(dt, 0.1)))) - _told; if (need <= 0 || _host is { MayStep: false }) return; // v0.3: an online war follows its own clock (_due); the host's war only while it may step
         if (_effective >= Fast && _sim is IWar { AtWar: true } && _tape?.From is null) { _fastAsk = (int)Math.Min(need, 400); Steer(); _ahead = Task.Run(_fastStep); return; } // v0.3.7 (pace, F03): all the frame wants; the clock ends it
         if (Paced || need > 1 && _sim is IWar { AtWar: true } && _tape?.From is null && _link is null /* v0.3.11 (frame): a long frame at 1x needs two ticks or more: one batch, shown once, as at 2x. Shown one by one, every part of the picture did its tick twice and made the next frame long too */) { _pacedAsk = (int)Math.Min(need, 64); if (Paced) Steer(); else if (Real is { } r) { r.PictureWaits = false; r.StopAt = Stopwatch.GetTimestamp() + (long)(Budget * Stopwatch.Frequency / 1000); } /* what a frame may spend on the rules: past it the speed gives way, as below */ _ahead = Task.Run(_pacedStep); return; } // v0.3.3 (v033-perf 4a): 2x and 4x, the next frame's ticks in one go
         _ahead = Task.Run(_step);
@@ -499,7 +517,7 @@ public sealed partial class PlayApp : IKeysHost
     private void Advance(PlayContext c)
     {
         if (_link is not null) { AdvanceOnline(c); return; } // v0.3: an online war has its own clock (PlayApp.Online.cs)
-        var to = _time + _dt * _effective; if (_lead > 0 && _effective > 0 && _effective < 2) { var back = Math.Min(_lead, _dt * _effective * 0.2); _lead -= back; to -= back; } /* v0.3.11 (frame) */ if (_effective == 0 && _watch.Steps > 0 && !_menu.Open) { _watch.Steps--; to = (_told + 1) * Tick - 1e-5; } var began = Stopwatch.GetTimestamp(); var stepped = false;
+        var to = _time + On(_dt); _lead -= Back(_dt); /* v0.3.11 (frame) */ if (_effective == 0 && _watch.Steps > 0 && !_menu.Open) { _watch.Steps--; to = (_told + 1) * Tick - 1e-5; } var began = Stopwatch.GetTimestamp(); var stepped = false;
         if (_effective >= Fast && _sim is IWar { AtWar: true } war && _tape?.From is null) { Run(c, war, to); return; }
         if (Paced) { PacedFrame(c, to); return; } // v0.3.3 (v033-perf 4a)
         if (_fastDone > 0 && _sim!.Tick != _told) { TakeBatch(c, out _); _time = Math.Max(_time, _told * Tick - 1e-5); to = Math.Max(to, _time); }
@@ -573,7 +591,7 @@ public sealed partial class PlayApp : IKeysHost
     }
     private void Warm()
     {
-        if (_told % 10 == 0) for (var i = 0; i < _heat.Length; i++) _heat[i] *= 0.9f; // half gone in three seconds
+        if (_picture!.Live.Due(_told, 10)) for (var i = 0; i < _heat.Length; i++) _heat[i] *= 0.9f; // half gone in three seconds; v0.3.11 (seams): a picture tick may cover several
         foreach (ref readonly var h in _sim!.Happenings) if (h.Kind is HappeningKind.Death or HappeningKind.Hit || h.Kind == HappeningKind.Shot && h.Size < 60) { int x = (int)(h.X / Cell + Side / 2), z = (int)(h.Z / Cell + Side / 2); if (x is >= 0 and < Side && z is >= 0 and < Side) _heat[z * Side + x]++; }
     }
 

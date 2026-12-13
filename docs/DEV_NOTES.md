@@ -2,7 +2,7 @@
 
 For every agent on every PC. The owner, 12 December 2026: *"You'll always along the way create notes for future patches as you go to make the job of the other developer agents easier."*
 
-**How to keep it:** when a job teaches you something the next agent would have to find out again, add a short line under its heading **in the same pull request**. Delete what stops being true. Keep it to about 45 KB. What a track built goes in `docs/reports/`. No private details: this repo is public.
+**How to keep it:** when a job teaches you something the next agent would have to find out again, add a short line under its heading **in the same pull request**. Delete what stops being true. Keep it under about 48 KB: shorten older parts. What a track built goes in `docs/reports/`. No private details: this repo is public.
 
 ## How we work
 **Two PCs.** `docs/TEAMWORK.md` has the steps. Upstairs: 12 GB graphics card, releases. Basement: 6 GB card, little room on C:, plenty on E:. An issue belongs to one PC and one session: comment "taking this" first. Main's history was rewritten on 11 December 2026: never push or merge a branch made before that; take single commits across.
@@ -22,9 +22,11 @@ For every agent on every PC. The owner, 12 December 2026: *"You'll always along 
 6. After joining art branches run `python tools/icons/make_icons.py` once: each branch has its own sheet. In `release_needs.txt` keep both lists.
 
 **Before a release**
-- **A review of the whole release comes before the crash check:** for each area one who looks for faults and one who tries to refute them; then the mends are read once more. In v0.3.10 it found **61 faults in ten areas after every pull request had been reviewed clean,** two of them crashes after a load: a `[Save.Made]` array is empty after a load until its maker has run ("Slots and saves"). Reading the mends found 13 more.
-- **The one crash check then found two more:** an empty pour on dry ground (0 / 0) left a man nowhere, and no online war could start since v0.3.5 (`BuildingInfo.Digs`; read in the old code, not run). **A new kind of field in a record that goes over the wire needs its Put and its Get in `PackerMake`** (`Net/FrameWriter.cs`): it builds without, and only a war played host and guest in one program shows it. Put one in every crash check.
-- `tools/release_needs.txt` with `tools/release_needs.d/*.txt` (read both: `release_needs.lines()`) must name **every** new file the game opens, or the publish script can't notice one is missing. `assets/volumes` is not in git: the share has it. A new data file outside `data/battle` also goes in the `DATA` list of `tools/publish_itch.py`, or it is never copied.
+- **A review of the whole release comes before the crash check:** for each area one who looks for faults and one who tries to refute them; then the mends are read once more. In v0.3.10 it found 61 faults after every pull request had been reviewed clean, and reading the mends 13 more.
+- **A new kind of field in a record that goes over the wire needs its Put and its Get in `PackerMake`** (`Net/FrameWriter.cs`): it builds without, and only a war played host and guest in one program shows it. Put one in every crash check: no online war could start from v0.3.5 to v0.3.9.
+- `tools/release_needs.txt` with `tools/release_needs.d/*.txt` (read both: `release_needs.lines()`) must name **every** new file the game opens, or the publish script can't notice one is missing. `assets/volumes` is not in git: the share has it, and both publish scripts pack it (33 MB instead of 1.6 GB; `--pack-volumes` keeps the packed ones in the cache folder that `publish_play.py` names). Publish from a checkout that has them.
+- **`tools/publish_play.py` puts the owner's copy in `Promised Ground\play` in the user's folder** (since v0.3.11: a USB hard disk made every start slow). Another folder: name it.
+- A new data file outside `data/battle` also goes in the `DATA` list of `tools/publish_itch.py`, or it is never copied.
 - The lobby must let the new build in: `GAME_BUILDS` in `server/wrangler.jsonc`, and the protocol in `server/src/common.ts`.
 - The store page has to say the game holds AI-made sounds.
 
@@ -34,41 +36,31 @@ For every agent on every PC. The owner, 12 December 2026: *"You'll always along 
 - Build: `dotnet build Dirtside.sln -c Release`: 0 errors, 18 old warnings (a part build shows fewer).
 - **One crash check per update,** rules only, after every track is in, 3 minutes at most, then deleted. Set the scenes up directly (fields of men, squads, buildings) and log which really happened: twice a check passed while half its scenes had never come up. Break it on purpose once.
 - **Running the game needs the owner's yes for that build.** With it: `python tools/run.py --gpu --max 5 -- <exe> --play-smoke OUTFOLDER --script FILE`. Units move between two script lines: `click Pause` before pointing at one. `words` prints every word on the window. A frame counts as 1/60 s there, whatever it took: `real`, then `minutes N`, go by the clock.
-- **Proving a release on a PC** (owner's yes first): `python tools/run.py --gpu --max 15 -- python tools/try_itch.py ZIP WHERE -- --play-smoke "{out}" --script <full path>/tools/spectate10.smoke.txt`: the download itself, unpacked as on a stranger's PC, over ten minutes of Spectate by the clock. `assets/volumes/*.wlvol` aren't in git: publish from the checkout that has them.
+- **Proving a release on a PC** (owner's yes first): `python tools/run.py --gpu --max 15 -- python tools/try_itch.py ZIP WHERE -- --play-smoke "{out}" --script <full path>/tools/spectate10.smoke.txt`: the download itself, unpacked as on a stranger's PC, over ten minutes of Spectate by the clock.
+- **Never leave a test copy of the game in a temp folder:** Windows cleans old files out of it, and the copy then fails for want of a file nobody removed.
 - **Numbers and their settings lines:** a ten-line console program that loads `Dirtside.Sim.dll` and prints `BattleNumbers.Own(0, 0).Faults`. It names 266 old ones: compare with main's.
-- **What a save would miss:** `Dirtside.Tool save --faults`: 1 old one, `s_postsFull`.
-- **Shaders aren't compiled by the build.** `ShaderLoader.CompileAll(folder, null, true)` does it without a graphics card: run it after touching one.
+- **What a save would miss:** `Dirtside.Tool save --faults`: 1 old one, `s_postsFull`. Whether this build opens a save: `save --look FILE`.
+- **Shaders aren't compiled by the build.** A small program that loads `Dirtside.dll`, sets `APP_CONTEXT_BASE_DIRECTORY` to the build folder and calls `ShaderLoader.CompileAll(folder, null, true)` does it without a graphics card: run it after touching one.
 - `python tools/blender/check_assets.py` fails 64 old things on main. Compare.
 - **Aircraft without an hour's war:** F12, Cheats, "Airstrip, hangars and aircraft here" (`War/BattleSim.War.AirfieldCheat.cs`). `StripWhole` lays a strip at once, `PlaneIn` puts a ready aircraft in a bay.
 
-## Where things are for aircraft
-Rules: `src/Dirtside.Sim/War/`, where `Airstrip` below means `BattleSim.War.Airstrip.cs`. Picture and window: `src/Dirtside/`. The plan is `docs/v0310/20-aircraft-plan.md`, what goes online `docs/ONLINE.md` 16, keys `docs/CONTROLS.md` 1n, each track's report `docs/reports/v0310-*.md`.
+**How fast it runs**
+- **Measure at the owner's settings:** quality high, scale 0.76, 2560 x 1440. `tools/measure.smoke.txt` does it over ten minutes of Spectate (its first lines say how). One version after the other, with the PC quiet. v0.3.10's proof ran on normal at 300 m, and neither what high costs close up nor the stutter was noticed.
+- **The log's "The last minute" line, once a minute of battle,** has the true counts: frames a second, the worst, how many over 25 and 50 ms, the card, the rules, the collector, the picture's size, how many live and lie.
+- **"A slow frame" names its three longest parts,** each with what it usually takes, the rules beside it, and whether memory was tidied. **It is written at most once in 2 s: the number of lines is not the number of slow frames.** That hid a stutter that came five times a second. "The card" in it is how long the processor waited, for the screen too, not how long the card drew.
+- **`clock on` ... `clock off WORDS` in a script writes every frame to `frames N.txt`:** its length, how far the picture went on, its longest part, the tick, the card's passes. Even steps matter as much as the average (`PlayApp.Even`): at a steady 60 a second only 47% of the pictures went on by about a frame's time; now 99.5%.
+- **`Loading the picture:`** says where a start's time went. Time your own step with `LoadTimes.Lap("name")` on the main thread. A second run reads from Windows' memory: for a cold one take a checkout nobody opened lately.
+- "Waited for the card outside a frame's turn" in play: something was loaded or rebuilt in the fight. Match its tick with the next slow frame.
+- Averages hide one tick in ten: look at what runs every 10 or 20 ticks by itself. Counts hide too: a battle looks alive in its numbers while half the tanks stand wedged. Follow single vehicles and wall pieces over the whole run (`_drive[t]`, `DriveBlocked`).
+- **Timing without the game:** the rules from a console program named `Dirtside.Tests` (it sees their internals; `_clock`, `_warClock` hold each part's time). The picture's code: `RuntimeHelpers.GetUninitializedObject`, fill the fields, drive it with `StandIn`, count with `QueryThreadCycleTime`, as other work on the PC spoils a stopwatch.
 
-| Part | Rules | Picture and window |
-|---|---|---|
-| **The frame of it all** | `Battle/BattleSim.V0310.cs`: every hook, `Clears`, the order of the step (`Step0310`). `War/CraftSlots.cs`: the slots. `WarView.cs`: what is shown | |
-| **Strip** | `Airstrip` (draw, build, cross), `AirstripPlace` (where), `AirstripHurt` (holes, planks, mending, lane), `AirstripAsk` (what an aircraft asks), `CraftRoom` (room on the ground) | `Places/StripDraw.cs`, `Ground/StripGround.cs` (the floor), `Play/StripTool.cs`, `StripBook.cs`, `WarPanels.Strip.cs`, `WarMap.Strip.cs` |
-| **Hangar** | `Hangar` (building), `HangarBays` (bays, making, way in), `HangarLoads` (work, labourers), `StripQueue` (way out, who goes first) | `Places/HangarWork.cs` (trolleys, winch), `Play/WarBar.Hangar.cs`, `WarPanels.Hangar.cs` |
-| **Craft** | `Craft` (raise, hurt, home, view, orders), `CraftFly` (how it moves) | `Flight/`, see Picture |
-| **Strike** | `Overhead` (all calls), `CraftStrike` (the line), `CraftLoads` (the pass, what falls) | `Play/CallAim.Air.cs`, `CallMarks.Air.cs`, `Effects/FxRounds*.cs` |
-| **Cover** | `CraftCover` (circle), `CraftCoverGuns`, `CraftCoverHand` (its gun by hand) | `Play/DirectPart.Air.cs`, `DirectPart.Ask.cs` |
-| **Lift** | `CraftLift` (order, trips), `CraftLiftSpot` (where), `CraftLiftMen` (men aboard), `CraftLiftRoute` (routes, crates, wounded), `CraftDoorGuns` | `Crowd/CrowdAboard.cs`, `Places/CraftHold.cs` |
-| **Medics' lifter** | `CraftMedics` (aboard, which wounded), `CraftMedicsTrip` (a flight), `CraftMedicsRack` (stretchers, round the hull) | `Play/WarPanels.CraftMedics.cs` |
-| **Down** | `CraftDown`; the wreck in `Wrecks` | `DrawWrecks` in `Flight/` |
-| **Rocket bug** (Snuffer in code) | `Snuffer`, `Darts`, `RocketMarks` (what our side knows), `CraftDodge` (dodging, clinker, round the rings) | `Crowd/CrowdStems.cs`, `Effects/FxRounds.Darts.cs`, `FxSmokeTrails.cs`, `Play/CommandsSnuffer.cs`, `WarMap.Rockets.cs` |
-| **Asks** | `Asks` (who is in trouble), `AsksLay` (what would help, the answer), `CraftKeep` (Keep up, a raid) | `Play/RadioLine.cs`, `WarMap.Asks.cs` |
-| **Minds** | `HiveAir`, `CraftBitten`, `HumanAir`, `HangarMind`, `Woods`; numbers in `MindsAirData.cs` | |
-| **Picture** | `CraftPacked` (how full the crates are) | `Flight/AirModel.cs` (reads the `.vehicle.json`), `AirPart*.cs` (pieces, crew, wind, the ship's craft), `AirPass.cs`, `AirTrail.cs`, `Effects/EffectsPart.Craft.cs`, `Render/CraftWind.cs`, `Crowd/CrowdCrews.cs`, `CrowdTrolley.cs` |
-| **Hand** | `CraftThink` (F12) | `Play/CraftHand.cs` (which is in hand), `CommandsCraft.cs`, `WarPanels.Craft.cs`, `AirBook.cs` (the list, once a tick), `WarMarks.Craft.cs`, `WarMarks.Aloft.cs`, `WarMap.Craft.cs`, `DevThink.Craft.cs` |
-| **Sound** | `Sight` (`Hides`: what a side may hear) | `Play/PlayAirSound.cs`, `PlayRadioSound.cs`, `PlaySound.cs`, `Audio/AirData.cs`, `data/audio.json` block `air` |
-| **What men say** | | `Play/CommentPart*.cs` (limits, when), `CommentWatch.cs`, `CommentLines.cs`, `CommentAir.cs`, `Labels.Speech.cs`, `data/comments.json` |
-| **Spectate** | `Spectate`, `SpectateAir` (the steps), `SpectateFleet` (strip, hangars, aircraft), `SpectateOn` (how it goes on); `src/Dirtside.Sim/Spectate*.cs`: what `data/spectate.json` says. Neither mind plays there | |
-
-Numbers: `data/battle/craft.json` (aircraft, `craftLoads`, `strike`, `cover`, `lifting`, `medicLift`, `asks`, `clinker`), `strip.json` (strip and hangar), `tactics.json` `snuffer`, `hive.json` `hiveAir` and `bugPlayer`, `war.json` (`calls`, `makes`, `humanAi.air`), `planet.json` `look.craft`, `look.strip`, `look.comments`.
+## Aircraft
+**Read `docs/v0310/30-aircraft-notes.md` before you touch an airstrip, a hangar, an aircraft, a strike, a Lift or the Rocket bug:** which file does what, and the traps in their rules. How they are drawn and heard stands here, under Picture, Window and Sound.
 
 ## Traps in the rules (`src/Dirtside.Sim`)
 **Slots and saves**
 - **A body, squad or building slot is reused.** Every array kept beside `_b` by slot must be cleared or carried wherever a slot moves, is freed or is filled again. One place does it: `Clears` (`Battle/BattleSim.V0310.cs`). Keep your array, implement a `...Clears` hook, and every raise, move and free calls it. Older arrays: `NewSquad`, `MergeInto`, `Fresh039`, `RaiseSquad`.
+- **A body's Id in a war is its place | uses << 16** (`BattleSim.NewId`). Never size or index an array by it: take `Id & 0xFFFF` and check the Id found there.
 - **Nought means nothing** in every v0.3.10 slot: a place in a list that can be 0 is kept + 1 (`Squad1`, `Medics`, `Mark1`). Better, name a thing by a number never used again: an aircraft's, strip's or trip's Number, a body's `Born`.
 - **What is kept by a squad must ask three things:** does anybody of it live, where did its men go (`KeptBy.Body` with `from`: a remnant leaves an empty squad behind), is it in a band.
 - **A man's place kept past this tick** (who pointed, who fired) must follow him: `KeptBy.Body` in `StrikeClears` (`PointerMoves`). Not so a rocket he fired himself: the picture ends it by the Id it was fired under.
@@ -80,6 +72,7 @@ Numbers: `data/battle/craft.json` (aircraft, `craftLoads`, `strike`, `cover`, `l
 - Squads and men think on many threads and write only their own data. A neighbour's fresh stamp read there gives different answers. Do cross-squad work once a second on one thread. `SelfCareTick` goes by phases of the second (tick % 20): 9 to 15 are taken.
 - **Work with a clock and men who walk to it:** let the clock wait for the men (`WorkGoes`, `HangarLoads`), tell their walks in the seconds, and give the wait an end.
 - A bug at rest is stepped one tick in sixteen (`Still`): never gate its own thought by `_tick % n`; use its dice.
+- What only ever rises to a top (`Sight.Seen`) should pass over what has reached it: `IndexOfAnyExcept` along the row made our eyes 17 times cheaper.
 
 **Orders**
 - Building and mending orders never reach `GiveSquad` (`GiveWarBand`, `GiveWar`): a hook there doesn't see them.
@@ -95,6 +88,10 @@ Numbers: `data/battle/craft.json` (aircraft, `craftLoads`, `strike`, `cover`, `l
 - `WayMaps` keeps costs: tell it (`Changed`) also when something that isn't solid comes or goes. Only its 64 m squares know of woods: a wood changes which way is chosen, never how fast anybody walks.
 - Who waits on purpose in `GoTo` must set `WalkOf(i).Since = _tick`, or the stall watch sends him round.
 - `Footing.Fits` with a `Block` of your own asks for level, dry, free ground of any size. It knows no trees (`TreeWithin`), wire or trenches.
+- **Walls and gates:** a shut gate is a way through for people (`Footing.Way` leads to it, and it opens). Anything but a gate's leaves that stands or falls near a wall throws away the tables of corners round it (`Footing.Stand`), up to nine squares of 128 m. A crib stands again only with nobody in its box: whoever mends a breach stands behind it (`MendMetre`), and Engineers do every outline in reach first, so a breach needs an order (`Mend` with the wall's number).
+- **`DriveKind.Wheels` false is a turning circle of 0:** a test against the circle is true at once. That kept every tank caught at a wall there for good.
+- **The ground's height is dear:** `Earth.Height` 0.2 microseconds and more on shelled ground, `Land.Sample` over 1. For a whole page `PageHeights`.
+- **Liquid:** the rules step it five times a second (`war.json` `stepEvery`), over wet cells and those beside them. A tile's `Ground`, `Soak` and `Water` are true only in the squares marked in `Ready`: pour through `Add`, change the ground through `Reground`.
 - Levelling (`GroundLevel`) wipes trench marks out to half its side slope: keep dug lines off it, or undo them (`UndoStretch`, `FillDitch`).
 - **Trees are never kept:** they come from the seed (`PlanetLand.Trees`). What is burnt is a square of 64 m (`WoodBurnt`); whoever asks about trees must ask that too (`TreesHide` does).
 
@@ -112,55 +109,6 @@ Numbers: `data/battle/craft.json` (aircraft, `craftLoads`, `strike`, `cover`, `l
 - `BodyView.Legs` and `Rockets` mean something else by kind (a Sower, a Rocket bug): look at the kind first.
 - `BodyJob.PullingBack` is a man pulling a wounded mate, not a squad falling back (`GroupInfo.Doing`). `Act.Throw` is a grenade, a smoke tin and a charge alike; his thought tells them apart.
 
-## Aircraft in the rules
-**Naming and stepping**
-- An aircraft is named by its **Number** (1,000,000 and up), not its place. A body's Id can be that same number: read `Where` before `Within`.
-- **The order of a tick:** strips, hangars, craft, strikes, covers, trips, medics' lifters, asks. An aircraft at nought health stays in the list until `StepCraft`: look at `Hp` first. Move an aircraft only inside `FlyCraft`, or it jumps in the picture.
-- A flight of your own is one line in `FlyCraft` that returns when it moved the aircraft (`StrikeFlies`). It gives way while `Home` is set or `Breaks` is over 0, and steers by `Around` (`CraftDodge`), or it flies through the known rings.
-- `OnFans` with a goal behind it turns round: to stop one, give it a goal its braking distance ahead. A goal close to a known Rocket bug counts as meant, and the way goes straight in: ask `RingAt`.
-- A thing dropped in a fixed time leaves upward if its landing place is too high for it. Work the time out from the drop, once, in the rules, and tell the picture: `RunLevel`, `CallNow.Fall`.
-
-**Task, home, leaving**
-- **An aircraft leaves with `SendsOut`,** never `RollCraft` straight: the lane is one way at a time. Give it its Task at once, or the hangar pulls it back in (`BaysGiven`), and have a `...Stays` hook for when it can't leave after all.
-- **Its `Task` must be empty on the ground at home,** or it never finds its bay, and must be something while men are aboard one on the ground. What it goes back to afterwards belongs in a list of the track's own. To show what one in its bay is kept for, set `Call` only.
-- `HomeCraft` can come out of `HurtCraft` at any moment and empties Task and `Call`: read them before. `Home` and `Why` stand for the whole way home, and `Why` stays on the ground until it flies again: the last flight's reason. Why it waits is `Wait`, which the view shows first.
-- To take one that is on its way home: `LetStripGo`, `Home` false, `NoTask`, `SendCraft` (`SentTo`). `CraftCame` is called after every landing, out in the field too.
-
-**Strip and hangar**
-- `War.Strip.cs` is Biters stripping wrecks (`hive.json` `strip`); the airstrip is `War.Airstrip*.cs`, `strip.json`.
-- `StripSlot.Rolls` alone is no booking: `StripTaken` with a second, metres and an end is. A landing moves its booking each tick and holds the strip for about a minute: plan by that.
-- **Keep places, not metres or piece numbers:** a strip made longer at its home end counts from the new end (`StripShift`, `StripPlace`). A lane is not always whole from piece 0: ask `LaneRound`.
-- The bugs know a building by its middle (`BugSaw`). Something hundreds of metres long needs its own memory by piece (`StripSeen`).
-- **Room on the ground is asked in one place,** `CraftRoom`: `RollShut` (what is in its way), `HullFits`, `AsidePlace` (where it may stand), `BlocksWhich` (whose way it is in: by where it stands, not its `Strip`), `CraftInBox` (nothing is built on it). Choose a place by the test that later stops the aircraft, or it waits for ever. One `InBay` of its own hangar is in nobody's way.
-- Never park one beside a lane or near its end. The floor of a fallen hangar is kept free (`OnOldFloor`).
-- **Every stage of `CraftGoes` that blocks others needs an end** (`GivesUpIn`, `InAgain`). Whoever stops one on its way out calls `StaysHere`: it lets go of the strip and of the load asked for once.
-- The lamps are red over all that `StripAsk` looks at (`RunTaken`), or people further along never leave. A count that runs only while they are red needs its own way back to 0 (`_stripStays`).
-
-**Calls and strikes**
-- **Every strike is one click of the player's.** `StrikeGiven` is the only place that sends a Sparrow to strike, `AskSendOrder` the only one that flies a request.
-- A call flown by our own aircraft never goes through the ship's rules (`FliesCall`). Ask with `GuessCall`: the order asks the same function, so ghost and order agree. Why a Sparrow can't take a load or leave: `Grounded`, one function for click, tile and wait. `LeavesIn` gives `float.MaxValue` for "no way": look before you clamp.
-- **`GuessCall(Side, ..)` in `BattleSim.V032.cs` is what a guest's question comes to, with a gate of its own.** A new kind of question needs a line in both.
-- A dragged line for more Sparrows than have that load is cut short from its **start**: look at `CallGuess.Sparrows` and lay it again.
-- `Inside(mark, extra, Side.Bugs)` counts only bugs our men see now: nought doesn't mean the place is empty. A Rocket bug's mark moves: find it again by its Id.
-- **Rounds no man stands behind: `By` -1** (`CraftBurst`, `Nobodys`). Never 0: body 0 is a man, and the Hive hears from `Stung` where he is. A happening with a Body below nought is an aircraft's, by its Number.
-- A burst of no damage never reaches buildings (`BlastWalls` ends early): a munition that should must do it its own way.
-- A munition that does no harm must be left out at the top of `Dangers` (`BattleSim.SelfCare.cs`), or our men run from it.
-- An aircraft on the ground is no body: `Closest` never finds it. Whoever fires near ours asks `OursAt`.
-- The watched land is squares of 64 m. A pool in `_lit` is an eye and a light; eyes without light: `LitCrew`.
-
-**Men carried**
-- `Squad.Carried` is true on a truck and in an aircraft, **also for those of the squad still on the ground**: use it, not `Truck >= 0`. For medics who live aboard ask `LivesAboard(q)` and `TeamWorks(i)` before you skip their men.
-- `Body.Riding` does not mean a truck: in an aircraft (`Where` 7) `Carrier` is -1.
-- `Squad.InCraft` names one aircraft, but a wounded man of it may lie in another: `AnyAboard(q, number)`. One who boards must not take his squad with him: put `InCraft` back (`WoundedIn`).
-- `Body.Port` is his seat aboard and his place in a bunker or room: one told into a building while he flies gets no place there yet (`GoesInLater`, `_tripInto`).
-- `Lift` is a `Call` and never passes `GiveSquad`: what an order of the player's ends there (a rout, manning, a kept order) `TripGiven` must end too.
-- Nobody waits for the man in the player's hands (`_steerI`). He boards by walking to the foot of the ramp (`HandBoards`), and the hand lets go.
-- `AboardCraft` counts the Medic team that lives in a lifter: for "must anybody be let out" use `OthersAboard`. Whose a wounded man is: `_medMen[v].Trip`; ask `CareToOf`, not `CareTo`.
-- **A man in a lifter is placed by `TripRides`** from `_tripMan`, in the aircraft's own frame (X forward, Z right; `OnField`, `InFrame`). To move him give him a `TripDoes` with `T` 0; never write his X, Z. Every `TripDoes` needs somebody who ends it on every kind of trip, or the doors never shut (`Settling`).
-- Men who move as one (`MedicMoves`) begin in one tick. The front bearer is always the way the stretcher faces.
-- A new trip of any kind asks through `TripPlace` and `MayLand`. A route ends after one flight by `TripSlot.Ends` in the air, `RouteStops` on the ground.
-- **Places inside an aircraft stand twice:** in the model's `.vehicle.json` and as constants in `CraftLiftMen`, `CraftDoorGuns` and `CraftMedicsRack` (the rules read no models). Move both.
-
 ## Bugs, the Rocket bug, the computer's minds
 - **`Household.Able` is 0 while a whole nest is underground** (tunnel, summons, hiding from aircraft). It isn't dead: ask `Held(h.I)` too, count with `FightersIn`, `HomeBeadles`, `BelowIn`.
 - An order to a nest out of the Hive's circle takes 10 minutes or more by Psybug: while `OrderOut(nest)` it stands at home and isn't late. One given on the spot voids its older letters (`FlushHand`).
@@ -173,9 +121,14 @@ Numbers: `data/battle/craft.json` (aircraft, `craftLoads`, `strike`, `cover`, `l
 - What the computer's humans spend on anything that isn't life goes through `HumanSpares`. An order of theirs lands 2.5 s after it was decided: what must hold then is asked in `HumanMay`, through our side's eyes (`Through`).
 
 ## The Spectate battle's script
-- A new scene is a step in `data/spectate.json`. A new kind of step: `SceneDoes`, its name in `SceneLays`, its line in `SceneNext`; it returns true when done, and patience and repeats are there already.
+- Rules in `src/Dirtside.Sim/War/BattleSim.War.*.cs`: `Spectate`, `SpectateFort` (the fortress: laid, kept up, the Ox tanks' sallies), `SpectateScenes` (calls from orbit, special nests), `SpectateAir` (the steps), `SpectateFleet` (strip, hangars, aircraft), `SpectateOn` (how it goes on). `src/Dirtside.Sim/Spectate*.cs`: what `data/spectate.json` says. Neither mind plays there.
+- Our side holds a fortress of Age 4, whole from the first picture: one more building is one line in `fort.parts` of `data/spectate.json`. The script mends and rebuilds it with a player's own orders. `goesOn.livingMost` is the most both sides may have alive before it sends more.
+- A new scene is a step there. A new kind of step: `SceneDoes`, its name in `SceneLays`, its line in `SceneNext`; it returns true when done, and patience and repeats are there already.
 - Ask before you order (`GuessCall`): every order stands in the recording, refused or not. Look at a line in `_calls` four times a second: its place is soon emptied.
 - Before the first tick `CountNear` knows nobody. `Ox` and `Howitzers` name squads by place: `SceneTankList` before each use.
+- **A wall laid at once:** place the line unfinished, `WallPlaced`, finish gates and towers on it, then `Built = 1`, `Lay`, `Finish`, then `FormPieces`. The other way round its ditch and step run through the gates.
+- **Vehicles go through a gate in file,** by a point before and one behind it, with no bug within 22 m: two side by side wedge. Men on a wall's step are in the way of whoever walks along it: a team goes to the gate first, then out (`SceneOut`).
+- Sky guns are blind at night but for the ship's mast (`MastSpots`). Bomber bugs raised by a script need their first stones (`Load`) and a place of the Hive (`PlaceOf` 0), or they never drop. Hill bugs reach a manned wall only two or three together, put down some 160 m out.
 - The calls bar and the sergeant's radio line need the small map (`MapFrame`): not in Spectate.
 
 ## Online
@@ -207,8 +160,29 @@ Numbers: `data/battle/craft.json` (aircraft, `craftLoads`, `strike`, `cover`, `l
 - A What of a Shot that isn't named in `EffectsPart.OnTick` is drawn as a rifle's streak, and a Blast takes one of the 32 smoke clouds (`Clouded`). Name a new one in both.
 - `LiveVolumes` takes a Smoke or Gas happening at a cloud it already draws as "so many seconds more". One is shortened by `BlownAway`, a fire by `PutOut` (Other -2, -3): whoever reads those kinds passes them over.
 
+**What a frame may cost**
+- **Nothing that runs for each happening may go through `Bodies`:** note the places once a tick (`PlaySound.PlaceOf`, the table in `EffectsPart`). `IWar.War` counts every body once a tick: dear beside `Building` or `Tally`.
+- **`Sim.Ground` asked often: `GoreHeights.At`,** which keeps its points, up to 10 s old out of sight. The main thread only.
+- **A buffer's changed pieces are cheap up to its `mostRanges`** (`UploadBuffer`, `LiveBuffer`: 32 unless told otherwise, the gaps between go too). Past it every further one looks through all: that was the blood's stutter. Few, large pieces, sent in rising order; lay data out so that what changes together lies together.
+- Work spread over frames and begun anew at each step leaves a share for what waits at the end, or that never comes in fast time (`LiquidSeen`).
+- **A new buffer or ray mesh in play goes through `GpuContext.Soon`,** never `SubmitAndWait`; what it fills is freed after `FinishSoon`. A model that a war brings later and that isn't in `CrowdPass`, `FxRounds` or `AirPass`: `MeshPass.Ready` in its part's constructor, or its textures load at first sight (0.7 s once).
+- A body a man is newly drawn in has its gore file read while loading only if its kind is in `_kinds` when the crowd is made (`CrowdPart.GoreFiles`).
+- A lambda that captures a local makes garbage when its method begins, also when that returns early.
+
+**Loading**
+- **A hard disk is fastest with one file at a time** (the owner's copy stood on one until v0.3.11, players' may): big files through `AssetFiles.Read`, long ones in `AssetFiles.Turn`. It reads ahead in the order of the last start.
+- A pass that needs models' pictures calls `MeshPass.LoadSets` for all of them first; `Resolve` alone loads one set at a time. Materials and sets stay on the card between battles (`GpuContext.Kept`): whoever makes a picture calls `Kept.Clear()` when it stands.
+- `AnimClip`s and a `CrowdKind`'s `Rows` are shared between kinds: never write to one. Pixels from `TextureLoad.Decode` may be `PixelRoom`'s: give them back only when nobody reads them.
+
+**Light, smoke, liquid**
+- **A surface with roughness under 0.68 shines in full** (`look.light.sheenFrom`). Look at a new texture's own (blue of `*_n.png`): `mud_n` and `ashmud_n` are 0.52. White ground at night: compare a picture with the moon opposite and one with it aside before touching colours. If it goes, it is shine (`farMatte`).
+- Far ground is shaded once for 2x2 or 4x4 pixels: in `ground.frag` divide `dFdx` by `shadeRate` for what is measured in pixels, never for the width of an edge. The smoothing can't mend a hard edge inside such a block. `lightingHelper()` stays round the smoke and clouds of `lightingSunGiven`.
+- **Change what the smoke march draws** (`volumeShapeDensity`, the noise in `sampleVolume`) **and `clearAhead` and `detailMost` in `volume.comp` must follow,** or smoke goes missing in blocks. Its shaping may only take away.
+- The card's liquid cells are `LiquidSeen`'s alone to write. Their order stands twice: `coarseIndex` in the shader, `PlaceOf` in `LiquidSeen`.
+
 **Ground and places**
 - **Floors are drawn 12 cm above the rules' ground** on strip and hangar, 16.5 on the link. Anything new drawn at `Sim.Ground` that can lie there must add `StripGround.Over(x, z)`.
+- A strip's piece has three drawings (whole, far, in cells within `look.strip.near`): what one gets, all need. Whole and mended pieces' lamps burn low all night (`lampLow`), in full where an aircraft needs them.
 - Anything that moves every frame among the places is drawn by its `Twin`. One `StillChanged` redraws the kept shadows of every place. A place that leans: `PlaceInstance.Cut` (rise along X, rise along Z, -1).
 - Model pictures past 0.4 of the card's memory load at half size (`MeshPass.OwnShare`), parts in the order of their full names.
 
@@ -225,10 +199,17 @@ Numbers: `data/battle/craft.json` (aircraft, `craftLoads`, `strike`, `cover`, `l
 - **A mark on the land drawn while a panel is open is cut off at that panel** (`Ui._clip`): draw it before the first panel of the next frame (`WarPanels.RingHangar`) or after `EndPanel`.
 
 **Once, not often**
-- Work a thing out once a frame, not inside a loop over pairs (`WarMarks.Apart`). `IUi.Ring` makes a little garbage at each call; `DashedRing` doesn't.
+- Work a thing out once a frame, not inside a loop over pairs (`WarMarks.Apart`). Lines on the ground (`Line`, `Ring`, `DashedRing`, `Fan`) keep their points in `Ui._run`: so should a new shape.
 - Aircraft: `AirBook.Of(c).Craft(war)`, once a tick for everybody. Strips and hangars with their words: `StripBook.Of(c)`, every 5 ticks; it also gives hangars only ordered, so ask `Building(number).Built`.
 - `IWar.BuildingKinds`, `Makes` and `Recipes` make the whole list anew each time: in anything per frame or aircraft read `c.Sight.Kinds` or `Recipes`.
 - Lists kept by tick don't change in a pause, but orders are carried out in one: after an order call the book's `Stale()`, and judge "refused" by ticks passed as well as seconds.
+
+**The picture's clock** (`PlayApp.Even`, `Step`, `On`, `StepAhead`)
+- The picture goes on by even steps, not by the loop's own uneven ones. `_dt` is that step; nothing is lost over time, at most 0.1 s is owed. Whoever needs the true length of one frame reads the clock itself.
+- **The frame and the step ahead must ask the same sum:** what changes how far a frame goes on belongs in `Step` or `On`, never only in `Advance`. The next tick is asked for by how long this very frame took (`ThisFrame`); one ready too soon is shown at once (`Ahead`).
+- **A picture tick may cover several ticks, at 1x too,** after a long frame: ask `c.Live.Due(tick, n)`, never `Tick % n == 0`, and scale what does a fixed amount a call by `c.Span`.
+- Bodies may be read only while nothing steps: after `_picture.Draw` the rules are already running.
+- A frame that drew nothing (hidden window, a picture made again) says nothing of how long one lasts: put `_usual`, `_owed` back and set `_lastFrame` to 0.
 
 **Calls**
 - **A call is known by its row** (`CallAim.Row`, `CallInfo.Number`), never its place on the bar: hidden rows are left out. Make its order with `CallAim.Orders`, ask with `CallAim.Ask`.
@@ -274,7 +255,7 @@ Numbers: `data/battle/craft.json` (aircraft, `craftLoads`, `strike`, `cover`, `l
 - **A new dress for our men** is a job in `tools/blender/humans/suit.py` (smallest example: `suit_crew.py`), painted by `build_soldiers.py --models NAME`; then `build_crew.py`. Look at him in his clips, from behind too, and at the middle level. Patches are cut out of the cloth (`sewn`), things hang by its weights (`on_cloth`), two sheets close together are thinned as one (`sewn_flat`, `fewer`, `fewer_pad`).
 
 **Aircraft (`tools/blender/build_air.py`, `air_*.py`)**
-- Every piece of one craft wears its hull's maps (`own.body@<hull>`) and paint. After moving a seat or a gun change the constants in the rules too ("Men carried").
+- Every piece of one craft wears its hull's maps (`own.body@<hull>`) and paint. After moving a seat or a gun change the constants in the rules too ("Men carried" in `docs/v0310/30-aircraft-notes.md`).
 - Stand men posed by the game's clips in every place, and turn every gun, door, hook and ramp through its whole range, **before** painting.
 - A far level tears where thin plates lie on the skin: in `air_kit.py` tag what is bolted on `near` and the skin `skin` (`ak.tag`).
 - `air_break.py` breaks any craft (`pierce`, `jag`, `soften`, `settle`, `one_body`, `heal`).
@@ -289,25 +270,32 @@ Numbers: `data/battle/craft.json` (aircraft, `craftLoads`, `strike`, `cover`, `l
 - A row of `makes` at our own building needs `card.make.<name>` at once: `make_icons.py` stops for everybody until it is there.
 - The next free reason line in `GAME_BIBLE.md` section 8 is 8.59 (v0.3.10 has 8.55 to 8.58).
 
-## To watch in the first game
-Nobody had seen or heard v0.3.10 run when this was written: every size, pace and level is a first number. The owner judges by playing. Delete a line once it is settled.
-- **A small pause about once a second near a jammed strip:** `AsidePlace` and `BesidePlace` try the whole strip's length against every building. Look there first.
-- **Strip and hangar:** eight labourers on 600 m, and 165 s to load a Sparrow from nothing: too slow? Does the hangar's tall panel read well at 1280 wide? If drawing a long strip stutters, lower `interface.json` `airstrip.asks`.
-- **Aircraft:** does the Sparrow find its line, do the bombs fall while the smoke stands? A Billygoat's circle of 60 m and how often it goes home; the turn over the ropes, the queue at the ramp, four stretchers in the 60 s the doors stay open.
-- **Bugs and minds:** if a Rocket bug misses low aircraft nearer than 240 m too often, change `snuffer.least` or `turn`. Does the computer get a strip up without starving? Do nests that hide, or come for planks, play well? A poor Hive's first Rocket bug may come up to 300 s late.
-- **Asks and comments:** too many or too few; do the words fit the moment?
-- **Picture:** smoke, dust, bent grass; a Bombing run from near, far and up a hill; half-size pictures on a small card. Nothing was measured: the target is 1.0 ms for the fight, 0.5 for the base.
-- **Spectate:** the first bursts after the smoke, the marks for a lull (130 and 280 riflemen), how long the Rocket bug needs.
-- **Sound:** all levels. Likely weakest: `sparrow_hurt`, `sparrow_fall`, `aamissile_*`, `fire_bomb_near`, `clinker_drop`, `lifter_touch`, `rope_out`, `aabug_grow`, `aabug_idle`.
+## To watch when the owner plays
+Every size, pace and level of v0.3.10 and v0.3.11 is a first number. The owner judges by playing. Delete a line once it is settled.
+- **Spectate's fortress:** nobody had seen it when this was written: the opening view, four spotlights' cost, bugs that slip round the ends to the guns (50 to 100 at a time).
+- **Pools, stains and far blood after a jump of the camera:** a fault in the new order of cells shows as squares of 32 m in the wrong place.
+- **Night:** trodden ground, far shadows, the strip's low lamps.
+- **Strip and hangar:** 165 s to load a Sparrow from nothing, eight labourers on 600 m: too slow? If drawing a long strip stutters, lower `interface.json` `airstrip.asks`; a small pause once a second near a jammed strip is `AsidePlace` and `BesidePlace`.
+- **Aircraft:** does the Sparrow find its line while the smoke stands? A Billygoat's circle of 60 m; the queue at the ramp, four stretchers in the 60 s the doors stay open.
+- **Bugs and minds:** if a Rocket bug misses low aircraft nearer than 240 m too often, change `snuffer.least` or `turn`. Does the computer get a strip up without starving?
+- **Asks and comments:** too many or too few? **Sound:** likely weakest are `sparrow_hurt`, `sparrow_fall`, `aamissile_*`, `fire_bomb_near`, `clinker_drop`, `lifter_touch`, `rope_out`, `aabug_grow`, `aabug_idle`.
 
 ## Left over, for a later patch
+**Speed** (v0.3.11, measured on the owner's PC before the fortress and the even steps were in: 60 a second at 300 m, 53 to 57 at 45 m)
+- **Close up on high the card is the limit:** 17.6 ms at 45 m, of it 6.8 the ground ("terrain"), 2.4 the smoke (more when it fills the view), 1.9 each the first pass and the models. High marches four times normal's rays through smoke; half the pixels a frame would about halve that, but changes what "high" is: the owner's call.
+- Up to 300 frames a minute still last 25 to 40 ms: the loop waits for the card and the screen by turns. The even steps hide it. Now and then "crowd, placing bodies" takes 25 ms.
+- When the processor is the limit the rules still stand in the frame: choosing what to draw reads the Earth. A second copy of what the picture reads would free 5 ms every third frame.
+- What flies of blood and pieces costs 1 microsecond each a tick, on one thread. Online a tick ready too soon still waits a frame.
+- Loading: the packed smoke is unpacked for every battle (1 to 2 s; `VolumeAsset.TakeBlocks` gives its data away once). The battle waits for the sounds if the disk isn't through. Compiling ahead (ReadyToRun) would take the first minutes' stutters; its package isn't on this PC: ask.
+- Trucks, by reading, can stay caught at a wall much as tanks did. Dried blood near by shines by a formula of its own (`gore_stain.frag`). The Billygoat's lamp is a solid white cone (issue 143).
+
 **Men and clips**
-- From the last review: "People on the strip" can stay up as the reason when the last Sparrow has left that strip; three waits of the ground's fixes are typed in code (10 s before a stuck aircraft tries again, 8 m past a lane's end, 5 s shortest wait in `PeopleStay`).
-- **Every man stands on his toes** (needs its own issue): boots point 26 degrees down and he is about 10 cm too high. `retarget` in `tools/blender/mixamo_clips.py` lines each foot up with Mixamo's bone at rest, which falls 39 degrees where ours falls 13. For `LeftFoot` and `RightFoot` take only the turn about the upright in `A[j]` (tried: flat within 2 degrees; `idle` then fails the loop check by a hair). Convert all clips together (`extract`, upstairs PC), then look at all that was fitted to the tall man: muzzles, eyes, crates, guns' crews, stretchers, seats, `fp_clips.py`; `rope_out` and `rope_land` are flat already.
+- **Every man stands on his toes** (needs its own issue): boots point 26 degrees down and he is about 10 cm too high. `retarget` in `tools/blender/mixamo_clips.py` lines each foot up with Mixamo's bone at rest, which falls 39 degrees where ours falls 13. For `LeftFoot` and `RightFoot` take only the turn about the upright in `A[j]` (tried: flat within 2 degrees). Convert all clips together (upstairs PC), then look at all that was fitted to the tall man: muzzles, eyes, crates, crews, stretchers, seats, `fp_clips.py`.
 - No hammer is drawn for pinning planks (`PinPlank`). The flyers' harness is hooked to nothing.
 - The ordinary labourer has ragged armholes, a hole in his nape (the soldiers too) and cut-off ears: build `worker.glb` again with today's `suit.py`.
 
-**Strip, hangar, loading**
+**Strip, hangar**
+- "People on the strip" can stay up as the reason when the last Sparrow has left it. Three waits are typed in code (10 s before a stuck aircraft tries again, 8 m past a lane's end, 5 s in `PeopleStay`).
 - Coal carriers tip on the ground behind the bank, not from the model's stair (`fillWay` in `hangar.place`).
 - After a save is loaded, or on joining, a trolley stands at the store though the rules may have it elsewhere, mended pieces look new, and trees are back where a strip or hangar once stood.
 - A strip shows no blood. The Mend box (K) takes no lines: holes are mended by themselves or with a right click.
@@ -330,8 +318,8 @@ Nobody had seen or heard v0.3.10 run when this was written: every size, pace and
 **Picture, sound, words**
 - The ship's bombing craft has no sound of its own.
 - Men you send a lifter for say nothing: there is no line for it. The `[LINE SLOT]`s stay silent.
-- Wide views cost the card 0.35 to 0.5 ms more for the ground than in v0.3.7. Puddles may show on steep bare slopes: ask the owner. A man healing in the yard who is told alone to walk off keeps healing wherever he goes.
-- `README.md` says a 4 GB card is enough: not measured with the aircraft (log: "The card's memory", "Model texture VRAM"). BC7 for all pictures is the lasting cure.
+- Puddles may show on steep bare slopes: ask the owner. A man healing in the yard who is told alone to walk off keeps healing wherever he goes.
+- `README.md` says a 4 GB card is enough: not measured. On a 12 GB card the log says 3.9 GB for models' own pictures alone (small cards load them at half size). BC7 for all pictures is the lasting cure.
 - In the constructor of `Ground/WarGround.cs` a `//` swallows the rest of its line: battles without a base have no old paths and litter.
 
 **Docs and tools**
