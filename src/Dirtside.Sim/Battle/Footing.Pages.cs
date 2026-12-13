@@ -159,19 +159,23 @@ internal sealed partial class Footing
     [Save.Made("of use only within one look")] private Gaze[]? _gaze;
     private Gaze GazeAt(int slot) { if (_gaze is not { Length: 2 }) _gaze = [new Gaze(), new Gaze()]; return _gaze[slot]; }
 
-    private void LookFar(int k) { BeginLook(0, k); for (var part = 0; part < LookParts; part++) LookPart(0, part); }
+    /// <summary>A whole look by one thread, in a scratch of that thread: when a war begins or is opened many squads look at once, a thread each (BattleSim.LookPiece).</summary>
+    [ThreadStatic, Save.Made("of use only within one look")] private static Gaze? _mine;
+    private void LookFar(int k) { var g = _mine ??= new Gaze(); Begin(g, k); for (var part = 0; part < LookParts; part++) Piece(g, part); }
 
     /// <summary>In a war: lookout k (-1: nobody) looks in this slot (0 or 1) now. One thread, before the pieces (<see cref="LookPart"/>) are handed out; its Lookout is set already.</summary>
-    public void BeginLook(int slot, int k)
+    public void BeginLook(int slot, int k) => Begin(GazeAt(slot), k);
+    private void Begin(Gaze g, int k)
     {
-        var g = GazeAt(slot); g.K = k; if (k < 0) return; if (_lookedFrom is null || _lookedFrom.Length != Lookout.Length) _lookedFrom = new Vector3[Lookout.Length];
+        g.K = k; if (k < 0) return; if (_lookedFrom is null || _lookedFrom.Length != Lookout.Length) _lookedFrom = new Vector3[Lookout.Length];
         g.Eye = Lookout[k]; g.Was = _lookedFrom[k]; _lookedFrom[k] = g.Eye; Array.Clear(g.Sees); g.Left = LookParts;
     }
 
     /// <summary>One piece of that look. Any thread; every piece once.</summary>
-    public void LookPart(int slot, int part)
+    public void LookPart(int slot, int part) => Piece(_gaze![slot], part);
+    private void Piece(Gaze g, int part)
     {
-        var g = _gaze![slot]; if (g.K < 0) return; var eye = g.Eye;
+        if (g.K < 0) return; var eye = g.Eye;
         if (MathF.Abs(eye.X) <= Half)
         {
             // Outwards in 640 directions, keeping the steepest line so far: what a body 0.9 m high shows above it is seen. A tenth of the work of one line to every square.
