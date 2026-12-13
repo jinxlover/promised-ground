@@ -28,6 +28,8 @@ public sealed partial class CallAim
     public Vector2? At { get; private set; } public Vector2 To { get; private set; } public int Squad { get; private set; } = -1; public bool Drawn { get; private set; }
     /// <summary>Lift: the squads in hand and where they stand. Others: somebody is in hand, but no squad.</summary>
     public readonly int[] Squads = new int[16]; public readonly Vector2[] SquadsAt = new Vector2[16]; public int SquadN; public bool Others;
+    /// <summary>How many each of them is, and what a Lifter Mach 1 carries: how many flights it takes (Flights).</summary>
+    public readonly int[] SquadMen = new int[16]; public LiftingData Carries = FirstLifting;
     /// <summary>The land under the mouse on the small or the big map while one of these is in hand; null: the mouse is on neither. The map sets it each frame it is drawn.</summary>
     public Vector2? OnMap;
 
@@ -94,7 +96,18 @@ public sealed partial class CallAim
             ref readonly var s = ref h.Said; if (!s.Can) { if (refused == "") refused = s.Why ?? ""; if (k == 0) all = s; continue; }
             all = any ? all with { Seconds = MathF.Max(all.Seconds, s.Seconds), Trips = all.Trips + s.Trips } : s; any = true;
         }
-        if (!any) all = all with { Can = false, Why = refused }; return all;
+        if (!any) all = all with { Can = false, Why = refused }; else if (all.Trips > 1 && n > 1) all = all with { Trips = all.Trips - Shared(n) }; return all;
+    }
+
+    /// <summary>The trips fewer it takes because small squads in one hand who stand close together fly as one, as the rules do it (Shares, BattleSim.War.CraftLift.cs): the rules answer for one squad at a time.</summary>
+    private int Shared(int n)
+    {
+        Span<int> men = stackalloc int[16]; Span<Vector2> mid = stackalloc Vector2[16]; int flights = 0, fewer = 0; var seats = Math.Max(1, Carries.Seats); for (var k = 0; k < n; k++)
+        {
+            if (!_kept[k].Said.Can || _kept[k].Said.Trips != 1) continue; var with = -1; for (var f = 0; f < flights && with < 0; f++) if (men[f] + SquadMen[k] <= seats && Vector2.Distance(mid[f], SquadsAt[k]) < Carries.Reach) with = f;
+            if (with < 0) { men[flights] = SquadMen[k]; mid[flights++] = SquadsAt[k]; continue; } mid[with] = (mid[with] * men[with] + SquadsAt[k] * SquadMen[k]) / Math.Max(1, men[with] + SquadMen[k]); men[with] += SquadMen[k]; fewer++;
+        }
+        return fewer;
     }
     /// <summary>The same for what the hand holds over the ground.</summary>
     public CallGuess Ask(IWar war, out string refused) => Ask(war, At ?? default, To, Squad, out refused);

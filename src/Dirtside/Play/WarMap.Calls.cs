@@ -17,7 +17,7 @@ public sealed partial class WarMap
         var at = _at + new Vector2(12, _size.Y - 12 - 30); var size = new Vector2(262, 30); ui.Box(at, size, Frame, UiStyle.Round); Edges(ui, at, size);
         Circle(ui, at + new Vector2(20, 15), 6, CallInk, 2); var aims = AirWords(c, war); /* v0.3.10 (v0310-hand): what a click there would do */ var key = Bugs ? BugUi.Word("map.sky", "Fire from above") : aims ?? AskWords(c) ?? CallKeyWords; var long_ = ui is Ui u ? u.Measure(key, 14) : key.Length * 7; ui.TextAt(at + new Vector2(37, 6), key, Bone, 14 * Math.Clamp((size.X - 43) / MathF.Max(1, long_), 0.6f, 1));
     }
-    private const string CallKeyWords = "Calls from orbit";
+    private const string CallKeyWords = "Calls and aircraft";
 
     partial void CallRings(PlayContext c, IUi ui, IWar war, float k)
     {
