@@ -24,7 +24,7 @@ public sealed partial class BattleSim
         if (on.Ebb) { on.Late++; if (on.Next > 0) on.Next++; if (now >= on.NextRelief) { on.NextRelief = now + g.Relief; SceneRelief(st); } }
         else if (st.Wave >= st.Plan.Waves.Length)
         {
-            if (on.Next <= 0) on.Next = now + g.Every; else if (now >= on.Next && (bugs <= g.BugsMost || now - on.Next > g.WaitMost && bugs <= g.BugsMost * 2))
+            if (on.Next <= 0) on.Next = now + g.Every; else if (now >= on.Next && (bugs <= g.BugsMost || now - on.Next > g.WaitMost && bugs <= g.BugsTop))
             {
                 on.Next = now + g.Every; var nests = Math.Clamp((int)(men / g.MenPerNest), Math.Min(g.Least, g.Nests), g.Nests); if (nests > 0) PutWave(new SpectatePlan.WavePart { At = now, Nests = nests, Size = g.Size, Fire = Math.Min(g.Fire, nests), Out = g.Out, Wide = g.Wide });
             }
@@ -39,7 +39,7 @@ public sealed partial class BattleSim
     {
         var edge = _g.Half - 40; for (var n = 0; n < st.Nests; n++)
         {
-            if (st.Nest[n] < 0 || _houses[st.Nest[n]] is not { Used: > 0, Able: > 0 } h) continue; st.Aim[n] = SceneOff; st.Ref[n] = -1; var at = st.Mid + st.Ahead * (st.Plan.GoesOn.Draw + n % 3 * 60) + st.Across * ((n * 0.382f % 1 - 0.5f) * st.Plan.GoesOn.Wide); at = Vector2.Clamp(at, new Vector2(-edge), new Vector2(edge));
+            if (st.Nest[n] < 0 || _houses[st.Nest[n]] is not { Used: > 0, Able: > 0 } h) continue; st.Aim[n] = SceneOff; st.Ref[n] = -1; var at = st.Mid + st.Ahead * (st.Plan.GoesOn.Draw + n % 3 * st.Plan.GoesOn.DrawRow) + st.Across * ((n * 0.382f % 1 - 0.5f) * st.Plan.GoesOn.Wide); at = Vector2.Clamp(at, new Vector2(-edge), new Vector2(edge));
             GiveHouse(h, new Told(OrderKind.Move, 0, at.X, at.Y)); h.Because = Why.PlanOrdered;
         }
     }
@@ -93,7 +93,7 @@ public sealed partial class BattleSim
         // the place in its row that is furthest from any of them
         var best = 0; var far = -1f; for (var i = 0; i < many; i++) { var q = st.Mid - st.Ahead * back + st.Across * ((i - (many - 1) / 2f) * st.Plan.Tanks.Gap); var near = float.MaxValue; foreach (var k in there) near = MathF.Min(near, Dist(_squads[k].X, _squads[k].Z, q.X, q.Y)); if (near > far) { far = near; best = i; } } var to = st.Mid - st.Ahead * back + st.Across * ((best - (many - 1) / 2f) * st.Plan.Tanks.Gap);
         Structure? from = null; foreach (var s in _w.Buildings) if (s.Kind == works && s.Side == Side.Humans && s.Stands && !s.Doomed) { from = s; break; } var off = _d.Buildings[works].HalfDeep + 10; float x, z, yaw; if (from is not null) { x = from.X; z = from.Z; yaw = from.Yaw; }
-        else { if (!OpenSpot(ship.X + st.Ahead.X * 55, ship.Z + st.Ahead.Y * 55, 10, out var open)) return false; x = open.X - st.Ahead.X * off; z = open.Y - st.Ahead.Y * off; yaw = MathF.Atan2(st.Ahead.X, st.Ahead.Y); }
+        else { if (!OpenSpot(ship.X + st.Ahead.X * st.Plan.GoesOn.TankOut, ship.Z + st.Ahead.Y * st.Plan.GoesOn.TankOut, 10, out var open)) return false; x = open.X - st.Ahead.X * off; z = open.Y - st.Ahead.Y * off; yaw = MathF.Atan2(st.Ahead.X, st.Ahead.Y); }
         var made = new Structure { Slot = -1, Number = -1, Kind = works, Side = Side.Humans, X = x, Z = z, Yaw = yaw, Built = 1, Recipe = recipe, RallyX = to.X, RallyZ = to.Y }; RaiseVehicle(made); return made.Why == ""; // as Vehicles does; one that doesn't fit now is tried again later
     }
 
@@ -111,7 +111,7 @@ public sealed partial class BattleSim
         bool Pits(string name, int keep, int row, float back)
         {
             var kind = BuildingKind(name); if (kind < 0 || row < 1) return false; var have = 0; foreach (var s in _w!.Buildings) if (s.Kind == kind && s.Side == Side.Humans && !s.Ruin) have++; if (have >= keep) return false;
-            for (var n = 0; n < row * 3; n++) { var at = st.Mid - st.Ahead * (back + n / row * p.Gap) + st.Across * ((st.On.Pit++ % row - (row - 1) / 2f) * p.Gap); var o = new Told(OrderKind.Build, -1, at.X, at.Y, at.X + st.Ahead.X * 10, at.Y + st.Ahead.Y * 10, What: kind); if (!CanBuild(o).Can) continue; Say(o); return true; } return false;
+            for (var n = 0; n < row * g.PitRows; n++) { var at = st.Mid - st.Ahead * (back + n / row * p.Gap) + st.Across * ((st.On.Pit++ % row - (row - 1) / 2f) * p.Gap); var o = new Told(OrderKind.Build, -1, at.X, at.Y, at.X + st.Ahead.X * 10, at.Y + st.Ahead.Y * 10, What: kind); if (!CanBuild(o).Can) continue; Say(o); return true; } return false;
         }
     }
 }

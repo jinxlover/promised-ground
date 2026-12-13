@@ -26,6 +26,11 @@ public sealed partial class BattleSim
         public int Rocket, Nest = -1, Worn; public long Until, WornAt; public float Grows, WornHp; public bool Home, Fell;
         /// <summary>The sergeant's request that stands (its Number) and since when the script has seen it. The Medic team's order to go aboard: the tick it may be given again.</summary>
         public int Ask; public long AskSince, BoardAgain;
+        /// <summary>By step, the tick it is looked at again; First: the step whose turn is next. Seeks: the strike step that looks for a place for its line (-1: none), with this Load: the crowds (Spots, Many of them; Next: the one that is tried next) ahead of From,
+        /// no nearer to it than Near; Soon: the seconds until a line there would be flown (-1: not asked yet); Through: those that broke through were looked for too. Only used while it looks.</summary>
+        public readonly long[] Look = new long[steps]; public int First, Seeks = -1, Many, Next; public CraftLoad Load; public readonly Vector2[] Spots = new Vector2[SceneSpots]; public Vector2 From; public float Near, Soon; public bool Through;
+        /// <summary>The count (SceneCounts), made anew each time, good until tick Counted: bugs, and the great armoured ones, by square, Deep rows of Wide, from Ship on towards the bugs; and our buildings (x, z, half their size), Builts of them.</summary>
+        public int[] Bugs = [], Hard = []; public int Deep, Wide, Builts; public Vector2 Ship; public long Counted; public Vector3[] Built = [];
         /// <summary>By place in the list of aircraft: the Number of one that stands outside its bay with nothing to do, and the tick since when (0: it doesn't). Another Number there now: it counts as nothing.</summary>
         public readonly int[] Out = new int[MostCraft]; public readonly long[] OutAt = new long[MostCraft];
     }
@@ -42,7 +47,7 @@ public sealed partial class BattleSim
             a.Loads[n] = [.. t.Loads.Select(l => Enum.TryParse<CraftLoad>(l, true, out var load) && load is > CraftLoad.Crew and < CraftLoad.Ship ? load : CraftLoad.Crew).Where(l => l != CraftLoad.Crew)]; if (a.Does[n] == SceneDoes.Strike && a.Loads[n].Length == 0) a.Does[n] = SceneDoes.Nothing;
             a.Due[n] = a.Does[n] == SceneDoes.Nothing ? long.MaxValue : Ticks(t.At);
         }
-        a.Kinds = [.. p.Craft.Select(c => CraftRow(c.Kind))]; a.Makes = [.. p.Craft.Select(c => Array.FindIndex(_d.Makes, m => m.Made == Made.Craft && m.Name == c.Kind))]; a.Hangar = Array.FindIndex(_d.Buildings, IsHangar); a.NextFleet = Ticks(p.Again);
+        SceneTable(st, a); a.Kinds = [.. p.Craft.Select(c => CraftRow(c.Kind))]; a.Makes = [.. p.Craft.Select(c => Array.FindIndex(_d.Makes, m => m.Made == Made.Craft && m.Name == c.Kind))]; a.Hangar = Array.FindIndex(_d.Buildings, IsHangar); a.NextFleet = Ticks(p.Again);
         var k = SceneStrip(st); if (k < 0) return; a.Strip = _strips[k].Number; SceneHangars(st, k); SceneSquads(st, k);
     }
 
@@ -96,14 +101,14 @@ public sealed partial class BattleSim
 
     private void SceneHangars(SpectateStage st, int k)
     {
-        var p = st.Plan.Air; var a = st.Air!; if (a.Hangar < 0) return; var flying = 0; for (var n = 0; n < p.Strip.Hangars; n++)
+        var p = st.Plan.Air; var a = st.Air!; if (a.Hangar < 0) return; var flying = 0; var fly = Math.Max(1, p.Craft.Count(c => c.Flies)); for (var n = 0; n < p.Strip.Hangars; n++)
         {
             if (!SceneHangarAt(k, a.Hangar, out _, out var g) || Place(a.Hangar, g.SnapX, g.SnapZ, g.SnapYaw, 0) is not { } s) return; HangarPlaced(s, g); Finish(s); a.Hangars++; if (HangarAt(s.Number) is not (var h and >= 0)) continue; s.Why = ""; SceneFills(s, 1);
             for (var m = 0; m < p.Strip.Hands; m++) { var at = HangarStand(s, m); if (RaiseHandAt(Trade.Workers, at.X, at.Y) is var i and >= 0) TieTo(i - FirstWorker, s, true); } // its own labourers stand there from the start
             for (var b = 0; b < 2 && n * 2 + b < a.Kinds.Length; b++)
             {
                 var c = p.Craft[n * 2 + b]; if (a.Kinds[n * 2 + b] < 0 || !PlaneIn(h, b, (CraftKind)a.Kinds[n * 2 + b], s) || CraftAt(_bays[h * 2 + b].Craft) is not (var f and >= 0)) continue; ref var craft = ref _craft[f];
-                SceneHangs(ref craft, c); if (c.Flies) SceneFlies(f, flying++);
+                SceneHangs(ref craft, c); if (c.Flies) SceneFlies(p.Flock, f, flying++, fly);
             }
             SceneFills(s, 1);
         }
@@ -115,11 +120,11 @@ public sealed partial class BattleSim
         if (c.Kind != CraftKind.Sparrow) return; c.Belts = (byte)CannonPasses; if (p.Load is not { } name || !Enum.TryParse<CraftLoad>(name, true, out var load) || load is <= CraftLoad.Crew or >= CraftLoad.Ship || !LoadOpen(load)) return; c.Load = load == CraftLoad.Cannon ? CraftLoad.Crew : load; c.Passes = (byte)(load == CraftLoad.Cannon ? 0 : 1);
     }
 
-    /// <summary>It is in the air when the battle begins: kept up over the ship, the n-th of them, so a line can be flown at once (CanFly).</summary>
-    private void SceneFlies(int k, int n)
+    /// <summary>It is in the air when the battle begins: kept up over the ship, the n-th of so many, so a line can be flown at once (CanFly).</summary>
+    private void SceneFlies(SpectatePlan.FlockPart p, int k, int n, int many)
     {
-        ref var c = ref _craft[k]; var a = CraftKindOf(c); var ship = _w!.Ship; var edge = _g.Half - 60; var round = MathF.Max(30, TurnOf(a) * 1.3f); var at = n * MathF.Tau / 6; c.X = c.WasX = Math.Clamp(ship.X + MathF.Sin(at) * round, -edge, edge); c.Z = c.WasZ = Math.Clamp(ship.Z + MathF.Cos(at) * round, -edge, edge);
-        c.Y = c.WasY = _g.Drawn(c.X, c.Z) + _d.Craft.Cruise + k % 4 * 5; c.Yaw = MathF.IEEERemainder(at + MathF.PI / 2, MathF.Tau); OffGround(ref c); c.Doing = CraftDoing.Flying; c.Speed = a.Speed; c.Wheels = 0; if (BayOf(k) is var b and >= 0) _bays[b].State = BayState.Out; SceneKeepsUp(k);
+        ref var c = ref _craft[k]; var a = CraftKindOf(c); var ship = _w!.Ship; var edge = _g.Half - 60; var round = MathF.Max(30, TurnOf(a) * p.Round); var at = n * MathF.Tau / many; c.X = c.WasX = Math.Clamp(ship.X + MathF.Sin(at) * round, -edge, edge); c.Z = c.WasZ = Math.Clamp(ship.Z + MathF.Cos(at) * round, -edge, edge);
+        c.Y = c.WasY = _g.Drawn(c.X, c.Z) + _d.Craft.Cruise + k % 4 * p.Step; c.Yaw = MathF.IEEERemainder(at + MathF.PI / 2, MathF.Tau); OffGround(ref c); c.Doing = CraftDoing.Flying; c.Speed = a.Speed; c.Wheels = 0; if (BayOf(k) is var b and >= 0) _bays[b].State = BayState.Out; SceneKeepsUp(k);
     }
     /// <summary>It circles over the ship until a line calls it.</summary>
     private void SceneKeepsUp(int k) { ref var c = ref _craft[k]; LetStripGo(c); /* it may have booked it to land */ c.Home = false; c.Why = c.Wait = CraftWhy.None; CircleCraft(k, _w!.Ship.X, _w.Ship.Z); NoTask(ref c); c.Task = CraftTask.KeptUp; c.TaskX = c.TaskToX = _w.Ship.X; c.TaskZ = c.TaskToZ = _w.Ship.Z; c.TaskReach = c.Round; }
@@ -144,10 +149,10 @@ public sealed partial class BattleSim
     /// <summary>The squads that wait for a lift, on the strip's other side where a Lifter Mach 1 can come down for them, and the Medic team beside the hangars.</summary>
     private void SceneSquads(SpectateStage st, int k)
     {
-        var a = st.Air!; TripSize(); var side = _strips[k].Right != 0 ? -1 : 1; var long1 = Dist(_strips[k].X, _strips[k].Z, _strips[k].ToX, _strips[k].ToZ); var left = st.Plan.Air.Squads;
-        for (var aside = 60f; aside <= 180 && left > 0; aside += 40) for (var metre = 60f; metre < long1 - 30 && left > 0; metre += 60)
+        var a = st.Air!; var p = st.Plan.Air.Waits; TripSize(); var side = _strips[k].Right != 0 ? -1 : 1; var long1 = Dist(_strips[k].X, _strips[k].Z, _strips[k].ToX, _strips[k].ToZ); var left = st.Plan.Air.Squads;
+        for (var aside = p.Aside; aside <= p.Most && left > 0; aside += p.Step) for (var metre = p.Along; metre < long1 - p.Along / 2 && left > 0; metre += p.Along)
         {
-            StripPlace(_strips[k], metre, side * aside, out var x, out _, out var z); if (!SceneOpen(new(x, z), 60) || SceneSquadsBy(x, z, 40) > 0) continue; var yaw = 0f; if (!TripPlace(x, z, false, -1, _d.Lifting.Square, out _, out _, ref yaw, out _)) continue; if (RaiseSquad(Trade.Soldiers, _d.Squads.Size, x, z) is not (var q and >= 0)) return; a.Kept[q] = _b[_squads[q].First].Id + 1; left--;
+            StripPlace(_strips[k], metre, side * aside, out var x, out _, out var z); if (!SceneOpen(new(x, z), 60) || SceneSquadsBy(x, z, p.Apart) > 0) continue; var yaw = 0f; if (!TripPlace(x, z, false, -1, _d.Lifting.Square, out _, out _, ref yaw, out _)) continue; if (RaiseSquad(Trade.Soldiers, _d.Squads.Size, x, z) is not (var q and >= 0)) return; a.Kept[q] = _b[_squads[q].First].Id + 1; left--;
         }
         var lifter = -1; for (var c = 0; c < _craft.Length; c++) if (IsLifter(_craft[c]) && HangarAt(_craft[c].Hangar) >= 0) lifter = c; if (lifter < 0) return; var by = HangarPoint(_hangars[HangarAt(_craft[lifter].Hangar)], _craft[lifter].Bay == 0 ? -SceneTeamAside : SceneTeamAside, SceneTeamOut); RaiseSquad(Trade.Medics, MenOf(Made.MedicTeam), by.X, by.Y);
     }
@@ -170,11 +175,11 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>Every air.again seconds: one hangar ordered for one that fell, if there is a place for it, else one aircraft for one that is missing, at a hangar with an empty bay and nothing else to make. The rules build and pay for them as for a player.</summary>
+    /// <summary>Every air.again seconds: one hangar ordered for one that fell, if there is a place for it (looked for every air.hangarAgain seconds), else one aircraft for one that is missing, at a hangar with an empty bay and nothing else to make. The rules build and pay for them as for a player.</summary>
     private void SceneFleet(SpectateStage st)
     {
         var a = st.Air!; SceneStands(a); if (StripAt(a.Strip) is not (var k and >= 0)) return; var hangars = 0; for (var h = 0; h < _hangars.Length; h++) if (_hangars[h].Number != 0 && _hangars[h].Strip == a.Strip) hangars++;
-        if (hangars < a.Hangars && _tick >= a.NextHangar) { a.NextHangar = _tick + Ticks(60); /* its ruin is cleared first (SceneClears) */ if (SceneHangarAt(k, a.Hangar, out var o, out _) && CanBuild(o).Can) { Say(o); return; } }
+        if (hangars < a.Hangars && _tick >= a.NextHangar) { a.NextHangar = _tick + Ticks(st.Plan.Air.HangarAgain); /* its ruin is cleared first (SceneClears) */ if (SceneHangarAt(k, a.Hangar, out var o, out _) && CanBuild(o).Can) { Say(o); return; } }
         for (var n = 0; n < a.Kinds.Length; n++)
         {
             var kind = a.Kinds[n]; if (kind < 0 || a.Makes[n] < 0) continue; var want = 0; foreach (var other in a.Kinds) if (other == kind) want++; for (var j = 0; j < _craft.Length; j++) if (_craft[j].Number != 0 && (int)_craft[j].Kind == kind && _craft[j].Hp > 0 && !Downed(_craft[j].Doing) && !(a.Out[j] == _craft[j].Number && (_tick - a.OutAt[j]) * Dt > st.Plan.Air.Stuck)) want--;

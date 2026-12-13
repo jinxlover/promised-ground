@@ -141,7 +141,7 @@ public sealed partial class BattleSim
         if (_tick >= st.NextPress) { st.NextPress = _tick + Ticks(p.Press.Every); Press(); } // v0.1.6 (item 10a)
         if (_tick >= st.NextStep) { st.NextStep = _tick + Math.Max(1, Ticks(p.Economy.Every)); Steps(now); } // v0.1.6 (item 10b)
         if (_tick >= st.NextReplace) { st.NextReplace = _tick + Ticks(p.Economy.Replace.Every); Replace(); }
-        SceneAirNow(st, now); // v0.3.10 (v0310-spectate): the aircraft's steps
+        SceneAirNow(st); // v0.3.10 (v0310-spectate): the aircraft's steps
     }
 
     /// <summary>A wave's nests stand across the way in front of the line and are sent at the part of the line before them.</summary>

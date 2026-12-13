@@ -6,7 +6,8 @@ namespace Dirtside.Sim.Battle;
 // v0.3.10 (v0310-spectate, issue 93; docs/v0310/20-aircraft-plan.md 6.8): the aircraft's part of the Spectate battle: the call and air steps of data/spectate.json air.steps.
 // THE SCRIPT STANDS FOR THE COMMANDER: each line, circle and lift is one order of kind Call through the script's own door, as a player's click is. No aircraft decides to strike, and nothing here goes round the rules: what
 // GuessCall would refuse a player is refused here too.
-// - A step is tried each second from its second on, for its patience; then it is left out, and comes round again if it has an every. No step waits for another, and none is tried for ever.
+// - A step is tried each second from its second on, for its patience; then it is left out, and comes round again if it has an every. No step waits for another to be done, and none is tried for ever.
+// - One step is looked at in a tick (SceneNext), and a strike that looks for a place tries one a tick (SceneSeeks): so the rules are asked (GuessCall) twice in a tick at the most. The bugs are counted once in a second, for all of them (SceneCounts).
 // - A strike goes over the thickest bugs our men can see, never with one of ours inside or near (clear). While it is on its way our men may walk in under it: then it is called off (SceneGuard).
 // - Later on a sergeant's request goes before the script's own strikes. It is sent as the window's Send does it (AskSend), once it has stood long enough to be read. Until v0310-asks is in, none is ever made.
 // - A strike is done when its first thing has fallen, a lift when its men are there. A line that was called off first (bugs gone, nobody saw it, one of ours walked in), or a trip that turned back, is tried again while the step's patience lasts.
@@ -15,19 +16,32 @@ namespace Dirtside.Sim.Battle;
 // One thread, at the start of a step (Staged). The little that is made is made with an order, never each tick.
 public sealed partial class BattleSim
 {
-    private void SceneAirNow(SpectateStage st, float now)
+    private void SceneAirNow(SpectateStage st)
     {
-        if (st.Air is not { } a) return; if (_tick % 5 == 0) { SceneGuard(st); SceneHunts(a, st.Plan.Air.Rocket); } if (_tick % ISimView.TicksPerSecond != 0) return;
+        if (st.Air is not { } a) return; if (_tick % 5 == 0) { SceneGuard(st); SceneHunts(a, st.Plan.Air.Rocket); } if (_tick % ISimView.TicksPerSecond != 0) { SceneNext(st, a); return; }
         if (_tick >= a.NextFleet) { a.NextFleet = _tick + Ticks(st.Plan.Air.Again); SceneFleet(st); } SceneTurns(st); SceneRocket(st); SceneLifted(st);
-        for (var n = 0; n < a.Does.Length; n++)
+    }
+
+    /// <summary>The steps' work for this tick: one more place for the strike that looks for one, or else the next step whose second has come. Each is looked at once a second; with many due at once it may be a little later.</summary>
+    private void SceneNext(SpectateStage st, SceneAir a)
+    {
+        if (a.Seeks >= 0) { if (!SceneSeeks(st, a, a.Seeks)) return; var over = a.Seeks; a.Seeks = -1; SceneLooked(st, a, over, false); return; }
+        for (var m = 0; m < a.Does.Length; m++)
         {
-            if (_tick < a.Due[n]) continue; if (a.Since[n] < 0) a.Since[n] = _tick; var t = st.Plan.Air.Steps[n]; var waited = (_tick - a.Since[n]) * Dt; var done = a.Does[n] switch
+            var n = (a.First + m) % a.Does.Length; if (_tick < a.Due[n] || _tick < a.Look[n]) continue; a.First = n + 1; a.Look[n] = _tick + ISimView.TicksPerSecond; if (a.Since[n] < 0) a.Since[n] = _tick; var t = st.Plan.Air.Steps[n]; var done = a.Does[n] switch
             {
-                SceneDoes.Strike => SceneStrike(st, t, n, waited), SceneDoes.Cover => SceneCover(st, t), SceneDoes.Lift => SceneLift(st, t, n), SceneDoes.Medics => SceneMedics(a, t),
-                SceneDoes.Answer => SceneAnswer(a, t), SceneDoes.RocketBug => SceneRocketComes(st, waited > t.Patience / 2), SceneDoes.Wounded => SceneWounded(st), _ => true
+                SceneDoes.Strike => SceneStrike(st, a, t, n), SceneDoes.Cover => SceneCover(st, t), SceneDoes.Lift => SceneLift(st, t, n), SceneDoes.Medics => SceneMedics(a, t),
+                SceneDoes.Answer => SceneAnswer(a, t), SceneDoes.RocketBug => SceneRocketComes(st, SceneWaited(a, n) > st.Plan.Air.Rocket.Alone), SceneDoes.Wounded => SceneWounded(st), _ => true
             };
-            if (!done && waited < t.Patience) continue; a.Since[n] = -1; a.Line[n] = 0; a.Turn[n] = (a.Turn[n] + 1) & 0xFFFF; a.Due[n] = t.Every > 0 ? _tick + Ticks(t.Every) : long.MaxValue; // done, or given up: the next time round it has another load, or comes down the other way
+            if (a.Seeks < 0) SceneLooked(st, a, n, done); return;
         }
+    }
+    /// <summary>The seconds since this step was first tried, this time round.</summary>
+    private float SceneWaited(SceneAir a, int n) => (_tick - a.Since[n]) * Dt;
+    /// <summary>A step was looked at. Done, or its patience is over: the next time round it has another load, or comes down the other way.</summary>
+    private void SceneLooked(SpectateStage st, SceneAir a, int n, bool done)
+    {
+        var t = st.Plan.Air.Steps[n]; if (!done && SceneWaited(a, n) < t.Patience) return; a.Since[n] = -1; a.Line[n] = 0; a.Turn[n] = (a.Turn[n] + 1) & 0xFFFF; a.Due[n] = t.Every > 0 ? _tick + Ticks(t.Every) : long.MaxValue;
     }
 
     /// <summary>The first row of calls of this kind that may be called, or -1.</summary>
@@ -39,27 +53,39 @@ public sealed partial class BattleSim
 
     // ---- Strikes
 
-    /// <summary>A strike step: its line is given, and the step waits until something has fallen on it (Line -1, by SceneGuard). Called off before that: it is given anew.</summary>
-    private bool SceneStrike(SpectateStage st, SpectatePlan.AirStep t, int n, float waited)
+    /// <summary>A strike step: its line is given, and the step waits until something has fallen on it (Line -1, by SceneGuard). Called off before that: a place is looked for anew (SceneSeeks, from the next tick on).</summary>
+    private bool SceneStrike(SpectateStage st, SceneAir a, SpectatePlan.AirStep t, int n)
     {
-        var a = st.Air!; if (a.Line[n] < 0) return true; if (a.Line[n] > 0 && LineAt(a.Line[n]) is var j and >= 0 && _calls[j].Stage != (byte)CallStage.Off) return false; a.Line[n] = 0; var was = _callSerial;
-        if (SceneStrikes(st, t, a.Loads[n][a.Turn[n] % a.Loads[n].Length], waited) && _callSerial != was) a.Line[n] = _callSerial; return false;
-    }
-    /// <summary>One line of this load is laid and given, if there is a place for it now.</summary>
-    private bool SceneStrikes(SpectateStage st, SpectatePlan.AirStep t, CraftLoad load, float waited)
-    {
+        if (a.Line[n] < 0) return true; if (a.Line[n] > 0 && LineAt(a.Line[n]) is var j and >= 0 && _calls[j].Stage != (byte)CallStage.Off) return false; a.Line[n] = 0; var load = a.Loads[n][a.Turn[n] % a.Loads[n].Length];
         var row = SceneCall(CallKind.Strike); if (row < 0) return false; if (t.Every > 0 && _ask.Number != 0 && _ask.State == AskState.Asking) return false; /* the sergeant first */ if (ReadyWith(load) == 0 && HangsFor(load, false, out _) < 0) return false; // nobody could fly it: the land isn't looked at
         if (t.RocketBug)
         {
-            var m = -1; for (var k = 0; k < _rocketMarks.Length && m < 0; k++) if (st.Air!.Rocket != 0 && _rocketMarks[k].Id == st.Air.Rocket && MarkFresh(_rocketMarks[k])) m = k; if (m < 0) return false; var o = new Told(OrderKind.Call, -1, _rocketMarks[m].X, _rocketMarks[m].Z, _rocketMarks[m].X, _rocketMarks[m].Z, What: row, Dir: (byte)load); var g = SceneAsks(o); return g.Can && g.Ours == 0 && SceneCalls(o);
+            var m = -1; for (var k = 0; k < _rocketMarks.Length && m < 0; k++) if (a.Rocket != 0 && _rocketMarks[k].Id == a.Rocket && MarkFresh(_rocketMarks[k])) m = k; if (m < 0) return false; var o = new Told(OrderKind.Call, -1, _rocketMarks[m].X, _rocketMarks[m].Z, _rocketMarks[m].X, _rocketMarks[m].Z, What: row, Dir: (byte)load);
+            var g = SceneAsks(o); var was = _callSerial; if (g.Can && g.Ours == 0 && SceneCalls(o) && _callSerial != was) a.Line[n] = _callSerial; return false;
         }
-        if (load == CraftLoad.Smoke) return SceneWall(st, t, row); Span<Vector2> spots = stackalloc Vector2[SceneSpots]; var near = SceneNear(t, load); var many = SceneCrowds(st, st.Mid, near, t.To, t.Wide, load, spots); var soon = many > 0 ? SceneSoon(st, row, load, spots[0]) : 0; for (var n = 0; n < many; n++) if (SceneLine(st, t, row, load, SceneLeads(st, st.Mid, spots[n], near, soon))) return true;
-        var gap = Dist(_w!.Ship.X, _w.Ship.Z, st.Mid.X, st.Mid.Y) - 30; if (gap > 120 && many == 0) { many = SceneCrowds(st, new Vector2(_w.Ship.X, _w.Ship.Z), 60, gap, t.Wide, load, spots); soon = many > 0 ? SceneSoon(st, row, load, spots[0]) : 0; for (var n = 0; n < many; n++) if (SceneLine(st, t, row, load, SceneLeads(st, new Vector2(_w.Ship.X, _w.Ship.Z), spots[n], 60, soon))) return true; } // none before the line: those that broke through
-        return t.Sure && waited > MathF.Min(60, t.Patience / 2) && SceneLine(st, t, row, load, st.Mid + st.Ahead * near);
+        SceneCounts(st, a); a.Load = load; a.From = st.Mid; a.Near = SceneNear(t, load); a.Many = SceneCrowds(st, a, a.Near, t.To, t.Wide); a.Next = 0; a.Soon = -1; a.Through = false; a.Seeks = n; return false;
     }
+    /// <summary>One tick of looking for a place for step n's line: over the thickest bugs before the line, one crowd after the other; with none there over those that broke through; with none at all, and a step that is sure, at its From.
+    /// True: it is over, the line is given (Line) or there is no place for it now. A dozen ticks or so at the longest.</summary>
+    private bool SceneSeeks(SpectateStage st, SceneAir a, int n)
+    {
+        var air = st.Plan.Air; var t = air.Steps[n]; var load = a.Load; var row = SceneCall(CallKind.Strike); if (row < 0) return true; var smoke = load == CraftLoad.Smoke;
+        if (a.Next < a.Many)
+        {
+            if (a.Soon < 0) { a.Soon = SceneSoon(st, row, load, a.Spots[0]); return false; } var at = SceneLeads(st, a.From, a.Spots[a.Next++], a.Near, a.Soon);
+            if (smoke) at -= st.Ahead * MathF.Min(air.Wall, MathF.Max(0, Vector2.Dot(at - a.From, st.Ahead) - a.Near)); return SceneGives(st, a, t, n, row, at); // a wall of smoke: nearer to us than they are
+        }
+        if (!smoke && !a.Through && a.Many == 0) // none before the line: those that broke through, between it and the ship
+        {
+            a.Through = true; var b = air.Through; var gap = Dist(_w!.Ship.X, _w.Ship.Z, st.Mid.X, st.Mid.Y) - b.Back; if (gap > b.Least && gap > b.From) { a.From = new Vector2(_w.Ship.X, _w.Ship.Z); a.Near = b.From; a.Many = SceneCrowds(st, a, b.From, gap, t.Wide); if (a.Many > 0) return false; }
+        }
+        if (t.Sure && (smoke || SceneWaited(a, n) > air.SureAfter)) SceneGives(st, a, t, n, row, st.Mid + st.Ahead * SceneNear(t, load)); return true;
+    }
+    /// <summary>The line of step n is given over this place, if it can be flown there. True: it was.</summary>
+    private bool SceneGives(SpectateStage st, SceneAir a, SpectatePlan.AirStep t, int n, int row, Vector2 at) { var was = _callSerial; if (!SceneLine(st, a, t, row, a.Load, at)) return false; if (_callSerial != was) a.Line[n] = _callSerial; return true; }
 
     /// <summary>The seconds until the first of this load would burst there, as the rules guess them.</summary>
-    private float SceneSoon(SpectateStage st, int row, CraftLoad load, Vector2 at) { var half = st.Across * (load == CraftLoad.BigBomb ? 10 : PartLong(load) / 2); var g = SceneAsks(new Told(OrderKind.Call, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: row, Dir: (byte)load)); return g.Seconds > 0 ? g.Seconds : 30; }
+    private float SceneSoon(SpectateStage st, int row, CraftLoad load, Vector2 at) { var half = st.Across * (load == CraftLoad.BigBomb ? 10 : PartLong(load) / 2); var g = SceneAsks(new Told(OrderKind.Call, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: row, Dir: (byte)load)); return g.Seconds > 0 ? g.Seconds : st.Plan.Air.Soon; }
     /// <summary>Where a crowd that stands at at, ahead of mid, will be by then: it comes on at air.pace, no nearer than near metres. While the bugs draw off: where it stands.</summary>
     private Vector2 SceneLeads(SpectateStage st, Vector2 mid, Vector2 at, float near, float seconds) => st.On.Ebb ? at : at - st.Ahead * MathF.Min(seconds * st.Plan.Air.Pace, MathF.Max(0, Vector2.Dot(at - mid, st.Ahead) - near));
 
@@ -69,9 +95,9 @@ public sealed partial class BattleSim
     private float SceneLeast(SpectatePlan.AirStep t, CraftLoad load) => (LoadRow(load)?.Wide ?? 10) / 2 + StrikeDanger(load) + t.Clear;
 
     /// <summary>A line of so many Sparrows over this place, along our front; the other way if the map leaves no room. Not with one of ours in its danger and clear metres more, nor near a building of ours.</summary>
-    private bool SceneLine(SpectateStage st, SpectatePlan.AirStep t, int row, CraftLoad load, Vector2 at)
+    private bool SceneLine(SpectateStage st, SceneAir a, SpectatePlan.AirStep t, int row, CraftLoad load, Vector2 at)
     {
-        var half = load == CraftLoad.BigBomb ? 5 : PartLong(load) / 2 * t.Sparrows; Vector2 from = at - st.Across * half, to = at + st.Across * half; if (load != CraftLoad.Smoke && (Inside(StrikeMark(load, from.X, from.Y, to.X, to.Y), StrikeDanger(load) + t.Clear, Side.Humans) > 0 || SceneBuilt(from, to, SceneLeast(t, load)))) return false;
+        var half = load == CraftLoad.BigBomb ? 5 : PartLong(load) / 2 * t.Sparrows; Vector2 from = at - st.Across * half, to = at + st.Across * half; if (load != CraftLoad.Smoke && (Inside(StrikeMark(load, from.X, from.Y, to.X, to.Y), StrikeDanger(load) + t.Clear, Side.Humans) > 0 || SceneBuilt(a, from, to, SceneLeast(t, load)))) return false;
         for (var turn = 0; turn < 2; turn++)
         {
             var o = load == CraftLoad.BigBomb ? new Told(OrderKind.Call, -1, at.X, at.Y, at.X + st.Across.X * (turn == 0 ? 20 : -20), at.Y + st.Across.Y * (turn == 0 ? 20 : -20), What: row, Dir: (byte)load) : turn == 0 ? new Told(OrderKind.Call, -1, from.X, from.Y, to.X, to.Y, What: row, Dir: (byte)load) : new Told(OrderKind.Call, -1, to.X, to.Y, from.X, from.Y, What: row, Dir: (byte)load);
@@ -80,31 +106,46 @@ public sealed partial class BattleSim
         return false;
     }
 
-    /// <summary>A wall of smoke before the thickest bugs, nearer to us than they are; with none, and a step that is sure, at its From.</summary>
-    private bool SceneWall(SpectateStage st, SpectatePlan.AirStep t, int row)
+    /// <summary>A building of ours that isn't a line (wire, trench) stands within r metres of the line from a to b, as they stood at the last count.</summary>
+    private static bool SceneBuilt(SceneAir air, Vector2 a, Vector2 b, float r)
     {
-        var near = SceneNear(t, CraftLoad.Smoke); Span<Vector2> spots = stackalloc Vector2[SceneSpots]; var many = SceneCrowds(st, st.Mid, near, t.To, t.Wide, CraftLoad.Smoke, spots); var soon = many > 0 ? SceneSoon(st, row, CraftLoad.Smoke, spots[0]) : 0; for (var n = 0; n < many; n++) { var at = SceneLeads(st, st.Mid, spots[n], near, soon); var ahead = Vector2.Dot(at - st.Mid, st.Ahead); if (SceneLine(st, t, row, CraftLoad.Smoke, at - st.Ahead * MathF.Min(30, MathF.Max(0, ahead - near)))) return true; }
-        return t.Sure && SceneLine(st, t, row, CraftLoad.Smoke, st.Mid + st.Ahead * near);
+        var way = b - a; var len = MathF.Max(1, way.Length()); way /= len; for (var n = 0; n < air.Builts; n++) { var s = air.Built[n]; var to = new Vector2(s.X, s.Y) - a; var at = Math.Clamp(Vector2.Dot(to, way), 0, len); if (Vector2.Distance(to, way * at) < r + s.Z) return true; } return false;
     }
 
-    /// <summary>A building of ours that isn't a line (wire, trench) stands within r metres of the line from a to b.</summary>
-    private bool SceneBuilt(Vector2 a, Vector2 b, float r)
+    // ---- Where the bugs are: counted once in a second, for all the steps
+
+    /// <summary>How many crowds a strike looks at, the thickest first; and the side of a square of the count (m).</summary>
+    private const int SceneSpots = 5, SceneBin = 5;
+
+    /// <summary>The count's squares lie along the way from the ship to the bugs, as far as any strike step looks. Made once.</summary>
+    private void SceneTable(SpectateStage st, SceneAir a)
     {
-        var way = b - a; var len = MathF.Max(1, way.Length()); way /= len; foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || s.Ruin || s.Long > 0) continue; var d = KindOf(s); var to = new Vector2(s.X, s.Z) - a; var at = Math.Clamp(Vector2.Dot(to, way), 0, len); if (Vector2.Distance(to, way * at) < r + MathF.Max(d.HalfWide, d.HalfDeep)) return true; } return false;
+        float wide = 0, to = 0; for (var n = 0; n < a.Does.Length; n++) if (a.Does[n] == SceneDoes.Strike) { wide = MathF.Max(wide, st.Plan.Air.Steps[n].Wide); to = MathF.Max(to, st.Plan.Air.Steps[n].To); } if (wide <= 0) return; var cell = st.Plan.Barrage.Cell; a.Ship = new(_w!.Ship.X, _w.Ship.Z);
+        a.Deep = (int)Math.Clamp((Vector2.Dot(st.Mid - a.Ship, st.Ahead) + to + cell) / SceneBin + 1, 1, 1024); a.Wide = (int)Math.Clamp((wide + cell) / SceneBin + 1, 2, 1024) & ~1; a.Bugs = new int[a.Deep * a.Wide]; a.Hard = new int[a.Deep * a.Wide]; a.Built = new Vector3[IWar.MostBuildings];
+    }
+    /// <summary>The living bugs by square, the great armoured ones among them once more, and where our buildings stand: for whichever strike looks for a place first; the others in the same second read what it found.</summary>
+    private void SceneCounts(SpectateStage st, SceneAir a)
+    {
+        if (_tick < a.Counted) return; a.Counted = _tick + ISimView.TicksPerSecond; Array.Clear(a.Bugs); Array.Clear(a.Hard); var half = a.Wide * SceneBin / 2f; for (var i = FirstBug; i < _b.Length; i++)
+        {
+            ref readonly var v = ref _b[i]; if (v.Side != Side.Bugs || !v.Able || v.Gone) continue; var d = new Vector2(v.X, v.Z) - a.Ship; float fwd = Vector2.Dot(d, st.Ahead), side = Vector2.Dot(d, st.Across) + half; if (fwd < 0 || side < 0) continue;
+            int r = (int)(fwd / SceneBin), c = (int)(side / SceneBin); if (r >= a.Deep || c >= a.Wide) continue; a.Bugs[r * a.Wide + c]++; if (HardBug(v)) a.Hard[r * a.Wide + c]++;
+        }
+        a.Builts = 0; var all = _w!.Buildings; for (var n = 0; n < all.Count && a.Builts < a.Built.Length; n++) { var s = all[n]; if (s.Side != Side.Humans || s.Ruin || s.Long > 0) continue; var d = KindOf(s); a.Built[a.Builts++] = new(s.X, s.Z, MathF.Max(d.HalfWide, d.HalfDeep)); }
     }
 
-    private const int SceneSpots = 5;
-    /// <summary>The middles of the thickest crowds between from and to metres ahead of a place and wide metres across, the thickest first, counted in the barrage's squares, three beside each other (a line is as long). For rockets the great
-    /// armoured ones count ten times. How many there are.</summary>
-    private int SceneCrowds(SpectateStage st, Vector2 mid, float from, float to, float wide, CraftLoad load, Span<Vector2> into)
+    /// <summary>The middles (Spots) of the thickest crowds between from and to metres ahead of a place (From) and wide metres across, the thickest first, from the last count, put together in the barrage's squares, three beside each other (a line
+    /// is as long). For rockets a great armoured one counts for air.hard. How many there are.</summary>
+    private int SceneCrowds(SpectateStage st, SceneAir a, float from, float to, float wide)
     {
         var cell = st.Plan.Barrage.Cell; var deep = Math.Clamp((int)MathF.Ceiling((to - from) / cell), 1, 64); var across = Math.Clamp((int)MathF.Ceiling(wide / cell), 1, 64); var count = st.Count.AsSpan(0, deep * across); count.Clear(); // the same table as the barrage's: both use it up in one call
-        for (var i = FirstBug; i < _b.Length; i++)
+        var mid = a.From; float ahead = Vector2.Dot(mid - a.Ship, st.Ahead) + from, left = Vector2.Dot(mid - a.Ship, st.Across) - across * cell / 2, half = a.Wide * SceneBin / 2f; var more = a.Load == CraftLoad.Rockets ? st.Plan.Air.Hard - 1 : 0;
+        for (var y = Math.Max(0, (int)(ahead / SceneBin)); y < a.Deep; y++)
         {
-            ref readonly var v = ref _b[i]; if (v.Side != Side.Bugs || !v.Able || v.Gone) continue; var d = new Vector2(v.X, v.Z) - mid; float fwd = Vector2.Dot(d, st.Ahead) - from, side = Vector2.Dot(d, st.Across) + across * cell / 2; if (fwd < 0 || side < 0) continue;
-            int r = (int)(fwd / cell), c = (int)(side / cell); if (r < deep && c < across) count[r * across + c] += load == CraftLoad.Rockets && HardBug(v) ? 10 : 1;
+            var fwd = (y + 0.5f) * SceneBin - ahead; if (fwd < 0) continue; var r = (int)(fwd / cell); if (r >= deep) break;
+            for (var x = 0; x < a.Wide; x++) { var here = a.Bugs[y * a.Wide + x]; if (here == 0) continue; var side = (x + 0.5f) * SceneBin - half - left; if (side < 0) continue; var c = (int)(side / cell); if (c >= across) break; count[r * across + c] += here + more * a.Hard[y * a.Wide + x]; }
         }
-        var n = 0; for (; n < into.Length; n++)
+        var into = a.Spots; var n = 0; for (; n < into.Length; n++)
         {
             int best = -1, most = 0; for (var r = 0; r < deep; r++) for (var c = 0; c < across; c++) { var here = count[r * across + c]; if (here <= 0) continue; var sum = here + (c > 0 ? Math.Max(0, count[r * across + c - 1]) : 0) + (c + 1 < across ? Math.Max(0, count[r * across + c + 1]) : 0); if (sum > most) { most = sum; best = r * across + c; } } if (best < 0) break;
             into[n] = mid + st.Ahead * (from + (best / across + 0.5f) * cell) + st.Across * ((best % across + 0.5f) * cell - across * cell / 2); for (var r = -1; r <= 1; r++) for (var c = -1; c <= 1; c++) { int y = best / across + r, x = best % across + c; if (y >= 0 && y < deep && x >= 0 && x < across) count[y * across + x] = 0; }
@@ -153,19 +194,16 @@ public sealed partial class BattleSim
     /// <summary>Replace: this squad isn't to be given a post: it waits for a lift, or is on one.</summary>
     private bool SceneBusy(SpectateStage st, int k) => SceneFlown(k) || st.Air is { } a && SceneKept(a, k);
 
-    /// <summary>Whoever was flown goes to its post once the trip is over, however it ended: from where it was let out, or on foot all the way. The step that sent it is done if it was let out there (SceneThere); else it is flown again, or another one.</summary>
+    /// <summary>Whoever was flown goes to its post once the trip is over, however it ended: from where it was let out, or on foot all the way. The step that sent it is done if it was let out there (air.there); else it is flown again, or another one.</summary>
     private void SceneLifted(SpectateStage st)
     {
         var a = st.Air!; if (_tick * Dt > st.Plan.Air.Keep && _tick * Dt <= st.Plan.Air.Keep + 1) Array.Clear(a.Kept); /* no lift came for them in all that time: they are free like any other */ for (var k = 0; k < Infantry && k < a.Lifted.Length; k++)
         {
             if (a.Lifted[k] == 0) continue; var same = _squads[k].Used > 0 && _b[_squads[k].First].Id + 1 == a.Lifted[k]; if (same && (SceneFlown(k) || _squads[k].Carried)) continue; var post = a.To[k] - 1; a.Lifted[k] = a.To[k] = 0;
-            var came = same && Dist(_squads[k].X, _squads[k].Z, a.Goal[k].X, a.Goal[k].Y) < SceneThere; for (var n = 0; n < a.Line.Length; n++) if (a.Does[n] == SceneDoes.Lift && a.Line[n] == k + 1) { a.Line[n] = came ? -1 : 0; if (same && !came && _tick * Dt < st.Plan.Air.Keep) a.Kept[k] = _b[_squads[k].First].Id + 1; }
+            var came = same && Dist(_squads[k].X, _squads[k].Z, a.Goal[k].X, a.Goal[k].Y) < st.Plan.Air.There; for (var n = 0; n < a.Line.Length; n++) if (a.Does[n] == SceneDoes.Lift && a.Line[n] == k + 1) { a.Line[n] = came ? -1 : 0; if (same && !came && _tick * Dt < st.Plan.Air.Keep) a.Kept[k] = _b[_squads[k].First].Id + 1; }
             if (!same || post < 0 || post >= st.Posts || st.PostSquad[post] != k || Standing(_squads[k]) == 0) continue; Say(new Told(OrderKind.Move, k, st.PostX[post], st.PostZ[post]));
         }
     }
-
-    /// <summary>So near its goal a squad counts as brought there (m): it may have been let out beside it.</summary>
-    private const float SceneThere = 120;
 
     // ---- The Medic team's own Lifter Mach 1
 
@@ -183,10 +221,10 @@ public sealed partial class BattleSim
     {
         var w = st.Plan.Air.Wounded; for (var n = 0; n < 8; n++)
         {
-            var at = st.Mid - st.Ahead * (w.Back + n / 2 * 20) + st.Across * (n % 2 == 0 ? w.Across : -w.Across); if (!SceneOpen(at, 60)) continue; if (RaiseSquad(Trade.Soldiers, w.Squad, at.X, at.Y) is not (var k and >= 0)) return false; var q = _squads[k]; var left = Math.Min(w.Many, q.Count);
+            var at = st.Mid - st.Ahead * (w.Back + n / 2 * w.Step) + st.Across * (n % 2 == 0 ? w.Across : -w.Across); if (!SceneOpen(at, 60)) continue; if (RaiseSquad(Trade.Soldiers, w.Squad, at.X, at.Y) is not (var k and >= 0)) return false; var q = _squads[k]; var left = Math.Min(w.Many, q.Count);
             for (var pass = 0; pass < 2; pass++) for (var i = q.First; i < q.First + q.Count && left > 0; i++) // its medic first, or he would see to them
             {
-                ref var b = ref _b[i]; if (!b.Able || b.Role == Role.Medic != (pass == 0)) continue; b.Heavy = true; b.Hp = 30; b.Bleed = 0; GoesDown(i, ref b); b.Stable = true; b.Marks |= BodyMarks.Bandaged; left--;
+                ref var b = ref _b[i]; if (!b.Able || b.Role == Role.Medic != (pass == 0)) continue; b.Heavy = true; b.Hp = w.Health; b.Bleed = 0; GoesDown(i, ref b); b.Stable = true; b.Marks |= BodyMarks.Bandaged; left--;
             }
             return true;
         }
@@ -210,7 +248,7 @@ public sealed partial class BattleSim
         var a = st.Air!; var r = st.Plan.Air.Rocket; if (_craft.Length == 0 || SnufferKind < 0) return true; var goat = -1; for (var k = 0; k < _cover.Length; k++) if (_cover[k].On && _cover[k].Near && _craft[k].Number != 0 && !_craft[k].Home && _craft[k].EnginesOut == 0 && _craft[k].Breaks == 0 && _cover[k].Over < Cv.Over - r.Left) goat = k; if (goat < 0 && !anyway) return false;
         for (var n = 0; n < 9; n++)
         {
-            var at = st.Mid + st.Ahead * r.Out + st.Across * (r.Across + (n + 1) / 2 * (n % 2 == 0 ? 40 : -40)); if (!SceneOpen(at, 60) || CountNear(at.X, at.Y, 60, Side.Humans) > 0) continue;
+            var at = st.Mid + st.Ahead * r.Out + st.Across * (r.Across + (n + 1) / 2 * (n % 2 == 0 ? r.Step : -r.Step)); if (!SceneOpen(at, 60) || CountNear(at.X, at.Y, r.Clear, Side.Humans) > 0) continue;
             if (SceneRocketAt(a) is var i and >= 0) { if (_houses[_b[i].Group] is { } h) GiveHouse(h, new Told(OrderKind.Move, 0, at.X, at.Y)); }
             else
             {
@@ -251,6 +289,6 @@ public sealed partial class BattleSim
         if (_tick >= a.Until) { if (a.Home) return; a.Home = true; GiveHouse(_houses[_b[i].Group], new Told(OrderKind.Move, 0, _w!.Hive.X, _w.Hive.Z)); return; }
         if (a.Fell) return; float x = _b[i].X, z = _b[i].Z; if (a.Worn != 0) { if (CraftAt(a.Worn) is var now and >= 0 && InReach(_craft[now])) { a.WornAt = _tick; return; } if ((_tick - a.WornAt) * Dt < r.WornEvery) return; } // it has been out of reach for long: another one, if there is one. Never one with people aboard
         var next = -1; for (var k = 0; k < _craft.Length; k++) { ref readonly var c = ref _craft[k]; if (c.Number == 0 || IsLifter(c) || c.Hp <= 0 || c.Home || c.Breaks != 0 || c.EnginesOut != 0 || !InReach(c) || next >= 0 && _cover[next].On) continue; next = k; } /* a Billygoat over its circle rather than a Sparrow that flies by */ if (next >= 0) SceneGoesFor(a, next);
-        bool InReach(in CraftSlot c) => c.Doing is CraftDoing.Flying or CraftDoing.Circling or CraftDoing.Attacking or CraftDoing.Hovering && Dist(c.X, c.Z, x, z) is var d && d <= Sn.Reach * 0.9f && d >= Sn.Least * 2;
+        bool InReach(in CraftSlot c) => c.Doing is CraftDoing.Flying or CraftDoing.Circling or CraftDoing.Attacking or CraftDoing.Hovering && Dist(c.X, c.Z, x, z) is var d && d <= Sn.Reach * r.Within && d >= Sn.Least * r.Beyond;
     }
 }
