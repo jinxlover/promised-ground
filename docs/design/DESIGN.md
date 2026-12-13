@@ -174,7 +174,7 @@ A few times a second he compares his options: stay, move, shoot, reload, help, h
 
 **Near misses pin them.** A pinned man keeps his head down for a few seconds.
 
-**Talking:** sightings, reloads, wounds, fear, and which side to go round. Shown as small text up close. A one-line **report feed** carries the important ones with squad number and name at any zoom; click to go there. All written in advance, all can be hidden. `[LINE SLOTS]`
+**Talking (v0.3.10):** hit, pinned, out of rounds, bugs to the north, the medic is here: what is true of that man now. A small bubble over his head, text only, when the view is under about 140 m wide; zoomed out there are none. Seldom: three at once and twelve a minute at most, and never over a ring, a label or a panel. At any zoom only one thing speaks: **a sergeant who asks for aircraft,** on one radio line over the small map; click to look or to send. All written in advance (`docs/v0310/21-comments-plan.md`, `soldier-lines.md`). `[LINE SLOTS]`: GAME_BIBLE 15
 
 ### 5.3 Morale
 **Steady, shaken, broken.** (*Pinned* is separate: it comes from near misses and passes quickly.)
@@ -348,7 +348,7 @@ Tunnels have their own layer and a tile tool. Earth must go somewhere, so diggin
 
 ---
 
-## 12. Bases, economy and supply [P2; Holdout column in 12.8, aircraft pad, holding post and bore rig P3]
+## 12. Bases, economy and supply [P2; Holdout column in 12.8, airstrip, holding post and bore rig P3]
 
 Full in Skirmish and The Line. **The colony game, where The Long Claim happens, has its own economy and no Manpower or Authority:** COLONIES.md, PEOPLE.md 6. Operations are light: you land with a stock and whatever you can hold.
 
@@ -365,7 +365,7 @@ Full in Skirmish and The Line. **The colony game, where The Long Claim happens, 
 ### 12.2 Buildings
 **In the colony game the headquarters comes first** ✔: the ship you landed in. Every person walks out of it, Engineers included (PEOPLE.md 6). The buildings below house, arm and mend them. None of them makes people.
 
-Forward base, barracks, vehicle shed, aircraft pad, research post, aid post, supply dump, repair yard, radio mast, anti-air post, holding post, Plot, bore rig (section 19).
+Forward base, barracks, vehicle shed, airstrip and hangar, research post, aid post, supply dump, repair yard, radio mast, anti-air post, holding post, Plot, bore rig (section 19).
 
 - The starting force includes a **Plough**. It builds fastest, with Engineers beside it. Ordinary squads can't put up buildings ✔. **Somebody must go there and do it**, under fire if need be.
 - Build inside a base's area, shown on the ground. Bases must be a minimum distance from each other and from enemy bases.
@@ -479,7 +479,7 @@ Jammers add delay and scatter, and stop calls completely only within about 30 me
 | Burning Glass | A beam that tracks the biggest target. Few uses |
 | Reckoner | Finds the toughest enemy near the mark |
 
-**Flights** (Sparrow craft). Quick, few uses, then rearm
+**Flights** (the Sparrow). *Built as one call, **Strike**, with a choice of loads, in v0.3.10:* Cannon, Bombs, Small bombs, Fire bombs, Smoke, Rockets, Big bomb. The names below are older. Each load is hung by hand in the hangar, then rearm
 | Call | Effect |
 |---|---|
 | Strafe | Cannon along a line |
@@ -579,7 +579,7 @@ How bugs want, decide and fight: DOCTRINE.md, BUG_FACTORY.md and TACTICS.md. **E
 
 **Drones:** the operator is helpless while flying. Give him an area and target types, or fly by hand. His remaining drones are shown. Answers: shooting, diving, nets, smoke, jammers, killing the operator.
 
-**Aircraft** need pads and turnaround time. They dodge and drop flares by themselves. Anti-air comes as missile pairs, Thatches and fixed posts, and it is available before aircraft are.
+**Aircraft (v0.3.10)** live in hangars built onto an **airstrip at true size** ✔: 600 m for full loads, 420 m for light ones. Billygoat and Lifter Mach 1 rise straight from the apron. Loading takes time and hands. **The player decides every strike; sergeants may only ask** ✔. They dodge by themselves and throw out hot clinker. One thing shoots them down: the Rocket bug, rare and dear ✔. Crews of a lost aircraft die ✔. `docs/v0310/20-aircraft-plan.md`
 
 **Artillery** has its own section, next.
 
