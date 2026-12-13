@@ -206,8 +206,8 @@
     1.0
    ],
    "from": 0,
-   "to": 63,
-   "_": "0 shut; 63 its lip on the ground; 44 level"
+   "to": 120,
+   "_": "0 shut; 44 level; 63 its lip on the ground. 120 only in the air: it hangs down out of the hook's way"
   },
   "winch": {
    "piece": "lifter_winch",
@@ -239,7 +239,7 @@
    ],
    "from": 0,
    "to": 8.0,
-   "_": "comes down (metres) on the cable, behind the open ramp"
+   "_": "comes down (metres) on the cable from the rail's end over the ramp: 1.6 with the ramp at 63; further only in the air with the ramp at 120"
   },
   "clinker": {
    "piece": "lifter_clinker",
@@ -257,22 +257,40 @@
    "to": 65,
    "_": "the flap in the belly drops open"
   },
-  "door_turn_l": {
-   "piece": null,
+  "door_arm_l": {
+   "piece": "lifter_gun_arm",
    "at": [
-    0.9,
+    0.56,
     1.66,
-    -1.3
+    -0.9
    ],
    "axis": [
     0.0,
     1.0,
     0.0
    ],
-   "from": 30,
-   "to": 150,
-   "_": "the left door's gun turns: 90 straight out to the left",
-   "rest": 90
+   "from": 180,
+   "to": 90,
+   "_": "the left gun's arm: 180 stowed along the hold behind the door, 90 swung out into the doorway",
+   "rest": 180
+  },
+  "door_turn_l": {
+   "piece": null,
+   "at": [
+    0.58,
+    0.0,
+    -0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": -70,
+   "to": 70,
+   "_": "the left gun turns on its arm's end: 0 straight on from the arm (with the arm out, straight out to the left), positive toward the tail",
+   "on": "door_arm_l",
+   "rest": 0
   },
   "door_gun_l": {
    "piece": "lifter_door_gun",
@@ -290,24 +308,42 @@
    "to": 15,
    "_": "and lifts",
    "on": "door_turn_l",
-   "rest": -12
+   "rest": 0
   },
-  "door_turn_r": {
-   "piece": null,
+  "door_arm_r": {
+   "piece": "lifter_gun_arm",
    "at": [
-    0.9,
+    0.56,
     1.66,
-    1.3
+    0.9
    ],
    "axis": [
     0.0,
     1.0,
     0.0
    ],
-   "from": -150,
-   "to": -30,
-   "_": "the right door's gun: -90 straight out to the right",
-   "rest": -90
+   "from": -180,
+   "to": -90,
+   "_": "the right gun's arm, the same file: -180 stowed, -90 swung out",
+   "rest": -180
+  },
+  "door_turn_r": {
+   "piece": null,
+   "at": [
+    0.58,
+    0.0,
+    -0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": -70,
+   "to": 70,
+   "_": "the right gun turns: 0 straight on from the arm, negative toward the tail",
+   "on": "door_arm_r",
+   "rest": 0
   },
   "door_gun_r": {
    "piece": "lifter_door_gun",
@@ -325,7 +361,7 @@
    "to": 15,
    "_": "the same file",
    "on": "door_turn_r",
-   "rest": -12
+   "rest": 0
   }
  },
  "ropes": [
@@ -355,6 +391,56 @@
   "long": 8.0,
   "end": "lifter_rope_end",
   "_": "Four places, two over each door. Draw lifter_rope there with its Y scaled by the length let out over 8 m, and lifter_rope_end unscaled at its foot. Open the doors first. Not drawn when wound in: the drums show it."
+ },
+ "cable": {
+  "piece": "lifter_cable",
+  "at": [
+   -6.3,
+   2.6,
+   -0.0
+  ],
+  "long": 8.0,
+  "hook": "hook",
+  "_": "The wire the hook hangs on. Draw lifter_cable here with its Y scaled by the hook's slide over 8 m; not drawn at 0. It stays put: only the hook comes down."
+ },
+ "door_guns": {
+  "stow": {
+   "door_arm_l": 180,
+   "door_turn_l": 0,
+   "door_gun_l": 0,
+   "door_arm_r": -180,
+   "door_turn_r": 0,
+   "door_gun_r": 0
+  },
+  "out": {
+   "door_arm_l": 90,
+   "door_turn_l": 0,
+   "door_gun_l": -12,
+   "door_arm_r": -90,
+   "door_turn_r": 0,
+   "door_gun_r": -12
+  },
+  "_": "Two poses for each side. The side doors may only shut with their gun stowed (arm, turn and lift all at 'stow'), and the gun may only swing out when its door is all the way back (2.18): open, swing out, fire; swing in, shut. A gun turns and lifts only with its arm out."
+ },
+ "gun_limits": {
+  "rows": [
+   {
+    "arm": [
+     -35,
+     10
+    ],
+    "turn": [
+     -30,
+     30
+    ],
+    "lift": 0
+   }
+  ],
+  "ropes_down": [
+   -70,
+   10
+  ],
+  "_": "The gun's line is clear of our own rings when its turn is inside 'turn' (whatever the lift) or its lift is at or under 'lift' (whatever the turn), at every tilt of the fans' arms in 'arm'. With ropes let down the left gun keeps its turn inside 'ropes_down' (the right gun: the same, signs changed), or it fires through the men on them."
  },
  "door_muzzle": {
   "on": [
@@ -641,9 +727,9 @@
   },
   {
    "at": [
+    0.5,
     0.8,
-    0.8,
-    -0.62
+    -0.64
    ],
    "face": [
     0.0,
@@ -651,13 +737,13 @@
     -1.0
    ],
    "kneels": false,
-   "_": "the left door's gunner, standing bent at the grips"
+   "_": "the left door's gunner, standing bent at the grips (his gun swung out)"
   },
   {
    "at": [
+    0.5,
     0.8,
-    0.8,
-    0.62
+    0.64
    ],
    "face": [
     0.0,
@@ -900,11 +986,12 @@
  ],
  "triangles": {
   "debris_lifter_ring": [
-   1891,
-   436
+   3651,
+   872
   ],
   "debris_lifter_tail": [
-   431
+   2312,
+   873
   ],
   "lifter_arm_l": [
    1845,
@@ -916,12 +1003,17 @@
    678,
    135
   ],
+  "lifter_cable": [
+   584,
+   96,
+   22
+  ],
   "lifter_clinker": [
    66,
    40
   ],
   "lifter_door_gun": [
-   1776,
+   1777,
    349,
    84
   ],
@@ -949,23 +1041,28 @@
    412,
    116
   ],
+  "lifter_gun_arm": [
+   245,
+   86,
+   20
+  ],
   "lifter_hook": [
    298,
    134
   ],
   "lifter_hull": [
-   20510,
-   6013,
-   953
+   28124,
+   6009,
+   952
   ],
   "lifter_hull_damaged": [
-   11640,
-   5816,
-   1088
+   25433,
+   5884,
+   957
   ],
   "lifter_ramp": [
-   442,
-   174,
+   1295,
+   251,
    29
   ],
   "lifter_rope": [
@@ -983,9 +1080,9 @@
    38
   ],
   "lifter_wreck": [
-   11639,
-   5779,
-   1040
+   23278,
+   5732,
+   1032
   ]
  }
 }

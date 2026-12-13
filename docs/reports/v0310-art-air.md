@@ -3,7 +3,7 @@
 Branch `upstairs/v0310-art-air`, worktree `E:/Dirtside-data/wt/v0310-art-air`. Register: GAME_BIBLE 8.55. Work files and review sheets: `E:/Dirtside-data/v0310-art/air`.
 No code was touched but `tools/blender/check_assets.py` (the aircraft's budgets). No game run.
 
-## For the code tracks: six things to know
+## For the code tracks: nine things to know
 1. **One craft, one texture set.** Every piece wears its hull's maps: its material is `own.body@sparrow_hull` (the loader knows this already, `MeshPass.OwnSetFolder`). Good for speed
    and for the 160 sets `MeshPass.MaxOwnSets` allows. **But `CrowdPass.cs` `Material()` gives the army's paint only to names without an `@`** (`var body = !name.Contains('@')`), so drawn that
    way the pieces come out grey. Whoever draws aircraft must give the pieces the hull's `paint.png` layer and coat too. Only the hulls' `.body.json` have a `paint` block; a piece's
@@ -14,11 +14,18 @@ No code was touched but `tools/blender/check_assets.py` (the aircraft's budgets)
 4. **The glass is a piece of its own** (`<craft>_glass`): leave it out, or draw it clear, when near, and the crew show behind the slits. Far off draw it.
 5. **The hurt hull** takes the hull's place and all pieces ride it as before. **The wreck** is one file with everything in it, no pieces, origin where the craft's was: stand it on the
    ground. Thrown pieces are the `debris_` files, origin in their middle.
-
 6. **Loads** are rounds (`round_air_*`, `round_clinker`): point along +Z, origin in the middle, one set for all (`round_air_bigbomb`), two levels, Diffuse's alpha is the clinker's
    own light as `round.frag` reads it. To hang one: its middle goes `hang` metres (in `assets/models/round_air.json`) under the hook in the sidecar. The bay holds the big bomb;
    the six hooks hold everything else: six bombs, six baskets of four small bombs, four fire bombs or smoke tins (the outer and inner hooks), six rockets. The Billygoat's tubes show
    `round_air_rocket_tip`, the whole rocket flies. `round_air_belt` is the cannon's load on its trolley; it never falls.
+7. **Door guns and doors (Lifter Mach 1).** The gun stands on a short arm (`door_arm_l`, `door_arm_r`). At rest it is **stowed**: swung in, pointing back along the hold, and the doors can shut.
+   Order: door all the way back (2.18), arm out, fire; arm in, door shut. `door_guns` in the sidecar has both poses. `door_turn_l` and `_r` are now counted **from the arm** (0 = straight
+   on from it), so with the arm out the gun's angle from the nose is arm + turn. The Billygoat has no doors and no arm: its `door_turn` is still 90 straight out.
+8. **Door guns and our own fans.** The rings tilt into the door guns' way. `gun_limits` in both sidecars says what is clear at each tilt: inside `turn` at any lift, or at `lift` and under at any
+   turn. On the Billygoat with its arms at -45 that is a turn of 30 to 65, or a lift of -25 and under; from -30 down everything is clear at every tilt. On the Lifter Mach 1 a lift of 0 and
+   under is always clear. With ropes down its guns also stay inside `ropes_down`.
+9. **The winch's wire** is a piece now: `lifter_cable`, drawn at `cable.at`, its Y scaled by the hook's slide over 8 m (as the ropes are). With the ramp at 63 the hook comes down 1.6 m to it.
+   To let it further down, in the air only, hang the ramp to 120 first: that takes it out of the hook's way.
 
 Far off (third level) the hull, the arms, the fans, the flaps and the wheels are enough: leave out doors, lamps, guns and glass.
 
@@ -27,8 +34,13 @@ Far off (third level) the hull, the arms, the fans, the flaps and the wheels are
 - **The medics' mark is theirs of v0.3.9:** white square, orange open hand. No cross, and no red: the order for this job said "red cross-free", and the hand our medics wear is orange.
 - **Two kinds of leg became one:** the Sparrow's three legs and three wheels are one file each. The main legs fold ahead, the nose leg back, and all three tyres stand out below.
 - **The Billygoat's doorways have no doors,** only a rolled curtain: its gunners stand there all the time.
-- **The hurt hulls and the wrecks** keep to their craft's middle budget (8k, 9k, 12k), at 1024.
-- Left and right of every hull share one part of the picture, so dirt is the same on both sides. That nearly doubles how sharp it is.
+- **The Billygoat's rockets stand on its shoulders,** six in a box each side, not on the arms as the plan says: the arms tilt with the fans, so a pod there would point at the sky whenever it
+  hovers. From up here nothing that moves on it ever crosses a rocket's way. `rocket_slots` moved with them.
+- **The hurt hulls** are as fine as the whole ones (2048, up to 26k triangles near, the same middle and far levels) because that is the state looked at from near. Their left and right have skin of
+  their own. The holes are cut through the real plates; none lies on a pane or where a door slides. **The wrecks** stay at 1024.
+- **The thrown pieces** may have 4k triangles (`check_assets.py`): an engine or a ring with its fan is as big as a truck, and few fly at a time. The Sparrow's engine is the same one that lies by its wreck.
+- Left and right of every hull share one part of the picture, so dirt is the same on both sides. That nearly doubles how sharp it is. Chamfers lie in the margin of the plate they belong to and the rings are rolled off flat, which gave the Lifter Mach 1 about 105
+  texels a metre on its nose, sides, doors, belly and hold floor (it had 73).
 - **Ropes** are eight metres with a knot every half metre. While one runs out, squeeze it along its length; its weight (`lifter_rope_end`) is drawn unsqueezed at its foot.
 
 ## Icons and cards
@@ -44,6 +56,25 @@ once more (`python tools/icons/make_icons.py`), it can't be merged by hand.
 
 Not modelled here: the airstrip and hangar (field track), the crews' clothes and clips, the cannon shell (a tracer needs no model).
 
+## After the review (12 December 2026)
+All eleven points were right, and all are mended: none was turned down.
+
+| Point | What was done |
+|---|---|
+| Lifter Mach 1's guns through its shut doors | A swing arm, a stowed pose, the rule in the sidecar. Doors shut, guns stowed: no crossings (157 and 155 before) |
+| Billygoat's rockets through its door guns | Boxes on the shoulders. Lines forward from all twelve tubes, at every door gun, chin gun and fan angle: none blocked |
+| Door guns into our own fans | `gun_limits` by the arm's tilt, for both craft |
+| The hook on nothing | `lifter_cable`; and the ramp can hang down, because the old hook would have come down through it |
+| Hurt hulls like toys | Ragged holes through real plate, short bent leaves, frames and pipes behind, scorched iron with a soft edge, black drawn back, 2048 |
+| Parts floating over the wreck | The shell bends with what is bolted to it, then every loose solid is brought back to it or dropped on the ground. All three wrecks |
+| Loose bits by the thrown engine | Every thrown piece is one body. The engine is torn open: casing, blades, burner cans, pipes, shaft |
+| Hole at the Sparrow's canopy | The cut in the hull now ends 3 to 5 cm inside the hood's foot all round |
+| Plain bellies | Bolted plates, strakes, leg plates, hatches, drains, rings, scrapes, dried mud on all three |
+| Soft Lifter Mach 1 | See "Choices made" |
+| The black hand on `craft.medics` | The same orange hand as `mark.medic` |
+
+The door guns' shield is 8 cm lower on both craft: lifted, it went into the Billygoat's hump.
+
 ## Checks
 - `python tools/blender/check_assets.py`: every aircraft and load file passes. The failures left in it are older (the Ox, the first-person lasers, the ridge pieces, the total for
   textures, now 3.5 GB by its sum where the limit it knows is 0.8; the aircraft are about 0.3 of it).
@@ -55,8 +86,8 @@ Not modelled here: the airstrip and hangar (field track), the crews' clothes and
 
 | File | Size x, y, z (m) | Triangles a level | Set |
 |---|---|---|---|
-| `debris_sparrow_engine` | 5.85 x 1.72 x 1.92 | 1627 / 435 | sparrow_wreck |
-| `debris_sparrow_wing` | 5.55 x 1.16 x 3.92 | 1210 / 436 | sparrow_wreck |
+| `debris_sparrow_engine` | 3.3 x 1.52 x 2.37 | 3783 / 828 | sparrow_wreck |
+| `debris_sparrow_wing` | 3.1 x 0.6 x 3.6 | 2337 / 872 | sparrow_wreck |
 | `sparrow_brake_l` | 1.15 x 0.54 x 0.18 | 626 / 115 / 23 | sparrow_hull |
 | `sparrow_brake_r` | 1.15 x 0.54 x 0.18 | 626 / 115 / 23 | sparrow_hull |
 | `sparrow_clinker` | 0.48 x 0.11 x 0.29 | 82 / 38 | sparrow_hull |
@@ -65,11 +96,11 @@ Not modelled here: the airstrip and hangar (field track), the crews' clothes and
 | `sparrow_flap_l` | 0.56 x 0.31 x 4.1 | 68 | sparrow_hull |
 | `sparrow_flap_r` | 0.56 x 0.31 x 4.1 | 68 | sparrow_hull |
 | `sparrow_glass` | 2.38 x 0.24 x 1.03 | 60 | sparrow_hull |
-| `sparrow_hull` | 12 x 2.99 x 10.49 | 13046 / 5043 / 716 | its own |
-| `sparrow_hull_damaged` | 12 x 2.89 x 10.49 | 7759 / 3878 / 895 | its own |
+| `sparrow_hull` | 12 x 2.99 x 10.49 | 19116 / 5044 / 705 | its own |
+| `sparrow_hull_damaged` | 12 x 2.94 x 10.49 | 16933 / 4806 / 765 | its own |
 | `sparrow_leg` | 0.4 x 0.91 x 0.58 | 642 / 252 / 47 | sparrow_hull |
 | `sparrow_wheel` | 0.88 x 0.88 x 0.36 | 1372 / 270 / 48 | sparrow_hull |
-| `sparrow_wreck` | 11.86 x 2.8 x 11.61 | 7759 / 3879 / 764 | its own |
+| `sparrow_wreck` | 11.81 x 2.8 x 11.61 | 15646 / 4847 / 728 | its own |
 
 | Moving part | File | Its place, in | Axis | Range | What |
 |---|---|---|---|---|---|
@@ -106,18 +137,18 @@ Not modelled here: the airstrip and hangar (field track), the crews' clothes and
 | `billygoat_arm_l` | 3.35 x 0.71 x 3.75 | 1958 / 873 / 163 | billygoat_hull |
 | `billygoat_arm_r` | 3.35 x 0.71 x 3.75 | 1958 / 873 / 164 | billygoat_hull |
 | `billygoat_clinker` | 0.43 x 0.14 x 0.29 | 68 / 40 | billygoat_hull |
-| `billygoat_door_gun` | 1.57 x 0.54 x 0.72 | 1777 / 348 / 83 | billygoat_hull |
+| `billygoat_door_gun` | 1.57 x 0.47 x 0.72 | 1777 / 349 / 84 | billygoat_hull |
 | `billygoat_fan_l` | 2.79 x 0.38 x 2.86 | 986 / 368 / 86 | billygoat_hull |
 | `billygoat_fan_r` | 2.79 x 0.38 x 2.86 | 986 / 368 / 86 | billygoat_hull |
 | `billygoat_glass` | 2.46 x 1.51 x 1.26 | 104 | billygoat_hull |
 | `billygoat_gun` | 1.8 x 0.37 x 0.26 | 726 / 232 / 35 | billygoat_hull |
-| `billygoat_hull` | 10.46 x 3.4 x 3.05 | 12038 / 4850 / 714 | its own |
-| `billygoat_hull_damaged` | 10.21 x 3.4 x 3.05 | 8730 / 4365 / 879 | its own |
+| `billygoat_hull` | 10.46 x 3.4 x 3.05 | 16116 / 4850 / 707 | its own |
+| `billygoat_hull_damaged` | 10.46 x 3.4 x 3.05 | 19382 / 4791 / 764 | its own |
 | `billygoat_lamp` | 0.28 x 0.42 x 0.37 | 480 / 174 / 28 | billygoat_hull |
 | `billygoat_turret` | 0.56 x 0.4 x 0.56 | 396 / 163 / 38 | billygoat_hull |
-| `billygoat_wreck` | 11.12 x 2.69 x 11.75 | 8730 / 4358 / 752 | its own |
-| `debris_billygoat_ring` | 3.21 x 1.02 x 3.48 | 1891 / 435 | billygoat_wreck |
-| `debris_billygoat_tail` | 3.55 x 2.23 x 3.53 | 526 / 400 | billygoat_wreck |
+| `billygoat_wreck` | 11.12 x 2.9 x 11.75 | 16490 / 4830 / 744 | its own |
+| `debris_billygoat_ring` | 3.21 x 1.03 x 3.56 | 3782 / 873 | billygoat_wreck |
+| `debris_billygoat_tail` | 2.91 x 2.17 x 3.19 | 1579 / 873 | billygoat_wreck |
 
 | Moving part | File | Its place, in | Axis | Range | What |
 |---|---|---|---|---|---|
@@ -129,9 +160,9 @@ Not modelled here: the airstrip and hangar (field track), the crews' clothes and
 | gun | `billygoat_gun` | (0, -0.27, -0), turret | Z (right) | -75 to 12 deg | the gun lifts; negative points down |
 | lamp_turn | none (a turn only) | (3.05, 0.9, 0.4), hull | Y (up) | -110 to 110 deg | the lamp turns |
 | lamp | `billygoat_lamp` | (0, 0, 0), lamp_turn | Z (right) | -85 to 10 deg, rest -20 | the lamp lifts |
-| door_turn_l | none (a turn only) | (0.78, 1.8, -0.56), hull | Y (up) | 25 to 125 deg, rest 90 | the left door's gun turns: 90 straight out to the left |
+| door_turn_l | none (a turn only) | (0.78, 1.8, -0.56), hull | Y (up) | 30 to 125 deg, rest 90 | the left door's gun turns: 90 straight out to the left; see gun_limits when the fans are tilted |
 | door_gun_l | `billygoat_door_gun` | (0, 0, 0), door_turn_l | Z (right) | -60 to 15 deg, rest -12 | and lifts |
-| door_turn_r | none (a turn only) | (0.78, 1.8, 0.56), hull | Y (up) | -125 to -25 deg, rest -90 | the right door's gun: -90 straight out to the right |
+| door_turn_r | none (a turn only) | (0.78, 1.8, 0.56), hull | Y (up) | -125 to -30 deg, rest -90 | the right door's gun: -90 straight out to the right; see gun_limits |
 | door_gun_r | `billygoat_door_gun` | (0, 0, 0), door_turn_r | Z (right) | -60 to 15 deg, rest -12 | the same file |
 | clinker | `billygoat_clinker` | (-2.95, 1.215, -0), hull | Z (right) | 0 to 65 deg | the flap under the tail drops open |
 
@@ -139,7 +170,8 @@ Not modelled here: the airstrip and hangar (field track), the crews' clothes and
 |---|---|
 | `muzzle` | on gun, (1.44, 0, 0) |
 | `door_muzzle` | on door_gun_l; door_gun_r, (1.12, 0.052, 0) |
-| `rocket_slots` | (-0.43, 1.62, -0.948); (-0.43, 1.62, 0.948); (-0.43, 1.62, -1.112); (-0.43, 1.62, 1.112); (-0.43, 1.46, -0.948); (-0.43, 1.46, 0.948); (-0.43, 1.46, -1.112); (-0.43, 1.46, 1.112); (-0.43, 1.3, -0.948); (-0.43, 1.3, 0.948); (-0.43, 1.3, -1.112); (-0.43, 1.3, 1.112) |
+| `rocket_slots` | (0.87, 3.287, -0.864); (0.87, 3.287, 0.864); (0.87, 3.287, -0.7); (0.87, 3.287, 0.7); (0.87, 3.287, -0.536); (0.87, 3.287, 0.536); (0.87, 3.123, -0.864); (0.87, 3.123, 0.864); (0.87, 3.123, -0.7); (0.87, 3.123, 0.7); (0.87, 3.123, -0.536); (0.87, 3.123, 0.536) |
+| `gun_limits` | rows arm (0, 12), turn (30, 60), lift -5; arm (-10, 0), turn (30, 60), lift -5; arm (-20, -10), turn (30, 60), lift -10; arm (-30, -20), turn (30, 60), lift -15; arm (-40, -30), turn (30, 65), lift -20; arm (-50, -40), turn (30, 65), lift -25; arm (-60, -50), turn (30, 70), lift -25; arm (-70, -60), turn (30, 75), lift -30; arm (-80, -70), turn (30, 80), lift -30 |
 | `crew` | (1.95, 1.2, -0), face (1, 0, 0), seat 0.43; (3.02, 0.98, -0), face (1, 0, 0), seat 0.43; (0.78, 1.04, 0.18), face (0, 0, -1), kneels True; (0.78, 1.04, -0.18), face (0, 0, 1), kneels True |
 | `lamp_at` | on lamp, (0.14, -0.195, 0), dir (1, 0, 0) |
 | `lamps` | nose_l (4.26, 1.25, -0.32), nose_r (4.26, 1.25, 0.32), tail (-5.84, 3.2, 0) |
@@ -155,25 +187,27 @@ Not modelled here: the airstrip and hangar (field track), the crews' clothes and
 
 | File | Size x, y, z (m) | Triangles a level | Set |
 |---|---|---|---|
-| `debris_lifter_ring` | 3.39 x 1.04 x 3.91 | 1891 / 436 | lifter_wreck |
-| `debris_lifter_tail` | 2.73 x 1.91 x 4.4 | 431 | lifter_wreck |
+| `debris_lifter_ring` | 3.39 x 1.04 x 4.03 | 3651 / 872 | lifter_wreck |
+| `debris_lifter_tail` | 2.29 x 1.88 x 4.41 | 2312 / 873 | lifter_wreck |
 | `lifter_arm_l` | 3.4 x 0.72 x 4.02 | 1845 / 678 / 135 | lifter_hull |
 | `lifter_arm_r` | 3.4 x 0.72 x 4.02 | 1845 / 678 / 135 | lifter_hull |
+| `lifter_cable` | 0.03 x 8 x 0.03 | 584 / 96 / 22 | lifter_hull |
 | `lifter_clinker` | 0.44 x 0.04 x 0.32 | 66 / 40 | lifter_hull |
-| `lifter_door_gun` | 1.57 x 0.54 x 0.72 | 1776 / 349 / 84 | lifter_hull |
+| `lifter_door_gun` | 1.57 x 0.47 x 0.72 | 1777 / 349 / 84 | lifter_hull |
 | `lifter_door_l` | 2.26 x 1.96 x 0.11 | 314 / 106 / 22 | lifter_hull |
 | `lifter_door_r` | 2.26 x 1.96 x 0.11 | 314 / 106 / 22 | lifter_hull |
 | `lifter_fan_l` | 2.99 x 0.38 x 2.74 | 888 / 252 / 63 | lifter_hull |
 | `lifter_fan_r` | 2.99 x 0.38 x 2.74 | 888 / 252 / 64 | lifter_hull |
 | `lifter_glass` | 10.62 x 1.27 x 2.78 | 412 / 116 | lifter_hull |
+| `lifter_gun_arm` | 0.71 x 0.17 x 0.22 | 245 / 86 / 20 | lifter_hull |
 | `lifter_hook` | 0.11 x 0.48 x 0.22 | 298 / 134 | lifter_hull |
-| `lifter_hull` | 15.34 x 4.2 x 4.28 | 20510 / 6013 / 953 | its own |
-| `lifter_hull_damaged` | 15.02 x 4.2 x 4.48 | 11640 / 5816 / 1088 | its own |
-| `lifter_ramp` | 1.76 x 1.67 x 2.06 | 442 / 174 / 29 | lifter_hull |
+| `lifter_hull` | 15.34 x 4.2 x 4.28 | 28124 / 6009 / 952 | its own |
+| `lifter_hull_damaged` | 15.02 x 4.2 x 4.33 | 25433 / 5884 / 957 | its own |
+| `lifter_ramp` | 1.76 x 1.67 x 2.06 | 1295 / 251 / 29 | lifter_hull |
 | `lifter_rope` | 0.11 x 7.98 x 0.11 | 1160 / 406 / 22 | lifter_hull |
 | `lifter_rope_end` | 0.11 x 0.39 x 0.11 | 211 / 76 | lifter_hull |
 | `lifter_winch` | 0.4 x 0.4 x 0.7 | 1204 / 164 / 38 | lifter_hull |
-| `lifter_wreck` | 15.94 x 3.22 x 14.65 | 11639 / 5779 / 1040 | its own |
+| `lifter_wreck` | 15.89 x 3.22 x 14.65 | 23278 / 5732 / 1032 | its own |
 
 | Moving part | File | Its place, in | Axis | Range | What |
 |---|---|---|---|---|---|
@@ -187,23 +221,28 @@ Not modelled here: the airstrip and hangar (field track), the crews' clothes and
 | fan_rb | `lifter_fan_r` | (0, 0.07, 2.3), arm_rb | Y (up) | 0 to 360 deg | spins the other way |
 | door_l | `lifter_door_l` | (0, 1.67, -1.492), hull | slides (-1, 0, 0) | 0 to 2.18 m | slides back (metres); shut at 0 |
 | door_r | `lifter_door_r` | (0, 1.67, 1.492), hull | slides (-1, 0, 0) | 0 to 2.18 m | as door_l |
-| ramp | `lifter_ramp` | (-5.32, 0.74, -0), hull | Z (right) | 0 to 63 deg | 0 shut; 63 its lip on the ground; 44 level |
+| ramp | `lifter_ramp` | (-5.32, 0.74, -0), hull | Z (right) | 0 to 120 deg | 0 shut; 44 level; 63 its lip on the ground. 120 only in the air: it hangs down out of the hook's way |
 | winch | `lifter_winch` | (4.02, 1.34, -0), hull | Z (right) | 0 to 360 deg | turns as the cable runs: 0.14 m of radius |
-| hook | `lifter_hook` | (-6.3, 2.56, -0), hull | slides (0, -1, 0) | 0 to 8 m | comes down (metres) on the cable, behind the open ramp |
+| hook | `lifter_hook` | (-6.3, 2.56, -0), hull | slides (0, -1, 0) | 0 to 8 m | comes down (metres) on the cable from the rail's end over the ramp: 1.6 with the ramp at 63; further only in the air with the ramp at 120 |
 | clinker | `lifter_clinker` | (-4.35, 0.575, -0), hull | Z (right) | 0 to 65 deg | the flap in the belly drops open |
-| door_turn_l | none (a turn only) | (0.9, 1.66, -1.3), hull | Y (up) | 30 to 150 deg, rest 90 | the left door's gun turns: 90 straight out to the left |
-| door_gun_l | `lifter_door_gun` | (0, 0, -0), door_turn_l | Z (right) | -60 to 15 deg, rest -12 | and lifts |
-| door_turn_r | none (a turn only) | (0.9, 1.66, 1.3), hull | Y (up) | -150 to -30 deg, rest -90 | the right door's gun: -90 straight out to the right |
-| door_gun_r | `lifter_door_gun` | (0, 0, -0), door_turn_r | Z (right) | -60 to 15 deg, rest -12 | the same file |
+| door_arm_l | `lifter_gun_arm` | (0.56, 1.66, -0.9), hull | Y (up) | 180 to 90 deg, rest 180 | the left gun's arm: 180 stowed along the hold behind the door, 90 swung out into the doorway |
+| door_turn_l | none (a turn only) | (0.58, 0, -0), door_arm_l | Y (up) | -70 to 70 deg | the left gun turns on its arm's end: 0 straight on from the arm (with the arm out, straight out to the left), positive toward the tail |
+| door_gun_l | `lifter_door_gun` | (0, 0, -0), door_turn_l | Z (right) | -60 to 15 deg | and lifts |
+| door_arm_r | `lifter_gun_arm` | (0.56, 1.66, 0.9), hull | Y (up) | -180 to -90 deg, rest -180 | the right gun's arm, the same file: -180 stowed, -90 swung out |
+| door_turn_r | none (a turn only) | (0.58, 0, -0), door_arm_r | Y (up) | -70 to 70 deg | the right gun turns: 0 straight on from the arm, negative toward the tail |
+| door_gun_r | `lifter_door_gun` | (0, 0, -0), door_turn_r | Z (right) | -60 to 15 deg | the same file |
 
 | Place | Where (game axes) |
 |---|---|
 | `door_muzzle` | on door_gun_l; door_gun_r, (1.12, 0.052, 0) |
 | `ropes` | (0.3, 2.86, -1.96); (-0.74, 2.86, -1.96); (0.3, 2.86, 1.96); (-0.74, 2.86, 1.96) |
+| `cable` | piece lifter_cable, (-6.3, 2.6, -0), long 8.0, hook hook |
+| `door_guns` | stow door_arm_l 180, door_turn_l 0, door_gun_l 0, door_arm_r -180, door_turn_r 0, door_gun_r 0, out door_arm_l 90, door_turn_l 0, door_gun_l -12, door_arm_r -90, door_turn_r 0, door_gun_r -12 |
+| `gun_limits` | rows arm (-35, 10), turn (-30, 30), lift 0, ropes_down (-70, 10) |
 | `seats` | (2.62, 0.8, -0.93), face (0, 0, 1), seat 0.44; (2.62, 0.8, 0.93), face (0, 0, -1), seat 0.44; (1.8, 0.8, -0.93), face (0, 0, 1), seat 0.44; (1.8, 0.8, 0.93), face (0, 0, -1), seat 0.44; (-1.55, 0.8, -0.93), face (0, 0, 1), seat 0.44; (-1.55, 0.8, 0.93), face (0, 0, -1), seat 0.44; (-2.3, 0.8, -0.93), face (0, 0, 1), seat 0.44; (-2.3, 0.8, 0.93), face (0, 0, -1), seat 0.44; (-3.05, 0.8, -0.93), face (0, 0, 1), seat 0.44; (-3.05, 0.8, 0.93), face (0, 0, -1), seat 0.44; (-3.8, 0.8, -0.93), face (0, 0, 1), seat 0.44; (-3.8, 0.8, 0.93), face (0, 0, -1), seat 0.44 |
 | `stretchers` | (-2.7, 1.32, -0.86), along (1, 0, 0); (-2.7, 1.32, 0.86), along (1, 0, 0); (-2.7, 2.04, -0.86), along (1, 0, 0); (-2.7, 2.04, 0.86), along (1, 0, 0) |
 | `crates` | (-3.35, 0.83, 0); (-0.2, 0.83, 0) |
-| `crew` | (5.45, 1.02, -0.52), face (1, 0, 0), seat 0.43; (0.8, 0.8, -0.62), face (0, 0, -1), kneels False; (0.8, 0.8, 0.62), face (0, 0, 1), kneels False; (5.45, 1.02, 0.52), face (1, 0, 0), seat 0.43 |
+| `crew` | (5.45, 1.02, -0.52), face (1, 0, 0), seat 0.43; (0.5, 0.8, -0.64), face (0, 0, -1), kneels False; (0.5, 0.8, 0.64), face (0, 0, 1), kneels False; (5.45, 1.02, 0.52), face (1, 0, 0), seat 0.43 |
 | `lamps` | nose_l (7.15, 1.35, -0.64), nose_r (7.15, 1.35, 0.64), tail_l (-7.72, 3.9, -2.04), tail_r (-7.72, 3.9, 2.04), hold (2.4, 2.62, 0); (-1.3, 2.62, 0); (-4.2, 2.62, 0) |
 | `wind` | on arm_lf, (0, 0.07, -2.3), radius 1.53; on arm_rf, (0, 0.07, 2.3), radius 1.53; on arm_lb, (0, 0.07, -2.3), radius 1.53; on arm_rb, (0, 0.07, 2.3), radius 1.53 |
 | `exhaust` | (2.74, 3.62, -0.62); (2.74, 3.62, 0.62); (-5.46, 3.62, -0.62); (-5.46, 3.62, 0.62) |

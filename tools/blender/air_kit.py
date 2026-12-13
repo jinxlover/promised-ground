@@ -808,7 +808,7 @@ def paint(obj, model, how, tex=TEX, seed=5):
         t = np.clip(back / long, 0, 1)
         wide = r * (0.85 + 0.75 * t)
         body = smooth(1.15 - lat / wide + 0.9 * (streak - 0.5), 0.0, 0.5) * smooth(back, -0.4 * r, 0.3 * r) * (1 - t) ** 0.45 * smooth(n @ way, 0.0, 0.4) * smooth(0.55 - np.abs(off), 0.0, 0.2)
-        trail = np.maximum(trail, body * np.clip(0.80 + 1.6 * (streak - 0.45), 0.25, 1))
+        trail = np.maximum(trail, body * np.clip(0.95 + 1.5 * (streak - 0.45), 0.40, 1))
     # dirt in the corners and seams; oil and wash drawn back along the airflow
     corner = np.maximum(1 - smooth(inner, 0.0, 0.07), 1 - smooth(shade, 0.25, 0.8))
     q = p * np.array((0.55, 15.0, 15.0) if how.get("flow", True) else (13.0, 13.0, 0.7), np.float32)
@@ -823,7 +823,7 @@ def paint(obj, model, how, tex=TEX, seed=5):
         r = r0 + (r1 - r0) * np.clip(t, 0, 1)
         s = np.clip(1 - lat / r, 0, 1) ** 0.7 * (1 - 0.65 * np.clip(t, 0, 1))
         soot = np.maximum(soot, s * k * (0.6 + 0.6 * mid))
-    soot = np.clip(np.maximum(soot, 0.97 * trail), 0, 1)
+    soot = np.clip(np.maximum(soot, np.clip(trail, 0, 1) ** 0.6), 0, 1)
     tone = (1 + (mid - 0.5) * 0.34 + (big - 0.5) * 0.30 + (fine - 0.5) * 0.14) * (1 - 0.45 * corner) * (1 - 0.35 * oil) * (1 - 0.75 * seam) * (1 - 0.30 * halo) * (1 - 0.86 * soot)
     tone *= 1 + 0.30 * riv * (1 - soot)
     luck = np.random.default_rng(seed + 9).random(int(plate.max()) + 1)[plate]   # some plates are newer, some have faded
@@ -841,7 +841,8 @@ def paint(obj, model, how, tex=TEX, seed=5):
         colour[hot] *= np.clip(np.stack([0.75 + 0.5 * np.sin(t * 6.0), 0.75 + 0.3 * np.sin(t * 6.0 + 1.2), 0.8 + 0.5 * np.sin(t * 6.0 + 2.6)], -1), 0.4, 1.4)
     thick = np.isin(zone, [of(q) for q in ("bone", "white", "orange", "olive", "black")])
     if thick.any():   # paint that no scheme changes: scuffed to iron at the edges and where boots and crates go
-        s = np.where(thick, 1 - smooth(0.62 * ragged - 0.42 * rim - 0.16 * smooth(n[:, 2], 0.5, 0.9) + 0.10, 0.04, 0.11), 0)
+        worn = np.clip((0.55 * fbm(p * 8.0 + 3 + seed, 4, 0.5) + 0.45 * fbm(p * 2.2 + 44 + seed, 2) - 0.28) / 0.44, 0, 1)   # rubbed through slowly, not chipped: soft edges
+        s = np.where(thick, 1 - smooth(0.62 * worn - 0.34 * rim - 0.14 * smooth(n[:, 2], 0.5, 0.9) + 0.10, 0.0, 0.17), 0)
         colour = colour * (1 - s[:, None]) + rgb(64, 62, 60) * s[:, None]
         rough, metal = rough * (1 - s) + 0.42 * s, metal * (1 - s) + 0.7 * s
     raw = metalish & ~coats   # bare metal: bright at the edges, rust in the corners
@@ -881,8 +882,9 @@ def paint(obj, model, how, tex=TEX, seed=5):
         iron = iron * (1 - 0.55 * heat[:, None]) + to_lin(band * 0.52) * 0.55 * heat[:, None]
         flake = smooth(fbm(p * 26.0 + 5, 3), 0.60, 0.70) * heat   # scales of pale ash where the paint blistered
         iron = iron * (1 - 0.34 * flake[:, None]) + rgb(112, 104, 95) * 0.34 * flake[:, None]
-        lin_rgb = lin_rgb * (1 - scorch[:, None]) + iron * scorch[:, None]
-        cover, rough, metal = cover * (1 - scorch), rough * (1 - scorch) + (0.72 + 0.2 * flake) * scorch, metal * (1 - scorch) + 0.35 * scorch * (1 - flake)
+        first, then = smooth(scorch, 0.0, 0.50), smooth(scorch, 0.50, 1.0)   # the paint goes black before it goes: half-covered texels of its neutral grey would stand round the hole as a pale ring
+        lin_rgb = lin_rgb * (1 - first[:, None]) + iron * first[:, None]
+        cover, rough, metal = cover * (1 - then), rough * (1 - scorch) + (0.72 + 0.2 * flake) * scorch, metal * (1 - scorch) + 0.35 * scorch * (1 - flake)
         h = h + scorch * (fbm(p * 19.0 + 14, 3) - 0.5) * 0.004   # blisters
     ember = zone == of("ember")
     crack = np.where(ember, smooth(np.abs(fbm(p * 11.0, 4) - 0.5), 0.048, 0.0) * smooth(big + 0.5 * mid, 0.55, 0.95), 0)

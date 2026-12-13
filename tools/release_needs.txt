@@ -1659,6 +1659,8 @@ assets/models/lifter_arm_l.body.json
 assets/models/lifter_arm_l.glb
 assets/models/lifter_arm_r.body.json
 assets/models/lifter_arm_r.glb
+assets/models/lifter_cable.body.json
+assets/models/lifter_cable.glb
 assets/models/lifter_clinker.body.json
 assets/models/lifter_clinker.glb
 assets/models/lifter_door_gun.body.json
@@ -1673,6 +1675,8 @@ assets/models/lifter_fan_r.body.json
 assets/models/lifter_fan_r.glb
 assets/models/lifter_glass.body.json
 assets/models/lifter_glass.glb
+assets/models/lifter_gun_arm.body.json
+assets/models/lifter_gun_arm.glb
 assets/models/lifter_hook.body.json
 assets/models/lifter_hook.glb
 assets/models/lifter_hull.body.json
