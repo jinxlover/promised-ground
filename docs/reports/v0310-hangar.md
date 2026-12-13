@@ -47,14 +47,14 @@ A piece of work used to begin when it was chosen, while its man still walked up 
 
 | From nothing, three labourers, seconds | Before | Now, about |
 |---|---|---|
-| Sparrow: coal, 2 boxes, 3 belts, 2 passes of bombs | 123 | 220 |
-| The same with the big bomb | 97 | 170 |
-| One pass hung | 26 | 46 |
-| Billygoat: coal, 4 boxes, gun and pods | 97 | 135 |
-| Lifter Mach 1: coal, 4 boxes | 35 | 50 |
+| Sparrow: coal, 2 boxes, 3 belts, 2 passes of bombs | 123 | 165 |
+| The same with the big bomb | 97 | 126 |
+| One pass hung | 26 | 35 |
+| Billygoat: coal, 4 boxes, gun and pods | 97 | 122 |
+| Lifter Mach 1: coal, 4 boxes | 35 | 37 |
 
 Worked out from the places and paces, not timed in the game. So nobody gives up for it: `strike.hangs` 240 to 360, `strike.loads` 600 to 900, `asks.leaves` 90 to 130, the computer's `strikeSoon` 120 to 180. Keep up has no limit of its own.
-**The owner may want** shorter `loadTime`, `beltTime`, `coalTime`: they are the work alone now, the walks come on top.
+The old times had the walk in them, so the work alone is shorter now: `loadTime` 25 to 14, `beltTime` 15 to 7, `coalTime` 10 to 5, `clinkerTime` 5 to 3 (with those left as they were a full load took 220 s). The owner can set them.
 Beside it: a strike that asks for another load no longer begins taking the old one off anew. **Left:** the tile's seconds for a strike stop at 254.
 
 ## For the tracks that come after

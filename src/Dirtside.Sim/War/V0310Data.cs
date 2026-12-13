@@ -39,13 +39,13 @@ public sealed partial class BattleData
         float Danger = 0, int Up = 0, int Shells = 0, int Coal = 0, int Rockets = 0, int Iron = 0, /* v0310-hangar: the research it needs beside Flying; how often the ground crew hang it, against the others (0: only when told) */ string? Needs = null, int Mix = 0, /* v0310-strike: its harm to buildings, times */ float VsBuildings = 1);
     /// <summary>Every aircraft: how it flies between the strip and its work.</summary>
     public sealed record CraftData(int Most = 64, int Lines = 8, int LineMost = 4, float Each = 80, float SmokeLeast = 8, float SmokeMost = 60, float Climb = 12, float Sink = 10,
-        float LookAhead = 400, float Clear = 15, float Cruise = 60, float Taxi = 6, float Hold = 180, float KeepCoal = 4, float KeepFor = 360, int KeepMost = 2, float LoadTime = 25,
-        float BeltTime = 15, float ClinkerTime = 5, float Mend = 15, float Crews = 0.75f, float VsHeart = 0.2f, float Glide = 4, float CookLeast = 4, float CookMost = 12,
+        float LookAhead = 400, float Clear = 15, float Cruise = 60, float Taxi = 6, float Hold = 180, float KeepCoal = 4, float KeepFor = 360, int KeepMost = 2, float LoadTime = 14,
+        float BeltTime = 7, float ClinkerTime = 3, float Mend = 15, float Crews = 0.75f, float VsHeart = 0.2f, float Glide = 4, float CookLeast = 4, float CookMost = 12,
         float WreckBurns = 60, float IronBack = 0.25f,
         float LandRoll = 1.12f, float Approach = 0.08f, float Push = 6, float HurtHome = 0.6f, float EngineLost = 0.2f, float EngineLeast = 0.4f,
         float Relit = 0.5f, float SetDown = 0.3f, float SetDownReach = 160, float SetDownAgain = 5, float Spirals = 0.35f, float GlideFast = 45, float GlideSlow = 14, float FallMost = 25, float CrashWide = 0.3f, float WreckHot = 60, float OutHurt = 0.4f, // v0310-down // v0310-craft
         /* v0310-hangar: coal tipped in, one pass taken off; how long one waits before it goes before a take-off; how long it still flies without coal; mended by its own crew in the field */
-        float CoalTime = 10, float OffTime = 10, float Before = 60, float Dry = 60, float Patch = 5,
+        float CoalTime = 5, float OffTime = 10, float Before = 60, float Dry = 60, float Patch = 5,
         /* v0310-asks: Bomber bugs gone for so long: those who left the ground for them come down again */ float RaidCalm = 20);
     /// <summary>v0310-strike: a Sparrow over its line. CannonFrom, RocketsFrom: it opens fire this far before the line (m); CannonSpeed: a round (m/s); Tries: times round before it gives up; RunIn: the straight way it needs before the
     /// line; Late: how long after the smoke one still comes (s); Hangs, Loads: the longest wait in its bay, and while it is loaded or mended there (s); Snap: a click this near takes a known Rocket bug; Follows, FollowsLate: the bug walked
