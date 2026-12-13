@@ -1,0 +1,1093 @@
+{
+ "_": "The Lifter Mach 1 (v0.3.10, tools/blender/build_air.py; GAME_BIBLE 8.55). Game axes: X front, Y up, Z right; metres; origin on the ground under its weight. Every piece is modelled at 0 with its origin at 'at': in the hull's frame, or in the frame of the piece named in 'on'. A piece with 'slide' moves along it in metres instead of turning. 'rest' is where it stands when nobody moves it (0 if not said).",
+ "kind": "lifter",
+ "size": {
+  "long": 15.0,
+  "wide": 11.0,
+  "high": 4.2
+ },
+ "middle": [
+  0,
+  1.9,
+  0
+ ],
+ "pieces": {
+  "Hull": "lifter_hull",
+  "Glass": "lifter_glass"
+ },
+ "glass": {
+  "piece": "lifter_glass",
+  "at": [
+   0,
+   0,
+   0
+  ],
+  "_": "The panes. Leave them out (or draw them clear) when near: the crew sit behind them."
+ },
+ "moving": {
+  "arm_lf": {
+   "piece": "lifter_arm_l",
+   "at": [
+    4.1,
+    3.0,
+    -1.5
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": -35,
+   "to": 10,
+   "_": "the front left fan's arm; 0 blows straight down (hover), negative tilts it ahead"
+  },
+  "arm_rf": {
+   "piece": "lifter_arm_r",
+   "at": [
+    4.1,
+    3.0,
+    1.5
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": -35,
+   "to": 10,
+   "_": "the front right fan's arm"
+  },
+  "fan_lf": {
+   "piece": "lifter_fan_l",
+   "at": [
+    0.0,
+    0.07,
+    -2.3
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": 0,
+   "to": 360,
+   "_": "spins, about 800 turns a minute in the air",
+   "on": "arm_lf",
+   "spins": 1
+  },
+  "fan_rf": {
+   "piece": "lifter_fan_r",
+   "at": [
+    0.0,
+    0.07,
+    2.3
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": 0,
+   "to": 360,
+   "_": "spins the other way",
+   "on": "arm_rf",
+   "spins": -1
+  },
+  "arm_lb": {
+   "piece": "lifter_arm_l",
+   "at": [
+    -4.1,
+    3.0,
+    -1.5
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": -35,
+   "to": 10,
+   "_": "the back left fan's arm; 0 blows straight down (hover), negative tilts it ahead"
+  },
+  "arm_rb": {
+   "piece": "lifter_arm_r",
+   "at": [
+    -4.1,
+    3.0,
+    1.5
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": -35,
+   "to": 10,
+   "_": "the back right fan's arm"
+  },
+  "fan_lb": {
+   "piece": "lifter_fan_l",
+   "at": [
+    0.0,
+    0.07,
+    -2.3
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": 0,
+   "to": 360,
+   "_": "spins, about 800 turns a minute in the air",
+   "on": "arm_lb",
+   "spins": 1
+  },
+  "fan_rb": {
+   "piece": "lifter_fan_r",
+   "at": [
+    0.0,
+    0.07,
+    2.3
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": 0,
+   "to": 360,
+   "_": "spins the other way",
+   "on": "arm_rb",
+   "spins": -1
+  },
+  "door_l": {
+   "piece": "lifter_door_l",
+   "at": [
+    0,
+    1.67,
+    -1.492
+   ],
+   "slide": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "from": 0,
+   "to": 2.18,
+   "_": "slides back (metres); shut at 0"
+  },
+  "door_r": {
+   "piece": "lifter_door_r",
+   "at": [
+    0,
+    1.67,
+    1.492
+   ],
+   "slide": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "from": 0,
+   "to": 2.18,
+   "_": "as door_l"
+  },
+  "ramp": {
+   "piece": "lifter_ramp",
+   "at": [
+    -5.32,
+    0.74,
+    -0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": 0,
+   "to": 120,
+   "_": "0 shut; 44 level; 63 its lip on the ground. 120 only in the air: it hangs down out of the hook's way"
+  },
+  "winch": {
+   "piece": "lifter_winch",
+   "at": [
+    4.02,
+    1.34,
+    -0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": 0,
+   "to": 360,
+   "_": "turns as the cable runs: 0.14 m of radius"
+  },
+  "hook": {
+   "piece": "lifter_hook",
+   "at": [
+    -6.3,
+    2.56,
+    -0.0
+   ],
+   "slide": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "from": 0,
+   "to": 8.0,
+   "_": "comes down (metres) on the cable from the rail's end over the ramp: 1.6 with the ramp at 63; further only in the air with the ramp at 120"
+  },
+  "clinker": {
+   "piece": "lifter_clinker",
+   "at": [
+    -4.35,
+    0.575,
+    -0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": 0,
+   "to": 65,
+   "_": "the flap in the belly drops open"
+  },
+  "door_arm_l": {
+   "piece": "lifter_gun_arm",
+   "at": [
+    0.88,
+    1.66,
+    -1.2
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": 180,
+   "to": 90,
+   "_": "the left gun's arm: 180 stowed (the gun inside the door, along the hold), 90 swung out into the doorway",
+   "rest": 180
+  },
+  "door_turn_l": {
+   "piece": null,
+   "at": [
+    0.28,
+    0.0,
+    -0.32
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": -70,
+   "to": 70,
+   "_": "the left gun turns on its arm's end: 0 straight out to the left with the arm out, straight back along the hold with it stowed; positive toward the tail",
+   "on": "door_arm_l",
+   "rest": 0
+  },
+  "door_gun_l": {
+   "piece": "lifter_door_gun",
+   "at": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": -60,
+   "to": 15,
+   "_": "and lifts",
+   "on": "door_turn_l",
+   "rest": 0
+  },
+  "door_arm_r": {
+   "piece": "lifter_gun_arm_r",
+   "at": [
+    0.88,
+    1.66,
+    1.2
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": -180,
+   "to": -90,
+   "_": "the right gun's arm: -180 stowed, -90 swung out",
+   "rest": -180
+  },
+  "door_turn_r": {
+   "piece": null,
+   "at": [
+    0.28,
+    0.0,
+    0.32
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": -70,
+   "to": 70,
+   "_": "the right gun turns: 0 straight out with the arm out, negative toward the tail",
+   "on": "door_arm_r",
+   "rest": 0
+  },
+  "door_gun_r": {
+   "piece": "lifter_door_gun",
+   "at": [
+    0.0,
+    0.0,
+    -0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": -60,
+   "to": 15,
+   "_": "the same file",
+   "on": "door_turn_r",
+   "rest": 0
+  }
+ },
+ "ropes": [
+  [
+   0.3,
+   2.86,
+   -1.96
+  ],
+  [
+   -0.74,
+   2.86,
+   -1.96
+  ],
+  [
+   0.3,
+   2.86,
+   1.96
+  ],
+  [
+   -0.74,
+   2.86,
+   1.96
+  ]
+ ],
+ "rope": {
+  "piece": "lifter_rope",
+  "long": 8.0,
+  "end": "lifter_rope_end",
+  "_": "Four places, two over each door. Draw lifter_rope there with its Y scaled by the length let out over 8 m, and lifter_rope_end unscaled at its foot. Open the doors first. Not drawn when wound in: the drums show it."
+ },
+ "cable": {
+  "piece": "lifter_cable",
+  "at": [
+   -6.3,
+   2.6,
+   -0.0
+  ],
+  "long": 8.0,
+  "hook": "hook",
+  "_": "The wire the hook hangs on. Draw lifter_cable here with its Y scaled by the hook's slide over 8 m; not drawn at 0. It stays put: only the hook comes down."
+ },
+ "door_guns": {
+  "stow": {
+   "door_arm_l": 180,
+   "door_turn_l": 0,
+   "door_gun_l": 0,
+   "door_arm_r": -180,
+   "door_turn_r": 0,
+   "door_gun_r": 0
+  },
+  "out": {
+   "door_arm_l": 90,
+   "door_turn_l": 0,
+   "door_gun_l": -12,
+   "door_arm_r": -90,
+   "door_turn_r": 0,
+   "door_gun_r": -12
+  },
+  "_": "Two poses for each side. The side doors may only shut with their gun stowed (arm, turn and lift all at 'stow'), and the gun may only swing out when its door is all the way back (2.18): open, swing out, fire; swing in, shut. A gun turns and lifts only with its arm out."
+ },
+ "gun_limits": {
+  "rows": [
+   {
+    "arm": [
+     -35,
+     10
+    ],
+    "turn": [
+     -30,
+     30
+    ],
+    "lift": 0
+   }
+  ],
+  "ropes_down": [
+   -70,
+   10
+  ],
+  "_": "The gun's line is clear of our own rings when its turn is inside 'turn' (whatever the lift) or its lift is at or under 'lift' (whatever the turn), at every tilt of the fans' arms in 'arm'. With ropes let down the left gun keeps its turn inside 'ropes_down' (the right gun: the same, signs changed), or it fires through the men on them."
+ },
+ "door_muzzle": {
+  "on": [
+   "door_gun_l",
+   "door_gun_r"
+  ],
+  "at": [
+   1.12,
+   0.052,
+   0
+  ]
+ },
+ "seats": [
+  {
+   "at": [
+    3.4,
+    0.8,
+    -0.93
+   ],
+   "face": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "seat": 0.44
+  },
+  {
+   "at": [
+    3.4,
+    0.8,
+    0.93
+   ],
+   "face": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "seat": 0.44
+  },
+  {
+   "at": [
+    2.6,
+    0.8,
+    -0.93
+   ],
+   "face": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "seat": 0.44
+  },
+  {
+   "at": [
+    2.6,
+    0.8,
+    0.93
+   ],
+   "face": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "seat": 0.44
+  },
+  {
+   "at": [
+    1.8,
+    0.8,
+    -0.93
+   ],
+   "face": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "seat": 0.44
+  },
+  {
+   "at": [
+    1.8,
+    0.8,
+    0.93
+   ],
+   "face": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "seat": 0.44
+  },
+  {
+   "at": [
+    -1.95,
+    0.8,
+    -0.93
+   ],
+   "face": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "seat": 0.44
+  },
+  {
+   "at": [
+    -1.95,
+    0.8,
+    0.93
+   ],
+   "face": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "seat": 0.44
+  },
+  {
+   "at": [
+    -2.7,
+    0.8,
+    -0.93
+   ],
+   "face": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "seat": 0.44
+  },
+  {
+   "at": [
+    -2.7,
+    0.8,
+    0.93
+   ],
+   "face": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "seat": 0.44
+  },
+  {
+   "at": [
+    -3.45,
+    0.8,
+    -0.93
+   ],
+   "face": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "seat": 0.44
+  },
+  {
+   "at": [
+    -3.45,
+    0.8,
+    0.93
+   ],
+   "face": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "seat": 0.44
+  }
+ ],
+ "seats_": "Twelve, from the front: the floor under the bench, left then right, each man looking at the middle. The last six (aft of the doors) are under the stretcher racks: with stretchers hung, only the first six are used.",
+ "stretchers": [
+  {
+   "at": [
+    -2.7,
+    1.32,
+    -0.66
+   ],
+   "along": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "at": [
+    -2.7,
+    1.32,
+    0.66
+   ],
+   "along": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "at": [
+    -2.7,
+    2.04,
+    -0.66
+   ],
+   "along": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "at": [
+    -2.7,
+    2.04,
+    0.66
+   ],
+   "along": [
+    1.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "stretchers_": "Four racks, low ones first: where the middle of a stretcher's poles lies (2.6 m long, as the men's).",
+ "crates": [
+  [
+   -3.35,
+   0.83,
+   0
+  ],
+  [
+   -0.2,
+   0.83,
+   0
+  ]
+ ],
+ "crates_": "Two places on the floor's rollers, the aft one first: the middle of a crate's underside.",
+ "hold": {
+  "from": [
+   -5.3,
+   0.8,
+   -1.2
+  ],
+  "to": [
+   4.2,
+   2.74,
+   1.2
+  ]
+ },
+ "ramp_foot": [
+  -7.4,
+  0,
+  0
+ ],
+ "door_out": [
+  [
+   0,
+   0,
+   -1.9
+  ],
+  [
+   0,
+   0,
+   1.9
+  ]
+ ],
+ "clinker_at": [
+  -4.55,
+  0.55,
+  0
+ ],
+ "crew": [
+  {
+   "at": [
+    5.45,
+    1.02,
+    -0.52
+   ],
+   "face": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "seat": 0.43,
+   "_": "the pilot: the floor under his seat; seat: the cushion's height over it"
+  },
+  {
+   "at": [
+    0.56,
+    0.8,
+    -0.6625
+   ],
+   "face": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "kneels": false,
+   "_": "the left door's gunner, 0.40 behind the grips, where his fists are (his gun swung out; the clip door_gun)"
+  },
+  {
+   "at": [
+    0.56,
+    0.8,
+    0.6625
+   ],
+   "face": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "kneels": false,
+   "_": "the right door's gunner"
+  },
+  {
+   "at": [
+    5.45,
+    1.02,
+    0.52
+   ],
+   "face": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "seat": 0.43,
+   "_": "a second seat beside the pilot, empty with a crew of three"
+  }
+ ],
+ "wind": [
+  {
+   "on": "arm_lf",
+   "at": [
+    0.0,
+    0.07,
+    -2.3
+   ],
+   "radius": 1.53
+  },
+  {
+   "on": "arm_rf",
+   "at": [
+    0.0,
+    0.07,
+    2.3
+   ],
+   "radius": 1.53
+  },
+  {
+   "on": "arm_lb",
+   "at": [
+    0.0,
+    0.07,
+    -2.3
+   ],
+   "radius": 1.53
+  },
+  {
+   "on": "arm_rb",
+   "at": [
+    0.0,
+    0.07,
+    2.3
+   ],
+   "radius": 1.53
+  }
+ ],
+ "exhaust": [
+  [
+   2.74,
+   3.62,
+   -0.62
+  ],
+  [
+   2.74,
+   3.62,
+   0.62
+  ],
+  [
+   -5.46,
+   3.62,
+   -0.62
+  ],
+  [
+   -5.46,
+   3.62,
+   0.62
+  ]
+ ],
+ "exhaust_dir": [
+  -0.75,
+  0.66,
+  0.0
+ ],
+ "smoke": {
+  "at": [
+   -4.4,
+   3.5,
+   -0.8
+  ]
+ },
+ "lamps": {
+  "nose_l": [
+   7.15,
+   1.35,
+   -0.64
+  ],
+  "nose_r": [
+   7.15,
+   1.35,
+   0.64
+  ],
+  "tail_l": [
+   -7.72,
+   3.9,
+   -2.04
+  ],
+  "tail_r": [
+   -7.72,
+   3.9,
+   2.04
+  ],
+  "hold": [
+   [
+    2.4,
+    2.62,
+    0
+   ],
+   [
+    -1.3,
+    2.62,
+    0
+   ],
+   [
+    -4.2,
+    2.62,
+    0
+   ]
+  ]
+ },
+ "contacts": [
+  [
+   3.9,
+   0,
+   -1.16
+  ],
+  [
+   0.0,
+   0,
+   -1.16
+  ],
+  [
+   -4.0,
+   0,
+   -1.16
+  ],
+  [
+   3.9,
+   0,
+   1.16
+  ],
+  [
+   0.0,
+   0,
+   1.16
+  ],
+  [
+   -4.0,
+   0,
+   1.16
+  ]
+ ],
+ "belly": 0.55,
+ "variants": {
+  "repaired": "lifter_hull",
+  "damaged": "lifter_hull_damaged",
+  "wreck": "lifter_wreck"
+ },
+ "bands": {
+  "damaged": "the craft's own health share in the rules (craft.json)",
+  "wreck": "lost: drawn where it came down"
+ },
+ "thrown": [
+  "debris_lifter_ring",
+  "debris_lifter_tail"
+ ],
+ "collision": [
+  {
+   "node": "Hull",
+   "centre": [
+    -0.1,
+    1.8,
+    0
+   ],
+   "half": [
+    7.2,
+    1.25,
+    1.45
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "node": "Hull",
+   "centre": [
+    4.1,
+    3.0,
+    0
+   ],
+   "half": [
+    1.7,
+    0.33,
+    5.5
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "node": "Hull",
+   "centre": [
+    -4.1,
+    3.0,
+    0
+   ],
+   "half": [
+    1.7,
+    0.33,
+    5.5
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ ],
+ "triangles": {
+  "debris_lifter_ring": [
+   3651,
+   872
+  ],
+  "debris_lifter_tail": [
+   2312,
+   873
+  ],
+  "lifter_arm_l": [
+   1845,
+   678,
+   135
+  ],
+  "lifter_arm_r": [
+   1845,
+   678,
+   135
+  ],
+  "lifter_cable": [
+   584,
+   96,
+   22
+  ],
+  "lifter_clinker": [
+   66,
+   40
+  ],
+  "lifter_door_gun": [
+   1776,
+   349,
+   84
+  ],
+  "lifter_door_l": [
+   314,
+   106,
+   22
+  ],
+  "lifter_door_r": [
+   314,
+   106,
+   22
+  ],
+  "lifter_fan_l": [
+   888,
+   252,
+   63
+  ],
+  "lifter_fan_r": [
+   888,
+   252,
+   64
+  ],
+  "lifter_glass": [
+   412,
+   116
+  ],
+  "lifter_gun_arm": [
+   279,
+   86,
+   21
+  ],
+  "lifter_gun_arm_r": [
+   279,
+   86,
+   21
+  ],
+  "lifter_hook": [
+   298,
+   134
+  ],
+  "lifter_hull": [
+   28276,
+   6011,
+   985
+  ],
+  "lifter_hull_damaged": [
+   25596,
+   5875,
+   956
+  ],
+  "lifter_ramp": [
+   1295,
+   251,
+   29
+  ],
+  "lifter_rope": [
+   1160,
+   406,
+   22
+  ],
+  "lifter_rope_end": [
+   211,
+   76
+  ],
+  "lifter_winch": [
+   1204,
+   164,
+   38
+  ],
+  "lifter_wreck": [
+   23278,
+   5726,
+   1033
+  ]
+ }
+}
