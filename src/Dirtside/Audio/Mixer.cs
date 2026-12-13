@@ -51,9 +51,10 @@ public sealed class Mixer
     {
         public Cue Cue = null!;
         public int CueIndex;
-        public float[] Near = [];
-        public float[]? Far;
-        public double Pos;
+        public SoundTake Near = null!;
+        public SoundTake? Far;
+        /// <summary>Where it is in its near and its far take (each take's own samples: they differ in length and may differ in rate).</summary>
+        public double Pos, FarPos;
         public int Wait;
         /// <summary>Pitch as started, and the part of it that is the take's own random spread (a live loop's pitch is that times its cue's).</summary>
         public float Pitch, Spread, JitterDb;
@@ -77,7 +78,8 @@ public sealed class Mixer
         public int GroupId, Merged;
         /// <summary>v0.1.3: how much louder (dB) the copies that joined it make it.</summary>
         public float MergeDb;
-        public int Length => Math.Max(Near.Length, Far?.Length ?? 0);
+        /// <summary>The share of it still to come (0..1).</summary>
+        public float Left => MathF.Max(0f, 1f - (float)Math.Min(Pos / Math.Max(1, Near.Length), Far is { } f ? FarPos / Math.Max(1, f.Length) : 1));
     }
 
     private readonly SoundBank _bank;
@@ -301,8 +303,7 @@ public sealed class Mixer
         if (!_bank.Has(c.Def.Group))
             return 0f;
         var (v, pitch, _) = VariationOf(index);
-        var n = Math.Max(_bank.Get(c.Def.Group, v).Length, c.Def.FarGroup is { } f && _bank.Has(f) ? _bank.Get(f, v).Length : 0);
-        return n / (float)Rate / pitch;
+        return MathF.Max(_bank.Get(c.Def.Group, v).Seconds, c.Def.FarGroup is { } f && _bank.Has(f) ? _bank.Get(f, v).Seconds : 0f) / pitch;
     }
 
     private static Vector3 PositionOf(Cue c, float t) => c.Control is { } ctl ? ctl(t).Position : c.Position;
@@ -542,14 +543,17 @@ public sealed class Mixer
         Stats.Started++;
     }
 
-    private Voice AddVoice(Cue c, int index, float[] near, float[]? far, float pitch, float spread, float jitterDb, int wait, float loudness, float offsetSeconds, int layer, Voice? lead)
+    private Voice AddVoice(Cue c, int index, SoundTake near, SoundTake? far, float pitch, float spread, float jitterDb, int wait, float loudness, float offsetSeconds, int layer, Voice? lead)
     {
         var v = _spare.TryPop(out var s) ? s : new Voice();
         v.Cue = c; v.CueIndex = index; v.Near = near; v.Far = far; v.Pitch = pitch; v.Spread = spread; v.JitterDb = jitterDb; v.Wait = wait; v.Loudness = loudness;
-        v.Pos = offsetSeconds * Rate * pitch; v.Elapsed = offsetSeconds; v.Filter = default; v.GainL = v.GainR = 0; v.Stopping = v.Primed = v.Virtual = false;
+        v.Pos = offsetSeconds * near.Rate * pitch; v.FarPos = far is null ? 0 : offsetSeconds * far.Rate * pitch; v.Elapsed = offsetSeconds; v.Filter = default; v.GainL = v.GainR = 0; v.Stopping = v.Primed = v.Virtual = false;
         v.Layer = layer; v.Lead = lead; v.LeadId = lead?.Id ?? 0; v.Id = ++_ids; v.Duck = DuckSlot(c.Def); v.FadeFar = layer > 0 && c.Def.FarGroup is not null; v.GroupId = GroupId(c.Def.Group); v.Merged = 0; v.MergeDb = 0;
         if (c.Def.Loop)
+        {
             v.Pos %= near.Length;
+            if (far is not null) v.FarPos %= far.Length;
+        }
         _voices.Add(v);
         return v;
     }
@@ -607,7 +611,7 @@ public sealed class Mixer
             if (group && v.Cue.Def.Group != def.Group)
                 continue;
             live++;
-            var left = v.Loudness * MathF.Max(0f, 1f - (float)(v.Pos / Math.Max(v.Length, 1)));
+            var left = v.Loudness * v.Left;
             if (rare)
                 left /= 1f + _data.Rarity * (_copies[v.GroupId] - 1);
             var cls = v.Cue.Def.Class;
@@ -700,7 +704,7 @@ public sealed class Mixer
         var near = v.Near;
         var far = v.Far;
         var loop = c.Def.Loop;
-        var length = v.Length;
+        double nearStep = step * near.Step, farStep = far is null ? 0 : step * far.Step;
         for (var f = 0; f < Block; f++)
         {
             if (v.Wait > 0)
@@ -708,18 +712,22 @@ public sealed class Mixer
                 v.Wait--;
                 continue;
             }
-            if (!loop && v.Pos >= length)
+            if (!loop && v.Pos >= near.Length && (far is null || v.FarPos >= far.Length))
                 return false;
-            var x = Read(near, v.Pos, loop);
+            var x = near.At(v.Pos, loop);
             if (far is not null && farWeight > 0f)
-                x = x * (1f - farWeight) + Read(far, v.Pos, loop) * farWeight;
+                x = x * (1f - farWeight) + far.At(v.FarPos, loop) * farWeight;
             var y = v.Filter.Process(x);
             var k = (f + 1) / (float)Block;
             _mix[2 * f] += y * (v.GainL + (targetL - v.GainL) * k);
             _mix[2 * f + 1] += y * (v.GainR + (targetR - v.GainR) * k);
-            v.Pos += step;
-            if (loop && v.Pos >= near.Length)
-                v.Pos -= near.Length;
+            v.Pos += nearStep;
+            v.FarPos += farStep;
+            if (loop)
+            {
+                if (v.Pos >= near.Length) v.Pos -= near.Length;
+                if (far is not null && v.FarPos >= far.Length) v.FarPos -= far.Length;
+            }
         }
         v.GainL = targetL;
         v.GainR = targetR;
@@ -727,18 +735,4 @@ public sealed class Mixer
         return !v.Stopping;
     }
 
-    private static float Read(float[] s, double pos, bool loop)
-    {
-        var i = (int)pos;
-        if (i >= s.Length)
-        {
-            if (!loop)
-                return 0f;
-            i %= s.Length;
-        }
-        var frac = (float)(pos - Math.Floor(pos));
-        var j = i + 1;
-        var b = j < s.Length ? s[j] : loop ? s[0] : 0f;
-        return s[i] + (b - s[i]) * frac;
-    }
 }
