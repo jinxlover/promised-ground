@@ -252,10 +252,10 @@ public sealed partial class BattleSim
     /// <summary>The share of the pieces they know that they last saw laid and whole.</summary>
     private static float SeenShare(in StripNow s) => Math.Clamp(BitOperations.PopCount(s.Laid & ~s.Broken) * s.PieceLong / MathF.Max(1, StripLong(s)), 0, 1);
 
-    /// <summary>Now, for the building of a strip through the bugs' eyes: the same place and share as StripAsSeen. It only reads.</summary>
+    /// <summary>Now, for the building of a strip through the bugs' eyes: the same place and share as StripAsSeen; not known at all while they have seen nothing of it. It only reads.</summary>
     private BuildingNow StripSeenNow(Structure s, BattleData.BuildingData d)
     {
         var k = StripAt(s.Number); StripNow n = default; var known = k >= 0 && StripAsSeen(_strips[k], _strips[k].Seen, out n); for (var j = 0; j < _stripGone.Length && !known; j++) if (_stripGone[j].Number == s.Number) known = StripAsSeen(_stripGone[j], _stripGone[j].Seen, out n);
-        float x = (n.X + n.ToX) / 2, z = (n.Z + n.ToZ) / 2; return new BuildingNow(s.Number, s.Kind, s.Side, x, z, n.Yaw, SeenShare(n), known ? d.Health : 0, d.Health, 0, 0, d.Crew, -1, !known, x, z, "", true, StripLong(n), -1, 0, 0, 0, d.Room, LastSeen: !ViewSight.Watched(x, z));
+        float x = (n.X + n.ToX) / 2, z = (n.Z + n.ToZ) / 2; return new BuildingNow(s.Number, s.Kind, s.Side, x, z, n.Yaw, SeenShare(n), known ? d.Health : 0, d.Health, 0, 0, d.Crew, -1, !known, x, z, "", known, StripLong(n), -1, 0, 0, 0, d.Room, LastSeen: !ViewSight.Watched(x, z));
     }
 }
