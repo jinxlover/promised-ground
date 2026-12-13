@@ -146,6 +146,11 @@ public sealed partial class BattleSim
         var line = two && best.Bodies >= 2 * Hr.StrikeCrowd ? HumanDraws(n, new Vector2(best.X, best.Z), new Vector2(best.VX, best.VZ) is var v && v.LengthSquared() > 0.25f ? v : new Vector2(best.X, best.Z) - ship) : CallAt(n, best.X, best.Z, best.X, best.Z);
         var g = GuessCall(line); return g.Can && g.Ours == 0 && g.Enemies >= Math.Max(1, Hr.StrikeLeast) && g.Seconds <= Hr.StrikeSoon ? line : null;
     }
+    /// <summary>HumanCalls, orbital shelling: a Rocket bug our people see now, with none of ours inside. One question at most.</summary>
+    private Told? HumanMarkCall(int n)
+    {
+        for (var k = 0; k < _rocketMarks.Length; k++) { ref readonly var r = ref _rocketMarks[k]; if (!MarkFresh(r) || r.Rough || !OursWatch(r.X, r.Z) || HumanLineNear(r.X, r.Z)) continue; var o = CallAt(n, r.X, r.Z, r.X, r.Z); return HumanMayStrike(o) ? o : null; } return null;
+    }
     /// <summary>A line for two Sparrows with its middle at that place.</summary>
     private Told HumanDraws(int n, Vector2 at, Vector2 way) { way = way.LengthSquared() < 0.01f ? Vector2.UnitY : Vector2.Normalize(way); var half = way * MathF.Max(20, _d.Craft.Each); return CallAt(n, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y); }
     private bool HumanMayStrike(in Told o) { var g = GuessCall(o); return g.Can && g.Ours == 0; }

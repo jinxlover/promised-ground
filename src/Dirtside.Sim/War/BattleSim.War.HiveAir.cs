@@ -91,11 +91,11 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>Scouts: the next nest that goes to look follows the way the last aircraft flew off, as long as no hangar and no strip is known. The trail is used once.</summary>
+    /// <summary>Scouts: the next nest that goes to look follows the way the last aircraft flew off, as long as no hangar and no strip is known.</summary>
     private bool FollowsHome(out float x, out float z)
     {
         x = z = 0; if (!AirLately(_trailAt, Ha.Trail)) return false; foreach (var k in _hive.Mind.Buildings) if (!k.Gone && AirMark(k.Kind)) return false;
-        x = _trailX + MathF.Sin(_trailYaw) * Ha.Follow; z = _trailZ + MathF.Cos(_trailYaw) * Ha.Follow; _trailAt = 0; return true;
+        x = _trailX + MathF.Sin(_trailYaw) * Ha.Follow; z = _trailZ + MathF.Cos(_trailYaw) * Ha.Follow; return true;
     }
 
     /// <summary>HiveEyes, for an airstrip: it is hundreds of metres long, so it is known by the pieces they see, and kept as the place of one whose planks lie there whole.</summary>
@@ -272,7 +272,7 @@ public sealed partial class BattleSim
     private bool GlueHides(int i, ref Body b, Household h, ref Task t, FxList fx)
     {
         if (b.Role != Role.Censer || !h.Awake) return false; if (t.Duty != Duty.Attack && b.Act == Act.Fire && b.ActTime < 1.1f) { Move(i, ref b, 0, 0, false); return true; }
-        if (_airGoats == 0 || b.Cool > 0 || b.InTrench || (_tick + i * 7) % ISimView.TicksPerSecond != 0 || !UnderAir(b.X, b.Z, true) || InCloud(b.X, b.Z)) return false; var s = _d.Spray;
+        if (_airGoats == 0 || b.Cool > 0 || b.InTrench || !UnderAir(b.X, b.Z, true) || InCloud(b.X, b.Z) || !b.Dice.Chance(2f / ISimView.TicksPerSecond) /* not all at once; one that rests is asked more seldom (Still) */) return false; var s = _d.Spray;
         b.Cool = MathF.Max(1, Ha.SmokeEvery) * b.Dice.Range(0.8f, 1.3f); Move(i, ref b, 0, 0, false); b.Act = Act.Fire; b.ActTime = 0; ref var f = ref fx.Add(FxKind.Spray, i); f.X = b.X + Bell(ref b.Dice) * s.Spread; f.Z = b.Z + Bell(ref b.Dice) * s.Spread; f.At = 0.3f; f.W = 0; return true;
     }
 }

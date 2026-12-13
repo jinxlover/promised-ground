@@ -690,7 +690,9 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 - **An aircraft's gun by hand:** Steer (frame 7) needs a field of its own for the aircraft, written and read by hand in `FrameWriter.Steer` and `FrameReader.Steer`: not `body`, whose Ids can be the same number, and `body` -1 lets go at
   once (`SteerHands`). *The rules' side is done (v0310-cover): `Steer.Craft`, `SteerNow.Craft` and Mode 4. Left: the two lines of frame 7.* Only the ship's guest, only an aircraft in the list; when it lands or is lost the rules let go.
 
-**bugs and minds (85), Spectate (93):** nothing more on the wire.
+**bugs and minds (85):** in the code; nothing on the wire. What the Hive knows of hangars, strips and aircraft, and what the computer's humans mean to do, is never sent.
+
+**Spectate (93):** nothing more on the wire.
 
 ### 16.3 Rules worth keeping
 

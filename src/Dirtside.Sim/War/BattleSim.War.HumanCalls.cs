@@ -18,7 +18,7 @@ public sealed partial class BattleSim
             var r = _d.Calls[n]; if (CallWhyNot(n, out _) != "") continue;
             var o = r.Kind switch
             {
-                CallKind.Shelling => HumanCrowdCall(n, r, Math.Max(1, ai.CallCrowd)),
+                CallKind.Shelling => HumanMarkCall(n) /* v0310-minds: a known Rocket bug first */ ?? HumanCrowdCall(n, r, Math.Max(1, ai.CallCrowd)),
                 CallKind.Bombing => HumanCrowdCall(n, r, Math.Max(1, ai.CallBombCrowd)),
                 CallKind.Supply => HumanAmmoCall(n),
                 CallKind.Plug => PlugCall(n), // v0.3.5 (contract; v035-orders, C12): HumanPlugCall (BattleSim.V035.cs)
