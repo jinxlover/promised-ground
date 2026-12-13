@@ -704,7 +704,7 @@ Under the tile: "2 ready", "Hanging, 25 s" or "None ready". Each load in the row
 | Do | What happens |
 |---|---|
 | **Cover, click the ground** (drag: wider or narrower, 40 to 90 m) | A Billygoat stays over that circle, goes home to reload and comes back, until you stop it |
-| **Cover, click one of your squads** | The circle goes with the squad |
+| **Cover, click one of your squads** | The circle goes with the squad. Split: with those who stay. Joined to another: with them. Nobody left: "Squad gone", and it goes home |
 | **Lift:** **1** Land, **2** Ropes | How they get down. The last one used stays lit |
 | **Lift with squads in hand, click** | A Lifter Mach 1 fetches them where they stand and takes them there. More than twelve: "2 trips" |
 | **Lift with nobody in hand, click** | A supply route: ammunition out, wounded back, until you stop it. With Ropes lit, crates only |

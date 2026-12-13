@@ -9,16 +9,17 @@ Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftCover.cs` (order, flight, 
 |---|---|
 | **The call** | A place, or one of our squads; 60 m round, 40 to 90 if dragged. It takes the Billygoat that will be there first: one ready in its bay, one that is being filled, or one on its way home with rounds left. No price: it was paid for when it was filled. It takes none of the ship's calls, needs no man who points, and no smoke falls |
 | **Why not** | "No Billygoat", "All Billygoats are out", "No shells", "No coal", "Nobody left there", "Off the map", "Needs Research" |
-| **There** | At 60 m, then at 25 m it flies round at half the circle's radius. Over a squad the circle moves with the squad's middle; its men all down: over them; all dead: it stays where they last were |
+| **There** | At 60 m, then at 25 m it flies round at half the circle's radius |
+| **A squad** | The circle moves with its middle; squads joined as one, with the middle of all. All down: over them. Aboard a Lifter Mach 1: where they left, until they are out. **Split:** with those who stay. **Its men gone to another squad** (a remnant joining, or all of them split off): with them. **Nobody lives: the circle ends,** in the air or in the bay, and it goes home: "Squad gone" |
 | **Looking** | Twice a second, for all its guns at once, only inside the circle, nearest to the middle first. From the air they see nothing under trees, in smoke, behind a hill or in a hole. By night as far as a man does, or where light falls |
 | **Chin gun** | Rounds of a Sparrow's cannon, 8 a second, 12 to a burst, 450 in all. It turns on its ball, 110 degrees to each side of the nose. It leads what runs |
 | **Door gun** | One man for two guns: he changes sides in 3 s. The squads' own machine gun, to 150 m. Ten of its rounds take one of the chin gun's, so nothing is fired for nothing |
 | **Rockets** | Only at Shield, Tunnel, Hill and Rocket bugs, from 60 m on. It stops, turns and dips its nose (the tubes are fixed), and two leave, one from each side; again after 4 s, 20 s at most |
 | **Ours** | Nothing is fired at a bug, or lands, within 8 m of one of ours, standing or lying; rockets 10 m |
-| **By day, by night** | By day its crew see the whole circle: what is in it is shown, and our guns may fire at it. By night its lamp lights 20 m where the chin gun points; with no bug there it searches the circle. No other fog is lifted |
+| **By day, by night** | By day its crew see the whole circle: what is in it is shown, and our guns may fire at it, but not what stands under trees or in smoke (6.6; on the map by squares of 64 m, so a square is dark only if it is all wood). This is sight, not light: at dusk nobody else sees further for it. By night its lamp lights 20 m where the chin gun points; with no bug there it searches the circle. No other fog is lifted |
 | **Wind** | Lower than 45 m, a cloud of gas or smoke under it is gone in 6 s, ours too. The picture's cloud ends with it |
 | **Home** | After 120 s over the circle, or with its gun empty: "Reloading". Also hit, or driven off by a Rocket bug. The hangar's men fill it as they do any, and it goes back |
-| **Until stopped** | Come home (`CraftDo` 0) ends the circle wherever the aircraft is: in the air, on the lane, in its bay. Moving its circle (`CraftDo` 3) works in all these places too |
+| **Until stopped** | Come home (`CraftDo` 0) ends the circle wherever the aircraft is: in the air, on the lane, in its bay. Moving its circle (`CraftDo` 3) works in all these places too; one on its way home because of a Rocket bug turns round at once. Shot down: no circle stays over its wreck |
 | **Short of shells** | It goes with half its rounds if there are no shells or no rockets for more |
 | **A dart comes** | It dodges (Rocket bug's track) and fires nothing meanwhile |
 | **A known Rocket bug's ring** | It flies its rounds just outside the ring if the circle's middle is within its gun's reach from there. Else it goes home, "Rocket bug", and waits in its bay till the ring is gone. **A circle the player puts inside a known ring is flown all the same;** once driven off, it waits too |
@@ -27,14 +28,15 @@ Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftCover.cs` (order, flight, 
 **The rule "it goes back by itself"** stands in one place: `BackByItself()` in `CraftCover.cs`. Returning false makes one click one visit; nothing else has to change.
 
 ## For the merge with strike, lift and the others
-Tried on paper on 13 December with strike's first commit (b15cb725), in a scratch copy: the only clash is the row in `war.json`, and without the hooks file the rules build with 0 errors.
+Tried on 13 December in a scratch copy, thrown away since: this branch, strike (2fd9d702), then lift (32b54017), without the two files of stand-in hooks: **the whole solution builds, 0 errors, the 18 old warnings.** Clashes: with strike only the row in `war.json`; with lift lines that stand beside each other, keep both:
+`war.json` `calls`, `craft.json` (`cover` is mine, `lifting` lift's), `settings.json` (the same two lines), `CraftOut` in `Craft.cs`, the end of `CraftWhy` and of `CraftView` in `WarView.cs`.
 - **Delete `BattleSim.War.CraftCoverHooks.cs`.** It holds strike's three hooks (`CoverGuess`, `CoverGiven`, `CoverWhy`) and stand-ins for strike's `CannonSpeed`, `CraftRound` and `CraftRocketAway`, so that this branch builds by itself. With both, the build fails and says so. Until then no `Call` reaches this track.
 - **`war.json` `calls`:** keep both rows, strike's first, then `cover`, then lift's. Saves go by the place.
 - **`cover` has `"canCall": false`,** so its tile is hidden and the order refused, as the contract asks until the hand is done. **hand:** take that out when the hangar's tile and the research cards come out, or no Billygoat can ever be called.
 - A round and a rocket do what strike's `CraftLands` and `CraftRocketBursts` say, with the harm of `craftLoads` cannon and rockets.
 - **`By`** of a round or rocket is the squad's leader, else the nearest of ours by the circle, **else body 0**, as the plan says. Then the nest that is hit would be told where body 0 stands, wherever that is (`Stung`): strike's `CraftBurst` could set `_nobodys` for a craft's burst nobody points for. The door gun's bolts do it already.
 - `CoverStays` (strike's hook for one that can't leave after all) is left empty on purpose: this track looks for itself each second.
-- `CraftWhy.Reload`, the two fields at the end of `CraftView`, one at the ends of `Steer` and `SteerNow`: whoever else appended there, keep both.
+- `CraftWhy` `Reload` and `SquadGone`: lift adds four there too. Keep all, in any order, and put the numbers in `docs/ONLINE.md` 16 right (13, 14 now).
 
 ## For others
 - **hand:** frame 7 must carry `Steer.Craft` (two lines, `docs/ONLINE.md` 16.2). T on a Billygoat: send `Steer` with `Body` -1 and `Craft` its Number; let go with both empty. `SteerNow.Body` stays -1 while it is in hand: look at `Craft`. Words: "Ready", "Turning", "No rounds", "Dodging",
@@ -54,13 +56,15 @@ Tried on paper on 13 December with strike's first commit (b15cb725), in a scratc
 ## Report lines (files of others)
 | File | What |
 |---|---|
-| `WarView.cs` | `CraftWhy.Reload`; `CraftView.DoorYaw`, `DoorPitch` |
+| `WarView.cs` | `CraftWhy.Reload`, `SquadGone`; `CraftView.DoorYaw`, `DoorPitch` |
 | `Orders.cs` | `Steer.Craft`, `SteerNow.Craft` |
-| `Craft.cs` | Come home ends the circle first; the circle and door gun into the view (`CoverShown`); the word "Reloading" |
+| `Craft.cs` | Come home ends the circle first (a line of its own before the switch); the circle and door gun into the view (`CoverShown`); the words "Reloading", "Squad gone" |
 | `Steer.cs` | Three lines: an aircraft's gun is asked first, shown first, let go with the rest |
 | `Online.cs` | The hand is let go on an aircraft too when its person leaves |
-| `Night.cs` | One call in `MakeLit` |
-| `Sight.cs` | `Hides`: a Shot or Bolt of nobody's body is hidden from the bugs where they don't watch. Without it the bug player would be told where an unseen aircraft fires |
+| `Night.cs` | One call in `MakeLit`; `LitAt` leaves a crew's circle out (no light), `InPool` what is hidden from the air |
+| `Quiet.cs` | The same in `BugSeenNow`: a bug the crew can't see doesn't slow fast time |
+| `RemoteWar.Read.cs` | The door gun's two angles are asked to be numbers too |
+| `Sight.cs` | A crew's circle is watched by `CrewEyes`. `Hides`: a Shot or Bolt of nobody's body is hidden from the bugs where they don't watch. Without it the bug player would be told where an unseen aircraft fires |
 | `PlaySound.cs`, `CommentPart.Happens.cs` | A cloud blown away is no new burst (Happening's Other -2) |
 | `V0310Data.cs`, `craft.json`, `settings.json`, `war.json` | 16 more numbers in `craft.cover`, each with its line; the row `cover` and its word |
 | `docs/ONLINE.md` 16 | What is sent; cover's line gone from 16.2. Protocol stays 9 |
@@ -73,7 +77,9 @@ Release build: 0 errors, 18 warnings, as main. Number check: the same 266 old fa
 | What | Kept by | Cleared by |
 |---|---|---|
 | `_cover` (64), all of it | aircraft slot | `CoverClears`, Craft: from `FreeCraft` (lost, or before its place is used again) |
-| `_cover[].Squad1` | names a squad, + 1 | `CoverClears`, Squad (its place raised or used again); `CoverFollows` when nobody of it lives; `CraftMoveCircle` |
+| `_cover[].Squad1` | names a squad, + 1 | `CoverFollows`, every tick: nobody of it lives: the squad its men joined, else the circle ends (`CoverStops`). `CoverClears`, Squad (its place raised or used again): the same; `CraftMoveCircle` |
+| `_cover[].Joined1` | names a squad, + 1 | written by `CoverClears`, Body with `from` (`NewSquad`, `MergeInto`); emptied within a second by `CoverFollows`, and by `CoverClears`, Squad |
+| `_cover[]` of one shot down | aircraft | `StepCovers`, the tick it falls (`CoverEnds`), before `FreeCraft` |
 | `_cover[]` the circle and the guns' state | aircraft | `CoverEnds` (stopped); `CoverGiven` writes it whole |
 | `_cover[].Mark1`, `Door1`, `Hard1` with their Ids | name a bug's place + 1 | asked by Id before each use (`Marked`); emptied when it isn't over its circle |
 | `_cover[].By1` | names a man's place + 1 | chosen afresh at each look; asked whether he lives before each use |
@@ -83,11 +89,13 @@ Release build: 0 errors, 18 warnings, as main. Number check: the same 266 old fa
 
 ## Left
 The whole issue is built on the rules' side. For whoever comes next, in this order:
-1. The merge above; then read one circle through in the joined code once: `CallGiven`, `CoverGiven`, `SendsOut`, `CoverFlies`, `CraftRound`, `CraftLands`, `HomeCraft`, the bay, back.
-2. Body 0 (above): one line in strike's `CraftBurst`.
+1. The merge above. One circle was read through in the joined code (call, bay, flight, rounds, home, bay, back): it holds together.
+2. Body 0 (above): one line in strike's `CraftBurst`, not in it yet at 2fd9d702.
 3. Not this track's: `canCall` and the panel, T and its sight, frame 7 (hand); door gun and lamp moving and the lamp's light (picture); the computer's Cover (minds); sounds.
 
 ## For DEV_NOTES
+- What is kept by a squad must ask three things: does anybody of it live (a dead squad's place isn't used again until its bodies are gone), where did its men go (`KeptBy.Body` with `from`: a remnant that joins another squad leaves an empty one behind), and is it in a band (one squad to the player, named by its first).
+- The watched land is squares of 64 m (`Sight`); a pool in `_lit` is both an eye and a light. Eyes without light: a kind of their own (`LitCrew`).
 - A happening without a body (Body below 0) is shown to both sides everywhere: `Hides` goes by whose body it names. Whoever sends one from something secret must add it there.
 - `LiveVolumes` takes a Smoke or Gas happening at the place of a cloud it already draws as "that one, so many seconds more from now": the way to shorten one too.
 - An aircraft's `Task` must be empty on the ground, or it never finds its bay (`BaysGiven`, `CraftCame`). What it goes back to afterwards belongs in a list of the track's own, shown through a hook in `CraftOut`.

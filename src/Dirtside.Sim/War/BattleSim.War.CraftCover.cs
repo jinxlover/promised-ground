@@ -7,7 +7,7 @@ namespace Dirtside.Sim.Battle;
 internal struct CoverSlot
 {
     /// <summary>On: it has a circle, also while it is at home to reload. X, Z, Round: the circle; Squad1: the squad it goes with, + 1 (0: a place). Dares: the Id of the known Rocket bug in whose ring the player put it all the
-    /// same (0 none). Went: it has left its bay for this circle. Over: the seconds over it since it last stood in its bay.</summary>
+    /// same (0 none). Went: it has flown for this circle. Over: the seconds over it since it last stood in its bay.</summary>
     public bool On, Went; public float X, Z, Round, Over; public int Squad1, Dares;
     /// <summary>Near: the circle is within its gun's reach. By1: the man of ours its hits go by, + 1 (0: nobody near). FiredAt: the tick + 1 it last fired.</summary>
     public bool Near; public int By1, FiredAt;
@@ -147,7 +147,7 @@ public sealed partial class BattleSim
         {
             ref var c = ref _craft[k]; if (c.Number == 0 || c.Kind != CraftKind.Billygoat) continue; ref var v = ref _cover[k]; if (c.Hp <= 0 || Downed(c.Doing)) { if (v.On) CoverEnds(ref v); v.Near = false; continue; } /* shot down: no circle is shown over its wreck */ if (v.On && !CoverFollows(k, ref v)) { CoverStops(k, CraftWhy.SquadGone); HomeCraft(k, CraftWhy.SquadGone); }
             if (!Aloft(c)) { c.Firing = false; v.Near = false; CoverWaits(k, ref c, ref v); continue; }
-            v.Near = v.On && !c.Home && c.Doing != CraftDoing.Climbing && Dist(c.X, c.Z, v.X, v.Z) <= Cv.Reach; if (v.On && !c.Home) CoverFlies(k, ref c, ref v); if (v.On && c.Home && c.Why == CraftWhy.RocketBug) v.Dares = 0; // driven off once: from now on it keeps out of that ring
+            v.Near = v.On && !c.Home && c.Doing != CraftDoing.Climbing && Dist(c.X, c.Z, v.X, v.Z) <= Cv.Reach; if (v.On && !c.Home) { v.Went = true; CoverFlies(k, ref c, ref v); } if (v.On && c.Home && c.Why == CraftWhy.RocketBug) v.Dares = 0; // driven off once: from now on it keeps out of that ring
             CoverGuns(k, ref c, ref v); if ((_tick + k) % ISimView.TicksPerSecond == 7) FanWind(c);
         }
     }
@@ -179,7 +179,7 @@ public sealed partial class BattleSim
     }
     private void CoverLeaves(int k, ref CraftSlot c, ref CoverSlot v)
     {
-        if (!CoverStand(v, out var at, out _)) { c.Why = CraftWhy.RocketBug; return; } if (!SendsOut(k, at.X, at.Y, true)) return; v.Went = true; CoverTask(ref c, v);
+        if (!CoverStand(v, out var at, out _)) { c.Why = CraftWhy.RocketBug; return; } if (SendsOut(k, at.X, at.Y, true)) CoverTask(ref c, v);
     }
 
     /// <summary>In the air with a circle: there, round inside it, and home when its time is over or its gun is empty.</summary>

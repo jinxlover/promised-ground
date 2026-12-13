@@ -557,7 +557,7 @@ A section and not a panel, because panels go at most `match.panelsPerSecond` tim
 - The ship's guest gets all of them. A bug guest gets those where his side watches, with Boxes 0, Medics -1 and Wounded 0.
 - The ship's own bombing craft are never in this list. They are drawn from `CallNow`, as before.
 - **A Billygoat with a circle** (v0310-cover): Task 2 or 3, TaskX, TaskZ the circle's middle now (it goes with the squad), TaskReach its radius, TaskGroup the squad. Shown as long as it has the circle: in the air, on its way home, in its bay
-  and on its way back. Why 13 Reload: it went home to be filled; 7 Rocket bug while it stands in its bay: it waits there until that ring is gone. GunYaw, GunPitch the chin gun; at the record's end DoorYaw, DoorPitch: the manned door gun,
+  and on its way back. Why Reload (13): it went home to be filled; Rocket bug (7) while it stands in its bay: it waits there until that ring is gone; SquadGone (14), without a circle any more: nobody of its squad is left. Squads joined as one: TaskGroup is their first. GunYaw, GunPitch the chin gun; at the record's end DoorYaw, DoorPitch: the manned door gun,
   positive the left one, negative the right one, 0 neither (not for the bugs). Doing is Attacking while its guns fire.
 
 **Panels** (section 7.1's list).
