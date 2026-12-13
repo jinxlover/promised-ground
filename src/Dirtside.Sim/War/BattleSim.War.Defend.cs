@@ -87,7 +87,7 @@ public sealed partial class BattleSim
     /// <summary>The person's own foot soldiers, not told Hold, not forced, not in or on their way to anything, with no orders waiting and nobody driving them: they may act by themselves.</summary>
     private bool OwnWill(Squad q)
     {
-        if (q.Able == 0 || q.Aide != 0 || q.Trade != Trade.Soldiers || q.Holds || q.Forced || q.Enter >= 0 || q.Truck >= 0 || q.Band >= 0 && q.Band != q.I) return false;
+        if (q.Able == 0 || q.Aide != 0 || q.Trade != Trade.Soldiers || q.Holds || q.Forced || q.Enter >= 0 || q.Carried || q.Band >= 0 && q.Band != q.I) return false;
         if (Steered(q)) return false;
         if (q.QueueN > 0 || q.Patrols || q.Follows >= 0 || LiftOfSquad(q.I) >= 0) return false; return true;
     }

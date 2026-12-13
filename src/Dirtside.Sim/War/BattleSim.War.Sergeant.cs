@@ -69,7 +69,7 @@ public sealed partial class BattleSim
     /// (the player, the AI commander, the computer player, the far player): only where it goes is theirs. Any thread.</summary>
     private bool SergeantRuns(Squad q)
     {
-        if (_w is null || (uint)q.I >= (uint)_sgNext.Length || q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || q.Able == 0 || q.Enter >= 0 || q.Truck >= 0) return false;
+        if (_w is null || (uint)q.I >= (uint)_sgNext.Length || q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || q.Able == 0 || q.Enter >= 0 || q.Carried) return false;
         if (q.Forced && q.Order is Order.Reinforce or Order.Counter or Order.FallBack) return false; if (q.Spare && q.Used == 0) return false;
         if (_steerI >= 0 && (q.I == _steerGroup || q.Band >= 0 && _steerGroup >= 0 && _squads[_steerGroup].Band == q.Band)) return false;
         return true;

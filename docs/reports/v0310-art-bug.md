@@ -1,6 +1,6 @@
 # v0.3.10 art: the Rocket bug (its own name Snuffer)
 
-Branch `upstairs/v0310-art-bug` from `5fa35370`. Plan: `E:/Dirtside-data/v0310-prep/20-aircraft-plan.md` 6, 8.4, 9. Register: GAME_BIBLE 8.55 (written before the model), 8.10, 4.1; BUG_INDUSTRY 3.
+Branch `upstairs/v0310-art-bug` from `5fa35370`. Plan: `docs/v0310/20-aircraft-plan.md` 6, 8.4, 9. Register: GAME_BIBLE 8.56 (written before the model), 8.10, 4.1; BUG_INDUSTRY 3.
 **State: the art is done. Nothing in `src/` or `data/` was touched, and the game was not run:** everything below was seen in Blender, coloured by the game's own sums (`look_snuffer.py`), not in the game.
 `30-contract.md` names no files for this bug, so these names stand.
 **After the review (12 December):** every point was a real fault and is fixed; see "The review" at the end.
@@ -58,7 +58,7 @@ Stem 1 is its far left, 4 its far right (z -0.75, -0.25, +0.25, +0.75).
 
 ## For the code tracks
 - **Choose the act yourself** for Fire (which stem) and Dead (3 when it boils, or when killed with stalks up): left alone, the crowd picks by the body's number. If it dies dug in, `die` and `die_b` start standing.
-- `bodies.json` needs its row (plan 9) and its back point: `{"name": "bug_snuffer", "ahead": 0.262, "up": 1.716}` (from `backs.py`; run it after adding the row). A clinging Medbug sits between stalks 2 and 3.
+- Its back point is in `bodies.json` now: `{"name": "bug_snuffer", "ahead": 0.262, "up": 1.716}` (from `backs.py`; run it after adding the row). A clinging Medbug sits between stalks 2 and 3.
 - Its shell look is always its own dark brown copper (`looks` plain and copper).
 - `FxRounds.Models` needs `round_dart`, and `round_dart_spent` drawn as a lying thing. Their Diffuse alpha is 1 everywhere, so nothing glows. The salt paste on the spent one is part of the model. The last soft whitening round it is for the game: a white ground mark about 3 m across, its middle 0.4 m ahead of the model's origin.
 - If a body dies with stems already empty, the clips still fit: an empty stem lies where its stalk would have led it.

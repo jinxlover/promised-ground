@@ -1,0 +1,73 @@
+namespace Dirtside.Sim.Battle;
+
+// v0.3.10 contract (issue 74, docs/reports/v0310-contract.md): every new block of numbers plan 20 names, with its first numbers (section 9) as defaults; the files hold the same.
+// Owned by the contract. Each block says the track that reads it; until that track is merged nothing reads it, so the game plays as v0.3.9. What a number means is its line in settings.json.
+public sealed partial class BattleData
+{
+    /// <summary>craft.json aircraft: one row for each kind, in the order of <see cref="CraftKind"/> (v0310-craft).</summary>
+    public AircraftData[] Aircraft = [];
+    /// <summary>craft.json craftLoads: what a Sparrow hangs, in the order of <see cref="CraftLoad"/> from Cannon (v0310-strike).</summary>
+    public CraftLoadData[] CraftLoads = [];
+    /// <summary>craft.json craft: every aircraft: how it flies between the strip and its work (v0310-craft).</summary>
+    public CraftData Craft = new();
+    /// <summary>craft.json cover: a Billygoat over a place or a squad (v0310-cover).</summary>
+    public CoverData Cover = new();
+    /// <summary>craft.json lifting: a Lifter Mach 1 on a trip (v0310-lift).</summary>
+    public LiftingData Lifting = new();
+    /// <summary>craft.json medicLift: a Lifter Mach 1 with a Medic team aboard (v0310-medics-lifter).</summary>
+    public MedicLiftData MedicLift = new();
+    /// <summary>craft.json asks: what a sergeant asks for and how often (v0310-asks).</summary>
+    public AsksData Asks = new();
+    /// <summary>craft.json clinker: the hot clinker aircraft throw out (v0310-rocket-bug).</summary>
+    public ClinkerData Clinker = new();
+    /// <summary>strip.json airstrip: the strip itself (v0310-strip).</summary>
+    public AirstripData Airstrip = new();
+    /// <summary>strip.json hangar: a hangar beside the strip (v0310-hangar).</summary>
+    public HangarData Hangar = new();
+    /// <summary>tactics.json snuffer: the Rocket bug and its darts (v0310-rocket-bug).</summary>
+    public SnufferData Snuffer = new();
+    /// <summary>tactics.json woods: woods that hide bugs, and burnt ones (v0310-bugs).</summary>
+    public WoodsData Woods = new();
+
+    /// <summary>One kind of aircraft. Weights in tonnes, speeds in m/s, lengths and heights in m. Lift, Roll: 0, it goes straight up.</summary>
+    public sealed record AircraftData(string Name, string Shown, float Full = 0, float Light = 0, float Home = 0, float Lift = 0, float LiftLight = 0, float Roll = 0,
+        float RollLight = 0, float Speed = 0, float Work = 0, float High = 0, float Low = 0, float Turn = 0, float Health = 0, int Crew = 0, int Coal = 0, int Boxes = 0,
+        float Tall = 4, float Long = 12, int Engines = 1); // v0310-craft: its size, for where its middle is and what bursts beside it
+    /// <summary>One load. The last four: the price of one pass hung.</summary>
+    public sealed record CraftLoadData(string Name, string Shown, int Passes = 0, int Count = 0, float Damage = 0, float Pen = 0, float Kg = 0, float Wide = 0, float Seconds = 0,
+        float Danger = 0, int Up = 0, int Shells = 0, int Coal = 0, int Rockets = 0, int Iron = 0);
+    /// <summary>Every aircraft: how it flies between the strip and its work.</summary>
+    public sealed record CraftData(int Most = 64, int Lines = 8, int LineMost = 4, float Each = 80, float SmokeLeast = 8, float SmokeMost = 60, float Climb = 12, float Sink = 10,
+        float LookAhead = 400, float Clear = 15, float Cruise = 60, float Taxi = 6, float Hold = 180, float KeepCoal = 4, float KeepFor = 360, int KeepMost = 2, float LoadTime = 25,
+        float BeltTime = 15, float ClinkerTime = 5, float Mend = 15, float Crews = 0.75f, float VsHeart = 0.2f, float Glide = 4, float CookLeast = 4, float CookMost = 12,
+        float WreckBurns = 60, float IronBack = 0.25f,
+        float LandRoll = 1.12f, float Approach = 0.08f, float Push = 6, float HurtHome = 0.6f, float EngineLost = 0.2f, float EngineLeast = 0.4f,
+        float Relit = 0.5f, float SetDown = 0.3f, float SetDownReach = 160, float SetDownAgain = 5, float Spirals = 0.35f, float GlideFast = 45, float GlideSlow = 14, float FallMost = 25, float CrashWide = 0.3f, float WreckHot = 60, float OutHurt = 0.4f); // v0310-down // v0310-craft
+    /// <summary>A Billygoat over a place or a squad.</summary>
+    public sealed record CoverData(float Circle = 60, float CircleLeast = 40, float CircleMost = 90, float Over = 120, float Reach = 250, int Rounds = 450, int Rockets = 12,
+        float Reload = 60, float Ours = 8, float Wind = 50);
+    /// <summary>A Lifter Mach 1 on a trip.</summary>
+    public sealed record LiftingData(int Seats = 12, int Stretchers = 4, int Sitting = 6, int Crates = 2, float Ground = 20, float Square = 16, float Hole = 6, float RopeUp = 8,
+        float RopeTime = 12, int Ropes = 4, int Bugs = 10, float BugsNear = 60, float Wait = 60, float RouteShare = 0.5f, int RouteWounded = 1);
+    /// <summary>A Lifter Mach 1 with a Medic team aboard.</summary>
+    public sealed record MedicLiftData(float Reach = 4000, float Alone = 10, float BedFar = 300, float Group = 40, float Doors = 60, float Waits = 8, float Clear = 80,
+        int LeaveBugs = 5, float LeaveNear = 60, float Again = 180, float Health = 0.6f, float Door = 40);
+    /// <summary>What a sergeant asks for and how often.</summary>
+    public sealed record AsksData(float Lasts = 5, int Pressed = 25, float PressedNear = 80, int Crowd = 40, float CrowdNear = 300, float HardNear = 400, int Wounded = 3,
+        float WoundedFor = 120, float Rounds = 0.25f, float Twice = 180, float Leaves = 90, float Shown = 25, float Marked = 60, float Quiet = 30, float Squad = 120, float Apart = 150,
+        int Ignored = 3, float QuietMost = 240);
+    /// <summary>The hot clinker aircraft throw out.</summary>
+    public sealed record ClinkerData(float Heat = 3, float Burns = 2, float Late = 100, float Fire = 6);
+    /// <summary>The strip itself.</summary>
+    public sealed record AirstripData(int Most = 8, float Piece = 30, float Wide = 24, float Level = 36, float Light = 420, float Full = 600, float Longest = 900, float Slope = 0.015f,
+        float Cut = 2.5f, float Bank = 6, float Open = 12, float OpenFar = 300, int Iron = 4, int Stone = 8, float Work = 60, float Earth = 5, float MendWork = 20, int MendIron = 1,
+        int MendStone = 2, float Crater = 1, float Gap = 8, float Landing = 20, float Lamp = 12);
+    /// <summary>A hangar beside the strip.</summary>
+    public sealed record HangarData(int Most = 32, float Lane = 14, float Apron = 20, int Shells = 120, int Coal = 80, int Rockets = 24);
+    /// <summary>The Rocket bug and its darts.</summary>
+    public sealed record SnufferData(int Darts = 4, float Regrow = 90, int Coal = 10, int Food = 15, float Gap = 3, int InAir = 12, int AtOnce = 2, float Slow = 60, float Fast = 220,
+        float Push = 2.5f, float Reach = 700, float Least = 60, float Turn = 1.2f, float Damage = 500, float Feels = 900, float FeelsNight = 1200, float Low = 15, float LowFrom = 250,
+        float Behind = 150, float BehindMost = 300, float Moves = 80, float Scald = 5);
+    /// <summary>Woods that hide bugs, and burnt ones.</summary>
+    public sealed record WoodsData(float Hides = 0.5f, float Burns = 30);
+}

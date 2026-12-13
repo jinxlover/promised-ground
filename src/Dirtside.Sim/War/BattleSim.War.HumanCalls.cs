@@ -22,6 +22,7 @@ public sealed partial class BattleSim
                 CallKind.Bombing => HumanCrowdCall(n, r, Math.Max(1, ai.CallBombCrowd)),
                 CallKind.Supply => HumanAmmoCall(n),
                 CallKind.Plug => PlugCall(n), // v0.3.5 (contract; v035-orders, C12): HumanPlugCall (BattleSim.V035.cs)
+                CallKind.Strike or CallKind.Cover or CallKind.Lift => CraftCall(n), // v0.3.10 (contract): HumanCraftCall (BattleSim.V0310.cs)
                 _ => HumanKitCall(n, r, ai.CallFitFar),
             };
             if (o is { } call) { HumanDecide(KeyCall + n, call); return; }
@@ -63,7 +64,7 @@ public sealed partial class BattleSim
         var ship = _w!.Ship;
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Trade != Trade.Soldiers || q.Truck >= 0 || q.Enter >= 0 || WhyShort(k, out var cut) != NoAmmoNear || !cut) continue;
+            var q = _squads[k]; if (q.Trade != Trade.Soldiers || q.Carried || q.Enter >= 0 || WhyShort(k, out var cut) != NoAmmoNear || !cut) continue;
             var back = new Vector2(ship.X - q.X, ship.Z - q.Z); back = back.LengthSquared() > 1 ? Vector2.Normalize(back) : new Vector2(0, -1); var at = new Vector2(q.X, q.Z) + back * MathF.Max(0, _d.HumanAi.CallBehind);
             var o = CallAt(n, at.X, at.Y, at.X, at.Y); if (GuessCall(o).Can) return o;
         }
@@ -77,7 +78,7 @@ public sealed partial class BattleSim
         if (r.Kits is null) return null; var w = _w!; var slots = Math.Max(0, _d.Kit.Slots); var clear = MathF.Max(0, _d.HumanAi.CallClear); var beside = MathF.Max(0, _d.HumanAi.CallBeside);
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Trade != Trade.Soldiers || q.Able == 0 || q.Truck >= 0 || q.Enter >= 0 || BitOperationsCount(KitsOf(q) | KitsWaiting(k)) >= slots) continue;
+            var q = _squads[k]; if (q.Trade != Trade.Soldiers || q.Able == 0 || q.Carried || q.Enter >= 0 || BitOperationsCount(KitsOf(q) | KitsWaiting(k)) >= slots) continue;
             var takes = false; foreach (var name in r.Kits) { var kit = KitNumber(name); if (kit >= 0 && Unlocked(_d.Kits[kit].Needs) && KitMay(q, kit)) { takes = true; break; } } if (!takes) continue;
             var hall = false; foreach (var s in w.Buildings) if (s.Side == Side.Humans && s.Stands && KindOf(s).Does == Purpose.Fitting && (s.X - q.X) * (s.X - q.X) + (s.Z - q.Z) * (s.Z - q.Z) < far * far) { hall = true; break; } if (hall) continue;
             var near = false; for (var t = 0; t < q.ToldN && !near; t++) { var s = q.Told[t]; near = (s.X - q.X) * (s.X - q.X) + (s.Z - q.Z) * (s.Z - q.Z) < clear * clear; } if (near) continue;

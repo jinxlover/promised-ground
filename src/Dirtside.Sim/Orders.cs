@@ -169,7 +169,19 @@ public enum OrderKind : byte
     // ---- v0.3.9 (contract two). Appended; until the track named fills it, the rules ignore it (nothing happens).
     /// <summary>v039-medics (N5): Group = a Medic team of ours; Man = a man of ours who is hurt: they go and treat him. A war order (GiveWar).</summary>
     Tend,
+
+    // ---- v0.3.10 (contract). Appended; until the track named fills it, the rules ignore it (nothing happens). War orders of the ship's (GiveWar).
+    /// <summary>v0310-strip: an airstrip drawn from X, Z (its home end) to ToX, ToZ. What = -1: a new one; else the Number of the strip that is made longer, to ToX, ToZ.</summary>
+    StripDraw,
+    /// <summary>v0310-craft: What = a <see cref="CraftJob"/>; Group = the Number of an aircraft of ours (<see cref="CraftJob.KeepUp"/>: of a strip); Dir = the load (<see cref="CraftLoad"/>) or how
+    /// many to keep up; X, Z, ToX, ToZ: the circle's middle, or the two ends of a route.</summary>
+    CraftDo,
+    /// <summary>v0310-asks: what a sergeant asked for is sent. Group = the request's Number (<see cref="AskNow.Number"/>), Dir = the load (0: the crew choose).</summary>
+    AskSend,
 }
+
+/// <summary>v0.3.10: what a <see cref="OrderKind.CraftDo"/> tells an aircraft (its What).</summary>
+public enum CraftJob { ComeHome, FixLoad, KeepUp, MoveCircle, MoveRoute, MedicsOut }
 
 public enum FireSize { Short, Full, UntilTold }
 
@@ -210,7 +222,7 @@ public readonly record struct GroupInfo(int Number, Side Side, GroupKind Kind, f
     int Packed = 0, // v0.1.2 (artillery W2): guns of a battery out of their pits (packed up, dragged, towed): a Move to the battery drags them
     bool Flight = false, // v0.3.3 (contract; v033-bomber): a household of the Hive raised as a flight of Mourners (its panel is the Flight panel)
     float FireX = float.NaN, float FireZ = float.NaN, // v0.3.5 (contract; v035-orders, C10): where the squad fires here now (NaN: it doesn't)
-    bool Idle = false, /* v0.3.9 (contract two; v039-signs) */ SquadStatus Status = SquadStatus.None); // v0.3.6 (contract): idle now. Squads, vehicles and Engineers: Holding or Ready with nothing queued (filled by the contract); a household: the person's, with nothing left to do (v036-bughand, where told)
+    bool Idle = false, /* v0.3.9 (contract two; v039-signs) */ SquadStatus Status = SquadStatus.None, /* v0.3.10 (contract): the Number of the aircraft the squad is in, -1 none */ int Craft = -1); // v0.3.6 (contract): idle now. Squads, vehicles and Engineers: Holding or Ready with nothing queued (filled by the contract); a household: the person's, with nothing left to do (v036-bughand, where told)
 
 /// <summary>How well a place hides a man: in the open, behind low cover, behind high cover.</summary>
 public enum CoverLevel : byte { Open, Low, High }
