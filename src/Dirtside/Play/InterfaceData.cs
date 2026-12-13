@@ -195,7 +195,10 @@ public sealed class RtsLook
 public sealed class CallsLook { public float Tile { get; init; } = 52; public float Gap { get; init; } = 6;
     /// <summary>v0.3.3 (contract; v033-panel, P2, P3): Cell: a call's column (the tile centred in it); Name, Price: the sizes of its name and price under the tile; Label: the "Calls (Y)" label's size;
     /// LitSeconds: seconds the lit bar waits for a pick before it goes out (0: never by time).</summary>
-    public float Cell { get; init; } = 86; public float Name { get; init; } = 11; public float Price { get; init; } = 11; public float Label { get; init; } = 12; public float LitSeconds { get; init; } = 6; }
+    public float Cell { get; init; } = 86; public float Name { get; init; } = 11; public float Price { get; init; } = 11; public float Label { get; init; } = 12; public float LitSeconds { get; init; } = 6;
+    /// <summary>v0.3.10 (v0310-hand): Row, RowWide: one line of the row beside the tiles (the loads; land and ropes); Standing: alpha of what aircraft were told, on the ground and the maps; NoteSeconds: how long the reason stands
+    /// over a line that was flown for nothing.</summary>
+    public float Row { get; init; } = 24; public float RowWide { get; init; } = 142; public float Standing { get; init; } = 0.45f; public float NoteSeconds { get; init; } = 5; }
 
 /// <summary>v0.3.3 (contract; v033-playtest, P1 + H11): the New Game page's ready-made war shapes, in order (data/interface.json newGame.presets).</summary>
 public sealed class NewGameLook { public NewGamePreset[] Presets { get; init; } = []; }

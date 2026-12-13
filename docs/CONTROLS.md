@@ -683,7 +683,7 @@ What the orders mean once v0.3.9 is in (`docs/v039-contract.md`). No new key.
 - **F12:** the developer panel, in Spectate too (there without its cheats). Tick Thoughts at its top, then point at a unit to read what it is thinking; it stays on when the panel is closed.
 
 ## 1n. v0.3.10
-Human aircraft. What they are and why: `docs/v0310/20-aircraft-plan.md` 3 to 6. **No new key.** *Built by the track "hand" as each thing is merged: the Airstrip and the Aircraft page are in; the rest is hidden until then.*
+Human aircraft. What they are and why: `docs/v0310/20-aircraft-plan.md` 3 to 6. **No new key.** *Built by the track "hand" as each thing is merged: the Airstrip, the Aircraft page and the hands of Strike, Cover and Lift are in; their tiles show once their rules are.*
 **No aircraft strikes without your click, every time.** There is no order that keeps striking a place by itself.
 
 **Strike (the second call tile; it was Bombing run until you have your first Sparrow)**
@@ -695,9 +695,10 @@ Human aircraft. What they are and why: `docs/v0310/20-aircraft-plan.md` 3 to 6. 
 | **1 to 8** while Strike is in hand | The load: 1 Cannon, 2 Bombs, 3 Small bombs, 4 Fire bombs, 5 Smoke, 6 Rockets, 7 Big bomb, 8 From the ship (the Bombing run, with its own five minutes). The same number again: the crew choose |
 | **Shift** as you let go | Keeps Strike in hand for the next line |
 | **Right click** or **Esc** | Puts it away |
-| Left click on the small or the big map | The same, the crew's way in. Refused with "Ours are there" if any of ours is inside |
+| Left click on the small or the big map | The same, the crew's way in. Refused with "Ours are there" if any of ours is inside. The mouse on the map shows the line first, with the seconds or why not (over the loads, or in the big map's corner) |
 
-The ground shows the line at its true width with an arrow, the man who will point, bugs inside, **ours inside in red rings,** and the seconds, or why not: "Nobody sees it", "No Sparrow ready", "No shells", "Strip cut", "Bugs on the strip". A known Rocket bug near turns the line's edge amber. You may still send it.
+The ground shows the line at its true width with an arrow, the man who will point, bugs inside, **ours inside in red rings,** and the seconds, or why not: "Nobody sees it", "No Sparrow ready", "No shells", "Strip cut", "Bugs on the strip". A thin red dashed edge shows how far it is dangerous to ours. A known Rocket bug near turns the line's edge amber. You may still send it.
+Under the tile: "2 ready", "Hanging, 25 s" or "None ready". Each load in the row has the same: a number, seconds, or 0. The load goes back to the crew's choice when Strike is put away. A strike flown for nothing says why over its line for a few seconds: "Bugs gone", "Nobody could see it".
 
 **Cover (Y, 6) and Lift (Y, 7)**
 | Do | What happens |
@@ -707,6 +708,10 @@ The ground shows the line at its true width with an arrow, the man who will poin
 | **Lift:** **1** Land, **2** Ropes | How they get down. The last one used stays lit |
 | **Lift with squads in hand, click** | A Lifter Mach 1 fetches them where they stand and takes them there. More than twelve: "2 trips" |
 | **Lift with nobody in hand, click** | A supply route: ammunition out, wounded back, until you stop it. With Ropes lit, crates only |
+| **Cover or Lift, left click on a map** | The same there: a circle of the first size, or where they go |
+
+As above, **Shift** keeps it in hand, **right click** or **Esc** puts it away. What was told stays on the ground and on both maps, faint: the circle, the square (Land) or ring (Ropes), the route's two ends.
+Guns or vehicles in hand and no squad: "Squads only".
 
 **A sergeant asks** (his bubble up close, and one radio line over the small map at any zoom)
 | Do | What happens |

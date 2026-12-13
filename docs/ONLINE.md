@@ -575,6 +575,8 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
 **Records grown at their ends.**
 - `GroupInfo.Craft`: the aircraft the squad is in, -1 none. A guest is sent his own groups only, so a bug guest never reads it.
 - `CallInfo.Ready`: a u64, one byte for each load from 0 (any load) to 7: how many Sparrows hang it and are ready. Load 8 has no byte (`ReadyWith` answers 0).
+- `CallInfo.Hanging`: a u64, a byte a load as in Ready: the seconds until the next Sparrow has it hung, 0 not told, 255 none can (`HangsIn`). `CallGuess`, at its end: Load (what would be dropped, the crew's choice told), Sparrows (how many come), Trips (how often a Lifter Mach 1 flies).
+  **The window reads all four now; nobody fills them yet:** strike fills Hanging, Load and Sparrows, lift fills Trips.
 - `CallNow.Load`, and `CallNow.Craft`: one aircraft's Number, -1 the ship's own or none yet.
 
 **Values in bytes already sent.**
@@ -613,14 +615,15 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 
 **strike (78)**
 - **Fault: one run from the ship shuts every Sparrow out for five minutes.** `_callReady` and `CallInfo.Left` are one for the whole row. Load 8 needs a wait of its own, and Left, Cooldown and Why must not speak of it.
+  **The simplest way, and the one the window is made for:** go on giving the Bombing row in `CopyCallInfos` beside the Strike row. The window then shows Strike in its place, and takes load 8's wait, cooldown, price and why not from the Bombing row. A `Call` of the Strike row with `dir` 8 is that row's run.
 - **Strikes by Sparrows and calls from the ship must not shut each other out.** Two things do it today: `CallWhyNot` counts every call against `overhead.most`, and all share one list of 8 (`_calls`), where calls
   called off and craft still climbing out keep their places too. Count the two apart (8 lines; `overhead.most`), and make `_calls` and `_callSeen` **16** long: no longer, because `NetHost`, `CallMarks`, `WarMap` and
   `RoundsPart` hold 16.
 - **Fault to avoid: Cover and Lift must never take a place in that list.** As it stands `CallGiven` gives every call the limit, a man who points ("Nobody sees it"), a place, the smoke and, at the end, a crate. Only strike may
   change `Overhead.cs`, so strike adds the way out: hooks declared there for cover and for lift, one for the guess (`GuessCall`) and one for the order (`CallGiven`), asked before all of that. Cover and lift fill them in their own
   files. `CopyCallInfos` must not say "Too many calls" on their tiles either.
-- `CallInfo`: the ship's own wait (seconds), and the seconds until the next Sparrow has each load hung (a second u64, a byte each, 255 never, keeps it free of garbage).
-- `CallGuess`: the load that would fly, and how many Sparrows.
+- Fill `CallInfo.Hanging` (the hangar's `HangsFor`), `CallGuess.Load` and `.Sparrows`. The three rows' names are `strike`, `cover` and `lift`: their pictures are `call.` and the name.
+- A far end less than 10 m from the start is a plain click: the crew choose the way. The window sends the start itself then.
 - **Fault: `Stroke` throws a call's far end away** for every kind but Bombing, so a Strike has no line and a Cover no radius. It must keep it for Strike and Cover. `GuessCall` and `CallOrder` must also read `dir` and `group`.
   `CallMark` makes a line for Bombing only, and `CallDanger` answers 0 for Strike: as it stands a Strike's mark is a disc with no danger to ours.
 - `CopyCalls` gives the bugs' eyes Load 0 and Craft -1 (they see a call from the smoke on, as now).
@@ -650,7 +653,7 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 **lift (82)**
 - Its guess and its order go in strike's two hooks (above). One `Call` for each squad in hand; group -1 is a supply route to that place. `dir` over 1 is refused by the rules.
 - **Fault to avoid:** a `Call` doesn't take its squad back from the AI commander (`TakeBack(in Told)` skips it): call `TakeBack(o.Group)`.
-- `CallGuess`: how many trips. `CraftView`: ammunition crates aboard, if they are drawn.
+- Fill `CallGuess.Trips`. Several squads in hand are several `Call`s to the same place: the rules find each its own room. `CraftView`: ammunition crates aboard, if they are drawn.
 - `AboardLift` gives every man of `Where` 7 the aircraft's own height, so a man sliding down needs a height of his own. `Act` and `BodyJob` for the rope and for being aboard.
 
 **medics' lifter (83)**
@@ -673,10 +676,8 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 **sound wiring (92).** `PlaySound` ends the Sower's rocket (Shot 11) on a Blast of What 10 only: add 27.
 
 **hand (90)**
-- Calls are made without `dir` today, in the aim's question and in the order (`CallMarks.cs`, `CommandsCalls.cs`): both must carry the load, or land or ropes, and the squad.
-- **Fault: both throw the drag's end away** for every kind but Bombing, so a Strike would have no line and a Cover always 60 m, whatever strike (78) does. Keep it for Strike and Cover.
-- **Fault: both send the tile's place on the bar as `what`.** It must be that tile's `CallInfo.Number`: hidden rows are left out of the list, so the two differ as soon as one is hidden. `CallAim.Kind` still goes by the place.
-- The line and its arrow are drawn for Bombing only (`CallMarks.cs`, three places; `WarMap.Calls.cs`): Strike too.
+- *Done: calls carry the load, or land or ropes, and the squad; the drag's end is kept for Strike and Cover; `what` is the tile's `CallInfo.Number`; Strike has its line and arrow. One place makes every call's order: `CallAim.Orders` (`Play/CallAim.Air.cs`).*
+- A click on a map is given only once the host has answered for that very place (2 s at most), and never with ours inside a strike. On the land the click goes out unanswered, as before: the host weighs it.
 - **An aircraft's gun by hand:** Steer (frame 7) needs a field of its own for the aircraft, written and read by hand in `FrameWriter.Steer` and `FrameReader.Steer`: not `body`, whose Ids can be the same number, and `body` -1 lets go at
   once (`SteerHands`). `SteerNow`: the aircraft, and Mode 4. Only the ship's guest, only an aircraft in the list; when it is lost the rules let go.
 
