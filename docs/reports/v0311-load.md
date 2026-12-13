@@ -21,7 +21,7 @@ Branch `upstairs/v0311-load`. The owner: *"the game i checked it out is laggin a
 - **Pictures** unpacked on every thread while the main one sends them, four sets a submit (`PicturesAhead`, `MeshPass.LoadSets`). Own PNG reader (`PngFast`), twice as fast as stb: the same pixels on all 930 pictures; what it doesn't know goes to stb.
 - **Kept on the card between battles:** materials and models' sets (`Gfx/CardKeep.cs`). What the new battle didn't ask for goes once it stands, or sooner if memory runs short.
 - **Files** (`AssetFiles`): one at a time, and one thread reads ahead in the order of the last start (`%LOCALAPPDATA%\Promised Ground\read order.txt`). Sounds load beside the rest.
-- **Slow drive:** when the game's drive gave under 120 MB/s for more than 6 s, isn't the cache's drive, and 15 GB stay free, **one copy of the files (1.4 GB) is written to the cache folder** 20 s after the first picture, slowly. The next start reads that. Each file counts only with the same size, date and checksum. It is written through one buffer, so it leaves nothing for the memory's tidying while somebody plays (2 MB of new memory for 1.4 GB, measured; the first version made 1.4 GB). A half-written one goes at the next start; one another copy of the game is writing, or has locked, stays. Tried: damaged, cut off, changed, nonsense, locked: each time the game's own file is read. Files that didn't change in an update still count.
+- **Taken out at the join:** a 1.4 GB copy of the game's files on the cache's drive for games on a slow disk. It worked in the trial, but it fills a player's disk without telling them; the owner's own copy moves to the SSD instead.
 - **`tools/publish_play.py` packs the volumes** (new `--pack-volumes`, no card): the owner's build is 1.6 GB smaller. Packed once into `E:/Dirtside-data/cache/volumes-packed`.
 - **The log:** one line a picture, `Loading the picture: 12.3 s: land and sky .., materials .., bodies .., bodies' pictures .., ...`, then what was read, from where, and how many sets were still on the card.
 
@@ -40,9 +40,8 @@ Sending to the card, rays and pipelines come on top, so his start will be longer
 
 ## Open
 - **Never run.** The one crash check should do: start, menu, Spectate, back, a war, quit; and once change the graphics quality.
-- The owner's first start of v0.3.11 is still a cold one, and writes the copy. Is 1.4 GB on C: fine with him? (125 GB free.) It is made only for a game on a slow drive.
+- The first start after an update is a cold one on any disk.
 - If that first start reads faster than the sounds come, the battle waits for them (7.7 s in the cold trial, before they were let go as soon as the picture stands). The window says "Loading the sounds" meanwhile, and the log has a line. Letting the menu come without them is possible, but the line of `PlayApp.Work` that uses `_sound` lies beside one lane frame changed: do it after the merge.
-- **The copy is never made by the crash check** (scripts don't make one): only the owner's own first start tries it inside the game.
 - `tools/publish_play.py` wasn't run. The owner's build now has only the nine volumes a battle uses (as the public download): the old film modes run from the repo only.
 - Volumes are still unpacked for every battle (1 to 2 s). Keeping them on the card is easy, **but lane card's `VolumeAsset.TakeBlocks` gives its data away once:** it must keep it first.
 - The menu still waits for the battle behind it, as before.

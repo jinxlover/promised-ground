@@ -25,9 +25,9 @@ public static class LoadTimes
     /// <summary>The line, once; laps under 50 ms are put together as "small things".</summary>
     public static string Line()
     {
-        var all = Stopwatch.GetElapsedTime(_began).TotalSeconds; var (mb, seconds, kept) = AssetFiles.Taken(); var b = new StringBuilder(); b.Append(FormattableString.Invariant($"Loading the picture: {all:0.0} s: "));
+        var all = Stopwatch.GetElapsedTime(_began).TotalSeconds; var (mb, seconds) = AssetFiles.Taken(); var b = new StringBuilder(); b.Append(FormattableString.Invariant($"Loading the picture: {all:0.0} s: "));
         var small = 0.0; foreach (var (name, ms) in Laps) if (ms >= 50) b.Append(FormattableString.Invariant($"{name} {ms / 1000:0.0}, ")); else small += ms;
-        b.Append(FormattableString.Invariant($"small things {small / 1000:0.0}. Beside it: {mb:0} MB read from the game's folder in {seconds:0.0} s, {kept:0} MB from the kept copy; {Volatile.Read(ref _pictures)} pictures unpacked in {Interlocked.Read(ref _unpacking) / (double)Stopwatch.Frequency:0.0} s of all threads together; models' own sets: {_setsMade} made, {_setsKept} still on the card, {_setBytes / 1048576:0} MB"));
+        b.Append(FormattableString.Invariant($"small things {small / 1000:0.0}. Beside it: {mb:0} MB read from the game's folder in {seconds:0.0} s; {Volatile.Read(ref _pictures)} pictures unpacked in {Interlocked.Read(ref _unpacking) / (double)Stopwatch.Frequency:0.0} s of all threads together; models' own sets: {_setsMade} made, {_setsKept} still on the card, {_setBytes / 1048576:0} MB"));
         _began = 0; return b.ToString();
     }
 }

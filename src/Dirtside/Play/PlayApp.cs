@@ -199,7 +199,7 @@ public sealed partial class PlayApp : IKeysHost
         {
             GameLog.Say(Area.Graphics, $"WRONG: no room on the card for {Settings.Quality}: {e.Message}. Low instead"); _gpu.Kept.Clear(); Remember(Settings with { Quality = "low", RenderScale = MathF.Min(Settings.RenderScale, 0.75f) }); _menu.Trouble = "Graphics on Low: the card ran out of room"; (w, h) = RenderSize(); return new Picture(_gpu, sim, earth, camera, Quality.Parse("low"), w, h, Step(words), _swapchain.Width, _swapchain.Height);
         }
-        finally { _gpu.Kept.Clear(); Dirtside.Assets.PixelRoom.Clear(); Dirtside.Assets.AssetFiles.Stands(keep: _script is null); GameLog.Say(Area.Game, Dirtside.Assets.LoadTimes.Line()); /* v0.3.11 (load) */ var m = _gpu.Memory(); GameLog.Say(Area.Graphics, FormattableString.Invariant($"The card's memory: {m.Held >> 20} MB ours, {m.Allowed >> 20} MB allowed, {m.Has >> 20} MB there; shaders compiled now: {ShaderLoader.Compiled}")); }
+        finally { _gpu.Kept.Clear(); Dirtside.Assets.PixelRoom.Clear(); Dirtside.Assets.AssetFiles.Stands(); GameLog.Say(Area.Game, Dirtside.Assets.LoadTimes.Line()); /* v0.3.11 (load) */ var m = _gpu.Memory(); GameLog.Say(Area.Graphics, FormattableString.Invariant($"The card's memory: {m.Held >> 20} MB ours, {m.Allowed >> 20} MB allowed, {m.Has >> 20} MB there; shaders compiled now: {ShaderLoader.Compiled}")); }
     }
 
     private int Run()
