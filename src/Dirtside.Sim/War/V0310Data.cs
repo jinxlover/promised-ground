@@ -41,7 +41,7 @@ public sealed partial class BattleData
         float LookAhead = 400, float Clear = 15, float Cruise = 60, float Taxi = 6, float Hold = 180, float KeepCoal = 4, float KeepFor = 360, int KeepMost = 2, float LoadTime = 25,
         float BeltTime = 15, float ClinkerTime = 5, float Mend = 15, float Crews = 0.75f, float VsHeart = 0.2f, float Glide = 4, float CookLeast = 4, float CookMost = 12,
         float WreckBurns = 60, float IronBack = 0.25f,
-        float LandRoll = 1.12f, float Approach = 0.08f, float Push = 6, float HurtHome = 0.6f); // v0310-craft
+        float LandRoll = 1.12f, float Approach = 0.08f, float Push = 6, float HurtHome = 0.6f, float EngineLost = 0.2f, float EngineLeast = 0.4f); // v0310-craft
     /// <summary>A Billygoat over a place or a squad.</summary>
     public sealed record CoverData(float Circle = 60, float CircleLeast = 40, float CircleMost = 90, float Over = 120, float Reach = 250, int Rounds = 450, int Rockets = 12,
         float Reload = 60, float Ours = 8, float Wind = 50);

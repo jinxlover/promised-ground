@@ -7,7 +7,7 @@ namespace Dirtside.Sim.Battle;
 // Heights come from the Earth itself (Footing.Drawn), never from Footing.Walk or Top: those make ground pages wherever they are asked, and an aircraft asks far ahead.
 public sealed partial class BattleSim
 {
-    private const float CraftGravity = 9.81f, CraftBank = 1.1f;
+    private const float CraftBank = 1.1f;
 
     private static bool Aloft(in CraftSlot c) => c.Doing is CraftDoing.Climbing or CraftDoing.Flying or CraftDoing.Circling or CraftDoing.Attacking or CraftDoing.Hovering or CraftDoing.Ropes or CraftDoing.Landing or CraftDoing.Falling;
     /// <summary>It carries something under its wings: it needs the longer run.</summary>
@@ -17,7 +17,7 @@ public sealed partial class BattleSim
     /// <summary>The run it needs to stop after touching down (craft.landRoll times its run up).</summary>
     private float LandRoll(in CraftSlot c, BattleData.AircraftData a) => RunOf(c, a) * _d.Craft.LandRoll;
     /// <summary>This speed with the engines it has left.</summary>
-    private static float WithEngines(in CraftSlot c, float speed) => speed * MathF.Max(0.4f, 1 - 0.2f * BitOperations.PopCount(c.EnginesOut));
+    private float WithEngines(in CraftSlot c, float speed) => speed * MathF.Max(_d.Craft.EngineLeast, 1 - _d.Craft.EngineLost * BitOperations.PopCount(c.EnginesOut));
     /// <summary>The tightest turn it flies at full speed (m, its radius).</summary>
     private static float TurnOf(BattleData.AircraftData a) => a.Speed / MathF.Max(0.1f, a.Turn);
 
@@ -119,7 +119,7 @@ public sealed partial class BattleSim
     {
         var edge = _g.Half - 5; c.Speed += Math.Clamp(speed - c.Speed, -_d.Craft.Push * Dt, _d.Craft.Push * Dt); var turn = Math.Clamp(Angle(c.Yaw, MathF.Atan2(gx - c.X, gz - c.Z)) * 2, -a.Turn, a.Turn);
         c.Yaw = MathF.IEEERemainder(c.Yaw + turn * Dt, MathF.Tau); c.X = Math.Clamp(c.X + MathF.Sin(c.Yaw) * c.Speed * Dt, -edge, edge); c.Z = Math.Clamp(c.Z + MathF.Cos(c.Yaw) * c.Speed * Dt, -edge, edge);
-        Leans(ref c, -MathF.Atan(c.Speed * turn / CraftGravity), MathF.Atan2(c.Rise, MathF.Max(10, c.Speed))); // a growing Yaw turns it left
+        Leans(ref c, -MathF.Atan(c.Speed * turn / global::Dirtside.Sim.Planet.Gravity), MathF.Atan2(c.Rise, MathF.Max(10, c.Speed))); // a growing Yaw turns it left
     }
 
     /// <summary>On fans: it slows down as it comes near, waits while it turns, and stands still over the spot.</summary>
@@ -133,7 +133,7 @@ public sealed partial class BattleSim
             var want = MathF.Min(MathF.Min(speed, MathF.Sqrt(push * d)), MathF.Max(0.5f, d * a.Turn * 0.8f)) * MathF.Max(0.05f, MathF.Cos(off)); c.Speed += Math.Clamp(want - c.Speed, -push * Dt, push * Dt * 0.5f);
         }
         var go = c.Speed * Dt; if (d > 0.01f && MathF.Abs(off) < 0.4f) { go = MathF.Min(go, d); c.X += dx / d * go; c.Z += dz / d * go; } else { c.X = Math.Clamp(c.X + MathF.Sin(c.Yaw) * go, -edge, edge); c.Z = Math.Clamp(c.Z + MathF.Cos(c.Yaw) * go, -edge, edge); }
-        Leans(ref c, -MathF.Atan(c.Speed * turn / CraftGravity), -Math.Clamp((c.Speed - was) / Dt, -push, push) / CraftGravity * 0.5f); // nose down to speed up
+        Leans(ref c, -MathF.Atan(c.Speed * turn / global::Dirtside.Sim.Planet.Gravity), -Math.Clamp((c.Speed - was) / Dt, -push, push) / global::Dirtside.Sim.Planet.Gravity * 0.5f); // nose down to speed up
     }
 
     private static void Leans(ref CraftSlot c, float roll, float nose) { c.Roll += (Math.Clamp(roll, -CraftBank, CraftBank) - c.Roll) * MathF.Min(1, 3 * Dt); c.Nose += (Math.Clamp(nose, -0.5f, 0.5f) - c.Nose) * MathF.Min(1, 3 * Dt); }

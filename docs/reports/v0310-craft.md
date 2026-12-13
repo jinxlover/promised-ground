@@ -39,7 +39,7 @@ Every use of `Riding`, `Where`, `Truck` and `Within` in the rules was read, abou
 | `BattleSim.Men.cs` (two places) | `Riding` looked up his truck: he now moves with the aircraft (`FliesAlong`). Off an aircraft by any way clears `Where` and `Within` |
 | `BattleSim.Fight.cs`, `Kill` | Died aboard: out of it, no body left |
 | `BattleSim.Fight.cs`, `Blast` | Calls `BlastCraft` |
-| `BattleSim.Table.cs` | `Inside` is true for him too |
+| `BattleSim.Table.cs` | `Inside` is true for him too; his feet are on the aircraft's floor (`FootAboard`), not asked of `Walk`, which would make ground pages all along the flight |
 | `BattleSim.Debug.cs` | Looked up `Carrier` -1: would have crashed the F12 text |
 | `BattleSim.Cheats.cs`, `Stand` | Put somewhere else, he is off the aircraft |
 | `BattleSim.Orders.cs`, `Doing` | The squad's word is "Riding" |
@@ -52,7 +52,7 @@ Every use of `Riding`, `Where`, `Truck` and `Within` in the rules was read, abou
 **Left for lift and the medics' lifter:** an order given to a squad in the air is kept and carried out when it is out. A squad keeps its old posts until whoever lets it out gives it new ones.
 
 ## Numbers
-`craft.json`: for each aircraft `tall` and `long`; under `craft`, `landRoll`, `approach`, `push`, `hurtHome`. Each has its settings line.
+`craft.json`: for each aircraft `tall` and `long`; under `craft`, `landRoll`, `approach`, `push`, `hurtHome`, `engineLost`, `engineLeast`. Each has its settings line.
 
 ## Every new array, and the line that clears it
 No new array. The new fields are in structs that are cleared whole:

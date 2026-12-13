@@ -73,7 +73,7 @@ public sealed partial class BattleSim
     // ---- Home
 
     /// <summary>It goes home, and why (the first reason stays until it flies again). Whoever keeps it busy (a line, a circle, a trip) looks at <see cref="CraftSlot.Home"/> and lets go.</summary>
-    private void HomeCraft(int k, CraftWhy why) { ref var c = ref _craft[k]; if (c.Number == 0 || !Aloft(c) || c.Home) return; c.Why = why; c.Home = true; c.Firing = false; }
+    private void HomeCraft(int k, CraftWhy why) { if ((uint)k >= (uint)_craft.Length) return; ref var c = ref _craft[k]; if (c.Number == 0 || !Aloft(c) || c.Home) return; c.Why = why; c.Home = true; c.Firing = false; }
 
     /// <summary>Each tick of the way home: down as soon as it may; until then it circles where it would come down, and Wait says why.</summary>
     private void HomeStep(int k)
@@ -119,7 +119,7 @@ public sealed partial class BattleSim
     private bool BoardCraft(int i, int k, int seat)
     {
         ref var c = ref _craft[k]; ref var b = ref _b[i]; if (c.Number == 0 || Aloft(c) || b.Side != Side.Humans || b.Act == Act.Dead || b.Gone || b.Riding || b.Within >= 0 || b.Killer != 0 || (uint)b.Group >= (uint)Infantry) return false;
-        if (b.Carries >= 0) Put(i); b.Riding = true; b.Carrier = -1; b.Where = WhereIs.Aircraft; b.Within = c.Number; b.Port = seat; b.InTrench = false; b.Node = -1; b.Climb = 0; b.Up = false; b.Target = b.Threat = -1;
+        if (b.Carries >= 0) Put(i); if (b.Carrier >= 0 && _b[b.Carrier].Carries == i) Put(b.Carrier); /* whoever carries him sets him down inside: two may not move one man */ b.Riding = true; b.Carrier = -1; b.Where = WhereIs.Aircraft; b.Within = c.Number; b.Port = seat; b.InTrench = false; b.Node = -1; b.Climb = 0; b.Up = false; b.Target = b.Threat = -1;
         _squads[b.Group].InCraft = c.Number; return true;
     }
 
@@ -149,6 +149,9 @@ public sealed partial class BattleSim
         var k = CraftAt(b.Within); if (k < 0) { OffCraft(ref b); return; } ref readonly var c = ref _craft[k]; float n = MathF.Sin(c.Yaw), s = MathF.Cos(c.Yaw); var seat = Math.Max(0, b.Port); var f = 2.4f - seat / 2 * 0.9f; var r = seat % 2 == 0 ? 0.9f : -0.9f; // two rows, as RidesAlong lays its benches
         b.X = b.LastX = c.X + n * f - s * r; b.Z = b.LastZ = c.Z + s * f + n * r; b.VX = (c.X - c.WasX) / Dt; b.VZ = (c.Z - c.WasZ) / Dt; b.Yaw = b.AimYaw = c.Yaw; b.Press = 0; b.Up = false; b.SinceMoved = b.Held = 0; b.Job = BodyJob.Riding; if (!b.Down) Do(ref b, Act.Ride);
     }
+
+    /// <summary>The height of his feet: its floor, above sea level (table threads).</summary>
+    private float FootAboard(in Body b) { var k = CraftAt(b.Within); return k < 0 ? _g.Drawn(b.X, b.Z) : _craft[k].Y - CraftKindOf(_craft[k]).Tall / 2; }
 
     // ---- To the view, and orders
 
