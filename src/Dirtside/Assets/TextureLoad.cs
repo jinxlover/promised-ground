@@ -149,10 +149,15 @@ public static unsafe class TextureLoad
     }
 
     /// <summary>v0.3.8 (speed, G02): a model's own set (its colour, normal and ARM maps) decoded side by side on the processor's threads, then sent to the card
-    /// with one submit and one wait instead of three. <paramref name="srgb"/> says which of <paramref name="paths"/> are colour maps.</summary>
-    public static Texture[] FromFiles(GpuContext gpu, IReadOnlyList<string> paths, IReadOnlyList<bool> srgb)
+    /// with one submit and one wait instead of three. <paramref name="srgb"/> says which of <paramref name="paths"/> are colour maps.
+    /// <paramref name="most"/> above 0: a map wider than this many pixels is halved until it isn't (a quarter of the memory each time).</summary>
+    public static Texture[] FromFiles(GpuContext gpu, IReadOnlyList<string> paths, IReadOnlyList<bool> srgb, int most = 0)
     {
         var decoded = DecodeAll(paths);
+        if (most > 0)
+            for (var i = 0; i < decoded.Length; i++)
+                while (decoded[i].Width > most && decoded[i].Width % 2 == 0 && decoded[i].Height % 2 == 0)
+                    decoded[i] = Halved(decoded[i], srgb[i]);
         try
         {
             return UploadMany(gpu, decoded, srgb);
@@ -161,6 +166,32 @@ public static unsafe class TextureLoad
         {
             throw new InvalidOperationException($"Could not upload the textures {string.Join(", ", paths.Select(Path.GetFullPath))}: {e.Message}", e);
         }
+    }
+
+    /// <summary>v0.3.10: the image half as wide and half as high: each pixel the mean of four, colour in linear light, as the card makes the smaller levels.</summary>
+    private static DecodedImage Halved(DecodedImage d, bool srgb)
+    {
+        var (w, h, row, from) = (d.Width / 2, d.Height / 2, d.Width * 4, d.Rgba);
+        var to = new byte[w * h * 4];
+        var linear = new float[256];
+        for (var i = 0; i < linear.Length; i++)
+            linear[i] = i <= 10 ? i / 255f / 12.92f : MathF.Pow((i / 255f + 0.055f) / 1.055f, 2.4f);
+        Parallel.For(0, h, y =>
+        {
+            for (var x = 0; x < w; x++)
+                for (var c = 0; c < 4; c++)
+                {
+                    var a = 2 * y * row + 8 * x + c;
+                    if (srgb && c < 3)
+                    {
+                        var l = (linear[from[a]] + linear[from[a + 4]] + linear[from[a + row]] + linear[from[a + row + 4]]) / 4;
+                        to[(y * w + x) * 4 + c] = (byte)(255 * (l <= 0.0031308f ? l * 12.92f : 1.055f * MathF.Pow(l, 1 / 2.4f) - 0.055f) + 0.5f);
+                    }
+                    else
+                        to[(y * w + x) * 4 + c] = (byte)((from[a] + from[a + 4] + from[a + row] + from[a + row + 4] + 2) / 4);
+                }
+        });
+        return new DecodedImage(w, h, to);
     }
 
     /// <param name="clamp">v0.1.1 (the icon sheet): the sampler clamps to the edge instead of repeating, so pictures on a sheet's edge don't wrap to the far side.</param>
