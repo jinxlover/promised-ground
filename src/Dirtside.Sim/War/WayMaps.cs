@@ -153,10 +153,11 @@ internal sealed partial class WayMaps : ILoaded
 
     /// <summary>Where to walk to first on the way from here. False: near enough to walk straight, or there is no map yet. Any thread. Looking: for a picture, so nothing is asked for.</summary>
     /// <remarks>v0.1.2 (squads W4): smooth: the way is looked down further (squads.lookAhead squares) and he walks straight to the furthest of those he can reach in a straight line
-    /// that stays open, dry and on the way down the map, instead of square to square (zigzags on the 8 m grid, and everybody funnelled through the same middles).</remarks>
-    public bool Next(int handle, float x, float z, out float nx, out float nz, int ahead = 5, bool looking = false, bool smooth = false)
+    /// that stays open, dry and on the way down the map, instead of square to square (zigzags on the 8 m grid, and everybody funnelled through the same middles).
+    /// v0.3.10: close: it leads on inside 64 m of its goal's middle too, for one whose near way doesn't get there (LongWay).</remarks>
+    public bool Next(int handle, float x, float z, out float nx, out float nz, int ahead = 5, bool looking = false, bool smooth = false, bool close = false)
     {
-        nx = nz = 0; if (Held(handle, out var map) is not { } m || !m.Made || MathF.Abs(x) >= _half || MathF.Abs(z) >= _half) return false; var goal = Middle(m.Goal); if ((goal.X - x) * (goal.X - x) + (goal.Y - z) * (goal.Y - z) < 64 * 64) return false; int tx = Tiled(x), tz = Tiled(z), tile = tz * _t + tx;
+        nx = nz = 0; if (Held(handle, out var map) is not { } m || !m.Made || MathF.Abs(x) >= _half || MathF.Abs(z) >= _half) return false; var goal = Middle(m.Goal); var end = close ? Cell : 64; if ((goal.X - x) * (goal.X - x) + (goal.Y - z) * (goal.Y - z) < end * end) return false; int tx = Tiled(x), tz = Tiled(z), tile = tz * _t + tx;
         if (Volatile.Read(ref m.At[tile]) is { } f)
         {
             if (!looking && f.Used != _tick) f.Used = _tick; var d = f.Cost.At; int cx = (int)((x + _half) / Cell) - tx * In + In / 2, cz = (int)((z + _half) / Cell) - tz * In + In / 2, at = cz * Wide + cx, c = at;
@@ -200,6 +201,9 @@ internal sealed partial class WayMaps : ILoaded
     {
         if (TrenchCost == 0) return 0; for (var k = 0; k < 5; k++) { float ox = k == 0 ? 0 : (k & 1) == 0 ? 2.5f : -2.5f, oz = k == 0 ? 0 : k < 3 ? 2.5f : -2.5f; if (_g.Dug(x + ox, z + oz)) return TrenchCost; } return 0;
     }
+
+    /// <summary>v0.3.10: whether this map ends (the middle of its goal's square) within that many metres of x, z. False when the number no longer means a map.</summary>
+    public bool EndsWithin(int handle, float x, float z, float metres) => Held(handle, out _) is { Goal: >= 0 } m && Vector2.DistanceSquared(Middle(m.Goal), new(x, z)) < metres * metres;
 
     /// <summary>Metres to go from here, about; a very large number when there is no way or no map yet.</summary>
     public float Far(int handle, float x, float z) { if (Held(handle, out _) is not { Made: true } m) return 1e6f; var v = m.Cost!.At[BigAt(x, z)]; return v >= None || v > m.Reach ? 1e6f : v * (Cell / Flat); }

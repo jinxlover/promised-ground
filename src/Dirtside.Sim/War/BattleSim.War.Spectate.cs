@@ -150,7 +150,7 @@ public sealed partial class BattleSim
             var side = w.Nests == 1 ? 0 : w.Wide * ((n + 0.5f) / w.Nests - 0.5f); var at = st.Mid + st.Ahead * w.Out + st.Across * side; at = Vector2.Clamp(at, new Vector2(-edge), new Vector2(edge));
             var fire = fires > 0 && n % every == every / 2; if (fire) fires--;
             var k = RaiseHouse(w.Size, SeamOf(_dice.Below(64)), at.X, at.Y, -1, fire ? NestFire : NestMixed); /* v0.3.3 (contract): a nest kind */ if (k < 0) return; // the war is full of bugs: the rest of the wave stays away
-            var to = st.Mid + st.Across * Math.Clamp(side, -st.Long / 2, st.Long / 2); GiveHouse(_houses[k], new Told(OrderKind.Attack, 0, to.X, to.Y));
+            var to = st.Mid + st.Across * Math.Clamp(side, -st.Long / 2, st.Long / 2); GiveHouse(_houses[k], new Told(OrderKind.Attack, 0, to.X, to.Y)); _houses[k].Because = Why.PlanOrdered; // v0.3.10 (issue 66): the script sent it
             for (var o = 0; o < st.Nests; o++) if (st.Nest[o] == k) st.Nest[o] = -1; // its house was a nest of an earlier wave, now dead
             if (st.Nests < st.Nest.Length) { st.Nest[st.Nests] = k; st.Aim[st.Nests] = 0; st.Ref[st.Nests] = -1; st.Nests++; } // v0.1.6 (item 10a): pressed on from here (Press)
         }
@@ -215,12 +215,12 @@ public sealed partial class BattleSim
         if (man < 0)
         {
             Structure? best = null; var bd = near; foreach (var s in w.Buildings) { if (s.Side != Side.Humans || !s.Stands || Lined(KindOf(s))) continue; float dx = s.X - h.X, dz = s.Z - h.Z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = s; } }
-            if (best is not null) { st.Aim[n] = 2; st.Ref[n] = best.Number; GiveHouse(h, new Told(OrderKind.Attack, 0, best.X, best.Z)); return; }
-            if (!w.Ship.Ruin) { st.Aim[n] = 3; st.Ref[n] = w.Ship.Number; GiveHouse(h, new Told(OrderKind.Attack, 0, w.Ship.X, w.Ship.Z)); return; }
+            if (best is not null) { st.Aim[n] = 2; st.Ref[n] = best.Number; GiveHouse(h, new Told(OrderKind.Attack, 0, best.X, best.Z)); h.Because = Why.Nearest; return; }
+            if (!w.Ship.Ruin) { st.Aim[n] = 3; st.Ref[n] = w.Ship.Number; GiveHouse(h, new Told(OrderKind.Attack, 0, w.Ship.X, w.Ship.Z)); h.Because = Why.PlanOrdered; return; }
             md = float.MaxValue; for (var i = 0; i < FirstBug; i++) { ref readonly var b = ref _b[i]; if (b.Side != Side.Humans || !b.Able || b.Gone) continue; float dx = b.X - h.X, dz = b.Z - h.Z, d = dx * dx + dz * dz; if (d < md) { md = d; man = i; } }
             if (man < 0) return; // nobody of ours is left
         }
-        st.Aim[n] = 1; st.Ref[n] = man; GiveHouse(h, new Told(OrderKind.Attack, 0, _b[man].X, _b[man].Z));
+        st.Aim[n] = 1; st.Ref[n] = man; GiveHouse(h, new Told(OrderKind.Attack, 0, _b[man].X, _b[man].Z)); h.Because = Why.Nearest;
     }
 
     // ---- v0.1.6 (item 10b, the owner: "a human economy should be setup recruiting troops, making new defeneses etc, showing the player how a game could go"; the owner chose a scripted

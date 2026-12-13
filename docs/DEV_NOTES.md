@@ -13,13 +13,14 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - **`Used` is not a head count**: men's places are addressed by it. For "how many it should have", use `HadMen` (`War/BattleSim.War.Kit.cs`).
 - **Building and mending orders never reach `GiveSquad`** (`GiveWarBand`, `GiveWar`), so a hook there doesn't see them.
 - **Moves the rules give themselves** go through `GiveHands` too. If something must answer only to the person, test `_byHand`.
+- **Two way finders, one hand-over:** far off, the war's map (`WayMaps.Next`), which stops leading 64 m from the middle of its goal's 64 m square, up to 109 m from the goal itself; near, `Footing.Way`, which looks about 150 m and knows walls but no rivers. `LongWay` (`War/BattleSim.War.cs`) is the one place that chooses.
 - **Walk, Drawn, Surface** (`Battle/Footing.cs`): `Walk` roofs trenches over, `Drawn` is what the eye sees. A height for the picture is measured with `Drawn` at every end, or things float and sink at trenches.
 
 ## Traps in the picture and online
 - **`Pick` (`Play/PlayApp.cs`)** measures to a body's middle, and to its whole body only when nothing else is near.
 - **Everything written on the land goes through `Labels`.** Reserve room with `Keep`; say your words with `Say` and an importance. Nothing may overlap (the owner).
 - **Work a thing out once a frame**, not inside a loop over pairs (`WarMarks.Apart`).
-- **A new order, view field or message** needs `docs/ONLINE.md` first, `Wire.Protocol`, the same number in `server/src/common.ts`, and one bump for the whole update. `War/BattleSim.War.Online.cs` drops an order whose `Dir` is over 3: widen it with the order.
+- **A new order, view field or message** needs `docs/ONLINE.md` first, `Wire.Protocol`, the same number in `server/src/common.ts`, and one bump for the whole update. An order that needs a `Dir` over 3 gets its line in `MostDir` (`War/BattleSim.War.Online.cs`), or the host drops it without a word.
 - **Offline only:** the F12 panel. Never send thoughts online.
 - **New files the game opens** must be listed in `tools/release_needs.txt`, or the publish script can't notice they are missing. `assets/volumes` is not in git: the share has it.
 

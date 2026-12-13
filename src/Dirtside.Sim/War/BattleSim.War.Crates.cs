@@ -343,13 +343,16 @@ public sealed partial class BattleSim
     }
 
     /// <summary>v0.3.9: on the way to the store the team walks the war's long way, asked again every 5 s while one of them is far, as the leader does with the crate (Walked): before, they went
-    /// straight at it and stood at the first wall or river. Near it (LongWay's 60 m, less the crate's own size) the fine way leads them.</summary>
+    /// straight at it and stood at the first wall or river. Near it (LongWay's 60 m, less the crate's own size) the fine way leads them, once it gets there (v0.3.10, issue 66).</summary>
     private void AskThere(ref CrateLift l, int lead)
     {
         if (lead < 0 || _tick - l.AskedAt < 100) return; l.AskedAt = _tick; var far = false;
-        for (var p = 0; p < 4 && !far; p++) { var s = SlotOf(ManOf(l, p)); if (s < 0) continue; float dx = l.X - _b[s].X, dz = l.Z - _b[s].Z; far = dx * dx + dz * dz >= 55 * 55; }
+        for (var p = 0; p < 4 && !far; p++) { var s = SlotOf(ManOf(l, p)); if (s < 0) continue; float dx = l.X - _b[s].X, dz = l.Z - _b[s].Z; far = dx * dx + dz * dz >= 55 * 55 || NoNearWay(_b[s]); }
         l.Way = far ? 1 + CrateWay(l.X, l.Z, _b[lead].X, _b[lead].Z) : 0;
     }
+
+    /// <summary>v0.3.10: he looked for his way a moment ago, and the near finder didn't get there (LongWay): he still needs the long way, however near he is.</summary>
+    private bool NoNearWay(in Body b) => b.WayAt > 0 && _tick - b.WayAt < 20 && !b.WayFine;
 
     /// <summary>v0.3.9: the leader came nearer: the count of his way round starts again from here.</summary>
     private void Nearer(ref CrateLift l, int lead, float d) { l.StillX = d; l.MarkX = _b[lead].X; l.MarkZ = _b[lead].Z; l.Round = 0; }
@@ -406,7 +409,7 @@ public sealed partial class BattleSim
         // the middle is behind and right of the leader's handle
         var (along, across) = Hands; var (fx, fz, rx, rz) = CrateFrame(l.Yaw); l.X = b.X - fx * along + rx * across; l.Z = b.Z - fz * along + rz * across;
         // the long way, asked again every 5 s when it is far
-        if (_tick - l.AskedAt >= 100) { l.AskedAt = _tick; float wx = gx - b.X, wz = gz - b.Z; l.Way = wx * wx + wz * wz < 55 * 55 ? 0 : 1 + CrateWay(gx, gz, b.X, b.Z); } // v0.3.9: from 55 m (was 80, so from 60 to 80 m he went blind)
+        if (_tick - l.AskedAt >= 100) { l.AskedAt = _tick; float wx = gx - b.X, wz = gz - b.Z; l.Way = wx * wx + wz * wz < 55 * 55 && !NoNearWay(b) ? 0 : 1 + CrateWay(gx, gz, b.X, b.Z); } // v0.3.9: from 55 m (was 80, so from 60 to 80 m he went blind)
     }
     private int CrateWay(float x, float z, float fromX, float fromZ) { var was = GC.GetAllocatedBytesForCurrentThread(); var way = _w!.Ways.Ask(x, z, _tick, fromX, fromZ); _crateBytes -= GC.GetAllocatedBytesForCurrentThread() - was; return way; }
 

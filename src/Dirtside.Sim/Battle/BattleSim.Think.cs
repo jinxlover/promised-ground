@@ -57,7 +57,7 @@ public sealed partial class BattleSim
             if (_w is null) { hand = has = h.Player; told = h.Plan == Plan.Attack ? OrderKind.Attack : OrderKind.Move; }
             else if (held) { hand = has = true; told = kept.Group == 1 ? kept.Kind : h.Plan == Plan.Attack ? OrderKind.Attack : OrderKind.Move; }
             else if (doing != HiveMind.Home && reached) { has = true; told = h.Plan == Plan.Attack ? OrderKind.Attack : OrderKind.Move; }
-            if (why == Why.None) why = h.Leg != 0 ? Why.Losses : _w is not null && !h.Awake && h.Because is Why.None or Why.NothingToDo ? Why.Asleep : h.Because; if (what == Choice.Nothing && why == h.Because) what = h.Did;
+            if (why == Why.None) why = h.Leg != 0 ? Why.Losses : _w is not null && !h.Awake && h.Because is Why.None or Why.NothingToDo ? Why.Asleep : h.Because; if (target >= 0 && why is Why.None or Why.NothingToDo or Why.Asleep) why = Why.TargetNear; /* v0.3.10 (issue 66): it has somebody, so the plain truth */ if (what == Choice.Nothing && why == h.Because) what = h.Did;
         }
         else
         {
