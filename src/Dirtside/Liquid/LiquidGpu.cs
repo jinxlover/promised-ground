@@ -84,7 +84,7 @@ public sealed unsafe class LiquidGpu : IDisposable
             _surface = Pipelines.CreateGraphics(gpu, _surfaceLayout, "liquid_surface.vert", "liquid_surface.frag", null, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.None, GraphicsOptions.Particles);
             var near = Lattice(1); var far = Lattice(2); _nearIndices = near.Length; _farIndices = far.Length;
             _near = GpuBuffer.CreateStatic<uint>(gpu, near, VkBufferUsageFlags.IndexBufferBit); _far = GpuBuffer.CreateStatic<uint>(gpu, far, VkBufferUsageFlags.IndexBufferBit);
-            Params.Span[0] = new LiquidParams { Coarse = new Vector4(CoarseX, CoarseZ, 0, 30), Rules = new Vector4(3, 15, 0.15f, 0.002f) }; Params.Flush();
+            Params.Span[0] = new LiquidParams { Coarse = new Vector4(CoarseX, CoarseZ, 0, 30), Rules = new Vector4(3, 15, 0.15f, 0.002f) }; Params.Flush(); Coarse.Span.Clear(); Soil.Span.Clear(); Coarse.Flush(); Soil.Flush(); /* v0.3.11 (review): the window begins empty on the card too: LiquidSeen writes only where a tile lies or lay, and new memory there holds whatever was in it before */
         }
         catch { Dispose(); throw; }
     }
