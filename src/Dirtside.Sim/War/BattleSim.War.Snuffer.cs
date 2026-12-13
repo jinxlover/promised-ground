@@ -242,7 +242,8 @@ public sealed partial class BattleSim
         if (NestOf(o.Group) is not { } h || SnufferOf(h) is not (>= 0 and var i) || (uint)i >= (uint)_snuff.Length || _snuff[i].Id != _b[i].Id) { _bugWhy = "kind"; return; }
         if (!Linked(h)) { _bugWhy = "reach"; return; } var k = CraftAt(o.What); if (k < 0 || !CraftKnown(k) && !WatchedByBugs(_craft[k].X, _craft[k].Z)) { _bugWhy = "reach"; return; } WakeSnuffers(h); _snuff[i].Asked = o.What;
     }
-    private bool WatchedByBugs(float x, float z) => BugEyes && WatchedAt(x, z);
+    /// <summary>The bugs' own eyes, whoever is reading now: an online bug player's orders are carried out while the host's side looks (v0.3.10).</summary>
+    private bool WatchedByBugs(float x, float z) => BugsSeated && _w!.BugSight.Watched(x, z);
 
     // ---- Its weak side
 

@@ -16,7 +16,7 @@ public sealed partial class BattleSim
         for (var i = 0; i < list.Length && at < 0; i++) if (!list[i].Used) at = i;
         if (at < 0 && kind == WreckKind.Carcass) return -1; // v0.3.5 (v035-bugs review): a big dead bug never pushes a wreck or a ruin out; it rots as any body
         if (at < 0) { var oldest = int.MaxValue; for (var pass = 0; pass < 2 && at < 0; pass++) for (var i = 0; i < list.Length; i++) if ((pass == 1 || list[i].Kind == WreckKind.Carcass) && list[i].Number < oldest) { oldest = list[i].Number; at = i; } w.WreckCount--; ShadowGone(list[at]); } // full: the oldest gives its place (v0.3.4, v034-hive: a ruin's shadow ends its ruin); v0.3.5 (v035-bugs review): the oldest carcass first
-        list[at] = new Wreck { Used = true, Number = w.NextWreck++, X = x, Z = z, Yaw = yaw, Kind = kind, IronBack = Math.Max(0, ironBack), Lies = lies }; w.WreckCount++; return list[at].Number;
+        list[at] = new Wreck { Used = true, Number = w.NextWreck++, X = x, Z = z, Yaw = yaw, Kind = kind, IronBack = Math.Max(0, ironBack), Lies = lies, Fell = _tick, BugSaw = BugsSeated && w.BugSight.Watched(x, z) /* v0.3.10: before their eyes: shown at once */ }; w.WreckCount++; return list[at].Number;
     }
 
     /// <summary>The wreck of this number is cleared: its iron lies there as a pile for labourers to carry. The iron given back, or -1 when there is no such wreck.</summary>
@@ -74,10 +74,11 @@ public sealed partial class BattleSim
         for (var t = 0; t < TruckSlots; t++) { ref var b = ref _b[first + t]; if (b.Act != Act.Dead && !b.Gone && b.Hp > 0 && b.Hp <= b.Full * at && WreckOf(b) >= 0) Kill(first + t, Vector3.Zero, 0, 0); }
     }
 
+    /// <summary>Every wreck; for the bugs' eyes (v0.3.10) only those they have looked at, so no wreck tells where a strip is, or where one came down behind our lines. Their own big dead they always know.</summary>
     public int CopyWrecks(Span<WreckView> into)
     {
         if (_w is not { } w) return 0; var n = 0;
-        for (var k = 0; k < w.Wrecks.Length && n < into.Length; k++) { ref readonly var r = ref w.Wrecks[k]; if (r.Used) into[n++] = new WreckView(r.Number, r.X, r.Z, r.Yaw, r.Kind, r.IronBack, r.Lies, CarcassHalf(k)); } // v0.3.5 (v035-bugs review): a carcass's block size
+        for (var k = 0; k < w.Wrecks.Length && n < into.Length; k++) { ref readonly var r = ref w.Wrecks[k]; if (r.Used && (r.BugSaw || r.Kind == WreckKind.Carcass || !BugEyes || ShowAllNow)) into[n++] = new WreckView(r.Number, r.X, r.Z, r.Yaw, r.Kind, r.IronBack, r.Lies, CarcassHalf(k), r.Fell); } // v0.3.5 (v035-bugs review): a carcass's block size
         return n;
     }
 }
