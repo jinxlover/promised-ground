@@ -45,10 +45,10 @@ public sealed partial class BattleSim
     private bool Marked(int at1, int id) => at1 > 0 && (uint)(at1 - 1) < (uint)_b.Length && _b[at1 - 1].Id == id && CoverSeesAt(at1 - 1);
     private bool CoverSeesAt(int i) { ref readonly var s = ref _s[i]; ref readonly var b = ref _b[i]; return s.Alive && !s.Gone && !s.Inside && b.Side == Side.Bugs && b.Act != Act.Dead && b.Where == 0 && !Rises(b) && !Flies(i); }
 
-    /// <summary>One of ours is within so far of x, z: a man, standing or lying, a vehicle, or an aircraft on the ground (no body: measured from its hull, as BlastCraft does).</summary>
+    /// <summary>One of ours is within so far of x, z: a man, standing or lying, a vehicle, or an aircraft on the ground or low over its ropes, men on them (no body: measured from its hull, as BlastCraft does).</summary>
     private bool OursAt(float x, float z, float reach)
     {
-        if (Closest(x, z, reach, Side.Humans, false) >= 0) return true; for (var k = 0; k < _craft.Length; k++) { ref readonly var c = ref _craft[k]; if (c.Number != 0 && !Aloft(c) && Dist(c.X, c.Z, x, z) - CraftKindOf(c).Long * HullShare < reach) return true; } return false;
+        if (Closest(x, z, reach, Side.Humans, false) >= 0) return true; for (var k = 0; k < _craft.Length; k++) { ref readonly var c = ref _craft[k]; if (c.Number != 0 && (!Aloft(c) || c.Doing == CraftDoing.Ropes) && Dist(c.X, c.Z, x, z) - CraftKindOf(c).Long * HullShare < reach) return true; } return false;
     }
     private float OursClear => MathF.Max(0.1f, Cv.Ours);
     /// <summary>A rocket that arrives at bug i in t seconds bursts nowhere near ours: not where the bug is now, not where it will be, nor between.</summary>
@@ -61,7 +61,7 @@ public sealed partial class BattleSim
 
     private void CoverLooks(in CraftSlot c, ref CoverSlot v)
     {
-        var man = v.Squad1 > 0 && _squads[v.Squad1 - 1] is { Leader: >= 0 } q && (uint)q.Leader < (uint)FirstBug && _b[q.Leader].Able ? q.Leader : Closest(v.X, v.Z, v.Round + Cv.MenNear, Side.Humans, true); v.By1 = man + 1; // whose its hits are: the men under it
+        var man = v.Squad1 > 0 && _squads[v.Squad1 - 1] is { Leader: >= 0 } q && (uint)q.Leader < (uint)FirstBug && _b[q.Leader].Able && _b[q.Leader].Where != WhereIs.Aircraft /* v0310-lift: not one who flies: the bugs would look for them far off */ ? q.Leader : Closest(v.X, v.Z, v.Round + Cv.MenNear, Side.Humans, true); v.By1 = man + 1; // whose its hits are: the men under it
         if (!Marked(v.Mark1, v.MarkId) || Dist(_s[v.Mark1 - 1].X, _s[v.Mark1 - 1].Z, v.X, v.Z) > v.Round) v.Mark1 = 0; if (!Marked(v.Door1, v.DoorId) || Dist(_s[v.Door1 - 1].X, _s[v.Door1 - 1].Z, v.X, v.Z) > v.Round) v.Door1 = 0;
         int a1 = -1, a2 = -1, a3 = -1, d1 = -1, d2 = -1, h1 = -1, h2 = -1; float s1 = 1e9f, s2 = 1e9f, s3 = 1e9f, t1 = 1e9f, t2 = 1e9f, u1 = 1e9f, u2 = 1e9f;
         for (var n = 0; n < _houses.Length; n++)

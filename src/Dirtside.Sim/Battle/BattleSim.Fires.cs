@@ -76,11 +76,15 @@ public sealed partial class BattleSim
         if (best <= 0) return p.Mid; var off = Vector2.Distance(to, p.Mid); var pull = off <= f.SnapFull ? 1 : 1 - (off - f.SnapFull) / MathF.Max(0.1f, f.SnapNone - f.SnapFull); var moved = mark with { Mid = Vector2.Lerp(p.Mid, to, pull) }; /* v0.1.2 (B8): the mark rebuilt for the moved patch, so the counts never test a stale one */ return Inside(moved, d.Danger, Side.Humans) > Inside(mark, d.Danger, Side.Humans) ? p.Mid : moved.Mid;
     }
 
+    /// <summary>v0.3.10 (v0310-lift, v0310-strike): he flies over it: nothing that lands there reaches him. Not one aboard an aircraft that stands on the ground or hangs over its ropes: he is in danger like anybody there.
+    /// The same test for what the line shows (Inside) and for what the crew plan by (LooksAt, CrewWay).</summary>
+    private bool FlyingOver(in Body b) => b.Where == WhereIs.Aircraft && CraftAt(b.Within) is var k and >= 0 && Aloft(_craft[k]) && _craft[k].Doing != CraftDoing.Ropes;
+
     /// <summary>How many of a side are in the landing patch or within extra metres of its edge (v0.1.2, B8: the mark's own <see cref="LandMark.Holds"/>, the test the picture's halos use too).
     /// Of the enemy, only those somebody sees.</summary>
     private int Inside(in LandMark m, float extra, Side side)
     {
-        var n = 0; var bugs = side == Side.Bugs; for (var i = bugs ? FirstBug : 0; i < (bugs ? _b.Length : FirstBug); i++) { ref var b = ref _b[i]; if (!b.Alive || b.Gone) continue; if (!m.Holds(new Vector2(b.X, b.Z), extra)) continue; if (!bugs || Watched(b.X, b.Z)) n++; }
+        var n = 0; var bugs = side == Side.Bugs; for (var i = bugs ? FirstBug : 0; i < (bugs ? _b.Length : FirstBug); i++) { ref var b = ref _b[i]; if (!b.Alive || b.Gone) continue; if (FlyingOver(b)) continue; if (!m.Holds(new Vector2(b.X, b.Z), extra)) continue; if (!bugs || Watched(b.X, b.Z)) n++; }
         return n;
     }
 
