@@ -26,7 +26,7 @@ Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftLift.cs` (the order, the t
 | **Door guns** | Two machine guns, 80 m, five rounds a second each, each on its own side, sixty degrees each way. Only while it stands with its doors open or hangs over its ropes |
 | **Supply route** (nobody in hand) | One lifter, which waits in its bay. It flies when the stores within 60 m of the place hold under half the cartridges its two crates bring and a squad is there, or when a man lies there who needs a hospital and a medic is near enough to bring him (only medics carry; else "No medics there", and it stays at home). Ropes: crates only. It goes on until "Come home", given wherever it is: rolling out, standing there, or on its way back already. **Never more routes than lifters:** a click more is refused, or takes the place of a route that has no lifter now. Its lifter lost, or its hangar: another takes the route, a new one too |
 | **Crates** | Filled in the bay (8 s each) as the ammunition drop is: 80 cartridges, 30 shells, 20 rockets, or what there is. **Paid out of our stores then.** Rolled out beside the ramp as ammo crates, or lowered on the hook one by one. Brought home unused, not flying after all, or the route stopped: back into the stores at once, and what finds no room lies in a pile. Its hangar fell meanwhile: they stand beside it |
-| **Wounded on a route** | The medics there bring them to where its ramp will be from the moment it is in the air. Four racks, then six seats; the colony's own people too. It stands longer, 40 s at most, for one who is nearly there. Then it lands by the ship's bay; medics, or after two seconds labourers, bring them in |
+| **Wounded on a route** | The medics there bring them to where its ramp will be from the moment it is in the air. Four racks, then six seats; the colony's own people too. It stands longer, 40 s at most, for one who is nearly there. Then it lands by the ship's bay; only a medic brings them in |
 | **A route stays at home** | A known Rocket bug reaches the place, 10 bugs seen there, no ammunition, no room: `CraftView.Why` says which. Chased off, it flies again after 30 s |
 
 **No lifter goes anywhere unasked:** a trip is one click, a route is the player's standing order for supplies and wounded (plan 5.1). It attacks nothing on its way.
@@ -94,7 +94,7 @@ must hang or stand (`OverIt`, `Still...`), how finely it looks for a place (`Spo
 | `CraftSlots.cs` | `Flown`, `GunAt`, `GunLeft`, `GunRight` at the end of `CraftSlot` |
 | `WarView.cs`, `View.cs`, `interface.json` | `CraftWhy` (5), `CraftView.Crates`, `.Hook`; `BodyJob.Roping`, "On the rope". Protocol stays 9 |
 | `BattleSim.cs` | Each man aboard has a height of his own (`AboardHigh`; the contract's `AboardLift` put all of them at the aircraft's middle); one in a rack isn't put on a carried stretcher's bed |
-| `Men.cs` | Three calls: he lets go of the rope; a labourer drags a wounded man; he is being fetched |
+| `Men.cs` | Two calls: he lets go of the rope; he is being fetched |
 | `Orders.cs` | `LiftTold`, beside the other two that hear a person's own order |
 | `Rescue.cs` | A lifter's ramp is a place to carry to (`LifterRamp - k`); a labourer may have hold of a man; racks in the stretchers' list |
 | `V0310Data.cs`, `craft.json`, `settings.json`, `war.json` | 68 more numbers in `craft.lifting`, each with its line; the row `lift` and its word |
@@ -127,8 +127,7 @@ Release build: 0 errors, 18 warnings, as main. Number check, run again after the
 | `_tripSays` | squad: what it was told while aboard | `LiftClears`, Squad; `LetBe` (its trip ends, it leaves it, it is fetched anew); `Retold`; `LiftStops`; once a second with `_tripOf` |
 | `_trips[]` NextX, NextZ, NextRopes, Warned | trip | with the trip; the first three are read only by `TripEnds` |
 | `_padAt` (8), `_padN` | places, gathered each tick; not saved | `PadsNow` |
-| `_tripMan` | body of ours | `LiftClears`, Body: raised, freed, and carried with him when he moves (`MovedBody0310`); `TripGiven`, `LetBe`, `GetsOff`, `HandsDrag` |
-| `_tripMan[].Of` (Drags) | names a wounded man by his Id | `HandsDrag`, five ticks at most after he is up, dead, in bed or a medic's |
+| `_tripMan` | body of ours | `LiftClears`, Body: raised, freed, and carried with him when he moves (`MovedBody0310`); `TripGiven`, `LetBe`, `GetsOff` |
 | `CraftSlot.Flown`, `GunAt`, `GunLeft`, `GunRight` | aircraft; the guns' name a bug by its Id | `FreeCraft`; `Flown` when it is coaled; the guns' when its doors shut, and asked by Id before each round |
 | `_medicWard` with a ramp (old array) | medic; names an aircraft's place | asked each second (`RampOpen`): closed or gone, another place is found |
 | `_tripTrees`, `_tripTreesOf` (16) | squares of the map; not saved | written over, the oldest first; the planet's trees don't change |

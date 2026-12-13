@@ -473,10 +473,17 @@ public readonly record struct CallInfo(int Number, string Name, string Shown, st
     public int HangsIn(CraftLoad load) => load <= CraftLoad.BigBomb ? (int)(Hanging >> (int)load * 8 & 255) : 0;
 }
 /// <summary>v032-orbit: one call on its way. Serial: never reused in one war. X, Z to ToX, ToZ: its stroke. Lands: seconds to the first landing, out of Of (the smoke's delay); Until: seconds
-/// to the last. Marker: the body Id of the man who points it out, or -1. Over: the battle second the lead craft is over the run's start (bombing); Speed, Height: the craft's (m/s, m).
+/// to the last. Marker: the body Id of the man who points it out, or -1. Over: the battle second the lead craft is over the run's start (bombing); Speed: the craft's (m/s); Height: the one level on the map they all bomb from (m, as Ground), Fall: how
+/// long their bombs fall (s; v0.3.10): both 0 until the smoke stands.
 /// Mark: where it lands.</summary>
 public readonly record struct CallNow(int Serial, int Number, CallKind Kind, CallStage Stage, float X, float Z, float ToX, float ToZ, float Lands, float Of, float Until, int Marker, double Over, float Speed, float Height, LandMark Mark,
-    CraftLoad Load = CraftLoad.Crew, int Craft = -1); // v0.3.10 (contract): what it drops, and the Number of the aircraft that flies it (-1: the ship's own, or none yet)
+    CraftLoad Load = CraftLoad.Crew, int Craft = -1, float Fall = 0); // v0.3.10 (contract): what it drops, and the Number of the aircraft that flies it (-1: the ship's own, or none yet)
+/// <summary>v0.3.10 (v0310-art-ship): a bombing run of the ship's, what the rules (BattleSim.War.Overhead.cs RunLevel) and the picture (Flight/AirPart.Ship.cs) must hold alike.</summary>
+public static class BombRun
+{
+    /// <summary>The craft are at their level this many metres before the first bomb can leave, and keep it as far past the line's end.</summary>
+    public const float Ease = 40;
+}
 /// <summary>v032-orbit: what a Call would do if given now: whether it can, why not, the man who would point it out (body Id, -1 none), the seconds until it lands, bugs seen and ours inside,
 /// where it lands and the danger reach round it (m). v0.3.10 (v0310-hand; strike and lift fill them): Load, what would be dropped (the crew's choice told); Sparrows, how many come; Trips, how often a Lifter Mach 1 flies (0 not told).</summary>
 public readonly record struct CallGuess(bool Can, string Why, int Marker, float Seconds, int Enemies, int Ours, LandMark Mark = default, float Danger = 0, CraftLoad Load = CraftLoad.Crew, int Sparrows = 0, int Trips = 0);
@@ -586,7 +593,8 @@ public readonly record struct CraftView(int Number, CraftKind Kind, float X, flo
     CraftTask Task = CraftTask.None, float TaskX = 0, float TaskZ = 0, float TaskToX = 0, float TaskToZ = 0, float TaskReach = 0, int TaskGroup = -1, int Call = 0, bool Ropes = false, float GunYaw = 0, float GunPitch = 0,
     CraftWhy Why = CraftWhy.None,
     float DoorYaw = 0, float DoorPitch = 0, // v0310-cover: where a Billygoat's manned door gun points, as GunYaw and GunPitch: to the left the left one, to the right the right one, 0 neither. Not for the bugs
-    byte Crates = 0, float Hook = 0); // v0310-lift: ammunition crates aboard a Lifter Mach 1; how far down its hook is (m), the next crate on it. Neither is shown to the bugs' side
+    byte Crates = 0, float Hook = 0, // v0310-lift: ammunition crates aboard a Lifter Mach 1; how far down its hook is (m), the next crate on it. Neither is shown to the bugs' side
+    ushort Rounds = 0, byte Rockets = 0, byte Passes = 0, byte Belts = 0); // v0310-hand: what a Billygoat's gun and pods hold; for how many passes a Sparrow has its Load, and shells for its cannon. Not for the bugs' side
 
 /// <summary>v0310-strip: one strip. Number: its building's. X, Z (the home end) to ToX, ToZ, facing Yaw; Height, ToHeight: the levelled ground at the two ends (metres above sea level). Laid, Broken: a
 /// bit for each piece from the home end; Longest: its longest sound run (m). Rolls: the Number of the aircraft that has it now (-1 none); KeepUp: how many Sparrows are kept circling.
@@ -621,8 +629,9 @@ public readonly record struct BayNow(BayState State, CraftKind Kind = CraftKind.
 /// Held (v0310-hand): it can't be taken down now: an aircraft is in it, on its way in or out, or being made there.</summary>
 public readonly record struct HangarNow(int Number, int Strip, BayNow Left, BayNow Right, bool Held = false);
 
-/// <summary>v0310-asks: what a sergeant asks for. Squad: his group; Who: the sergeant's first number (BodyView.Born, or his Id when that is 0). X, Z to ToX, ToZ: where he wants it. Since, Until: battle seconds.</summary>
-public readonly record struct AskNow(int Number, int Squad, int Who, AskWhat What, float X, float Z, float ToX, float ToZ, float Since, float Until, AskState State);
+/// <summary>v0310-asks: what a sergeant asks for. Squad: his group; Who: the sergeant's first number (BodyView.Born, or his Id when that is 0). X, Z to ToX, ToZ: where he wants it. Since, Until: battle seconds.
+/// Load (v0310-hand, for asks to fill): what he wants dropped, the cannon when bugs are too near for bombs; Crew: the crew choose.</summary>
+public readonly record struct AskNow(int Number, int Squad, int Who, AskWhat What, float X, float Z, float ToX, float ToZ, float Since, float Until, AskState State, CraftLoad Load = CraftLoad.Crew);
 
 /// <summary>v0310-bugs: one square of wood that burned down: its place in the grid of ILand.TreeCell (64 m): x / 64 and z / 64, rounded down.</summary>
 public readonly record struct BurntWood(int CellX, int CellZ);

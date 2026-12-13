@@ -14,11 +14,11 @@ public sealed partial class DevPart
     /// <summary>A readout is under the mouse now: the ordinary hover label keeps quiet.</summary>
     public static bool Reading { get; private set; }
 
-    private void Point(PlayContext c, PlayInput input) { _mind = _think && _tool == Tool.None && !input.OverPanel && !c.MapOpen && c.Direct == DirectView.None ? c.Pick(input.Mouse, 18) : -1; Reading = _mind >= 0; }
+    private void Point(PlayContext c, PlayInput input) { _pointing = _think && _tool == Tool.None && !input.OverPanel && !c.MapOpen && c.Direct == DirectView.None; /* v0.3.10 (v0310-hand, DevThink.Craft.cs) */ _mind = _think && _tool == Tool.None && !input.OverPanel && !c.MapOpen && c.Direct == DirectView.None ? c.Pick(input.Mouse, 18) : -1; Reading = _mind >= 0; }
 
     private void Think(PlayContext c, IUi paper)
     {
-        if (_mind < 0 || paper is not Ui ui || ui.Project is not { } project) return; BodyView b = default; var found = false; foreach (ref readonly var x in c.Battle.Bodies) if (x.Id == _mind) { b = x; found = true; break; }
+        if (paper is not Ui ui || ui.Project is not { } project || ThinkCraft(c, ui, project) || _mind < 0) return; BodyView b = default; var found = false; foreach (ref readonly var x in c.Battle.Bodies) if (x.Id == _mind) { b = x; found = true; break; }
         if (!found || b.Act == Act.Dead || !((ICommanded)_sim!).CopyThought(_mind, out var t)) { Reading = false; return; }
         if (_mind != _mindWas || Environment.TickCount64 - _mindAt > 250) { _mindWas = _mind; _mindAt = Environment.TickCount64; Words(b, t); } // four times a second is enough to read
         var kind = c.Battle.Kinds[b.Kind]; var on = new Vector2((float)b.X, (float)b.Z); if (!project(on, b.Lift, out var foot) || !project(on, b.Lift + kind.Height, out var head)) return; ui.Ring(on, MathF.Max(0.5f, kind.Radius) + 0.4f, Orange, 2);

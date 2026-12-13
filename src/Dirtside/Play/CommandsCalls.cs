@@ -29,6 +29,7 @@ public sealed partial class Commands
             aim.Bar = !aim.Bar; aim.LitFor = aim.Bar ? MathF.Max(0, InterfaceData.Now.Calls.LitSeconds) : 0; if (aim.Bar) c.Deeds.Did("calls lit");
         }
         if (aim.Bar && plain) { var most = Math.Min(9, Math.Min(aim.InfoN, aim.Infos.Length)); for (var n = 1; n <= most; n++) { var key = NumberNames[n]; if (!input.Pressed.Contains(key)) continue; input.Take(key); PickCall(aim, n - 1); break; } } // only the numbers of the calls shown; the rest stay group keys
+        if (plain) RadioKeys(c, aim, input); // v0.3.10 (v0310-hand, RadioLine.cs): 9 and 0 while a sergeant asks
         CallNumbers(aim, input); // v0.3.10 (v0310-hand): the loads, land or ropes
         if (_hand != Hand.Call || aim.InHand < 0) CallAway(aim); // put away, or its tile has gone
         MapCall(c, aim); // a click on a map whose answer was still on its way (online)
@@ -54,7 +55,7 @@ public sealed partial class Commands
         var aim = CallAim.Of(c); if (c.War is not { } war || aim.InHand < 0) { CallAway(aim); return; }
         if (input.RightPressed) { input.RightPressed = input.RightReleased = false; CallAway(aim); return; }
         if ((c.MapOpen || input.Lost) && _callFrom is not null) { _callFrom = null; _callDrag = false; } // v0.3.10 (v0310-hand): the big map opened over a line being drawn, or another program came in front: the line goes, nothing is called
-        var kind = aim.Kind(aim.InHand); if (kind == CallKind.Lift) CallSquads(aim); if (_callFrom is null) _callSquad = kind == CallKind.Cover && !input.OverPanel ? CallSquad(c, input.Mouse) : -1;
+        var kind = aim.Kind(aim.InHand); if (kind == CallKind.Lift) CallSquads(c, aim); if (_callFrom is null) _callSquad = kind == CallKind.Cover && !input.OverPanel ? CallSquad(c, input.Mouse) : -1;
         if (_callFrom is null && (input.OverPanel || _at is null)) { aim.Point(null, default, -1, false); return; }
         if (input.LeftPressed && _at is { } press) { _callFrom = press; _callPress = input.Mouse; _callDrag = false; input.LeftPressed = false; }
         if (_callFrom is not null && Vector2.Distance(_callPress, input.Mouse) >= ClickPixels) _callDrag = true; // a hand that trembles from far off doesn't draw a line
@@ -63,7 +64,7 @@ public sealed partial class Commands
         {
             input.LeftReleased = false; _callFrom = null; var n = aim.Orders(from, end, aim.Squad, _callOrders); var why = n == 0 ? CallAim.OnlySquads : ""; var given = 0; // Lift: one for each squad in hand
             for (var k = 0; k < n; k++) { var g = war.GuessCall(_callOrders[k]); if (g.Can || CallAim.Unanswered(g) /* an online guest whose host hasn't answered this stroke yet: the host weighs the call itself (CallOrder) */) { c.Battle.Give(_callOrders[k]); given++; } else if (why == "") why = g.Why; }
-            if (given > 0) { _sent = from; _sentAt = _now; _sentWar = true; } if (why != "") Say(why); _callDrag = false; aim.Point(null, default, -1, false);
+            if (given > 0) { _sent = from; _sentAt = _now; _sentWar = true; AirBook.Of(c).Stale(); } if (why != "") Say(why); _callDrag = false; aim.Point(null, default, -1, false);
             if (given > 0 && !input.Shift) CallAway(aim); // refused: still in hand, for another spot
         }
     }

@@ -11,7 +11,7 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed partial class DevPart : IPlayPart
 {
-    private enum Tool { None, Put, Burst, Kill, Hurt, Heal, Bring }
+    private enum Tool { None, Put, Burst, Kill, Hurt, Heal, Bring, Airfield /* v0.3.10 (v0310-hand) */ }
     private static readonly Vector4 Orange = Ui.Glow, Bone = Ui.Bone, Dim = new(0.50f, 0.47f, 0.42f, 1);
     private static readonly (CheatKind Kind, string Name)[] Switches =
     [
@@ -60,6 +60,7 @@ public sealed partial class DevPart : IPlayPart
         switch (_tool)
         {
             case Tool.Put: if (Headroom.Refuse(Counts[_count]) is { } no) Say(no); else Do(c, new Cheat(CheatKind.Put, _what, Counts[_count], at.X, at.Y)); break;
+            case Tool.Airfield: Do(c, new Cheat(CheatKind.Airfield, X: at.X, Z: at.Y)); break;
             case Tool.Burst: Do(c, new Cheat(CheatKind.Burst, X: at.X, Z: at.Y, Size: Sizes[_size])); break;
             case Tool.Kill or Tool.Hurt or Tool.Heal: Do(c, new Cheat(_tool == Tool.Kill ? CheatKind.Kill : _tool == Tool.Hurt ? CheatKind.Hurt : CheatKind.Heal, X: at.X, Z: at.Y, Size: _radius)); break;
             case Tool.Bring:
@@ -103,6 +104,7 @@ public sealed partial class DevPart : IPlayPart
         ui.Space(); ui.Text("Time", Bone, 15); if (ui.Button("One tick")) { c.Speed = 0; c.Watch.Steps++; } foreach (var (name, v) in Speeds) { ui.SameLine(); if (Lit(ui, name, MathF.Abs(c.Speed - v) < 0.001f)) c.Speed = v; }
         if (c.War is not null && s.Teachable.Count > 0) { ui.Space(); ui.Text("Teach the hive (what it would learn from its losses)", Bone, 15); for (var i = 0; i < s.Teachable.Count; i++) { if (i % 4 != 0) ui.SameLine(); if (ui.Button("Teach the hive: " + s.Teachable[i])) Do(c, new Cheat(CheatKind.Teach, i)); } }
         if (c.War is not null) { ui.Space(); ui.Text("Ages", Bone, 15); if (ui.Button("Next age now")) Do(c, new Cheat(CheatKind.AgeUp)); ui.SameLine(); if (ui.Button("The Hive grows now")) Do(c, new Cheat(CheatKind.HiveGrows)); } // v0.3.3 (v033-ages)
+        if (c.War is not null) { ui.Space(); ui.Text("Aircraft (click where the airstrip begins, near the base)", Bone, 15); Pick(ui, "Airstrip, hangars and aircraft here", Tool.Airfield); } // v0.3.10 (v0310-hand)
         ui.Space(); ui.Text("The battle", Bone, 15); if (ui.Button("End it: won")) Do(c, new Cheat(CheatKind.Win)); ui.SameLine(); if (ui.Button("End it: lost")) Do(c, new Cheat(CheatKind.Lose)); ui.SameLine(); if (ui.Button($"Start again (number {c.Setup.Seed})")) c.Begin(c.Setup);
     }
 
@@ -111,7 +113,7 @@ public sealed partial class DevPart : IPlayPart
 
     private void Held(IUi ui)
     {
-        if (_at is not { } at) return; var (r, words) = _tool switch { Tool.Put => (2f, $"{Counts[_count]} x {_sim!.Puttable[_what].Name}"), Tool.Burst => (2.3f * MathF.Cbrt(Sizes[_size]), SizeNames[_size]), Tool.Bring => (4f, "Move them here"), _ => (_radius, _tool.ToString()) };
+        if (_at is not { } at) return; var (r, words) = _tool switch { Tool.Put => (2f, $"{Counts[_count]} x {_sim!.Puttable[_what].Name}"), Tool.Burst => (2.3f * MathF.Cbrt(Sizes[_size]), SizeNames[_size]), Tool.Bring => (4f, "Move them here"), Tool.Airfield => (12f, "Airstrip from here"), _ => (_radius, _tool.ToString()) };
         ui.Ring(at, r, Orange, 2.5f); if (_tool == Tool.Burst) ui.Ring(at, 7.2f * MathF.Cbrt(Sizes[_size]), Orange with { W = 0.35f }, 1.5f); ui.Word(at, 2, words, Orange, 15); if (!_open && _saidFor > 0) ui.Word(at, 4, _said, Orange, 15);
     }
 

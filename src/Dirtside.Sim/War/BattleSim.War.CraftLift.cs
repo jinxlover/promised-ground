@@ -174,7 +174,7 @@ public sealed partial class BattleSim
     partial void StepTrips()
     {
         TripSize(); var now = _tick * Dt; for (var t = 0; t < _trips.Length; t++) { if (_trips[t].Number == 0) continue; if (_trips[t].Kind == TripKind.Fetch) FetchStep(t, now); else RouteStep(t, now); }
-        for (var k = 0; k < _craft.Length; k++) if (IsLifter(_craft[k])) LifterStep(k, now); if (_tick % 20 == 3) for (var q = 0; q < _tripOf.Length; q++) if (_tripOf[q] != 0 && TripAt(_tripOf[q]) < 0) { _tripOf[q] = 0; _tripSays[q] = SaysNothing; } PadsNow(); HandsDrag(); // the labourers who bring the wounded in from the ramp: CraftLiftRoute.cs
+        for (var k = 0; k < _craft.Length; k++) if (IsLifter(_craft[k])) LifterStep(k, now); if (_tick % 20 == 3) for (var q = 0; q < _tripOf.Length; q++) if (_tripOf[q] != 0 && TripAt(_tripOf[q]) < 0) { _tripOf[q] = 0; _tripSays[q] = SaysNothing; } PadsNow();
     }
 
     /// <summary>Every lifter, every tick: how far it has flown on its coal; its guns; and whoever is still aboard with no trip to let him out gets out where it stands.</summary>
@@ -197,9 +197,10 @@ public sealed partial class BattleSim
     /// <summary>Of those still to come aboard, how many could be at its ramp before its doors shut: it doesn't stand open for one who is far off.</summary>
     private int ComeYet(in TripSlot p, in CraftSlot c) { var n = 0; var near = _d.Lifting.Reach * _d.Lifting.Late; for (var k = 0; k < Infantry; k++) { if (_tripOf[k] != p.Number) continue; var q = _squads[k]; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Where != WhereIs.Aircraft && !_tripMan[i].There && Dist(_b[i].X, _b[i].Z, c.X, c.Z) < near) n++; } return n; }
 
-    private static void TripTask(ref CraftSlot c, in TripSlot p)
+    /// <summary>Where it is told to go, for the player's side. A route: the place it flies to now, near the one he clicked; the clicked one itself between trips, and when he moved the route while this trip still ends at the old place.</summary>
+    private void TripTask(ref CraftSlot c, in TripSlot p)
     {
-        var told = p.Kind == TripKind.Route && p.Stage is not (TripStage.Goes or TripStage.Puts or TripStage.Ropes); c.Task = p.Kind == TripKind.Fetch ? CraftTask.Lift : CraftTask.Route; c.TaskX = p.FromX; c.TaskZ = p.FromZ; c.TaskToX = told ? p.X : p.ToX; c.TaskToZ = told ? p.Z : p.ToZ; c.TaskSquad1 = p.Squad1; c.Ropes = p.Ropes;
+        var told = p.Kind == TripKind.Route && (p.Stage is not (TripStage.Goes or TripStage.Puts or TripStage.Ropes) || Dist(p.ToX, p.ToZ, p.X, p.Z) > TripReach(p.Ropes) + 1); c.Task = p.Kind == TripKind.Fetch ? CraftTask.Lift : CraftTask.Route; c.TaskX = p.FromX; c.TaskZ = p.FromZ; c.TaskToX = told ? p.X : p.ToX; c.TaskToZ = told ? p.Z : p.ToZ; c.TaskSquad1 = p.Squad1; c.Ropes = p.Ropes;
     }
 
     private const float AskedLast = 100000; // metres, farther than any map is wide: it only puts one behind all others
@@ -262,7 +263,7 @@ public sealed partial class BattleSim
     {
         ref var c = ref _craft[k]; var d = _d.Lifting; if (c.Breaks > 0) return false; p.Held += LandLook * Dt; if (CountNear(x, z, ropes ? d.Upon : d.BugsNear, Side.Bugs) >= Math.Max(1, d.Bugs)) { c.Wait = CraftWhy.BugsThere; High(k, x, z); return false; }
         var why = TripPlaceWhy(x, z, ropes, t, TripRoom.Now, ref yaw); var turn = why != "" && TripPlaceWhy(x, z, ropes, t, TripRoom.InTurn, ref yaw) == ""; if (why == "" && !ropes && SomebodyUnder(x, z, d.Square / 2 - UnderEdge)) { if (p.Held < d.StepAside) { High(k, x, z); return false; } why = LiftNoRoom; } // whoever stands there steps aside (KeepsClear): a moment first
-        if (why != "") { if (TripPlace(wantX, wantZ, ropes, t, TripReach(ropes), out var nx, out var nz, ref yaw, out _) && (nx != x || nz != z)) { x = nx; z = nz; } else if (turn) { c.Wait = CraftWhy.StripBusy; p.Held = MathF.Max(0, p.Held - LandLook * Dt); High(k, x + MathF.Sin(k * 2.4f) * d.Aside, z + MathF.Cos(k * 2.4f) * d.Aside); return false; } /* beside it, out of the way of the one that rises */ else c.Wait = CraftWhy.NoRoom; High(k, x, z); return false; }
+        if (why != "") { /* waiting its turn, it looks for another place only now and then (lifting.turnLook): the turn itself comes by the look above */ if ((!turn || (_tick / LandLook + t) % Math.Max(1, (int)MathF.Round(d.TurnLook / MathF.Max(0.1f, d.Look))) == 0) && TripPlace(wantX, wantZ, ropes, t, TripReach(ropes), out var nx, out var nz, ref yaw, out _) && (nx != x || nz != z)) { x = nx; z = nz; } else if (turn) { c.Wait = CraftWhy.StripBusy; p.Held = MathF.Max(0, p.Held - LandLook * Dt); High(k, x + MathF.Sin(k * 2.4f) * d.Aside, z + MathF.Cos(k * 2.4f) * d.Aside); return false; } /* beside it, out of the way of the one that rises */ else c.Wait = CraftWhy.NoRoom; High(k, x, z); return false; }
         if (Dist(c.X, c.Z, x, z) > d.Over) { High(k, x, z); return false; } c.Wait = CraftWhy.None; return true;
     }
     /// <summary>Ticks between two looks at its landing place, and of its door guns (lifting.look).</summary>

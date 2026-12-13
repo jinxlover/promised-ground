@@ -6,10 +6,10 @@ namespace Dirtside.Sim.Battle;
 /// <summary>v0.3.2 (v032-orbit, G01): one call from orbit on its way. On: the slot is used. Stage: <see cref="CallStage"/>. Number: its row in war.json calls; Serial: never reused in a war.
 /// Marker: the body slot of the man pointing it out (-1 none); By: the body whose name its rounds go by (the last man who pointed; a Sparrows' line: -1 when nobody did). X, Z, ToX, ToZ: the stroke (a run's end already at its
 /// fixed length). Mark: seconds pointed so far. StageAt: the battle second the stage began. Asked: the battle second it was called (overhead.markMost counts from it). Lands, Until: battle seconds of the first and last landing. Over: the second the lead craft is
-/// over the run's start. ReadyWas: the call's cooldown before this one began (given back when it is called off). Paid*: what it cost, given back when called off.</summary>
+/// over the run's start. Level, Fall: how high on the map a run's craft fly (m) and how long their bombs fall (v0.3.10, RunLevel). ReadyWas: the call's cooldown before this one began (given back when it is called off). Paid*: what it cost, given back when called off.</summary>
 internal struct CallSlot
 {
-    public bool On, Ashed; public byte Stage; public int Serial, Number, Marker, By; public float X, Z, ToX, ToZ, Mark, StageAt, Lands, Until, Over, ReadyWas, Yaw, Asked;
+    public bool On, Ashed; public byte Stage; public int Serial, Number, Marker, By; public float X, Z, ToX, ToZ, Mark, StageAt, Lands, Until, Over, ReadyWas, Yaw, Asked, Level, Fall;
     public int PaidIron, PaidCopper, PaidCoal, PaidFood, PaidSteel, PaidCartridges, PaidShells, PaidRockets;
     // ---- v0.3.10 (v0310-strike): a line our own Sparrows fly (its row's kind is Strike; BattleSim.War.CraftStrike.cs). Nought in every other call.
     /// <summary>Load: what they drop. Many: how many were sent, each with its own part of the line. Waits: nobody points yet, they are too far off. Known: no man is needed, a Rocket bug's own mark shows where.
@@ -186,7 +186,7 @@ public sealed partial class BattleSim
     /// <summary>What a Call would do if given now (the aim's line and halos).</summary>
     public CallGuess GuessCall(in Told o)
     {
-        if (o.Kind != OrderKind.Call) return new CallGuess(false, CallUnknown, -1, 0, 0, 0); if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new CallGuess(false, CallOffMap, -1, 0, 0, 0);
+        if (o.Kind == OrderKind.AskSend) return AskGuess(o); /* v0.3.10 (v0310-hand): what Send would do (BattleSim.War.AskLine.cs) */ if (o.Kind != OrderKind.Call) return new CallGuess(false, CallUnknown, -1, 0, 0, 0); if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new CallGuess(false, CallOffMap, -1, 0, 0, 0);
         var why = CallWhyNot(o.What, out _); if (CallRow(o.What) is not { } r) return new CallGuess(false, why, -1, 0, 0, 0);
         if (FliesCall(r.Kind)) // v0.3.10 (v0310-strike): our own aircraft
         {
@@ -326,17 +326,26 @@ public sealed partial class BattleSim
             }
             case CallKind.Bombing:
             {
-                float dx = c.ToX - c.X, dz = c.ToZ - c.Z, len = MathF.Max(1, MathF.Sqrt(dx * dx + dz * dz)); float ax = dx / len, az = dz / len, rx = az, rz = -ax; var speed = MathF.Max(10, o.FlightSpeed); var high = MathF.Max(5, o.FlightHeight);
-                var fall = MathF.Sqrt(2 * high / global::Dirtside.Sim.Planet.Gravity); var craft = Math.Max(1, o.FlightCraft); var all = Math.Clamp(r.Rounds, 1, 64); var edge = _g.Half - 2; var spread = MathF.Max(0, r.Spread);
+                // v0.3.10 (v0310-art-ship): first where each bomb lands, then the one level and the one fall of the whole run (RunLevel), so that each leaves the craft's bay and only ever downward, whatever the ground does.
+                float dx = c.ToX - c.X, dz = c.ToZ - c.Z, len = MathF.Max(1, MathF.Sqrt(dx * dx + dz * dz)); float ax = dx / len, az = dz / len, rx = az, rz = -ax; var speed = MathF.Max(10, o.FlightSpeed);
+                var craft = Math.Max(1, o.FlightCraft); var all = Math.Clamp(r.Rounds, 1, 64); var edge = _g.Half - 2; var spread = MathF.Max(0, r.Spread); Span<Vector2> land = stackalloc Vector2[64]; var n = 0; var top = float.MinValue;
+                for (var cr = 0; cr < craft; cr++)
+                {
+                    var across = (cr - (craft - 1) * 0.5f) * o.FlightGap; var each = all / craft + (cr < all % craft ? 1 : 0);
+                    for (var j = 0; j < each; j++)
+                    {
+                        var along = len * (j + 0.5f) / each; float sx = (_dice.Unit() * 2 - 1) * spread, sz = (_dice.Unit() * 2 - 1) * spread;
+                        float x = Math.Clamp(c.X + ax * along + rx * across + sx, -edge, edge), z = Math.Clamp(c.Z + az * along + rz * across + sz, -edge, edge); land[n++] = new Vector2(x, z); top = MathF.Max(top, _g.Drawn(x, z) + 0.1f);
+                    }
+                }
+                (c.Level, c.Fall) = RunLevel(c, top, len, speed, craft, o); n = 0;
                 for (var cr = 0; cr < craft; cr++)
                 {
                     var m = cr - (craft - 1) * 0.5f; var across = m * o.FlightGap; var behind = MathF.Abs(m) * o.FlightGap * 0.8f; var each = all / craft + (cr < all % craft ? 1 : 0);
                     for (var j = 0; j < each; j++)
                     {
-                        var along = len * (j + 0.5f) / each; float sx = (_dice.Unit() * 2 - 1) * spread, sz = (_dice.Unit() * 2 - 1) * spread;
-                        float x = Math.Clamp(c.X + ax * along + rx * across + sx, -edge, edge), z = Math.Clamp(c.Z + az * along + rz * across + sz, -edge, edge); var t = c.Lands + (along + behind) / speed;
-                        float fx = c.X + ax * (along - speed * fall) + rx * across, fz = c.Z + az * (along - speed * fall) + rz * across; fx = Math.Clamp(fx, -edge, edge); fz = Math.Clamp(fz, -edge, edge);
-                        Launch(FlightBomb, x, z, t - now, by, MathF.Max(0.2f, r.Kg), new RoundFrom(fx, _g.Drawn(x, z) + high, fz, t - fall, RoundKind.FlightBomb)); c.Until = MathF.Max(c.Until, t);
+                        var along = len * (j + 0.5f) / each; var t = c.Lands + (along + behind) / speed; var to = land[n++]; var go = along - speed * c.Fall; // where its craft is as it lets it go: off the map too, if the run starts at its edge
+                        Launch(FlightBomb, to.X, to.Y, t - now, by, MathF.Max(0.2f, r.Kg), new RoundFrom(c.X + ax * go + rx * across, c.Level, c.Z + az * go + rz * across, t - c.Fall, RoundKind.FlightBomb)); c.Until = MathF.Max(c.Until, t);
                     }
                 }
                 c.Over = c.Lands; break;
@@ -345,6 +354,25 @@ public sealed partial class BattleSim
             default: Launch(DropCase, c.X, c.Z, c.Lands - now, by, 0, SkyFrom(c.X, c.Z, c.Lands, r.Kind == CallKind.Supply ? RoundKind.DropCrate : RoundKind.KitCrate)); break;
         }
         var seconds = c.Until - now + MathF.Max(0, o.SmokeAfter); _h.Add(new Happening(HappeningKind.Marker, 0.5f, -1, -1, (ushort)Math.Clamp(seconds, 1, 600), c.X, c.Z, 0, default, MathF.Max(1, o.SmokeWide)));
+    }
+
+    /// <summary>v0.3.10 (v0310-art-ship): how high on the map a bombing run's craft fly, all at one level from before the first bomb leaves until after the last, and how long their bombs fall.
+    /// flightHeight over the run's start, or 20 m over the highest ground they cross at that level if that is more. The fall is a plain drop to <paramref name="top"/>, the highest place a bomb
+    /// lands (m): a bomb for lower ground has to leave a little faster downward, none ever leaves upward (through its craft), and they leave evenly, one step of the line apart.</summary>
+    private (float Level, float Fall) RunLevel(in CallSlot c, float top, float len, float speed, int craft, BattleData.OverheadData o)
+    {
+        const float Clear = 20, Step = 2, Spare = 1; float ax = (c.ToX - c.X) / len, az = (c.ToZ - c.Z) / len, half = _g.Half; var level = MathF.Max(_g.Drawn(c.X, c.Z) + MathF.Max(5, o.FlightHeight), top + Clear); var done = float.MaxValue; // from where on the ground is looked at already
+        for (var look = 0; ; look++)
+        {
+            // The higher they fly the longer the bombs fall and the earlier they must be level: look at the ground further back until that asks for no more height.
+            var fall = MathF.Sqrt(2 * (level - top) / global::Dirtside.Sim.Planet.Gravity); var first = -speed * fall - BombRun.Ease; if (!(first < done - 0.01f) || look == 32) return (level, fall); var high = float.MinValue;
+            for (var cr = 0; cr < craft; cr++)
+            {
+                var side = (cr - (craft - 1) * 0.5f) * o.FlightGap; var last = done == float.MaxValue ? len + BombRun.Ease : done;
+                for (var s = first; ; s = MathF.Min(s + Step, last)) { high = MathF.Max(high, _g.Drawn(Math.Clamp(c.X + ax * s + az * side, -half, half), Math.Clamp(c.Z + az * s - ax * side, -half, half))); if (s >= last) break; }
+            }
+            done = first; level = MathF.Max(level, high + Clear + Spare);
+        }
     }
 
     /// <summary>Once a second while the smoke stands: the ring is danger on the Hive's near map, so its bugs that see it go round or out.</summary>
@@ -516,7 +544,7 @@ public sealed partial class BattleSim
             }
             var marker = !bugs && stage == CallStage.Marking && (uint)c.Marker < (uint)_b.Length ? _b[c.Marker].Id : -1;
             into[n++] = new CallNow(c.Serial, c.Number, r.Kind, stage, c.X, c.Z, c.ToX, c.ToZ, lands, MathF.Max(0.1f, r.Delay), until, marker, r.Kind == CallKind.Bombing && stage >= CallStage.Coming ? c.Over : 0,
-                o.FlightSpeed, o.FlightHeight, CallMark(r, c.X, c.Z, c.ToX, c.ToZ), !bugs && r.Kind == CallKind.Bombing ? CraftLoad.Ship : CraftLoad.Crew /* v0.3.10 (v0310-strike): load 8 */);
+                o.FlightSpeed, c.Level, CallMark(r, c.X, c.Z, c.ToX, c.ToZ), !bugs && r.Kind == CallKind.Bombing ? CraftLoad.Ship : CraftLoad.Crew /* v0.3.10 (v0310-strike): load 8 */, Fall: c.Fall);
         }
         return n;
     }
