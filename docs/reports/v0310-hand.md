@@ -6,11 +6,11 @@ Everything the player touches of the aircraft, the strip and the requests. Branc
 |---|---|
 | **1. The strip** | Done, below |
 | **2. The calls: Strike, Cover, Lift** | Done, below (1b). Cover and Lift show since hand3: `canCall` false is out of `war.json` |
-| **3. The hangar** | Done, below (1c), but Keep up: asks (84) makes the rules take it |
+| **3. The hangar** | Done, below (1c); Keep up since asks (84) joined |
 | **4. An aircraft in hand, its gun by hand** | Done, below (1d) |
 | **Review of the last part** | Nine findings, all real (two were the same one): mended, below |
 | 5. Medics aboard | The window's half is done (1d); shows nothing until medics' lifter (83) answers |
-| 6. Radio line | The window's half is done (1e); nobody asks until asks (84) is in. **Keep up** waits for asks |
+| 6. Radio line | Done (1e): asks (84) is in, with it the rules' half and **Keep up** |
 | 7. Keys page, Field book, hover words, F12 | Done, below (1f) |
 
 **Built and read, never run:** nobody has seen any of this in the game.
@@ -67,7 +67,7 @@ The four new fields stand at the ends of `CallInfo` and `CallGuess` (`WarView.cs
 - **Deconstruct says why not**, on both panels and with the tool: "Aircraft inside", "Hangar on it", "Aircraft on it". The rules say whether (`HangarNow.Held`, `StripNow.Held`).
 - **Research:** Flying, Lifter Mach 1, Gunships, Heavy bombs and Ground crews are on the tree (ages 3 and 4). What a research opens names loads too ("Sparrow: rockets"). In Strike's row of loads an unknown one shows the research in the place of its name. **The computer does not learn them yet:** nothing in the rules lets it lay an airstrip, so they would cost it 1,200 s of its research line and buy nothing. They are out of `humanAi.research`; `hangar` may stay in its `works`, as it waits for Flying.
 - **Online and the bugs:** a guest of the ship has all of it; his load tiles have no price, as he holds no battle data. The bug player has none of it.
-- Left out, no dead button: **Keep up.** Its place: the end of `WarPanels.Strip.cs`, before the bays.
+- **Keep up** (the strip's panel, over the bays, once a hangar stands beside it): 0, 1, 2, the one asked for lit; beside the name "1 circling", "No coal", or at 0 "4 coal a minute each". Several strips in hand: each is told. No button more than `craft.keepMost`.
 
 ### Pictures
 Drawn here (`tools/icons/v012/v0310hand.py`): `bay.empty`, `.building`, `.ready`, `.out`, `.loading`, `.mending`, `.waiting`. Everything else the hangar shows came with the aircraft's art (#121, `v0310air.py`): the three cards `card.make.*`, `craft.*`, `load.*`, `call.*`, `lift.*`,
@@ -88,14 +88,15 @@ Files: `Play/CraftHand.cs` (which one is in hand, for everybody), `Play/Commands
   The plan also names its row in the hangar's panel: that panel closes when a squad is taken in hand, so the hangar itself takes the click.
 
 ## 1e. A sergeant's request: what works
-Files: `Play/RadioLine.cs` (the request as the window holds it, the line, the keys), `Play/WarMap.Asks.cs` (its mark), `War/BattleSim.War.AskLine.cs` (what Send would do). **With no request nothing is drawn, and nobody makes one yet (84).**
+Files: `Play/RadioLine.cs` (the request as the window holds it, the line, the keys), `Play/WarMap.Asks.cs` (its mark), `War/BattleSim.War.AsksLay.cs` (asks': what Send would do). **With no request nothing is drawn.**
 
 - **The line:** one plate at the small map's left edge, above the compass and the calls' name. Its picture, "Squad 4 asks for bombs", below it "Quarry, north side" or "240 m north of the ship", **Look** (9), **Send** (0) with the seconds, a thin line of the time left. Too long for its place: smaller letters.
   25 s, then only the map's mark is left until the minute is over; with the calls lit, or once he was looked at, the line comes back.
 - **Its place is kept:** labels and the men's words stay off it, the Commander's panel goes above it, the online chat too. In a window so low that it would reach the Make bar it isn't drawn; the map's mark is.
 - **Look:** the view glides there, near enough to see and wide enough for the whole line, which then lies on the land as Strike's own aim does: width, danger, bugs, ours in red, the known Rocket bug, the seconds or why not. The mouse on the plate shows the same.
 - **Send:** one `AskSend` for one click; the button says "Sent" and takes nothing more for 2 s. Ours inside: red, "Ours are there", and the click looks there. It can't be flown: the reason, in red, and no click.
-- **The seconds and the line are the rules':** the window asks `GuessCall` with the very order Send gives. `AskCall` makes the call of it. **asks: give that same call in `AskSendOrder`, or change it there.** My guess there: for wounded and ammunition a supply route, as that is the only lift without a squad.
+- **The seconds and the line are the rules':** the window asks `GuessCall` with the very order Send gives (the Number in `Group`, `Dir` 0: his own load), and asks' `GuessAsk` answers both. My stand-in for it (`AskLine.cs`) is gone.
+  For wounded and ammunition it is one flight, not a route. When he asks for another load while the line stands, his words change.
 - **On both maps:** his line, circle or square in a ring that breathes. A click looks there. The big map's key says who asks.
 - Not at 16x and 64x, with the big map, the research tree or the menu open, by hand, or with the interface hidden (the marks stay on the maps, but for fast time).
 - Left for others: his **bubble** (C4, 91); the one **click** of the radio (sound, 92): when `RadioLine.Of(c).Ask.Number` is a new one and `OnAir`.
@@ -111,13 +112,12 @@ Files: `Play/RadioLine.cs` (the request as the window holds it, the line, the ke
 
 ### Still to do
 1. Look at every word and mark against what the rules really answer. The first that runs the game sees all of it for the first time.
-2. **Keep up** on the strip's panel, with asks (84): its picture `craft.keep_up` is on the sheet.
-3. "Medics aboard" and "Medics out" show by themselves once medics' lifter (83) answers. The aircraft's signs: picture (89).
+2. "Medics aboard" and "Medics out" show by themselves once medics' lifter (83) answers. The aircraft's signs: picture (89).
 
 ### For others
 - **medics' lifter (83):** `docs/ONLINE.md` 16.2: fill `EnterGuess.Craft` in every answer about an aircraft, refusals too; the order comes with the aircraft's own place at that moment, also when it flies.
 - **picture (89):** signs: answer `IMarks.CraftUnder` (one line in `PlayPart.cs`, 0 until then) with the Number of the aircraft whose sign is there; the hand does the rest.
-- **asks (84):** an aircraft with Task KeptUp says "Circling", and Come home works on it as on any task.
+- *Done: asks (84).* An aircraft with Task KeptUp says "Circling", and Come home works on it as on any task.
 - **An old fault, mended too:** an online guest's first T on a man or a vehicle always said "He can't be driven": `DirectPart.Enter` read `Steering()` before the host could have answered. It now waits, as for an aircraft's gun (`DirectPart.Ask.cs`).
 
 ## Left for others, or for this track's later parts
@@ -233,6 +233,8 @@ All are the window's: made anew with each battle or loaded save (`PlayContext`, 
 | `AirBook._went` (64) | an aircraft's Number, never used again | `Trips`, each tick: its task is over, or it is gone from the list; `Forget` when the tick goes back |
 | `CallAim.SquadMen` (16) | place among the squads in hand | written over with `Squads`; only the first n are read |
 | `DevPart._planes` (64) | place in the list | written over at each look; only the first n are read |
+| `RadioLine._wordsLoad` | the request's load | with `_wordsOf` |
+| `WarPanels._keepCoal` | the price a minute | made again when that number changes |
 | `AskSlot.Load` (the rules') | the one request | `TakeAsk`, and `Fresh0310` when its squad's place is used again |
 | `AirPart.HiddenCraft` (one, static) | an aircraft's Number | `DirectPart.Place`, every frame; `DirectPart.Dispose` |
 | `Counted`, `PassWords`, `EngineWords` (static) | a number | never: the words for a number stay the same |

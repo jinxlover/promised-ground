@@ -47,7 +47,7 @@ public sealed partial class BattleSim
     /// <summary>GuessCall as the given side sees it: the ship's guest only; the bugs get nothing.</summary>
     public CallGuess GuessCall(Side side, in Told call)
     {
-        if (side != Side.Humans || call.Kind is not (OrderKind.Call or OrderKind.AskSend /* v0.3.10 (v0310-hand) */)) return default; var was = Through(side); try { return ((IWar)this).GuessCall(call); } finally { _viewAs = was; }
+        if (side != Side.Humans || call.Kind is not (OrderKind.Call or OrderKind.AskSend /* v0310-asks: what Send would do */)) return default; var was = Through(side); try { return ((IWar)this).GuessCall(call); } finally { _viewAs = was; }
     }
 
     // ================================================================================================================================================================

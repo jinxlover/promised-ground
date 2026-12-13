@@ -110,7 +110,7 @@ public sealed partial class CallMarks
             if (g.Enemies > 0) { if (_bugsFor != g.Enemies) { _bugsFor = g.Enemies; _bugs = g.Enemies == 1 ? "1 bug" : $"{g.Enemies} bugs"; } say3 = _bugs; }
         }
         else if (lift) { if (f.Route) { say2 = "Supply route"; if (f.Ropes) say3 = "Crates only"; } else if (g.Trips > 1) { if (_tripsFor != g.Trips) { _tripsFor = g.Trips; _trips = $"{g.Trips} trips"; } say2 = _trips; } }
-        var ours = kind == CallKind.Strike && g.Ours > 0 ? Commands.AimWords(0, true, true) : ""; if (ui is not Ui { Project: { } project } w || !project(mid, 3, out var spot) || spot.X < -50 || spot.Y < -20 || spot.X > w.Size.X + 50 || spot.Y > w.Size.Y + 50) return;
+        var ours = kind == CallKind.Strike && g.Ours > 0 && (g.Can || g.Why != CallAim.OursThere /* a request says so itself */) ? Commands.AimWords(0, true, true) : ""; if (ui is not Ui { Project: { } project } w || !project(mid, 3, out var spot) || spot.X < -50 || spot.Y < -20 || spot.X > w.Size.X + 50 || spot.Y > w.Size.Y + 50) return;
         Span<LabelLine> lines = [new LabelLine(f.Head, White, 14), new LabelLine(say1, ink1, 16), new LabelLine(ours, Red, 15), new LabelLine(say2, White, 14), new LabelLine(say3, White, 14), new LabelLine(say4, Amber, 14), new LabelLine(rocket ? "Rocket bug" : "", Amber, 14)]; c.Labels.Say(f.Key, spot, Labels.Chosen, lines);
     }
 

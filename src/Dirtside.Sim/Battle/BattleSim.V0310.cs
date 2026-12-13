@@ -111,7 +111,7 @@ public sealed partial class BattleSim
     public int CopyAsks(Span<AskNow> into)
     {
         if (_w is null || BugEyes || _ask.Number == 0 || into.Length == 0) return 0;
-        into[0] = new AskNow(_ask.Number, _ask.Squad1 - 1, _ask.Who, _ask.What, _ask.X, _ask.Z, _ask.ToX, _ask.ToZ, _ask.Since, _ask.Until, _ask.State, _ask.Load /* v0310-hand, for asks */); return 1;
+        into[0] = new AskNow(_ask.Number, _ask.Squad1 - 1, _ask.Who, _ask.What, _ask.X, _ask.Z, _ask.ToX, _ask.ToZ, _ask.Since, _ask.Until, _ask.State, _ask.Load /* v0310-asks */); return 1;
     }
     public int CopyBurntWoods(Span<BurntWood> into) { if (_w is null) return 0; var n = Math.Min(Math.Min(_burntWoodN, MostBurntWoods), into.Length); _burntWoods.AsSpan(0, n).CopyTo(into); return n; }
 

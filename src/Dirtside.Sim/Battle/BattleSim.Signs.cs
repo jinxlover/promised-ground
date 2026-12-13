@@ -59,6 +59,7 @@ public sealed partial class BattleSim
     /// <summary>An order has just come and nothing presses: the sergeant passes it on by hand before he goes.</summary>
     private bool Signals(int i, ref Body b, Squad q)
     {
+        if (AskWaves(b, q)) { Move(i, ref b, 0, 0, false); b.Up = false; b.Burst = 0; Do(ref b, Act.Signal); return true; } // v0310-asks: he asks for an aircraft (BattleSim.War.Asks.cs)
         if (i != q.Leader || q.ToldBy == 0 || _tick - q.Since >= _d.Signs.Signal * ISimView.TicksPerSecond || _tick < q.Since || q.Near > 0 || b.Threat >= 0 || b.Press > _d.Signs.UnderFire * _d.People.Pinned || q.Carried || q.Enter >= 0 || b.Carries >= 0 || b.Load != 0 || b.Climb > 0 || q.Able < 2) return false;
         if (OutOfCover(b) && b.Pose != BodyPose.Stand && b.Act != Act.Signal) return false; Move(i, ref b, 0, 0, false); b.Up = false; b.Burst = 0; Do(ref b, Act.Signal); return true;
     }
