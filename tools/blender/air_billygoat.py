@@ -26,7 +26,7 @@ LAMP = Vector((3.05, -0.40, 0.90))
 DOOR = (1.28, -0.16, 1.03, 2.28)                    # x from, x to, sill, head
 POST = Vector((0.78, 0.56, 1.80))                   # the door gun's pivot
 POD = Vector((0.25, 0.70, 3.205))                   # the rocket box's middle, on the shoulder: what it fires passes over the cockpit, the door guns and the fans
-PILOT, GUNNER = Vector((1.95, 0.0, 1.20)), Vector((3.02, 0.0, 0.98))
+PILOT, GUNNER = Vector((1.95, 0.0, 1.10)), Vector((2.88, 0.0, 0.955))   # the roof stands 1.41 and 1.38 over these floors where their helmets are, and a little more
 CLINKER = Vector((-2.95, 0.0, 1.215))
 
 
@@ -43,8 +43,8 @@ def shell(G):
     p.loft([eight(x, w, zb, zt, cb, ct) for x, w, zb, zt, cb, ct in HULL], "plates")
     cuts = []
     c = Part("cock")
-    c.loft([[(x, y, z) for y, z in ((-w + 0.08, zb), (w - 0.08, zb), (w, zb + 0.14), (w, zt - 0.2), (w - 0.22, zt), (-w + 0.22, zt), (-w, zt - 0.2), (-w, zb + 0.14))]
-            for x, w, zb, zt in ((3.78, 0.42, 1.02, 2.02), (3.15, 0.53, 0.98, 2.34), (1.95, 0.59, 0.98, 2.57), (1.62, 0.59, 0.98, 2.58))], "bone")
+    c.loft([[(x, y, z) for y, z in ((-w + 0.20, zb), (w - 0.20, zb), (w, zb + 0.26), (w, zt - 0.24), (w - 0.24, zt), (-w + 0.24, zt), (-w, zt - 0.24), (-w, zb + 0.26))]
+            for x, w, zb, zt in ((3.78, 0.42, 1.03, 2.09), (3.20, 0.53, 0.94, 2.37), (1.95, 0.59, 0.94, 2.60), (1.62, 0.59, 0.94, 2.60))], "bone")   # 4 to 6 cm inside the skin all round
     cuts.append(c)
     c = Part("cabin")
     c.box(((1.52 - 1.40) / 2, 0, 1.72), (2.92, 1.14, 1.40), "bone")
@@ -74,8 +74,8 @@ def glass():
 
     def top(x):
         return hull_at(x)[2]
-    for x0, x1, w in ((4.21, 4.10, 0.275), (4.10, 3.80, 0.275), (3.28, 2.58, 0.325)):
-        p.slab([(x0, -w, top(x0) - 0.045), (x0, w, top(x0) - 0.045), (x1, w, top(x1) - 0.045), (x1, -w, top(x1) - 0.045)], 0.035, "glass", up=(0.4, 0, 1))
+    for x0, x1, w, d in ((4.21, 4.10, 0.275, 0.045), (4.10, 3.80, 0.275, 0.045), (3.28, 2.58, 0.325, 0.028)):   # the last one is right over the gunner's helmet
+        p.slab([(x0, -w, top(x0) - d), (x0, w, top(x0) - d), (x1, w, top(x1) - d), (x1, -w, top(x1) - d)], 0.035, "glass", up=(0.4, 0, 1))
     for s in (-1, 1):
         for x0, x1, z0, z1 in ((3.62, 2.88, 1.68, 1.88), (2.65, 1.75, 2.01, 2.23)):
             a, b = hull_at(x0)[0] - 0.035, hull_at(x1)[0] - 0.035
@@ -93,7 +93,9 @@ def hump(G):
         return [(x0, y, z0), (x0 - 0.10, y, z0 + 0.10), (x0 - (x0 - x1) * (0.5 - flat / 2), y, z1), (x1 + (x0 - x1) * (0.5 - flat / 2), y, z1), (x1 + 0.10, y, z0 + 0.10), (x1, y, z0)]
     p.loft([rib(-1.04, 0.62, -0.32, 2.16, 2.78, 0.32), rib(-0.74, 0.80, -0.50, 2.14, 2.94, 0.30), rib(-0.30, 1.02, -0.80, 2.2, 3.06, 0.30), rib(0.30, 1.02, -0.80, 2.2, 3.06, 0.30),
             rib(0.74, 0.80, -0.50, 2.14, 2.94, 0.30), rib(1.04, 0.62, -0.32, 2.16, 2.78, 0.32)], "plates")
-    h = ak.edges(p, 0.014)
+    room = Part("room")                                                                        # nothing of it hangs into the cabin: it ends inside the roof's own plate, over the door gunner's head
+    room.prism(*[[(x, y, z) for y, z in ((-0.585, 1.0), (0.585, 1.0), (0.585, 2.425), (0.50, 2.45), (-0.50, 2.45), (-0.585, 2.425))] for x in (-1.44, 1.56)], "iron")
+    h = ak.edges(ak.cut(p, [room]), 0.014)
     q = Part("hump2")
     q.box((0.11, 0, 3.07), (0.56, 0.58, 0.022), "accent", bevel=0.005)                        # the orange plate
     q.bolts((0.34, -0.24, 3.08), (-0.12, -0.24, 3.08), (0, 0, 1), 3, "steel", 0.016)
@@ -202,15 +204,15 @@ def belly(p, G):
 def inside(p):
     ap.seat(p, PILOT, 1, 0.80)
     ap.seat(p, GUNNER, 1, 0.72)
-    p.box((1.95, 0, 1.09), (0.80, 0.9, 0.20), "iron", bevel=0.01)
+    p.box((2.01, 0, 1.02), (0.92, 0.84, 0.16), "iron", bevel=0.01)
     for f, hood in ((PILOT, 0.60), (GUNNER, 0.56)):
         x = f.x + hood
         p.box((x, 0, f.z + 0.50), (0.06, 0.70, 0.32), "iron", bevel=0.012)
         for y, z, r in ((-0.22, 0.56, 0.055), (0.0, 0.56, 0.065), (0.22, 0.56, 0.055), (-0.12, 0.42, 0.04), (0.12, 0.42, 0.04)):
             p.lathe((x - 0.03, y, f.z + z), (-1, 0, 0), [(r, 0, "brass"), (r, 0.016, "brass"), (r * 0.82, 0.016, "glass"), (0, 0.010, "glass")], 12, "s")
-        for y in (0, 0.33):
-            p.rod((f.x + 0.32, y, f.z + 0.05), (f.x + 0.26, y, f.z + 0.50), 0.016, "steel", "s", 8)
-            p.rod((f.x + 0.26, y, f.z + 0.48), (f.x + 0.255, y, f.z + 0.60), 0.023, "wood", "s", 8)
+        ap.stick(p, f + Vector((0.32, 0, 0.0)), f + Vector((0.275, 0, 0.40)), f + Vector((0.26, 0, 0.50)), f + Vector((0.255, 0, 0.60)))
+        p.rod((f.x + 0.32, 0.33, f.z + 0.05), (f.x + 0.26, 0.33, f.z + 0.50), 0.016, "steel", "s", 8)
+        p.rod((f.x + 0.26, 0.33, f.z + 0.48), (f.x + 0.255, 0.33, f.z + 0.60), 0.023, "wood", "s", 8)
     # the cabin: ribs, a bench across the back, belt boxes by each gun, straps, a lamp
     for x in (1.42, 0.55 - 0.85, -0.85):
         for s in (-1, 1):
@@ -505,16 +507,18 @@ def places():
             "fan_l": turn("billygoat_fan_l", hub, Y, 0, 360, "spins, about 900 turns a minute in the air; the raised edge leads, so it turns toward plus", on="arm_l", spins=1), "fan_r": turn("billygoat_fan_r", right @ hub, Y, 0, 360, "spins the other way", on="arm_r", spins=-1),
             "turret": turn("billygoat_turret", CHIN, Y, -110, 110, "the chin gun's ball turns; positive to the left"), "gun": turn("billygoat_gun", GUN, Z, -75, 12, "the gun lifts; negative points down", on="turret", rest=0),
             "lamp_turn": turn(None, LAMP, Y, -110, 110, "the lamp turns"), "lamp": turn("billygoat_lamp", (0, 0, 0), Z, -85, 10, "the lamp lifts", on="lamp_turn", rest=-20),
-            "door_turn_l": turn(None, post, Y, 30, 125, "the left door's gun turns: 90 straight out to the left; see gun_limits when the fans are tilted", rest=90), "door_gun_l": turn("billygoat_door_gun", (0, 0, 0), Z, -60, 15, "and lifts", on="door_turn_l", rest=-12),
-            "door_turn_r": turn(None, right @ post, Y, -125, -30, "the right door's gun: -90 straight out to the right; see gun_limits", rest=-90), "door_gun_r": turn("billygoat_door_gun", (0, 0, 0), Z, -60, 15, "the same file", on="door_turn_r", rest=-12),
+            "door_turn_l": turn(None, post, Y, 30, 125, "the left door's gun turns: 90 straight out to the left; see gun_limits when the fans are tilted, and door_guns", rest=90), "door_gun_l": turn("billygoat_door_gun", (0, 0, 0), Z, -60, 15, "and lifts", on="door_turn_l", rest=-12),
+            "door_turn_r": turn(None, right @ post, Y, -125, -30, "the right door's gun: -90 straight out to the right; see gun_limits and door_guns", rest=-90), "door_gun_r": turn("billygoat_door_gun", (0, 0, 0), Z, -60, 15, "the same file", on="door_turn_r", rest=-45),
             "clinker": turn("billygoat_clinker", CLINKER, Z, 0, 65, "the flap under the tail drops open")},
+        "door_guns": {"at_left": {"door_turn_l": 90, "door_gun_l": -12, "door_turn_r": -90, "door_gun_r": -45}, "at_right": {"door_turn_l": 90, "door_gun_l": -45, "door_turn_r": -90, "door_gun_r": -12},
+                      "_": "One gunner for both guns. The gun he is not at points 45 down, straight out: level, its grips are in his back. At rest he is at the left one."},
         "muzzle": {"on": "gun", "at": g((1.44, 0, 0))}, "door_muzzle": {"on": ["door_gun_l", "door_gun_r"], "at": g((1.12, 0, 0.052))}, "lamp_at": {"on": "lamp", "at": g((0.14, 0, -0.195)), "dir": X},
         "rocket_slots": [g((POD.x + 0.62, s * (POD.y + dy), POD.z + dz)) for dy, dz in tubes() for s in (1, -1)],
         "gun_limits": GUN_LIMITS,
         "rocket_slots_": "Twelve, in the two boxes on the shoulders, in firing order, left then right: where the rocket's point (round_air_rocket, its +Z turned to +X) shows in its tube's mouth.",
         "clinker_at": g((CLINKER.x - 0.2, 0, 1.18)),
         "crew": [{"at": g(PILOT), "face": X, "seat": 0.43, "_": "the pilot: the floor under his seat; seat: the cushion's height over it"}, {"at": g(GUNNER), "face": X, "seat": 0.43, "_": "the chin gun's gunner, in front and below"},
-                 {"at": g((POST.x, -0.18, 1.04)), "face": [0.0, 0.0, -1.0], "kneels": True, "_": "a door gunner's feet, at the left gun (its grips are 0.43 behind the pivot)"}, {"at": g((POST.x, 0.18, 1.04)), "face": [0.0, 0.0, 1.0], "kneels": True, "_": "the same man at the right gun"}],
+                 {"at": g((POST.x, POST.y - ap.GRIPS - ap.STANDS, 1.04)), "face": [0.0, 0.0, -1.0], "kneels": True, "_": "the door gunner at the left gun: 0.40 behind its grips, where his fists are (the clip door_gun_low)"}, {"at": g((POST.x, -POST.y + ap.GRIPS + ap.STANDS, 1.04)), "face": [0.0, 0.0, 1.0], "kneels": True, "_": "the same man at the right gun"}],
         "wind": [{"on": "arm_l", "at": g(hub), "radius": R_IN}, {"on": "arm_r", "at": g(right @ hub), "radius": R_IN}],
         "exhaust": [g((-3.10, 0.97, 2.93)), g((-3.10, -0.97, 2.93))], "exhaust_dir": [-0.7, 0.7, 0.0], "smoke": {"at": g((-1.9, 0, 2.9))},
         "lamps": {"nose_l": g((4.26, 0.32, 1.25)), "nose_r": g((4.26, -0.32, 1.25)), "tail": g((-5.84, 0, 3.2))},

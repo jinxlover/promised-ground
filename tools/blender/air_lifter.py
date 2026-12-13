@@ -23,12 +23,15 @@ RAMP = Vector((-5.32, 0.0, 0.74))
 ARMS = {"f": Vector((4.10, 1.50, 3.00)), "b": Vector((-4.10, 1.50, 3.00))}
 OUT = 2.30                                             # from the arm's turning point to the hub
 R_OUT, R_IN, HIGH, FAN_Z = 1.70, 1.53, 0.64, 0.07
-POST, SWING = Vector((0.56, 0.90, 1.66)), 0.58            # the gun's post inside the door line, and the arm on it that swings the gun out and back in
+POST, SWING = Vector((0.88, 1.20, 1.66)), Vector((0.28, 0.32, 0.0))   # the gun's post on the door's sill, and the end of the arm on it that swings the gun out and back in (the arm at 0). The post is to the side of the
+                                                       # gun's line, or the gunner stands with his leg in it
+GUN = Vector((POST.x - SWING.y, POST.y + SWING.x, POST.z))   # the gun's pivot, swung out
 ROPES = [(0.30, 1.96, 2.86), (-0.74, 1.96, 2.86)]
 WINCH, HOOK = Vector((4.02, 0.0, 1.34)), Vector((-6.30, 0.0, 2.56))
 PILOT, MATE = Vector((5.45, 0.52, 1.02)), Vector((5.45, -0.52, 1.02))
-SEATS = [2.62, 1.80, -1.55, -2.30, -3.05, -3.80]
-STRETCH = (-2.70, 0.86, (FLOOR + 0.52, FLOOR + 1.24))
+SEATS = [3.40, 2.60, 1.80, -1.95, -2.70, -3.45]
+BENCHES = ((3.80, 1.36), (-1.57, -3.83))                # the aft ones end short of the men who hang the stretchers: they stand at -1.23 and -4.17, their knees 0.33 ahead
+STRETCH = (-2.70, 0.66, (FLOOR + 0.52, FLOOR + 1.24))  # as far from the wall as their elbows need
 CRATES = [(-3.35, 0, FLOOR + 0.03), (-0.20, 0, FLOOR + 0.03)]
 CLINKER = Vector((-4.35, 0.0, 0.575))
 
@@ -173,9 +176,9 @@ def side(G):
     for x in (1.16, -1.16):
         p.tube([(x, 1.44, 1.35), (x, 1.52, 1.40), (x, 1.52, 1.90), (x, 1.44, 1.95)], 0.014, "steel", "d", 6)
     # the gun's post in the door's front corner
-    p.rod((POST.x, POST.y, FLOOR), (POST.x, POST.y, POST.z - 0.235), 0.046, "iron", "z", 12)
-    p.lathe((POST.x, POST.y, FLOOR + 0.008), "z", [(0.13, 0, "iron"), (0.13, 0.022, "iron"), (0.06, 0.05, "iron")], 12)
-    p.span((POST.x, POST.y, FLOOR + 0.35), (POST.x + 0.17, POST.y + 0.16, FLOOR + 0.02), 0.035, "iron", "s")
+    p.rod((POST.x, POST.y, FLOOR), (POST.x, POST.y, POST.z - 0.355), 0.046, "iron", "z", 12)
+    p.lathe((POST.x, POST.y, FLOOR), "z", [(0.13, 0, "iron"), (0.13, 0.060, "iron"), (0.06, 0.085, "iron")], 12)
+    p.span((POST.x, POST.y, FLOOR + 0.35), (POST.x + 0.18, POST.y - 0.08, FLOOR + 0.02), 0.035, "iron", "s")
     # skids
     ap.skid(p, 1.16, -3.95, 3.85, 0.0, 0.25, legs=(3.30, 0.0, -3.40), top=0.66, inner=0.98, curl=0.42)
     # plates bolted over the cheeks, an access door behind the cockpit, steps up to it
@@ -196,10 +199,10 @@ def side(G):
     p.rod((7.02, 0.60, 1.36), (7.14, 0.64, 1.35), 0.10, "iron", "z", 16)
     p.rod((7.13, 0.64, 1.35), (7.145, 0.645, 1.35), 0.086, "glass", "s", 16)
     # inside: benches of canvas on iron, their belts, the straps for stretchers, ribs
-    for x in (3.9, 3.15, 1.35, -1.35, -2.0, -2.75, -3.5, -4.25, -5.0):
+    for x in (3.9, 3.15, 1.35, -1.105, -2.0, -2.75, -3.5, -4.52, -5.0):   # none over or behind the men at the racks' ends
         p.box((x, WALL - 0.025, (FLOOR + ROOF) / 2), (0.055, 0.05, ROOF - FLOOR), "iron", "s")
         p.box((x, WALL / 2, ROOF - 0.025), (0.055, WALL, 0.05), "iron", "s")
-    for x0, x1 in ((3.05, 1.36), (-1.16, -4.22)):
+    for x0, x1 in BENCHES:
         p.box(((x0 + x1) / 2, 0.93, FLOOR + 0.425), (x0 - x1, 0.40, 0.030), "canvas", bevel=0.010)
         for y in (0.735, 1.125):
             p.rod((x0, y, FLOOR + 0.43), (x1, y, FLOOR + 0.43), 0.020, "steel", "s", 8)
@@ -215,18 +218,19 @@ def side(G):
         for d in (-0.14, 0.14):
             p.strip((x + d, 1.145, FLOOR + 1.04), (x + d * 0.6, 1.04, FLOOR + 0.455), (0, -1, 0.3), 0.006, 0.04, "canvas", "d")
     x, y, zs = STRETCH
-    for dx in (-0.85, 0.85):
-        for z in zs:
-            p.box((x + dx, y + 0.08, z - 0.035), (0.05, 0.52, 0.035), "iron", bevel=0.005)
-            for d in (-0.22, 0.28):
-                p.box((x + dx, y + d + 0.02, z + 0.0), (0.05, 0.02, 0.06), "iron", "d")
-        p.strip((x + dx, y - 0.19, ROOF - 0.04), (x + dx, y - 0.19, zs[0] - 0.02), (1, 0, 0), 0.006, 0.045, "canvas", "s")
+    for dx in (-1.11, 1.11):
+        for z, w in zip(zs, (-0.35, 0.22)):   # the low rack is a bar from the wall under both poles; the high one only an arm under the outer pole, or who hangs the low stretcher bows his head into it
+            p.box((x + dx, (y + w + WALL) / 2, z - 0.035), (0.05, WALL - y - w, 0.035), "iron", bevel=0.005)
+            for d in (-0.32, 0.32) if w < 0 else (0.32,):
+                p.box((x + dx, y + d, z + 0.0), (0.05, 0.02, 0.06), "iron", "d")
+        p.strip((x + dx, y - 0.28, ROOF - 0.04), (x + dx, y - 0.28, zs[1] - 0.02), (1, 0, 0), 0.006, 0.045, "canvas", "s")   # the inner pole hangs in a strap from the roof
+        p.box((x + dx, y - 0.28, zs[1] - 0.035), (0.05, 0.075, 0.025), "iron", "s")
     for k in range(3):   # rollers let into the floor, for crates
         for x in np.linspace(3.6, -5.0, 22):
             p.rod((x, 0.20 + 0.16 * (k == 1), FLOOR + 0.004), (x, 0.30 + 0.16 * (k == 1), FLOOR + 0.004), 0.018, "steel", "d", 6) if k < 2 else None
     p.box((-0.6, 0.33, FLOOR + 0.004), (9.3, 0.34, 0.010), "iron", bevel=0.002)
     for x in (2.4, -1.3, -4.2):
-        p.lathe((x, 0.42, ROOF - 0.05), (0, 0, -1), [(0.075, 0, "iron"), (0.08, 0.05, "iron"), (0.066, 0.055, "glass"), (0, 0.075, "glass")], 12, "s")
+        p.lathe((x, 0.35, ROOF - 0.05), (0, 0, -1), [(0.075, 0, "iron"), (0.08, 0.05, "iron"), (0.066, 0.055, "glass"), (0, 0.075, "glass")], 12, "s")
     # the tail: half the plane and one fin
     p.group(G["tail"])
     prof = [(-6.62, 0.0), (-6.66, 0.05), (-6.84, 0.08), (-7.30, 0.06), (-7.66, 0.022), (-7.66, -0.022), (-7.30, -0.06), (-6.84, -0.08), (-6.66, -0.05)]
@@ -283,9 +287,10 @@ def middle(p):
     """What stands on the middle line or on one side only."""
     for f in (PILOT, MATE):
         ap.seat(p, f, 1, 0.84)
-        for y in (0.0, 0.30 * (1 if f.y > 0 else -1)):
-            p.rod((f.x + 0.36, f.y + y, f.z), (f.x + 0.28, f.y + y, f.z + 0.50), 0.018, "steel", "s", 8)
-            p.rod((f.x + 0.28, f.y + y, f.z + 0.49), (f.x + 0.275, f.y + y, f.z + 0.61), 0.024, "wood", "s", 8)
+        ap.stick(p, f + Vector((0.36, 0, 0)), f + Vector((0.295, 0, 0.40)), f + Vector((0.28, 0, 0.50)), f + Vector((0.275, 0, 0.61)), 0.017)
+        y = 0.325                                                                                # the lever is at the left hand of both, or the mate's knee is on it and his fist on nothing
+        p.rod((f.x + 0.36, f.y + y, f.z), (f.x + 0.28, f.y + y, f.z + 0.50), 0.018, "steel", "s", 8)
+        p.rod((f.x + 0.28, f.y + y, f.z + 0.49), (f.x + 0.275, f.y + y, f.z + 0.61), 0.024, "wood", "s", 8)
         for y, z, r in ((-0.24, 0.66, 0.06), (0.0, 0.68, 0.075), (0.24, 0.66, 0.06), (-0.14, 0.50, 0.045), (0.14, 0.50, 0.045)):
             p.lathe((6.10, f.y + y, f.z + z), (-1, 0, 0), [(r, 0, "brass"), (r, 0.016, "brass"), (r * 0.82, 0.016, "glass"), (0, 0.010, "glass")], 12, "s")
     p.box((6.15, 0, 1.58), (0.08, 2.0, 0.44), "iron", bevel=0.012)
@@ -407,12 +412,17 @@ def gun_arm():
     """The arm on the post in the door: at 0 it points ahead. It carries the gun out past the door's edge and back in behind it."""
     p = Part("gun_arm")
     o = POST
-    p.lathe(o + Vector((0, 0, -0.29)), "z", [(0.048, 0, "iron"), (0.072, 0, "iron"), (0.072, 0.13, "iron"), (0.052, 0.15, "steel"), (0, 0.152, "steel")], 14)
-    p.prism([o + Vector(v) for v in ((0.05, -0.040, -0.262), (SWING - 0.04, -0.030, -0.232), (SWING - 0.04, 0.030, -0.232), (0.05, 0.040, -0.262))],
-            [o + Vector(v) for v in ((0.05, -0.040, -0.165), (SWING - 0.04, -0.030, -0.165), (SWING - 0.04, 0.030, -0.165), (0.05, 0.040, -0.165))], "iron", bevel=0.006)
-    p.lathe(o + Vector((SWING, 0, -0.245)), "z", [(0, 0, "iron"), (0.055, 0, "iron"), (0.058, 0.10, "iron"), (0.045, 0.125, "steel"), (0, 0.125, "steel")], 14)
-    p.rod(o + Vector((0.10, 0.05, -0.215)), o + Vector((0.10, 0.12, -0.215)), 0.012, "steel", "s", 6)   # the pin that locks it, in or out
-    p.lathe(o + Vector((0.10, 0.12, -0.215)), "y", [(0, 0, "orange"), (0.022, 0.004, "orange"), (0.022, 0.02, "orange"), (0, 0.026, "orange")], 8, "s")
+    d = SWING.normalized()
+    n, long = Vector((-d.y, d.x, 0)), SWING.length
+
+    def at(x, y, z):
+        return o + d * x + n * y + Vector((0, 0, z))
+    p.lathe(o + Vector((0, 0, -0.41)), "z", [(0.048, 0, "iron"), (0.072, 0, "iron"), (0.072, 0.11, "iron"), (0.052, 0.12, "steel"), (0, 0.122, "steel")], 14)
+    p.prism([at(*v) for v in ((0.05, -0.040, -0.382), (long - 0.04, -0.030, -0.352), (long - 0.04, 0.030, -0.352), (0.05, 0.040, -0.382))],
+            [at(*v) for v in ((0.05, -0.040, -0.290), (long - 0.04, -0.030, -0.290), (long - 0.04, 0.030, -0.290), (0.05, 0.040, -0.290))], "iron", bevel=0.006)
+    p.lathe(o + SWING + Vector((0, 0, -0.365)), "z", [(0, 0, "iron"), (0.055, 0, "iron"), (0.058, 0.10, "iron"), (0.045, 0.14, "iron"), (0.045, 0.245, "steel"), (0, 0.245, "steel")], 14)   # the arm lies low, clear of the shield of a gun pointed down
+    p.rod(at(0.12, -0.03, -0.335), at(0.12, -0.10, -0.335), 0.012, "steel", "s", 6)   # the pin that locks it, in or out
+    p.lathe(at(0.12, -0.10, -0.335), -n, [(0, 0, "orange"), (0.022, 0.004, "orange"), (0.022, 0.02, "orange"), (0, 0.026, "orange")], 8, "s")
     return p
 
 
@@ -553,7 +563,7 @@ def pieces():
            "lifter_door_l": {"obj": door(), "pivot": (0, 1.492, 1.67), "caps": (500, 110, 24), "mirror": "lifter_door_r"}, "lifter_ramp": {"obj": ramp(), "pivot": RAMP, "caps": (2000, 260, 30)},
            "lifter_winch": {"obj": winch(), "pivot": WINCH, "caps": (2200, 170, 40)}, "lifter_hook": {"obj": hook(), "pivot": HOOK, "caps": (500, 140)}, "lifter_cable": {"obj": cable(), "pivot": CABLE_TOP, "caps": (700, 100, 24)},
            "lifter_rope": {"obj": rope(), "pivot": ROPES[0], "caps": (1200, 420, 24)}, "lifter_rope_end": {"obj": rope_end(), "pivot": ROPES[0], "caps": (400, 80)}, "lifter_clinker": {"obj": clinker_flap(), "pivot": CLINKER, "caps": (300, 60)},
-           "lifter_door_gun": {"obj": ak.move(ap.door_gun().finish(), post), "pivot": POST, "caps": (3600, 360, 90)}, "lifter_gun_arm": {"obj": gun_arm(), "pivot": POST, "caps": (600, 90, 24)}}
+           "lifter_door_gun": {"obj": ak.move(ap.door_gun().finish(), post), "pivot": POST, "caps": (3600, 360, 90)}, "lifter_gun_arm": {"obj": gun_arm(), "pivot": POST, "caps": (600, 90, 24), "mirror": "lifter_gun_arm_r"}}
     return out
 
 
@@ -649,11 +659,11 @@ def places():
         "ramp": turn("lifter_ramp", RAMP, Z, 0, 120, "0 shut; 44 level; 63 its lip on the ground. 120 only in the air: it hangs down out of the hook's way"), "winch": turn("lifter_winch", WINCH, Z, 0, 360, "turns as the cable runs: 0.14 m of radius"),
         "hook": {"piece": "lifter_hook", "at": g(HOOK), "slide": [0.0, -1.0, 0.0], "from": 0, "to": 8.0, "_": "comes down (metres) on the cable from the rail's end over the ramp: 1.6 with the ramp at 63; further only in the air with the ramp at 120"},
         "clinker": turn("lifter_clinker", CLINKER, Z, 0, 65, "the flap in the belly drops open"),
-        "door_arm_l": turn("lifter_gun_arm", POST, Y, 180, 90, "the left gun's arm: 180 stowed along the hold behind the door, 90 swung out into the doorway", rest=180),
-        "door_turn_l": turn(None, (SWING, 0, 0), Y, GUN_TURN[0], GUN_TURN[1], "the left gun turns on its arm's end: 0 straight on from the arm (with the arm out, straight out to the left), positive toward the tail", on="door_arm_l", rest=0),
+        "door_arm_l": turn("lifter_gun_arm", POST, Y, 180, 90, "the left gun's arm: 180 stowed (the gun inside the door, along the hold), 90 swung out into the doorway", rest=180),
+        "door_turn_l": turn(None, SWING, Y, GUN_TURN[0], GUN_TURN[1], "the left gun turns on its arm's end: 0 straight out to the left with the arm out, straight back along the hold with it stowed; positive toward the tail", on="door_arm_l", rest=0),
         "door_gun_l": turn("lifter_door_gun", (0, 0, 0), Z, -60, 15, "and lifts", on="door_turn_l", rest=0),
-        "door_arm_r": turn("lifter_gun_arm", flip(POST), Y, -180, -90, "the right gun's arm, the same file: -180 stowed, -90 swung out", rest=-180),
-        "door_turn_r": turn(None, (SWING, 0, 0), Y, -GUN_TURN[1], -GUN_TURN[0], "the right gun turns: 0 straight on from the arm, negative toward the tail", on="door_arm_r", rest=0),
+        "door_arm_r": turn("lifter_gun_arm_r", flip(POST), Y, -180, -90, "the right gun's arm: -180 stowed, -90 swung out", rest=-180),
+        "door_turn_r": turn(None, flip(SWING), Y, -GUN_TURN[1], -GUN_TURN[0], "the right gun turns: 0 straight out with the arm out, negative toward the tail", on="door_arm_r", rest=0),
         "door_gun_r": turn("lifter_door_gun", (0, 0, 0), Z, -60, 15, "the same file", on="door_turn_r", rest=0)})
     x, y, zs = STRETCH
     order = [(v, s) for v in SEATS for s in (1, -1)]
@@ -671,13 +681,13 @@ def places():
         "gun_limits": GUN_LIMITS,
         "door_muzzle": {"on": ["door_gun_l", "door_gun_r"], "at": g((1.12, 0, 0.052))},
         "seats": [{"at": g((v, s * 0.93, FLOOR)), "face": [0.0, 0.0, 1.0 if s > 0 else -1.0], "seat": 0.44} for v, s in order],
-        "seats_": "Twelve, from the front: the floor under the bench, left then right, each man looking at the middle. The last eight (aft of the doors) are under the stretcher racks: with stretchers hung, only the first four and two a side at the far ends are used.",
+        "seats_": "Twelve, from the front: the floor under the bench, left then right, each man looking at the middle. The last six (aft of the doors) are under the stretcher racks: with stretchers hung, only the first six are used.",
         "stretchers": [{"at": g((x, s * y, z)), "along": X} for z in zs for s in (1, -1)], "stretchers_": "Four racks, low ones first: where the middle of a stretcher's poles lies (2.6 m long, as the men's).",
         "crates": [g(c) for c in CRATES], "crates_": "Two places on the floor's rollers, the aft one first: the middle of a crate's underside.",
         "hold": {"from": g((-5.3, WALL, FLOOR)), "to": g((4.2, -WALL, ROOF))}, "ramp_foot": g((-7.4, 0, 0)), "door_out": [g((0, 1.9, 0)), g((0, -1.9, 0))],
         "clinker_at": g((CLINKER.x - 0.2, 0, 0.55)),
-        "crew": [{"at": g(PILOT), "face": X, "seat": 0.43, "_": "the pilot: the floor under his seat; seat: the cushion's height over it"}, {"at": g((POST.x - 0.06, 0.64, FLOOR)), "face": [0.0, 0.0, -1.0], "kneels": False, "_": "the left door's gunner, standing bent at the grips (his gun swung out)"},
-                 {"at": g((POST.x - 0.06, -0.64, FLOOR)), "face": [0.0, 0.0, 1.0], "kneels": False, "_": "the right door's gunner"}, {"at": g(MATE), "face": X, "seat": 0.43, "_": "a second seat beside the pilot, empty with a crew of three"}],
+        "crew": [{"at": g(PILOT), "face": X, "seat": 0.43, "_": "the pilot: the floor under his seat; seat: the cushion's height over it"}, {"at": g((GUN.x, GUN.y - ap.GRIPS - ap.STANDS, FLOOR)), "face": [0.0, 0.0, -1.0], "kneels": False, "_": "the left door's gunner, 0.40 behind the grips, where his fists are (his gun swung out; the clip door_gun)"},
+                 {"at": g((GUN.x, -GUN.y + ap.GRIPS + ap.STANDS, FLOOR)), "face": [0.0, 0.0, 1.0], "kneels": False, "_": "the right door's gunner"}, {"at": g(MATE), "face": X, "seat": 0.43, "_": "a second seat beside the pilot, empty with a crew of three"}],
         "wind": [{"on": f"arm_{'l' if s > 0 else 'r'}{k}", "at": g(hub if s > 0 else flip(hub)), "radius": R_IN} for k in "fb" for s in (1, -1)],
         "exhaust": [g((v - 1.36, s * 0.62, 3.62)) for v in (4.10, -4.10) for s in (1, -1)], "exhaust_dir": [-0.75, 0.66, 0.0], "smoke": {"at": g((-4.4, 0.8, 3.5))},
         "lamps": {"nose_l": g((7.15, 0.64, 1.35)), "nose_r": g((7.15, -0.64, 1.35)), "tail_l": g((-7.72, 2.04, 3.9)), "tail_r": g((-7.72, -2.04, 3.9)), "hold": [g((v, 0, ROOF - 0.12)) for v in (2.4, -1.3, -4.2)]},

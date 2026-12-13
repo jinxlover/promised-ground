@@ -27,7 +27,7 @@ CLINKER = Vector((-4.28, 0.0, 1.375))
 RACK_Y = (2.00, 2.75, 3.50)                                  # three hooks on each wing's rail
 RACK_Z = 1.17
 GUNS_Y, GUNS_Z = 0.30, 1.33
-PILOT, GUNNER = Vector((2.62, 0.0, 1.42)), Vector((1.46, 0.0, 1.50))
+PILOT, GUNNER = Vector((2.62, 0.0, 1.38)), Vector((1.46, 0.0, 1.45))   # 3 cm of room over a helmet under the hood
 
 
 def hull_at(x):
@@ -56,7 +56,7 @@ def shell(state, G):
     p = Part("hull_shell", G["hull"])
     p.loft([eight(x, w, zb, zt, cb, ct) for x, w, zb, zt, cb, ct in HULL], "plates")
     cock = Part("c1")
-    cock.loft([[(x, y, z) for y, z in ((-w, zb), (w, zb), (w, 2.5), (-w, 2.5))] for x, w, zb in ((3.42, 0.40, 1.62), (3.05, 0.485, 1.42), (1.02, 0.485, 1.46))], "bone")   # well inside the hood's own foot, or the skin shows a notch beside it
+    cock.loft([[(x, y, z) for y, z in ((-w, zb), (w, zb), (w, 2.5), (-w, 2.5))] for x, w, zb in ((3.42, 0.40, 1.64), (3.21, 0.455, 1.62), (3.17, 0.465, 1.38), (1.02, 0.485, 1.38))], "bone")   # a level floor under the pilot's boots, a step over the nose leg's well; well inside the hood's own foot, or the skin shows a notch beside it
     nose = Part("c2")
     nose.box((4.00, 0, 1.12), (1.56, 0.50, 0.94), "bone")
     bay = Part("c3")
@@ -264,10 +264,9 @@ def inside(p):
         for k, (y, z, r) in enumerate(((-0.28, 0.64, 0.055), (-0.14, 0.64, 0.055), (0.14, 0.64, 0.055), (0.28, 0.64, 0.055), (0.0, 0.62, 0.075), (-0.21, 0.49, 0.045), (0.21, 0.49, 0.045))):
             c = Vector((x - 0.036, y, f.z + z))
             p.lathe(c, (-1, 0, 0), [(r, 0, "brass"), (r, 0.016, "brass"), (r * 0.82, 0.016, "glass"), (0, 0.010, "glass")], 12, "s")
-        p.rod((f.x + 0.36, 0, f.z), (f.x + 0.28, 0, f.z + 0.48), 0.018, "steel", "s", 8)
-        p.rod((f.x + 0.28, 0, f.z + 0.47), (f.x + 0.275, 0, f.z + 0.58), 0.024, "wood", "s", 8)
-        p.box((f.x - 0.02, 0.38, f.z + 0.36), (0.30, 0.08, 0.12), "iron", "s")
-        p.rod((f.x + 0.04, 0.38, f.z + 0.42), (f.x + 0.08, 0.38, f.z + 0.54), 0.012, "orange", "s", 6)
+        ap.stick(p, f + Vector((0.36, 0, 0)), f + Vector((0.295, 0, 0.40)), f + Vector((0.28, 0, 0.49)), f + Vector((0.275, 0, 0.58)), 0.017)
+        p.box((f.x + 0.16, 0.38, f.z + 0.36), (0.30, 0.08, 0.12), "iron", "s")               # the lever where his left fist is: 0.26 ahead, 0.33 to the left (the clips pilot and gun_seat)
+        p.rod((f.x + 0.22, 0.37, f.z + 0.42), (f.x + 0.26, 0.335, f.z + 0.60), 0.012, "orange", "s", 6)
     p.box((3.08, 0, 2.46), (0.10, 0.16, 0.10), "iron", "s")                                  # the gunsight on the coaming
     p.box((2.02, 0, 2.06), (0.04, 0.99, 0.86), "iron", "s")                                  # the plate between the two
     # the bay's ribs, cradle and lamp

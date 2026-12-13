@@ -90,15 +90,26 @@ def seat(p, at, face=1, high=0.95, cushion="canvas"):
 
     def box(c, s, zone, kind="z", bevel=0.0, tip=0.0):
         p.box(m @ Vector(c), s, zone, kind, r3 @ Matrix.Rotation(math.radians(tip), 3, "Y"), bevel)
-    box((0.02, 0, 0.36), (0.46, 0.46, 0.05), "iron", bevel=0.008)
-    box((0.02, 0, 0.405), (0.42, 0.40, 0.06), cushion, bevel=0.015)
+    box((0.02, 0, 0.36), (0.46, 0.60, 0.05), "iron", bevel=0.008)        # as wide as a man in his coat and pouches: his hips came through the sides
+    box((0.02, 0, 0.405), (0.42, 0.54, 0.06), cushion, bevel=0.015)
     box((-0.25, 0, 0.36 + high * 0.40), (0.05, 0.48, high * 0.82), "iron", bevel=0.01, tip=-7)
     box((-0.215, 0, 0.36 + high * 0.40), (0.05, 0.38, high * 0.66), cushion, bevel=0.015, tip=-7)
     for s in (-1, 1):
-        box((-0.06, s * 0.235, 0.45), (0.34, 0.025, 0.16), "iron", "s")
+        box((-0.06, s * 0.315, 0.45), (0.34, 0.025, 0.16), "iron", "s")
         p.span(m @ Vector((0.18, s * 0.18, 0)), m @ Vector((0.10, s * 0.18, 0.35)), 0.035, "iron", "s")
         p.span(m @ Vector((-0.2, s * 0.18, 0)), m @ Vector((-0.12, s * 0.18, 0.35)), 0.035, "iron", "s")
         p.strip(m @ Vector((-0.17, s * 0.10, 0.36 + high * 0.72)), m @ Vector((-0.02, s * 0.13, 0.445)), r3 @ Vector((1, 0, 0.6)), 0.008, 0.045, "canvas", "d")
+
+
+def stick(p, foot, knee, top, grip, r=0.016):
+    """The flying stick of a man sitting at y = 0: its foot stands a little to his right, between his shins and not through the left one; only its grip is in front of him."""
+    p.rod(foot + Vector((0, -0.03, 0)), knee + Vector((0, -0.03, 0)), r, "steel", "s", 8)
+    p.rod(knee + Vector((0, -0.03, 0)), top, r, "steel", "s", 8)
+    p.rod(top - Vector((0, 0, 0.02)), grip, r * 1.4, "wood", "s", 8)
+
+
+GRIPS = 0.4175      # how far behind the pivot the door gun's grips are, the gun at rest (12 degrees down)
+STANDS = 0.40       # and how far behind the grips its gunner's feet are (the clips door_gun and door_gun_low, docs/reports/v0310-clips.md)
 
 
 def door_gun():
