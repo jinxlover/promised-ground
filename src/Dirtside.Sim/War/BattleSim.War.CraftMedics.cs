@@ -30,7 +30,7 @@ public sealed partial class BattleSim
     private readonly byte[] _medSay = new byte[MostCraft];
     private const string LifterOthers = "Use Lift", LifterTaken = "Has a Medic team", LifterIn = "They are aboard", LifterNobody = "Nobody left to go in";
 
-    private void MedSize() { if (_team.Length != _squads.Length) _team = new TeamSlot[_squads.Length]; if (_medMen.Length != FirstBug) _medMen = new MedMan[FirstBug]; }
+    private void MedSize() { if (_team.Length != _squads.Length) Array.Resize(ref _team, _squads.Length); if (_medMen.Length != FirstBug) Array.Resize(ref _medMen, FirstBug); } // what is in them stays: a team keeps its aircraft
 
     /// <summary>This squad belongs to a Lifter Mach 1. Any thread.</summary>
     private bool LivesAboard(Squad q) => (uint)q.I < (uint)_team.Length && _team[q.I].On != 0;

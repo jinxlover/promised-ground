@@ -29,7 +29,7 @@ public sealed partial class BattleSim
     /// <summary>Where a lifter comes down now, or stands: our men keep off it.</summary>
     [Save.Made("gathered again each tick")] private readonly Vector2[] _padAt = new Vector2[8]; [Save.Made("how many")] private int _padN;
 
-    private void TripSize() { if (_tripMan.Length != FirstBug) _tripMan = new TripMan[FirstBug]; if (_tripOf.Length != _squads.Length) _tripOf = new int[_squads.Length]; if (_tripSays.Length != _squads.Length) _tripSays = new byte[_squads.Length]; }
+    private void TripSize() { if (_tripMan.Length != FirstBug) Array.Resize(ref _tripMan, FirstBug); if (_tripOf.Length != _squads.Length) Array.Resize(ref _tripOf, _squads.Length); if (_tripSays.Length != _squads.Length) Array.Resize(ref _tripSays, _squads.Length); } // what is in them stays
 
     // ---- The aircraft's places, in its own frame: X forward, Y up from its skids, Z to its right
 
