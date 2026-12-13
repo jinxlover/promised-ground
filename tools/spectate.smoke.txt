@@ -44,10 +44,15 @@ pic s336_paused
 key Space
 # v0.3.10: aircraft, and it goes on after the last wave (about 8.5 minutes): a picture now and then up to a quarter of an hour
 speed 4
+until 350
+speed 1
+pic s350_rocket_bug
+measure 300 the Billygoat over the line, the Rocket bug firing at it
+speed 4
 until 420
 speed 1
-pic s420_rocket_bug
-measure 300 aircraft over the line, the Rocket bug there
+pic s420_aircraft
+measure 300 aircraft over the line
 speed 4
 until 620
 pic s620_goes_on

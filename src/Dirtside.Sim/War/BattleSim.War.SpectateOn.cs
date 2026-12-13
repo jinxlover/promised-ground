@@ -7,7 +7,7 @@ namespace Dirtside.Sim.Battle;
 // lost nobody came back. Once a second, at the start of a step (Staged):
 // - After the last wave another comes every so often, as large as our line is strong, and not while too many of the last ones live. So nothing heaps up, and the house list never fills.
 // - Too few of our riflemen are left: the bugs draw off, squads come out of the ship until the line is held again, then the same nests come back. Nothing waits for ever: the lull has a longest time.
-// - The stores, the ship, labourers, Engineers, lost tanks and gun pits are kept up. Squads, guns and builders are the rules' own; only the goods come from nowhere, as the tanks' shells did before.
+// - The stores, the ship, labourers, Engineers, lost tanks and gun pits are kept up, and our ruins behind the line are marked to be cleared, as nothing is built on one. Squads, guns and builders are the rules' own; only the goods come from nowhere, as the tanks' shells did before.
 public sealed partial class BattleSim
 {
     /// <summary>What goes on is kept by. Late: seconds the waves of the plan are put off by the lulls so far. Next: the second of the next wave after them (0: not set). Ebb: the bugs have drawn off, since EbbAt; Held: not again before this second.</summary>
@@ -97,14 +97,21 @@ public sealed partial class BattleSim
         var made = new Structure { Slot = -1, Number = -1, Kind = works, Side = Side.Humans, X = x, Z = z, Yaw = yaw, Built = 1, Recipe = recipe, RallyX = to.X, RallyZ = to.Y }; RaiseVehicle(made); return made.Why == ""; // as Vehicles does; one that doesn't fit now is tried again later
     }
 
-    /// <summary>One gun pit is ordered where a row of them stood, when fewer than goesOn says are left.</summary>
+    /// <summary>Each of our ruins that lies far enough behind the line is marked once for labourers to clear, as a player's Deconstruct does: fallen pits, hangars, works.</summary>
+    private void SceneClears(SpectateStage st)
+    {
+        var all = _w!.Buildings; for (var n = 0; n < all.Count; n++) { var s = all[n]; if (s.Side == Side.Humans && s.Ruin && s.Lies && Vector2.Dot(new Vector2(s.X, s.Z) - st.Mid, st.Ahead) < -st.Plan.GoesOn.ClearBack && ShadowOf(s) is var k and >= 0 && !_w.Wrecks[k].Doomed) Say(new Told(OrderKind.Deconstruct, s.Number, s.X, s.Z, s.X, s.Z)); }
+    }
+
+    /// <summary>One gun pit is ordered where a row of them stood, when fewer than goesOn says are left; where ruins still lie in all of it, in a new row right behind it.</summary>
     private void ScenePits(SpectateStage st)
     {
+        SceneClears(st);
         var g = st.Plan.GoesOn; var p = st.Plan.Guns; if (!Pits("howitzer_pit", g.Howitzers, p.Howitzers, p.HowitzersBack)) Pits("mortar_pit", g.Mortars, p.Mortars, p.MortarsBack);
         bool Pits(string name, int keep, int row, float back)
         {
             var kind = BuildingKind(name); if (kind < 0 || row < 1) return false; var have = 0; foreach (var s in _w!.Buildings) if (s.Kind == kind && s.Side == Side.Humans && !s.Ruin) have++; if (have >= keep) return false;
-            for (var n = 0; n < row; n++) { var at = st.Mid - st.Ahead * back + st.Across * ((st.On.Pit++ % row - (row - 1) / 2f) * p.Gap); var o = new Told(OrderKind.Build, -1, at.X, at.Y, at.X + st.Ahead.X * 10, at.Y + st.Ahead.Y * 10, What: kind); if (!CanBuild(o).Can) continue; Say(o); return true; } return false;
+            for (var n = 0; n < row * 3; n++) { var at = st.Mid - st.Ahead * (back + n / row * p.Gap) + st.Across * ((st.On.Pit++ % row - (row - 1) / 2f) * p.Gap); var o = new Told(OrderKind.Build, -1, at.X, at.Y, at.X + st.Ahead.X * 10, at.Y + st.Ahead.Y * 10, What: kind); if (!CanBuild(o).Can) continue; Say(o); return true; } return false;
         }
     }
 }
