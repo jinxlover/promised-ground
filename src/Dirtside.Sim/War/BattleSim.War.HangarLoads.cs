@@ -273,7 +273,7 @@ public sealed partial class BattleSim
     /// <summary>Each of these labourers gets his place and his work: one to lead at each bay that is worked on, before all else; two at the winch while an aircraft is drawn in; a mate where two lift; the rest shared.</summary>
     private void HandsPlaced(int h, Structure s, ReadOnlySpan<int> men)
     {
-        ref readonly var g = ref _hangars[h]; Span<int> winch = stackalloc int[2]; winch.Clear(); Span<bool> works = stackalloc bool[2]; Span<CraftKind> kind = stackalloc CraftKind[2]; var burns = s.Alight > 0 || s.Doomed;
+        ref readonly var g = ref _hangars[h]; Span<int> winch = stackalloc int[4]; /* two for each bay */ winch.Clear(); Span<bool> works = stackalloc bool[2]; Span<CraftKind> kind = stackalloc CraftKind[2]; var burns = s.Alight > 0 || s.Doomed;
         for (var b = 0; b < 2; b++)
         {
             ref var y = ref _bays[h * 2 + b]; var k = CraftAt(y.Craft); works[b] = !burns && k >= 0 && y.Job != BayJob.None && InBay(_craft[k], g); if (!works[b]) { SeatLeft(ref y, g, 0); y.Hand1 = y.Hand2 = 0; continue; } kind[b] = _craft[k].Kind;
@@ -291,8 +291,8 @@ public sealed partial class BattleSim
             if (CraftAt(_bays[h * 2 + b].Craft) is not (var k and >= 0) || _craft[k].Hangar != g.Number || _craft[k].Goes is not (CraftGoes.Apron or CraftGoes.Back)) continue; var turns = _craft[k].Aim == CraftAim.Winch && _craft[k].Speed > 0;
             for (var i = 0; i < 2; i++)
             {
-                if (winch[i] != 0) continue; var p = BayPoint(g, b, WinchAt - WinchStand) + HangarSide(g, i == 0 ? -WinchGrip : WinchGrip); var hand = 0; foreach (var u in men) if (Dist(_task[FirstWorker + u].X, _task[FirstWorker + u].Z, p.X, p.Y) < 0.05f && !HasSeat(h, winch, u + 1) && HandCan(u, s)) { hand = u + 1; break; } // he is at it already
-                if (hand == 0) hand = HandFor(h, s, men, winch, p); if (hand == 0 && works[1 - b]) hand = Spare(ref _bays[h * 2 + 1 - b]); if (hand == 0) break; winch[i] = hand; HandSent(hand - 1, p.X, p.Y, turns ? HandWinch : HandStands, g.Yaw); // both begin in the same second: the two cranks are one shaft
+                if (winch[b * 2 + i] != 0) continue; var p = BayPoint(g, b, WinchAt - WinchStand) + HangarSide(g, i == 0 ? -WinchGrip : WinchGrip); var hand = 0; foreach (var u in men) if (Dist(_task[FirstWorker + u].X, _task[FirstWorker + u].Z, p.X, p.Y) < 0.05f && !HasSeat(h, winch, u + 1) && HandCan(u, s)) { hand = u + 1; break; } // he is at it already
+                if (hand == 0) hand = HandFor(h, s, men, winch, p); if (hand == 0 && works[1 - b]) hand = Spare(ref _bays[h * 2 + 1 - b]); if (hand == 0) break; winch[b * 2 + i] = hand; HandSent(hand - 1, p.X, p.Y, turns ? HandWinch : HandStands, g.Yaw); // both begin in the same second: the two cranks are one shaft
             }
         }
         for (var b = 0; b < 2; b++) // a mate, when the lift begins
