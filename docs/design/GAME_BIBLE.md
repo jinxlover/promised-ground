@@ -241,9 +241,9 @@ Ground vehicles are named for working animals and loads, aircraft for farm tools
 | **Thatch** | Anti-air vehicle and drone jammer |
 | **Hod** | One-person walking work frame |
 | **Ferry** | River gunboat that carries troops (after release) |
-| **Billhook** | Hovering gunship |
-| **Harrow** | Fast strike craft |
-| **Dray** | Transport aircraft: twelve seats, four stretchers, ropes, door guns. Also the pick-up craft |
+| **Billygoat** | Hovering gunship |
+| **Sparrow** | Fast strike craft |
+| **Lifter Mach 1** | Transport aircraft: twelve seats, four stretchers, ropes, door guns. Also the pick-up craft |
 | **Thresher** | Heavy bomber. Slow, can be shot down |
 | **Wren / Midge** | Attack drone / scouting drone |
 
@@ -514,7 +514,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | What | Striking shape | Why | Price |
 |---|---|---|---|
 | **Mess hall** *(scrapped in v0.1.2 with rations, by the owner)* | A long house with one chimney in the middle and doors at both ends | One shift goes in as another comes out | Everybody in one building |
-| **Aid post** | Half underground, a wide straight ramp, a white square with the orange open hand on the roof | Stretchers can't turn corners. The roof is for the Dray | Damp, and labelled |
+| **Aid post** | Half underground, a wide straight ramp, a white square with the orange open hand on the roof | Stretchers can't turn corners. The roof is for the Lifter Mach 1 | Damp, and labelled |
 | **Study house** | A tall house with one big window away from the sun | Drawing and sorting want even light | The window |
 | **Armoury** | Thick walls, a light roof | If it goes, it goes up and not sideways | Cold |
 | **Forward base** | A poured blockhouse with a ramp and a mast | Everything drives in under a roof and nobody unloads in the open | The centre of every enemy sum |
@@ -581,10 +581,10 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Thatch** | A turret under a steep slatted lid, with a fan of short barrels pointing up, and one dish | Mourners drop stones on what shoots at them. The slats let barrels through and turn stones aside. Against Holdout drones, the dish | Little use against the ground |
 | **Hod** | A walking frame one person stands in | *Weak reason: 8.12* | Falls over |
 | **Ferry** | A flat bottom, a bow that drops | The rivers are shallow and have no quays | Slides in the wind |
-| **Billhook** | Two big ringed fans and a thin body | It has to stand still in the air over a trench. Rings keep the blades off wire, trees and bodies | Thirsty, loud, flattens what is below |
-| **Dray** | Four ringed fans, wide side doors, a ramp | Four hold it level while twelve armoured people move about inside. It sets down in any gap | Slow. The last one always leaves somebody |
+| **Billygoat** | Two big ringed fans and a thin body | It has to stand still in the air over a trench. Rings keep the blades off wire, trees and bodies | Thirsty, loud, flattens what is below |
+| **Lifter Mach 1** | Four ringed fans, wide side doors, a ramp | Four hold it level while twelve armoured people move about inside. It sets down in any gap | Slow. The last one always leaves somebody |
 | **Thresher** | A very long straight wing, four engines, a fat belly | Long wings lift most at low speed, from a poor field, with a heavy load | Can't turn, hurry or hide |
-| **Harrow** | Short thick wings, bombs below, the engine on its back | It comes in low. The engine sits on top, away from dust and ground fire | One pass, then home. *How it gets there: 8.12* |
+| **Sparrow** | Short thick wings, bombs below, the engine on its back | It comes in low. The engine sits on top, away from dust and ground fire | One pass, then home. *How it gets there: 8.12* |
 | **Wren** | A small stubby aircraft with a charge for a nose | It isn't coming back, so nothing on it is made to last | One target, then gone |
 | **Midge** | One eye with lifting gear | The operator must see behind the next bank | He is helpless while he flies it. *Its gear: 8.12* |
 | **Hauling drone** | A wide shell-plate frame of small fans with a hook in the middle | Carries parts over a full yard, where there is no floor to drive on | Drops things |
@@ -738,7 +738,7 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | 5 | **Chains hung between buttresses** *(built)* | Decoration | Cut them, or give each a pulley and hook, so that shells and buckets go up the wall that way |
 | 6 | **The Bier's (Truck bug's) smoking pipes** *(built)* | There is no fire inside it | **Breathing stacks.** It carries others under shut plates and wades to its shoulders, so it breathes from the top. Pale breath, never black smoke |
 | 7 | **The Hod, a walking gun frame** | On open ground a car does everything better, and nothing explains the arms | Keep it as a **shell-carrier for the Stamp, down trenches and over craters where no wheel goes:** short legs, a lifting hook, no hands. Cut the *Gun, Twin, Saw* and *Sprint* patterns, or hang a gun where the hook was |
-| 8 | **The Harrow, flying down from orbit and back** | An aircraft with straight wings can't do that | It lives on an airfield like the others. It came down once, in a crate |
+| 8 | **The Sparrow, flying down from orbit and back** | An aircraft with straight wings can't do that | It lives on an airfield like the others. It came down once, in a crate |
 | 9 | **The Midge, a box with nozzles** | Nothing on it could lift it | Two small ringed fans, one over the other, with the eye hanging below |
 | 10 | **The Mourner (Bomber bug)** | (a) An older line had it *drop bodies.* Bugs waste nobody. *(Corrected in BUG_INDUSTRY.md)* (b) It has no size, and a big flyer needs huge wings | (a) It drops stones. Bodies only ever travel home. (b) Wings about 6 m across, a body like a large dog, a load of one stone, and two of them to one person. It takes off from a slope |
 | 11 | **The Bull dropped from orbit** | That belonged to the drop coffins | It comes by rail on a Flat |

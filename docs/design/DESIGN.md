@@ -479,7 +479,7 @@ Jammers add delay and scatter, and stop calls completely only within about 30 me
 | Burning Glass | A beam that tracks the biggest target. Few uses |
 | Reckoner | Finds the toughest enemy near the mark |
 
-**Flights** (Harrow craft). Quick, few uses, then rearm
+**Flights** (Sparrow craft). Quick, few uses, then rearm
 | Call | Effect |
 |---|---|
 | Strafe | Cannon along a line |
@@ -552,7 +552,7 @@ Plants and ground too: bursting pods, deep snow, thin ice, quicksand, clinging b
 
 **There are no civilians** ✔ (the user, 4 December 2026). Every human on the planet came out of your headquarters and has a job. Workers caught in a fight drop what they carry and run for the nearest shelter or squad.
 
-**Friendly Dirts** come in named squads: from your own other towns in the colony game, by Dray in Operations. They fight by themselves, help your wounded, open doors, answer a ping to follow, hold or attack, and answer gestures.
+**Friendly Dirts** come in named squads: from your own other towns in the colony game, by Lifter Mach 1 in Operations. They fight by themselves, help your wounded, open doors, answer a ping to follow, hold or attack, and answer gestures.
 
 ---
 
@@ -637,15 +637,15 @@ Late in Skirmish and The Line, a side can sink a **Deep Bore**, a huge bomb driv
 2. Choose four calls, squad and roles, fitting and Dirts.
 3. Choose a landing site.
 4. Land. Main objectives, optional ones, places to search, enemy sites.
-5. **Pick-up.** Call the Dray to a pad. It arrives after two minutes, and another lands every 45 seconds. Each takes 12 seated and 4 stretchers, wounded first; co-op sends one per player side by side. **They make only as many trips as your force needs, plus one.** Pressure rises with each trip, and the last is announced. On that last flight, the first player aboard starts a 20-second *wait or go* clock that friends can hold. Whoever misses it is left behind. **What is aboard is banked.** An optional objective can open a second, safer pad. Friendly computer Dirts have their own transport.
-6. **Battle clock.** At zero the Tender moves off: no more calls, pressure climbs, one last Dray comes.
+5. **Pick-up.** Call the Lifter Mach 1 to a pad. It arrives after two minutes, and another lands every 45 seconds. Each takes 12 seated and 4 stretchers, wounded first; co-op sends one per player side by side. **They make only as many trips as your force needs, plus one.** Pressure rises with each trip, and the last is announced. On that last flight, the first player aboard starts a 20-second *wait or go* clock that friends can hold. Whoever misses it is left behind. **What is aboard is banked.** An optional objective can open a second, safer pad. Friendly computer Dirts have their own transport.
+6. **Battle clock.** At zero the Tender moves off: no more calls, pressure climbs, one last Lifter Mach 1 comes.
 7. **Results:** objectives, survivors, the dead, rewards, Claim, odd moments.
 
 **Claim:** finishing the objective gives half. The other half is shared across the Dirts you landed with: each one who gets out pays a full share, each one buried pays 60% of a share, and each one left behind pays nothing. Rushing in to die still counts, but it is never the best way.
 
 **Dirts in an operation:** 40 solo; 25 each for two players; 18 each for three; 14 each for four. Plus up to 28 friendly computer Dirts. P1 uses 20.
 
-**You lose if** the main objective is unfinished when nobody is left alive and no replacement can come, when it becomes impossible, or when the last Dray leaves. If it is finished and nobody gets out, that is a **half win**: the objective's half of Claim, but no cores or survivors.
+**You lose if** the main objective is unfinished when nobody is left alive and no replacement can come, when it becomes impossible, or when the last Lifter Mach 1 leaves. If it is finished and nobody gets out, that is a **half win**: the objective's half of Claim, but no cores or survivors.
 
 **Length types:** *long* (40 minutes), *short* (15, one hard objective, no slack) and *stand* (12, hold or cull).
 
@@ -692,7 +692,7 @@ Objectives are **real people doing real things**. Turning a valve takes a person
 | Clear a nest | Reach it, plant the charge, get out |
 | Core sample | Place drill rigs, guard them |
 | Set the stones | Survey and place Claim pillars in three places, with a person to witness each |
-| Bring out the town | One of your colonies is falling: open shelters, guard the road, load Drays |
+| Bring out the town | One of your colonies is falling: open shelters, guard the road, load Lifter Mach 1s |
 | Hold the town / Take it back | District by district. It is yours either way |
 | Escort, fuel run | A convoy, a drill crawler, crude by road |
 | Cut the road | A bug road, or a bridge of your own that they now use |
@@ -745,7 +745,7 @@ Objectives are **real people doing real things**. Turning a valve takes a person
 
 A cutaway ship seen from the game's own camera, with the crew at work.
 
-**Rooms:** war table; armoury; records room; mess (soldiers between battles, emptier after a bad day); Proving Ground. You see your ship's guns flash overhead in battle, and the Dray flies you home with whoever is left, talking or not. Friends can visit and drop from your ship.
+**Rooms:** war table; armoury; records room; mess (soldiers between battles, emptier after a bad day); Proving Ground. You see your ship's guns flash overhead in battle, and the Lifter Mach 1 flies you home with whoever is left, talking or not. Friends can visit and drop from your ship.
 
 **Upgrades are people and rooms, not a shop.** Cores refit a room, and each refit brings a new crew member who changes how it works.
 
@@ -863,7 +863,7 @@ COLONIES.md 10.2 and PLAN.md have the build order. *(The older table here was ab
 
 One map, one operation, solo. **20 Dirts (two squads) against the first Sextons. 15 to 20 minutes.**
 
-**In:** the squads, Sextons, calls and builds below. Objectives: *Clear a nest* and *Core sample* (one rig). Drills: those tagged P0 and P1. A Plot. A scripted Dray. Rough direct control of one soldier: run and tire, dive, shoot prone, reload, injector, grenade, dig, throw the Marker.
+**In:** the squads, Sextons, calls and builds below. Objectives: *Clear a nest* and *Core sample* (one rig). Drills: those tagged P0 and P1. A Plot. A scripted Lifter Mach 1. Rough direct control of one soldier: run and tire, dive, shoot prone, reload, injector, grenade, dig, throw the Marker.
 **Not in:** tunnels, bases, trucks, player vehicles, online, progression, the War, prisoners.
 
 **All numbers are first guesses, for testing.**
@@ -915,8 +915,8 @@ Blast falls to a quarter at the edge. In a fighting trench take half, in a timbe
 | Pinned | 4 bullets within 1 m, or a blast within 8 m, in 2 s. Lasts 2 to 5 s |
 | Build (supply, work) | Trench: section 10. Sandbags 3 and 10 a metre; wire 2 and 5 a metre; timber 4 a metre; machine gun nest 60 and 300; aid post 100 and 400, holds 6 for 60 s each; Plot free and 100, then 20 work a burial. Salvage returns half |
 | Stock | 400 supply and a dump of 60 loads. One load refills one soldier. The search site has 100 supply and 20 loads, and is the only income |
-| Rig | 10 s to start, 240 s to drill, stops below half health. 1500 health, armour 3. An engineer repairs 30 a second. Gives a core one person must carry to the Dray |
-| Dray | Scripted, can't be destroyed. First at 120 s, then every 45 s, for as many trips as needed plus one |
+| Rig | 10 s to start, 240 s to drill, stops below half health. 1500 health, armour 3. An engineer repairs 30 a second. Gives a core one person must carry to the Lifter Mach 1 |
+| Lifter Mach 1 | Scripted, can't be destroyed. First at 120 s, then every 45 s, for as many trips as needed plus one |
 | Battle clock | 25 minutes |
 | Win | Both objectives and at least one person out. Both and nobody out: half win. Leaving early: loss |
 

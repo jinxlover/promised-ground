@@ -38,7 +38,7 @@ Made by `data/distance.py`. A day is 40 minutes.
 | Mule, no road | 6 min | 1.4 days | 2.8 days | 4.7 days |
 | Mule, road you built | 3 min | 19 min | 38 min | 1.6 days |
 | Train, track you laid | 1 min | 8 min | 15 min | 25 min |
-| Dray aircraft, 12 km hops between pads | 1 min | 4 min | 8 min | 12 min |
+| Lifter Mach 1, 12 km hops between airstrips | 1 min | 4 min | 8 min | 12 min |
 
 **A march on the great court is nearly four real hours at normal speed.** You build at home while it happens, and can speed time up when both are quiet.
 
