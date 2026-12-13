@@ -256,7 +256,7 @@ public sealed partial class BattleSim
         var held = b.Carrier >= 0; // Helper and Helper2 are read by his bearers on other threads: only StepCare, Pick and Put write them
         if (InBay(i) || b.Stable && b.Within >= 0 && InWard(b)) { Do(ref b, Act.Wounded); return; } // the ward or the ship heals him (BattleSim.War.Medics.cs)
         if (b.Asleep) { if (!held) Do(ref b, Act.Wounded); return; } // gassed: sleeps until a medic or the bugs carry him; never wakes by himself
-        if (b.Stable && b.Heavy)
+        if (b.Stable && b.Heavy && b.Within < 0 /* inside a bunker no stretcher reaches him: he mends there, as before */)
         {
             // Build 5 (item 25): a heavy wound, bandaged, never gets up at the front; he bleeds out over medics.heavyBleed unless medics carry him in
             if (held) return; b.Work += Dt; if (b.Work > m.HeavyBleed) { fx.Add(FxKind.Die, i).At = 0.5f; return; } Calls(ref b, b.Work > m.HeavyBleed - m.Weak); return;
