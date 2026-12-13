@@ -44,14 +44,16 @@ public sealed partial class BattleSim
 
     // ---- Placing it
 
-    /// <summary>The place beside a strip that the pointer at x, z means: the strip (its slot), the piece and the side. False: no strip near (hangar.snap).</summary>
+    /// <summary>The place beside a strip that the pointer at x, z means: the strip (its slot), the piece and the side. Between two strips: the one whose place is nearest, so a place that was found is found again
+    /// when it is asked for by its own middle. False: no strip near (hangar.snap).</summary>
     private bool HangarSnap(float x, float z, out int k, out int n, out int side)
     {
         k = -1; n = side = 0; var best = float.MaxValue; var (lot, half) = HangarLot; var snap = MathF.Max(1, _d.Hangar.Snap);
         for (var j = 0; j < _strips.Length; j++)
         {
             ref readonly var t = ref _strips[j]; if (t.Number == 0) continue; StripFrom(t, x, z, out var at, out var aside, out var length); var past = MathF.Max(0, MathF.Max(-at, at - length)); var off = MathF.Abs(aside); if (past > snap || off > lot + half + snap) continue;
-            var d = past + MathF.Max(0, off - lot - half); if (d >= best) continue; best = d; k = j; var pieces = Math.Clamp((int)MathF.Round(length / MathF.Max(1, t.Piece)), 1, StripPieces); n = Math.Clamp((int)MathF.Floor(at / MathF.Max(1, t.Piece)), 0, pieces - 1); side = aside >= 0 ? 1 : -1;
+            var pieces = Math.Clamp((int)MathF.Round(length / MathF.Max(1, t.Piece)), 1, StripPieces); var p = Math.Clamp((int)MathF.Floor(at / MathF.Max(1, t.Piece)), 0, pieces - 1); var beside = aside >= 0 ? 1 : -1; HangarSpot(j, p, beside, out var sx, out var sz, out _);
+            var d = Dist(x, z, sx, sz); if (d >= best) continue; best = d; k = j; n = p; side = beside;
         }
         return k >= 0;
     }
@@ -84,6 +86,11 @@ public sealed partial class BattleSim
 
     /// <summary>An outline beside that strip whose lane isn't begun yet: a strip made longer at its home end must leave room for it (LaneToo).</summary>
     private bool HangarWaits(int strip, int side) { for (var h = 0; h < _hangars.Length; h++) if (_hangars[h].Number != 0 && _hangars[h].Strip == strip && !_hangars[h].Levelled && HangarBeside(_hangars[h], out _, out _, out var s) && s == side) return true; return false; }
+    /// <summary>The lane of strip t on that side, a bit for each piece, as it will be when every hangar drawn there has its own: nothing is built where it will lie (StripUnder). Any thread.</summary>
+    private uint LaneToBe(in StripSlot t, int side)
+    {
+        var lane = side > 0 ? t.Right : t.Left; for (var h = 0; h < _hangars.Length; h++) if (_hangars[h].Number != 0 && _hangars[h].Strip == t.Number && !_hangars[h].Levelled && HangarBeside(_hangars[h], out _, out var n, out var s) && s == side) lane |= uint.MaxValue >> StripPieces - 1 - n; return lane;
+    }
     /// <summary>LieWhy: that building is a hangar of the strip asked about. Two of them stand wall to wall, one to a piece.</summary>
     private bool HangarOfStrip(Structure s, int strip) => IsHangar(KindOf(s)) && HangarAt(s.Number) is var h and >= 0 && _hangars[h].Strip == strip;
 

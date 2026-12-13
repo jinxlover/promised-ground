@@ -100,7 +100,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Another strip it can come down on: the one with the longest sound run, at least so long, with an open end; -1 none.</summary>
-    private int AnyStrip(float least) { var best = -1; var most = least; for (var s = 0; s < _strips.Length; s++) if (_strips[s].Number != 0 && _strips[s].Open != 0 && SoundRun(_strips[s], out _, out _) is var run && run >= most) { most = run; best = s; } return best; }
+    private int AnyStrip(float least) { var best = -1; var most = least; for (var s = 0; s < _strips.Length; s++) if (_strips[s].Number != 0 && _strips[s].Open != 0 && SoundRun(_strips[s], out _, out _) is var run && run >= most && Find(_strips[s].Number) is { Doomed: false } /* v0310-hangar: not one that is coming down */) { most = run; best = s; } return best; }
     /// <summary>The strip it held for its run or its landing is free for the next.</summary>
     private void LetStripGo(in CraftSlot c) { for (var s = 0; s < _strips.Length; s++) StripLeft(s, c.Number); }
 

@@ -113,18 +113,24 @@ public sealed partial class BattleSim
     }
 
     /// <summary>For strike (78): no ready Sparrow has this load: the seconds until the one that can have it soonest does, and begin: it is given it now (BaySlot.Want, kept until it has flown). k: which, -1 (and -1 s)
-    /// none can. Never one whose load the player fixed to another, nor one that has a task or is on its way out.</summary>
+    /// none can. Never one whose load the player fixed to another, nor one that has a task. The one that waits beside the strip, or goes there, counts too: BesideTurn sends it in, and its way back is in the seconds.</summary>
     private float HangsFor(CraftLoad load, bool begin, out int k)
     {
         k = -1; var best = float.MaxValue; if (!LoadOpen(load)) return -1; for (var h = 0; h < _hangars.Length; h++)
         {
             if (HangarOf(h) is not { Stands: true, Doomed: false, Alight: <= 0 } s) continue; for (var b = 0; b < 2; b++)
             {
-                ref readonly var y = ref _bays[h * 2 + b]; if (CraftAt(y.Craft) is not (var j and >= 0) || !NeedsRun(CraftKindOf(_craft[j])) || !InBay(_craft[j], _hangars[h]) || _craft[j].Task != CraftTask.None || y.Fixed != CraftLoad.Crew && y.Fixed != load || load > CraftLoad.Cannon && PassesFor(_craft[j], load) <= 0) continue;
-                if (!(Laden(_craft[j]) && _craft[j].Load == load && _craft[j].Passes > 0) && ShortOf(s, JobPrice(load == CraftLoad.Cannon ? BayJob.Belts : BayJob.Hang, _craft[j], load)) != BayWait.None) continue; var t = ReadyIn(j, load); if (t < best) { best = t; k = j; }
+                ref readonly var y = ref _bays[h * 2 + b]; if (CraftAt(y.Craft) is not (var j and >= 0) || _craft[j].Hp <= 0 || !NeedsRun(CraftKindOf(_craft[j])) || !(InBay(_craft[j], _hangars[h]) || _craft[j].Beside || _craft[j].Goes == CraftGoes.Beside) || _craft[j].Task != CraftTask.None || y.Fixed != CraftLoad.Crew && y.Fixed != load || load > CraftLoad.Cannon && PassesFor(_craft[j], load) <= 0) continue;
+                if (!(Laden(_craft[j]) && _craft[j].Load == load && _craft[j].Passes > 0) && ShortOf(s, JobPrice(load == CraftLoad.Cannon ? BayJob.Belts : BayJob.Hang, _craft[j], load)) != BayWait.None) continue; var t = ReadyIn(j, load) + WayBack(_craft[j], _hangars[h]); if (t < best) { best = t; k = j; }
             }
         }
         if (k < 0) return -1; if (begin) { ref var y = ref _bays[BayOf(k)]; if (y.Job is BayJob.Hang or BayJob.TakeOff && y.Hangs != load) JobStops(ref y, HangarOf(BayOf(k) / 2)); y.Want = load; } return best;
+    }
+
+    /// <summary>The seconds until a Sparrow that waits beside the strip, or is on its way there, is in its bay again, the lane being free. In its bay: 0.</summary>
+    private float WayBack(in CraftSlot c, in HangarSlot g)
+    {
+        if (InBay(c, g)) return 0; var p = BayPoint(g, c.Bay, ApronOut); var way = (Dist(c.X, c.Z, p.X, p.Y) / MathF.Max(0.5f, _d.Craft.Taxi) + 4) * (c.Goes == CraftGoes.Beside ? 1 : 2); return way + 6 + (ApronOut - ParkAt(c.Kind)) / MathF.Max(0.1f, _d.Hangar.Winch);
     }
 
     // ---- The work, once a second
@@ -132,7 +138,7 @@ public sealed partial class BattleSim
     /// <summary>One bay of a standing hangar for one second. share: how many of its labourers are there (0..1).</summary>
     private void BayWorks(int h, int b, Structure s, float share)
     {
-        ref var y = ref _bays[h * 2 + b]; var k = CraftAt(y.Craft); if (k < 0) return; ref var c = ref _craft[k]; y.Wait = BayWait.None; if (!InBay(c, _hangars[h])) { JobStops(ref y, s); if (Aloft(c)) y.Want = CraftLoad.Crew; return; }
+        ref var y = ref _bays[h * 2 + b]; var k = CraftAt(y.Craft); if (k < 0) return; ref var c = ref _craft[k]; if (c.Hp <= 0) return; /* lost: StepCraft takes it away in this very tick, and nobody mends it before */ y.Wait = BayWait.None; if (!InBay(c, _hangars[h])) { JobStops(ref y, s); if (Aloft(c)) y.Want = CraftLoad.Crew; return; }
         if (s.Alight > 0 || s.Doomed) { JobStops(ref y, s); y.State = BayState.Waiting; if (s.Alight > 0) y.Wait = BayWait.Fire; c.Doing = CraftDoing.Parked; return; }
         if (y.Job == BayJob.None)
         {
@@ -160,9 +166,9 @@ public sealed partial class BattleSim
     /// <summary>StepHangars, once a second: its labourers are counted and sent to their places, and both bays go on.</summary>
     private void HangarWorks(int h, Structure s)
     {
-        Span<int> men = stackalloc int[6]; var n = 0; var there = 0; var w = _haul.WorksAt; for (var u = 0; u < w.Length && u < WorkerSlots && n < men.Length; u++)
+        Span<int> men = stackalloc int[40]; var n = 0; var there = 0; var w = _haul.WorksAt; for (var u = 0; u < w.Length && u < WorkerSlots; u++) // 40: the most its row may ask for (settings.json "*.crew")
         {
-            if (w[u] != s.Number) continue; ref readonly var b = ref _b[FirstWorker + u]; if (!b.Able || b.Broken || b.Role != Role.Hand || HandFleeing(u)) continue; men[n++] = u; if (InYard(s, b.X, b.Z)) there++;
+            if (w[u] != s.Number) continue; ref readonly var b = ref _b[FirstWorker + u]; if (!b.Able || b.Broken || b.Role != Role.Hand || HandFleeing(u)) continue; if (n < men.Length) men[n++] = u; if (InYard(s, b.X, b.Z)) there++;
         }
         var share = Math.Clamp(there / (float)Math.Max(1, KindOf(s).Crew), 0, 1); for (var b = 0; b < 2; b++) BayWorks(h, b, s, share); HandsPlaced(h, s, men[..n]);
     }
@@ -189,7 +195,7 @@ public sealed partial class BattleSim
             for (var i = 0; i < 2 && first < men.Length; i++) { var p = BayPoint(g, b, WinchAt - WinchStand); var aside = HangarSide(g, i == 0 ? -WinchGrip : WinchGrip); HandSent(men[first], p.X + aside.X, p.Y + aside.Y, turns ? HandWinch : HandStands, g.Yaw); at[first++] = -2; } // both begin in the same second: the two cranks are one shaft
         }
         bool w0 = !burns && Works(h, 0), w1 = !burns && Works(h, 1); var pair = w0 && _bays[h * 2].Job == BayJob.Hang || !(w1 && _bays[h * 2 + 1].Job == BayJob.Hang) ? 0 : 1; // the bay where two must lift together has the odd man
-        for (var n = first; n < men.Length; n++) { if (!w0 && !w1) break; var b = w0 && w1 ? (n - first) % 2 == 0 ? pair : 1 - pair : w0 ? 0 : 1; at[n] = b; many[b]++; }
+        for (var n = first; n < men.Length; n++) { if (!w0 && !w1) break; var b = w0 && w1 ? (n - first) % 2 == 0 ? pair : 1 - pair : w0 ? 0 : 1; if (many[b] >= 3) continue; at[n] = b; many[b]++; } // there are three places at a bay: who is over stands ready, and counts (HangarWorks)
         Span<int> seen = stackalloc int[2]; for (var n = first; n < men.Length; n++)
         {
             var b = at[n]; if (b < 0) { var stand = HangarStand(s, n); HandSent(men[n], stand.X, stand.Y, HandWaits, g.Yaw); continue; } var i = seen[b]++; ref readonly var y = ref _bays[h * 2 + b]; var k = CraftAt(y.Craft);
@@ -260,12 +266,13 @@ public sealed partial class BattleSim
 
     // ---- One that set down in the field
 
-    /// <summary>Once a second: one that rises straight up and stands hurt away from its hangar is patched by its own crew (craft.patch health a second) until it is fit to fly home (craft.hurtHome): then GoIn sends it.</summary>
+    /// <summary>Once a second: one that stands hurt where nobody can draw it in, in the field or (a Sparrow) at a strip where it has no bay, is patched by its own crew (craft.patch health a second) until it is fit to
+    /// fly home (craft.hurtHome): then GoIn sends it.</summary>
     private void FieldMends()
     {
         for (var k = 0; k < _craft.Length; k++)
         {
-            ref var c = ref _craft[k]; if (c.Number == 0 || c.Hp <= 0 || Aloft(c) || Downed(c.Doing) || c.Goes != CraftGoes.Nowhere || c.Aim != CraftAim.Stay || NeedsRun(CraftKindOf(c)) || HangarAt(c.Hangar) is var h and >= 0 && InBay(c, _hangars[h])) continue;
+            ref var c = ref _craft[k]; if (c.Number == 0 || c.Hp <= 0 || Aloft(c) || Downed(c.Doing) || c.Goes != CraftGoes.Nowhere || c.Aim != CraftAim.Stay || HangarAt(c.Hangar) is var h and >= 0 && (NeedsRun(CraftKindOf(c)) ? _hangars[h].Strip == c.Strip : InBay(c, _hangars[h]))) continue;
             var fit = CraftKindOf(c).Health * Math.Clamp(_d.Craft.HurtHome, 0, 1); if (c.Hp < fit) c.Hp = MathF.Min(fit, c.Hp + MathF.Max(0.1f, _d.Craft.Patch)); if (c.Hp >= fit) c.EnginesOut = 0;
         }
     }

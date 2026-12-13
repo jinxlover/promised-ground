@@ -202,7 +202,7 @@ public sealed partial class BattleSim
             ref readonly var t = ref _strips[k]; if (t.Number == 0 || t.Number == but) continue; float dx = t.ToX - t.X, dz = t.ToZ - t.Z; var way = MathF.Atan2(dx, dz); if (BoxesMeet((t.X + t.ToX) / 2, (t.Z + t.ToZ) / 2, way, _d.Airstrip.Level / 2, MathF.Sqrt(dx * dx + dz * dz) / 2, x, z, yaw, halfWide, halfDeep, gap)) return t.Number;
             for (var side = -1; side <= 1; side += 2)
             {
-                var lane = side > 0 ? t.Right : t.Left; if (lane == 0) continue; var along = (StripPieces - BitOperations.LeadingZeroCount(lane)) * t.Piece / 2; var (mid, half) = HangarLane; StripPlace(t, along, side * mid, out var lx, out _, out var lz);
+                var lane = LaneToBe(t, side); /* v0310-hangar: and what a hangar drawn there still needs */ if (lane == 0) continue; var along = (StripPieces - BitOperations.LeadingZeroCount(lane)) * t.Piece / 2; var (mid, half) = HangarLane; StripPlace(t, along, side * mid, out var lx, out _, out var lz);
                 if (BoxesMeet(lx, lz, way, half, along, x, z, yaw, halfWide, halfDeep, gap)) return t.Number;
             }
         }
