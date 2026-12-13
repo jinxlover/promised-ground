@@ -260,9 +260,9 @@
   "door_arm_l": {
    "piece": "lifter_gun_arm",
    "at": [
-    0.56,
+    0.88,
     1.66,
-    -0.9
+    -1.2
    ],
    "axis": [
     0.0,
@@ -271,15 +271,15 @@
    ],
    "from": 180,
    "to": 90,
-   "_": "the left gun's arm: 180 stowed along the hold behind the door, 90 swung out into the doorway",
+   "_": "the left gun's arm: 180 stowed (the gun inside the door, along the hold), 90 swung out into the doorway",
    "rest": 180
   },
   "door_turn_l": {
    "piece": null,
    "at": [
-    0.58,
+    0.28,
     0.0,
-    -0.0
+    -0.32
    ],
    "axis": [
     0.0,
@@ -288,7 +288,7 @@
    ],
    "from": -70,
    "to": 70,
-   "_": "the left gun turns on its arm's end: 0 straight on from the arm (with the arm out, straight out to the left), positive toward the tail",
+   "_": "the left gun turns on its arm's end: 0 straight out to the left with the arm out, straight back along the hold with it stowed; positive toward the tail",
    "on": "door_arm_l",
    "rest": 0
   },
@@ -311,11 +311,11 @@
    "rest": 0
   },
   "door_arm_r": {
-   "piece": "lifter_gun_arm",
+   "piece": "lifter_gun_arm_r",
    "at": [
-    0.56,
+    0.88,
     1.66,
-    0.9
+    1.2
    ],
    "axis": [
     0.0,
@@ -324,15 +324,15 @@
    ],
    "from": -180,
    "to": -90,
-   "_": "the right gun's arm, the same file: -180 stowed, -90 swung out",
+   "_": "the right gun's arm: -180 stowed, -90 swung out",
    "rest": -180
   },
   "door_turn_r": {
    "piece": null,
    "at": [
-    0.58,
+    0.28,
     0.0,
-    -0.0
+    0.32
    ],
    "axis": [
     0.0,
@@ -341,7 +341,7 @@
    ],
    "from": -70,
    "to": 70,
-   "_": "the right gun turns: 0 straight on from the arm, negative toward the tail",
+   "_": "the right gun turns: 0 straight out with the arm out, negative toward the tail",
    "on": "door_arm_r",
    "rest": 0
   },
@@ -456,7 +456,7 @@
  "seats": [
   {
    "at": [
-    2.62,
+    3.4,
     0.8,
     -0.93
    ],
@@ -469,7 +469,33 @@
   },
   {
    "at": [
-    2.62,
+    3.4,
+    0.8,
+    0.93
+   ],
+   "face": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "seat": 0.44
+  },
+  {
+   "at": [
+    2.6,
+    0.8,
+    -0.93
+   ],
+   "face": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "seat": 0.44
+  },
+  {
+   "at": [
+    2.6,
     0.8,
     0.93
    ],
@@ -508,7 +534,7 @@
   },
   {
    "at": [
-    -1.55,
+    -1.95,
     0.8,
     -0.93
    ],
@@ -521,7 +547,7 @@
   },
   {
    "at": [
-    -1.55,
+    -1.95,
     0.8,
     0.93
    ],
@@ -534,7 +560,7 @@
   },
   {
    "at": [
-    -2.3,
+    -2.7,
     0.8,
     -0.93
    ],
@@ -547,7 +573,7 @@
   },
   {
    "at": [
-    -2.3,
+    -2.7,
     0.8,
     0.93
    ],
@@ -560,7 +586,7 @@
   },
   {
    "at": [
-    -3.05,
+    -3.45,
     0.8,
     -0.93
    ],
@@ -573,33 +599,7 @@
   },
   {
    "at": [
-    -3.05,
-    0.8,
-    0.93
-   ],
-   "face": [
-    0.0,
-    0.0,
-    -1.0
-   ],
-   "seat": 0.44
-  },
-  {
-   "at": [
-    -3.8,
-    0.8,
-    -0.93
-   ],
-   "face": [
-    0.0,
-    0.0,
-    1.0
-   ],
-   "seat": 0.44
-  },
-  {
-   "at": [
-    -3.8,
+    -3.45,
     0.8,
     0.93
    ],
@@ -611,13 +611,13 @@
    "seat": 0.44
   }
  ],
- "seats_": "Twelve, from the front: the floor under the bench, left then right, each man looking at the middle. The last eight (aft of the doors) are under the stretcher racks: with stretchers hung, only the first four and two a side at the far ends are used.",
+ "seats_": "Twelve, from the front: the floor under the bench, left then right, each man looking at the middle. The last six (aft of the doors) are under the stretcher racks: with stretchers hung, only the first six are used.",
  "stretchers": [
   {
    "at": [
     -2.7,
     1.32,
-    -0.86
+    -0.66
    ],
    "along": [
     1.0,
@@ -629,7 +629,7 @@
    "at": [
     -2.7,
     1.32,
-    0.86
+    0.66
    ],
    "along": [
     1.0,
@@ -641,7 +641,7 @@
    "at": [
     -2.7,
     2.04,
-    -0.86
+    -0.66
    ],
    "along": [
     1.0,
@@ -653,7 +653,7 @@
    "at": [
     -2.7,
     2.04,
-    0.86
+    0.66
    ],
    "along": [
     1.0,
@@ -727,9 +727,9 @@
   },
   {
    "at": [
-    0.5,
+    0.56,
     0.8,
-    -0.64
+    -0.6625
    ],
    "face": [
     0.0,
@@ -737,13 +737,13 @@
     -1.0
    ],
    "kneels": false,
-   "_": "the left door's gunner, standing bent at the grips (his gun swung out)"
+   "_": "the left door's gunner, 0.40 behind the grips, where his fists are (his gun swung out; the clip door_gun)"
   },
   {
    "at": [
-    0.5,
+    0.56,
     0.8,
-    0.64
+    0.6625
    ],
    "face": [
     0.0,
@@ -1013,7 +1013,7 @@
    40
   ],
   "lifter_door_gun": [
-   1777,
+   1776,
    349,
    84
   ],
@@ -1042,23 +1042,28 @@
    116
   ],
   "lifter_gun_arm": [
-   245,
+   279,
    86,
-   20
+   21
+  ],
+  "lifter_gun_arm_r": [
+   279,
+   86,
+   21
   ],
   "lifter_hook": [
    298,
    134
   ],
   "lifter_hull": [
-   28124,
-   6009,
-   952
+   28276,
+   6011,
+   985
   ],
   "lifter_hull_damaged": [
-   25433,
-   5884,
-   957
+   25596,
+   5875,
+   956
   ],
   "lifter_ramp": [
    1295,
@@ -1081,8 +1086,8 @@
   ],
   "lifter_wreck": [
    23278,
-   5732,
-   1032
+   5726,
+   1033
   ]
  }
 }

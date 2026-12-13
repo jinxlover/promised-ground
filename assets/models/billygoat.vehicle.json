@@ -173,7 +173,7 @@
    ],
    "from": 30,
    "to": 125,
-   "_": "the left door's gun turns: 90 straight out to the left; see gun_limits when the fans are tilted",
+   "_": "the left door's gun turns: 90 straight out to the left; see gun_limits when the fans are tilted, and door_guns",
    "rest": 90
   },
   "door_gun_l": {
@@ -207,7 +207,7 @@
    ],
    "from": -125,
    "to": -30,
-   "_": "the right door's gun: -90 straight out to the right; see gun_limits",
+   "_": "the right door's gun: -90 straight out to the right; see gun_limits and door_guns",
    "rest": -90
   },
   "door_gun_r": {
@@ -226,7 +226,7 @@
    "to": 15,
    "_": "the same file",
    "on": "door_turn_r",
-   "rest": -12
+   "rest": -45
   },
   "clinker": {
    "piece": "billygoat_clinker",
@@ -244,6 +244,21 @@
    "to": 65,
    "_": "the flap under the tail drops open"
   }
+ },
+ "door_guns": {
+  "at_left": {
+   "door_turn_l": 90,
+   "door_gun_l": -12,
+   "door_turn_r": -90,
+   "door_gun_r": -45
+  },
+  "at_right": {
+   "door_turn_l": 90,
+   "door_gun_l": -45,
+   "door_turn_r": -90,
+   "door_gun_r": -12
+  },
+  "_": "One gunner for both guns. The gun he is not at points 45 down, straight out: level, its grips are in his back. At rest he is at the left one."
  },
  "muzzle": {
   "on": "gun",
@@ -453,7 +468,7 @@
   {
    "at": [
     1.95,
-    1.2,
+    1.1,
     -0.0
    ],
    "face": [
@@ -466,8 +481,8 @@
   },
   {
    "at": [
-    3.02,
-    0.98,
+    2.88,
+    0.955,
     -0.0
    ],
    "face": [
@@ -482,7 +497,7 @@
    "at": [
     0.78,
     1.04,
-    0.18
+    0.2575
    ],
    "face": [
     0.0,
@@ -490,13 +505,13 @@
     -1.0
    ],
    "kneels": true,
-   "_": "a door gunner's feet, at the left gun (its grips are 0.43 behind the pivot)"
+   "_": "the door gunner at the left gun: 0.40 behind its grips, where his fists are (the clip door_gun_low)"
   },
   {
    "at": [
     0.78,
     1.04,
-    -0.18
+    -0.2575
    ],
    "face": [
     0.0,
@@ -693,14 +708,14 @@
    35
   ],
   "billygoat_hull": [
-   16116,
+   16092,
    4850,
-   707
+   705
   ],
   "billygoat_hull_damaged": [
-   19382,
+   19482,
    4791,
-   764
+   761
   ],
   "billygoat_lamp": [
    480,
@@ -713,9 +728,9 @@
    38
   ],
   "billygoat_wreck": [
-   16490,
-   4830,
-   744
+   16489,
+   4828,
+   740
   ],
   "debris_billygoat_ring": [
    3782,
