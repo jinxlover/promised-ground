@@ -25,7 +25,9 @@ public sealed partial class AirPart : ILivePart
     private struct Flown
     {
         public int Number; public bool Here, Drawn, Low; public CraftView V; public double AX, AZ, BX, BZ, WasX, WasZ; public float AY, BY, WasY, YawA, YawB, NoseA, NoseB, RollA, RollB, SpeedWas; public Vector3 UpA, UpB; public Quaternion TurnWas;
-        public float Arm, Flap, Brake, Bay, Side, Ramp, Rope, Rolled, Clinker; public int Let, Boxes, Baskets; public bool Spent; /* Let: of the pass it flies now; Baskets: empty ones on each hook; Spent: the last of a pass left this tick */ /* what is being hung under it in its bay, and how far that is (HangarNow) */ public CraftLoad Hanging; public float Part; public sbyte BaySide;
+        public float Arm, Flap, Brake, Bay, Side, Ramp, Rope, Rolled, Clinker; public int Let, Boxes, Baskets; public bool Spent; /* Let: of the pass it flies now; Baskets: empty ones on each hook; Spent: the last of a pass left this tick */ /* what is being hung under it in its bay (Works 1) or taken off it (-1), and how far that is (HangarNow) */ public CraftLoad Hanging; public float Part; public sbyte BaySide, Works;
+        /// <summary>For an online guest, whose hangars and aircraft don't come together (AirPart.Crew.cs, Works): the passes it had at the last tick; the work that is done, of which the hangar may still tell; ticks waited for Passes to follow.</summary>
+        public byte Had, Waits; public sbyte OldWorks; public CraftLoad OldLoad; public float OldPart;
         /// <summary>How far its door guns are swung out (the Lifter Mach 1); where its one door gunner is (the Billygoat: 0 the left gun, 1 the right); seconds its left and its right gun still show fire; how far down its hook is (m).</summary>
         public float GunOut, GunSide, FireLeft, FireRight, Hook; /* it goes up now: empty */ public bool HookUp; public float DeckA, DeckB;
     }
@@ -79,7 +81,7 @@ public sealed partial class AirPart : ILivePart
     /// <summary>A slot taken by an aircraft not seen before: everything of the last one goes, its pieces' arrays too. It starts where it was at the tick's beginning, its pieces as they should stand.</summary>
     private void New(int k, in CraftView v)
     {
-        _flown[k] = new Flown { Number = v.Number, V = v, BX = v.X, BY = v.Y - TallOf(_c, v.Kind) / 2, BZ = v.Z, YawB = v.Yaw, NoseB = v.Nose, RollB = v.Roll, UpB = Vector3.UnitY, Boxes = v.Boxes };
+        _flown[k] = new Flown { Number = v.Number, V = v, BX = v.X, BY = v.Y - TallOf(_c, v.Kind) / 2, BZ = v.Z, YawB = v.Yaw, NoseB = v.Nose, RollB = v.Roll, UpB = Vector3.UnitY, Boxes = v.Boxes, Had = v.Passes };
         Array.Clear(_angle, k * AirModel.MostJoints, AirModel.MostJoints); Array.Clear(_angleWas, k * AirModel.MostJoints, AirModel.MostJoints); Array.Clear(_spin, k * 4, 4); Array.Clear(_rate, k * 4, 4);
         _flown[k].SpeedWas = v.Speed; Pieces(ref _flown[k], k, 1000); // at once, not over seconds
     }

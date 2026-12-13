@@ -105,11 +105,11 @@ public sealed partial class AirPart
     private static bool Manned { get { var there = false; Flyers(ref there); return there; } }
 
     /// <summary>The crew, when they can be seen. An aircraft that stands in its bay has nobody in it. Pilot first, then as the files list them: the Sparrow's gunner; the Billygoat's chin gunner, and its one door gunner's two places;
-    /// the Lifter Mach 1's two door gunners and the mate beside the pilot.</summary>
+    /// the Lifter Mach 1's two door gunners. No more than its row says it carries (craft.json crew): its fourth seat, beside the pilot, is empty with a crew of three.</summary>
     private void Crew(in Flown f, int k, AirModel m, Vector3 at, Quaternion turn, Vector3 was, Quaternion turnWas)
     {
-        if (!Manned || m.Crew.Length == 0 || f.Number == HiddenCraft || f.V.Doing == CraftDoing.Parked || !_pass!.Near(at + Vector3.Transform(m.Middle, turn), Wide(m), !f.Low)) return; var number = f.Number;
-        void Sits(int seat, Act act, Vector3 p, Vector3 face) { var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-face.Z, face.X)); Man(act, at + Vector3.Transform(p, turn), turn * q, was + Vector3.Transform(p, turnWas), turnWas * q, number * 4 + seat); }
+        if (!Manned || m.Crew.Length == 0 || f.Number == HiddenCraft || f.V.Doing == CraftDoing.Parked || !_pass!.Near(at + Vector3.Transform(m.Middle, turn), Wide(m), !f.Low)) return; var number = f.Number; var people = Row(_c, f.V.Kind)?.Crew ?? 3;
+        void Sits(int seat, Act act, Vector3 p, Vector3 face) { if (people-- <= 0) return; /* nobody the rules don't count */ var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-face.Z, face.X)); Man(act, at + Vector3.Transform(p, turn), turn * q, was + Vector3.Transform(p, turnWas), turnWas * q, number * 4 + seat); }
         for (var i = 0; i < m.Crew.Length; i++)
         {
             ref readonly var s = ref m.Crew[i]; var ahead = MathF.Abs(s.Face.X) > 0.5f; if (ahead) { Sits(i, f.V.Kind != CraftKind.LifterMach1 && i == 1 ? Act.GunSeat : Act.Pilot, s.At, s.Face); continue; }
@@ -129,19 +129,35 @@ public sealed partial class AirPart
 
     private readonly HangarNow[] _hangars = new HangarNow[32];
 
-    /// <summary>What the labourers hang under each one that stands in a bay, and how far they are.</summary>
+    /// <summary>What the labourers hang under each one that stands in a bay, or take off it, and how far they are.</summary>
     private void Bays(IWar war)
     {
         var n = war.CopyHangars(_hangars); for (var k = 0; k < Most; k++)
         {
-            ref var f = ref _flown[k]; if (f.Number == 0) continue; f.Hanging = CraftLoad.Crew; if (f.V.Kind != CraftKind.Sparrow || f.V.Doing != CraftDoing.Readying) continue;
-            for (var i = 0; i < n * 2; i++) { var bay = (i & 1) == 0 ? _hangars[i >> 1].Left : _hangars[i >> 1].Right; if (bay.Craft != f.Number) continue; if (bay.Job == BayJob.Hang) { f.Hanging = bay.Hangs; f.Part = bay.Part; f.BaySide = (sbyte)((i & 1) == 0 ? -1 : 1); } break; }
+            ref var f = ref _flown[k]; if (f.Number == 0 || f.V.Kind != CraftKind.Sparrow) continue; if (f.V.Doing is not (CraftDoing.Readying or CraftDoing.Parked)) { f.Works = f.OldWorks = 0; f.Hanging = CraftLoad.Crew; f.Waits = 0; f.Had = f.V.Passes; continue; }
+            sbyte works = 0; var load = CraftLoad.Crew; var part = 0f;
+            for (var i = 0; i < n * 2; i++) { var bay = (i & 1) == 0 ? _hangars[i >> 1].Left : _hangars[i >> 1].Right; if (bay.Craft != f.Number) continue; if (bay.Job is BayJob.Hang or BayJob.TakeOff) { works = (sbyte)(bay.Job == BayJob.Hang ? 1 : -1); load = bay.Hangs; part = bay.Part; } f.BaySide = (sbyte)((i & 1) == 0 ? -1 : 1); break; }
+            Works(ref f, works, load, part);
         }
+    }
+
+    /// <summary>The end of such a piece of work is told twice: in the aircraft's own Passes, and by the hangar, which has gone on to the next thing. Here both come in one tick. An online guest gets the first ten times a second and
+    /// the second three times, so either may come first; taken as they come, a bomb too many would show on each hook for a moment, or all of them would go and come back. So: once Passes has changed, the hangar's old news of that
+    /// work counts no more; and if the hangar is ahead, what was shown stands until Passes follows, half a second at most (the work may have been stopped).</summary>
+    private static void Works(ref Flown f, sbyte works, CraftLoad load, float part)
+    {
+        if (f.V.Passes != f.Had) { f.Had = f.V.Passes; f.OldWorks = f.Waits == 0 ? f.Works : (sbyte)0; f.OldLoad = f.Hanging; f.OldPart = f.Part; f.Works = 0; f.Waits = 0; }
+        if (f.OldWorks != 0) { if (works == f.OldWorks && load == f.OldLoad && part >= f.OldPart) { f.Hanging = CraftLoad.Crew; return; } f.OldWorks = 0; }
+        if (f.Works != 0 && (works != f.Works || load != f.Hanging || part < f.Part) && f.Waits < ISimView.TicksPerSecond / 2) { f.Waits++; return; }
+        f.Works = works; f.Hanging = load; f.Part = part; f.Waits = 0;
     }
 
     /// <summary>The share of the work at which hook i is filled. The men (BattleSim.War.HangarLoads.cs, HandPlace) hang the three by the hangar's middle wall from 0.3 to 0.65 of it, then the three on the other side; on each side the middle one
     /// first, where they stand.</summary>
-    private static float HungAt(float side, int i, sbyte bay) => (side > 0 == bay > 0 ? 0.3f : 0.65f) + 0.35f * (i >> 1) switch { 1 => 0.3f, 2 => 0.6f, _ => 0.9f };
+    internal static float HungAt(float side, int i, sbyte bay) => (side > 0 == bay > 0 ? 0.3f : 0.65f) + 0.35f * (i >> 1) switch { 1 => 0.3f, 2 => 0.6f, _ => 0.9f };
+
+    /// <summary>The share of the work at which the big bomb changes from its jacks to its hook, or back (Places/HangarWork.cs has it up there then).</summary>
+    internal const float BigAt = 0.9f;
 
     /// <summary>One of a Sparrow's loads that hangs on nothing: on its trolley, or in two men's hands. at: its middle, or (under) the lowest of it; yaw: the way its nose points.</summary>
     public void Loose(CraftLoad load, Vector3 at, float yaw, bool under)

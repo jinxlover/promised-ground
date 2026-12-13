@@ -218,11 +218,11 @@ public sealed partial class BattleSim
         float s = b == 0 ? -1 : 1, x = s * BayAside, v = ParkAt(kind); const float In = MathF.PI, Right = MathF.PI / 2; // s: the outer side of the bay; the store and the middle wall are at -s
         switch (job)
         {
-            case BayJob.Hang when load == CraftLoad.BigBomb: // its trolley goes in under the tail, the jacks lift it
+            case BayJob.Hang or BayJob.TakeOff when load == CraftLoad.BigBomb: // its trolley goes in under the tail, the jacks lift it; v0310-picture: or take it down
                 if (i == 0) return done < 0.2f ? (s * 2.2f, -3.15f, In, HandWork) : done < 0.45f ? (x, v - 5.5f, 0, HandPush) : (x + s * 1.1f, v - 1.2f, -s * Right, HandWork); return i == 1 ? (x - s * 1.1f, v - 1.2f, s * Right, done < 0.45f ? HandStands : HandWork) : (x + s * 2.2f, v - 4, In, HandStands);
             case BayJob.Hang or BayJob.TakeOff: // a man at each end of the bomb, under the inner wing and then the outer one
             {
-                if (job == BayJob.Hang && i == 0 && done < 0.3f) return done < 0.12f ? (s * 2.2f, -6.4f, In, HandWork) : (x - s * 2.75f, v - 5.6f, 0, HandPush); if (i > 1) return (x + s * 1.8f, v + 4, -s * Right, HandWork);
+                if (i == 0 && done < 0.3f) /* v0310-picture: to take a load off he brings the trolley too, empty */ return done < 0.12f ? (s * 2.2f, -6.4f, In, HandWork) : (x - s * 2.75f, v - 5.6f, 0, HandPush); if (i > 1) return (x + s * 1.8f, v + 4, -s * Right, HandWork);
                 var hook = x + (done < 0.65f ? -s : s) * 2.75f; var does = job == BayJob.TakeOff || many < 2 ? HandWork : done < 0.3f ? HandStands : HandHang; return i == 0 ? (hook, v + 0.03f - 0.9f, 0, does) : (hook, v + 0.03f + 0.9f, In, does);
             }
             case BayJob.Belts or BayJob.Rounds: // a trolley of belts to the nose
