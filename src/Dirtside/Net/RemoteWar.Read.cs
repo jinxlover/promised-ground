@@ -31,7 +31,7 @@ public sealed partial class RemoteWar
     private BodyView[] _vb = new BodyView[256], _vb2 = new BodyView[256]; private int[] _vg = new int[256], _vg2 = new int[256]; private int _vn;
     private PlaceView[] _vp = new PlaceView[64]; private int _vpn; private Happening[] _vh = new Happening[256]; private int _vhn;
     private RoundView[] _vr = new RoundView[16]; private int _vrn; private SteerNow _steer = SteerNow.Nobody;
-    private CraftView[] _vc = new CraftView[8]; private int _vcn; // v0.3.10 (protocol 9): the aircraft of the frame shown
+    private CraftView[] _vc = new CraftView[8], _vc2 = new CraftView[8]; private int _vcn; // v0.3.10 (protocol 9): the aircraft shown now, and room for the next tick's
     private Moved[] _vm = new Moved[16]; private int _vmn; // v0.3.1: the moves of the frames shown this Step (CopyMoved; cleared at Step's start), none on the ticks between
     private readonly PackR _s1 = new(), _s2 = new(); private int[] _gone = new int[256], _chId = new int[256], _chGroup = new int[256]; private BodyBits[] _chMask = new BodyBits[256]; private BodyView[] _chV = new BodyView[256];
     private readonly List<(int X, int Z, ulong Hash)> _differ = [];
@@ -75,7 +75,7 @@ public sealed partial class RemoteWar
                         case Sec.Places: placesAt = _s1.At; placesLen = len; break;
                         case Sec.Happenings: ReadHappenings(_s1, f); break;
                         case Sec.Rounds: { var n = _s1.Count(Wire.MostListItems); Grow(ref f.Rounds, n); for (var i = 0; i < n; i++) { var x = Packer<RoundView>.Read(_s1); if (float.IsFinite((float)(x.FromX + x.FromZ + x.ToX + x.ToZ) + x.FromY + x.ToY + x.Left + x.Lands)) f.Rounds[f.RN++] = x; } break; }
-                        case Sec.Craft: { var n = _s1.Count(Wire.MostListItems); Grow(ref f.Craft, n); for (var i = 0; i < n; i++) { var x = Packer<CraftView>.Read(_s1); if (float.IsFinite(x.X + x.Y + x.Z + x.ToX + x.ToY + x.ToZ + x.Speed + x.Yaw + x.Nose + x.Roll + x.Health + x.Wheels + x.Doors)) f.Craft[f.VN++] = x; } break; } // v0.3.10 (protocol 9)
+                        case Sec.Craft: { var n = _s1.Count(Wire.MostListItems); Grow(ref f.Craft, n); for (var i = 0; i < n; i++) { var x = Packer<CraftView>.Read(_s1); if (float.IsFinite(x.X + x.Y + x.Z + x.ToX + x.ToY + x.ToZ + x.Speed + x.Yaw + x.Nose + x.Roll + x.Health + x.Wheels + x.Doors + x.TaskX + x.TaskZ + x.TaskToX + x.TaskToZ + x.TaskReach + x.GunYaw + x.GunPitch)) f.Craft[f.VN++] = x; } break; } // v0.3.10 (protocol 9)
                         case Sec.Steer: f.Steer = Packer<SteerNow>.Read(_s1); break;
                         case Sec.Moved: { var n = _s1.Count(Wire.MostListItems); Grow(ref f.Moves, n); for (var i = 0; i < n; i++) f.Moves[f.MN++] = Packer<Moved>.Read(_s1); break; } // v0.3.1 (protocol 2)
                         case Sec.Ground: { var n = _s1.Count(Wire.MostGroundOps); Grow(ref f.Ops, n); for (var i = 0; i < n; i++) if (GroundTaker.ReadOp(_s1, HalfSize, out var op)) f.Ops[f.ON++] = op; break; }
@@ -250,7 +250,7 @@ public sealed partial class RemoteWar
         if (last)
         {
             Grow(ref _vb, f.N); Grow(ref _vg, f.N); System.Array.Copy(f.Bodies, _vb, f.N); System.Array.Copy(f.Groups, _vg, f.N); _vn = f.N;
-            Grow(ref _vp, f.PN); System.Array.Copy(f.Places, _vp, f.PN); _vpn = f.PN; Grow(ref _vr, f.RN); System.Array.Copy(f.Rounds, _vr, f.RN); _vrn = f.RN; Grow(ref _vc, f.VN); System.Array.Copy(f.Craft, _vc, f.VN); _vcn = f.VN; /* v0.3.10 */ _steer = f.Steer; Grow(ref _vm, _vmn + f.MN); System.Array.Copy(f.Moves, 0, _vm, _vmn, f.MN); _vmn += f.MN;
+            Grow(ref _vp, f.PN); System.Array.Copy(f.Places, _vp, f.PN); _vpn = f.PN; Grow(ref _vr, f.RN); System.Array.Copy(f.Rounds, _vr, f.RN); _vrn = f.RN; Fly(f, 1); /* v0.3.10 */ _steer = f.Steer; Grow(ref _vm, _vmn + f.MN); System.Array.Copy(f.Moves, 0, _vm, _vmn, f.MN); _vmn += f.MN;
             for (var i = 0; i < f.ON; i++) GroundOps.Replay(Earth, f.Ops[i]);
             if (f.CN > 0) { _differ.Clear(); for (var i = 0; i < f.CN; i++) { var (x, z, h) = f.Checks[i]; var mine = Earth.HeightHash(x, z); if (mine != h) _differ.Add((x, z, mine)); } if (_differ.Count > 0) { GroundTaker.Differ(_stepW, _differ); Pipe.Send(_stepW.Written); } }
             FreshSeconds = (float)f.Ticks / ISimView.TicksPerSecond; Tick = f.Tick; _stepped = f.Tick; _frames.Dequeue(); if (_shown is not null) Release(_shown); _shown = f; _sub = 0; // the queue's hold passes to _shown
@@ -269,7 +269,27 @@ public sealed partial class RemoteWar
                 }
                 _vb2[i] = e; _vg2[i] = f.Groups[i];
             }
-            (_vb, _vb2) = (_vb2, _vb); (_vg, _vg2) = (_vg2, _vg); _vn = f.N; Tick = f.Tick - f.Ticks + 1 + _sub; _sub++;
+            (_vb, _vb2) = (_vb2, _vb); (_vg, _vg2) = (_vg2, _vg); _vn = f.N; Fly(f, 1f / (f.Ticks - _sub)); Tick = f.Tick - f.Ticks + 1 + _sub; _sub++;
         }
     }
+
+    /// <summary>v0.3.10 (issue 102): the aircraft a tick on, t of what is left of their way to where the frame has them (1: there). Each starts where it was last shown, so none flies a tick twice or
+    /// jumps; one that wasn't shown yet waits at its start until the frame's last tick.</summary>
+    private void Fly(FrameState f, float t)
+    {
+        Grow(ref _vc2, f.VN);
+        for (var i = 0; i < f.VN; i++)
+        {
+            var e = f.Craft[i]; var j = 0; while (j < _vcn && _vc[j].Number != e.Number) j++;
+            if (j < _vcn)
+            {
+                ref readonly var a = ref _vc[j]; e = e with { X = a.ToX, Y = a.ToY, Z = a.ToZ, ToX = a.ToX + (e.ToX - a.ToX) * t, ToY = a.ToY + (e.ToY - a.ToY) * t, ToZ = a.ToZ + (e.ToZ - a.ToZ) * t, Yaw = Part(a.Yaw, e.Yaw, t), Nose = Part(a.Nose, e.Nose, t), Roll = Part(a.Roll, e.Roll, t) };
+            }
+            else if (t < 1) e = e with { ToX = e.X, ToY = e.Y, ToZ = e.Z };
+            _vc2[i] = e;
+        }
+        (_vc, _vc2) = (_vc2, _vc); _vcn = f.VN;
+    }
+    /// <summary>Part of the short way round from one angle to another (radians).</summary>
+    private static float Part(float from, float to, float t) => MathF.IEEERemainder(from + MathF.IEEERemainder(to - from, MathF.Tau) * t, MathF.Tau);
 }

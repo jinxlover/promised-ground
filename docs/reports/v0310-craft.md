@@ -70,3 +70,19 @@ A man aboard can't be detached or merged into another squad, so he never changes
 ## Checked
 Release build: 0 errors, 18 warnings, as on main. The number check names the same 266 old faults as main. `Dirtside.Tool save --faults` names the one old fault (`s_postsFull`). Nothing is allocated in a tick, by reading. **Not run:** tests, the game, saving and loading in the air, anything online.
 **Cost a tick:** nothing with no aircraft out, but for a look through 64 places. One in the air: up to 17 heights and a pass over the buildings, five times a second.
+
+## Online and the view (issue 102)
+- **No stutter at a guest:** `RemoteWar.Fly` carries each aircraft part of the way every tick, from where it was last shown: place, Yaw, Nose and Roll.
+- **What the bugs are shown:** nobody aboard (`ShowBodies` skips `WhereIs.Aircraft`), and none of `Load`, `Boxes`, `Medics`, `Wounded`, the task or `Why`. They do get `GunYaw` and `GunPitch`.
+- **How far they see one:** `CraftOut` alone decides now (the second test in `NetHost` is gone). It still answers `WatchedAt`; the Rocket bug track (80) adds the distances.
+- **What it was told to do:** `CraftView` has `Task` (`CraftTask`), `TaskX`, `TaskZ`, `TaskToX`, `TaskToZ`, `TaskReach`, `TaskGroup`, `Call`, `Ropes`, `GunYaw`, `GunPitch` and `Why`. `CraftWhy` and `BattleSim.CraftWord` are public. Protocol stays 9.
+
+**For strike, cover, lift, medics' lifter and asks:** fill the same names in `CraftSlot` when you give an aircraft its task. The squad is kept + 1 (`TaskSquad1`), and `Call` is the call's `Serial`.
+`NoTask` empties the task, `Call` and `Ropes`. It runs when the aircraft turns for home (`HomeCraft`), is shot down, or loses the squad it was for; call it yourself when a task ends another way. **So read `Call` before `HomeCraft` if you still need it.** It leaves `GunYaw` and `GunPitch`.
+
+| New field | Kept by what | Cleared by |
+|---|---|---|
+| `CraftSlot.Task` to `GunPitch` | aircraft | `FreeCraft`: `_craft[k] = default` |
+| `CraftSlot.TaskSquad1` | names a squad | `CraftClears(KeptBy.Squad)`: `NoTask` |
+
+Built and read, never run: no online game was played.
