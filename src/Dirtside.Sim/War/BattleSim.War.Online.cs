@@ -73,11 +73,19 @@ public sealed partial class BattleSim
         if (side == Side.Bugs) BugGive(order); else GiveByHand(order); return true;
     }
 
+    /// <summary>The highest Dir an order of this kind may carry: the one place for it. Four ways to face (0 to 3), unless the kind uses Dir for more.</summary>
+    private static int MostDir(OrderKind kind) => kind switch
+    {
+        OrderKind.Labour => 4, // v0.3.4 (v034-stores): 4, back to the ship
+        OrderKind.Call or OrderKind.CraftDo or OrderKind.AskSend => (int)CraftLoad.Ship, // v0.3.10 (contract): a load, 0 to 8
+        _ => 3
+    };
+
     /// <summary>Every field of an order from a person of this side: what GiveAny and BugGive take on trust from the window.</summary>
     private bool Fits(Side side, in Told o)
     {
         var edge = (float)_g.Half + 64;
-        if ((uint)o.Kind > (uint)OrderKind.Tend /* v0.3.9 (contract two): the last kind */ || (uint)o.Shape > (uint)Formation.Ring || o.Dir > 3) return false;
+        if ((uint)o.Kind > (uint)OrderKind.AskSend /* v0.3.10 (contract): the last kind */ || (uint)o.Shape > (uint)Formation.Ring || o.Dir > MostDir(o.Kind)) return false;
         var struck = o.Kind == OrderKind.Waypoint && float.IsNaN(o.X) && float.IsNaN(o.Z); // a queued order struck out: X, Z NaN
         if (!struck && (!Near(o.X, edge) || !Near(o.Z, edge)) || !Near(o.ToX, edge) || !Near(o.ToZ, edge)) return false;
         if (o.What < -1 && o.Kind != OrderKind.Waypoint || o.What > 1 << 24) return false;
@@ -117,15 +125,19 @@ public sealed partial class BattleSim
             case OrderKind.Join: return OwnGroup(side, o.Group) && OwnGroup(side, o.What);
             case OrderKind.Post: return OwnGroup(side, o.Group) && o.What >= 0 && o.What < 1024;
             // ---- v0.3.2 (contract, contract.md section 6)
-            case OrderKind.Labour: return o.Group >= 0 && o.Group < 2048 && o.Dir <= 4 /* v0.3.4 (contract; v034-stores): Dir 4, back to the ship */ && (o.Dir != 0 || o.What == -1 || OwnBuilding(side, o.What)); // v032-workers: a block of slots and its mask
+            case OrderKind.Labour: return o.Group >= 0 && o.Group < 2048 && (o.Dir != 0 || o.What == -1 || OwnBuilding(side, o.What)); // v032-workers: a block of slots and its mask
             case OrderKind.Crew: return OwnBuilding(side, o.Group) && o.What >= 0 && o.What <= 64; // v032-workers
             case OrderKind.FallFlag: return OwnBuilding(side, o.Group) && o.What is 0 or 1; // v032-field
             case OrderKind.FireHold or OrderKind.FireWalk: return OwnGroup(side, o.Group) && o.What >= -1 && o.What <= 64; // v032-guns: a battery, a Sower's or a howitzer tank's squad
             case OrderKind.Shell: return OwnGroup(side, o.Group) && o.What is >= 0 and <= 3; // v032-guns: an Ox's shell kind
-            case OrderKind.Call: return o.Group == -1 && o.Man == -1 && (uint)o.What < (uint)_d.Calls.Length; // v032-orbit: a call from orbit
+            case OrderKind.Call: return o.Man == -1 && (uint)o.What < (uint)_d.Calls.Length && (o.Group == -1 || CallTakesSquad(o.What) && o.Group < Infantry && OwnGroup(side, o.Group)); // v032-orbit: a call from orbit; v0.3.10 (contract): Cover and Lift, for a squad of ours
             // ---- v0.3.5 (contract, docs/ONLINE.md section 13). FireAt (v035-orders) passes by the default below: one of the side's own groups, X and Z on the map (checked above).
             case OrderKind.Recrew: return OwnBuilding(side, o.Group) && o.Man == -1; // v035-orders (C11): a post of ours
             case OrderKind.TakeAlive: return OwnGroup(side, o.Group) && o.Man == -1 && Find(o.What) is { Side: Side.Bugs }; // v035-raid (C17): a squad of ours, a bug building
+            // ---- v0.3.10 (contract, docs/ONLINE.md section 16)
+            case OrderKind.StripDraw: return o.Group == -1 && o.Man == -1 && (o.What == -1 || OwnBuilding(side, o.What)); // v0310-strip
+            case OrderKind.CraftDo: return o.Man == -1 && o.What >= 0 && o.What <= (int)CraftJob.MedicsOut && CraftDoes(o); // v0310-craft: an aircraft or a strip, both only ever ours
+            case OrderKind.AskSend: return o.Group > 0 && o.Man == -1; // v0310-asks: a request's Number; one that is over is answered by the track
             case OrderKind.Tend: return OwnGroup(side, o.Group) && o.Man != -1; // v0.3.9 (contract two; v039-medics): Man, a body of ours, was checked above
             case OrderKind.Move or OrderKind.Stop or OrderKind.Hold or OrderKind.Reverse or OrderKind.Face or OrderKind.Unload when o.Group == -1 && o.Man != -1: return true; // one vehicle by its body (TruckOrder, VehicleOrder): Man was checked above
             default: return OwnGroup(side, o.Group); // every squad, battery and vehicle order: Group is one of the side's groups

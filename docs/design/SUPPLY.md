@@ -179,7 +179,7 @@ Squads and crews do all of this by themselves.
 | The other ways in | Good for | Price | When |
 |---|---|---|---|
 | **Belt or rails into a gun pit** *(new, optional, never needed)*. COLONIES 7 already says *a belt can feed a gun pit.* A belt or Light track with an arm into the racks or a shelf, on ground you hold | No driver, no Mule, shells arriving while you fire. **One basic press makes a field shell every 30 seconds: one Drum, firing for ever.** Six firing hard still need a pile | Bugs lift the pieces, one cut stops it, and the whole country sees where it ends | W3 |
-| **Rail** · **Air:** the Dray, 60 spaces | Anything you need a lot of · a cut-off garrison, medicine | Track, and everybody knows where it ends · fuel, a pad, a loud landing | W4 · LATER |
+| **Rail** · **Air:** the Lifter Mach 1, 60 spaces | Anything you need a lot of · a cut-off garrison, medicine | Track, and everybody knows where it ends · fuel, a pad, a loud landing | W4 · LATER |
 | **Hauling drone,** 1 space · **Orbit:** the Resupply call, 12 loads as now | A shelf nobody can reach · the worst moment | Four rare materials, nets stop it · within 4 km of a mast, sent up in lift charges first, crushes what it lands on | LATER |
 ### What a player does
 | | Action | Left alone |

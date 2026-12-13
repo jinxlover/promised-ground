@@ -209,7 +209,7 @@ It is honest: it never appears because of a percentage alone. A quiet squad at 0
 |---|---|---|---|
 | **Rail** | Shells. Anything you need a lot of | Track, and the whole country knows where it ends | W4 |
 | **Road** | Everything, every day | Trucks, drivers, ruts | W2 |
-| **Air:** the Dray, 60 spaces | A cut-off garrison, medicine, people | Fuel, a pad, a loud landing | LATER |
+| **Air:** the Lifter Mach 1, 60 spaces | A cut-off garrison, medicine, people | Fuel, a pad, a loud landing | LATER |
 | **Hauling drone,** 1 space | A shelf nobody can reach. *Nets and flyers stop it* | Four materials nobody likes to lose | LATER |
 | **Orbit:** the Resupply call, 12 loads as now | The worst moment | Only within 4 km of a mast. It was sent up in lift charges first. Crushes what it lands on | LATER |
 
@@ -476,7 +476,7 @@ It didn't exist when I wrote this. My guess is used until it says otherwise, and
 **One warning for the Pannier's shape.** The nearest known thing is Warhammer's *Trojan,* an ammunition carrier on the hull they use for everything, with a crane arm. Real ones are nearly all plain boxes. Ours should read as **a walk-up cupboard:** shelves down both sides, shutters propped up like a market stall's, people taking things at chest height. No crane, no turret, not the hull of another vehicle. *From memory. Nobody has laid pictures side by side.*
 
 ## 14. Names
-**No new proper names.** Mule, Pannier, Dray, Pestle, Drum, Sower, Stamp and all the bugs are as they were. The new things have plain words: burst shell, scatter shell, cannon belt, mine, field works kit, shelf, space, larder pit. So there was nothing to search for on the web, tabletop or Steam, and I searched for nothing. If a shell or the shelf ever gets a name of its own, check it first.
+**No new proper names.** Mule, Pannier, Lifter Mach 1, Pestle, Drum, Sower, Stamp and all the bugs are as they were. The new things have plain words: burst shell, scatter shell, cannon belt, mine, field works kit, shelf, space, larder pit. So there was nothing to search for on the web, tabletop or Steam, and I searched for nothing. If a shell or the shelf ever gets a name of its own, check it first.
 `[LINE SLOTS]`: the sentence when a box arrives · when the last one is opened · what is chalked on shells · the poster in the filling hall.
 
 ## 15. For the user to decide

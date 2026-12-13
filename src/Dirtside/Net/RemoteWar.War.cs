@@ -23,6 +23,7 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     private TremorView[] _cracks = []; // v0.3.3 (protocol 4; contract)
     private MountView[] _mounts = []; private SkyRingNow[] _skyRings = []; // v0.3.4 (protocol 5; contract)
     private StretcherView[] _stretchers = []; // v0.3.9 (protocol 8; contract two)
+    private StripNow[] _strips = []; private HangarNow[] _hangars = []; private AskNow[] _asks = []; private BurntWood[] _burntWoods = []; // v0.3.10 (protocol 9; contract)
     private string _bugWhy = "", _fetchWhy = "", _detachWhy = ""; private int[] _made = [], _joined = []; private int _answerVersion;
     private readonly Queue<Order> _outOrders = new(); private Steer? _steerWant; private uint _orderSeq, _steerSeq; private double _outTokens, _outAt, _lastSteer;
 
@@ -103,6 +104,10 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
             case Panel.Mounts: _mounts = Arr<MountView>(r); break; // v0.3.4 (protocol 5; contract)
             case Panel.SkyRings: _skyRings = Arr<SkyRingNow>(r); break;
             case Panel.Stretchers: _stretchers = Arr<StretcherView>(r); break; // v0.3.9 (protocol 8; contract two)
+            case Panel.Strips: _strips = Arr<StripNow>(r); break; // v0.3.10 (protocol 9; contract)
+            case Panel.Hangars: _hangars = Arr<HangarNow>(r); break;
+            case Panel.Asks: _asks = Arr<AskNow>(r); break;
+            case Panel.BurntWoods: _burntWoods = Arr<BurntWood>(r); break;
             default: break; // a panel this build doesn't know
         }
     }
@@ -317,6 +322,12 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     public int CopyMounts(Span<MountView> into) => Copy(_mounts, into); // v0.3.4 (protocol 5; contract)
     public int CopySkyRings(Span<SkyRingNow> into) => Copy(_skyRings, into);
     public int CopyStretchers(Span<StretcherView> into) => Copy(_stretchers, into); // v0.3.9 (protocol 8; contract two)
+    // v0.3.10 (protocol 9; contract)
+    public int CopyCraft(Span<CraftView> into) { var n = Math.Min(_vcn, into.Length); _vc.AsSpan(0, n).CopyTo(into); return n; }
+    public int CopyStrips(Span<StripNow> into) => Copy(_strips, into);
+    public int CopyHangars(Span<HangarNow> into) => Copy(_hangars, into);
+    public int CopyAsks(Span<AskNow> into) => Copy(_asks, into);
+    public int CopyBurntWoods(Span<BurntWood> into) => Copy(_burntWoods, into);
     public AgeNow Ages => _head.Ages;
     public CallGuess GuessCall(in Order call) { var w = _ask.Begin(AskMore.GuessCall); FrameWriter.OrderBody(w, call); return Read(_ask.Answer(Clock), static r => r.One<CallGuess>(), NotAnswered); }
     /// <summary>No answer from the host yet for this stroke: can't, with no words (the hand gives the call to the host, which weighs it; the aim waits for the answer).</summary>

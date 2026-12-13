@@ -3,6 +3,7 @@
 Read on 12 December 2026 from the repo at `adf23ae5` (v0.3.9 merged). Read only: nothing was built, run, tested or measured.
 Short paths: **Sim/** = `src/Dirtside.Sim/`, **Win/** = `src/Dirtside/`. "Not found" means a search of `src/` and `docs/` found nothing.
 Re-check line numbers before editing.
+**A study, kept as it was written.** The owner has since named the aircraft: where this says Harrow, Billhook and Dray, read Sparrow, Billygoat and Lifter Mach 1.
 
 ---
 
@@ -65,7 +66,7 @@ Also written: the **Flight Boss**, the ship's aircraft voice (`:262`); the ship 
 - Old research rows, not read by the war: Transport aircraft, Gunships, Scouting and Attack drones (`docs/design/RESEARCH_TABLES.md:46-73`, `data/research.json:1198`, `:1217`). Today's tree is war.json "makes".
 - Roof plate: every vehicle has one orange plate on the roof so "our own aircraft" know it (`GAME_BIBLE.md:567`). It is already on the models. Aircraft finally give it its reason.
 - Orbit stays rare, and "everyday fire belongs to the guns your factory feeds" `docs/design/ARTILLERY.md:238`.
-- The earlier gap list ranked air second: "No air at all ... Big". `E:/Dirtside-data/v032-prep/10-defilade.md:63`. It waited until a flyer and anti-air existed (`v033-prep/20-candidates.md:118`). Both do now.
+- The earlier gap list ranked air second: "No air at all ... Big". It waited until a flyer and anti-air existed. Both do now. (From two working notes of v0.3.2 and v0.3.3 that are not in the repo.)
 
 ### 3.3 Where the documents disagree (for the owner)
 1. **Pad or orbit?** `DESIGN.md:582` says pads. `GAME_BIBLE.md:741` (8.12 row 8) says the straight-winged Harrow can't fly from orbit and "lives on an airfield". The craft we built comes **from orbit and back**, with a blunt hull, "no airfield needed" (`GAME_BIBLE.md:1067`). Both can be true: the built craft is the ship's; a Harrow would be the colony's.

@@ -73,6 +73,10 @@ public sealed partial class BattleSim
             case OrderKind.Recrew: RecrewOrder(o); break; // v035-orders (C11): Crew it again
             case OrderKind.TakeAlive: TakeAliveOrder(o); break; // v035-raid (C17): Take alive (a squad's war order, as the Sower's FireMission)
             case OrderKind.Tend: TendOrder(o); break; // v0.3.9 (contract two; v039-medics): a Medic team sent to a man
+            // ---- v0.3.10 (contract; BattleSim.V0310.cs hooks): each track fills its own.
+            case OrderKind.StripDraw: StripDrawOrder(o); break; // v0310-strip
+            case OrderKind.CraftDo: CraftDoOrder(o); break; // v0310-craft
+            case OrderKind.AskSend: AskSendOrder(o); break; // v0310-asks
         }
     }
 
@@ -228,7 +232,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A pit is taken down: its crew packs up with the gun, so the gun's place is free for the next pit.</summary>
-    private void PackUp(int tube) { var t = _tubes[tube]; var q = _squads[Infantry + tube]; for (var m = 0; m < t.Count; m++) { var i = t.First + m; _b[i] = Nobody(_b[i].Id, q.I, m, Side.Humans) with { X = _b[i].X, Z = _b[i].Z }; } }
+    private void PackUp(int tube) { var t = _tubes[tube]; var q = _squads[Infantry + tube]; for (var m = 0; m < t.Count; m++) { var i = t.First + m; FreeBody0310(i); _b[i] = Nobody(_b[i].Id, q.I, m, Side.Humans) with { X = _b[i].X, Z = _b[i].Z }; } }
 
     // ---- Building and mending, one thread
 
@@ -343,7 +347,7 @@ public sealed partial class BattleSim
     {
         float dx = at.X - q.X, dz = at.Y - q.Z; var far = dx * dx + dz * dz > 45 * 45;
         if (far) { if (q.Order != Order.Reinforce || (q.GoX - at.X) * (q.GoX - at.X) + (q.GoZ - at.Y) * (q.GoZ - at.Y) > 20 * 20) Send(q, Order.Reinforce, at.X, at.Y); }
-        else if (q.Order == Order.Reinforce && q.Truck < 0) Send(q, Order.Hold, at.X, at.Y);
+        else if (q.Order == Order.Reinforce && !q.Carried) Send(q, Order.Hold, at.X, at.Y);
     }
     /// <summary>A team is at its work: within reach of where it gathers.</summary>
     private bool AtWork(Squad q, Structure s) { var at = WorkAt(s, q.X, q.Z); float dx = at.X - q.X, dz = at.Y - q.Z; return dx * dx + dz * dz <= 45 * 45; }

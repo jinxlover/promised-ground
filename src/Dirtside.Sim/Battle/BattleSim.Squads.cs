@@ -11,7 +11,7 @@ public sealed partial class BattleSim
 
     private void ThinkSquad(Squad q, FxList fx)
     {
-        if ((_tick + q.I) % 5 != 0) return; Count(q, fx); if (q.Able == 0) { if (_w is not null && IsTubeCrew(q) && Standing(q) > 0) See(q, Eyes()); /* v0.3.1 (plan 05 H3): a crew that ran still knows when its gun is quiet again */ return; } if (q.Order == Order.Guns) { if (SeesWithSide(q)) { See(q, Eyes()); CrewRescue(q); } return; } // v0.3.1 (plan 05 H3, H4): gun crews and labour gangs see bugs with the side's eyes (War/BattleSim.War.FootCrews.cs)
+        if ((_tick + q.I) % 5 != 0) return; Count(q, fx); if (q.InCraft != 0 && AllAboard(q)) return; /* v0.3.10 (v0310-craft): in the air it plans nothing on the ground */ if (q.Able == 0) { if (_w is not null && IsTubeCrew(q) && Standing(q) > 0) See(q, Eyes()); /* v0.3.1 (plan 05 H3): a crew that ran still knows when its gun is quiet again */ return; } if (q.Order == Order.Guns) { if (SeesWithSide(q)) { See(q, Eyes()); CrewRescue(q); } return; } // v0.3.1 (plan 05 H3, H4): gun crews and labour gangs see bugs with the side's eyes (War/BattleSim.War.FootCrews.cs)
         See(q); if (_tick - q.ReportAt >= _d.Squads.ReportDelay * ISimView.TicksPerSecond) Tell(q);
         var s = _d.Squads; if (q.Near > 0 || q.Crowd >= 14 && !HoldsFire(q)) { if (_tick - q.Opened > 600) fx.Decide(q.I, true, Choice.OpenFire, q.Near > 0 ? Why.NearEnough : Why.Crowd, q.X, q.Z); q.Opened = _tick; }
         if (q.Near + q.Inside > 0) q.Quiet = _tick; Lives(q); if (_w is not null) SquadIntent(q); // hands: experience (Steady.cs); v0.3.9 (contract; v039-orders)
@@ -379,7 +379,7 @@ public sealed partial class BattleSim
     private bool SquadDigs(int group, Structure s)
     {
         if (_w is null || (uint)group >= (uint)Infantry) return false; var head = _squads[group].Band; var any = false;
-        for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (k != group && (head < 0 || q.Band != head) || q.Trade != Trade.Soldiers || q.Truck >= 0 || EngineerOf(q) < 0) continue; q.Site = s.Number; q.SiteAt = s.Slot; any = true; }
+        for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (k != group && (head < 0 || q.Band != head) || q.Trade != Trade.Soldiers || q.Carried || EngineerOf(q) < 0) continue; q.Site = s.Number; q.SiteAt = s.Slot; any = true; }
         if (!any) return false; s.Why = "Waiting for the squad's engineer"; GiveAny(new Dirtside.Sim.Order(OrderKind.Move, group, s.X, s.Z)); return true;
     }
 

@@ -3091,11 +3091,11 @@
     "Rubber": 4
    },
    "outputs": {
-    "Dray": 1
+    "Lifter Mach 1": 1
    },
    "poor": false,
    "note": "",
-   "main": "Dray"
+   "main": "Lifter Mach 1"
   },
   {
    "stage": 5,
@@ -3109,11 +3109,11 @@
     "Machine gun": 2
    },
    "outputs": {
-    "Billhook": 1
+    "Billygoat": 1
    },
    "poor": false,
    "note": "",
-   "main": "Billhook"
+   "main": "Billygoat"
   },
   {
    "stage": 5,
@@ -3259,7 +3259,7 @@
   "Barrel",
   "Bedding",
   "Belt",
-  "Billhook",
+  "Billygoat",
   "Black kit",
   "Blanket",
   "Boiler",
@@ -3274,7 +3274,6 @@
   "Crystal bit",
   "Dam gate",
   "Deep charge",
-  "Dray",
   "Dressing",
   "Dry store",
   "Dynamo",
@@ -3307,6 +3306,7 @@
   "Launcher rocket",
   "Lift charge",
   "Lift ring",
+  "Lifter Mach 1",
   "Line frame",
   "Line study",
   "Litter",

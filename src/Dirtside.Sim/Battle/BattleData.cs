@@ -92,7 +92,7 @@ public sealed partial class BattleData
     /// <summary>The same, from wherever the files come.</summary>
     public static BattleData Load(Func<string, JsonElement> read)
     {
-        var w = read("weapons.json"); var b = read("bodies.json"); var t = read("tactics.json"); var r = read("war.json"); var v = read("hive.json"); var p = read("planet.json"); var st = read("steer.json"); var wk = read("works.json");
+        var w = read("weapons.json"); var b = read("bodies.json"); var t = read("tactics.json"); var r = read("war.json"); var v = read("hive.json"); var p = read("planet.json"); var st = read("steer.json"); var wk = read("works.json"); var cr = read("craft.json"); var sr = read("strip.json"); /* v0.3.10 (contract) */
         static T Get<T>(JsonElement e, string n) => e.GetProperty(n).Deserialize<T>(Json) ?? throw new InvalidDataException($"battle data: {n} is empty");
         static T Or<T>(JsonElement e, string file, string n) => Get<T>(e.TryGetProperty(n, out _) ? e : Read(file), n); // a part added later: the game's own when a folder lacks it
         return new BattleData
@@ -145,6 +145,9 @@ public sealed partial class BattleData
             Carcass = Or<CarcassData>(r, "war.json", "carcass"), Raid = Or<RaidData>(r, "war.json", "raid"),
             // ---- v0.3.9 (contract; War/BattleSim.War.Chain.cs, Intent.cs, Man.cs)
             Chain = Or<ChainData>(t, "tactics.json", "chain"), Intent = Or<IntentData>(t, "tactics.json", "intent"), Manning = Or<ManningData>(t, "tactics.json", "manning"),
+            // ---- v0.3.10 (contract, War/V0310Data.cs)
+            Aircraft = Get<AircraftData[]>(cr, "aircraft"), CraftLoads = Get<CraftLoadData[]>(cr, "craftLoads"), Craft = Get<CraftData>(cr, "craft"), Cover = Get<CoverData>(cr, "cover"), Lifting = Get<LiftingData>(cr, "lifting"), MedicLift = Get<MedicLiftData>(cr, "medicLift"), Asks = Get<AsksData>(cr, "asks"), Clinker = Get<ClinkerData>(cr, "clinker"),
+            Airstrip = Get<AirstripData>(sr, "airstrip"), Hangar = Get<HangarData>(sr, "hangar"), Snuffer = Or<SnufferData>(t, "tactics.json", "snuffer"), Woods = Or<WoodsData>(t, "tactics.json", "woods"),
         };
     }
 }

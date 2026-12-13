@@ -54,6 +54,9 @@ delete sets that no model uses.
 | `bush_*` (not `bush_grass`) | 8k / 3k |
 | `weapon_*` | 6k |
 | `cargo_*`, `debris_*` | 2k |
+| an aircraft's pieces, all together (v0.3.10, below; LOD0 / LOD1 / LOD2) | `sparrow_*` 30k / 8k / 1k, `billygoat_*` 32k / 9k / 1.2k, `lifter_*` 40k / 12k / 1.5k, the ship's craft 12k / 4k / 600 |
+| an aircraft, hurt or wrecked | no more than its own LOD1 |
+| an aircraft's load, its clinker | 2k |
 | everything else | 3k |
 
 ## The truck's parts
@@ -68,6 +71,20 @@ The truck is exported like the carrier (`common.export_parts_glb`): an empty `LO
   intact part it replaces (a damaged copy keeps its UVs), so overlap is checked within each state's parts only. Burnt
   parts normally use their own sets (`own.burnt_body`, ...). Instanced parts (wheels sharing one mesh) share texels.
 - Separate flying pieces are their own models: `debris_truck_<piece>.glb` (2k) with their own sets.
+
+## Aircraft (v0.3.10)
+`tools/blender/build_air.py`. Register lines first: GAME_BIBLE 8.55 on. Sizes are true: Sparrow 12.0 m long, 10.5 across, 3.8 tall; Billygoat 11, 9.5, 3.4;
+Lifter Mach 1 15, 11, 4.2.
+- **One `.glb` for each piece that moves,** named `<craft>_<piece>.glb`: the hull; legs and wheels, flaps, air brakes, bay doors, clinker flap (Sparrow);
+  tilting arms, blades, gun, lamp (Billygoat); fans, doors, ramp, door guns, ropes (Lifter Mach 1). Each is modelled at rest with its origin on its hinge.
+- **`<craft>.vehicle.json`** says where each piece goes: its place in the hull's frame, its axis and how far it turns or slides, and the places of seats,
+  stretchers, muzzles, hooks for loads and lights. The game reads places from there, never from code.
+- The craft's origin is **on the ground under its weight,** wheels or skids touching: an aircraft in the air is lifted by its height, not by its model.
+- **Three levels.** The belly counts as a near side: it is what the men see. No hole may show when a door or the bay is open.
+- One own texture set for each craft, shared by its pieces. Paint masks from the start (black plate, white, orange), and one orange plate on top.
+- Hurt and wrecked forms are models of their own. A load is its own model with its origin where it hangs.
+- The airstrip and hangars are places (`.place`), not vehicles: their budgets stand with the other places in `check_assets.py`.
+- Every file goes in `tools/release_needs.txt` in the same change.
 
 ## Helpers in `common.py`
 - `material("own.<set>")` or `own_material(set, double_sided=False)`: the own material with neutral factors.

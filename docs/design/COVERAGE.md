@@ -47,7 +47,7 @@ Numbers are DESIGN.md sections. "B" means GAME_BIBLE.md. Checked on 2 December 2
 | Rebel ambush, buried bombs, ground drones, stacking crews on vehicles | Same | 18, B9 |
 | Tanks, infantry vehicles, bridge tank, anti-air, jammers | Ox, Badger, Span, Thatch | 18, B5.3 |
 | Bounces, broken tracks, wall-breaking, dug-in and camouflaged vehicles, riders who shoot, smoke on dismount | Same | 7, 10, 18 |
-| Gunship, troop helicopter with ropes, aimed bomber that can be shot down | Billhook, Dray, Thresher | 18, 14.3 |
+| Gunship, troop helicopter with ropes, aimed bomber that can be shot down | Billygoat, Lifter Mach 1, Thresher | 18, 14.3 |
 | Attack and scout drones, nets, diving away | Wren, Midge | 18 |
 | Mortars, towed guns, rocket racks: quick to order, huge and lasting | Pestle, Drum, Sower and Stamp, drawn on the ground with one drag. The bugs' own batteries close, fill and quieten a place | 18, ARTILLERY.md |
 | Late-game nuke with a three-minute counter | The Deep Bore: same role, a different weapon and look. **Cut by the owner, 11 December 2026** (no game enders) | 19 |
