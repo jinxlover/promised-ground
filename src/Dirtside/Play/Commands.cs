@@ -86,7 +86,7 @@ public sealed partial class Commands : IPlayPart
             default:
                 if (!input.OverPanel) { _over = _wantUnder; if (input.LeftPressed && c.Planning >= 0) input.LeftPressed = false; /* v0.3.2 (playtest, item 5): a building in hand owns the left button: no box, no click, the hand kept */ else if (input.LeftPressed) { _press = input.Mouse; _hand = Hand.Box; input.LeftPressed = false; if (input.LeftReleased) { Choose(c, input); _hand = Hand.Free; } } else if (input.RightPressed && (_chosen.Count > 0 || _menN > 0) && WaypointAt(c) is >= 0 and var wp) { _wpHeld = _wps[wp]; _wpPress = input.Mouse; _hand = Hand.Waypoint; input.RightPressed = false; } /* v0.1.2 (rtsui, gap 17): a queued waypoint */ else if (input.RightPressed && _truckN > 0) { if (_at is { } to) TrucksTo(c, to); input.RightPressed = false; } /* v0.1.1 (owed-window): cargo trucks in hand drive there */ else if (input.RightPressed && (_chosen.Count > 0 || _workers)) { RightDown(c, input); input.RightPressed = false; } else if (input.RightPressed && _want == Want.Rally) { Rally(c); input.RightPressed = false; } else if (input.RightPressed) Say(c.ChosenBuilding >= 0 ? "No meeting point here" : "Nobody selected"); } break;
         }
-        PatrolDraft(c, input); RouteTick(c); KeepBuildings(c); c.Armed = _hand == Hand.Move && _armedKind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Reverse or OrderKind.FireMission || _hand == Hand.Aim; // v0.1.2 (rtsui, CommandsRts.cs); v0.3.2 (playtest, item 2): the guns' aim and the Sower's fire mission take a map click too
+        PatrolDraft(c, input); RouteTick(c); KeepBuildings(c); c.Armed = _hand == Hand.Move && _armedKind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Reverse or OrderKind.FireMission || _hand == Hand.Aim || _hand == Hand.Call && CallAim.Of(c).Flies /* v0.3.10 (v0310-hand): Strike, Cover and Lift */; // v0.1.2 (rtsui, CommandsRts.cs); v0.3.2 (playtest, item 2): the guns' aim and the Sower's fire mission take a map click too
         Selected(c); c.ChosenMan = ChosenMan(); OneHand(c); // after this frame's choosing
     }
 
@@ -212,7 +212,7 @@ public sealed partial class Commands : IPlayPart
     /// <summary>v0.1.3 (orders, playtest #3): a transport's sign clicked takes the transport as a click on it would (twice: follows it); a sign of several takes them all. False: no transport there.</summary>
     private bool TruckSign(PlayContext c, IMarks marks, PlayInput input)
     {
-        _signTrucks.Clear(); if (marks.TrucksUnder(input.Mouse, _signTrucks) == 0) return false; var n = 0; for (var k = 0; k < _signTrucks.Count; k++) if (IsCargo(c, _signTrucks[k])) _signTrucks[n++] = _signTrucks[k]; // v0.1.3 final: a for, not a foreach (writing the list while a foreach walks it threw on every sign click) _signTrucks.RemoveRange(n, _signTrucks.Count - n); if (n == 0) return false;
+        _signTrucks.Clear(); if (marks.TrucksUnder(input.Mouse, _signTrucks) == 0) return false; var n = 0; for (var k = 0; k < _signTrucks.Count; k++) if (IsCargo(c, _signTrucks[k])) _signTrucks[n++] = _signTrucks[k]; /* v0.1.3 final: a for, not a foreach (writing the list while a foreach walks it threw on every sign click) */ _signTrucks.RemoveRange(n, _signTrucks.Count - n); if (n == 0) return false;
         c.ChosenBuilding = -1; if (n == 1 || input.Ctrl) { ClickTruck(c, _signTrucks[0], input); return true; }
         var first = _signTrucks[0]; var twice = first == _clickedMan && _now - _lastClick < DoubleClick; _clickedMan = first; _clicked = -1; _lastClick = _now;
         if (!input.Shift || twice) ClearAll(); foreach (var id in _signTrucks) AddTruck(id); if (twice) { _followBody = first; _followGroup = -1; StartFollow(c, "Following: transport (Esc)"); }
@@ -224,9 +224,9 @@ public sealed partial class Commands : IPlayPart
     {
         if (c.Sight is not { } s) return -1; foreach (ref readonly var b in s.Buildings)
         {
-            if (b.Side != _me || b.Ruin || b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; float dx = at.X - b.X, dz = at.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw); if (MathF.Abs(dx * cos - dz * sin) < MathF.Max(1.5f, k.HalfWide) + 1.2f && MathF.Abs(dx * sin + dz * cos) < MathF.Max(1.5f, k.HalfDeep) + 1.2f) return b.Number;
+            if (b.Side != _me || b.Ruin || b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; if (k.Does == Purpose.Airstrip) continue; /* v0.3.10 (v0310-hand): what stands or lies on a strip first, then the strip */ float dx = at.X - b.X, dz = at.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw); if (MathF.Abs(dx * cos - dz * sin) < MathF.Max(1.5f, k.HalfWide) + 1.2f && MathF.Abs(dx * sin + dz * cos) < MathF.Max(1.5f, k.HalfDeep) + 1.2f) return b.Number;
         }
-        return -1;
+        return _me == Side.Humans ? StripBook.Of(c).Under(c, at) : -1; // v0.3.10 (v0310-hand): an airstrip, anywhere along it
     }
 
     /// <summary>v0.1.3 (look, playtest #7): the Warren (or any bug work with floors: the Hive) on this spot that the player knows of, or -1. Chosen, it shows its panel and
@@ -357,7 +357,7 @@ public sealed partial class Commands : IPlayPart
         switch (_hand)
         {
             case Hand.Aim: if (input.LeftPressed && _at is { } a) { _from = a; _press = input.Mouse; _hand = Hand.Draw; Aim(c, a); if (input.LeftReleased) DrawnFire(c, a); Take(input); } else if (_at is { } p) { _from = null; Aim(c, p); } else _fires.Clear(); break;
-            case Hand.Draw: if (_at is { } b) Aim(c, b); if (input.LeftReleased || !input.LeftDown) { DrawnFire(c, null); Take(input); } break; // v0.3.2 (v032-guns): a Walk's front drawn: next, where it ends (CommandsWalk.cs)
+            case Hand.Draw: if (input.Lost) { _hand = Hand.Aim; break; } if (_at is { } b) Aim(c, b); if (input.LeftReleased || !input.LeftDown) { DrawnFire(c, null); Take(input); } break; // v0.3.2 (v032-guns): a Walk's front drawn: next, where it ends (CommandsWalk.cs)
             case Hand.Sure: // Our own are inside: only a hand that stays on it for a second fires.
                 if (input.LeftPressed) { _pressOnGround = _at is not null; _press = input.Mouse; _held = 0; } if (!input.LeftDown) { _held = 0; _pressOnGround = false; } else if (_pressOnGround) { _held += input.Dt; if (Vector2.Distance(_press, input.Mouse) > 25 && c.Ground(_press) is { } n) { _from = n; _hand = Hand.Draw; } else if (_held >= HoldSeconds) Shoot(c); } Take(input); break;
         }

@@ -493,7 +493,7 @@ public sealed class Ui(UiPass pass) : IUi
 
     public void Line(Vector2 a, Vector2 b, Vector4 colour, float width = 2)
     {
-        if (Project is null) return; var n = Math.Clamp((int)(Vector2.Distance(a, b) / MathF.Max(0.4f, ViewWidth / 160)), 1, 300); Ribbon(i => Vector2.Lerp(a, b, i / (float)n), n, colour, width);
+        if (Project is null) return; var n = Math.Clamp((int)(Vector2.Distance(a, b) / MathF.Max(0.4f, ViewWidth / 160)), 1, 300); Straight(a, b, n, new Vector4(0, 0, 0, 0.35f * colour.W), width + 2); Straight(a, b, n, colour, width); // v0.3.10 (v0310-hand): the same two passes as Ribbon, with no garbage
     }
     public void Ring(Vector2 middle, float radius, Vector4 colour, float width = 2, float part = 1)
     {

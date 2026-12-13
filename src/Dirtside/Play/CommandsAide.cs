@@ -67,8 +67,11 @@ public sealed partial class Commands
             var at = new Vector2(_ui.X / 2, _stripAt.Y - 52); var wide = _aideLine.Length * 7.4f + 24; ui.Box(at - new Vector2(wide / 2, 3), new Vector2(wide, 24), Dark, 4); c.Labels.Keep(at - new Vector2(wide / 2, 3), new Vector2(wide, 24)); ui.TextAt(at + new Vector2(0, 2), _aideLine, Teal, 15, true);
         }
         if (!_aideOpen) return;
-        var place = new Vector2(8 + 4 * 112 + 22 + 8, ui.Size.Y - 468); var none = _chosen.Count == 0 ? "Select squads first" : !HasWalkers() ? "Guns stay yours" : null;
-        if (ui.Panel("commander", "Commander", place, new Vector2(3 * 112 + 22, 0), false))
+        // v0.3.10 (v0310-hand): above the calls and the words a map click's aim has over them, however many calls there are; left of the orders where their block reaches as high, and then above the compass too
+        const float Wide = 3 * 112 + 22; var aim = CallAim.Of(c); var tall = UiStyle.TitleBar + 2 * (UiStyle.Pad + UiStyle.Row + UiStyle.Gap) + 18; var place = new Vector2(8 + 4 * 112 + 22 + 8, (aim.MapFrame >= 0 ? aim.MapAt.Y : ui.Size.Y - 356) - 28 - tall);
+        if (_panelShown && place.Y + tall + 8 > _blockAt.Y) place.X = MathF.Max(8, MathF.Min(place.X, _blockAt.X - 8 - Wide)); if (aim.MapFrame >= 0 && place.X < aim.MapAt.X + aim.MapSize.X + 8) place.Y -= MathF.Max(16, Look.Rts.Compass) + Look.Rts.CompassGap + 5; place.Y = MathF.Max(UiStyle.PanelsY, place.Y);
+        var none = _chosen.Count == 0 ? "Select squads first" : !HasWalkers() ? "Guns stay yours" : null;
+        if (ui.Panel("commander", "Commander", place, new Vector2(Wide, 0), false))
         {
             ui.Call("commander.advance"); if (ui.Button(_aideLast == 2 ? "[Advance]" : "Advance", 108, none)) AideChoose(c, 2); ui.SameLine();
             ui.Call("commander.defend"); if (ui.Button(_aideLast == 1 ? "[Defend]" : "Defend", 108, none)) AideChoose(c, 1); ui.SameLine();

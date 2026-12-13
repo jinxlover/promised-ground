@@ -172,6 +172,8 @@ public sealed class PlayInput
     /// <summary>v0.3.3 (v033-panel, review 2): a mouse button went down this frame. Set by the hands and never cleared by whoever uses the click, so a part that only needs to know
     /// a click happened (the lit call bar going out) still sees one an earlier part has taken.</summary>
     public bool Clicked;
+    /// <summary>v0.3.10 (v0310-hand): another program came in front since the last frame, so the buttons came up by themselves: whoever was drawing a line drops it and gives nothing.</summary>
+    public bool Lost;
     public bool Take(string key) => Pressed.Remove(key);
 }
 

@@ -217,7 +217,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         foreach (var (lot, _, built, seed, wait) in _queued) batch.AddLot(lot, c.OriginX, c.OriginZ, wait ? waiting : queued, built, seed);
         foreach (var q in _queuedModels) Model(c, q.Kind, q.X, q.Z, q.Yaw, q.Waiting ? waiting : queued, q.Built, q.Seed);
         // What the hand holds (WarBar writes it): green where it may go, red where not, amber where it would wait for goods.
-        var good = GhostLook.Of(look.Good); var refused = GhostLook.Of(look.Refused);
+        var good = GhostLook.Of(look.Good); var refused = GhostLook.Of(look.Refused); StripGhost.Draw(batch, c.OriginX, c.OriginZ, good, refused, waiting); // v0.3.10 (v0310-hand): the airstrip in hand, on its finished ground
         for (var i = 0; i < GhostHand.Count; i++)
         {
             ref readonly var h = ref GhostHand.Items[i]; if ((uint)h.Kind >= (uint)_buildings.Length || _buildings[h.Kind].Side == Side.Bugs && _buildings[h.Kind].Does != Purpose.Ridge) continue; /* v0.3.4 (v034-walls): the bug player's Ridge in hand */ var k = _buildings[h.Kind]; var tint = h.State switch { GhostHand.Look.Refused => refused, GhostHand.Look.Waiting => waiting, _ => good };
@@ -257,7 +257,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         if (_war is null) return; var n = _war.CopyBuildings(_all); var step = 10f; var least = 6f; var fox = 2f; if (c.Sim is Dirtside.Sim.Battle.IChanging { Data: { } d2 }) { step = MathF.Max(1, d2.Builders.LineStep); least = d2.Builders.StretchLeast; fox = MathF.Max(0.5f, d2.DigIn.Foxhole); }
         for (var i = 0; i < n; i++)
         {
-            ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != Side.Humans || mine != Side.Humans || (uint)b.Kind >= (uint)_buildings.Length) continue; var k = _buildings[b.Kind]; if (!k.Does.IsLine()) continue;
+            ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != Side.Humans || mine != Side.Humans || (uint)b.Kind >= (uint)_buildings.Length) continue; var k = _buildings[b.Kind]; if (!k.Does.IsLine() || k.Does == Purpose.Airstrip /* v0.3.10 (v0310-hand): its outline is StripTool.Marks */) continue;
             if (k.Does == Purpose.Trench && b.Built > 0 && b.Long <= fox + 0.01f) continue; // v0.1.8 (round 2, item 10): a foxhole being dug shows as its own hole going down (BattleSim Deepen); its ghost stood beside it, outlined
             var dir = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var a = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var stretches = Dirtside.Sim.Battle.LineStretches.Count(b.Long, step, least);
             if (stretches <= 0) { Uncut(k, b, a, dir, 0, b.Long); continue; }
