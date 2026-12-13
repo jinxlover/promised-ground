@@ -61,7 +61,7 @@ public static class AssetFiles
     /// <param name="keep">A player's own start: only then is a copy made. (Scripts and other checkouts of the game on this PC use the one that fits them, and leave it alone.)</param>
     public static void Stands(bool keep)
     {
-        if (!_begun || Interlocked.Exchange(ref _keeping, 1) != 0) return;
+        FirstRead.TrySetResult(); if (!_begun || Interlocked.Exchange(ref _keeping, 1) != 0) return; // the sounds need not wait for what this picture did without
         string[] order; lock (Order) { _ordering = false; order = [.. Order]; }
         new Thread(() => { try { WriteOrder(order); if (!keep) return; AllRead.Task.Wait(); Thread.Sleep(20_000); KeepCopy(); } catch (Exception e) { GameLog.Say(Area.Game, $"The game's files were not kept ready: {e.GetBaseException().Message}"); } })
         { IsBackground = true, Name = "keeping files", Priority = ThreadPriority.Lowest }.Start();
@@ -174,18 +174,17 @@ public sealed class KeptFiles : IDisposable
         if (!Directory.Exists(folder)) return null;
         foreach (var path in Directory.GetFiles(folder).OrderByDescending(f => f, StringComparer.Ordinal))
         {
-            var pack = path.EndsWith(".pack", StringComparison.Ordinal); if (!pack && DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < TimeSpan.FromHours(1)) continue; // another start may be writing it
-            var whole = false; if (pack && TryOpen(path, files, out whole) is { } found) return found;
-            if (!whole) Drop(path);
+            var pack = path.EndsWith(".pack", StringComparison.Ordinal); var stays = false; if (pack && TryOpen(path, files, out stays) is { } found) return found;
+            if (!stays) Drop(path); // also one that was being written when the game was closed; one another copy of the game is writing now is locked, and stays
         }
         return null;
     }
 
     private static void Drop(string path) { try { File.Delete(path); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
 
-    private static KeptFiles? TryOpen(string path, IReadOnlyList<Source> files, out bool whole)
+    private static KeptFiles? TryOpen(string path, IReadOnlyList<Source> files, out bool stays)
     {
-        whole = false; Microsoft.Win32.SafeHandles.SafeFileHandle? h = null;
+        stays = false; Microsoft.Win32.SafeHandles.SafeFileHandle? h = null;
         try
         {
             h = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete); var kept = new KeptFiles(h); var length = RandomAccess.GetLength(h);
@@ -197,9 +196,9 @@ public sealed class KeptFiles : IDisposable
                 var name = r.ReadString(); long size = r.ReadInt64(), ticks = r.ReadInt64(), at = r.ReadInt64(); var sum = r.ReadUInt32(); if (size is <= 0 or > int.MaxValue || at < 0 || at + size > length) throw new InvalidDataException("its list is damaged");
                 if (now.TryGetValue(name, out var f) && f.Length == size && f.Ticks == ticks) kept._entries[f.Full] = new(at, (int)size, sum);
             }
-            whole = true; if (!kept._entries.IsEmpty) return kept; h.Dispose(); return null; // nothing in it is today's
+            stays = true; if (!kept._entries.IsEmpty) return kept; h.Dispose(); return null; // nothing in it is today's
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or FormatException) { h?.Dispose(); return null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or FormatException) { h?.Dispose(); stays = e is UnauthorizedAccessException or IOException and not EndOfStreamException; return null; } // somebody else has it open, or the drive is busy: nothing is known against it
     }
 
     public bool Has(string full) => _entries.ContainsKey(full);
@@ -234,10 +233,12 @@ public sealed class KeptFiles : IDisposable
             using (var s = new FileStream(part, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 20))
             {
                 using var w = new BinaryWriter(s, System.Text.Encoding.UTF8, leaveOpen: true); Head(w, 0); w.Flush(); var first = s.Position; var whole = first + files.Sum(f => f.Length); long since = 0;
+                var room = new byte[1 << 20]; // the same for every file: somebody is playing meanwhile, and 1.4 GB of new memory for this would have to be tidied up under him
                 for (var i = 0; i < files.Count; i++)
                 {
-                    var bytes = File.ReadAllBytes(files[i].Full); if (bytes.Length != files[i].Length) throw new IOException($"{files[i].Name} changed meanwhile"); sums[i] = Sum(0, bytes); s.Write(bytes);
-                    if ((since += bytes.Length) > 8 << 20) { since = 0; Thread.Sleep(25); }
+                    using var from = new FileStream(files[i].Full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan); long n = 0; uint sum = 0;
+                    while (from.ReadAtLeast(room, room.Length, throwOnEndOfStream: false) is var got and > 0) { sum = Sum(sum, room.AsSpan(0, got)); s.Write(room, 0, got); n += got; if ((since += got) > 8 << 20) { since = 0; Thread.Sleep(25); } }
+                    if (n != files[i].Length) throw new IOException($"{files[i].Name} changed meanwhile"); sums[i] = sum;
                 }
                 s.Position = 0; Head(w, whole); w.Flush(); if (s.Position != first || s.Length != whole) throw new IOException("the copy came out another length"); s.Flush(true);
                 void Head(BinaryWriter to, long length)

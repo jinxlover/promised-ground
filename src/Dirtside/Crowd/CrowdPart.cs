@@ -158,9 +158,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// <summary>v0.3.1 (v031-medbug): the Medbug's crowd kind and its place in the rules' kinds (-1 none), and each rules kind's back point (bodies.json "backs": ahead, up, 0 in its body frame)
     /// where a Medbug clings, the same point the rules keep it at.</summary>
     private readonly int _medbug = -1, _medbugInfo = -1; private readonly Vector3[] _backAt = [];
-    /// <summary>The kinds of soldier drawn as their own kind (the officer, the sergeant, the flamer; the marksman, short gun and launcher wear the rifleman's body with their own first person).</summary>
     /// <summary>v0.3.11 (load): the soldiers' own bodies by name, for <see cref="CrowdAhead"/>.</summary>
     internal static IEnumerable<string> RoleNames => RoleKinds.Select(r => r.Kind);
+    /// <summary>The kinds of soldier drawn as their own kind (the officer, the sergeant, the flamer; the marksman, short gun and launcher wear the rifleman's body with their own first person).</summary>
     private static readonly (byte Role, string Kind)[] RoleKinds = [(RoleSergeant, "soldier_sergeant"), (RoleFlamer, "soldier_flame"), (RoleMarksman, "soldier_marksman"), (RoleShortgun, "soldier_shortgun"), (RoleLauncher, "soldier_launcher")];
     /// <summary>Build 5 (item 12): the folding entrenching tool's haft and blade (in the hands of everybody who digs), and the Engineers' kit, a prop kind for each piece (work.json "kit").
     /// By kind: the clip of its own Dig act, or -1; the joint each kit piece rides, -1 when it has none.</summary>

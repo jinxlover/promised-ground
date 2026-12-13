@@ -319,7 +319,7 @@ public sealed partial class PlayApp : IKeysHost
             Live = _picture.Live, Battle = (ISim)sim is ICommanded commanded ? commanded : new StandInOrders(sim), Camera = camera, Setup = Setup, Begin = Begin, Quit = Quit, Watch = _watch, Map = new KeyMap(Settings.Wasd, Settings.Keys), Corners = (four, most) => view.Corners(four, most), Go = (at, wide) => _camera!.GoTo(at, wide > 0 ? wide : camera.ViewWidthMetres, camera.YawDeg), Jump = (at, wide) => _camera!.GoTo(at, wide > 0 ? wide : camera.ViewWidthMetres, camera.YawDeg, now: true),
             Ground = at => _ui.Busy || _menu.Open || at.X < 0 || at.Y < 0 || at.X > _ui.Size.X || at.Y > _ui.Size.Y ? null : view.Under(at), Pick = Pick,
         };
-        view.Set(_ui.Size, _picture.Aspect, hand.OriginX, hand.OriginZ); _ui.Project = view.Project; _sound ??= new PlaySound(_bank.GetAwaiter().GetResult(), camera, _picture.Aspect, Settings.Volume, silent: _script is not null);
+        view.Set(_ui.Size, _picture.Aspect, hand.OriginX, hand.OriginZ); _ui.Project = view.Project; _sound ??= new PlaySound(Sounds(), camera, _picture.Aspect, Settings.Volume, silent: _script is not null);
         foreach (var t in PartsFor(Setup)) _parts.Add((IPlayPart)t.GetConstructor([typeof(PlayContext)])!.Invoke([c]));
         _parts = _parts.OrderBy(p => p.Order).ToList(); _c = c; Battles++; Arrived(c, from); foreach (var p in _parts) if (p is DirectPart d) { _direct = d; d.Hand = hand; } else if (p is Commands k) { k.CameraHand = hand; Commands.Live = k; /* v0.3.1 (v031-regroup): a regroup hands the selection over (CommandsRegroup.cs) */ } c.Hand = hand; /* v0.1.2 (rtsui) */ // Build 5 (item 31): a double click follows
         ShowOnline(c); // v0.3: an online war's lines, chat and keeper (PlayApp.Online.cs); nothing outside one
@@ -650,6 +650,17 @@ public sealed partial class PlayApp : IKeysHost
             // Changed numbers the battle can't use: say it, and play with the game's own.
             Console.Error.WriteLine(e); TearDown(); _menu.Show(); _menu.Trouble = $"The changed numbers could not be used, so this battle has the game's own. ({e.GetBaseException().Message})"; _keepMenu = true; _want = Setup with { Data = null };
         }
+    }
+
+    /// <summary>v0.3.11 (load): the sounds, read beside the picture. A hard disk may not be through with them yet: the window goes on meanwhile, and the log says how long it was.</summary>
+    private SoundBank Sounds()
+    {
+        if (!_bank.IsCompleted)
+        {
+            var watch = Stopwatch.StartNew(); var step = Step("Loading the sounds"); while (Task.WaitAny([_bank], 500) < 0) step();
+            GameLog.Say(Area.Game, FormattableString.Invariant($"Loading the sounds: {watch.Elapsed.TotalSeconds:0.0} s more, after the picture"));
+        }
+        return _bank.GetAwaiter().GetResult();
     }
 
     /// <summary>Between the pieces of something long: the window listens to Windows and shows that it goes on.</summary>
