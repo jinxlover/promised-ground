@@ -5,7 +5,7 @@ namespace Dirtside.Play;
 
 // v0.3.10 (v0310-hand, issue 90; docs/v0310/20-aircraft-plan.md 4.7): an airstrip's own panel. The strip as a bar, home end left, a cell for each piece: pale when laid, filling while it is worked on, dark with a red edge where
 // there is a hole (amber fills it while it is mended), a red spot over a piece whose crossing lamp is red. Under it what it can carry, how long it is, what stops it, and three buttons: Longer takes the Airstrip in hand,
-// Deconstruct (grey while a hangar stands beside it), Cancel before any ground was levelled. Then the bays of every hangar beside it (WarPanels.Hangar.cs). Keep up joins it here when the rules take it (issue 84).
+// Deconstruct (grey while a hangar stands beside it), Cancel before any ground was levelled. Under them Keep up: 0, 1 or 2 Sparrows that circle over the ship (the rules: BattleSim.War.CraftKeep.cs). Then the bays of every hangar beside it (WarPanels.Hangar.cs).
 // Everything is asked of the rules; the words are made only when what they say changes.
 public sealed partial class WarPanels
 {
@@ -28,8 +28,28 @@ public sealed partial class WarPanels
         foreach (var one in Chosen(c)) { if (!_war!.Building(one, out var it) || it.Ruin) continue; if (!book.Find(_war, one, out var o) || (o.Levelled | o.Laid | o.Broken) != 0) outline = false; if (!book.Held(_war, one)) free = true; }
         if (ui.Button(keep ? "Keep it" : outline ? "Cancel" : "Deconstruct", 140, !keep && !free ? book.WhyHeld(_war!, Chosen(c)) : null)) { foreach (var one in Chosen(c)) if ((keep || !book.Held(_war!, one)) && _war!.Building(one, out var at) && !at.Ruin) c.Battle.Give(new Order(OrderKind.Deconstruct, one, at.X, at.Z, at.X, at.Z, Then: keep)); c.Deeds.Did(keep ? "keep" : "deconstruct"); book.Stale(); if (outline && !keep) c.ChosenBuilding = -1; }
         if (b.Doomed) ui.Text("Marked for Deconstruct", Ui.Dim, 13);
-        StripHangars(c, ui, b.Number);
+        KeepUp(c, ui, s); StripHangars(c, ui, b.Number);
     }
+
+    private static readonly string[] CirclingWords = [.. Enumerable.Range(0, 17).Select(n => n == 0 ? "None circling" : n + " circling")]; private float _keepCoalOf = -1; private string _keepCoal = "";
+    /// <summary>How many Sparrows of this strip circle over the ship until a line is drawn: 0 to craft.keepMost, the one asked for lit. Beside its name how many do now, or that the coal is short; at 0 what it costs. With a finished hangar
+    /// beside the strip, and as long as any is asked for. Several strips in hand: each is told.</summary>
+    private void KeepUp(PlayContext c, IUi ui, in StripNow s)
+    {
+        var book = StripBook.Of(c); book.Ready(_war!, s.Number, out var any); if (!any && s.KeepUp == 0) return; var look = StripBook.CraftNumbers(c); var up = 0; var noCoal = false; var planes = AirBook.Of(c).Craft(_war!);
+        foreach (ref readonly var h in book.Hangars(_war!)) if (h.Strip == s.Number) for (var bay = 0; bay < 2; bay++)
+        {
+            var y = bay == 0 ? h.Left : h.Right; if (y.Craft < 0 || y.Kind != CraftKind.Sparrow) continue; foreach (ref readonly var a in planes) if (a.Number == y.Craft) { if (a.Task == CraftTask.KeptUp && a.Doing > CraftDoing.Rolling) up++; else if (y.State != BayState.Out && a.Why == CraftWhy.NoCoal) noCoal = true; break; }
+        }
+        if (_keepCoalOf != look.KeepCoal) { _keepCoalOf = look.KeepCoal; _keepCoal = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{look.KeepCoal:0.#} coal a minute each"); }
+        ui.Space(6); var none = s.KeepUp == 0 && up == 0; Line(ui, "Keep up", none ? _keepCoal : noCoal && up < s.KeepUp ? Dirtside.Sim.Battle.BattleSim.CraftWord(CraftWhy.NoCoal) : CirclingWords[Math.Min(up, CirclingWords.Length - 1)], none ? Ui.Dim : noCoal && up < s.KeepUp ? Amber : Ui.Bone, "craft.keep_up");
+        for (var n = 0; n <= Math.Clamp(look.KeepMost, 1, 8); n++)
+        {
+            if (n > 0) ui.SameLine(); ui.Call(KeepIds[n]); if (!(ui is Ui u ? u.Button(Count3(n), 36, s.KeepUp == n) : ui.Button(Count3(n), 36))) continue;
+            foreach (var one in Chosen(c)) if (book.Find(_war!, one, out _)) c.Battle.Give(new Order(OrderKind.CraftDo, one, What: (int)CraftJob.KeepUp, Dir: (byte)n)); c.Deeds.Did("keep up"); book.Stale(); AirBook.Of(c).Stale();
+        }
+    }
+    private static readonly string[] KeepIds = [.. Enumerable.Range(0, 9).Select(n => "strip.keep." + n)];
 
     /// <summary>The strip as a bar in the open panel, one cell a piece, the home end left.</summary>
     private static void StripBar(Ui u, in StripNow s, int n, Dirtside.Sim.Battle.BattleData.AirstripData a)

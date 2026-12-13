@@ -7,8 +7,8 @@ using Dirtside.Sim.Battle;
 namespace Dirtside.Play;
 
 // v0.3.10 (v0310-hand, issue 90; docs/v0310/20-aircraft-plan.md 5.2, docs/CONTROLS.md 1n): a sergeant asks for an aircraft: one line over the small map, in a place kept for it, above the compass and the calls. Who asks for
-// what, where by the nearest building, Look and Send with the seconds. The rules keep the one request (AskNow, issue 84) and say what Send would do (GuessCall of the very order Send gives, BattleSim.War.AskLine.cs); nothing
-// here decides. Without a request nothing is drawn. Send gives one AskSend for one click: never by itself, never twice for the same request, never with ours inside. No garbage in a frame: the words are made once a request.
+// what, where by the nearest building, Look and Send with the seconds. The rules keep the one request (AskNow, issue 84) and say what Send would do (GuessCall of the very order Send gives, BattleSim.War.AsksLay.cs); nothing
+// here decides. Without a request nothing is drawn. Send gives one AskSend for one click: never by itself, never twice for the same request, never with ours inside. No garbage in a frame: the words are made once a request, and again when he wants another load.
 // His mark on both maps: WarMap.Asks.cs.
 
 /// <summary>The request as the window holds it: for the line, the marks on both maps and the keys. One for each battle.</summary>
@@ -26,7 +26,7 @@ public sealed class RadioLine
     /// <summary>"Squad 4 asks for bombs" and "Quarry, north side"; its picture.</summary>
     public string Who { get; private set; } = ""; public string Where { get; private set; } = ""; public string Icon { get; private set; } = "";
 
-    private readonly AskNow[] _asks = new AskNow[1]; private readonly GroupInfo[] _groups = new GroupInfo[512]; private int _wordsOf, _looked, _sent; private long _sentAt;
+    private readonly AskNow[] _asks = new AskNow[1]; private readonly GroupInfo[] _groups = new GroupInfo[512]; private int _wordsOf, _looked, _sent; private CraftLoad _wordsLoad; private long _sentAt;
     private CallGuess _said; private int _saidOf; private long _saidAt; private const int Every = 5; // ticks an answer is good for
     private static RadioLook Look_ => InterfaceData.Now.Radio;
 
@@ -34,7 +34,7 @@ public sealed class RadioLine
     public void Read(PlayContext c)
     {
         Stands = OnAir = false; if (c.War is not { } war || c.Me != Side.Humans || c.Speed > Look_.Speed || war.CopyAsks(_asks) == 0) return; var now = war.Tick / (float)ISimView.TicksPerSecond; var a = Ask = _asks[0];
-        var until = a.Since + (c.Battle is IChanging { Data: { } d } ? d.Asks.Marked : FirstAsks.Marked); if (a.State != AskState.Asking || now >= MathF.Max(a.Until, until)) return; if (_wordsOf != a.Number) { _wordsOf = a.Number; Words(c, war); }
+        var until = a.Since + (c.Battle is IChanging { Data: { } d } ? d.Asks.Marked : FirstAsks.Marked); if (a.State != AskState.Asking || now >= MathF.Max(a.Until, until)) return; if (_wordsOf != a.Number || _wordsLoad != a.Load /* bugs came nearer: the cannon now, not bombs */) { _wordsOf = a.Number; _wordsLoad = a.Load; Words(c, war); }
         Stands = true; OnAir = now < a.Until; var end = OnAir ? a.Until : until; var from = OnAir ? a.Since : a.Until; Left = Math.Clamp((end - now) / MathF.Max(0.1f, end - from), 0, 1);
     }
     private static readonly BattleData.AsksData FirstAsks = new();
@@ -45,8 +45,8 @@ public sealed class RadioLine
     public Vector2 Mid => new Vector2(Ask.X + Ask.ToX, Ask.Z + Ask.ToZ) / 2;
     public CallKind Kind => Strike ? CallKind.Strike : Ask.What == AskWhat.Billygoat ? CallKind.Cover : CallKind.Lift;
 
-    /// <summary>The order Send gives: that request, with what he asked for.</summary>
-    private Order Sends => new(OrderKind.AskSend, Ask.Number, Dir: (byte)Ask.Load);
+    /// <summary>The order Send gives: that request. His line and his load are the rules' own (Dir 0: no other load than he asks for now).</summary>
+    private Order Sends => new(OrderKind.AskSend, Ask.Number);
     /// <summary>What the rules say of it, kept for five ticks. Nothing (CallAim.Unanswered): no answer yet.</summary>
     public CallGuess Guess(IWar war)
     {
@@ -71,7 +71,7 @@ public sealed class RadioLine
         if (!Stands || Sending || c.War is not { } war) return; var g = Guess(war); if (OursIn(g)) { Look(c); return; } if (!g.Can && !CallAim.Unanswered(g)) { Refused++; return; } c.Battle.Give(Sends); _sent = Ask.Number; _sentAt = Environment.TickCount64; c.Deeds.Did("radio send");
     }
 
-    // ---- The words, once for each request
+    // ---- The words, once for each request and load
 
     private static readonly string[] Ways = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
     private static string Way(Vector2 d) => Ways[(int)MathF.Round((MathF.Atan2(d.X, -d.Y) / MathF.Tau + 1) * 8) % 8]; // north is up on both maps: toward smaller Z

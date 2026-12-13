@@ -45,7 +45,8 @@ public sealed partial class BattleData
         float LandRoll = 1.12f, float Approach = 0.08f, float Push = 6, float HurtHome = 0.6f, float EngineLost = 0.2f, float EngineLeast = 0.4f,
         float Relit = 0.5f, float SetDown = 0.3f, float SetDownReach = 160, float SetDownAgain = 5, float Spirals = 0.35f, float GlideFast = 45, float GlideSlow = 14, float FallMost = 25, float CrashWide = 0.3f, float WreckHot = 60, float OutHurt = 0.4f, // v0310-down // v0310-craft
         /* v0310-hangar: coal tipped in, one pass taken off; how long one waits before it goes before a take-off; how long it still flies without coal; mended by its own crew in the field */
-        float CoalTime = 10, float OffTime = 10, float Before = 60, float Dry = 60, float Patch = 5);
+        float CoalTime = 10, float OffTime = 10, float Before = 60, float Dry = 60, float Patch = 5,
+        /* v0310-asks: Bomber bugs gone for so long: those who left the ground for them come down again */ float RaidCalm = 20);
     /// <summary>v0310-strike: a Sparrow over its line. CannonFrom, RocketsFrom: it opens fire this far before the line (m); CannonSpeed: a round (m/s); Tries: times round before it gives up; RunIn: the straight way it needs before the
     /// line; Late: how long after the smoke one still comes (s); Hangs, Loads: the longest wait in its bay, and while it is loaded or mended there (s); Snap: a click this near takes a known Rocket bug; Follows, FollowsLate: the bug walked
     /// this far before the line goes with it, before and after the smoke. The crew's own choice: Crowd bugs, CrowdWide m across: small bombs; Hard: front armour from which rockets; Wall: bugs this near turn a wall of smoke. Apart, ApartRun: seconds between two on one line, as they turn in and on the run; Aside: smoke this far off the line is laid again (m).</summary>
@@ -97,11 +98,17 @@ public sealed partial class BattleData
         float GunHit = 1.05f, float GunLeast = 0.15f, float GunMost = 0.9f, float GunLoose = 0.03f);
     /// <summary>A Lifter Mach 1 with a Medic team aboard.</summary>
     public sealed record MedicLiftData(float Reach = 4000, float Alone = 10, float BedFar = 300, float Group = 40, float Doors = 60, float Waits = 8, float Clear = 80,
-        int LeaveBugs = 5, float LeaveNear = 60, float Again = 180, float Health = 0.6f, float Door = 40);
+        int LeaveBugs = 5, float LeaveNear = 60, float Again = 180, float Health = 0.6f, float Door = 40,
+        /* v0310-medics-lifter: at home its doors open for one of the team this near (m), and it doesn't leave while one is this near (m); the longest it stands by the beds with nothing done (s); with a stretcher: m/s up and down its
+           ramp, s to turn at the rack, s to turn about on the ground; how high it flies to them and to their beds (m) */
+        float Comes = 30, float BayNear = 60, float Stays = 120, float RackPace = 1.3f, float RackTurn = 0.5f, float Swing = 2.5f, float High = 25);
     /// <summary>What a sergeant asks for and how often.</summary>
     public sealed record AsksData(float Lasts = 5, int Pressed = 25, float PressedNear = 80, int Crowd = 40, float CrowdNear = 300, float HardNear = 400, int Wounded = 3,
         float WoundedFor = 120, float Rounds = 0.25f, float Twice = 180, float Leaves = 90, float Shown = 25, float Marked = 60, float Quiet = 30, float Squad = 120, float Apart = 150,
-        int Ignored = 3, float QuietMost = 240);
+        int Ignored = 3, float QuietMost = 240,
+        /* v0310-asks: bugs this many behind a squad told to pull back; the s without a bug after which a place is pressed anew; s until a squad whose wish can't be met is looked at again; reports this near each other are one crowd (m);
+           the line is tried so many times, each so much farther out (m); his smoke stands so far behind his men (m) */
+        int Chased = 8, float Calm = 20, float Again = 10, float Together = 40, float Step = 8, int Tries = 4, float Behind = 15);
     /// <summary>The hot clinker aircraft throw out.</summary>
     public sealed record ClinkerData(float Heat = 3, float Burns = 2, float Late = 100, float Fire = 6,
         /* v0310-rocket-bug */ float Throws = 350, float Wide = 1.5f, float Breaks = 3, float Low = 12, float Dive = 25, float Margin = 60);

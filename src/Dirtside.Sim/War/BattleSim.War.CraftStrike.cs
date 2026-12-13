@@ -57,8 +57,8 @@ public sealed partial class BattleSim
     {
         ref readonly var c = ref _craft[k]; if (c.Number == 0 || c.Kind != CraftKind.Sparrow || _strike[k].Call != 0 || Downed(c.Doing) || c.EnginesOut != 0 || c.Hp < CraftKindOf(c).Health * _d.Craft.HurtHome || !HasOn(c, load)) return false;
         if (Aloft(c)) return c.Breaks == 0 && (c.Task == CraftTask.KeptUp || c.Home && c.Task == CraftTask.None && c.Why is not (CraftWhy.Hit or CraftWhy.RocketBug)) && !(c.Aim == CraftAim.Land && c.Leg == 2) && c.Held < _d.Craft.Hold / 2;
-        if (c.Task != CraftTask.None || !c.Coal || StripAt(c.Strip) is not (var s and >= 0) || (_stripBugs >> s & 1) != 0) return false;
-        if (c.Goes != CraftGoes.Beside && !(c.Beside && GoesOut(c.Goes))) { var h = HangarAt(c.Hangar); if (h < 0 || !InBay(c, _hangars[h]) || HangarOf(h) is not { Stands: true, Doomed: false, Alight: <= 0 } || _bays[h * 2 + c.Bay].State is not (BayState.Ready or BayState.Waiting)) return false; }
+        var keeps = LeavesToKeep(c); /* v0310-asks: on its way out only to be kept up */ if (c.Task != CraftTask.None && !keeps || !c.Coal || StripAt(c.Strip) is not (var s and >= 0) || (_stripBugs >> s & 1) != 0) return false;
+        if (c.Goes != CraftGoes.Beside && !(c.Beside && GoesOut(c.Goes)) && !keeps) { var h = HangarAt(c.Hangar); if (h < 0 || !InBay(c, _hangars[h]) || HangarOf(h) is not { Stands: true, Doomed: false, Alight: <= 0 } || _bays[h * 2 + c.Bay].State is not (BayState.Ready or BayState.Waiting)) return false; }
         return LeavesIn(k) < float.MaxValue;
     }
     private int ReadyWith(CraftLoad load) { var n = 0; for (var k = 0; k < _craft.Length; k++) if (_craft[k].Number != 0 && CanFly(k, load)) n++; return n; }
