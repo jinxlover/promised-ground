@@ -42,6 +42,7 @@ public sealed class InterfaceData
     /// <summary>v0.3.10 (v0310-hand): the hangar in hand and in its panel (WarBar.Hangar.cs, WarPanels.Hangar.cs).</summary>
     public HangarLook Hangar { get; init; } = new();
     public CraftHandLook Craft { get; init; } = new();
+    public RadioLook Radio { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -214,6 +215,15 @@ public sealed class CraftHandLook
 {
     public float Grab { get; init; } = 7; public float Hull { get; init; } = 1.6f; public float Near { get; init; } = 16; public float Edge { get; init; } = 2.5f; public float Ring { get; init; } = 15; public float Answer { get; init; } = 2;
     public float Picture { get; init; } = 40; public float Bar { get; init; } = 5; public float Ask { get; init; } = 2; public float Back { get; init; } = 17; public float Up { get; init; } = 4; public float Cross { get; init; } = 9;
+}
+
+/// <summary>v0.3.10 (v0310-hand): a sergeant's request, one line over the small map. Words, Small: its letters; Pad: between its parts; Look, Send: its two buttons; Line: the line of the time it has left (points); Widest: longer words
+/// are written smaller. Near: a building this near names the place (m), else it is told from the ship. View: how wide the view is at least and at most after Look (m). Speed: nothing is shown in a faster game than this. Answer:
+/// seconds the rules have to answer Send.</summary>
+public sealed class RadioLook
+{
+    public float Words { get; init; } = 15; public float Small { get; init; } = 13; public float Pad { get; init; } = 7; public float Look { get; init; } = 58; public float Send { get; init; } = 78; public float Line { get; init; } = 2; public float Widest { get; init; } = 466;
+    public float Near { get; init; } = 60; public float[] View { get; init; } = [120, 400]; public float Speed { get; init; } = 8; public float Answer { get; init; } = 2;
 }
 
 /// <summary>v0.3.3 (contract; v033-playtest, P1 + H11): the New Game page's ready-made war shapes, in order (data/interface.json newGame.presets).</summary>

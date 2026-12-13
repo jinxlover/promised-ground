@@ -29,6 +29,7 @@ public sealed partial class Commands
             aim.Bar = !aim.Bar; aim.LitFor = aim.Bar ? MathF.Max(0, InterfaceData.Now.Calls.LitSeconds) : 0; if (aim.Bar) c.Deeds.Did("calls lit");
         }
         if (aim.Bar && plain) { var most = Math.Min(9, Math.Min(aim.InfoN, aim.Infos.Length)); for (var n = 1; n <= most; n++) { var key = NumberNames[n]; if (!input.Pressed.Contains(key)) continue; input.Take(key); PickCall(aim, n - 1); break; } } // only the numbers of the calls shown; the rest stay group keys
+        if (plain) RadioKeys(c, aim, input); // v0.3.10 (v0310-hand, RadioLine.cs): 9 and 0 while a sergeant asks
         CallNumbers(aim, input); // v0.3.10 (v0310-hand): the loads, land or ropes
         if (_hand != Hand.Call || aim.InHand < 0) CallAway(aim); // put away, or its tile has gone
         MapCall(c, aim); // a click on a map whose answer was still on its way (online)

@@ -15,14 +15,14 @@ public sealed partial class WarMap
     private void CallKey(PlayContext c, IUi ui, IWar war)
     {
         var at = _at + new Vector2(12, _size.Y - 12 - 30); var size = new Vector2(262, 30); ui.Box(at, size, Frame, UiStyle.Round); Edges(ui, at, size);
-        Circle(ui, at + new Vector2(20, 15), 6, CallInk, 2); var aims = AirWords(c, war); /* v0.3.10 (v0310-hand): what a click there would do */ ui.TextAt(at + new Vector2(37, 6), Bugs ? BugUi.Word("map.sky", "Fire from above") : aims ?? CallKeyWords, Bone, 14);
+        Circle(ui, at + new Vector2(20, 15), 6, CallInk, 2); var aims = AirWords(c, war); /* v0.3.10 (v0310-hand): what a click there would do */ var key = Bugs ? BugUi.Word("map.sky", "Fire from above") : aims ?? AskWords(c) ?? CallKeyWords; var long_ = ui is Ui u ? u.Measure(key, 14) : key.Length * 7; ui.TextAt(at + new Vector2(37, 6), key, Bone, 14 * Math.Clamp((size.X - 43) / MathF.Max(1, long_), 0.6f, 1));
     }
     private const string CallKeyWords = "Calls from orbit";
 
     partial void CallRings(PlayContext c, IUi ui, IWar war, float k)
     {
         if (k <= 1) { var aim = CallAim.Of(c); aim.MapAt = _at; aim.MapSize = _size; aim.MapFrame = (int)(_now * 60); }
-        AirMarks(c, ui, war, k); if (k > 1) CallKey(c, ui, war); // v0.3.10 (v0310-hand, WarMap.Air.cs): our aircraft's work, and the aim; the big map: the calls' key, bottom left
+        AskMark(c, ui, k); /* a sergeant's request (WarMap.Asks.cs) */ AirMarks(c, ui, war, k); if (k > 1) CallKey(c, ui, war); // v0.3.10 (v0310-hand, WarMap.Air.cs): our aircraft's work, and the aim; the big map: the calls' key, bottom left
         var n = war.CopyCalls(_callsOnMap); for (var i = 0; i < n; i++)
         {
             ref readonly var call = ref _callsOnMap[i]; if (call.Stage == CallStage.Off || call.Stage == CallStage.Landing && call.Until <= 0) continue; var ink = CallInk with { W = call.Stage == CallStage.Marking ? 0.5f : 0.7f + 0.3f * MathF.Sin(_now * 5) };

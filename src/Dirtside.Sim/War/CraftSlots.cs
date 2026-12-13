@@ -97,5 +97,5 @@ internal struct DartSlot
 }
 
 /// <summary>The one request (v0310-asks). Number 0: none. Squad1: the squad that asks, + 1. Who: the sergeant's first number (Body.Born, or his Id when that is 0), which he keeps when he changes squads.
-/// Since, Until: battle seconds.</summary>
-internal struct AskSlot { public int Number, Squad1, Who; public AskWhat What; public float X, Z, ToX, ToZ, Since, Until; public AskState State; }
+/// Since, Until: battle seconds. Load: what he wants dropped (Crew: the crew choose).</summary>
+internal struct AskSlot { public int Number, Squad1, Who; public AskWhat What; public float X, Z, ToX, ToZ, Since, Until; public AskState State; public CraftLoad Load; }

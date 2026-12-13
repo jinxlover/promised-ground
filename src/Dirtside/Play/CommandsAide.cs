@@ -69,7 +69,7 @@ public sealed partial class Commands
         if (!_aideOpen) return;
         // v0.3.10 (v0310-hand): above the calls and the words a map click's aim has over them, however many calls there are; left of the orders where their block reaches as high, and then above the compass too
         const float Wide = 3 * 112 + 22; var aim = CallAim.Of(c); var tall = UiStyle.TitleBar + 2 * (UiStyle.Pad + UiStyle.Row + UiStyle.Gap) + 18; var place = new Vector2(8 + 4 * 112 + 22 + 8, (aim.MapFrame >= 0 ? aim.MapAt.Y : ui.Size.Y - 356) - 28 - tall);
-        if (_panelShown && place.Y + tall + 8 > _blockAt.Y) place.X = MathF.Max(8, MathF.Min(place.X, _blockAt.X - 8 - Wide)); if (aim.MapFrame >= 0 && place.X < aim.MapAt.X + aim.MapSize.X + 8) place.Y -= MathF.Max(16, Look.Rts.Compass) + Look.Rts.CompassGap + 5; place.Y = MathF.Max(UiStyle.PanelsY, place.Y);
+        if (_panelShown && place.Y + tall + 8 > _blockAt.Y) place.X = MathF.Max(8, MathF.Min(place.X, _blockAt.X - 8 - Wide)); if (aim.MapFrame >= 0 && place.X < aim.MapAt.X + aim.MapSize.X + 8) place.Y -= MathF.Max(16, Look.Rts.Compass) + Look.Rts.CompassGap + 5; if (RadioLine.Of(c) is { Draws: true } air && place.X < air.At.X + air.Size.X + 8 && place.X + Wide > air.At.X && place.Y + tall > air.At.Y - 8) place.Y = air.At.Y - 8 - tall; /* above a sergeant's request too */ place.Y = MathF.Max(UiStyle.PanelsY, place.Y);
         var none = _chosen.Count == 0 ? "Select squads first" : !HasWalkers() ? "Guns stay yours" : null;
         if (ui.Panel("commander", "Commander", place, new Vector2(Wide, 0), false))
         {

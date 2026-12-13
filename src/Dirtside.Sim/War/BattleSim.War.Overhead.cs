@@ -186,7 +186,7 @@ public sealed partial class BattleSim
     /// <summary>What a Call would do if given now (the aim's line and halos).</summary>
     public CallGuess GuessCall(in Told o)
     {
-        if (o.Kind != OrderKind.Call) return new CallGuess(false, CallUnknown, -1, 0, 0, 0); if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new CallGuess(false, CallOffMap, -1, 0, 0, 0);
+        if (o.Kind == OrderKind.AskSend) return AskGuess(o); /* v0.3.10 (v0310-hand): what Send would do (BattleSim.War.AskLine.cs) */ if (o.Kind != OrderKind.Call) return new CallGuess(false, CallUnknown, -1, 0, 0, 0); if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new CallGuess(false, CallOffMap, -1, 0, 0, 0);
         var why = CallWhyNot(o.What, out _); if (CallRow(o.What) is not { } r) return new CallGuess(false, why, -1, 0, 0, 0);
         if (FliesCall(r.Kind)) // v0.3.10 (v0310-strike): our own aircraft
         {

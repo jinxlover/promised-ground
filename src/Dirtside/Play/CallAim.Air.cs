@@ -61,6 +61,8 @@ public sealed partial class CallAim
     /// <summary>The tiles the bar has room for.</summary>
     public const int Most = 8;
     private int Find(CallKind kind) { for (var k = 0; k < InfoN; k++) if (Infos[k].Kind == kind) return k; return -1; }
+    /// <summary>What the rules say of calls of this kind now. False: there are none.</summary>
+    public bool Info(CallKind kind, out CallInfo info) { var k = Find(kind); info = k >= 0 ? Infos[k] : default; return k >= 0; }
     private void Out(int place) { for (var k = place; k < InfoN - 1; k++) Infos[k] = Infos[k + 1]; InfoN--; }
     private void Last(CallKind kind) { if (Find(kind) is not (>= 0 and var k)) return; var i = Infos[k]; Out(k); Infos[InfoN++] = i; }
 

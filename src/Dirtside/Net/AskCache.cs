@@ -175,7 +175,7 @@ public sealed class AskHost
     private bool TakeOrder(PackR r, out Order o)
     {
         o = FrameReader.OrderBody(r);
-        return Enum.IsDefined(o.Kind) && In(o.X) && In(o.Z) && In(o.ToX) && In(o.ToZ) && (o.Group == -1 || OwnGroup(o.Group)) && (o.Man == -1 || SeenBody(o.Man)) && Enum.IsDefined(o.Shape);
+        return Enum.IsDefined(o.Kind) && In(o.X) && In(o.Z) && In(o.ToX) && In(o.ToZ) && (o.Group == -1 || OwnGroup(o.Group) || o.Kind == OrderKind.AskSend && o.Group > 0 /* v0.3.10 (v0310-hand): a request's Number */) && (o.Man == -1 || SeenBody(o.Man)) && Enum.IsDefined(o.Shape);
     }
     private bool Place(PackR r, out float x, out float z) { x = r.F32(); z = r.F32(); return In(x) && In(z); }
     private bool In(float v) => float.IsFinite(v) && Math.Abs(v) <= _half * 1.5 + 100;
