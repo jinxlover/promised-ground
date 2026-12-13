@@ -124,7 +124,7 @@ void main()
         // Smoke or dust: a ball with billows cut into its edge, lit as the sun falls on it and dimmed on the far side.
         vec2 o = (vPix - hs) / max(rH, 0.5);
         float q2 = dot(o, o);
-        if (q2 > 1.3)
+        if (q2 > 1.1) // v0.3.11 (card): past here dens below is under 0 whatever the billows say (it was 1.3: a sixth of every puff read them for nothing)
             discard;
         float turn = seed * 6.28 + vPar.z * 0.5, cs = cos(turn), sn = sin(turn);
         vec2 t = vec2(cs * o.x + sn * o.y, -sn * o.x + cs * o.y);

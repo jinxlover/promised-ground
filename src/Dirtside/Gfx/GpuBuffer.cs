@@ -86,5 +86,10 @@ public sealed unsafe class GpuBuffer : IDisposable
             throw new InvalidOperationException($"Could not create the {what}: {result}");
     }
 
-    public void Dispose() { _gpu.FinishSoon(); _gpu.Settle(); _gpu.Allocator.DestroyBuffer(Buffer, _allocation); } // v0.2 (frames): a frame on the card may still use it
+    /// <summary>v0.2 (frames): a frame on the card may still use it. v0.3.11 (card): it goes once that frame has finished, and nobody waits for it meanwhile.</summary>
+    public void Dispose()
+    {
+        _gpu.FinishSoon(); // its own copy may still be waiting
+        var (gpu, buffer, allocation) = (_gpu, Buffer, _allocation); _gpu.Later(() => gpu.Allocator.DestroyBuffer(buffer, allocation));
+    }
 }
