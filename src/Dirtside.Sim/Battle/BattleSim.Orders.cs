@@ -46,7 +46,7 @@ public sealed partial class BattleSim
     /// <summary>One squad's order, after <see cref="Give"/> has asked the door and mixed it into the battle's number.</summary>
     private void GiveSquad(Squad q, in Told o)
     {
-        if (Standing(q) == 0) return; if (o.Kind == OrderKind.FireAt) { if (_w is not null) FireHereOrder(q, o); return; } if (_w is not null) SquadTold(q, o); OrderedBy(q, o); /* v0.3.9 (v039-think) */ if (_w is not null && _byHand) { ChainTold(q, o); IntentTold(q, o); LiftTold(q, o); /* v0310-lift */ TeamTold(q, o); /* v0310-medics-lifter */ } /* v0.3.9 (contract): a person's own order */ /* v0.3.5 (contract; v035-orders, C10): Fire here; any other order may end it (BattleSim.V035.cs) */ if (o.Kind is not (OrderKind.Post or OrderKind.Stance)) Rejoin(q, o.Kind == OrderKind.HoldFire); /* v0.1.1 (A3.1): an order to the whole squad brings its men told alone back into it */ if (_w is not null && q.Trade is Trade.Engineers or Trade.Plough && o.Kind is not (OrderKind.HoldFire or OrderKind.Post or OrderKind.Stance) && !Queued(q, o)) { q.Hand = o.Kind is OrderKind.Hold or OrderKind.Stop or OrderKind.Entrench ? 2 : 1; q.Site = -1; } /* build: Engineers sent by hand are the player's until they have stood a while; told to hold, until told otherwise */ var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge);
+        if (Standing(q) == 0) return; if (o.Kind == OrderKind.FireAt) { if (_w is not null) FireHereOrder(q, o); return; } IntoOver(q, o); /* v0310-fix-lift */ if (_w is not null) SquadTold(q, o); OrderedBy(q, o); /* v0.3.9 (v039-think) */ if (_w is not null && _byHand) { ChainTold(q, o); IntentTold(q, o); LiftTold(q, o); /* v0310-lift */ TeamTold(q, o); /* v0310-medics-lifter */ } /* v0.3.9 (contract): a person's own order */ /* v0.3.5 (contract; v035-orders, C10): Fire here; any other order may end it (BattleSim.V035.cs) */ if (o.Kind is not (OrderKind.Post or OrderKind.Stance)) Rejoin(q, o.Kind == OrderKind.HoldFire); /* v0.1.1 (A3.1): an order to the whole squad brings its men told alone back into it */ if (_w is not null && q.Trade is Trade.Engineers or Trade.Plough && o.Kind is not (OrderKind.HoldFire or OrderKind.Post or OrderKind.Stance) && !Queued(q, o)) { q.Hand = o.Kind is OrderKind.Hold or OrderKind.Stop or OrderKind.Entrench ? 2 : 1; q.Site = -1; } /* build: Engineers sent by hand are the player's until they have stood a while; told to hold, until told otherwise */ var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge);
         if (o.What == 1 && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol && o.Shape != Formation.Ring) { x = Math.Clamp((o.X + o.ToX) / 2, -edge, edge); z = Math.Clamp((o.Z + o.ToZ) / 2, -edge, edge); } // a drawn line: they go to its middle
         if (q.Trade == Trade.Armed && SowerOrder(q, o)) return; // Build 5: the Sower: a fire mission, Cease (BattleSim.War.Armed.cs)
         if (q.Trade == Trade.GunTank && GunTankOrder(q, o)) return; // a howitzer tank: G puts its shells on a spot (BattleSim.War.GunTank.cs)
@@ -218,7 +218,7 @@ public sealed partial class BattleSim
         switch (o.Kind)
         {
             case OrderKind.HoldFire: a.Quiet = (byte)(o.What != 0 ? 1 : 2); return true;
-            case OrderKind.Face: { float dx = o.X - b.X, dz = o.Z - b.Z; if (dx * dx + dz * dz < 0.25f) return true; a.Yaw = MathF.Atan2(dx, dz); if (a.Go == 0) Here(ref a, b); return true; }
+            case OrderKind.Face: { float dx = o.X - b.X, dz = o.Z - b.Z; if (dx * dx + dz * dz < 0.25f) return true; a.Yaw = MathF.Atan2(dx, dz); if (a.Go == 0) { if (ToFly(i, q)) q.PostYaw[b.Slot] = a.Yaw; /* v0310-fix-lift: he turns and is fetched with the rest, as his squad is when it is told so */ else Here(ref a, b); } return true; }
             case OrderKind.Hold or OrderKind.Stop: Here(ref a, b); x = b.X; z = b.Z; break;
             case OrderKind.Entrench: Here(ref a, b); a.Dig = true; a.Fox = 0; x = b.X; z = b.Z; break; // v0.1.2 (board q23): a lone man digs a foxhole where he stands (BattleSim.War.DigInLone.cs)
             case OrderKind.Back: { var to = Behind(q); x = to.X; z = to.Y; Toward(ref a, x, z, 1); break; }
@@ -234,10 +234,12 @@ public sealed partial class BattleSim
     private static void Here(ref Alone a, in Body b) { a.Go = 3; a.X = b.X; a.Z = b.Z; a.Node = b.InTrench ? b.Node : -1; }
     private void Toward(ref Alone a, float x, float z, byte go) { var n = _g.NodeOn(x, z); a.Node = n == Footing.Nowhere ? -1 : n; if (a.Node >= 0) { x = _g.Node[n].X; z = _g.Node[n].Y; } a.X = x; a.Z = z; a.Go = go; }
 
+    /// <summary>v0310-fix-lift: set while an older order than theirs is carried out for a whole squad (SendsSquad): who was told something alone meanwhile goes on with that, and gets no place in the building it goes into.</summary>
+    [Save.Made("set and cleared within one order")] private bool _aloneStay;
     /// <summary>An order to the whole squad: its men told alone are back in its order (hold fire alone: only their own hold fire goes).</summary>
     private void Rejoin(Squad q, bool fireOnly)
     {
-        if (_alone.Length == 0) return; for (var i = q.First; i < q.First + q.Count && i < _alone.Length; i++) { ref var a = ref _alone[i]; if (a.Id != _b[i].Id) continue; if (fireOnly) a.Quiet = 0; else a = default; }
+        if (_alone.Length == 0) return; for (var i = q.First; i < q.First + q.Count && i < _alone.Length; i++) { ref var a = ref _alone[i]; if (a.Id != _b[i].Id || _aloneStay && a.Go != 0) continue; if (fireOnly) a.Quiet = 0; else a = default; }
     }
 
     /// <summary>The squad's thinking for a man told alone: his own place and pace instead of the squad's post. Once there he holds. False: he follows his squad (or carries a man).</summary>

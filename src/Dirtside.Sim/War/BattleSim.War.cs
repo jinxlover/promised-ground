@@ -408,7 +408,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The ground round everybody is worked out before the first step, not in it. Changes nothing but the time.</summary>
-    internal void Warm() { if (_w is null) return; Parallel.For(0, _b.Length, i => { ref var b = ref _b[i]; if (!b.Gone) _g.Walk(b.X, b.Z); }); Parallel.For(0, Infantry, k => { var q = _squads[k]; if (q.Able > 0) _g.Prepare(new Vector3(q.X, 0, q.Z), 0, 1); }); }
+    internal void Warm() { if (_w is null) return; CareAgain(); /* v0310-fix-lift: what isn't saved, and is asked before its second comes */ Parallel.For(0, _b.Length, i => { ref var b = ref _b[i]; if (!b.Gone) _g.Walk(b.X, b.Z); }); Parallel.For(0, Infantry, k => { var q = _squads[k]; if (q.Able > 0) _g.Prepare(new Vector3(q.X, 0, q.Z), 0, 1); }); }
 
     // ---- In the step
 

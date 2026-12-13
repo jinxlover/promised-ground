@@ -125,6 +125,7 @@ Release build: 0 errors, 18 warnings, as main. Number check, run again after the
 | `_trips[]` crates and goods | trip | `CrateDown`; `CratesBack` (into the stores); lost with the aircraft |
 | `_tripOf` | squad: the Number of its trip | `LiftClears`, Squad (`Fresh0310`: raised, split off, used again); `TripEnds`; `LiftTold`; once a second if that trip is over |
 | `_tripSays` | squad: what it was told while aboard | `LiftClears`, Squad; `LetBe` (its trip ends, it leaves it, it is fetched anew); `Retold`; `LiftStops`; once a second with `_tripOf` |
+| `_tripInto` (the fixes) | squad: the order into a building it got while it was aboard (What 2) | `LiftClears`, Squad; `GoesInNow`, which carries it out when they are out; `IntoOver` (any newer order); another Lift |
 | `_trips[]` NextX, NextZ, NextRopes, Warned | trip | with the trip; the first three are read only by `TripEnds` |
 | `_padAt` (8), `_padN` | places, gathered each tick; not saved | `PadsNow` |
 | `_tripMan` | body of ours | `LiftClears`, Body: raised, freed, and carried with him when he moves (`MovedBody0310`); `TripGiven`, `LetBe`, `GetsOff` |
@@ -133,6 +134,24 @@ Release build: 0 errors, 18 warnings, as main. Number check, run again after the
 | `_tripTrees`, `_tripTreesOf` (16) | squares of the map; not saved | written over, the oldest first; the planet's trees don't change |
 
 A squad in the air or at the ramp is `Carried`, so it is neither split nor merged there, and its men keep their places in the list. A squad raised in a lost one's place has no trip.
+
+## The whole-release review's faults, mended (13 December)
+Read and built, never run. From `v0310-fix-lift`.
+- **Told into a bunker or a building with rooms while in the air:** nobody is given a place there before all who can walk are out of the aircraft; then the order is carried out (`GoesInLater`, `GoesInNow`). So nobody changes seats in the air and nobody stands outside for good. A squad told in again of which nobody has a place is laid anew. Take alive waits the same way.
+- **A squad that waits for its Lift** (`WaitsForLift`) goes into no bunker, defence, cover farther off or other group of its own accord, and doesn't rout. The computer's that went in all the same is taken off the trip alone; those who share the flight are still fetched.
+- **The man in direct control:** his squad isn't sent back to him; no doors wait and no second flight comes for him. Walked to the foot of the ramp he gets in, and the hand lets go. If he is all that is left to fetch, one lifter comes and waits its 20 s.
+- **One man told something alone after the Lift** stays and does it, also when his squad is sent on at the far end (`SendsSquad`).
+- **Lift ends a rout,** and what a squad had gone to man or defend by itself.
+- **After the second reading:**
+  - What a squad does of its own accord (`DefendOrder`: to man a defence, after bugs, back from either, falling back, back to the line) goes to those of its group who are there. Those in the air, and those who still wait for their
+    flight when the head doesn't, are left out, and the shape is laid without them.
+  - A single squad that waits doesn't go after bugs either (`OwnWill`), joins no other by the merging of small squads, and fetches no crate by itself. Engineers told Lift let go of their job, as with any order by hand, and take none till they are there.
+  - One man told to look another way (Face) turns and is fetched with the rest; one of a medics' lifter's team stays with it.
+  - Shift in the air comes after the building they were told into (`IntoOver`, `GoesInNow`). Told into a building with Shift, they do that at once, as on the ground.
+  - Who was told something alone gets no place in that building and keeps his own order (`_aloneStay`, set only in `SendsSquad`).
+  - Other groups' files, one line each: `Build.cs` (Teams), `Crates.cs` (CratesSelf), `Clear.cs` (EnterRooms), `Detach.cs` (Remnants), `Intent.cs` (TellLine), `SelfCare.cs` (FallBackNow), `Hands.cs` (two lines).
+  - Left: a Build or Mend given to Engineers who wait for a Lift, or fly, doesn't take them off it (those orders never reach `GiveSquad`): the Lift's own place wins when they land.
+- **Its aircraft gone,** a medic on his way to its ramp stands until the next second finds another bed; he doesn't set out for the middle of the map.
 
 ## For DEV_NOTES
 - **A man in a lifter** is placed by `TripRides` from `_tripMan` (metres in the aircraft's own frame), and his height is `AboardHigh`. To move one aboard give him a `TripDoes` with `T` 0 and read `T` back on the one thread; never write his X, Z.

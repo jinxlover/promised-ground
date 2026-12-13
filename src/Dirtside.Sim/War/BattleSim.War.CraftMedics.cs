@@ -41,13 +41,13 @@ public sealed partial class BattleSim
     {
         if (team < 0) return 0; var q = _squads[team]; var n = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Where == WhereIs.Aircraft && _b[i].Within == number) n++; return n;
     }
-    /// <summary>How many of this team are on their feet on the ground; r over nought: within so many metres of x, z.</summary>
+    /// <summary>How many of this team are on their feet on the ground; r over nought: within so many metres of x, z. One in the player's hands isn't: nobody waits for him, and he has no part in the work.</summary>
     private int TeamAshore(int team, float x = 0, float z = 0, float r = 0)
     {
-        if (team < 0) return 0; var q = _squads[team]; var n = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Where != WhereIs.Aircraft && (r <= 0 || Dist(_b[i].X, _b[i].Z, x, z) < r)) n++; return n;
+        if (team < 0) return 0; var q = _squads[team]; var n = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Where != WhereIs.Aircraft && i != _steerI && (r <= 0 || Dist(_b[i].X, _b[i].Z, x, z) < r)) n++; return n;
     }
     /// <summary>One of this team is out in the field: he got out of its aircraft on a flight and isn't back in (MedMan.Out).</summary>
-    private bool AnyOut(int team) { if (team >= 0) { var q = _squads[team]; for (var i = q.First; i < q.First + q.Count && i < _medMen.Length; i++) if (_medMen[i].Out && _b[i].Able && _b[i].Where != WhereIs.Aircraft) return true; } return false; }
+    private bool AnyOut(int team) { if (team >= 0) { var q = _squads[team]; for (var i = q.First; i < q.First + q.Count && i < _medMen.Length; i++) if (_medMen[i].Out && i != _steerI && _b[i].Able && _b[i].Where != WhereIs.Aircraft) return true; } return false; }
     /// <summary>He is on the ground and near enough to this aircraft to work round it: twice as far as the wounded of one landing lie from it (medicLift.group).</summary>
     private bool RoundIt(in Body b, in CraftSlot c) => b.Where != WhereIs.Aircraft && Dist(b.X, b.Z, c.X, c.Z) < _d.MedicLift.Group * 2;
     /// <summary>The team is at it with its aircraft: some of it are aboard, or it works round it. An order waits then until they are home.</summary>
@@ -76,7 +76,7 @@ public sealed partial class BattleSim
     {
         var medics = q.Trade == Trade.Medics; var k = OnFoot(q) ? LifterAt(x, z, medics) : -1; if (k < 0) return new(false, 0, ""); var number = _craft[k].Number; if (!medics) return new(false, 0, LifterOthers, Craft: number);
         var other = LinkedTo(number); if (other >= 0 && other != q.I) return new(false, 0, LifterTaken, Craft: number); if (InAnother(q, number)) return new(false, 0, LiftGetOut, Craft: number);
-        var able = Goers(q); if (able == 0) return new(false, 0, LifterNobody, Craft: number); if (other == q.I && !_team[q.I].Off && TeamAshore(q.I) == 0) return new(false, 0, LifterIn, Craft: number); return new(true, able, "", Craft: number);
+        var able = Goers(q); if (able == 0) return new(false, 0, LifterNobody, Craft: number); if (other == q.I && !_team[q.I].Off && AllAboard(q)) return new(false, 0, LifterIn, Craft: number); return new(true, able, "", Craft: number);
     }
 
     /// <summary>EnterPosts, for the same: each of them in a seat.</summary>
@@ -208,12 +208,12 @@ public sealed partial class BattleSim
         if (c.Task == CraftTask.Wounded) NoTask(ref c); p = default;
     }
 
-    /// <summary>One more of the team who stands at the foot of the ramp goes up to a seat.</summary>
+    /// <summary>One more of the team who stands at the foot of the ramp goes up to a seat. Not one who carries a man, at either end of the stretcher, or goes for one: the two step off the ramp with it right where those stand who go in.</summary>
     private bool TeamIn(ref TripSlot p, int k, int team, float now)
     {
         if (now < p.Way0 || FreeSeat(_craft[k].Number) is not (var seat and >= 0)) return false; ref var c = ref _craft[k]; var foot = OnField(c, RampEnd - RampFoot, 0); var q = _squads[team]; var best = -1; var bd = RampSteps;
-        for (var i = q.First; i < q.First + q.Count; i++) { ref readonly var b = ref _b[i]; if (b.Carries < 0 && CanBoard(i, b) && Dist(b.X, b.Z, foot.X, foot.Y) is var d && d < bd) { bd = d; best = i; } }
-        if (best < 0 || !StepsIn(best, k, seat)) return false; c.Medics = team + 1; p.Way0 = now + MathF.Max(0.1f, _d.Lifting.InEach); return true;
+        for (var i = q.First; i < q.First + q.Count; i++) { ref readonly var b = ref _b[i]; if (b.Carries < 0 && ((uint)i >= (uint)_medicJob.Length || _medicJob[i] < MedBear) && (CanBoard(i, b) || HandBoards(i, b)) && Dist(b.X, b.Z, foot.X, foot.Y) is var d && d < bd) { bd = d; best = i; } }
+        if (best < 0 || !StepsIn(best, k, seat)) return false; HandSeated(best); c.Medics = team + 1; p.Way0 = now + MathF.Max(0.1f, _d.Lifting.InEach); return true;
     }
 
     /// <summary>Those of the team who sit in it get up and go out, each way one after another. True: none of them is aboard any more.</summary>
@@ -367,7 +367,7 @@ public sealed partial class BattleSim
     {
         own = false; why = CraftWhy.None; var best = -1; var bd = float.MaxValue; var told = (uint)team < (uint)_tendTo.Length ? _tendTo[team] - 1 : -1; var q = _squads[team]; var group = _d.MedicLift.Group; for (var v = 0; v < _medMen.Length; v++)
         {
-            ref readonly var b = ref _b[v]; var mine = _medMen[v].Out && v >= q.First && v < q.First + q.Count && b.Able && b.Where != WhereIs.Aircraft; var sent = told >= 0 && b.Id == told && _medMen[v].Trip == 0 && (NeedsBed(v) ? !BearerOn(v) : BleedsOut(b) && !Spoken(v)); if (!mine && !(carries && (sent || Lonely(v)))) continue;
+            ref readonly var b = ref _b[v]; var mine = _medMen[v].Out && v != _steerI && v >= q.First && v < q.First + q.Count && b.Able && b.Where != WhereIs.Aircraft; var sent = told >= 0 && b.Id == told && _medMen[v].Trip == 0 && (NeedsBed(v) ? !BearerOn(v) : BleedsOut(b) && !Spoken(v)); if (!mine && !(carries && (sent || Lonely(v)))) continue;
             var d = sent ? -1 : Dist(b.X, b.Z, c.X, c.Z); if (d >= bd) continue; var seen = false; foreach (var n in not) seen |= Dist(n.X, n.Y, b.X, b.Z) < group; if (seen) continue; if (BannedAt(b.X, b.Z) is { Until: > 0 } ban) { if (why == CraftWhy.None) why = ban.Why; continue; } bd = d; best = v; own = mine;
         }
         return best;
