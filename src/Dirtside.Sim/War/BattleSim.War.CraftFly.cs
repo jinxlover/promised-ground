@@ -160,6 +160,16 @@ public sealed partial class BattleSim
         if ((uint)p < 32 && (t.Broken >> p & 1) != 0) HurtCraft(k, a.Health * c.Speed * Dt / piece * c.Speed / LiftOff(c, a));
     }
 
+    /// <summary>How far out from a place on a strip the map lets it start its way in, coming along ux, uz (m).</summary>
+    private float WayIn(float x, float z, float ux, float uz)
+    {
+        var edge = _g.Half - 60; var room = float.MaxValue; if (MathF.Abs(ux) > 0.01f) room = MathF.Min(room, (edge + x * MathF.Sign(ux)) / MathF.Abs(ux)); if (MathF.Abs(uz) > 0.01f) room = MathF.Min(room, (edge + z * MathF.Sign(uz)) / MathF.Abs(uz)); return MathF.Max(0, room);
+    }
+    /// <summary>The least way in it can line up on: round into the line at its far end, on to the line, and straight for the last of it.</summary>
+    private static float LeastWayIn(BattleData.AircraftData a) => TurnOf(a) * 4 + 100;
+    /// <summary>It may land along x, z to toX, toZ: the map leaves it a way in.</summary>
+    private bool CanComeIn(BattleData.AircraftData a, Vector2 over, Vector2 stop) { var d = stop - over; var len = d.Length(); return len >= 1 && WayIn(over.X, over.Y, d.X / len, d.Y / len) >= LeastWayIn(a); }
+
     /// <summary>One that rolls comes in. Leg 0: to a point far out on the line of the strip. 1: along that line, and down it. 2: it has touched, and brakes to stop at AimTo. Off the line near the ground: round again.</summary>
     private void ComesIn(int k, ref CraftSlot c, BattleData.AircraftData a)
     {
@@ -171,7 +181,7 @@ public sealed partial class BattleSim
         }
         var run = MathF.Min(len, LandRoll(c, a)); float tx = c.AimToX - ux * run, tz = c.AimToZ - uz * run; var ground = _g.Drawn(tx, tz) + a.Tall / 2; var slope = Math.Clamp(_d.Craft.Approach, 0.03f, 0.15f); var tight = TurnOf(a); LookAheadOf(k, ref c); c.Doing = CraftDoing.Landing;
         // It starts its way down as far out as the map allows: near the edge of the map it comes in lower, not steeper.
-        var edge = _g.Half - 60; var room = tight * 4 + _d.Craft.Cruise / slope; if (MathF.Abs(ux) > 0.01f) room = MathF.Min(room, MathF.Max(0, (edge + tx * MathF.Sign(ux)) / MathF.Abs(ux))); if (MathF.Abs(uz) > 0.01f) room = MathF.Min(room, MathF.Max(0, (edge + tz * MathF.Sign(uz)) / MathF.Abs(uz)));
+        var room = MathF.Min(tight * 4 + _d.Craft.Cruise / slope, WayIn(tx, tz, ux, uz));
         var far = MathF.Max(100, MathF.Min(_d.Craft.Cruise / slope, room - tight * 2)); var high = far * slope;
         if (c.Leg == 0)
         {
@@ -179,7 +189,7 @@ public sealed partial class BattleSim
             OnWings(ref c, a, gx, gz, left < tight * 5 ? MathF.Max(a.Work, LiftOff(c, a) * 1.15f) : WithEngines(c, a.Speed)); ToHeight(ref c, FlyHeight(k, c, high), 4); if (left < tight) c.Leg = 1; return;
         }
         var s = (c.X - tx) * ux + (c.Z - tz) * uz; var aside = MathF.Abs((c.X - tx) * uz - (c.Z - tz) * ux); var lead = s + MathF.Max(90, aside * 1.5f); c.Wheels = MathF.Min(1, c.Wheels + Dt / 4);
-        if (s > -250 && (aside > _d.Airstrip.Wide * 0.35f || MathF.Abs(Angle(c.Yaw, MathF.Atan2(ux, uz))) > 0.12f) || s > run * 0.2f) { c.Leg = 0; return; }
+        if (s > -MathF.Min(250, far * 0.8f) && (aside > _d.Airstrip.Wide * 0.35f || MathF.Abs(Angle(c.Yaw, MathF.Atan2(ux, uz))) > 0.12f) || s > run * 0.2f) { LetStripGo(c); if (c.Home) CircleCraft(k, c.AimX, c.AimZ); else c.Leg = 0; return; } // round again; going home it asks for a strip afresh (HomeStep), so one that can't come in never keeps the others out
         OnWings(ref c, a, tx + ux * lead, tz + uz * lead, LiftOff(c, a) * 1.15f); if (s < -far) { ToHeight(ref c, MathF.Max(ground + high, c.Top + _d.Craft.Clear), 4); return; }
         // Down the slope itself, not after it: a craft that trails its height would come in high and go round for ever.
         var step = Math.Clamp((s > -60 ? _g.Drawn(c.X, c.Z) + a.Tall / 2 : ground) /* the strip itself may fall away */ + MathF.Max(0, -s) * slope - c.Y, -_d.Craft.Sink * Dt, _d.Craft.Climb * Dt); c.Y += step; c.Rise = step / Dt; NotUnder(ref c, s > -60 ? a.Tall / 2 : 4);

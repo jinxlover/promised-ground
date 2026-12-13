@@ -8,7 +8,7 @@ namespace Dirtside.Sim.Battle;
 internal enum CraftAim : byte { Stay, Taxi, Roll, Go, Circle, Hover, Land }
 
 /// <summary>Why an aircraft goes home, or waits before it lands (<see cref="BattleSim.CraftWord"/>). Kept in saves: append only.</summary>
-internal enum CraftWhy : byte { None, Told, Spent, Hit, Unseen, BugsGone, OursThere, RocketBug, StripCut, StripBusy, NoStrip }
+internal enum CraftWhy : byte { None, Told, Spent, Hit, Unseen, BugsGone, OursThere, RocketBug, StripCut, StripBusy, NoStrip, NoWayIn }
 
 // v0.3.10 (v0310-craft, issue 75): the aircraft in the rules: raised, hurt, lost, sent home and why, and the men aboard. How one flies: BattleSim.War.CraftFly.cs. Plan 20, sections 2 and 7.1.
 // For the tracks that come after. All of it on the one thread of StepWar, unless it says otherwise:
@@ -93,9 +93,10 @@ public sealed partial class BattleSim
             x = _strips[s].X; z = _strips[s].Z; if (SoundRun(_strips[s], out var from, out var to) < need) c.Wait = CraftWhy.StripCut;
             else
             {
-                if (c.Aim == CraftAim.Land && c.Strip == _strips[s].Number && _strips[s].Rolls == c.Number && Dist(c.AimToX, c.AimToZ, from.X, from.Y) < 1 && Dist(c.AimX, c.AimZ, to.X, to.Y) < 1) return; // on its way down, and nothing has changed under it
-                var may = _strips[s].Rolls == 0 || _strips[s].Rolls == c.Number; CraftMayLand(k, s, ref may); if (may) { LetStripGo(c); _strips[s].Rolls = c.Number; c.Strip = _strips[s].Number; c.Wait = CraftWhy.None; LandCraft(k, to.X, to.Y, from.X, from.Y); return; } // toward the home end
-                c.Wait = CraftWhy.StripBusy;
+                var ways = true; if (!CanComeIn(a, to, from)) { (from, to) = (to, from); ways = CanComeIn(a, to, from); } // toward the home end; the other way if the map's edge is too near
+                if (ways && c.Aim == CraftAim.Land && c.Strip == _strips[s].Number && _strips[s].Rolls == c.Number && Dist(c.AimToX, c.AimToZ, from.X, from.Y) < 1 && Dist(c.AimX, c.AimZ, to.X, to.Y) < 1) return; // on its way down, and nothing has changed under it
+                var may = ways && (_strips[s].Rolls == 0 || _strips[s].Rolls == c.Number); if (may) CraftMayLand(k, s, ref may); if (may) { LetStripGo(c); _strips[s].Rolls = c.Number; c.Strip = _strips[s].Number; c.Wait = CraftWhy.None; LandCraft(k, to.X, to.Y, from.X, from.Y); return; }
+                c.Wait = ways ? CraftWhy.StripBusy : CraftWhy.NoWayIn;
             }
         }
         LetStripGo(c); if (c.Aim != CraftAim.Circle || Dist(c.AimX, c.AimZ, x, z) > 5) CircleCraft(k, x, z);
@@ -110,7 +111,7 @@ public sealed partial class BattleSim
     internal static string CraftWord(CraftWhy why) => why switch
     {
         CraftWhy.Told => "Called home", CraftWhy.Spent => "Nothing left to drop", CraftWhy.Hit => "Hit, going home", CraftWhy.Unseen => "Nobody could see it", CraftWhy.BugsGone => "Bugs gone", CraftWhy.OursThere => "Ours were there",
-        CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", _ => ""
+        CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", CraftWhy.NoWayIn => "Too near the edge", _ => ""
     };
 
     // ---- The men aboard. Where 7, Within the aircraft's Number, Port his seat, Riding; Carrier and his squad's Truck stay -1: an aircraft is nobody's body. Riding and Within keep the other rules off him.

@@ -25,7 +25,8 @@ All on the one thread of `StepWar`. `k` is a place in `_craft`.
 ## How it moves
 - **Heights are asked of `Footing.Drawn`, never `Walk` or `Top`.** Those make ground pages wherever they are asked, and an aircraft asks 400 m ahead.
 - Five times a second it looks along its way every 25 m, and at buildings 6 m or taller beside that line. Four levels 5 m apart keep aircraft from meeting on the way.
-- A Sparrow lands toward the home end of the longest sound run, and goes round again if it is off the line near the ground. If the strip is cut or busy it circles and says so. Near the edge of the map it comes in lower.
+- A Sparrow lands toward the home end of the longest sound run, and goes round again if it is off the line near the ground. If the strip is cut or busy it circles and says so. It lets the strip go each time it goes round, so one that can't come in never keeps the others out.
+- **A strip needs about 1,060 m of map before one of its ends** for a Sparrow to line up (`LeastWayIn`, from its speed and turn). It comes in toward the home end if it can, else from the other side; if neither end has the room it circles and says "Too near the edge". **For strip and hangar:** such a strip should be refused when it is drawn.
 - A Billygoat or Lifter Mach 1 without a hangar comes down beside the ship.
 - A broken piece under the wheels hurts it by its speed.
 - A burst on the ground hurts aircraft standing near it (`BlastCraft`), ours and theirs alike.
@@ -37,7 +38,7 @@ Every use of `Riding`, `Where`, `Truck` and `Within` in the rules was read, abou
 | Where | Why |
 |---|---|
 | `BattleSim.Men.cs` (two places) | `Riding` looked up his truck: he now moves with the aircraft (`FliesAlong`). Off an aircraft by any way clears `Where` and `Within` |
-| `BattleSim.Fight.cs`, `Kill` | Died aboard: out of it, no body left |
+| `BattleSim.Fight.cs`, `Kill` | Died aboard: out of it, no body left, and no blood or cry on the ground below |
 | `BattleSim.Fight.cs`, `Blast` | Calls `BlastCraft` |
 | `BattleSim.Table.cs` | `Inside` is true for him too; his feet are on the aircraft's floor (`FootAboard`), not asked of `Walk`, which would make ground pages all along the flight |
 | `BattleSim.Debug.cs` | Looked up `Carrier` -1: would have crashed the F12 text |
@@ -49,7 +50,7 @@ Every use of `Riding`, `Where`, `Truck` and `Within` in the rules was read, abou
 **`Squad.Carried`** (`State.cs`): on a truck or in an aircraft. It took the place of the `Truck` test where that meant "on foot, so it may be given something to do": `Detach`, `FootBase`, `SelfCare`, `Signs`, `Squads`, `Build` (350), `Chain`, `Crates`, `Defend`, `DigIn`, `Drill`, `FootCrews`, `Haul`, `HumanArmy`, `HumanCalls`, `Intent`, `Raid`, `Rescue`, `Sergeant`, `Spectate`, `StepOut`. Tests that go on to use the truck are as they were.
 
 **Left for strike:** two `Truck` tests in `Overhead.cs` (133, who sees the place of a call; 432, who may carry the kit), because that file is strike's.
-**Left for lift and the medics' lifter:** an order given to a squad in the air is kept and carried out when it is out. A squad keeps its old posts until whoever lets it out gives it new ones.
+**Left for lift and the medics' lifter:** an order given to a squad in the air is kept and carried out when it is out. A squad keeps its old posts until whoever lets it out gives it new ones. A crate team of a squad that flies off is not handled: let the crate go (`Drop`) before it boards.
 
 ## Numbers
 `craft.json`: for each aircraft `tall` and `long`; under `craft`, `landRoll`, `approach`, `push`, `hurtHome`, `engineLost`, `engineLeast`. Each has its settings line.
