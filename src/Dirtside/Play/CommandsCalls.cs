@@ -64,7 +64,7 @@ public sealed partial class Commands
         {
             input.LeftReleased = false; _callFrom = null; var n = aim.Orders(from, end, aim.Squad, _callOrders); var why = n == 0 ? CallAim.OnlySquads : ""; var given = 0; // Lift: one for each squad in hand
             for (var k = 0; k < n; k++) { var g = war.GuessCall(_callOrders[k]); if (g.Can || CallAim.Unanswered(g) /* an online guest whose host hasn't answered this stroke yet: the host weighs the call itself (CallOrder) */) { c.Battle.Give(_callOrders[k]); given++; } else if (why == "") why = g.Why; }
-            if (given > 0) { _sent = from; _sentAt = _now; _sentWar = true; } if (why != "") Say(why); _callDrag = false; aim.Point(null, default, -1, false);
+            if (given > 0) { _sent = from; _sentAt = _now; _sentWar = true; AirBook.Of(c).Stale(); } if (why != "") Say(why); _callDrag = false; aim.Point(null, default, -1, false);
             if (given > 0 && !input.Shift) CallAway(aim); // refused: still in hand, for another spot
         }
     }

@@ -46,7 +46,7 @@ public sealed partial class Commands
             var g = war.GuessCall(_callOrders[k]); if (CallAim.Unanswered(g)) { if (_now < _mapTill) return true; _mapCall = null; Say("No answer"); return false; }
             if (strike && g.Ours > 0) { _mapCall = null; Say(CallAim.OursThere); return false; } if (g.Can) good |= 1UL << k; else if (why == "") why = g.Why;
         }
-        for (var k = 0; k < n; k++) if ((good >> k & 1) != 0) { c.Battle.Give(_callOrders[k]); given++; } _mapCall = null; if (why != "") Say(why); if (given == 0) return false; if (!_mapMore) CallAway(aim); return true;
+        for (var k = 0; k < n; k++) if ((good >> k & 1) != 0) { c.Battle.Give(_callOrders[k]); given++; } _mapCall = null; if (why != "") Say(why); if (given == 0) return false; AirBook.Of(c).Stale(); if (!_mapMore) CallAway(aim); return true;
     }
 
     private void CallAway(CallAim aim) { if (_hand == Hand.Call) _hand = Hand.Free; _callFrom = null; _callDrag = false; _callSquad = -1; _mapCall = null; aim.PutAway(); }

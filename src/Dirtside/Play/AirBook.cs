@@ -16,6 +16,9 @@ public sealed class AirBook
     /// <summary>The aircraft the player's side sees (our own: all of them).</summary>
     public ReadOnlySpan<CraftView> Craft(IWar war) { if (_at != war.Tick) { if (_at > war.Tick) Forget(); _at = war.Tick; _n = war.CopyCraft(_craft); Watch(war.Tick); } return _craft.AsSpan(0, _n); }
 
+    /// <summary>An aircraft was just told something: asked afresh, so that it is seen in a pause too.</summary>
+    public void Stale() => _at = long.MinValue;
+
     // ---- Why it came home
 
     private struct Flown { public int Number, Call; public Vector2 Mid; }

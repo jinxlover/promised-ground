@@ -199,7 +199,7 @@ public sealed partial class Commands
     private bool SendFromMap(PlayContext c, Vector2 to, PlayInput input)
     {
         if (_hand == Hand.Call) return CallFromMap(c, to, input); // v0.3.10 (v0310-hand, CommandsCalls.Air.cs)
-        if (_airHand != 0) return input.RightPressed && CraftTo(c, to); // v0.3.10 (v0310-hand, CommandsCraft.cs)
+        if (_airHand != 0 && _hand == Hand.Free) return input.RightPressed && CraftTo(c, to); // v0.3.10 (v0310-hand, CommandsCraft.cs); with the guns' aim open the click is the aim's
         var armed = _hand == Hand.Move; if (_truckN > 0) { TrucksTo(c, to, armed && _armedKind == OrderKind.Reverse ? OrderKind.Reverse : OrderKind.Move); if (!input.Shift) _hand = Hand.Free; return true; }
         // v0.3.2 (playtest, item 2): the guns' aim (G or the Fire button) fires where the map was clicked, as a click on the ground; the one-second hold for our own people inside can't be done on the map
         if (_hand == Hand.Aim || armed && _armedKind == OrderKind.FireMission) if (input.RightPressed) { _hand = Hand.Free; _fires.Clear(); return false; } // a right click puts the aim away, as on the ground

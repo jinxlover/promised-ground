@@ -38,8 +38,8 @@ public sealed partial class WarPanels
         else if (a.Kind == CraftKind.Billygoat) { Line(ui, "Rounds", Count3(a.Rounds), a.Rounds == 0 ? Red : Ui.Bone, "load.cannon"); Line(ui, "Rockets", Count3(a.Rockets), a.Rockets == 0 ? Ui.Dim : Ui.Bone, "load.rockets"); }
         Line(ui, "Clinker boxes", Count3(a.Boxes), a.Boxes == 0 ? Amber : Ui.Bone, null); if (a.Kind == CraftKind.LifterMach1) Aboard(ui, a);
         // what can be told
-        ui.Space(6); var busy = a.Task != CraftTask.None || a.Call != 0; ui.Call("craft.home"); if (Press(ui, "craft.home", "Come home", busy ? null : a.Doing is CraftDoing.Parked or CraftDoing.Readying or CraftDoing.Landed ? "Not flying" : "Coming home")) { c.Battle.Give(new Order(OrderKind.CraftDo, number, What: (int)CraftJob.ComeHome)); c.Deeds.Did("come home"); }
-        if (a.Medics >= 0) { ui.SameLine(); ui.Call("craft.medics"); if (Press(ui, "craft.medics", "Medics out", null)) { c.Battle.Give(new Order(OrderKind.CraftDo, number, What: (int)CraftJob.MedicsOut)); c.Deeds.Did("medics out"); } }
+        ui.Space(6); var busy = a.Task != CraftTask.None || a.Call != 0; ui.Call("craft.home"); if (Press(ui, "craft.home", "Come home", busy ? null : a.Doing is CraftDoing.Parked or CraftDoing.Readying or CraftDoing.Landed ? "Not flying" : "Coming home")) { c.Battle.Give(new Order(OrderKind.CraftDo, number, What: (int)CraftJob.ComeHome)); AirBook.Of(c).Stale(); c.Deeds.Did("come home"); }
+        if (a.Medics >= 0) { ui.SameLine(); ui.Call("craft.medics"); if (Press(ui, "craft.medics", "Medics out", null)) { c.Battle.Give(new Order(OrderKind.CraftDo, number, What: (int)CraftJob.MedicsOut)); AirBook.Of(c).Stale(); c.Deeds.Did("medics out"); } }
         if (home) { ui.SameLine(); ui.Call("craft.hangar"); if (ui.Button("Hangar", 116)) { Take(c, h.Number); ui.EndPanel(); return true; } if (a.Kind == CraftKind.Sparrow) { StripBook.Of(c).Find(_war!, h.Strip, out var s); ui.Space(6); Loads(c, ui, y, s); } }
         ui.EndPanel(); return true;
     }

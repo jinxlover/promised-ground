@@ -9,7 +9,7 @@ namespace Dirtside.Play;
 public sealed partial class Commands
 {
     private int _airHand, _followCraft, _airClicked; private float _airClickedAt = -9;
-    private int _airToldN; private Vector2 _airTold; private float _airTill; // where a circle or a route was told to go, until the rules have moved it (or not)
+    private int _airToldN; private Vector2 _airTold; private float _airTill; private long _airToldAt; private const int AirTicks = 5; // where a circle or a route was told to go, until the rules have moved it (or not): so many seconds, and ticks, as nothing is seen to move in a pause
     private static readonly string[] FollowAir = ["Following: Sparrow (Esc)", "Following: Billygoat (Esc)", "Following: Lifter Mach 1 (Esc)"], AirKeys = ["craft hand", "craft over"];
     private static CraftHandLook Air => InterfaceData.Now.Craft;
 
@@ -38,7 +38,7 @@ public sealed partial class Commands
     }
     private float PerMetre(PlayContext c) => _ui.X / MathF.Max(1, c.Camera.ViewWidthMetres);
 
-    /// <summary>The aircraft whose hull the mouse is on, before anybody else (the men aboard are bodies too); else one near it, when nobody of ours and no bug is under the mouse; else the one whose sign is there. Those under
+    /// <summary>The aircraft whose hull the mouse is on, before anybody else (the men aboard are bodies too); else one near it, when nobody, no gun and no building of ours is under the mouse; else the one whose sign is there. Those under
     /// their hangar's roof: the hangar answers.</summary>
     private int CraftUnder(PlayContext c, IWar war, Vector2 mouse)
     {
@@ -49,7 +49,7 @@ public sealed partial class Commands
             var half = new Vector3(MathF.Sin(a.Yaw), 0, MathF.Cos(a.Yaw)) * CraftHand.Long(c, a.Kind) * 0.45f; var d = InWindow(c, mid + half, out var nose) && InWindow(c, mid - half, out var tail) ? OffLine(mouse, tail, nose) : Vector2.Distance(mouse, p);
             if (d <= MathF.Max(look.Grab, look.Hull * metre) && d < onD) { onD = d; on = a.Number; } var n = Vector2.DistanceSquared(mouse, p); if (n < nearD) { nearD = n; near = a.Number; }
         }
-        if (on != 0) return on; if (near != 0 && Ours(c, mouse) < 0 && c.Pick(mouse, 16) < 0) return near; return c.Marks?.CraftUnder(mouse) ?? 0;
+        if (on != 0) return on; if (near != 0 && Under(c, mouse, out var body) < 0 && body < 0 && (c.Ground(mouse) is not { } at || House(c, at) < 0)) return near; return c.Marks?.CraftUnder(mouse) ?? 0;
     }
     private static float OffLine(Vector2 p, Vector2 a, Vector2 b) { var d = b - a; var l = d.LengthSquared(); return Vector2.Distance(p, l < 1e-4f ? a : a + d * Math.Clamp(Vector2.Dot(p - a, d) / l, 0, 1)); }
 
@@ -89,14 +89,14 @@ public sealed partial class Commands
         if (CraftHand.Circles(a)) o = new Order(OrderKind.CraftDo, a.Number, to.X, to.Y, to.X + (to.X > 0 ? -a.TaskReach : a.TaskReach), to.Y, What: (int)CraftJob.MoveCircle);
         else if (a.Task == CraftTask.Route) o = new Order(OrderKind.CraftDo, a.Number, a.TaskX, a.TaskZ, to.X, to.Y, What: (int)CraftJob.MoveRoute);
         else { Say(a.Kind switch { CraftKind.Sparrow => "Use Strike", CraftKind.Billygoat => "Use Cover", _ => "Use Lift" }); return false; }
-        c.Battle.Give(o); LastOrder = o; _sent = to; _sentAt = _now; _sentWar = false; _airToldN = a.Number; _airTold = to; _airTill = _now + Air.Answer; c.Deeds.Did("order aircraft"); return true;
+        c.Battle.Give(o); AirBook.Of(c).Stale(); LastOrder = o; _sent = to; _sentAt = _now; _sentWar = false; _airToldN = a.Number; _airTold = to; _airTill = _now + Air.Answer; _airToldAt = war.Tick; c.Deeds.Did("order aircraft"); return true;
     }
 
     /// <summary>The rules say nothing when a place won't do: the circle or the route simply stays. So after a moment the player is told.</summary>
     private void AirMoved(PlayContext c, IWar war)
     {
         if (!CraftHand.Find(c, war, _airToldN, out var a) || !(CraftHand.Circles(a) || a.Task == CraftTask.Route)) { _airToldN = 0; return; }
-        if (CraftHand.Circles(a) ? Vector2.Distance(new(a.TaskX, a.TaskZ), _airTold) < 5 : Vector2.Distance(AirBook.End(a), _airTold) < CallAim.Lifting(c).Reach + 12) { _airToldN = 0; return; } if (_now < _airTill) return; _airToldN = 0; Say(a.Task == CraftTask.Route ? "No room there" : "Off the map");
+        if (CraftHand.Circles(a) ? Vector2.Distance(new(a.TaskX, a.TaskZ), _airTold) < 5 : Vector2.Distance(AirBook.End(a), _airTold) < CallAim.Lifting(c).Reach + 12) { _airToldN = 0; return; } if (_now < _airTill || war.Tick - _airToldAt < AirTicks) return; _airToldN = 0; Say(a.Task == CraftTask.Route ? "No room there" : "Off the map");
     }
 
     // ---- Medics aboard (the rules: issue 83)
