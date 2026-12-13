@@ -60,7 +60,7 @@ No man was lifted or shifted to hide a fault.
 - `View.cs`: not changed.
 
 ## Limits
-- The man the player drives flinches too.
+- The man the player drives does not flinch: nothing takes the control from the player.
 - A launcher with his tube on his shoulder keeps his old steps: there are no tube clips for stepping aside, limping or turning.
 - Labourers have the clips for being wounded, dragged and carried, but no limp, steps aside, jump or vault of their own.
 - A very quick turn on the spot still slides a little (the turn clip plays at most 3 times its pace).
