@@ -174,7 +174,7 @@ public sealed partial class BattleSim
     partial void StepTrips()
     {
         TripSize(); var now = _tick * Dt; for (var t = 0; t < _trips.Length; t++) { if (_trips[t].Number == 0) continue; if (_trips[t].Kind == TripKind.Fetch) FetchStep(t, now); else RouteStep(t, now); }
-        for (var k = 0; k < _craft.Length; k++) if (IsLifter(_craft[k])) LifterStep(k, now); if (_tick % 20 == 3) for (var q = 0; q < _tripOf.Length; q++) if (_tripOf[q] != 0 && TripAt(_tripOf[q]) < 0) { _tripOf[q] = 0; _tripSays[q] = SaysNothing; } PadsNow(); HandsDrag(); // the labourers who bring the wounded in from the ramp: CraftLiftRoute.cs
+        for (var k = 0; k < _craft.Length; k++) if (IsLifter(_craft[k])) LifterStep(k, now); if (_tick % 20 == 3) for (var q = 0; q < _tripOf.Length; q++) if (_tripOf[q] != 0 && TripAt(_tripOf[q]) < 0) { _tripOf[q] = 0; _tripSays[q] = SaysNothing; } PadsNow();
     }
 
     /// <summary>Every lifter, every tick: how far it has flown on its coal; its guns; and whoever is still aboard with no trip to let him out gets out where it stands.</summary>
