@@ -34,11 +34,11 @@ public sealed partial class BattleSim
     private void CraftHandEnds() { if (_steerCraft == 0) return; var k = CraftAt(_steerCraft); if (k < 0 || _craft[k].Hp <= 0 || Downed(_craft[k].Doing)) LetGo(HandShotDown); else if (!Aloft(_craft[k])) LetGo(HandLanded); }
 
     /// <summary>CoverGuns: the chin gun follows his look, and fires while Fire is held.</summary>
-    private void HandGun(ref CraftSlot c, ref CoverSlot v, Vector3 ahead, Vector3 left, Vector3 up, int by)
+    private void HandGun(int k, ref CraftSlot c, ref CoverSlot v, Vector3 ahead, Vector3 left, Vector3 up, int by)
     {
         var pivot = new Vector3(c.X, c.Y, c.Z) + ahead * ChinAhead + up * ChinUp; var (sy, cy) = MathF.SinCos(_steer.Yaw); var (sp, cp) = MathF.SinCos(_steer.Pitch); var laid = ChinLays(ref c, new Vector3(sy * cp, sp, cy * cp), ahead, left, up, out var dir); v.Burst = 0; v.Pause = 0;
         _steerCraftEye = pivot + up * 0.55f - ahead * 0.5f; _steerCraftWay = dir; var muzzle = pivot + dir * ChinLong; var free = ChinLands(muzzle, dir, by, out var far); _steerCraftLand = muzzle + dir * far; var out1 = far >= Cv.Reach * 1.15f;
-        _steerCraftWord = c.Rounds <= 0 ? HandNoRounds : c.Breaks > 0 ? HandBreaks : !laid ? HandTurning : out1 ? HandOffArc : !free ? HandOurs : HandReady; if ((_steerHeld & SteerKeys.Fire) != 0 && free && c.Rounds > 0 && c.Breaks == 0 && v.Cool <= 0) ChinFires(ref c, ref v, pivot, dir, by);
+        _steerCraftWord = c.Rounds <= 0 ? HandNoRounds : c.Breaks > 0 ? HandBreaks : !laid ? HandTurning : out1 ? HandOffArc : !free ? HandOurs : HandReady; if ((_steerHeld & SteerKeys.Fire) != 0 && free && c.Rounds > 0 && c.Breaks == 0 && v.Cool <= 0) ChinFires(k, ref c, ref v, pivot, dir, by);
     }
 
     /// <summary>Steering while an aircraft's gun is in hand: Mode 4; the gun as it lies in the world, the eye over it, where a round would land, its rounds, the word.</summary>

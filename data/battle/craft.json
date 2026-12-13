@@ -16,7 +16,7 @@
     {"name": "load_big_bomb", "shown": "Big bomb", "passes": 1, "count": 1, "damage": 6000, "pen": 7, "kg": 250, "wide": 20, "seconds": 2.5, "danger": 45, "up": 1, "shells": 60, "coal": 0, "rockets": 0, "iron": 20, "needs": "heavy_bombs", "mix": 0}
   ],
   "cover": {"circle": 60, "circleLeast": 40, "circleMost": 90, "over": 120, "reach": 250, "rounds": 450, "rockets": 12, "reload": 60, "ours": 8, "wind": 50, "shells": 30,
-    "orbit": 0.5, "enough": 0.5, "look": 0.5, "rate": 8, "burst": 12, "pause": 1.5, "gunTurn": 90, "loose": 0.35, "fast": 900,
+    "orbit": 0.5, "enough": 0.5, "look": 0.5, "rate": 8, "burst": 12, "pause": 1.5, "gunTurn": 90, "loose": 0.35,
     "rocketLeast": 60, "rocketPause": 4, "rocketClear": 10, "doorReach": 150, "doorShare": 10, "doorSwap": 3, "lamp": 20, "blows": 6},
   "lifting": {"seats": 12, "stretchers": 4, "sitting": 6, "crates": 2, "ground": 20, "square": 16, "hole": 6, "ropeUp": 8, "ropeTime": 12, "ropes": 4, "bugs": 10, "bugsNear": 60, "wait": 60, "routeShare": 0.5, "routeWounded": 1},
   "medicLift": {"reach": 4000, "alone": 10, "bedFar": 300, "group": 40, "doors": 60, "waits": 8, "clear": 80, "leaveBugs": 5, "leaveNear": 60, "again": 180, "health": 0.6, "door": 40},

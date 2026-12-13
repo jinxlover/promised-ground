@@ -5,7 +5,7 @@ namespace Dirtside.Sim.Battle;
 // v0.3.10 (v0310-cover, issue 81): what a Billygoat does over its circle. Only at bugs inside it, only while the circle is within the chin gun's reach, and nothing at all while it breaks away from a dart.
 // - Its crew look round every cover.look s and choose for all three at once: the chin gun, the door gun, the rockets. From the air they see no bug under trees, in smoke, behind a hill or in a hole, and by night only as far as a
 //   man does or where light falls. Nobody fires at a bug with one of ours within cover.ours metres of it (rockets: rocketClear), standing or lying.
-// - The chin gun turns and dips on its ball, with the aircraft's lean: 110 degrees to each side, 75 down. Its 30 mm rounds fly as a Sparrow's cannon's do and land by the same rule (CraftLands, strike's).
+// - The chin gun turns and dips on its ball, with the aircraft's lean: 110 degrees to each side, 75 down. Its 30 mm rounds and its rockets are a Sparrow's: they leave by CraftRound and CraftRocketAway and land by CraftLands (strike's, BattleSim.War.CraftLoads.cs).
 // - One man serves the door guns: he goes to the side where there is something, which takes him cover.doorSwap s. It is the squads' own machine gun; so many of its rounds take one of the chin gun's (doorShare).
 // - Rockets only for armour (Shield, Tunnel, Hill and Rocket bugs). The tubes are fixed: it stops, turns its nose to the bug, and a pair leaves.
 // - By night its lamp lights the ground where the chin gun points; by day its crew see the whole circle. Neither lifts any other fog.
@@ -28,7 +28,7 @@ public sealed partial class BattleSim
         v.Cool = MathF.Max(-Dt, v.Cool - Dt); v.Pause = MathF.Max(0, v.Pause - Dt); v.DoorCool = MathF.Max(-Dt, v.DoorCool - Dt); v.DoorPause = MathF.Max(0, v.DoorPause - Dt); v.Wait = MathF.Max(0, v.Wait - Dt); v.DoorSwap = MathF.Max(0, v.DoorSwap - Dt);
         var hand = InHand(c); var fires = v.Near && c.Breaks == 0; if (!v.Near) { v.Mark1 = v.Door1 = v.Hard1 = 0; v.Faces = 0; v.Burst = v.DoorBurst = 0; } else if ((_tick + k) % Math.Max(1, (int)(Cv.Look * ISimView.TicksPerSecond)) == 0) CoverLooks(c, ref v);
         CraftAxes(c, out var ahead, out var left, out var up); var by = (uint)(v.By1 - 1) < (uint)FirstBug && _b[v.By1 - 1] is { Alive: true, Gone: false, Side: Side.Humans } ? v.By1 - 1 : 0; // 0: as every burst of ours that nobody fired
-        if (hand) HandGun(ref c, ref v, ahead, left, up, by); else ChinGun(k, ref c, ref v, ahead, left, up, by, fires);
+        if (hand) HandGun(k, ref c, ref v, ahead, left, up, by); else ChinGun(k, ref c, ref v, ahead, left, up, by, fires);
         DoorGun(ref c, ref v, ahead, left, up, by, fires); if (v.Near) Pods(k, ref c, ref v, ahead, left, up, by, fires); c.Firing = v.FiredAt > 0 && _tick + 1 - v.FiredAt < ISimView.TicksPerSecond / 2; if (c.Doing is CraftDoing.Circling or CraftDoing.Attacking) c.Doing = c.Firing ? CraftDoing.Attacking : CraftDoing.Circling;
     }
 
@@ -69,11 +69,11 @@ public sealed partial class BattleSim
     private void ChinGun(int k, ref CraftSlot c, ref CoverSlot v, Vector3 ahead, Vector3 left, Vector3 up, int by, bool fires)
     {
         var pivot = new Vector3(c.X, c.Y, c.Z) + ahead * ChinAhead + up * ChinUp; Vector3 at; var has = v.Near && Marked(v.Mark1, v.MarkId);
-        if (has) { ref readonly var s = ref _s[v.Mark1 - 1]; var y = (s.Foot + s.Head) * 0.5f; var t = Vector3.Distance(pivot, new(s.X, y, s.Z)) / MathF.Max(50, Cv.Fast); at = new(s.X + s.VX * t, y, s.Z + s.VZ * t); }
+        if (has) { ref readonly var s = ref _s[v.Mark1 - 1]; var y = (s.Foot + s.Head) * 0.5f; var t = Vector3.Distance(pivot, new(s.X, y, s.Z)) / CannonSpeed; at = new(s.X + s.VX * t, y, s.Z + s.VZ * t); }
         else if (v.Near) { var t = _tick * Dt * 0.35f + k; float x = v.X + MathF.Sin(t) * v.Round * 0.7f, z = v.Z + MathF.Cos(t * 1.31f) * v.Round * 0.7f; at = new(x, _g.Drawn(x, z), z); } // nothing yet: it searches its circle, the lamp with it
         else { ChinTurns(ref c, 0, -0.1f); return; }
         var laid = ChinLays(ref c, at - pivot, ahead, left, up, out var dir); if (!has || !fires || !laid || c.Rounds <= 0 || v.Cool > 0.001f || v.Pause > 0) return; if (v.Burst <= 0) v.Burst = Math.Max(1, Cv.Burst);
-        if (!ChinFires(ref c, ref v, pivot, dir, by)) { v.Mark1 = 0; v.Burst = 0; v.Pause = 0.5f; return; } if (--v.Burst <= 0) v.Pause = MathF.Max(0, Cv.Pause);
+        if (!ChinFires(k, ref c, ref v, pivot, dir, by)) { v.Mark1 = 0; v.Burst = 0; v.Pause = 0.5f; return; } if (--v.Burst <= 0) v.Pause = MathF.Max(0, Cv.Pause);
     }
 
     /// <summary>The gun turns toward this way at its rate, as far as its ball lets it. True: it lies on it. dir: the way it lies now.</summary>
@@ -89,12 +89,11 @@ public sealed partial class BattleSim
     private static Vector3 FromNose(float yaw, float pitch, Vector3 ahead, Vector3 left, Vector3 up) { var (sy, cy) = MathF.SinCos(yaw); var (sp, cp) = MathF.SinCos(pitch); return ahead * (cp * cy) + left * (cp * sy) + up * sp; }
 
     /// <summary>One round of the chin gun leaves along dir, a little loose. It lands on the first thing it meets: a bug, a wall, the ground. False: it would land within cover.ours metres of one of ours, or past its reach.</summary>
-    private bool ChinFires(ref CraftSlot c, ref CoverSlot v, Vector3 pivot, Vector3 dir, int by)
+    private bool ChinFires(int k, ref CraftSlot c, ref CoverSlot v, Vector3 pivot, Vector3 dir, int by)
     {
         var loose = MathF.Max(0, Cv.Loose) * SkyDeg; var aside = Vector3.Normalize(Vector3.Cross(dir, MathF.Abs(dir.Y) > 0.95f ? Vector3.UnitX : Vector3.UnitY)); dir = Vector3.Normalize(dir + aside * (Bell(ref _dice) * loose) + Vector3.Cross(aside, dir) * (Bell(ref _dice) * loose)); var muzzle = pivot + dir * ChinLong;
-        if (!ChinLands(muzzle, dir, by, out var far)) return false; float x = muzzle.X + dir.X * far, z = muzzle.Z + dir.Z * far; var ground = _g.Walk(muzzle.X, muzzle.Z);
-        _h.Add(new Happening(HappeningKind.Shot, _dice.Unit() * 0.98f, -1, -1, CraftShell, muzzle.X, muzzle.Z, muzzle.Y - ground, dir, 30)); Tally.Shots++; Fought(x, z); var was = _flyN;
-        Launch(CraftShell, x, z, MathF.Max(0.02f, far / MathF.Max(50, Cv.Fast)), by, 0, new RoundFrom(muzzle.X, muzzle.Y, muzzle.Z, _tick * Dt, RoundKind.CraftCannon)); if (_flyN > was) _fly[_flyN - 1].Craft = c.Number; c.Rounds--; v.Cool += 1 / MathF.Max(0.5f, Cv.Rate); /* what is over a tick is kept, or it would fire slower than it says */ v.FiredAt = (int)_tick + 1; return true;
+        if (!ChinLands(muzzle, dir, by, out var far)) return false;
+        float x = muzzle.X + dir.X * far, z = muzzle.Z + dir.Z * far; CraftRound(k, muzzle, x, z, by); Fought(x, z); c.Rounds--; v.Cool += 1 / MathF.Max(0.5f, Cv.Rate); /* what is over a tick is kept, or it would fire slower than it says */ v.FiredAt = (int)_tick + 1; return true;
     }
     /// <summary>How far a round along dir flies before it meets something. False: nothing within reach, or one of ours is too near there.</summary>
     private bool ChinLands(Vector3 muzzle, Vector3 dir, int by, out float far)
@@ -125,7 +124,7 @@ public sealed partial class BattleSim
         var loose = w.Spread * 0.001f; var aside = Vector3.Normalize(Vector3.Cross(dir, MathF.Abs(dir.Y) > 0.95f ? Vector3.UnitX : Vector3.UnitY)); dir = Vector3.Normalize(dir + aside * (Bell(ref _dice) * loose) + Vector3.Cross(aside, dir) * (Bell(ref _dice) * loose)); var m = pivot + dir * DoorLong; var reach = Cv.DoorReach * 1.4f;
         var most = _g.Strike(m.X, m.Y, m.Z, dir, reach); var far = most; var hit = Meets(by, m.X, m.Y, m.Z, dir, most, ref far, -1, 0, speed: speed); if (hit >= 0 && _s[hit].Side == Side.Humans || FriendOnLine(by, m.X, m.Y, m.Z, dir, most)) return false;
         if (Closest(m.X + dir.X * far, m.Z + dir.Z * far, MathF.Max(0.1f, Cv.Ours), Side.Humans, false) >= 0) return false; var ground = _g.Walk(m.X, m.Z); var at = _dice.Unit() * 0.98f; const ushort what = 1; // the squads' machine gun (WeaponWhat)
-        _h.Add(new Happening(HappeningKind.Shot, at, -1, -1, what, m.X, m.Z, m.Y - ground, dir, w.Calibre)); Tally.Shots++; Fought(m.X, m.Z); _h.Add(new Happening(HappeningKind.Bolt, at, -1, hit < 0 ? -1 : _b[hit].Id, what, m.X, m.Z, m.Y - ground, dir * most, far));
+        _h.Add(new Happening(HappeningKind.Shot, at, -c.Number, -1, what, m.X, m.Z, m.Y - ground, dir, w.Calibre)); Tally.Shots++; Fought(m.X, m.Z); _h.Add(new Happening(HappeningKind.Bolt, at, -c.Number, hit < 0 ? -1 : _b[hit].Id, what, m.X, m.Z, m.Y - ground, dir * most, far));
         if (++v.DoorShots >= Math.Max(1, Cv.DoorShare)) { v.DoorShots = 0; c.Rounds--; } v.FiredAt = (int)_tick + 1; if (hit < 0) return true; if (by == 0) Stung(_houses[_b[hit].Group], -1); /* nobody's: it wakes the nest and points at nobody */ float x = m.X + dir.X * far, z = m.Z + dir.Z * far; var when = at + far / speed / Dt; var ticks = (int)MathF.Floor(when);
         var r = new Fx { Kind = FxKind.Round, A = by, B = hit, X = x, Z = z, Y = Math.Clamp(m.Y + dir.Y * far - _s[hit].Foot, 0.1f, 6), DX = dir.X, DY = dir.Y, DZ = dir.Z, P = w.Pen * (1 - 0.3f * MathF.Min(1, far / MathF.Max(1, w.Most))), Q = w.Damage, At = when - ticks, W = what, V = 0x100 };
         if (_bolts.Length < Math.Max(16, _d.BoltsMost)) Size(Math.Max(16, _d.BoltsMost)); if (_boltN < _bolts.Length) _bolts[_boltN++] = new BoltFlight { Round = r, Due = (int)_tick + Math.Max(1, ticks), ShooterId = by == 0 && v.By1 != 1 ? -2 : _b[by].Id, TargetId = _b[hit].Id }; return true; // -2: nobody's, so it points at no man of ours
@@ -141,15 +140,7 @@ public sealed partial class BattleSim
         ref readonly var s = ref _s[v.Hard1 - 1]; var tube = new Vector3(c.X, c.Y, c.Z) + ahead * TubeAhead + up * TubeUp; var y = (s.Foot + s.Head) * 0.5f; var motor = SalvoMotor; var t = motor.TimeTo(Vector3.Distance(tube, new(s.X, y, s.Z))); var way = new Vector3(s.X + s.VX * t, y, s.Z + s.VZ * t) - tube; var metres = way.Length(); var flat = MathF.Sqrt(way.X * way.X + way.Z * way.Z);
         var yaw = MathF.Atan2(way.X, way.Z); var pitch = MathF.Atan2(way.Y, MathF.Max(0.5f, flat)) + RocketPath.Raise(motor, metres); var turn = MathF.Max(0.1f, CraftKindOf(c).Turn) * Dt; var off = Angle(c.Yaw, yaw); c.Yaw = MathF.IEEERemainder(c.Yaw + Math.Clamp(off, -turn, turn), MathF.Tau); var dip = Math.Clamp(pitch, -0.5f, 0.3f) - c.Nose; c.Nose += Math.Clamp(dip, -1.5f * Dt, 1.5f * Dt); // FlyCraft levels it again a little each tick
         if (MathF.Abs(off) > 0.05f || MathF.Abs(dip) > 0.12f || v.Wait > 0 || metres > motor.MaxMetres || metres < 5) return; if (Closest(s.X, s.Z, MathF.Max(Cv.Ours, Cv.RocketClear), Side.Humans, false) >= 0) { v.Hard1 = 0; return; }
-        var cp = MathF.Cos(pitch); var dir = new Vector3(MathF.Sin(yaw) * cp, MathF.Sin(pitch), MathF.Cos(yaw) * cp); CraftRocketLeaves(tube + left * (v.Right ? -TubeAside : TubeAside), dir, by); v.Right = !v.Right; c.Rockets--; v.FiredAt = (int)_tick + 1; v.Wait = v.Pair ? MathF.Max(0.5f, Cv.RocketPause) : 0.35f; v.Pair = !v.Pair;
-    }
-
-    /// <summary>One rocket leaves an aircraft from this place along dir: it flies in the Sower's list with the Sower's motor (Kind 2: it bursts as CraftRocket and leaves no fire). Its Shot is nobody's body's: so the picture knows it
-    /// for an aircraft's.</summary>
-    private void CraftRocketLeaves(Vector3 from, Vector3 dir, int by)
-    {
-        _h.Add(new Happening(HappeningKind.Shot, 0, -1, -1, SalvoShot, from.X, from.Z, from.Y - _g.Walk(from.X, from.Z), dir, 122)); Tally.Shots++; Fought(from.X, from.Z); if (_rocketN == _rockets.Length) { RocketsLost++; return; }
-        _rockets[_rocketN++] = new RocketFlight { X = from.X, Y = from.Y, Z = from.Z, DX = dir.X, DY = dir.Y, DZ = dir.Z, By = by, Id = _b[by].Id, Kind = 2 };
+        CraftRocketAway(k, tube + left * (v.Right ? -TubeAside : TubeAside), tube + way, by); v.Right = !v.Right; c.Rockets--; v.FiredAt = (int)_tick + 1; v.Wait = v.Pair ? MathF.Max(0.5f, Cv.RocketPause) : 0.35f; v.Pair = !v.Pair;
     }
 
     // ---- Its lamp and its crew's eyes
