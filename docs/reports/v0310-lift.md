@@ -2,8 +2,7 @@
 
 The Lifter Mach 1 carries men, ammunition and wounded. Plan 20, sections 2.3 and 5.5. Branch `upstairs/v0310-lift`, on the hangar and the first half of the hand.
 **Built and read, never run.** No test and no game run, as the rules say. First numbers only. **Nothing of it shows yet:** its row has `canCall` false and its research is hidden.
-Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftLift.cs` (the order, the trips), `...CraftLiftSpot.cs` (where it may come down), `...CraftLiftMen.cs` (the men aboard, ramp, doors, ropes), `...CraftLiftRoute.cs` (supply routes, crates, wounded), `...CraftDoorGuns.cs`,
-`...CraftLiftHooks.cs` (**goes at the merge with strike**, below).
+Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftLift.cs` (the order, the trips), `...CraftLiftSpot.cs` (where it may come down), `...CraftLiftMen.cs` (the men aboard, ramp, doors, ropes), `...CraftLiftRoute.cs` (supply routes, crates, wounded), `...CraftDoorGuns.cs`.
 
 ## What happens
 | When | What |
@@ -32,13 +31,21 @@ Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftLift.cs` (the order, the t
 
 **No lifter goes anywhere unasked:** a trip is one click, a route is the player's standing order for supplies and wounded (plan 5.1). It attacks nothing on its way.
 
-## For the merge with strike and cover
-Tried in a scratch copy on 13 December with strike at 2fd9d702 and cover at 8bd5a85b: joined, without the two hooks files, the rules build with 0 errors. Then with strike alone (same commit, without `CraftLiftHooks.cs`): 0 errors. After the review's fixes only `git merge-tree` was asked (strike at 3879cde9, cover at 7b692d8a, main at 7c236fca): the same files clash as before, none more. `WarView.cs` and `war.json` with strike; those, `Craft.cs`, `craft.json` and `settings.json` with cover; `war.json` with main.
-- **Delete `BattleSim.War.CraftLiftHooks.cs`.** Strike's `Overhead.cs` declares the same three (`LiftGuess`, `LiftGiven`, `LiftWhy`); with both, the build fails and says so. Until then no `Call` reaches this track.
-- **`war.json` `calls`:** strike's row, cover's, then `lift`. Saves go by the place.
-- The other clashes are lines that stand side by side; keep both everywhere. `craft.json` and `settings.json`: cover's line of cover, this branch's line of lifting. `CraftWhy`: cover's `Reload`, then these five (`NoMedics` is new since the trial merge); `CraftWord` the same. `CraftView`: cover's two fields, then `Crates` and `Hook`. `CraftOut`: both lines.
-- Cover's line in `Sight.cs` (`Hides`: a Shot or Bolt with a Body below 0) is needed here too: without it the bug player is told where the door guns fire.
+## Merged with strike and cover
+Both are in this branch since 13 December (strike 789e57ab, pull request 123; cover with it); `CraftLiftHooks.cs` is gone, and a `Call` of kind Lift now comes here through strike's hooks (`Overhead.cs`). Built whole, never run.
+- **`war.json` `calls`:** strike, cover, lift. Saves go by the place. **`CraftWhy`:** strike's twelve (13 to 24), cover's two (25, 26), then these five (27 to 31). **`CraftView`:** cover's two angles, then `Crates` and `Hook`.
 - Strike's `LiftStays` hook is left empty on purpose: each trip sees for itself whether its lifter got away.
+
+Where the three meet, put right in this merge:
+| Where | What |
+|---|---|
+| `CraftCoverGuns.cs` (`CoverLooks`) | A covered squad's leader who is aboard an aircraft no longer stands behind the Billygoat's hits: the bugs would have looked for him where he flies. Else whoever of ours is near the circle, else nobody |
+| `CraftCoverGuns.cs` (`OursAt`) | A lifter over its ropes counts as ours near by, as one that stands does: men come down there |
+| `Fires.cs` (`Inside`) | Men who fly over a place aren't counted as ours in it, so a passing lifter doesn't turn a strike's line red. Men on the ropes are |
+| `CraftDoorGuns.cs` | A hit wakes the nest and points at nobody, as a Billygoat's door gun does. Before, nobody in the nest noticed |
+| `RemoteWar.Read.cs` | `Hook` is asked to be a number, as the angles are |
+
+Left as it is: a landing place is not refused where a strike is on its way. The player gives both; the orange smoke shows it.
 
 ## How the medics' lifter (83) plugs in
 - **Aboard:** `StepsIn(i, k, seat)` takes a man in by the ramp. `FliesHer(b)` is true for a man of `CraftSlot.Medics`: no trip lets him out, and he keeps his seat. A team may also be fetched by a Lift like any squad: then `Medics` is 0.

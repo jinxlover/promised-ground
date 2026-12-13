@@ -279,7 +279,8 @@ public readonly record struct LandMark(Vector2 Mid, Vector2 Along, float Wide, f
 /// <param name="Pitch">Radians up (+) or down (-).</param>
 /// <param name="AimX">The ground point aimed at (the howitzer tank's aim view, and where the cursor is in the shoulder and aim views).</param>
 /// <param name="View">1 first person (a vehicle: the gunner's sight), 2 over the shoulder (a vehicle: the chase camera), 3 the howitzer tank's top-down aim view.</param>
-public readonly record struct Steer(int Body, System.Numerics.Vector2 Move, float Yaw, float Pitch, SteerKeys Keys, float AimX, float AimZ, byte View);
+/// <param name="Craft">v0.3.10 (v0310-cover): the Number of the aircraft whose gun he holds, 0 none: Body is then -1. A field of its own, as a body's Id can be the same number.</param>
+public readonly record struct Steer(int Body, System.Numerics.Vector2 Move, float Yaw, float Pitch, SteerKeys Keys, float AimX, float AimZ, byte View, int Craft = 0);
 
 /// <summary>The keys held while driving a body by hand (<see cref="Steer"/>).</summary>
 [Flags]
@@ -311,7 +312,7 @@ public readonly record struct SteerNow(int Body = -1, bool Able = false, string 
     float Least = 0, float Reach = 0, float LandX = 0, float LandZ = 0, float Flight = 0, bool OnBearing = false, string Word = "",
     int Rockets = 0, byte Legs = 0, float RackPitch = 0, float SpreadLong = 0, float SpreadWide = 0, bool Rippling = false,
     float KickPitch = 0, float KickYaw = 0, float Slide = 0, bool Tube = false,
-    byte Mode = 0, bool Smoke = false, float ArcMid = 0, float ArcHalf = 0, float EyeX = 0, float EyeY = 0, float EyeZ = 0, byte ShellKind = 0, byte Loaded = 0, /* v0.3.4 (contract) */ float Fuze = 0)
+    byte Mode = 0, bool Smoke = false, float ArcMid = 0, float ArcHalf = 0, float EyeX = 0, float EyeY = 0, float EyeZ = 0, byte ShellKind = 0, byte Loaded = 0, /* v0.3.4 (contract) */ float Fuze = 0, /* v0.3.10 (v0310-cover): the aircraft whose gun is in hand (its Number, 0 none): Mode 4, Body -1 */ int Craft = 0)
 {
     public static SteerNow Nobody => new(-1);
 }

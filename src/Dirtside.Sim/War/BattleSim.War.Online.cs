@@ -165,7 +165,7 @@ public sealed partial class BattleSim
     /// <summary>What that side's driven body can do now: the ship's player's hand, or nobody (the bugs can't drive a body).</summary>
     public SteerNow SteeringOf(Side side) => side == Side.Humans && (side == PlayerSide || _online is { } seat && seat.Far == side) ? Steering() : SteerNow.Nobody;
     /// <summary>In an online war, the hand is let go unless the person here plays that side (the side whose bodies can be driven).</summary>
-    private void LetGoUnless(Side side) { if (_steerI >= 0 && PlayerSide != side) LetGo(""); }
+    private void LetGoUnless(Side side) { if ((_steerI >= 0 || _steerCraft != 0) && PlayerSide != side) LetGo(""); }
 
     // ---- Leaving and coming back
 
@@ -181,7 +181,7 @@ public sealed partial class BattleSim
             return;
         }
         if (_farHadAide.Length != _squads.Length) _farHadAide = new bool[_squads.Length]; for (var k = 0; k < _squads.Length; k++) _farHadAide[k] = _squads[k].Aide > 0;
-        if (_steerI >= 0) LetGo(""); _humans.Seat.Clear(); // the ship's computer player starts with nothing waiting; it hands the squads to the AI commander as it thinks
+        if (_steerI >= 0 || _steerCraft != 0) LetGo(""); _humans.Seat.Clear(); // the ship's computer player starts with nothing waiting; it hands the squads to the AI commander as it thinks
     }
 
     /// <summary>They are back: the computer gives the side back to them. The Hive: every nest goes on with the swarm's last order until the person gives it one, and nothing the

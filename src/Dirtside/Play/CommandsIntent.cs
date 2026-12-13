@@ -138,7 +138,7 @@ public sealed partial class Commands
             if (k.Does is Purpose.Headquarters or Purpose.Depot or Purpose.RepairDepot or Purpose.Magazine /* v0.3.4 (v034-stores) */) { _wantWords = "Carry here"; return; }
         }
         var n = w.CopyWrecks(_wrecks); var best = float.MaxValue; for (var j = 0; j < n; j++) { var d = Vector2.DistanceSquared(new(_wrecks[j].X, _wrecks[j].Z), q); if (d < best && d < MathF.Max(16f, _wrecks[j].Half * _wrecks[j].Half) /* v0.3.5 (v035-bugs review): 4 m, or anywhere on a carcass's block */) { best = d; _wantAt = new(_wrecks[j].X, _wrecks[j].Z); _wantDir = 1; _wantWhat = _wrecks[j].Number; _wantHammer = true; _wantWords = _wrecks[j].Kind == WreckKind.Ruin ? "Clear this ruin" : _wrecks[j].Kind == WreckKind.Carcass ? "Clear this carcass" /* v0.3.5 (v035-bugs, C15) */ : "Clear this wreck"; /* v0.3.4 (v034-hive, B15): a ruin's shadow */ } }
-        if (_wantDir == 1) return; if (b is { } o) { _wantDir = 0; _wantWhat = o.Number; } else { _wantDir = 3; _wantWhat = -1; } _wantWords = GoHere;
+        if (_wantDir == 1) return; if (b is { } o && s.Kinds[o.Kind].Does != Purpose.Airstrip /* v0.3.10 (v0310-hand): a finished strip is ground: to the spot, not its middle */) { _wantDir = 0; _wantWhat = o.Number; } else { _wantHouse = -1; _wantDir = 3; _wantWhat = -1; } _wantWords = GoHere;
     }
     private const string GoHere = "Go here";
 
@@ -216,7 +216,7 @@ public sealed partial class Commands
     /// <summary>The ship and the gun works send out who they make: they have a meeting point.</summary>
     public static bool SendsTroops(PlayContext c, int building)
     {
-        if (c.War is not { } w || !w.Building(building, out var b) || b.Side != c.Me || b.Ruin || b.Kind >= w.BuildingKinds.Count) return false; var k = w.BuildingKinds[b.Kind]; if (k.Does == Purpose.Headquarters) return true;
+        if (c.War is not { } w || !w.Building(building, out var b) || b.Side != c.Me || b.Ruin || b.Kind >= w.BuildingKinds.Count) return false; var k = w.BuildingKinds[b.Kind]; if (k.Does == Purpose.Headquarters) return true; if (k.Does == Purpose.Hangar) return false; // v0.3.10 (v0310-hand): an aircraft lives where it is made
         if (b.Side == Side.Bugs && k.Does == Purpose.Burrow) return true; // v0.3.4 (v034-hand, B22): a colony's Burrow raises households for its place: its meeting point (the rules refuse a burrow that is no place's)
         for (var i = 0; i < w.Makes.Count; i++) if (w.Makes[i].Side == Side.Humans && WarPanels.MadeAtKind(w.Makes[i], k.Name)) return true; // v0.3.4 (v034-garrison, B10): a Muster hall, the Quarters
         for (var i = 0; i < w.Recipes.Count; i++) if (w.Recipes[i].Building == k.Name && w.Recipes[i].Makes == Good.None) return true; return false; // a recipe that makes no goods raises people (the gun truck)

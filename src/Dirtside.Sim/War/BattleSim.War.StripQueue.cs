@@ -29,9 +29,11 @@ public sealed partial class BattleSim
     private void LeavesBay(int k, int h) { ref var c = ref _craft[k]; c.Held = 0; JobStops(ref _bays[h * 2 + c.Bay], HangarOf(h)); c.Strip = _hangars[h].Strip; c.Goes = CraftGoes.Out; c.Why = c.Wait = CraftWhy.None; }
 
     /// <summary>The seconds until aircraft k is off the ground if it is sent now, the strip being free (what is still to be loaded: ReadyIn). Nobody's turn is looked at.</summary>
-    private float LeavesIn(int k)
+    private float LeavesIn(int k) => LeavesIn(_craft[k]);
+    /// <summary>The same for an aircraft as it will be (v0310-strike: with another load under it).</summary>
+    private float LeavesIn(in CraftSlot c)
     {
-        ref readonly var c = ref _craft[k]; if (c.Number == 0) return float.MaxValue; if (Aloft(c)) return 0; var a = CraftKindOf(c); var taxi = MathF.Max(0.5f, _d.Craft.Taxi); var h = HangarAt(c.Hangar); var bay = h >= 0 && InBay(c, _hangars[h]); var t = bay ? (ApronOut - ParkAt(c.Kind)) / taxi : 0; if (!NeedsRun(a)) return t;
+        if (c.Number == 0) return float.MaxValue; if (Aloft(c)) return 0; var a = CraftKindOf(c); var taxi = MathF.Max(0.5f, _d.Craft.Taxi); var h = HangarAt(c.Hangar); var bay = h >= 0 && InBay(c, _hangars[h]); var t = bay ? (ApronOut - ParkAt(c.Kind)) / taxi : 0; if (!NeedsRun(a)) return t;
         var s = StripAt(c.Strip); if (s < 0) return float.MaxValue; StripFrom(_strips[s], c.X, c.Z, out var at, out var aside, out _); if (!RunsFrom(c, a, s, aside >= 0 ? 1 : -1, at, out var enter, out _, out _)) return float.MaxValue;
         if (bay || c.Goes is CraftGoes.Out or CraftGoes.OutApron) t += ((_d.Hangar.Apron + _d.Hangar.Lane) / 2 + MathF.Abs(at - enter)) / taxi + 3; else if (c.Goes == CraftGoes.OutLane) t += MathF.Abs(at - enter) / taxi; return t + HangarLane.Mid / taxi + 4 + RollsFor(c, a);
     }
@@ -99,7 +101,7 @@ public sealed partial class BattleSim
     /// <summary>GoesIn, for one on its way out, when it has come to its last point.</summary>
     private void StepsOut(int k, ref CraftSlot c)
     {
-        var a = CraftKindOf(c); var taxi = MathF.Max(0.5f, _d.Craft.Taxi); Vector2 to; if (c.Goes == CraftGoes.Beside) { c.Doing = CraftDoing.Parked; return; } if (c.Goes == CraftGoes.OutApron) c.Held = 0; else if (c.Goes == CraftGoes.Out || !OthersTurn(c)) c.Held += Dt; if (c.Held >= MathF.Max(20, _d.Craft.Before)) { c.Held = 0; StaysHere(k, CraftWhy.StripBusy); return; } // stuck out there it would keep those who come in from landing
+        var a = CraftKindOf(c); var taxi = MathF.Max(0.5f, _d.Craft.Taxi); Vector2 to; if (c.Goes == CraftGoes.Beside) { c.Doing = CraftDoing.Parked; return; } if (c.Goes == CraftGoes.OutApron) c.Held = 0; else if (c.Goes == CraftGoes.Out || !OthersTurn(c)) c.Held += Dt; if (c.Held >= _d.Craft.Before) { c.Held = 0; StaysHere(k, CraftWhy.StripBusy); return; } // stuck out there it would keep those who come in from landing
         if (c.Goes == CraftGoes.Out)
         {
             var h = HangarAt(c.Hangar); if (h < 0) { c.Goes = CraftGoes.OutApron; return; } to = BayPoint(_hangars[h], c.Bay, ApronOut); if (Dist(c.X, c.Z, to.X, to.Y) < 0.5f) { c.Goes = CraftGoes.OutApron; return; }
@@ -179,7 +181,7 @@ public sealed partial class BattleSim
     /// <summary>A Bomber bug in the air within 1,500 m of x, z that our side sees.</summary>
     private bool BombersNear(float x, float z)
     {
-        if (MournerKind < 0) return false; foreach (var q in _houses) { if (q.Used == 0 || !FlightHouse(q)) continue; for (var i = q.First; i < q.First + q.Used; i++) { ref readonly var b = ref _b[i]; if (b.Able && Flies(i) && Dist(b.X, b.Z, x, z) < 1500 && _w!.Sight.Watched(b.X, b.Z)) return true; } } return false;
+        if (MournerKind < 0) return false; foreach (var q in _houses) { if (q.Used == 0 || !FlightHouse(q)) continue; for (var i = q.First; i < q.First + q.Used; i++) { ref readonly var b = ref _b[i]; if (b.Able && Flies(i) && Dist(b.X, b.Z, x, z) < _d.Hangar.Bombers && _w!.Sight.Watched(b.X, b.Z)) return true; } } return false;
     }
 
     // ---- Coming home with no turn, or no strip

@@ -61,7 +61,7 @@ public sealed partial class BattleSim
         _dangerN = 0; var now = _tick * Dt; var most = Math.Clamp(_d.SelfCare?.Dangers ?? 128, 1, _dangerX.Length); var bu = _d.Burst;
         for (var k = 0; k < _flyN && _dangerN < most; k++)
         {
-            ref var f = ref _fly[k]; if (f.What is SmokeShell or BugSmoke or Resin or MarkerCan or DropCase) continue; /* v0.3.2 (contract; v032-orbit): the marker canister and a drop make no blast (CallDangers rings a call) */ var gas = f.What == BugGas; var kg = f.What switch { Howitzer => f.At > 0 ? f.At : _d.Howitzer.Kg, Mortar => _d.Mortar.Kg, Grenade => _d.Grenade.Kg, Rocket => _d.Launcher.Kg, _ => MathF.Max(0.2f, f.At) };
+            ref var f = ref _fly[k]; if (f.What is SmokeShell or BugSmoke or Resin or MarkerCan or DropCase or CraftSmokeCan /* v0.3.10 (v0310-strike) */) continue; /* v0.3.2 (contract; v032-orbit): the marker canister and a drop make no blast (CallDangers rings a call) */ var gas = f.What == BugGas; var kg = f.What switch { Howitzer => f.At > 0 ? f.At : _d.Howitzer.Kg, Mortar => _d.Mortar.Kg, Grenade => _d.Grenade.Kg, Rocket => _d.Launcher.Kg, _ => MathF.Max(0.2f, f.At) };
             var root = MathF.Cbrt(kg); if (gas) { var r = MathF.Max(1, _d.Spray.GasWide * 0.5f); Danger(f.X, f.Z, r, r, f.Due, f.Due + 4, DangerGas); } else { Danger(f.X, f.Z, bu.Far * root, bu.Near * root, f.Due, f.Due + 0.4f, DangerBlast); if (_w is not null && f.Due - now < 1) NoteBlast(f.X, f.Z); } // 05 M-k: the squads near it remember it
         }
         for (var k = 0; k < _fireN && _dangerN < most; k++) if (_fires[k].Until > now) Danger(_fires[k].X, _fires[k].Z, _fires[k].R, _fires[k].R, now, _fires[k].Until, DangerFire);

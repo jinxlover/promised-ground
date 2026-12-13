@@ -56,7 +56,7 @@ PART_NAMES = {"tank": re.compile(r"^(Hull|Turret|Gun|Track[LR]|Wheel_[LR]\d+|Lin
 # Vehicles ship a sidecar <name>.vehicle.json: collision boxes (on existing nodes, positive sizes), wheel radii.
 VEHICLES = ("tank", "carrier", "truck")
 # v0.3.7 (F33): the crowd's vehicles whose bodies, wrecks and larger pieces (far level over 1,000 triangles) ship a LOD2 (vehicle_kit.lod2, build_ox.py).
-VEHICLE_FAR = re.compile(r"^(truck|truck_damaged|truck_wreck|sower_hull|sower_hull_damaged|sower_wreck|thatch_hull|thatch_hull_damaged|thatch_wreck|howitzer_tank_hull|howitzer_tank_hull_damaged|howitzer_tank_wreck|plough_hull|plough_wreck|ox_hull|ox_hull_damaged|ox_wreck|ox_turret|howitzer_tank_turret|thatch_hood|sower_rack)$")
+VEHICLE_FAR = re.compile(r"^(truck|truck_damaged|truck_wreck|sower_hull|sower_hull_damaged|sower_wreck|thatch_hull|thatch_hull_damaged|thatch_wreck|howitzer_tank_hull|howitzer_tank_hull_damaged|howitzer_tank_wreck|plough_hull|plough_wreck|ox_hull|ox_hull_damaged|ox_wreck|ox_turret|howitzer_tank_turret|thatch_hood|sower_rack|(sparrow|billygoat|lifter)_\w+)$")  # v0.3.10: the aircraft (build_air.py)
 
 # Own texture sets: material own.<set>, maps in assets/textures/models/<model>/<set>/.
 OWN_PREFIX = "own."
@@ -177,6 +177,8 @@ def budget(name, lod):
         return 80000 if lod == "LOD0" else 20000
     if kind in ("carrier", "truck") or name.startswith(("ox_", "thatch_", "sower", "plough")):  # the Ox's pieces (build_ox.py), v0.3.4 the Thatch's (build_thatch.py), and Build 5's Sower and Plough families (whole, _damaged, _wreck, pieces): the truck's budget
         return 40000 if lod == "LOD0" else 12000
+    if name.startswith(("sparrow_", "billygoat_", "lifter_")):  # v0.3.10 (build_air.py): hulls and wrecks 32k / 9k / 1.2k, the pieces that move 4k / 1k / 200
+        return ((32000, 9000, 1200) if name.endswith(("_hull", "_damaged", "_wreck")) else (4000, 1000, 200))[("LOD0", "LOD1", "LOD2").index(lod) if lod in ("LOD0", "LOD1", "LOD2") else 0]
     if body_of(name) in BODY_BUDGET:
         return 8000 if name.endswith(".gore") else BODY_BUDGET[body_of(name)][("LOD0", "LOD1", "LOD2").index(lod) if lod in ("LOD0", "LOD1", "LOD2") else 0]
     if name.startswith(("soldier_", "worker")):  # Build 4: the worker is built as the soldiers are
@@ -187,6 +189,8 @@ def budget(name, lod):
         return 8000 if lod == "LOD0" else 3000
     if name.startswith("weapon_"):
         return 6000
+    if name.startswith(("debris_sparrow", "debris_billygoat", "debris_lifter")):  # v0.3.10: an engine, a wing, a ring with its fan: as big as a truck, one or two at a time
+        return 4000 if lod == "LOD0" else 1000
     if name.startswith(("cargo_", "debris_")):
         return 2000
     return 3000
@@ -194,7 +198,7 @@ def budget(name, lod):
 
 def own_max_size(name):
     """Largest map side for a model's own sets."""
-    return 2048 if model_kind(name) == "truck" or name.startswith(("soldier_", "bug_", "worker")) else 1024
+    return 2048 if model_kind(name) == "truck" or name.startswith(("soldier_", "bug_", "worker")) or (name.startswith(("sparrow_", "billygoat_", "lifter_")) and not name.endswith("_wreck")) else 1024  # v0.3.10: one set for a whole aircraft, all its pieces on it; a hurt hull is seen as near as a whole one
 
 
 def own_min_density(name):

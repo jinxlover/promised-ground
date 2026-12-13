@@ -77,7 +77,7 @@ public sealed class CopyTool
         for (var i = 0; i < n && k < most; i++)
         {
             ref var s = ref _all[i]; if (s.Side != Side.Humans || s.Ruin || s.Doomed || (uint)s.Kind >= (uint)kinds.Count || s.X < lx || s.X > hx || s.Z < lz || s.Z > hz) continue;
-            var kind = kinds[s.Kind]; if (!kind.CanBuild || kind.Side != Side.Humans || kind.Does is Purpose.Headquarters or Purpose.Crate or Purpose.Pile or Purpose.Airstrip /* v0.3.10 (v0310-hand): drawn by StripDraw only, never Build */) continue;
+            var kind = kinds[s.Kind]; if (!kind.CanBuild || kind.Side != Side.Humans || kind.Does is Purpose.Headquarters or Purpose.Crate or Purpose.Pile or Purpose.Airstrip /* v0.3.10 (v0310-hand): drawn by StripDraw only, never Build */ or Purpose.Hangar /* stands only beside its strip */) continue;
             _hand[k++] = new Piece(s.Kind, s.X - mid.X, s.Z - mid.Y, s.Yaw, s.Long);
         }
         _handN = k; _turns = 0; Forget(); if (k > 0) { _hand.AsSpan(0, k).CopyTo(_last); _lastN = k; } return k;

@@ -664,7 +664,7 @@ public sealed partial class BattleSim
         Flash(x, z, near * 3); BlastPieces(x, z, damage, near); var all = _w!.Buildings;
         for (var bi = 0; bi < all.Count; bi++) /* v0.3.6 (contract, D01): by index; the body can reach Place */
         {
-            var s = all[bi]; if (s.Ruin || s.Long > 0) continue; var d = KindOf(s); var light = d.Does == Purpose.Light ? Shutters(s, x, z) : 1; if (d.Does == Purpose.BugHole) { var o = FromHole(s, x, z); if (o < near) HoleBlast(s, damage * (1 - 0.65f * o / near), by, at, x, z); continue; } /* v0.1.1: explosives close a bug hole (BattleSim.War.BugRules.cs) */ float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = x - s.X, dz = z - s.Z, u = MathF.Max(0, MathF.Abs(dx * c - dz * n) - d.HalfWide), v = MathF.Max(0, MathF.Abs(dx * n + dz * c) - d.HalfDeep), e = MathF.Sqrt(u * u + v * v); if (e < near) HurtWall(s.Slot, damage * light * (1 - 0.65f * e / near), x, z, pen, by, at);
+            var s = all[bi]; if (s.Ruin || s.Long > 0) continue; var d = KindOf(s); var light = d.Does == Purpose.Light ? Shutters(s, x, z) : 1; if (d.Does == Purpose.BugHole) { var o = FromHole(s, x, z); if (o < near) HoleBlast(s, damage * (1 - 0.65f * o / near), by, at, x, z); continue; } /* v0.1.1: explosives close a bug hole (BattleSim.War.BugRules.cs) */ float c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = x - s.X, dz = z - s.Z, u = MathF.Max(0, MathF.Abs(dx * c - dz * n) - d.HalfWide), v = MathF.Max(0, MathF.Abs(dx * n + dz * c) - d.HalfDeep), e = MathF.Sqrt(u * u + v * v); if (e < near) HurtWall(s.Slot, damage * light * OnHeart(d) /* v0.3.10 (v0310-strike): an aircraft's against a headquarters */ * (1 - 0.65f * e / near), x, z, pen, by, at);
         }
     }
 

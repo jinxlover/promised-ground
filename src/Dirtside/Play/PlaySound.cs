@@ -245,6 +245,7 @@ public sealed class Hearing
                 case HappeningKind.Wrecked: Offer(_misc, sim, tickTime, h, _wrecked); break;
                 case HappeningKind.Fire: AddFire(h, tickTime); break;
                 case HappeningKind.Spray: Offer(_misc, sim, tickTime, h, _glueSplash); break;
+                case HappeningKind.Smoke or HappeningKind.Gas when h.Other == Sim.Battle.BattleSim.Blown: break; // v0.3.10 (v0310-cover): a cloud blown away, nothing burst
                 case HappeningKind.Smoke: Offer(_misc, sim, tickTime, h, _smoke); break; // a smoke shell bursts
                 case HappeningKind.Gas: Offer(_misc, sim, tickTime, h, _gas); break; // the bugs' gas: low and patient
                 case HappeningKind.Unloaded: Offer(_misc, sim, tickTime, h, _builtTheirs, -6); break;

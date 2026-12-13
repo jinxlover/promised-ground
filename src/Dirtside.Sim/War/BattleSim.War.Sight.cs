@@ -65,6 +65,7 @@ public sealed partial class BattleSim
         foreach (var b in w.Buildings) if (b.Side == Side.Humans && b.Stands) { var post = KindOf(b).Does == Purpose.Post; s.Eye(b.X, b.Z, post ? MathF.Max(d.Building, KindOf(b).Reach) : d.Building * land, post ? MathF.Max(d.Bugs, KindOf(b).Reach) : bugs); } // build: a listening post sees as far as its reach
         for (var c = 0; c < _litN; c++)
         {
+            if (_litKind[c] == LitCrew) { CrewEyes(s, _litX[c], _litZ[c], _litR[c]); continue; } // v0.3.10 (v0310-cover): a Billygoat's crew
             if (_litKind[c] == LitPool) { s.Eye(_litX[c], _litZ[c], _litR[c], _litR[c]); continue; } // its own eye
             if (OursNear(_litX[c], _litZ[c], d.Bugs)) s.Eye(_litX[c], _litZ[c], _litR[c], _litR[c]); // a fire 700 m from anything of ours shows nothing to nobody
         }
@@ -127,12 +128,15 @@ public sealed partial class BattleSim
     public bool Hides(in Happening h)
     {
         if (_w is null || ShowAllNow || ViewSight.Watched((float)h.X, (float)h.Z)) return false;
+        if (h.Kind is HappeningKind.Smoke or HappeningKind.Gas && h.Other == Blown) return true; // v0.3.10 (v0310-cover): a cloud blown away by an aircraft's fans: for either side only where it watches
         if (BugEyes) return h.Kind switch // v0.2.1: seen by the bugs, what our men do where no bug watches is hidden; the bugs' own never
         {
             HappeningKind.Heave or HappeningKind.Spray or HappeningKind.Gas or HappeningKind.Moulted or HappeningKind.Ground => false,
             HappeningKind.Built or HappeningKind.Wrecked => h.What < _d.Buildings.Length && _d.Buildings[h.What].Whose == Side.Humans,
-            _ => ManBody(h.Body) || ManBody(h.Other),
+            HappeningKind.Shot or HappeningKind.Bolt when h.Body < 0 => true, // v0.3.10 (v0310-cover): an aircraft of ours fired it: where no bug watches, nobody tells them
+            _ => ManBody(h.Body) || ManBody(h.Other) || h.Body <= -FirstCraft, // v0.3.10 (v0310-strike): a shot or a burst of an aircraft's carries its Number, below nought
         };
+        if (h.Kind is HappeningKind.Shot or HappeningKind.Bolt or HappeningKind.Blast && h.Body <= -FirstCraft) return false; // v0.3.10 (v0310-cover): what our own aircraft fire, whichever bug it is meant for; and the burst of its rocket (v0310-strike), or that would fly on in the picture
         switch (h.Kind)
         {
             case HappeningKind.Heave or HappeningKind.Spray or HappeningKind.Gas or HappeningKind.Moulted: return true; // only bugs make these
