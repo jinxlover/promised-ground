@@ -33,8 +33,9 @@ public sealed partial class BattleSim
     }
 
     private const float HalfLong = 7.5f, HullHeight = 4; // lifter.vehicle.json, size: half its length, if there is no row for it; about its height
-    /// <summary>Why a Lifter Mach 1 can't come down at x, z, "" when it can; yaw (ropes): the way it must turn. trip: the one that asks (its own men on their feet step aside), -1 none.</summary>
-    private string TripPlaceWhy(float x, float z, bool ropes, int trip, TripRoom room, ref float yaw)
+    /// <summary>Why a Lifter Mach 1 can't come down at x, z, "" when it can; yaw (ropes): the way it must turn. trip: the one that asks (its own men on their feet step aside), -1 none. some: only the buildings of near can be in the way
+    /// (Nearby gathered them); else all are looked through.</summary>
+    private string TripPlaceWhy(float x, float z, bool ropes, int trip, TripRoom room, ref float yaw, ReadOnlySpan<int> near = default, bool some = false)
     {
         var d = _d.Lifting; var none = ropes ? LiftNoHole : LiftNoRoom; var edge = _g.Half - d.Edge; if (!(MathF.Abs(x) < edge && MathF.Abs(z) < edge)) return CallOffMap; var long2 = LifterRow is { } a ? a.Long / 2 : HalfLong; var half = MathF.Max(2, (ropes ? d.Hole : d.Square) / 2);
         if (room == TripRoom.Beside) for (var k = 0; k < _trips.Length; k++) // as many as there are trips, each has its own place
@@ -50,9 +51,9 @@ public sealed partial class BattleSim
         {
             if (WreckAt(x, z, long2)) return none; for (var s = 0; s < _strips.Length; s++) if (_strips[s].Number != 0) { StripFrom(_strips[s], x, z, out var at, out var aside, out var length); if (at > -half - d.StripOff && at < length + half + d.StripOff && MathF.Abs(aside) < HangarLane.Mid + HangarLane.Half + half) return none; } // the strip and its lanes
         }
-        var list = _w!.Buildings; for (var n = 0; n < list.Count; n++)
+        var list = _w!.Buildings; for (int n = 0, many = some ? near.Length : list.Count; n < many; n++)
         {
-            var s = list[n]; if (s.Ruin && !s.Lies) continue; var b = KindOf(s); if (b.Does == Purpose.Airstrip || Liftable(s) && Lifted(s)) continue; float dx = x - s.X, dz = z - s.Z, sn = MathF.Sin(s.Yaw), cs = MathF.Cos(s.Yaw), u = MathF.Abs(dx * cs - dz * sn), v = MathF.Abs(dx * sn + dz * cs);
+            var s = list[some ? near[n] : n]; if (s.Ruin && !s.Lies) continue; var b = KindOf(s); float dx = x - s.X, dz = z - s.Z, far = 1.42f * MathF.Max(half, long2) + Spread(s, b); /* corner to corner */ if (dx * dx + dz * dz > far * far) continue; /* plainly too far off: before any angles */ if (b.Does == Purpose.Airstrip || Liftable(s) && Lifted(s)) continue; float sn = MathF.Sin(s.Yaw), cs = MathF.Cos(s.Yaw), u = MathF.Abs(dx * cs - dz * sn), v = MathF.Abs(dx * sn + dz * cs);
             if (Lined(b)) { if (!ropes && u < MathF.Max(b.HalfWide, d.LineOff) + half && v < s.Long / 2 + half) return none; continue; } // a wall, wire, traps, mines, a trench: nothing for skids; a man on a rope chooses his spot between them (RopeFeet)
             if (b.HalfWide <= 0) continue; if (ropes) { if (b.Height > d.RopeOver && u < b.HalfWide + long2 && v < b.HalfDeep + long2) return none; } /* the hull hangs five metres up */ else if (u < b.HalfWide + half && v < b.HalfDeep + half + (IsHangar(b) ? _d.Hangar.Apron : 0)) return none;
         }
@@ -89,18 +90,32 @@ public sealed partial class BattleSim
         return false;
     }
 
+    /// <summary>At most how far from a building's middle it can be in the way: its corner, with the ground before a hangar, and a metre or so of a line's own width.</summary>
+    private float Spread(Structure s, BattleData.BuildingData b) { var wide = MathF.Max(b.HalfWide, _d.Lifting.LineOff); var deep = MathF.Max(b.HalfDeep, s.Long / 2) + (IsHangar(b) ? _d.Hangar.Apron : 0); return MathF.Sqrt(wide * wide + deep * deep) + 1; }
+    private const int NearMost = 512;
+    /// <summary>The buildings that can be in the way of any place within reach metres of x, z: gathered once for a whole search (some hundred places). More than fit: -1, and each place looks through them all.</summary>
+    private int Nearby(float x, float z, float reach, Span<int> near)
+    {
+        var n = 0; var more = reach + 1.42f * MathF.Max(MathF.Max(2, MathF.Max(_d.Lifting.Hole, _d.Lifting.Square) / 2), LifterRow is { } a ? a.Long / 2 : HalfLong) + 1; var list = _w!.Buildings; for (var i = 0; i < list.Count; i++)
+        {
+            var s = list[i]; if (s.Ruin && !s.Lies) continue; float dx = x - s.X, dz = z - s.Z, far = more + Spread(s, KindOf(s)); if (dx * dx + dz * dz > far * far) continue; if (n == near.Length) return -1; near[n++] = i;
+        }
+        return n;
+    }
+
     /// <summary>The nearest good place to x, z, at most reach metres off: one of its own, or else one it has in turn with others. False: none, and why at x, z itself.</summary>
     private bool TripPlace(float x, float z, bool ropes, int trip, float reach, out float px, out float pz, ref float yaw, out string why)
     {
-        if (PlaceNear(x, z, ropes, trip, TripRoom.Beside, reach, out px, out pz, ref yaw, out why)) return true; if (why == CallOffMap) return false; var others = trip >= 0; for (var k = 0; k < _trips.Length && !others; k++) others = _trips[k].Number != 0; return others && PlaceNear(x, z, ropes, trip, TripRoom.InTurn, reach, out px, out pz, ref yaw, out why);
+        Span<int> room = stackalloc int[NearMost]; var many = Nearby(x, z, reach, room); ReadOnlySpan<int> near = many < 0 ? default : room[..many]; var some = many >= 0;
+        if (PlaceNear(x, z, ropes, trip, TripRoom.Beside, reach, out px, out pz, ref yaw, out why, near, some)) return true; if (why == CallOffMap) return false; var others = trip >= 0; for (var k = 0; k < _trips.Length && !others; k++) others = _trips[k].Number != 0; return others && PlaceNear(x, z, ropes, trip, TripRoom.InTurn, reach, out px, out pz, ref yaw, out why, near, some);
     }
     private const float SpotStep = 4, SpotStepRopes = 2, SpotAlong = 1.5f; private const int SpotLeast = 6, SpotMost = 40; // how finely it looks, ring after ring: m from ring to ring, steps between two places on one, how many on one
-    private bool PlaceNear(float x, float z, bool ropes, int trip, TripRoom room, float reach, out float px, out float pz, ref float yaw, out string why)
+    private bool PlaceNear(float x, float z, bool ropes, int trip, TripRoom room, float reach, out float px, out float pz, ref float yaw, out string why, ReadOnlySpan<int> near, bool some)
     {
-        px = x; pz = z; why = TripPlaceWhy(x, z, ropes, trip, room, ref yaw); if (why == "") return true; if (why == CallOffMap) return false; var step = ropes ? SpotStepRopes : SpotStep;
+        px = x; pz = z; why = TripPlaceWhy(x, z, ropes, trip, room, ref yaw, near, some); if (why == "") return true; if (why == CallOffMap) return false; var step = ropes ? SpotStepRopes : SpotStep;
         for (var r = step; r <= reach; r += step)
         {
-            var n = Math.Clamp((int)(r * MathF.Tau / (step * SpotAlong)), SpotLeast, SpotMost); for (var k = 0; k < n; k++) { var a = k * MathF.Tau / n + r; px = x + MathF.Sin(a) * r; pz = z + MathF.Cos(a) * r; if (TripPlaceWhy(px, pz, ropes, trip, room, ref yaw) == "") { why = ""; return true; } }
+            var n = Math.Clamp((int)(r * MathF.Tau / (step * SpotAlong)), SpotLeast, SpotMost); for (var k = 0; k < n; k++) { var a = k * MathF.Tau / n + r; px = x + MathF.Sin(a) * r; pz = z + MathF.Cos(a) * r; if (TripPlaceWhy(px, pz, ropes, trip, room, ref yaw, near, some) == "") { why = ""; return true; } }
         }
         px = x; pz = z; return false;
     }

@@ -198,7 +198,7 @@ public sealed partial class BattleSim
     {
         if (!RampOpen(k, false)) return false; ref var c = ref _craft[k]; var v = _b[i].Carries; if ((uint)v >= (uint)_tripMan.Length) return false; if ((uint)_b[v].Group >= (uint)_squads.Length) return true; Span<bool> has = stackalloc bool[4]; has.Clear(); for (var j = 0; j < FirstBug; j++) if (_b[j].Where == WhereIs.Aircraft && _b[j].Within == c.Number && _b[j].Port is >= RackSeat and < RackSeat + 4) has[_b[j].Port - RackSeat] = true;
         var seat = -1; for (var n = 0; n < Math.Min(4, _d.Lifting.Stretchers) && seat < 0; n++) if (!has[n]) seat = RackSeat + n; if (seat < 0) seat = FreeSeat(c.Number); if (seat < 0) return false; Put(i); var q = _squads[_b[v].Group]; var was = q.InCraft;
-        if (!BoardCraft(v, k, seat)) return false; q.InCraft = was; _tripMan[v] = new TripMan { Does = TripDoes.RollsIn, F = RampEnd - RollBack, U = RollHigh }; return true; // only he is taken: his squad stays where it is
+        if (!BoardCraft(v, k, seat)) return false; q.InCraft = was; _tripMan[v] = seat >= RackSeat ? new TripMan { Does = TripDoes.RollsIn, F = RampEnd - RollBack, U = RollHigh } : new TripMan { Does = TripDoes.GoesIn, FromF = RampEnd - RollBack, F = RampEnd - RollBack }; /* the racks are full: he is got up the ramp to a seat */ return true; // only he is taken: his squad stays where it is
     }
 
     // ---- Wounded out, and in to the ship's bay
