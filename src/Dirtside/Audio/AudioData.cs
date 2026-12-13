@@ -13,8 +13,9 @@ public readonly record struct CategoryLevel(float Db, float WideZoomDb, bool Pos
 /// highest pitch something moving may reach as it goes and comes (1 = as recorded).</summary>
 public sealed record EarsData(float NearEnd, float FarFull, float PanWide, float PanNear, float FarDb, float PitchLeast, float PitchMost);
 
-/// <summary>v0.3.10: recorded passes (data/audio.json "passes"): seconds one fades over when its craft turns away, is hit, or it joins late; how far off (seconds) the craft's
-/// nearest moment may slip before it counts as turned away; the game speed from which none are played; and seconds before and after the nearest moment the battle steps back.</summary>
+/// <summary>v0.3.10: recorded passes (data/audio.json "passes"): seconds one fades over when its craft turns away, is hit, or it joins late; the degrees off the way it flew
+/// when its recording began from which it counts as turned away; the seconds its nearest moment may come early or late before the recording ends; the game speed from which none are
+/// played; and seconds before and after the nearest moment the battle steps back.</summary>
 public sealed record PassData(float Fade, float Turned, float Slips, float MostRate, float DuckAround);
 
 /// <summary>The ducking bus: a big blast near the ears pushes the target categories down for a moment (data/audio.json "duck").</summary>
