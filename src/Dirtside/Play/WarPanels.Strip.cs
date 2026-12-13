@@ -5,7 +5,7 @@ namespace Dirtside.Play;
 
 // v0.3.10 (v0310-hand, issue 90; docs/v0310/20-aircraft-plan.md 4.7): an airstrip's own panel. The strip as a bar, home end left, a cell for each piece: pale when laid, filling while it is worked on, dark with a red edge where
 // there is a hole (amber fills it while it is mended), a red spot over a piece whose crossing lamp is red. Under it what it can carry, how long it is, what stops it, and three buttons: Longer takes the Airstrip in hand,
-// Deconstruct (grey while a hangar stands beside it), Cancel before any ground was levelled. The hangars' bays and Keep up join it here in this track's second half.
+// Deconstruct (grey while a hangar stands beside it), Cancel before any ground was levelled. Then the bays of every hangar beside it (WarPanels.Hangar.cs). Keep up joins it here when the rules take it (issue 84).
 // Everything is asked of the rules; the words are made only when what they say changes.
 public sealed partial class WarPanels
 {
@@ -24,9 +24,11 @@ public sealed partial class WarPanels
         if (ui is Ui u) StripBar(u, s, n, a); ui.Text(_stripState, s.State == StripState.Broken ? Red : done < 100 ? Amber : Green, 15); var left = WarLabels.Left(b.Built, b.Gain); if (!ReferenceEquals(left, _stripLeftOf)) { _stripLeftOf = left; _stripLeft = left.Length > 2 ? char.ToUpperInvariant(left[2]) + left[3..] : ""; } if (_stripLeft != "") ui.Text(_stripLeft, Ui.Dim, 13); // "About 3 min"
         ui.Text(_stripLong, Ui.Bone, 14); if (_stripHoles != "") ui.Text(_stripHoles, Amber, 14); if (b.Why != "") ui.Text(b.Why, Amber, 14); if (StripBook.Says(s.Says) is { Length: > 0 } says && says != _stripState) ui.Text(says, Red, 14); if (_stripTeams != "") ui.Text(_stripTeams, Ui.Bone, 14);
         ui.Space(4); ui.Call("strip.longer"); if (ui.Button("Longer", 140, k.Locked != "" ? NeedsResearch : b.Doomed ? "That is coming down" : null)) { c.Planning = k.Number; c.Deeds.Did("strip longer button"); } // the Airstrip in hand: its ends are ringed, a press on one draws on from there (StripTool.cs)
-        ui.SameLine(); ui.Call("building.remove"); var outline = (s.Levelled | s.Laid | s.Broken) == 0;
-        if (ui.Button(b.Doomed ? "Keep it" : outline ? "Cancel" : "Deconstruct", 140, !b.Doomed && book.Held(_war!, b.Number) ? StripBook.HeldWords : null)) { var keep = b.Doomed; c.Battle.Give(new Order(OrderKind.Deconstruct, b.Number, b.X, b.Z, b.X, b.Z, Then: keep)); c.Deeds.Did(keep ? "keep" : "deconstruct"); book.Stale(); if (outline) c.ChosenBuilding = -1; }
+        ui.SameLine(); ui.Call("building.remove"); var keep = b.Doomed; var outline = true; var free = false; // several in hand: Cancel only where none has any ground levelled; grey only where a hangar stands beside every one
+        foreach (var one in Chosen(c)) { if (!_war!.Building(one, out var it) || it.Ruin) continue; if (!book.Find(_war, one, out var o) || (o.Levelled | o.Laid | o.Broken) != 0) outline = false; if (!book.Held(_war, one)) free = true; }
+        if (ui.Button(keep ? "Keep it" : outline ? "Cancel" : "Deconstruct", 140, !keep && !free ? book.WhyHeld(_war!, Chosen(c)) : null)) { foreach (var one in Chosen(c)) if ((keep || !book.Held(_war!, one)) && _war!.Building(one, out var at) && !at.Ruin) c.Battle.Give(new Order(OrderKind.Deconstruct, one, at.X, at.Z, at.X, at.Z, Then: keep)); c.Deeds.Did(keep ? "keep" : "deconstruct"); book.Stale(); if (outline && !keep) c.ChosenBuilding = -1; }
         if (b.Doomed) ui.Text("Marked for Deconstruct", Ui.Dim, 13);
+        StripHangars(c, ui, b.Number);
     }
 
     /// <summary>The strip as a bar in the open panel, one cell a piece, the home end left.</summary>

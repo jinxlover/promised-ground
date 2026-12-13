@@ -108,7 +108,9 @@ public sealed partial class BattleSim
     public static string CraftWord(CraftWhy why) => why switch
     {
         CraftWhy.Told => "Called home", CraftWhy.Spent => "Nothing left to drop", CraftWhy.Hit => "Hit, going home", CraftWhy.Unseen => "Nobody could see it", CraftWhy.BugsGone => "Bugs gone", CraftWhy.OursThere => "Ours were there",
-        CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", CraftWhy.NoWayIn => "Too near the edge", CraftWhy.SetDown => "Hit, setting down", CraftWhy.Reload => "Reloading", CraftWhy.SquadGone => "Squad gone" /* v0310-cover */, _ => ""
+        CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", CraftWhy.NoWayIn => "Too near the edge", CraftWhy.SetDown => "Hit, setting down",
+        CraftWhy.StripShort => StripIsShort, CraftWhy.StripShut => "Ends blocked", CraftWhy.StripBugs => StripBugs, CraftWhy.StripTaken => "Strip in use", CraftWhy.NoHands => WaitHands, CraftWhy.NoShells => WaitShells, CraftWhy.NoCoal => WaitCoal,
+        CraftWhy.NoRockets => WaitRockets, CraftWhy.NoIron => WaitIron, CraftWhy.OnFire => WaitFire, CraftWhy.NoLoad => "No load", CraftWhy.NoLine => "Couldn't line up", /* v0310-strike */ CraftWhy.Reload => "Reloading", CraftWhy.SquadGone => "Squad gone" /* v0310-cover */, _ => ""
     };
 
     // ---- The men aboard. Where 7, Within the aircraft's Number, Port his seat, Riding; Carrier and his squad's Truck stay -1: an aircraft is nobody's body. Riding and Within keep the other rules off him.
@@ -169,7 +171,7 @@ public sealed partial class BattleSim
         if (!CraftDoes(o)) return; if (o.What == (int)CraftJob.KeepUp) { CraftKeepUp(StripAt(o.Group), o); return; } if (o.What == (int)CraftJob.ComeHome) CoverStops(CraftAt(o.Group)); // v0310-cover: its circle is over, on the ground too
         var k = CraftAt(o.Group); switch ((CraftJob)o.What)
         {
-            case CraftJob.ComeHome: HomeCraft(k, CraftWhy.Told); break;
+            case CraftJob.ComeHome: if (!StrikeCalledOff(k) /* v0310-strike */) HomeCraft(k, CraftWhy.Told); break;
             case CraftJob.FixLoad: CraftFixLoad(k, o); break;
             case CraftJob.MoveCircle: CraftMoveCircle(k, o); break;
             case CraftJob.MoveRoute: CraftMoveRoute(k, o); break;

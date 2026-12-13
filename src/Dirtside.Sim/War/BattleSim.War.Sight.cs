@@ -134,9 +134,9 @@ public sealed partial class BattleSim
             HappeningKind.Heave or HappeningKind.Spray or HappeningKind.Gas or HappeningKind.Moulted or HappeningKind.Ground => false,
             HappeningKind.Built or HappeningKind.Wrecked => h.What < _d.Buildings.Length && _d.Buildings[h.What].Whose == Side.Humans,
             HappeningKind.Shot or HappeningKind.Bolt when h.Body < 0 => true, // v0.3.10 (v0310-cover): an aircraft of ours fired it: where no bug watches, nobody tells them
-            _ => ManBody(h.Body) || ManBody(h.Other),
+            _ => ManBody(h.Body) || ManBody(h.Other) || h.Body <= -FirstCraft, // v0.3.10 (v0310-strike): a shot or a burst of an aircraft's carries its Number, below nought
         };
-        if (h.Kind is HappeningKind.Shot or HappeningKind.Bolt && h.Body <= -FirstCraft) return false; // v0.3.10 (v0310-cover): what our own aircraft fire, whichever bug it is meant for
+        if (h.Kind is HappeningKind.Shot or HappeningKind.Bolt or HappeningKind.Blast && h.Body <= -FirstCraft) return false; // v0.3.10 (v0310-cover): what our own aircraft fire, whichever bug it is meant for; and the burst of its rocket (v0310-strike), or that would fly on in the picture
         switch (h.Kind)
         {
             case HappeningKind.Heave or HappeningKind.Spray or HappeningKind.Gas or HappeningKind.Moulted: return true; // only bugs make these

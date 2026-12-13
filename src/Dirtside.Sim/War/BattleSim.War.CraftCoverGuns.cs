@@ -27,7 +27,7 @@ public sealed partial class BattleSim
     {
         v.Cool = MathF.Max(-Dt, v.Cool - Dt); v.Pause = MathF.Max(0, v.Pause - Dt); v.DoorCool = MathF.Max(-Dt, v.DoorCool - Dt); v.DoorPause = MathF.Max(0, v.DoorPause - Dt); v.Wait = MathF.Max(0, v.Wait - Dt); v.DoorSwap = MathF.Max(0, v.DoorSwap - Dt);
         var hand = InHand(c); var fires = v.Near && c.Breaks == 0; if (!v.Near) { v.Mark1 = v.Door1 = v.Hard1 = 0; v.Faces = 0; v.Burst = v.DoorBurst = 0; } else if ((_tick + k) % Math.Max(1, (int)(Cv.Look * ISimView.TicksPerSecond)) == 0) CoverLooks(c, ref v);
-        CraftAxes(c, out var ahead, out var left, out var up); var by = (uint)(v.By1 - 1) < (uint)FirstBug && _b[v.By1 - 1] is { Alive: true, Gone: false, Side: Side.Humans } ? v.By1 - 1 : 0; // 0: as every burst of ours that nobody fired
+        CraftAxes(c, out var ahead, out var left, out var up); var by = (uint)(v.By1 - 1) < (uint)FirstBug && _b[v.By1 - 1] is { Alive: true, Gone: false, Side: Side.Humans } ? v.By1 - 1 : -1; // -1: no man stands behind it: it wakes the nest, and the bugs learn nobody's place from it (never 0: body 0 is a man)
         if (hand) HandGun(k, ref c, ref v, ahead, left, up, by); else ChinGun(k, ref c, ref v, ahead, left, up, by, fires);
         DoorGun(ref c, ref v, ahead, left, up, by, fires); if (v.Near) Pods(k, ref c, ref v, ahead, left, up, by, fires); c.Firing = v.FiredAt > 0 && _tick + 1 - v.FiredAt < ISimView.TicksPerSecond / 2; if (c.Doing is CraftDoing.Circling or CraftDoing.Attacking) c.Doing = c.Firing ? CraftDoing.Attacking : CraftDoing.Circling;
     }
@@ -110,7 +110,7 @@ public sealed partial class BattleSim
     /// <summary>How far a round along dir flies before it meets something. False: nothing within reach, or one of ours is too near there.</summary>
     private bool ChinLands(Vector3 muzzle, Vector3 dir, int by, out float far)
     {
-        var most = Cv.Reach * 1.15f; far = _g.Strike(muzzle.X, muzzle.Y, muzzle.Z, dir, most); if (far >= most) return false; var hit = Meets(by, muzzle.X, muzzle.Y, muzzle.Z, dir, far, ref far, -1, 0); if (hit >= 0 && _s[hit].Side == Side.Humans) return false;
+        var most = Cv.Reach * 1.15f; far = _g.Strike(muzzle.X, muzzle.Y, muzzle.Z, dir, most); if (far >= most) return false; var hit = Meets(Math.Max(0, by), muzzle.X, muzzle.Y, muzzle.Z, dir, far, ref far, -1, 0); if (hit >= 0 && _s[hit].Side == Side.Humans) return false;
         return !OursAt(muzzle.X + dir.X * far, muzzle.Z + dir.Z * far, OursClear);
     }
 
@@ -134,12 +134,12 @@ public sealed partial class BattleSim
     private bool DoorFires(ref CraftSlot c, ref CoverSlot v, Vector3 pivot, Vector3 dir, BattleData.Weapon w, float speed, int by)
     {
         var loose = w.Spread * 0.001f; var aside = Vector3.Normalize(Vector3.Cross(dir, MathF.Abs(dir.Y) > 0.95f ? Vector3.UnitX : Vector3.UnitY)); dir = Vector3.Normalize(dir + aside * (Bell(ref _dice) * loose) + Vector3.Cross(aside, dir) * (Bell(ref _dice) * loose)); var m = pivot + dir * DoorLong; var reach = Cv.DoorReach * 1.4f;
-        var most = _g.Strike(m.X, m.Y, m.Z, dir, reach); var far = most; var hit = Meets(by, m.X, m.Y, m.Z, dir, most, ref far, -1, 0, speed: speed); if (hit >= 0 && _s[hit].Side == Side.Humans || FriendOnLine(by, m.X, m.Y, m.Z, dir, most)) return false;
+        var most = _g.Strike(m.X, m.Y, m.Z, dir, reach); var far = most; var hit = Meets(Math.Max(0, by), m.X, m.Y, m.Z, dir, most, ref far, -1, 0, speed: speed); if (hit >= 0 && _s[hit].Side == Side.Humans || FriendOnLine(Math.Max(0, by), m.X, m.Y, m.Z, dir, most)) return false;
         if (OursAt(m.X + dir.X * far, m.Z + dir.Z * far, OursClear)) return false; var ground = _g.Walk(m.X, m.Z); var at = _dice.Unit() * 0.98f; const ushort what = 1; // the squads' machine gun (WeaponWhat)
         _h.Add(new Happening(HappeningKind.Shot, at, -c.Number, -1, what, m.X, m.Z, m.Y - ground, dir, w.Calibre)); Tally.Shots++; Fought(m.X, m.Z); _h.Add(new Happening(HappeningKind.Bolt, at, -c.Number, hit < 0 ? -1 : _b[hit].Id, what, m.X, m.Z, m.Y - ground, dir * most, far));
-        if (++v.DoorShots >= Math.Max(1, Cv.DoorShare)) { v.DoorShots = 0; c.Rounds--; } v.FiredAt = (int)_tick + 1; if (hit < 0) return true; if (by == 0) Stung(_houses[_b[hit].Group], -1); /* nobody's: it wakes the nest and points at nobody */ float x = m.X + dir.X * far, z = m.Z + dir.Z * far; var when = at + far / speed / Dt; var ticks = (int)MathF.Floor(when);
-        var r = new Fx { Kind = FxKind.Round, A = by, B = hit, X = x, Z = z, Y = Math.Clamp(m.Y + dir.Y * far - _s[hit].Foot, 0.1f, 6), DX = dir.X, DY = dir.Y, DZ = dir.Z, P = w.Pen * (1 - 0.3f * MathF.Min(1, far / MathF.Max(1, w.Most))), Q = w.Damage, At = when - ticks, W = what, V = 0x100 };
-        if (_bolts.Length < Math.Max(16, _d.BoltsMost)) Size(Math.Max(16, _d.BoltsMost)); if (_boltN < _bolts.Length) _bolts[_boltN++] = new BoltFlight { Round = r, Due = (int)_tick + Math.Max(1, ticks), ShooterId = by == 0 && v.By1 != 1 ? -2 : _b[by].Id, TargetId = _b[hit].Id }; return true; // -2: nobody's, so it points at no man of ours
+        if (++v.DoorShots >= Math.Max(1, Cv.DoorShare)) { v.DoorShots = 0; c.Rounds--; } v.FiredAt = (int)_tick + 1; if (hit < 0) return true; if (by < 0) Stung(_houses[_b[hit].Group], -1); /* nobody's: it wakes the nest and points at nobody */ float x = m.X + dir.X * far, z = m.Z + dir.Z * far; var when = at + far / speed / Dt; var ticks = (int)MathF.Floor(when);
+        var r = new Fx { Kind = FxKind.Round, A = Math.Max(0, by), B = hit, X = x, Z = z, Y = Math.Clamp(m.Y + dir.Y * far - _s[hit].Foot, 0.1f, 6), DX = dir.X, DY = dir.Y, DZ = dir.Z, P = w.Pen * (1 - 0.3f * MathF.Min(1, far / MathF.Max(1, w.Most))), Q = w.Damage, At = when - ticks, W = what, V = 0x100 };
+        if (_bolts.Length < Math.Max(16, _d.BoltsMost)) Size(Math.Max(16, _d.BoltsMost)); if (_boltN < _bolts.Length) _bolts[_boltN++] = new BoltFlight { Round = r, Due = (int)_tick + Math.Max(1, ticks), ShooterId = by < 0 ? -2 : _b[by].Id, TargetId = _b[hit].Id }; return true; // -2: nobody's, so it points at no man of ours
     }
 
     // ---- Its rockets

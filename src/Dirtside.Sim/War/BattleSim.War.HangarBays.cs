@@ -216,7 +216,7 @@ public sealed partial class BattleSim
     /// <summary>FlyCraft, CraftAim.Winch: it turns where it stands until its nose points to AimToX (a yaw), then is drawn backwards to its place, hangar.winch metres a second.</summary>
     private void WinchStep(ref CraftSlot c)
     {
-        var off = Angle(c.Yaw, c.AimToX); c.Yaw = MathF.IEEERemainder(c.Yaw + Math.Clamp(off, -0.6f * Dt, 0.6f * Dt), MathF.Tau); if (MathF.Abs(off) > 0.04f) { c.Speed = 0; OnGround(ref c); return; }
+        var off = Angle(c.Yaw, c.AimToX); c.Yaw = MathF.IEEERemainder(c.Yaw + Math.Clamp(off, -_d.Hangar.Turn * Dt, _d.Hangar.Turn * Dt), MathF.Tau); if (MathF.Abs(off) > 0.04f) { c.Speed = 0; OnGround(ref c); return; }
         float dx = c.AimX - c.X, dz = c.AimZ - c.Z, d = MathF.Sqrt(dx * dx + dz * dz), pace = MathF.Max(0.1f, _d.Hangar.Winch); if (d <= pace * Dt) { c.X = c.AimX; c.Z = c.AimZ; c.Yaw = c.AimToX; c.Speed = 0; c.Aim = CraftAim.Stay; c.Doing = CraftDoing.Parked; }
         else { c.Speed = pace; c.X += dx / d * pace * Dt; c.Z += dz / d * pace * Dt; } OnGround(ref c);
     }
@@ -235,7 +235,7 @@ public sealed partial class BattleSim
     {
         ref readonly var c = ref _craft[k]; var room = CraftKindOf(c).Long; var h = HangarAt(c.Hangar); if (h >= 0 && HangarOf(h) is { Stands: true }) { free = ApronFree(k, _hangars[h], c.Bay, out var p); x = p.X; z = p.Y; if (free || c.Held < _d.Craft.Before) return; } // its own stays taken: any other, or beside the ship
         for (h = 0; h < _hangars.Length; h++) { if (HangarOf(h) is not { Stands: true } || _bays[h * 2].State != BayState.Empty || _bays[h * 2 + 1].State != BayState.Empty) continue; var p = HangarPoint(_hangars[h], 0, ApronOut); if (CraftStands(k, p.X, p.Y, room) || WreckAt(p.X, p.Y, room / 2)) continue; x = p.X; z = p.Y; free = true; return; }
-        var ship = _w!.Ship; var yaw = ship.Yaw; var off = (k % 5 - 2) * 18f; var deep = KindOf(ship).HalfDeep + room; x = ship.X + MathF.Sin(yaw) * deep + MathF.Cos(yaw) * off; z = ship.Z + MathF.Cos(yaw) * deep - MathF.Sin(yaw) * off; free = !CraftStands(k, x, z, room);
+        var ship = _w!.Ship; var yaw = ship.Yaw; var off = (k % 5 - 2) * _d.Hangar.Apart; var deep = KindOf(ship).HalfDeep + room; x = ship.X + MathF.Sin(yaw) * deep + MathF.Cos(yaw) * off; z = ship.Z + MathF.Cos(yaw) * deep - MathF.Sin(yaw) * off; free = !CraftStands(k, x, z, room);
         if (!free && c.Held >= _d.Craft.Before && (_tick + k) % ISimView.TicksPerSecond == 0 && OpenSpot(x, z, room, out var open) && !CraftStands(k, open.X, open.Y, room)) { x = open.X; z = open.Y; free = true; }
     }
 
@@ -260,13 +260,13 @@ public sealed partial class BattleSim
 
     partial void HangarsOut(Span<HangarNow> into, ref int n)
     {
-        for (var h = 0; h < _hangars.Length && n < into.Length; h++) { ref readonly var g = ref _hangars[h]; if (HangarOf(h) is not { Ruin: false } s) continue; into[n++] = new HangarNow(g.Number, g.Strip > 0 ? g.Strip : -1, BayOut(h, 0, s), BayOut(h, 1, s)); }
+        for (var h = 0; h < _hangars.Length && n < into.Length; h++) { ref readonly var g = ref _hangars[h]; if (HangarOf(h) is not { Ruin: false } s) continue; into[n++] = new HangarNow(g.Number, g.Strip > 0 ? g.Strip : -1, BayOut(h, 0, s), BayOut(h, 1, s), HangarHeld(s) /* v0310-hand */); }
     }
     private BayNow BayOut(int h, int b, Structure s)
     {
         ref readonly var y = ref _bays[h * 2 + b]; if (y.State == BayState.Building && CraftInHand(s) is var row and >= 0) return new BayNow(BayState.Building, (CraftKind)row, Seconds: MathF.Max(0, 1 - s.Part) * _d.Makes[s.Queue[Head(s, false)]].Seconds, Fixed: y.Fixed);
         var k = CraftAt(y.Craft); if (k < 0) return new BayNow(BayState.Empty, Fixed: y.Fixed); ref readonly var c = ref _craft[k];
         var why = c.Goes == CraftGoes.Beside ? BesideStrip : y.State != BayState.Waiting ? "" : InBay(c, _hangars[h]) ? WaitWord(y.Wait) : _hangars[h].Strip != c.Strip && NeedsRun(CraftKindOf(c)) ? OtherStrip : c.Strip > 0 && !Aloft(c) && NeedsRun(CraftKindOf(c)) ? LaneCut : CraftWord(c.Why);
-        return new BayNow(y.State, c.Kind, c.Number, y.Load, y.Left, why, y.Fixed, y.Job, y.Job == BayJob.None ? 0 : Math.Clamp(y.Done / MathF.Max(0.1f, y.Time), 0, 1));
+        return new BayNow(y.State, c.Kind, c.Number, y.Load, y.Left, why, y.Fixed, y.Job, y.Job == BayJob.None ? 0 : Math.Clamp(y.Done / MathF.Max(0.1f, y.Time), 0, 1), y.Job is BayJob.Hang or BayJob.TakeOff ? y.Hangs : CraftLoad.Crew /* v0310-hand */);
     }
 }

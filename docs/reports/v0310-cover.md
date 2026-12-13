@@ -2,7 +2,7 @@
 
 A Billygoat over a place or a squad: the rules' side. Plan 20, sections 2.2, 5.4, 5.6, 6.4 and 9. Branch `upstairs/v0310-cover`, on the hangar and the first half of the hand.
 **Finished: built, reviewed, the review's findings put right (below). Never run.** No test and no game run, as the rules say. First numbers only.
-Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftCover.cs` (order, flight, home and back, rings), `...CraftCoverGuns.cs` (guns, rockets, lamp, wind), `...CraftCoverHand.cs` (its gun by hand), `...CraftCoverHooks.cs` (**goes at the merge with strike**, below).
+Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftCover.cs` (order, flight, home and back, rings), `...CraftCoverGuns.cs` (guns, rockets, lamp, wind), `...CraftCoverHand.cs` (its gun by hand).
 
 ## What happens
 | When | What |
@@ -27,16 +27,14 @@ Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftCover.cs` (order, flight, 
 
 **The rule "it goes back by itself"** stands in one place: `BackByItself()` in `CraftCover.cs`. Returning false makes one click one visit; nothing else has to change.
 
-## For the merge with strike, lift and the others
-Tried on 13 December in a scratch copy, thrown away since, and again after the review's fixes: this branch, strike (f3845493), then lift (084bb0e4), without the two files of stand-in hooks: **the whole solution builds, 0 errors, the 18 old warnings; number check and save check as before.** Clashes: with strike only the row in `war.json`; with lift lines that stand beside each other, keep both:
-`war.json` `calls`, `craft.json` (`cover` is mine, `lifting` lift's), `settings.json` (the same two lines), `CraftOut` in `Craft.cs`, the end of `CraftWhy` and of `CraftView` in `WarView.cs`.
-- **Delete `BattleSim.War.CraftCoverHooks.cs`.** It holds strike's three hooks (`CoverGuess`, `CoverGiven`, `CoverWhy`) and stand-ins for strike's `CannonSpeed`, `CraftRound` and `CraftRocketAway`, so that this branch builds by itself. With both, the build fails and says so. Until then no `Call` reaches this track.
-- **`war.json` `calls`:** keep both rows, strike's first, then `cover`, then lift's. Saves go by the place.
+## Merged with strike
+Strike (3879cde9, pull request 123) is in this branch since 13 December; `CraftCoverHooks.cs` is gone, and a `Call` of kind Cover now comes here through strike's hooks (`Overhead.cs`). Built whole, never run.
+- **`war.json` `calls`:** strike, cover; lift's goes after them. Saves go by the place. **`CraftWhy`:** strike's twelve (13 to 24), then `Reload` 25, `SquadGone` 26; lift's after those.
+- **Nobody under the circle:** its rounds, rockets and door gun go by -1 (strike's word for "no man stands behind it"): the nest is stung and it counts as ours, but the bugs learn nobody's place from it. It was body 0, who is a man.
+- **`Sight.cs` (`Hides`):** the lines of both. New: the burst of our own aircraft's rocket is never hidden from us, as its Shot isn't; else it would fly on past its burst in the picture.
 - **`cover` has `"canCall": false`,** so its tile is hidden and the order refused, as the contract asks until the hand is done. **hand:** take that out when the hangar's tile and the research cards come out, or no Billygoat can ever be called.
 - A round and a rocket do what strike's `CraftLands` and `CraftRocketBursts` say, with the harm of `craftLoads` cannon and rockets.
-- **`By`** of a round or rocket is the squad's leader, else the nearest of ours by the circle, **else body 0**, as the plan says. Then the nest that is hit would be told where body 0 stands, wherever that is (`Stung`): strike's `CraftBurst` could set `_nobodys` while `by` is 0 (and put it back to what it was). It is strike's file, so it is not done here. The door gun's bolts do it already.
 - `CoverStays` (strike's hook for one that can't leave after all) is left empty on purpose: this track looks for itself each second.
-- `CraftWhy` `Reload` and `SquadGone`: lift adds four there too. Keep all, in any order, and put the numbers in `docs/ONLINE.md` 16 right (13, 14 now).
 
 ## For others
 - **hand:** frame 7 must carry `Steer.Craft` (two lines, `docs/ONLINE.md` 16.2). T on a Billygoat: send `Steer` with `Body` -1 and `Craft` its Number; let go with both empty. `SteerNow.Body` stays -1 while it is in hand: look at `Craft`. Words: "Ready", "Turning", "No rounds", "Dodging",
@@ -105,9 +103,8 @@ Left as it is: our own smoke, blown away where none of ours watches (by night, o
 
 ## Left
 The whole issue is built on the rules' side. For whoever comes next, in this order:
-1. The merge above. One circle was read through in the joined code (call, bay, flight, rounds, home, bay, back): it holds together.
-2. Body 0 (above): one line in strike's `CraftBurst`, not in it yet at f3845493.
-3. Not this track's: `canCall` and the panel, T and its sight, frame 7 (hand); door gun and lamp moving and the lamp's light (picture); the computer's Cover (minds); sounds.
+1. Read one circle through in the joined code once more before it is first played: call, bay, flight, rounds, home, bay, back.
+2. Not this track's: `canCall` and the panel, T and its sight, frame 7 (hand); door gun and lamp moving and the lamp's light (picture); the computer's Cover (minds); sounds.
 
 ## For DEV_NOTES
 - What is kept by a squad must ask three things: does anybody of it live (a dead squad's place isn't used again until its bodies are gone), where did its men go (`KeptBy.Body` with `from`: a remnant that joins another squad leaves an empty one behind), and is it in a band (one squad to the player, named by its first).

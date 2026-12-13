@@ -1,0 +1,90 @@
+{
+ "_": "The aircraft's loads (v0.3.10, tools/blender/air_drops.py): hang: how far each one's middle lies under the hook it hangs from (m); long: its length; triangles a level.",
+ "round_air_bigbomb": {
+  "hang": 0.216,
+  "long": 1.9,
+  "triangles": [
+   1891,
+   407
+  ]
+ },
+ "round_air_bomb": {
+  "hang": 0.158,
+  "long": 1.15,
+  "triangles": [
+   1372,
+   310
+  ]
+ },
+ "round_air_bomblet": {
+  "hang": 0.05,
+  "long": 0.26,
+  "triangles": [
+   272,
+   106
+  ]
+ },
+ "round_air_basket": {
+  "hang": 0.155,
+  "long": 0.66,
+  "triangles": [
+   1436,
+   390
+  ]
+ },
+ "round_air_basket_empty": {
+  "hang": 0.155,
+  "long": 0.66,
+  "triangles": [
+   604,
+   188
+  ]
+ },
+ "round_air_firebomb": {
+  "hang": 0.228,
+  "long": 1.25,
+  "triangles": [
+   1484,
+   329
+  ]
+ },
+ "round_air_smoke": {
+  "hang": 0.158,
+  "long": 0.76,
+  "triangles": [
+   1891,
+   318
+  ]
+ },
+ "round_air_rocket": {
+  "hang": 0.067,
+  "long": 1.3,
+  "triangles": [
+   696,
+   212
+  ]
+ },
+ "round_air_rocket_tip": {
+  "hang": 0.0,
+  "long": 0.26,
+  "triangles": [
+   154,
+   58
+  ]
+ },
+ "round_air_belt": {
+  "hang": 0.0,
+  "long": 0.92,
+  "triangles": [
+   1940,
+   386
+  ]
+ },
+ "round_clinker": {
+  "hang": 0.0,
+  "long": 0.2,
+  "triangles": [
+   254
+  ]
+ }
+}

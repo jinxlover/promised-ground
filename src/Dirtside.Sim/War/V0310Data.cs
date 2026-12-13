@@ -35,7 +35,7 @@ public sealed partial class BattleData
         float Tall = 4, float Long = 12, int Engines = 1); // v0310-craft: its size, for where its middle is and what bursts beside it
     /// <summary>One load. The last four: the price of one pass hung.</summary>
     public sealed record CraftLoadData(string Name, string Shown, int Passes = 0, int Count = 0, float Damage = 0, float Pen = 0, float Kg = 0, float Wide = 0, float Seconds = 0,
-        float Danger = 0, int Up = 0, int Shells = 0, int Coal = 0, int Rockets = 0, int Iron = 0, /* v0310-hangar: the research it needs beside Flying; how often the ground crew hang it, against the others (0: only when told) */ string? Needs = null, int Mix = 0);
+        float Danger = 0, int Up = 0, int Shells = 0, int Coal = 0, int Rockets = 0, int Iron = 0, /* v0310-hangar: the research it needs beside Flying; how often the ground crew hang it, against the others (0: only when told) */ string? Needs = null, int Mix = 0, /* v0310-strike: its harm to buildings, times */ float VsBuildings = 1);
     /// <summary>Every aircraft: how it flies between the strip and its work.</summary>
     public sealed record CraftData(int Most = 64, int Lines = 8, int LineMost = 4, float Each = 80, float SmokeLeast = 8, float SmokeMost = 60, float Climb = 12, float Sink = 10,
         float LookAhead = 400, float Clear = 15, float Cruise = 60, float Taxi = 6, float Hold = 180, float KeepCoal = 4, float KeepFor = 360, int KeepMost = 2, float LoadTime = 25,
@@ -71,8 +71,8 @@ public sealed partial class BattleData
     public sealed record AirstripData(int Most = 8, float Piece = 30, float Wide = 24, float Level = 36, float Light = 420, float Full = 600, float Longest = 900, float Slope = 0.015f,
         float Cut = 2.5f, float Bank = 6, float Open = 12, float OpenFar = 300, float OpenWide = 30, int Iron = 4, int Stone = 8, float Work = 60, float LevelWork = 20, float StoneWork = 20, float Earth = 5, float MendWork = 20, int MendIron = 1,
         int MendStone = 2, float Crater = 1, float Gap = 8, float Landing = 20, float Lamp = 12, int WayCost = 4);
-    /// <summary>A hangar beside the strip. v0310-hangar: Snap, how far off its place the pointer may be; Winch, how fast an aircraft is drawn into its bay; Falls, the harm to what stands in it when it comes down.</summary>
-    public sealed record HangarData(int Most = 32, float Lane = 14, float Apron = 20, float Deep = 22, int Shells = 120, int Coal = 80, int Rockets = 24, float Snap = 15, float Winch = 1.5f, float Falls = 1200,
+    /// <summary>A hangar beside the strip. v0310-hangar: Snap, how far off its place the pointer may be; Winch, how fast an aircraft is drawn into its bay; Turn, how fast it turns on the spot; Apart, how far apart those without a bay stand beside the ship; Bombers, Bomber bugs this near send the one beside the strip back in; Falls, the harm to what stands in it when it comes down.</summary>
+    public sealed record HangarData(int Most = 32, float Lane = 14, float Apron = 20, float Deep = 22, int Shells = 120, int Coal = 80, int Rockets = 24, float Snap = 15, float Winch = 1.5f, float Turn = 0.6f, float Apart = 18, float Bombers = 1500, float Falls = 1200,
         /* how many times as fast it burns with its coal store full; the harm a second to what stands in it while it burns */ float Burns = 2, float Fire = 30);
     /// <summary>The Rocket bug and its darts.</summary>
     public sealed record SnufferData(int Darts = 4, float Regrow = 90, int Coal = 10, int Food = 15, float Gap = 3, int InAir = 12, int AtOnce = 2, float Slow = 60, float Fast = 220,

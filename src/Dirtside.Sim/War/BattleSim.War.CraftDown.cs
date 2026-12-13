@@ -23,7 +23,7 @@ public sealed partial class BattleSim
     private readonly CraftCook[] _cook = new CraftCook[CookMost];
     /// <summary>True while a burst or a crash belongs to nobody: it wakes a nest, but points at no man of ours and earns nobody anything (as a mine's or a Magazine's).</summary>
     [Save.Made("only while a crash or a load going up is worked out")] private bool _nobodys;
-    private bool Nobodys(int what) => what is MineBlast or MagazineBlast || _nobodys;
+    private bool Nobodys(int what) => what is MineBlast or MagazineBlast || _nobodys || _unpointed /* v0310-strike */;
 
     // ---- Hurt
 
