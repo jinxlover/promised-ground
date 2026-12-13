@@ -215,12 +215,12 @@ void main()
     result += albedo * mix(lampGlow, FIRE, light.y * 0.6) * colour.r * max(lampOn, fireOn) * 7.0 * flicker * d.b;
     // v0.3.11 (ground, issue 143): an airstrip's two edge lamps light its planks and stone, worked out here from where they stand on the piece (strip_*.place lampsAt; the
     // baked light above is a vertex' and from afar a piece has a dozen): so every lamp gives light at any distance, and takes none of the point lights. tint.x: how strong
-    // (look.strip.lampLight; StripDraw.cs gives it only to a whole piece with its lamps burning). The glass stands 0.25 m over the planks, whose ribs face it a little.
-    if (cut.z < -0.5 && tint.x > 0.0 && layer >= 25)
+    // (look.strip.lampLight; StripDraw.cs; 0 where its lamps are out), below 0 on a cell of a patched piece turned half round; tint.yz: where the cell stands on its piece. The glass stands 0.25 m over the planks, whose ribs face it a little.
+    if (cut.z < -0.5 && tint.x != 0.0 && layer >= 25)
     {
-        vec2 off = vec2(12.85 - abs(local.x), 12.85 + abs(local.x)), d2 = off * off + local.z * local.z;
+        vec2 at = (tint.x < 0.0 ? -local.xz : local.xz) + tint.yz, off = vec2(12.85 - abs(at.x), 12.85 + abs(at.x)), d2 = off * off + at.y * at.y;
         vec2 falls = (0.25 * inversesqrt(d2 + 0.06) + 0.12) / (d2 + 1.0);
-        result += albedo * LAMP * (tint.x * lampOn * (falls.x + falls.y) * flicker * d.b);
+        result += albedo * LAMP * (abs(tint.x) * lampOn * (falls.x + falls.y) * flicker * d.b);
     }
     // v0.1.3 (look, playtest #8/#32): our buildings stay readable at night (not the bug works).
     if (!isGrown && (cut.w < 0.5 || cut.w > 1.5)) result += oursAtNight(s.albedo, n, worldPosition, frame.nightSeen.z, frame.nightSeen.y * 0.35); // cut.w 1: theirs (PlacesPart); v0.3.5: 2 ours, charred

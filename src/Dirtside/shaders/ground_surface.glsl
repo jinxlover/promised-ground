@@ -47,7 +47,7 @@ float wetFilm(float height, float wet) { return smoothstep(0.0, 0.3, wet * 1.6 -
 
 // v0.3.11 (issue 143): the least roughness ground can have by the metres a pixel spans: 0.2 at 2 cm, 0.8 from 9 cm on. A far pixel holds clods, pits and thin water
 // together, facing every way, so it can't shine as one wet sheet. It was held at 0.6 at most, and ground keeps its whole shine up to 0.68 (planet.json
-// look.light.sheenFrom, sheenTo): by a low moon or sun trodden and wet ground came out up to ten times as bright as the plants beside it, though it is no paler.
+// look.light.sheenFrom, sheenTo): by a low moon or sun trodden and wet ground came out about seven times as bright as the plants beside it (more at a lower look), though it is no paler.
 // Standing water keeps its own roughness. Seen along the ground a pixel is long and narrow: its area counts, so in first person wet mud still shines near by.
 float farMatte() { float across = length(gradX), down = length(gradY); return min(0.8, max(sqrt(across * down), 0.5 * max(across, down)) * 9.0); }
 

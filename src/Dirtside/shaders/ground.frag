@@ -275,7 +275,7 @@ void main()
             w.bend = w.bend.x * (facesX ? vec2(0.0, 1.0) : vec2(1.0, 0.0)) - lie / steep * w.bend.y * 0.5; gradX = kx; gradY = ky; e = mixed(e, w, smoothstep(0.6, 0.95, steep));
         }
         e.albedo = mix(vec3(dot(e.albedo, vec3(0.3, 0.6, 0.1))), e.albedo, 0.62) * LOOK(LOOK_EARTH_TINT); e.bend *= 0.5; m.albedo *= LOOK(LOOK_MUD_TINT); m.bend *= 0.8;
-        // v0.3.11 (issue 143): the mud's picture is made wet (roughness 0.52; clods and tephra are 0.92 and 0.95), so it keeps all its shine (lighting.glsl, sheen). Trodden
+        // v0.3.11 (issue 143): the mud's picture is made wet (roughness 0.52; clods and tephra are 0.92 and 0.95; wetten below lifts it to 0.62 at least), so it keeps all its shine (lighting.glsl, sheen). Trodden
         // ground that is dry is grey paste and never glares (docs/ART.md): only damp mud keeps the wet roughness.
         m.rough = mix(max(m.rough, 0.88), m.rough, smoothstep(0.3, 0.7, damp));
         // Bare dead ground on steep and high faces is basalt (item 32).
@@ -464,7 +464,11 @@ void main()
     float unseenK = seen < 1.0 ? (1.0 - seen) * mix(pc.misc.y, smoothstep(0.0, 0.3, pc.misc.y), beyond) : 0.0, unseenDim = 1.0 - 0.8 * beyond;
     rtBias = rtGroundBias(worldPosition); // RT
 #ifdef BLOCK_SUN
-    if (block > 1.5) lightingSunGiven = blockSun(worldPosition, normalize(lit.geometricNormal), dfdx, dfdy, block, lightingNoise(gl_FragCoord.xy)) * volumeSunTransmittance(worldPosition) * cloudShade(worldPosition); // v0.3.11: shade() then traces none
+    if (block > 1.5) // v0.3.11: shade() then traces none. The helpers must run blockSun (it takes slopes) but skip the smoke and the clouds, as sunShadow does
+    {
+        float given = blockSun(worldPosition, normalize(lit.geometricNormal), dfdx, dfdy, block, lightingNoise(gl_FragCoord.xy));
+        lightingSunGiven = lightingHelper() ? given : given * volumeSunTransmittance(worldPosition) * cloudShade(worldPosition);
+    }
 #endif
     vec3 colour = shade(lit, worldPosition) + extra;
     if (unseenK > 0.0) colour = mix(colour, dot(colour, vec3(0.3, 0.6, 0.1)) * LOOK(LOOK_UNSEEN) * unseenDim, unseenK);

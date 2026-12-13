@@ -237,9 +237,9 @@ public sealed partial class PlacesPart
             // An end is drawn in cells from any distance: the far models have no bars, and there are two ends at most.
             if ((end != 0 || Vector3.Distance(eye, at) < look.Near) && _cWhole is not null)
             {
-                Cells(c, at, yaw, 0, rise, nx, nz, k, done, hash, end); if (end != 0) Put(c, _sSill, end == 1 ? OnPlane(at, yaw, 0, rise, hash, lamp) : OnPlane(at, yaw + MathF.PI, MathF.PI, rise, hash, lamp)); var (rx, rz) = Rises(rise, 0); foreach (var l in _lampsAt) Put(c, _sLamp, OnPlane(Local(at, yaw, rx, rz, l), yaw, 0, rise, hash, lamp));
+                Cells(c, at, yaw, 0, rise, nx, nz, k, done, hash, end, lamp, lights); if (end != 0) Put(c, _sSill, end == 1 ? OnPlane(at, yaw, 0, rise, hash, lamp) : OnPlane(at, yaw + MathF.PI, MathF.PI, rise, hash, lamp)); var (rx, rz) = Rises(rise, 0); foreach (var l in _lampsAt) Put(c, _sLamp, OnPlane(Local(at, yaw, rx, rz, l), yaw, 0, rise, hash, lamp));
             }
-            else Put(c, !k.Broken ? _sMended : k.Holes != 0 ? _sBroken : _sLifted, OnPlane(at, yaw, 0, rise, hash, lamp));
+            else Put(c, !k.Broken ? _sMended : k.Holes != 0 ? _sBroken : _sLifted, OnPlane(at, yaw, 0, rise, hash, lamp) with { Tint = new Vector4(lights, 0, 0, 0) });
         }
         else if (end != 0) Put(c, _sEnd, (end == 1 ? OnPlane(at, yaw, 0, rise, hash, lamp) : OnPlane(at, yaw + MathF.PI, MathF.PI, rise, hash, lamp)) with { Tint = new Vector4(lights, 0, 0, 0) });
         else Put(c, _sWhole[hash & 3], OnPlane(at, yaw, 0, rise, hash, lamp) with { Tint = new Vector4(lights, 0, 0, 0) });
@@ -256,8 +256,8 @@ public sealed partial class PlacesPart
         if (end == 0 && at is not (1 or -1) || end != 0 && iz != (far ? 1 : nz - 2)) { half = false; return _cWhole; } return at < 0 != right ? _cLineA : _cLineB;
     }
 
-    /// <summary>A hurt or patched floor, cell by cell. A lane's planks lie across it, so there every cell is a quarter turn round, and the edge toward the strip is drawn with it. done: how far its mending is. end: 1 the strip's home end, 2 its far end.</summary>
-    private void Cells(LiveContext c, Vector3 at, float yaw, float turned, float rise, int nx, int nz, in DeckNow k, float done, uint hash, int end)
+    /// <summary>A hurt or patched floor, cell by cell. A lane's planks lie across it, so there every cell is a quarter turn round, and the edge toward the strip is drawn with it. done: how far its mending is. end: 1 the strip's home end, 2 its far end. lamp, lights: how bright the piece's edge lamps burn and how strongly they light it (place.frag, tint: below 0 the cell is turned half round; then where the cell stands on its piece).</summary>
+    private void Cells(LiveContext c, Vector3 at, float yaw, float turned, float rise, int nx, int nz, in DeckNow k, float done, uint hash, int end, float lamp = 0, float lights = 0)
     {
         var edged = nx == 6; var (rx, rz) = Rises(rise, turned); var lifted = k.Broken && k.Lifted ? LiftedCells(at.X + c.OriginX, at.Z + c.OriginZ, nx, nz) : 0; var work = k.Broken ? k.Lifted ? lifted : k.Holes & ~k.Open : 0; var most = BitOperations.PopCount(work); var patched = 0; var gone = k.Open & k.Big;
         for (var i = 0; i < nx * nz; i++)
@@ -272,7 +272,7 @@ public sealed partial class PlacesPart
             else if (ix + 1 < nx && (gone >> (i + 1) & 1) != 0) m = edged ? _cTornEnd : _cTorn;
             else if (ix > 0 && (gone >> (i - 1) & 1) != 0) { m = edged ? _cTornEnd : _cTorn; half = true; }
             else m = (k.Patched & bit) != 0 ? (cell & 1) == 0 ? _cMended : _cMended2 : (edged ? Painted(ix, iz, nz, end, ref half) : iz == nz - 1 ? _cLane : null) ?? _cWhole;
-            var spot = Local(at, yaw, rx, rz, new Vector3(x, 0, (iz - (nz - 1) / 2f) * StripCell - (edged ? 0 : StripGround.LaneOff))); by = (half ? MathF.PI : 0) + (edged ? 0 : MathF.PI / 2); Put(c, m, OnPlane(spot, yaw + by, turned + by, rise, cell));
+            var z = (iz - (nz - 1) / 2f) * StripCell - (edged ? 0 : StripGround.LaneOff); var spot = Local(at, yaw, rx, rz, new Vector3(x, 0, z)); by = (half ? MathF.PI : 0) + (edged ? 0 : MathF.PI / 2); Put(c, m, OnPlane(spot, yaw + by, turned + by, rise, cell, lamp) with { Tint = new Vector4(half ? -lights : lights, x, z, 0) });
         }
     }
 
