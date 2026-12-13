@@ -31,6 +31,7 @@ Everything the player touches of the aircraft, the strip and the requests. Branc
 - **picture (89): a laid strip has no planks on the land yet.** Until that is in, a finished strip that isn't in hand shows as levelled ground only (and on the maps). Its outline in `StripTool.Marks` is drawn only for pieces not begun and for the strip in hand, so nothing doubles when the planks come.
   `PlacesPart.Queue` already leaves it out.
 - The end that is blocked while the other is open shows red, without a name: the rules name only what refuses the strip.
+- The Mend box (K) takes no lines, so over a holed strip it says "Nothing to mend". Holes are mended by themselves, or with a right click.
 - The strip's sign with the number of ready aircraft, Keep up and the bays: part 3.
 - **Cost, not measured:** one question about a 600 m strip reads some 7,000 heights, hangar places included. It is asked at most `airstrip.asks` (8) times a second and only when the line changed. If it is felt while dragging, lower that number first.
 
