@@ -30,6 +30,25 @@ def sooted(c, r, how, q, at):
     k = np.clip(how * ss(-.4, .5, fbm(q * 6, 3, 98) + .5 * (1 - np.asarray(at.get("a", at.get("t", .5)))) + .3 * np.asarray(at.get("under", 0))), 0, 1)
     return lerp(c, SOOT * .5 * np.ones_like(k)[..., None], k * .85), mix(r, .9, k)
 
+# v0.3.10 (the Snuffer, GAME_BIBLE 8.55). Where the shell mask is 0 the game draws a bug's texture times this (crowd.frag: "raw wine red, not pink"), so what must be seen in its own
+# colour there (salt, the clear bladders, green copper in the seams) is painted divided by it.
+SOFT = C(.66, .50, .56)
+def seen(*v): return np.minimum(C(*v) / SOFT, .97)
+SALT, VERD, VERD2 = seen(.50, .49, .46), seen(.105, .200, .150), seen(.040, .075, .058)
+AMBER, AMBER2, STRAW, STRAW2 = seen(.235, .082, .010), seen(.026, .0075, .002), seen(.235, .185, .075), seen(.062, .044, .017)
+WAX, WAX2, WAX3 = C(.56, .47, .345), C(.36, .255, .165), C(.16, .095, .062)
+def verdigris(c, r, mask, at, deep, n, n2):
+    """Copper in the shell showing green where it weathers: in the seams and grooves (deep 0..1), attribute "verd": how much. The mask goes with it, so the game leaves it green."""
+    k = np.clip(np.asarray(at["verd"]) * ss(.30, .85, deep + .55 * n + .30 * n2), 0, 1); g = lerp(VERD2 * np.ones_like(k)[..., None], VERD * np.ones_like(k)[..., None], ss(-.35, .45, n2 + .5 * n)) * (1 + .25 * n2)[..., None]
+    return lerp(c, g, k * .92), mix(r, .74, k), mask * (1 - k * .95)
+def salt_crust(m, q, at, n):
+    """Dried salt (attribute "salt", 0..1): specks at first, then streaks, then a crust that covers. Adds m["paste"], returns height."""
+    f = .55 * fbm(q * 9, 4, 91) + .45 * fbm(q * 30, 3, 92) + .12 * n; sp = ss(.36, .12, cells(q * 34, 93)[0]) * .22; k = np.clip(ss(.52, .78, np.asarray(at["salt"]) * 1.02 + f + sp - .06), 0, 1); m["paste"] = k
+    return k * (.0016 + .0032 * ss(.1, .8, fbm(q * 42, 3, 94) + .4))
+def salted(c, r, mask, m, n2):
+    """Dried wet salt: white crust (attribute "salt", laid as paste is)."""
+    k = m["paste"]; g = SALT * (1 + .22 * n2 - .12 * ss(.3, .9, k))[..., None]; return lerp(c, g * np.ones_like(k)[..., None], k * .96), mix(r, .82, k), mask * (1 - k)
+
 def relief(kind, P, at, S):
     P = P.astype(F); q = P / F(S); m = {}
     if kind == "plate":
@@ -50,6 +69,7 @@ def relief(kind, P, at, S):
         h = -.0055 * gouge + .0030 * n + .0007 * n2 + .0007 * grow + .0011 * ribs + .0030 * ss(.0, .35, edge) - .0055 * chip + .0065 * m['dent'] - .0022 * pit - .0012 * m["scr"] - .0038 * crack + m["mud"] * (.0016 + .0022 * crust)
         rough_in = at["under"] * (.0035 * ridged(flow(at, 5, 26, 5, S), 2, 41)); h = h * (1 - .5 * at["under"]) + rough_in
         if "paste" in at: h = h + paste(m, q, at, n)
+        if "salt" in at: h = h + salt_crust(m, q, at, n)
         return h * S, m
     if kind in ("horn", "head"):
         n = fbm(q * 14, 4, 1); n2 = fbm(q * 60, 3, 2)
@@ -59,7 +79,7 @@ def relief(kind, P, at, S):
         mud = ss(.05, .45, fbm(q * 9, 4, 31) + (ss(.30, .0, P[..., 2] / S) * .75 if at.get("ground", True) else 0)); m["mud"] = mud; crust = fbm(q * 70, 3, 33); m["crust"] = crust
         wart = ss(.45, .12, cells(q * 46, 17)[0]) * ss(.0, .3, noise(q * 8, 18)); m["wart"] = wart
         k = 1.0 if kind == "horn" else 1.2
-        sut = at.get('suture', 0); pz = paste(m, q, at, n) if "paste" in at else 0; return (pz - .0045 * sut + .0018 * n + .0005 * n2 + .0012 * fib - .0016 * pit - .0009 * scr + .0013 * wart + mud * (.0008 + .0013 * crust)) * S * k, m
+        sut = at.get('suture', 0); pz = paste(m, q, at, n) if "paste" in at else salt_crust(m, q, at, n) if "salt" in at else 0; return (pz - .0045 * sut + .0018 * n + .0005 * n2 + .0012 * fib - .0016 * pit - .0009 * scr + .0013 * wart + mud * (.0008 + .0013 * crust)) * S * k, m
     if kind == "bone":
         n = fbm(q * 20, 4, 1); fib = fbm(flow(at, 6, 75, 3, S) + n[..., None] * .4, 3, 6); m["fib"] = fib
         p1, _ = cells(q * 70, 7); pit = ss(.30, .1, p1) * ss(.0, .3, noise(q * 13, 8)); m["pit"] = pit
@@ -87,6 +107,15 @@ def relief(kind, P, at, S):
         w = fbm(q * 12, 3, 1); ring = np.sin(at["t"] * 44 + w * 4) * .5 + .5; m["ring"] = ring; m["w"] = w; s = ridged(flow(at, 8, 70, 4, S) + w[..., None], 2, 5); m["strand"] = s
         return (.0035 * ring + .0016 * s + .002 * w) * S, m
     if kind == "eye": return np.zeros(P.shape[:2], F), m
+    if kind == "wax":                                          # v0.3.10: a Snuffer's stalk (dart.py): grown in rings, long fibres, a few pits; split edges ragged
+        n = fbm(q * 7, 4, 101); n2 = fbm(q * 38, 3, 102); fib = fbm(flow(at, 3.0, 60, 4, S) + n[..., None] * .5, 4, 103); ring = np.sin(at["fv"] / S * 95 + n * 2.6) * .5 + .5; big = ss(.86, .99, np.sin(at["fv"] / S * 17.5 + n * .9) * .5 + .5)
+        p1, _ = cells(q * 30, 104); pit = ss(.24, .08, p1) * ss(.05, .35, noise(q * 7, 105)); tip = np.clip(np.asarray(at.get("tip", 0)) * np.ones_like(n), 0, 1); red = np.clip(np.asarray(at.get("red", 0)) * np.ones_like(n), 0, 1)
+        ck = ss(.962, .995, ridged(np.stack([at["fu"] * 16 / S + n * .6, at["fv"] * 2.2 / S + n2 * .2, np.full_like(n, 2.)], -1), 1, 106)) * ss(-.1, .3, noise(q * 5, 107)); m.update(n=n, n2=n2, fib=fib, ring=ring, big=big, pit=pit, crack=ck)
+        h = .0016 * n + .0005 * n2 + .0011 * fib + .0009 * ring * (1 - tip) - .0034 * big * (1 - tip * .6) - .0016 * pit - .0020 * ck + .0022 * red * ridged(flow(at, 7, 60, 5, S), 2, 108) + .0016 * tip * n2
+        if "salt" in at: h = h + salt_crust(m, q, at, n)
+        return h * S, m
+    if kind == "salt":                                         # v0.3.10: a patch of wet salt paste with spores in it, drying: crusts, curled plates, small pits
+        n = fbm(q * 5, 4, 111); n2 = fbm(q * 26, 4, 112); f1, f2 = cells(q * 11 + n[..., None] * .5, 113); m.update(n=n, n2=n2, seam=ss(.09, .01, f2), cell=f1); return (.022 * n + .010 * n2 - .005 * m["seam"] * ss(-.1, .3, n)) * S, m
     if kind == "turf":                                         # v0.3.3 (v033-hill): the Hill bug's living mat (GAME_BIBLE 8.42): soft knobbly fungus, short curled fronds, caps, sods of earth
         n = fbm(q * 6, 4, 81); n2 = fbm(q * 24, 3, 82); c1, _ = cells(q * 14, 83); tuft = ss(.35, .05, c1); m.update(n=n, n2=n2, tuft=tuft)
         return (.016 * n + .005 * n2 + .009 * tuft * (1 - np.clip(np.asarray(at.get("cap", 0)), 0, 1))) * S, m
@@ -110,6 +139,11 @@ def colour(kind, P, at, m, S, cv, ao):
         r = .44 + .10 * n2 + .13 * streak - .06 * wear; r = mix(r, .62, e); r = mix(r, .50, m["scr"]); r = mix(r, .93, mud); r = mix(r, .38, ss(.3, .9, u))
         if "paste" in m: c, r = pasted(c, r, m, n2)
         if "soot" in at: c, r = sooted(c, r, at["soot"], q, at)
+        if "verd" in at or "salt" in at:                       # v0.3.10: the Snuffer's copper and salt
+            mk = np.clip((1 - e * .80) * (1 - mud * .35) * (1 - ss(.3, .9, u) * ss(.02, .10, at["rim"] / S)), 0, 1)
+            if "verd" in at: c, r, mk = verdigris(c, r, mk, at, (1 - m["ribs"]) * .22 * ss(.05, .3, at["a"]) + pit_ * .75 + m["crack"] * .5 + 1.05 * ss(.0, .10, m["edge"]) * ss(.42, .14, m["edge"]) + m["pit"] * .3 - u, n, n2)
+            if "salt" in at: c, r, mk = salted(c, r, mk, m, n2)
+            return c, r, mk
         return c, r, np.clip((1 - e * .80) * (1 - mud * .35) * (1 - ss(.3, .9, u) * ss(.02, .10, at["rim"] / S)), 0, 1)
     if kind in ("horn", "head"):
         n = fbm(q * 8, 4, 51); n2 = fbm(q * 40, 3, 52); red = at.get("red", .25)
@@ -125,6 +159,12 @@ def colour(kind, P, at, m, S, cv, ao):
             k = np.clip(at["steel"] * ss(-.5, .05, n + m["fib"] * .4 + at["steel"] * .5), 0, 1); iron = lerp(C(.050, .026, .022) * one[..., None], C(.16, .060, .030) * one[..., None], np.clip(pit_ * .8 + m["pit"] * .6 + occ * .5, 0, 1))
             c = lerp(c, iron * (1 + .35 * m["fib"])[..., None], k * .85); bright = k * np.clip(ss(.15, .7, wear) * .7 + m["scr"] * .8 + ss(.5, .95, at["steel"]) * .45, 0, 1) * (1 - mud * .7)
             c = lerp(c, C(.36, .345, .32) * (1 + .3 * n2)[..., None], bright); r = mix(r, .36, k); r = mix(r, .24, bright)
+        if "verd" in at or "salt" in at or "dry" in at:        # v0.3.10: the Snuffer's copper, salt, and its dry dark heat pits (attribute "dry")
+            mk = np.clip((1 - tip * .7) * (1 - mud * .3) * (1 - np.clip(red * .5, 0, 1)), 0, 1) * one
+            if "verd" in at: c, r, mk = verdigris(c, r, mk, at, pit_ * .8 + m["pit"] * .5 + np.asarray(at.get("seam", 0)) * 1.1 + np.asarray(at.get("suture", 0)) * .5, n, n2)
+            if "salt" in at: c, r, mk = salted(c, r, mk, m, n2)
+            if "dry" in at: k = np.clip(np.asarray(at["dry"]), 0, 1); c = lerp(c, C(.004, .003, .004) * one[..., None], k * .98); r = mix(r, .97, k); mk = mk * (1 - k)
+            return c, r, mk
         return c, r, np.clip((1 - tip * .7) * (1 - mud * .3) * (1 - np.clip(red * .5, 0, 1)), 0, 1)
     if kind == "bone":
         n = fbm(q * 11, 4, 51); t = np.clip(at.get("pale", at["t"]) + n * .20 + m["fib"] * .06, 0, 1); c = lerp(HORN2 * .8 * one[..., None], HORN * one[..., None], ss(.0, .45, t)); c = lerp(c, BONE2 * one[..., None], ss(.42, .8, t)); c = lerp(c, BONE * one[..., None], ss(.75, 1.05, t))
@@ -150,6 +190,11 @@ def colour(kind, P, at, m, S, cv, ao):
             if "salve" in at:                                  # v0.3.1: the Medbug's crop, spout lip and pads: neon green leaning yellow through clear skin, darker where it is deep
                 sv = np.broadcast_to(np.asarray(at["salve"], F), one.shape); deep = ss(-.4, .6, fbm(q * 6, 3, 98)); salve = lerp(SALVE * .45 * one[..., None], SALVE * one[..., None], deep) * (1 + .18 * fbm(q * 20, 3, 99))[..., None]
                 inside = lerp(inside, salve, sv)
+            if "amber" in at:                                  # v0.3.10: the Snuffer's two liquids in clear skins (amber 1 dark, 0 pale straw), with a level: full below it, thin and bright above (attribute "level", -1 bottom .. 1 top)
+                am = np.clip(np.asarray(at["amber"]) * one, 0, 1); lv = np.asarray(at.get("level", 0)) + .10 * fbm(q * 4, 2, 98); full = ss(.34, .26, lv); deep = ss(-1., .3, lv + .25 * fbm(q * 7, 3, 99))
+                dark = lerp(AMBER2 * one[..., None], AMBER * .80 * one[..., None], deep); pale_ = lerp(STRAW2 * one[..., None], STRAW * .85 * one[..., None], deep); liquid = lerp(pale_, dark, am); skin = lerp(STRAW * one[..., None], AMBER * 1.25 * one[..., None], am)
+                inside = lerp(lerp(liquid, skin, np.full_like(full, .42)), liquid, full) * (1 + .35 * fbm(q * 11, 3, 114))[..., None]; inside = lerp(inside, np.minimum(skin * 2.1, .97), np.exp(-((lv - .30) / .030) ** 2) * .75); inside = lerp(inside, np.minimum(skin * 1.7, .97), ss(.14, .03, cells(q * 24, 117)[0]) * ss(.0, .25, lv) * .6)   # the level's bright line, a few bubbles under the top
+                gut = ss(.955, .995, ridged(q * 6, 2, 95)); inside = lerp(inside, C(.20, .05, .045) * one[..., None], gut * .45); c = inside * (1 - .45 * occ)[..., None]; return c, np.full_like(r, .13) + .25 * gut, mask * 0
             veins = ss(.93, .99, ridged(q * 9, 2, 95)); inside = lerp(inside, VIOLET * .8 * one[..., None], veins * .6); c = lerp(c, inside, k * .9); r = mix(r, .16, k); mask = mix(mask, .35, k)
         return c, r, mask
     if kind == "joint":
@@ -160,6 +205,19 @@ def colour(kind, P, at, m, S, cv, ao):
         c = lerp(c, FL * one[..., None], flesh); c = lerp(c, CAP * (1 + .25 * n2)[..., None], cap); dirt = lerp(EARTH * one[..., None], DUST * one[..., None], ss(-.2, .5, n2) * .6)
         c = lerp(c, dirt, np.clip(soil * ss(-.2, .3, n + .3) + occ * .45 * (1 - cap) + ss(.25, .65, fbm(q * 9, 3, 84)) * .20 * (1 - cap), 0, 1)); c = lerp(c, DEEP * one[..., None], m["tuft"] * .22 * (1 - cap))
         return c, .80 - .28 * cap + .08 * n2 - .1 * flesh, np.zeros_like(one)
+    if kind == "wax":                                          # v0.3.10: pale and dry as a candle, darker in the rings; the tip dark copper brown going green; wet red where it was grown and down the strips that turn the fins
+        n, n2, fib = m["n"], m["n2"], m["fib"]; tip = np.clip(np.asarray(at.get("tip", 0)) * one + .22 * (n + .5 * n2) * (np.asarray(at.get("tip", 0)) > .02), 0, 1); red = np.clip(np.asarray(at.get("red", 0)) * one, 0, 1); red = np.clip(red + .35 * (n + fib * .6) * (red > .02), 0, 1)
+        c = lerp(WAX2 * one[..., None], WAX * one[..., None], ss(-.42, .22, n + .55 * fib)) * (1 + .16 * fib + .10 * n2)[..., None]; c = lerp(c, WAX2 * one[..., None], (1 - m["ring"]) * .22); c = lerp(c, WAX3 * one[..., None], np.clip(m["big"] * .62 + m["pit"] * .7 + m["crack"] * .8 + pit_ * .45, 0, 1)); c = lerp(c, WAX * 1.12 * one[..., None], ss(.35, .9, wear) * .4)
+        stain = ss(.12, .55, fbm(flow(at, 1.1, 14, 7, S) + n[..., None] * .4, 3, 109)); c = lerp(c, WAX3 * 1.3 * one[..., None], stain * .38 * (1 - tip))
+        dark = lerp(HORN2 * .9 * one[..., None], C(.105, .062, .042) * one[..., None], ss(-.3, .4, n + .6 * fib)); gr = ss(.02, .55, pit_ * .8 + m["pit"] * .5 + .55 * n2 + .25 * n); dark = lerp(dark, VERD * SOFT * one[..., None], gr * .75); c = lerp(c, dark, tip)
+        wet = lerp(DEEP * one[..., None], WINE * 1.15 * one[..., None], ss(-.2, .6, fib + .4 * n2)); wet = lerp(wet, PINK * .8 * one[..., None], ss(.4, .9, wear) * .4); c = lerp(c, wet, red * .95); r = .52 + .10 * n2 - .08 * fib; r = mix(r, .60, tip); r = mix(r, .25, red)
+        if "amber" in at: k = np.clip(np.asarray(at["amber"]), 0, 1); c = lerp(c, AMBER * SOFT * .9 * one[..., None], k * .5); r = mix(r, .3, k)
+        if "dry" in at: k = np.clip(np.asarray(at["dry"]), 0, 1); c = lerp(c, C(.006, .005, .006) * one[..., None], k * .96); r = mix(r, .97, k)
+        if "salt" in at: k = m["paste"]; c = lerp(c, C(.60, .59, .555) * (1 + .22 * n2)[..., None], k * .95); r = mix(r, .80, k)
+        return lerp(c, WAX3 * .4 * one[..., None], np.clip(occ * .45, 0, 1)), np.clip(r, .05, 1), np.zeros_like(one)
+    if kind == "salt":
+        n, n2 = m["n"], m["n2"]; c = lerp(C(.42, .40, .37) * one[..., None], C(.66, .65, .61) * one[..., None], ss(-.35, .3, n + .5 * n2)); c = lerp(c, C(.20, .165, .15) * one[..., None], m["seam"] * .22 * ss(-.1, .3, n) + pit_ * .5); spore = ss(.16, .05, cells(q * 44, 115)[0]) * ss(-.1, .3, noise(q * 6, 116)); c = lerp(c, C(.12, .075, .13) * one[..., None], spore * .85)
+        thin = np.clip(np.asarray(at.get("thin", 0)) * one + .5 * n2 * (np.asarray(at.get("thin", 0)) > .02), 0, 1); c = lerp(c, C(.11, .10, .095) * one[..., None], thin * .85); return c, mix(.78, .42, ss(.1, .5, n) * (1 - thin)), np.zeros_like(one)
     if kind == "eye":
         d = at.get("pole", at["t"]); c = lerp(C(.006, .004, .005) * one[..., None], C(.05, .012, .010) * one[..., None], ss(.35, .9, np.abs(noise(q * 60, 3)))); return c, .07 * one, np.zeros_like(one)
 
@@ -184,6 +242,7 @@ GLOW = {
     "bug_taper":     dict(spacing=.048, share=.30, seed=.79, soft=.90, top=-.2, parts=[("abd", 1.0), ("plate", .50), ("head", .45), ("leg", .25), ("", .35)], band=("across", .0)),
     "bug_verger":    dict(spacing=.070, share=.20, seed=.95, soft=.20, top=.20, parts=[("plate", .80), ("head", .55), ("leg", .25), ("", .25)], band=("along", .12)),   # v0.3.3 (v033-hill): faint dots down its spine (the mat hides most)
     "bug_guard":     dict(spacing=.050, share=.22, seed=.89, soft=.30, top=-.2, parts=[("head", 1.0), ("arm_", .40), ("plate", .35), ("leg", .20), ("", .25)], band=("ring", .0)),
+    "bug_snuffer":   dict(spacing=.055, share=.26, seed=.71, soft=.55, top=-.5, parts=[("stalk", 1.0), ("head", .55), ("plate", .30), ("leg", .20), ("", .20)], band=None),   # v0.3.10: its four stems (the stumps read as a row of four at night too); faint, as everybody's
     "bug_lych":      dict(spacing=.046, share=.20, seed=.97, soft=.50, top=-.6, parts=[("plate", 0.0), ("arm_", 1.0), ("head", .70), ("leg", .30), ("", .15)], band=("rim", .0)),   # v0.3.3 (v033-pit): never on its lid (the lid is the ground); its rakes and face
 }
 GLOW_SPACING_MOST = .4                       # metres the y byte stands for at 1 (crowd.frag)

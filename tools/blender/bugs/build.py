@@ -70,4 +70,4 @@ def main():
     if hasattr(B, "finish"): B.finish(atlas, size, ROOT)
     import extras; extras.run(B.name)                                         # v0.1.2 bugart: the night glow dots and the kill sockets
     print("triangles", [len(l["tri"]) for l in lods], f"size {np.ptp(lods[0]['P'], axis=0).round(2)}  {time.time() - t0:.0f} s")
-main()
+if __name__ == "__main__": main()                              # v0.3.10: dart.py bakes with the same stages
