@@ -152,20 +152,47 @@ internal sealed partial class Footing
     public void Prepare(Vector3 eye, int part, int parts) { var n = 0; for (var z = Near(eye.Z - 204) >> 5; z <= Near(eye.Z + 204) >> 5; z++) for (var x = Near(eye.X - 204) >> 5; x <= Near(eye.X + 204) >> 5; x++) if (n++ % parts == part && Touches(eye, x, z)) PageFor(x << 5, z << 5); }
     private bool Touches(Vector3 eye, int px, int pz) { float x0 = px * PageSide - _h, z0 = pz * PageSide - _h, dx = eye.X - Math.Clamp(eye.X, x0, x0 + PageSide), dz = eye.Z - Math.Clamp(eye.Z, z0, z0 + PageSide); return dx * dx + dz * dz < 204 * 204; }
 
-    private void LookFar(int k)
+    /// <summary>v0.3.11 (frame): a look is cut into this many pieces of work, each a share of the directions. Two squads look each tick and one look takes about 1.1 ms: done by one thread it was the
+    /// longest piece of the tick's beginning, and all the others waited for it. The pieces only ever set "seen" in a scratch of their own look; whoever is last writes it into the pages. The same answer to the bit.</summary>
+    public const int LookParts = 4; private const int Rays = 640, Across = 104;
+    private sealed class Gaze { public int K = -1, Left; public Vector3 Eye, Was; public readonly bool[] Sees = new bool[Across * Across]; }
+    [Save.Made("of use only within one look")] private Gaze[]? _gaze;
+    private Gaze GazeAt(int slot) { if (_gaze is not { Length: 2 }) _gaze = [new Gaze(), new Gaze()]; return _gaze[slot]; }
+
+    private void LookFar(int k) { BeginLook(0, k); for (var part = 0; part < LookParts; part++) LookPart(0, part); }
+
+    /// <summary>In a war: lookout k (-1: nobody) looks in this slot (0 or 1) now. One thread, before the pieces (<see cref="LookPart"/>) are handed out; its Lookout is set already.</summary>
+    public void BeginLook(int slot, int k)
     {
-        var bit = 1UL << (k & 63); var off = k & 64; /* the first 64 squads are in the first half of a page, the others in the second */ var eye = Lookout[k]; var was = _lookedFrom![k]; _lookedFrom[k] = eye;
-        if (was != eye && was != default && MathF.Abs(was.X) <= Half) for (var z = Near(was.Z - 204) >> 5; z <= Near(was.Z + 204) >> 5; z++) for (var x = Near(was.X - 204) >> 5; x <= Near(was.X + 204) >> 5; x++) if (Volatile.Read(ref _seen[z * _across + x]) is { } p && Touches(was, x, z) && !(MathF.Abs(eye.X) <= Half && Touches(eye, x, z))) { var dim = false; for (var i = 0; i < 64; i++) if ((p[off | i] & bit) != 0) { Interlocked.And(ref p[off | i], ~bit); dim = true; } if (dim) lock (_dim) _dim.Add(z * _across + x); }
-        if (MathF.Abs(eye.X) > Half) return;
-        // Outwards in 640 directions, keeping the steepest line so far: what a body 0.9 m high shows above it is seen. A tenth of the work of one line to every square.
-        var own = _ownEye is { } oe && (uint)k < (uint)oe.Length ? oe[k] : 0; const int side = 104; Span<bool> sees = stackalloc bool[side * side]; sees.Clear(); int c0 = CellOf(eye.X) - side / 2, d0 = CellOf(eye.Z) - side / 2; for (var a = 0; a < 640; a++)
+        var g = GazeAt(slot); g.K = k; if (k < 0) return; if (_lookedFrom is null || _lookedFrom.Length != Lookout.Length) _lookedFrom = new Vector3[Lookout.Length];
+        g.Eye = Lookout[k]; g.Was = _lookedFrom[k]; _lookedFrom[k] = g.Eye; Array.Clear(g.Sees); g.Left = LookParts;
+    }
+
+    /// <summary>One piece of that look. Any thread; every piece once.</summary>
+    public void LookPart(int slot, int part)
+    {
+        var g = _gaze![slot]; if (g.K < 0) return; var eye = g.Eye;
+        if (MathF.Abs(eye.X) <= Half)
         {
-            float dx = Ray[a].X, dz = Ray[a].Y, most = -1e9f; Page? p = null; var at = -1; for (var r = 1.2f; r < 200; r += 1.5f)
+            // Outwards in 640 directions, keeping the steepest line so far: what a body 0.9 m high shows above it is seen. A tenth of the work of one line to every square.
+            var own = _ownEye is { } oe && (uint)g.K < (uint)oe.Length ? oe[g.K] : 0; const int side = Across; var sees = g.Sees; int c0 = CellOf(eye.X) - side / 2, d0 = CellOf(eye.Z) - side / 2; for (int a = part * Rays / LookParts, last = (part + 1) * Rays / LookParts; a < last; a++)
             {
-                float fx = eye.X + dx * r, fz = eye.Z + dz * r; if (MathF.Abs(fx) >= Half - 1 || MathF.Abs(fz) >= Half - 1) break; int ix = Near(fx), iz = Near(fz), q = (iz >> 5) * _across + (ix >> 5); if (q != at) { at = q; p = PageFor(ix, iz); } var h = p!.Walk[(iz & 31) * Row + (ix & 31)];
-                if (h + 0.9f >= eye.Y + most * r) sees[((iz >> 2) - d0) * side + (ix >> 2) - c0] = true; var s = ((p.Walls is { } w && (own == 0 || w.Owner[(iz & 31) << 5 | ix & 31] != own) ? w.Top[(iz & 31) << 5 | ix & 31] : h) - eye.Y) / r; if (s > most) most = s; /* v0.3.4 (v034-garrison, review 1): never its own building's walls (Footing.EyeIn) */
+                float dx = Ray[a].X, dz = Ray[a].Y, most = -1e9f; Page? p = null; var at = -1; for (var r = 1.2f; r < 200; r += 1.5f)
+                {
+                    float fx = eye.X + dx * r, fz = eye.Z + dz * r; if (MathF.Abs(fx) >= Half - 1 || MathF.Abs(fz) >= Half - 1) break; int ix = Near(fx), iz = Near(fz), q = (iz >> 5) * _across + (ix >> 5); if (q != at) { at = q; p = PageFor(ix, iz); } var h = p!.Walk[(iz & 31) * Row + (ix & 31)];
+                    if (h + 0.9f >= eye.Y + most * r) sees[((iz >> 2) - d0) * side + (ix >> 2) - c0] = true; var s = ((p.Walls is { } w && (own == 0 || w.Owner[(iz & 31) << 5 | ix & 31] != own) ? w.Top[(iz & 31) << 5 | ix & 31] : h) - eye.Y) / r; if (s > most) most = s; /* v0.3.4 (v034-garrison, review 1): never its own building's walls (Footing.EyeIn) */
+                }
             }
         }
+        if (Interlocked.Decrement(ref g.Left) == 0) Looked(g);
+    }
+
+    /// <summary>All pieces are done: what it no longer sees goes out of the pages, what it sees goes in.</summary>
+    private void Looked(Gaze g)
+    {
+        var k = g.K; var bit = 1UL << (k & 63); var off = k & 64; /* the first 64 squads are in the first half of a page, the others in the second */ var eye = g.Eye; var was = g.Was; var sees = g.Sees; const int side = Across; int c0 = CellOf(eye.X) - side / 2, d0 = CellOf(eye.Z) - side / 2;
+        if (was != eye && was != default && MathF.Abs(was.X) <= Half) for (var z = Near(was.Z - 204) >> 5; z <= Near(was.Z + 204) >> 5; z++) for (var x = Near(was.X - 204) >> 5; x <= Near(was.X + 204) >> 5; x++) if (Volatile.Read(ref _seen[z * _across + x]) is { } p && Touches(was, x, z) && !(MathF.Abs(eye.X) <= Half && Touches(eye, x, z))) { var dim = false; for (var i = 0; i < 64; i++) if ((p[off | i] & bit) != 0) { Interlocked.And(ref p[off | i], ~bit); dim = true; } if (dim) lock (_dim) _dim.Add(z * _across + x); }
+        if (MathF.Abs(eye.X) > Half) return;
         for (var z = Near(eye.Z - 204) >> 5; z <= Near(eye.Z + 204) >> 5; z++) for (var x = Near(eye.X - 204) >> 5; x <= Near(eye.X + 204) >> 5; x++)
         {
             if (!Touches(eye, x, z)) continue; var p = Volatile.Read(ref _seen[z * _across + x]); var dim = false; for (var i = 0; i < 64; i++)

@@ -352,8 +352,8 @@ public sealed partial class PlayApp : IKeysHost
         if (_script is not (null or { Long: true } or { RealTime: true })) return _dt; var now = _clock.Elapsed.TotalSeconds; _gaveAt = now; var all = now - _frameBegan + _tail;
         if (_script is null && Settings.FrameLimit > 0) all = Math.Max(all, _frameAt + 1.0 / Settings.FrameLimit - _frameBegan); return all;
     }
-    /// <summary>v0.3.11 (frame): the rules have stepped a tick the picture's clock hasn't quite reached (or a batch). It is shown now and the clock moved up to it: drawn with the clock
-    /// of the tick before, everybody stood a tick ahead for one frame. What the clock gained is given back over the next frames, a fifth of each at most.</summary>
+    /// <summary>v0.3.11 (frame): the rules have stepped a tick the picture's clock hasn't quite reached (or a batch). It is shown now and the clock moved up to it. It waited for
+    /// the next frame, and all that asks the rules each frame (signs, marks, labels, the hand's own camera) stood a tick ahead of the crowd for one frame. What the clock gained is given back over the next frames, a fifth of each at most.</summary>
     private void Ahead(ref double to, double least) { if (to >= least) return; _lead = Math.Min(Tick, _lead + least - to); to = least; }
     private double _lead;
     /// <summary>The card has its work and we would only wait: the next tick, if the next frame will want it. v0.1.3 (perf, playtest 10): in fast time, the next frame's
