@@ -1,0 +1,12 @@
+{
+ "_": "Written by tools/blender/bugs/dart.py (v0.3.10). A Snuffer's dart, growing: origin at its foot, along +X.",
+ "height": 0.5,
+ "radius": 0.12,
+ "acts": {},
+ "looks": {},
+ "glow": [
+  0,
+  0,
+  0
+ ]
+}

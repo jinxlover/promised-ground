@@ -675,7 +675,7 @@ Same way as plan 20, section 10: one pull request a track, merged on `REVIEW: CL
 - Plan 20's track 13 adds a screen for guns by hand (`DirectPart.Air.cs`). It must keep its places with `Labels.Keep`, as C2 does for the others.
 - Nothing for the online contract, no icon (the player can't make or hold a comment), no key, no new model, no sound.
 - One line in the patch notes.
-- The basement PC builds it (`30-contract.md`). It needs no model, picture, clip or sound.
+- The basement PC builds it (`docs/v0310-contract.md`). It needs no model, picture, clip or sound.
 - **The lesson of v0.3.9:** what C3 remembers of a man (last line, when he spoke, what he did last look) is kept by `Born` and cleared when that place in the list gets another man; what it remembers of a squad is cleared when the squad number is used again.
 
 **The one crash check of the version** (plan 20, track 16) also does this: a request shown while its sergeant dies; a fight in view at 60 m with men dying, joining other squads and reloading; zoom out and in; T and back; a save loaded in the middle; the lines file missing once. It stays one check.

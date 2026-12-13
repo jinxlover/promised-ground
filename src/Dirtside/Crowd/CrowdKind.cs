@@ -68,6 +68,8 @@ public sealed partial class CrowdKind
     public required Baked[] Clips { get; init; }
     /// <summary>By (int)Act. More than one entry (Dead, Dead2, Dead3...): a body picks one by its Id. Empty: only for Dead, when there is no such clip.</summary>
     public required Play[][] Acts { get; init; }
+    /// <summary>v0.3.10 (v0310-rocket-bug): a Rocket bug. BodyView.Legs says which of its Fire clips it plays (the stem that fires), and, dead, whether it died with its stems up (its last Dead clip).</summary>
+    public bool Stems { get; init; }
     /// <summary>By (int)<see cref="IdlePose"/>: what an idle soldier plays in each pose. Null: this kind has no idle poses (bugs, machines, stand-ins).</summary>
     public Play[]? Poses { get; init; }
     /// <summary>v0.1.2 (B11): a soldier's crouched walk (Walk while his pose is Crouch; Walk itself is the upright walk), the fire and reload
@@ -490,6 +492,10 @@ public sealed partial class CrowdKind
                 Act.Bandage or Act.Tend or Act.Compress => [act, Act.Loot, Act.Work, Act.Idle], Act.DragMan => [act, Act.Haul, Act.Drag, Act.Walk, Act.Idle], Act.Dragged or Act.OnStretcher or Act.CallMedic => [act, Act.Wounded, Act.Idle],
                 Act.BearFront or Act.BearBack => [act, Act.TeamCarry, Act.Carry, Act.Walk, Act.Idle], Act.DropIn or Act.Vault => [act, Act.Run, Act.Walk, Act.Idle], Act.PopUp or Act.LeanLeft or Act.LeanRight => [act, Act.Aim, Act.Idle],
                 Act.BlindFire => [act, Act.Fire, Act.Aim, Act.Idle],
+                // v0.3.10 (v0310-clips): the air and ground crews, the ropes, a stretcher at the ramp
+                Act.Pilot or Act.GunSeat => [act, Act.Ride, Act.Idle], Act.DoorGun => [act, Act.Aim, Act.Idle], Act.DoorGunFire => [act, Act.Fire, Act.Aim, Act.Idle], Act.DoorGunLow => [act, Act.DoorGun, Act.Aim, Act.Idle], Act.DoorGunLowFire => [act, Act.DoorGunFire, Act.Fire, Act.Aim, Act.Idle], Act.HangBomb or Act.TurnWinch => [act, Act.Work, Act.Idle],
+                Act.PushTrolley => [act, Act.Walk, Act.Idle], Act.PinPlank => [act, Act.Dig, Act.Work, Act.Idle], Act.RopeLand => [act, Act.DropIn, Act.Idle], Act.StretcherOnLow or Act.StretcherOnHigh => [act, Act.SetDown, Act.Idle],
+                Act.StretcherOffLow or Act.StretcherOffHigh => [act, Act.Lift, Act.Idle], Act.StretcherHeld => [act, Act.OnStretcher, Act.Wounded, Act.Idle],
                 _ => [act, Act.Idle], // v0.1.2 (economy W1): a labourer's lift, set-down, feed and team carry until their own clips come (humans W5)
             };
             acts[(int)act] = chain.Select(Own).FirstOrDefault(p => p.Length > 0) ?? (act == Act.Dead ? [] : [new Play((byte)(clips.Length - 1), 0, true)]);
@@ -537,7 +543,7 @@ public sealed partial class CrowdKind
         {
             looks[i] = i < info.Looks.Count && source.Looks.TryGetValue(info.Looks[i], out var look) ? look : usual; if (source.Looks.Count > 0 && i < info.Looks.Count && !source.Looks.ContainsKey(info.Looks[i])) say($"{info.Name}: no look '{info.Looks[i]}' in its files, drawn plain");
         }
-        var kind = new CrowdKind { Name = info.Name, Source = source, Human = info.Side == Side.Humans, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Poses = poses, CrouchWalk = Own_("crouch_walk", true), Moves = MotionClips.Of(Own_), Astern = [.. source.Clips.Select(c => c.CycleOffset is var o && c.Loops && o.Length() > 0.05f && o.X < 0.7f * o.Length()), false], KneelFire = Own_("kneel_fire"), KneelReload = Own_("kneel_reload"), ProneFire = Own_("prone_fire"), ProneReload = Own_("prone_reload"), CarryIdle = Own_("carry_idle"), CarryIdleSack = Own_("carry_idle_sack"), CrateCarryIdle = Own_("crate_carry_idle"), BoardWait = Own_("board_wait"), RideAim = Own_("ride_aim"), RideFire = Own_("ride_fire"), SeatLay = Own_("crew_lay_seat"), WoundedArm = Own_("wounded_arm"), WoundedLeg = Own_("wounded_leg"), UnarmedIdle = Own_("unarmed_idle"), UnarmedRun = Own_("unarmed_run", true), Between = between, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
+        var kind = new CrowdKind { Name = info.Name, Stems = info.Name == "bug_snuffer", Source = source, Human = info.Side == Side.Humans, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Poses = poses, CrouchWalk = Own_("crouch_walk", true), Moves = MotionClips.Of(Own_), Astern = [.. source.Clips.Select(c => c.CycleOffset is var o && c.Loops && o.Length() > 0.05f && o.X < 0.7f * o.Length()), false], KneelFire = Own_("kneel_fire"), KneelReload = Own_("kneel_reload"), ProneFire = Own_("prone_fire"), ProneReload = Own_("prone_reload"), CarryIdle = Own_("carry_idle"), CarryIdleSack = Own_("carry_idle_sack"), CrateCarryIdle = Own_("crate_carry_idle"), BoardWait = Own_("board_wait"), RideAim = Own_("ride_aim"), RideFire = Own_("ride_fire"), SeatLay = Own_("crew_lay_seat"), WoundedArm = Own_("wounded_arm"), WoundedLeg = Own_("wounded_leg"), UnarmedIdle = Own_("unarmed_idle"), UnarmedRun = Own_("unarmed_run", true), Between = between, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
         // v0.3.7 (F42): one sphere a clip, its frames sampled more closely than the whole kind's above (at most 32 steps a clip, and its last frame).
         var spheres = new Vector4[clips.Length]; var clipOf = new ushort[frames];
         for (var c = 0; c < clips.Length; c++)

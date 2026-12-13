@@ -51,6 +51,6 @@
     {"name": "bug_lych", "ahead": -0.618, "up": 0.911},
     {"name": "bug_verger", "ahead": 0.876, "up": 8.045},
     {"name": "bug_mourner", "ahead": 0.024, "up": 0.886},
-    {"name": "bug_snuffer", "ahead": 0, "up": 1.8}
+    {"name": "bug_snuffer", "ahead": 0.262, "up": 1.716}
   ]
 }

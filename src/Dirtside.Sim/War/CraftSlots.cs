@@ -12,6 +12,22 @@ internal struct CraftSlot
     public byte EnginesOut; public bool Firing; public CraftLoad Load; public int Boxes;
     /// <summary>Hangar, Strip: the buildings' Numbers (0 none); Bay: 0 or 1. Medics: the Medic team aboard, its squad + 1 (0 none).</summary>
     public int Hangar, Strip, Medics; public byte Bay;
+    // ---- v0310-craft (BattleSim.War.Craft.cs, CraftFly.cs)
+    /// <summary>What it is told (CraftAim) and where; Leg: how far it has come with it. ThenX, ThenZ: where it goes once it has left the ground.</summary>
+    public CraftAim Aim; public byte Leg; public float AimX, AimZ, AimToX, AimToZ, ThenX, ThenZ;
+    /// <summary>High: metres over the ground it flies at (0: craft.cruise); Round: its circle; Rise: m/s upwards; Top: the highest thing ahead of it, above sea level (0: not looked yet).</summary>
+    public float High, Round, Rise, Top;
+    /// <summary>Home: it is on its way home; Why: the reason; Wait: why it isn't down yet.</summary>
+    public bool Home; public CraftWhy Why, Wait;
+    /// <summary>v0310-down: how it falls (Doing Falling); Aim is then where its glide ends.</summary>
+    public CraftFall Fall;
+    /// <summary>v0310-down: the tick from which it may look again for ground to set down on (0: it hasn't looked).</summary>
+    public int LookAgain;
+    // ---- issue 102: what it was told to do, for the view (CraftView). Strike, cover, lift, medics' lifter and asks fill these; HomeCraft and FreeCraft empty them.
+    /// <summary>Task, where, and how far round; TaskSquad1: the squad it is for, + 1 (0 none). Call: the Serial of the call it flies (0 none).</summary>
+    public CraftTask Task; public float TaskX, TaskZ, TaskToX, TaskToZ, TaskReach; public int TaskSquad1, Call;
+    /// <summary>Ropes: they hang out. GunYaw, GunPitch: where its gun points, from its own nose (radians).</summary>
+    public bool Ropes; public float GunYaw, GunPitch;
 }
 
 /// <summary>One strip (v0310-strip). Number: its building's (0: free). Height, ToHeight: the levelled plane at its two ends, metres above sea level. Laid, Broken: a bit for each piece from X, Z on.
@@ -25,7 +41,12 @@ internal struct HangarSlot { public int Number, Strip; }
 internal struct BaySlot { public int Craft; public BayState State; public CraftLoad Load, Fixed; public float Left; }
 
 /// <summary>One dart in the air (v0310-rocket-bug). Number 0: free. From: the Id of the Rocket bug that fired it; Target: the Number of the aircraft it follows (0: it lost it).</summary>
-internal struct DartSlot { public int Number, From, Target; public float X, Y, Z, VX, VY, VZ, Age; }
+internal struct DartSlot
+{
+    public int Number, From, Target; public float X, Y, Z, VX, VY, VZ, Age;
+    /// <summary>v0310-rocket-bug. Serial: its number among the rounds shown (RoundView). Far: metres flown. Hot: it goes for a fire, at HotX, HotY, HotZ (Target is 0 then).</summary>
+    public int Serial; public float Far; public bool Hot; public float HotX, HotY, HotZ;
+}
 
 /// <summary>The one request (v0310-asks). Number 0: none. Squad1: the squad that asks, + 1. Who: the sergeant's first number (Body.Born, or his Id when that is 0), which he keeps when he changes squads.
 /// Since, Until: battle seconds.</summary>

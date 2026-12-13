@@ -403,7 +403,7 @@ public sealed partial class BattleSim
     /// <summary>One of its bugs killed by a burst of ours fired from further than mourner.farFrom (or from orbit): what teaches it "sky".</summary>
     partial void FarKilled(int i, in BurstAt u)
     {
-        if (_w is null || (uint)i >= (uint)_b.Length || _b[i].Side != Side.Bugs || (uint)u.By >= (uint)_b.Length || !OursBurst(u.What, u.By) || u.What is MineBlast or MagazineBlast) return; // v0.3.4 (v034-stores): nor a Magazine going up
+        if (_w is null || (uint)i >= (uint)_b.Length || _b[i].Side != Side.Bugs || (uint)u.By >= (uint)_b.Length || !OursBurst(u.What, u.By) || Nobodys(u.What)) return; // v0.3.4 (v034-stores): nor a Magazine going up
         if (u.What is OrbitShell or FlightBomb || FromCraft(u.What) /* v0.3.10 (contract) */) { _hive.FarLost++; return; } ref readonly var o = ref _b[u.By]; if (Dist(o.X, o.Z, _b[i].X, _b[i].Z) > Mo.FarFrom) _hive.FarLost++;
     }
 

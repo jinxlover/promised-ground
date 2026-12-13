@@ -188,7 +188,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
             if (b.Act != Act.Dead)
             {
                 if (b.Side == Side.Bugs) { bugs++; if (here && OnlyKnown && !Known(b) || _w is not null && !BugEyes && (Hidden(b) || b.Where == WhereIs.Room && !ShowAllNow && !RoomSeen(i))) continue; /* v0.1.2 (rooms W4): nobody sees through walls */ }
-                else { if (b.Down) down++; else men++; if (BugEyes && Hidden(b)) continue; /* v0.2.1: seen by the bugs, men where no bug watches are hidden */ }
+                else { if (b.Down) down++; else men++; if (BugEyes && (b.Where == WhereIs.Aircraft /* v0.3.10 (issue 102): nor anybody aboard an aircraft */ || Hidden(b))) continue; /* v0.2.1: seen by the bugs, men where no bug watches are hidden */ }
             }
             if (n == outs.Length) break; ref var v = ref outs[n++]; v.Id = b.Id; v.Kind = b.Kind; v.Side = b.Side; v.Act = b.Act; v.X = b.X; v.Z = b.Z; v.Yaw = b.Yaw; v.AimYaw = b.AimYaw; v.AimPitch = b.AimPitch; v.Velocity = new Vector2(b.VX, b.VZ);
             v.ActTime = b.ActTime; v.Health = Math.Clamp(b.Hp / b.Full, 0, 1); v.PartsLost = b.PartsLost; v.Look = b.Shell; v.Carrier = b.Carrier >= 0 && (b.Riding && !b.Rushed || b.Act == Act.Dead) ? _b[b.Carrier].Id : b.Role == Role.Chrism && b.Act is Act.Board or Act.Ride or Act.Fire /* v031-medbug: it spits from the back */ && b.Air <= 0 && (uint)i < (uint)_tends.Length && _tends[i] >= 0 ? _b[_tends[i]].Id : -1; /* v0.3.1 (contract): a Medbug climbing on or clinging (v031-medbug) */ v.Load = b.Load != 0 ? new Cargo(b.Load, Math.Max((ushort)1, b.Many)) : _w is not null && b.Job == BodyJob.Crew && b.Act == Act.Carry ? new Cargo((byte)Good.Shells, 1) : default; /* v0.1.6 (crews): a gun's ammo carrier bringing the loader a shell from the stack is drawn with it; the rules give him none to hold (the stack's count is the gun's) */
@@ -204,7 +204,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
             v.Born = b.Born != 0 ? b.Born : b.Id; v.Tip = 0; v.GrowPart = b.GrowPart; v.Grow = (byte)Math.Clamp(b.Grow * 255, 0, 255); /* v0.3.1 (contract): the first Id (v031-regroup); a vehicle's roll is set in DriveView (v031-melee); a part growing back (v031-medbug) */
             v.Marks = b.Marks; v.Helper = HelperId(b.Helper); v.Helper2 = HelperId(b.Helper2); v.Rank = b.Rank; // v0.3.9 (contract two): v039-medics' marks and bearers; v039-temper's rank
             if (b.Role == Role.Driver && _w is not null) DriveView(i, ref v); // v0.1.2 (drive W3): the front wheels' angle or the tracks' difference, and wheel spin (War/BattleSim.War.Drive.cs)
-            v.Rockets = v.Legs = 0; if (b.Shell == SowerShell && b.Role == Role.Driver && _w is not null) SowerView(i, ref v); // Build 5: the Sower's rack and legs (BattleSim.War.Armed.cs)
+            v.Rockets = v.Legs = 0; if (b.Shell == SowerShell && b.Role == Role.Driver && _w is not null) SowerView(i, ref v); else if (b.Role == Role.Snuffer && _w is not null) SnufferView(i, ref v); /* v0.3.10 (v0310-rocket-bug) */ // Build 5: the Sower's rack and legs (BattleSim.War.Armed.cs)
             if (dead == 2) { v.X = deadX[i]; v.Z = deadZ[i]; v.Carrier = -1; v.Velocity = default; v.Lift = 0; } else if (Rises(b)) v.Lift -= Below(b); // Build 5: where it was last seen; coming up out of a hole
             /* v0.1.2 (squads W4): stalls are counted where they happen, on every tick, fast time too (BattleSim.Move.cs Count) */
         }

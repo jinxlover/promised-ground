@@ -32,7 +32,7 @@ public sealed partial class BattleSim
     private bool SergeantLives(Squad q) { for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Role == Role.Leader && !_b[i].Acting) return true; return false; }
     private bool SteeredGroup(Squad q) => _steerI >= 0 && (uint)_steerGroup < (uint)Infantry && HeadOf(_squads[_steerGroup]) == HeadOf(q);
     /// <summary>A squad of soldiers on foot that the chain may move: not riding, not inside, not the steered man's, not on the computer player's errand.</summary>
-    private bool ChainMay(Squad q) => q.Trade == Trade.Soldiers && q.Truck < 0 && q.Enter < 0 && !(_steerI >= 0 && q.I == _steerGroup) && !OnErrand(q.I) && Standing(q) > 0;
+    private bool ChainMay(Squad q) => q.Trade == Trade.Soldiers && !q.Carried && q.Enter < 0 && !(_steerI >= 0 && q.I == _steerGroup) && !OnErrand(q.I) && Standing(q) > 0;
     /// <summary>A squad others may join now.</summary>
     private bool ChainTakes(Squad q) => ChainMay(q) && !q.Forced && q.RoutLeg is not (1 or 2) && !SteeredGroup(q);
     private static bool OnTheMove(Squad q) => q.Order is Order.Reinforce or Order.Counter or Order.FallBack;

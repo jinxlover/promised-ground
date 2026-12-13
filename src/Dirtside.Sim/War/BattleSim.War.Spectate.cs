@@ -263,7 +263,7 @@ public sealed partial class BattleSim
     private void Replace()
     {
         var st = _stage!; var r = st.Plan.Economy.Replace; var w = _w!; var empty = 0;
-        for (var p = 0; p < st.Posts; p++) if (st.PostSquad[p] >= 0 && _squads[st.PostSquad[p]] is var q && (q.Used == 0 || q.Trade != Trade.Soldiers || q.Truck >= 0 || q.Able < r.Least || _b[q.First].Id != st.PostId[p])) st.PostSquad[p] = -1; // spent, or its place given to a new squad
+        for (var p = 0; p < st.Posts; p++) if (st.PostSquad[p] >= 0 && _squads[st.PostSquad[p]] is var q && (q.Used == 0 || q.Trade != Trade.Soldiers || q.Carried || q.Able < r.Least || _b[q.First].Id != st.PostId[p])) st.PostSquad[p] = -1; // spent, or its place given to a new squad
         for (var p = 0; p < st.Posts; p++)
         {
             if (st.PostSquad[p] >= 0 || st.PostLine[p] >= 0 && Find(st.PostLine[p]) is not { Stands: true }) continue; var k = FreeRifles(st, r.Least); if (k < 0) { empty++; continue; }
@@ -279,7 +279,7 @@ public sealed partial class BattleSim
     {
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Used == 0 || q.Trade != Trade.Soldiers || q.Truck >= 0 || q.Able < least) continue; var held = false; for (var p = 0; p < st.Posts && !held; p++) held = st.PostSquad[p] == k && st.PostId[p] == _b[q.First].Id; if (!held) return k;
+            var q = _squads[k]; if (q.Used == 0 || q.Trade != Trade.Soldiers || q.Carried || q.Able < least) continue; var held = false; for (var p = 0; p < st.Posts && !held; p++) held = st.PostSquad[p] == k && st.PostId[p] == _b[q.First].Id; if (!held) return k;
         }
         return -1;
     }

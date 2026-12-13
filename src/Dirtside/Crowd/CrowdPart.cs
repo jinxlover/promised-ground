@@ -92,6 +92,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         /// Extra: limbs it lost when it landed (the picture's, like Shed). LastLift: Lift a tick ago. Landings: how many hard landings so far.</summary>
         /// <summary>Build 5 (the Sower): rockets in its rack, and how far its legs are down (0..1) at the tick's two ends.</summary>
         public byte Rods; public float Legs0, Legs1;
+        /// <summary>v0.3.10 (v0310-rocket-bug): BodyView.Legs of a Rocket bug: the stem that fires; dead, 1: it died with them up.</summary>
+        public byte Stem;
         public bool Aloft, Thrown; public float TornBy; public float Spin0, Spin1, SpinRate, Moved, LastLift; public Vector3 SpinAxis; public byte ThrownClip, Landings; public ushort Extra;
         /// <summary>v0.3.1 (v031-medbug): when a Medbug last spat salve on it (crowd.frag's coat), the part it is growing back (its bit + 1, 0 none) and how far, eased between gobs;
         /// a Medbug climbing on: where it started, in its patient's frame (so a patient that moves doesn't drag it through the air), and whether that is worked out yet.</summary>
@@ -599,7 +601,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         s.TubeUp = human && !dead && b.Role == RoleLauncher && b.Act != Act.Dig && (_tickTime - s.RocketAt < TubeHold || b.Id == _tubeId);
         if (s.TubeUp && kind.RifleBit is >= 0 and < 16) s.Stowed |= (ushort)(1 << kind.RifleBit);
 
-        if (dead && (s.DeadFor <= Dt * 1.5f || s.DropFor != s.Lost)) { s.DropFor = s.Lost; s.Drop = Fallen(kind, s.ThrownClip != 255 ? s.ThrownClip : kind.Acts[(int)Act.Dead] is { Length: > 0 } ways ? ways[(int)(Hash(s.Born, 4) * ways.Length) % ways.Length].Clip : -1, s.Lost, info.Height) * s.Size; }
+        if (kind.Stems) s.Stem = b.Legs;
+        if (dead && (s.DeadFor <= Dt * 1.5f || s.DropFor != s.Lost)) { s.DropFor = s.Lost; s.Drop = Fallen(kind, s.ThrownClip != 255 ? s.ThrownClip : kind.Acts[(int)Act.Dead] is { Length: > 0 } ways ? ways[Way(kind, s, Act.Dead, ways.Length)].Clip : -1, s.Lost, info.Height) * s.Size; }
 
         s.Sag0 = s.Sag1; if (!dead && s.Lost != 0 || s.Sag1 != default) s.Sag1 += ((dead ? default : Sag(kind, s.Lost) * s.Size) - s.Sag1) * _sagEase; if (s.Sag1.LengthSquared() < 1e-7f) s.Sag1 = default;
         // What it plays. Walks run on the ground covered, not the clock, so planted feet stay planted.
@@ -611,7 +614,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var plays = kind.Acts[(int)act]; CrowdKind.Play play;
         if (pose >= 0) play = kind.Poses![pose];
         else if (dead && s.ThrownClip != 255) play = new CrowdKind.Play(s.ThrownClip, 0, true); // Build 4: thrown by a blast, he plays the baked fall that matches the way he flew
-        else if (plays.Length == 0) play = kind.Acts[(int)Act.Idle][0] with { Speed = 0, Hold = true }; else play = plays[plays.Length == 1 ? 0 : act == Act.Carry && human ? (OnShoulder(b.Load.Item) ? 1 : 0) : (int)(Hash(s.Born, 4) * plays.Length) % plays.Length]; // v0.1.2 (economy W1): "Carry" a box at the chest, "Carry2" a sack on the shoulder
+        else if (plays.Length == 0) play = kind.Acts[(int)Act.Idle][0] with { Speed = 0, Hold = true }; else play = plays[plays.Length == 1 ? 0 : act == Act.Carry && human ? (OnShoulder(b.Load.Item) ? 1 : 0) : Way(kind, s, act, plays.Length)]; // v0.1.2 (economy W1): "Carry" a box at the chest, "Carry2" a sack on the shoulder
         if (!dead && pose < 0 && HeldView.Hands.On && b.Id == HeldView.Hands.Body && HeldView.Hands.Slide > 0 && _slideClip[s.Kind] >= 0) play = new CrowdKind.Play((byte)_slideClip[s.Kind], 0, true); // Build 5 (gaps): he slides, feet first
         // v0.1.2 (B11, looks only): a crouched man walks crouched (Walk is the upright walk); kneeling or prone he fires and reloads in his stance;
         // when the rules change his stance he plays the move between once (stand to kneel, kneel to stand, down to prone, up from prone).
@@ -665,7 +668,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (fresh || play.Clip != s.Clip || again)
         {
             var wasWalk = s.Speed > 0; var wasLength = fresh ? 1 : Math.Max(kind.Clips[s.Clip].Length, 1e-3f); s.OldClip = s.Clip; s.Old0 = s.T0; s.Mix0 = fresh ? 0 : 1;
-            s.T0 = killing ? s.MoveT : between ? 0 : pose >= 0 ? pose == (int)IdlePose.Crouch ? (0.2f + 0.3f * Hash(s.Born, 17)) * length : clip.Loops ? Hash(s.Born, 5) * length : 0 : play.Speed > 0 ? wasWalk && !fresh ? (s.T0 / wasLength - MathF.Floor(s.T0 / wasLength)) * length : Hash(s.Born, 5) * length : clip.Loops ? Hash(s.Born, 5) * length : Math.Max(0, b.ActTime - Dt); s.Clip = play.Clip; s.Hold = play.Hold;
+            s.T0 = killing ? s.MoveT : between ? 0 : pose >= 0 ? pose == (int)IdlePose.Crouch ? (0.2f + 0.3f * Hash(s.Born, 17)) * length : clip.Loops ? Hash(s.Born, 5) * length : 0 : play.Speed > 0 ? wasWalk && !fresh ? (s.T0 / wasLength - MathF.Floor(s.T0 / wasLength)) * length : Hash(s.Born, 5) * length : clip.Loops && b.Act is not (Act.TurnWinch or Act.PinPlank) /* v0.3.10 (v0310-clips): these keep the rules' time from their start, so a crank, a blow's spark or its sound can too */ ? Hash(s.Born, 5) * length : Math.Max(0, b.ActTime - Dt); s.Clip = play.Clip; s.Hold = play.Hold;
         }
         s.Speed = play.Speed; s.Old1 = s.Old0 + Dt * 0.6f; s.Mix1 = Math.Max(0, s.Mix0 - Dt / Math.Min(0.45f, 0.10f + 0.06f * info.Height));
         if (killing) { s.T1 = MathF.Min(s.MoveT, length); s.T0 = MathF.Min(s.T0, s.T1); }
@@ -680,7 +683,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     /// <summary>Build 4 (critic 3.5): what a body has put away now: what its kind always has (the worker's rifle place), and the rifle while he digs (the shovel is in his hands).
     /// Never a wound: it is kept apart from Lost, which is what Sag, Shreds and Fallen read.</summary>
-    public static ushort StowedFor(CrowdKind kind, Act act) => (ushort)(kind.StowedAlways | (act is Act.Dig or Act.Work or Act.Lift or Act.Carry or Act.Wounded or Act.DragMan or Act.Dragged or Act.BearFront or Act.BearBack or Act.OnStretcher or Act.CallMedic or Act.Tend or Act.Bandage or Act.Compress /* v0.3.9 (v039-medics) */ or Act.Vault /* (v039-motions): a hand on the bank */ or Act.Emerge or Act.CrateLift or Act.CrateCarry or Act.CrateLower or Act.SetDown or Act.Drag or Act.Board or Act.Loot or Act.Lay or Act.Load or Act.Ears or Act.Pull or Act.Swab or Act.Spot or Act.AtPost && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); // v0.1.2 (B11): his hands are busy in those Mixamo moves (treating, lifting, carrying, lying hurt, climbing out)
+    public static ushort StowedFor(CrowdKind kind, Act act) => (ushort)(kind.StowedAlways | (act is Act.Dig or Act.Work or Act.Lift or Act.Carry or Act.Wounded or Act.DragMan or Act.Dragged or Act.BearFront or Act.BearBack or Act.OnStretcher or Act.CallMedic or Act.Tend or Act.Bandage or Act.Compress /* v0.3.9 (v039-medics) */ or Act.Vault /* (v039-motions): a hand on the bank */ or Act.Emerge or Act.CrateLift or Act.CrateCarry or Act.CrateLower or Act.SetDown or Act.Drag or Act.Board or Act.Loot or Act.Lay or Act.Load or Act.Ears or Act.Pull or Act.Swab or Act.Spot or Act.AtPost or (>= Act.Pilot and <= Act.StretcherHeld) /* v0.3.10 (v0310-clips): air and ground crews, ropes, a stretcher at the ramp */ && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); // v0.1.2 (B11): his hands are busy in those Mixamo moves (treating, lifting, carrying, lying hurt, climbing out)
 
     /// <summary>A digger whose stroke passed the drive or the throw this tick, near enough to the camera: a stroke for the dirt puffs, where his blade is then (work.json).</summary>
     private void Stroke(ref Slot s, float length)

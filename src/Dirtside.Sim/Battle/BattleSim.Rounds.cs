@@ -60,6 +60,7 @@ public sealed partial class BattleSim
             ref readonly var f = ref _fly[i]; if (f.Round == RoundKind.None) continue;
             into[n++] = new RoundView(f.Serial, f.Round, f.Round is >= RoundKind.Pod and <= RoundKind.PodResin or RoundKind.Stone /* v0.3.3 (v033-bomber): a Mourner's stone */ or RoundKind.Dart /* v0.3.10 (contract) */ ? Side.Bugs : Side.Humans /* v0.3.2 (contract): the kinds after the pods are the ship's (orbit) */, f.FromX, f.FromY, f.FromZ, f.X, f.ToY, f.Z, f.Left, f.Due);
         }
+        if (_w is not null) DartsOut(into, ref n); // v0.3.10 (v0310-rocket-bug)
         return n;
     }
 }

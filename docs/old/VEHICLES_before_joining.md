@@ -6,7 +6,7 @@
 - *"If some exist already its probably being worked on add into what you've done don't totally overwrite unless absolutely necessary and if so explain why."*
 - Black, white and orange by default, and players repaint. A practical reason for every design. Humans spend lives and scorch the earth. No elite troops. No gas gear. Engineers build everything.
 
-**Everything else is a proposal, and every number is a first guess.** Nothing here has been built or played. How shells and fuel are made and brought up belongs to [SUPPLY.md](SUPPLY.md), written the same day. **The two are joined:** its shells, its box size (a *space*) and its fuel rule are used here, and the numbers it asked for are in section 8.
+**Everything else is a proposal, and every number is a first guess.** Nothing here has been built or played. How shells and fuel are made and brought up belongs to [SUPPLY.md](../design/SUPPLY.md), written the same day. **The two are joined:** its shells, its box size (a *space*) and its fuel rule are used here, and the numbers it asked for are in section 8.
 
 ## 0. What already existed, and what was missing
 I kept every name, recipe and job below. The two changes to older lines are in section 11.
@@ -41,7 +41,7 @@ I kept every name, recipe and job below. The two changes to older lines are in s
 | **Slits behind iron lids, no big glass** | Acid spoils glass. The lids are shut and snap open to look. A crew carries ten spare panes | They see badly, always |
 | **Flat plates and bolts. Barrels made of rings** | A colony press bends plates and can't cast a whole turret. **The more rings, the heavier the gun.** Pestle 1, **Ox 2,** Drum 3, Stamp and **Bull 5** | Leaks and rattles |
 | **Nothing wider than 3.6 m once the skirts are off** | It has to ride on a railway Flat | Hours of work at each end |
-| **One orange plate on the roof, one white plate with a number at the nose** | Our own flyers must know it. In the player's colours ([PAINT.md](PAINT.md)) | Their flyers see it too |
+| **One orange plate on the roof, one white plate with a number at the nose** | Our own flyers must know it. In the player's colours ([PAINT.md](../design/PAINT.md)) | Their flyers see it too |
 
 **Never:** lights as decoration, glowing strips, hovering, beams, legs on a tank, aerials without a job. *All the strangeness comes from horn, brick, weak steel and bugs.*
 **Gravity 0.9:** grip is a tenth less, so tracks slip on wet slopes a little sooner. Braking and ramming aren't easier, because the mass is the same.
@@ -232,7 +232,7 @@ Each hit goes to a side, then to a part on that side. Armour and penetration wor
 
 **What you read from above:** white steam is the engine, black smoke is fuel, white fire from the back door means *run*. Skirt strips missing, a drooping gun, lids hanging. A small picture of the vehicle shows its parts in three states, and says in words why it can't move.
 
-**Field repair** follows [ENGINEERS.md](ENGINEERS.md). The squad engineer puts a thrown track back. Engineers do everything else that can be done in a field, and clear wrecks. The **repair yard** does the rest, for about a tenth of the new price for each part gone.
+**Field repair** follows [ENGINEERS.md](../design/ENGINEERS.md). The squad engineer puts a thrown track back. Engineers do everything else that can be done in a field, and clear wrecks. The **repair yard** does the rest, for about a tenth of the new price for each part gone.
 
 **Wrecks are ground.** A wreck stops bullets and great bodies, smokes for ten minutes, and can block the only road. Once it is cold a squad can fight from behind it. Then it is stores for whoever has the ground:
 
@@ -323,7 +323,7 @@ Resin counts up on each track to 100, and sets hard 40 s later. One spray from a
 **The hive** scores a stopped vehicle as iron, shell, rubber, fuel and **people who know things,** less what may burn. It would give up a trench for a whole Bull.
 
 ## 8. What each carries and burns
-*This answers [SUPPLY.md](SUPPLY.md) 13. One **space** is a box that two people can lift: 2 tank shells, 1 Cannon belt, 1 crate of 1,800 rounds, 4 Flame fills, 50 fuel.*
+*This answers [SUPPLY.md](../design/SUPPLY.md) 13. One **space** is a box that two people can lift: 2 tank shells, 1 Cannon belt, 1 crate of 1,800 rounds, 4 Flame fills, 50 fuel.*
 
 | | Shells and rounds, full | In spaces | Filled in the field from | Fuel a day | or coal |
 |---|---|---|---|---|---|

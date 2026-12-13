@@ -67,7 +67,7 @@ public sealed partial class BattleSim
         var cover = BackTo(q, from, ThinnestAway(q, from), out var clear); var best = clear ? cover : new Vector2(float.NaN); var bd = clear ? Vector2.DistanceSquared(cover, from) : float.MaxValue;
         for (var k = 0; k < Infantry; k++)
         {
-            var o = _squads[k]; if (o.Able < 2 || o.Nerve < _d.People.Shaken || o.Trade is not (Trade.Soldiers or Trade.Engineers) || o.Truck >= 0 || o.Enter >= 0) continue; var at = new Vector2(o.X, o.Z); var d = Vector2.DistanceSquared(at, from);
+            var o = _squads[k]; if (o.Able < 2 || o.Nerve < _d.People.Shaken || o.Trade is not (Trade.Soldiers or Trade.Engineers) || o.Carried || o.Enter >= 0) continue; var at = new Vector2(o.X, o.Z); var d = Vector2.DistanceSquared(at, from);
             if (d < bd && WayClear(q, from, at)) { bd = d; best = at; }
         }
         return float.IsNaN(best.X) ? cover : best;
