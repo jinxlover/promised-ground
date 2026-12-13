@@ -83,14 +83,14 @@ public sealed partial class AirPart
     private void Hangs(in Flown f, AirModel m, Vector3 at, Quaternion turn, Vector3 was, Quaternion turnWas)
     {
         var pass = _pass!; void Hang(int mesh, Vector3 place) => pass.Add(mesh, at + Vector3.Transform(place, turn), turn * Ahead, was + Vector3.Transform(place, turnWas), turnWas * Ahead, 0, 1);
-        if (f.V.Kind == CraftKind.Billygoat) { for (var i = Math.Max(0, m.Tubes.Length - f.V.Hung); i < m.Tubes.Length; i++) Hang(_tip, m.Tubes[i] - new Vector3(pass.Nose(_tip), 0, 0)); return; }
+        if (f.V.Kind == CraftKind.Billygoat) { for (var i = Math.Max(0, m.Tubes.Length - Hung(f.V)); i < m.Tubes.Length; i++) Hang(_tip, m.Tubes[i] - new Vector3(pass.Nose(_tip), 0, 0)); return; }
         if (f.V.Kind != CraftKind.Sparrow) return; var load = (int)(f.V.Load != CraftLoad.Crew ? f.V.Load : f.Hanging); var has = load < _loads.Length && _loads[load].Mesh >= 0; var what = has ? _loads[load] : default; var hangs = has && (int)f.Hanging == load; // another pass of it goes on, hook by hook, as the men hang it
-        if (load == (int)CraftLoad.BigBomb) { if (m.Bay is { } bay && (f.V.Hung > 0 ? f.Let == 0 : hangs && f.Part > 0.9f)) Hang(what.Mesh, bay - new Vector3(0, what.Hang, 0)); return; }
+        if (load == (int)CraftLoad.BigBomb) { if (m.Bay is { } bay && (Hung(f.V) > 0 ? f.Let == 0 : hangs && f.Part > 0.9f)) Hang(what.Mesh, bay - new Vector3(0, what.Hang, 0)); return; }
         if (!has && f.Baskets == 0) return; var count = has && (_c.Sim as IChanging)?.Data.CraftLoads is { } rows && load - 1 < rows.Length ? rows[load - 1].Count : 24; var hooks = m.Racks.Length; var small = load == (int)CraftLoad.SmallBombs || !has; var each = small ? Math.Max(1, count / Math.Max(1, hooks)) : 1; var n = 0; // how many leave each hook in a pass
         for (var i = 0; i < hooks; i++)
         {
             if (!small && count <= hooks - 2 && i is 2 or 3) continue; /* four hang on the outer and the inner hooks, six on all of them */ var left = f.Let >= ++n * each ? 1 : 0; // they leave in the hooks' order, the outer pair first
-            var full = has ? Math.Max(0, f.V.Hung - left) + (hangs && f.Part >= HungAt(m.Racks[i].Z, i, f.BaySide) ? 1 : 0) : 0; var empty = small ? f.Baskets + left : 0; // a basket stays on its hook when it is empty
+            var full = has ? Math.Max(0, Hung(f.V) - left) + (hangs && f.Part >= HungAt(m.Racks[i].Z, i, f.BaySide) ? 1 : 0) : 0; var empty = small ? f.Baskets + left : 0; // a basket stays on its hook when it is empty
             for (var j = 0; j < full + empty && j < 4; j++) { var mesh = j < full ? what.Mesh : _basketEmpty; var down = j < full || has ? what.Hang : _loads[(int)CraftLoad.SmallBombs].Hang; Hang(mesh, m.Racks[i] - new Vector3(0, down, 0) + Bunch(j) * (2.05f * pass.HalfTall(mesh))); }
         }
     }
@@ -98,7 +98,7 @@ public sealed partial class AirPart
     /// <summary>A pass takes one from each hook, so a hook carries as many as there are passes: the first close under it, the next two below it side by side, as a bunch. In their own widths.</summary>
     private static Vector3 Bunch(int j) => j switch { 1 => new(0, -0.87f, -0.5f), 2 => new(0, -0.87f, 0.5f), 3 => new(0, -1.73f, 0), _ => default };
 
-    /// <summary>What left a Sparrow this tick: a bomb by where it left, a rocket's Shot by whose it is. The view says how many passes hang (CraftView.Hung); this counts what is gone of the one it flies.</summary>
+    /// <summary>What left a Sparrow this tick: a bomb by where it left, a rocket's Shot by whose it is. The view says how many passes hang (CraftView.Passes); this counts what is gone of the one it flies.</summary>
     private void LetGo(LiveContext c)
     {
         var n = c.Sim.CopyRounds(_rounds); var last = _lastRound; for (var i = 0; i < n; i++)

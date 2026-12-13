@@ -18,14 +18,14 @@ public sealed partial class PlacesPart
         var ahead = Vector3.Transform(Vector3.UnitX, hull); var left = Vector3.Transform(-Vector3.UnitZ, hull); return (MathF.Atan2(ahead.X, ahead.Z), new Vector4(left.Y / MathF.Max(0.2f, MathF.Sqrt(left.X * left.X + left.Z * left.Z)), ahead.Y / MathF.Max(0.2f, MathF.Sqrt(ahead.X * ahead.X + ahead.Z * ahead.Z)), -1, 0));
     }
 
-    /// <summary>The crates aboard, and the one on the hook. Full: whoever waits for them sees how full they are when they stand there.</summary>
+    /// <summary>The crates aboard, and the one on the hook, each as full as it will stand there.</summary>
     private void CraftCrates(LiveContext c)
     {
         if (AirPart.Current is not { } air || CrateLooks(c) is not { Length: > 0 } looks) return; Span<Vector3> at = stackalloc Vector3[4];
-        for (var h = 0; air.CratesOf(h, at, out var hull) is >= 0 and var n; h++) for (var i = 0; i < n; i++)
+        for (var h = 0; air.CratesOf(h, at, out var hull, out var packed) is >= 0 and var n; h++) for (var i = 0; i < n; i++)
         {
             var (yaw, cut) = Laid(hull.Turn); var item = new PlaceInstance { Place = new Vector4(hull.At + Vector3.Transform(at[i], hull.Turn), yaw), State = new Vector4(1, 1, 0, 1), Move = new Vector4(0, 0, (hull.Number * 0.618f + i * 0.37f) % 1, 0), Tint = Vector4.Zero, Light = new Vector4(0.5f, 0, 1, 0), Cut = cut };
-            Add(looks[0].BoxHeld, item); foreach (var bay in looks[0].BaysHeld) if (bay is not null) Add(bay, item);
+            Add(looks[0].BoxHeld, item); for (var b = 0; b < looks[0].BaysHeld.Length; b++) if (looks[0].BaysHeld[b] is { } bay) Add(bay, item with { State = new Vector4(1, 1, 0, (packed >> b * 5 & 31) / 31f) });
         }
     }
 

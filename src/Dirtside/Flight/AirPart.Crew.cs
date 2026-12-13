@@ -148,12 +148,15 @@ public sealed partial class AirPart
         if (_pass is null || (int)load >= _loads.Length || _loads[(int)load].Mesh is not (>= 0 and var mesh)) return; if (under) at.Y += _pass.HalfTall(mesh); if (!_pass.Open(at, _pass.RadiusOf(mesh), false)) return; var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw); _pass.Add(mesh, at, turn, at, turn);
     }
 
+    /// <summary>What hangs outside: the passes of its load under a Sparrow (the one it flies now counts until its last bomb has left), the rockets in a Billygoat's tubes.</summary>
+    private static int Hung(in CraftView v) => v.Kind == CraftKind.Billygoat ? v.Rockets : v.Passes;
+
     // ---- What lies in the hold of a Lifter Mach 1, and hangs on its hook
 
-    /// <summary>The h-th aircraft drawn now, and the undersides of the ammunition crates aboard it, in its own frame: on the floor's rollers, or the one that goes down on the hook. Gives how many; -1: there is no such aircraft.</summary>
-    public int CratesOf(int h, Span<Vector3> at, out Hull hull)
+    /// <summary>The h-th aircraft drawn now, and the undersides of the ammunition crates aboard it, in its own frame: on the floor's rollers, or the one that goes down on the hook. packed: how full they are (CraftView.Packed). Gives how many; -1: there is no such aircraft.</summary>
+    public int CratesOf(int h, Span<Vector3> at, out Hull hull, out ushort packed)
     {
-        hull = default; if ((uint)h >= (uint)_hullN) return -1; hull = _hulls[h]; if (hull.Fades) return 0; var k = 0; while (k < Most && _flown[k].Number != hull.Number) k++; if (k == Most) return 0; ref readonly var f = ref _flown[k]; var m = ModelOf(f.V.Kind); var n = Math.Min(Math.Min(f.V.Crates, m.Crates.Length), at.Length); if (n == 0) return 0;
+        hull = default; packed = 0; if ((uint)h >= (uint)_hullN) return -1; hull = _hulls[h]; if (hull.Fades) return 0; var k = 0; while (k < Most && _flown[k].Number != hull.Number) k++; if (k == Most) return 0; ref readonly var f = ref _flown[k]; packed = f.V.Packed; var m = ModelOf(f.V.Kind); var n = Math.Min(Math.Min(f.V.Crates, m.Crates.Length), at.Length); if (n == 0) return 0;
         var hook = -1; for (var j = 0; j < m.Joints.Length; j++) if (m.Joints[j].Move == AirMove.Hook) hook = j; for (var i = 0; i < n; i++) at[i] = m.Crates[m.Crates.Length - 1 - i]; if (hook < 0 || f.Hook <= 0 || f.HookUp) return n; // down with one, up empty
         at[n - 1] = Vector3.Lerp(at[n - 1], m.Joints[hook].At + m.Joints[hook].Axis * f.Hook - new Vector3(0, CrateTall, 0), Math.Min(1, f.Hook / 0.8f)); return n; // off the rollers and out over the ramp as the wire takes it
     }

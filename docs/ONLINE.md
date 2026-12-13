@@ -552,8 +552,8 @@ A strip and a hangar are named by their building's Number. **A body's Id can be 
 **Frame section 11 Craft** (`Sec.Craft`). A packer list of `CraftView` at the frame's tick, **whole, in every frame while there is one;** no section: no aircraft. At most 64 (the rules' list).
 A section and not a panel, because panels go at most `match.panelsPerSecond` times a second: 40 m apart for what flies 120 m/s.
 - `CraftView`: Number; Kind (0 Sparrow, 1 Billygoat, 2 Lifter Mach 1); X, Y, Z to ToX, ToY, ToZ (its middle at the start and the end of the tick, Y metres above sea level); Speed; Yaw; Nose; Roll
-  (to its right); Doing; Health (0..1); EnginesOut (a bit each); Wheels; Doors (0..1); Firing; Load; Boxes (of clinker left); Medics (the team's group, -1 none); Wounded. At the record's end Hung (v0310-picture): the passes
-  of its Load that hang under a Sparrow, or the rockets a Billygoat has left; 0 for the bugs.
+  (to its right); Doing; Health (0..1); EnginesOut (a bit each); Wheels; Doors (0..1); Firing; Load; Boxes (of clinker left); Medics (the team's group, -1 none); Wounded. After Why, Packed (v0310-picture):
+  how full the crates aboard are, five bits each from the low end (31 full): cartridges, shells, rockets. The picture also reads Rockets and Passes, at the record's very end: what hangs outside. All 0 for the bugs.
 - Doing (`CraftDoing`): 0 Parked, 1 Readying, 2 Taxiing, 3 Rolling, 4 Climbing, 5 Flying, 6 Circling, 7 Attacking, 8 Hovering, 9 Ropes, 10 Landing, 11 Landed, 12 Falling, 13 Burning.
 - The ship's guest gets all of them. A bug guest gets those where his side watches, with Boxes 0, Medics -1 and Wounded 0.
 - The ship's own bombing craft are never in this list. They are drawn from `CallNow`, as before.

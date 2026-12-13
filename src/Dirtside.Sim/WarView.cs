@@ -591,10 +591,10 @@ public enum AskState : byte { None, Asking, Sent, Answered, Over }
 public readonly record struct CraftView(int Number, CraftKind Kind, float X, float Y, float Z, float ToX, float ToY, float ToZ, float Speed, float Yaw, float Nose, float Roll, CraftDoing Doing, float Health,
     byte EnginesOut = 0, float Wheels = 1, float Doors = 0, bool Firing = false, CraftLoad Load = CraftLoad.Crew, int Boxes = 0, int Medics = -1, int Wounded = 0,
     CraftTask Task = CraftTask.None, float TaskX = 0, float TaskZ = 0, float TaskToX = 0, float TaskToZ = 0, float TaskReach = 0, int TaskGroup = -1, int Call = 0, bool Ropes = false, float GunYaw = 0, float GunPitch = 0,
-    CraftWhy Why = CraftWhy.None,
+    CraftWhy Why = CraftWhy.None, ushort Packed = 0, // v0310-picture: Packed: how full the crates aboard are, five bits each (0 to 31): cartridges, shells, rockets. Not for the bugs
     float DoorYaw = 0, float DoorPitch = 0, // v0310-cover: where a Billygoat's manned door gun points, as GunYaw and GunPitch: to the left the left one, to the right the right one, 0 neither. Not for the bugs
     byte Crates = 0, float Hook = 0, // v0310-lift: ammunition crates aboard a Lifter Mach 1; how far down its hook is (m), the next crate on it. Neither is shown to the bugs' side
-    byte Hung = 0); // v0310-picture: how many passes of its Load hang under a Sparrow (the one it flies now counts until its last bomb has left); how many rockets a Billygoat has left. Not for the bugs
+    ushort Rounds = 0, byte Rockets = 0, byte Passes = 0, byte Belts = 0); // v0310-hand: what a Billygoat's gun and pods hold; for how many passes a Sparrow has its Load, and shells for its cannon. Not for the bugs' side
 
 /// <summary>v0310-strip: one strip. Number: its building's. X, Z (the home end) to ToX, ToZ, facing Yaw; Height, ToHeight: the levelled ground at the two ends (metres above sea level). Laid, Broken: a
 /// bit for each piece from the home end; Longest: its longest sound run (m). Rolls: the Number of the aircraft that has it now (-1 none); KeepUp: how many Sparrows are kept circling.
