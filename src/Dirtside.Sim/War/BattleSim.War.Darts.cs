@@ -14,7 +14,7 @@ public sealed partial class BattleSim
     partial void StepDarts()
     {
         if (SnufferKind < 0) return; if (_snuff.Length != _b.Length) Array.Resize(ref _snuff, _b.Length);
-        var now = _tick % ISimView.TicksPerSecond; if (now == 13) { FindSnuffers(); PostSnuffers(); } if (now % 10 == 3) SeeCraft();
+        var now = _tick % ISimView.TicksPerSecond; if (now == 13) { FindSnuffers(); PostSnuffers(); StepRocketMarks(); } if (now % 10 == 3) SeeCraft();
         for (var n = 0; n < _snufferN; n++) StepSnuffer(_snuffers[n]);
         StepScalds(); for (var k = 0; k < _darts.Length; k++) if (_darts[k].Number != 0) FlyDart(k);
     }
@@ -29,7 +29,7 @@ public sealed partial class BattleSim
         var k = TakeDart(b.Id, c >= 0 ? w.Mark : 0); if (k < 0) return; ref var m = ref _darts[k]; m.X = b.X; m.Y = y; m.Z = b.Z; m.Serial = ++_roundsUp; if (c < 0) { m.Hot = true; m.HotX = at.X; m.HotY = at.Y; m.HotZ = at.Z; }
         float dx = at.X - m.X, dz = at.Z - m.Z, flat = MathF.Max(0.1f, MathF.Sqrt(dx * dx + dz * dz)), up = MathF.Max(Sn.Climb, MathF.Atan2(at.Y - y, flat)); var dir = new Vector3(dx / flat * MathF.Cos(up), MathF.Sin(up), dz / flat * MathF.Cos(up));
         m.VX = dir.X * Sn.Slow; m.VY = dir.Y * Sn.Slow; m.VZ = dir.Z * Sn.Slow; w.Darts--; w.Fired++; w.Wait = Sn.Gap; if (c < 0) { w.HomeWait = Sn.HomeEvery; w.Fire = false; }
-        _h.Add(new Happening(HappeningKind.Shot, 0.5f, b.Id, -1, SnufferDart, b.X, b.Z, Sn.Top, dir, 30));
+        _h.Add(new Happening(HappeningKind.Shot, 0.5f, b.Id, -1, SnufferDart, b.X, b.Z, Sn.Top, dir, 30)); RocketSeen(b, c);
     }
 
     private void FlyDart(int k)
@@ -58,10 +58,10 @@ public sealed partial class BattleSim
         var side = want - dir * cos; if (side.LengthSquared() < 1e-6f) side = Vector3.Cross(dir, MathF.Abs(dir.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX); return Vector3.Normalize(dir * MathF.Cos(most) + Vector3.Normalize(side) * MathF.Sin(most));
     }
 
-    /// <summary>The hottest, nearest thing in front of it: an engine is 1, a fire snuffer.fireHeat, each less with the square of its distance.</summary>
+    /// <summary>The hottest, nearest thing in front of it: an engine is 1, a fire snuffer.fireHeat, falling clinker clinker.heat, each less with the square of its distance.</summary>
     private void Chooses(ref DartSlot m, Vector3 dir)
     {
-        var at = new Vector3(m.X, m.Y, m.Z); var cone = MathF.Cos(Sn.Cone); var best = 0f; m.Target = 0; m.Hot = false;
+        var at = new Vector3(m.X, m.Y, m.Z); var cone = MathF.Cos(Sn.Cone); var best = 0f; var had = m.Clinker; m.Target = m.Clinker = 0; m.Hot = false;
         for (var k = 0; k < _craft.Length; k++)
         {
             ref readonly var c = ref _craft[k]; if (c.Number == 0 || !Aloft(c)) continue; var to = new Vector3(c.X, c.Y, c.Z) - at; var d = MathF.Max(1, to.Length()); var pull = 1 / (d * d);
@@ -73,6 +73,7 @@ public sealed partial class BattleSim
             var y = _g.Drawn(f.X, f.Z) + 0.5f; var to = new Vector3(dx, y - m.Y, dz); var d = MathF.Max(1, to.Length()); var pull = Sn.FireHeat / (d * d); if (pull <= best || Vector3.Dot(to, dir) < cone * d || HillBetween(m.X, m.Y, m.Z, f.X, y, f.Z)) continue;
             best = pull; m.Target = 0; m.Hot = true; m.HotX = f.X; m.HotY = y; m.HotZ = f.Z;
         }
+        ClinkerPulls(ref m, dir, cone, had, ref best); // BattleSim.War.CraftDodge.cs
     }
 
     /// <summary>The height of the tallest kind of building: a dart above it looks at none of them.</summary>

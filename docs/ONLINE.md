@@ -630,9 +630,10 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 - **Fault: a wreck gives no iron back.** `IronBackOf` (`War/BattleSim.War.Wrecks.cs`) asks `RecipeIron` for the three aircraft, which looks in `recipes` only, and they are `makes` (hangar, above). Read the iron of the make with that name.
 - A What for an aircraft striking the ground (31), if its burst is to be drawn and heard as its own; named in `OursBurst`.
 
-**Rocket bug (80), its second part**
-- **Panel 46 RocketMarks**, the ship's guest only: the Rocket bugs and launches his side knows: where, the ring, when last seen, heard only roughly. The `Panels` loop in `NetHost.cs` ends at BurntWoods: move its end, or it is
-  never sent. Also the reader in `RemoteWar.War.cs` and `IWar`.
+**Rocket bug (80), its second part: in the code.**
+- **Panel 46 RocketMarks**, the ship's guest only (a bug guest gets an empty list): a packer list of `RocketMarkNow` (`IWar.CopyRocketMarks`): X, Z; Ring (m); Seen (the battle second it was last seen or heard); Lasts (the mark is gone so
+  many seconds after); Rough (heard only by a Mast: it stands somewhere near). At most 16. The last panel now: the `Panels` loop in `NetHost.cs` ends at it, so the next one must move that end.
+- Clinker goes in section 4 Rounds as an ordinary fall of kind Clinker; `CraftView.Boxes` counts down.
 
 **Rocket bug, its first part: in the code.** Nothing new on the wire but fields at the end of lists that were already sent:
 - `Make` with toX 4, `what` the make `snuffer`; `QueueNow.Nest` 4. Refused with `place` (not the Great Comb), `hearth` (no Hearth stands) or `room` (three alive or waiting).
