@@ -12,7 +12,8 @@ public sealed class StainList
     private struct Cell { public long Key; public int Count, Table; public float Last; }
 
     private readonly Stamp[] _list = new Stamp[Cells * PerCell]; private readonly Cell[] _cells = new Cell[Cells]; private readonly int[] _table = new int[Table]; private int _used, _cursor;
-    private readonly float[] _births = new float[Sorted]; private readonly Stamp[] _sort = new Stamp[Sorted]; private Roll _roll = new(77);
+    // What Gather found, as the stamp's birth (its bits: in order for every time from 0 on) over its place in _list; the second array and the counts are for the sort.
+    private ulong[] _found = new ulong[Sorted], _spare = new ulong[Sorted]; private readonly int[] _digits = new int[3 * Digit]; private const int Digit = 2048; private Roll _roll = new(77);
     public Vector2 Camera; public int Count { get; private set; }
 
     public StainList() => Array.Fill(_table, -1);
@@ -85,18 +86,33 @@ public sealed class StainList
     /// <summary>Stamps that touch the rectangle and are not smaller than <paramref name="least"/>, oldest first. Returns how many.</summary>
     public int Gather(float x0, float z0, float x1, float z1, float least, Span<Stamp> into)
     {
-        var n = 0; var most = Math.Min(into.Length, _sort.Length); int a = (int)MathF.Floor((x0 - MaxRadius) / CellSize), b = (int)MathF.Floor((x1 + MaxRadius) / CellSize), p = (int)MathF.Floor((z0 - MaxRadius) / CellSize), q = (int)MathF.Floor((z1 + MaxRadius) / CellSize);
+        var n = 0; var most = Math.Min(into.Length, _found.Length); int a = (int)MathF.Floor((x0 - MaxRadius) / CellSize), b = (int)MathF.Floor((x1 + MaxRadius) / CellSize), p = (int)MathF.Floor((z0 - MaxRadius) / CellSize), q = (int)MathF.Floor((z1 + MaxRadius) / CellSize);
         void Take(int c)
         {
             for (var i = 0; i < _cells[c].Count && n < most; i++)
             {
-                ref var s = ref _list[c * PerCell + i]; var reach = s.Radius * MathF.Max(1f, s.Along.Length()) * 1.1f;
+                var at = c * PerCell + i; ref var s = ref _list[at]; var reach = s.Radius * MathF.Max(1f, s.Along.Length()) * 1.1f;
                 if (s.Radius < least || s.X + reach < x0 || s.X - reach > x1 || s.Z + reach < z0 || s.Z - reach > z1) continue;
-                _births[n] = s.Birth; _sort[n++] = s;
+                _found[n++] = (ulong)BitConverter.SingleToUInt32Bits(MathF.Max(0, s.Birth)) << 32 | (uint)at;
             }
         }
         if ((long)(b - a + 1) * (q - p + 1) > _used) { for (var c = 0; c < _used; c++) { int cx = (int)(_cells[c].Key >> 32), cz = (int)_cells[c].Key; if (cx >= a && cx <= b && cz >= p && cz <= q) Take(c); } }
         else for (var iz = p; iz <= q; iz++) for (var ix = a; ix <= b; ix++) { var c = Find(Key(ix, iz)); if (c >= 0) Take(c); }
-        _births.AsSpan(0, n).Sort(_sort.AsSpan(0, n)); _sort.AsSpan(0, n).CopyTo(into); return n;
+        Order(n); for (var i = 0; i < n; i++) into[i] = _list[(uint)_found[i]]; return n;
+    }
+
+    /// <summary>v0.3.11 (gore): the first <paramref name="n"/> found, oldest first: three passes of eleven bits. A strip of ground newly seen holds up to 130,000 stains, and sorting them
+    /// whole by comparing took up to 10 ms in the one frame the camera reached it.</summary>
+    private void Order(int n)
+    {
+        if (n < 512) { _found.AsSpan(0, n).Sort(); return; }
+        Array.Clear(_digits); var d = _digits; for (var i = 0; i < n; i++) { var k = (uint)(_found[i] >> 32); d[k & Digit - 1]++; d[Digit + (k >> 11 & Digit - 1)]++; d[2 * Digit + (k >> 22)]++; }
+        for (var pass = 0; pass < 3; pass++)
+        {
+            var count = d.AsSpan(pass * Digit, Digit); var shift = 32 + 11 * pass; if (count[(int)(_found[0] >> shift) & Digit - 1] == n) continue; // all alike here
+            var at = 0; for (var i = 0; i < Digit; i++) { var here = count[i]; count[i] = at; at += here; }
+            var from = _found; var to = _spare; for (var i = 0; i < n; i++) { var f = from[i]; to[count[(int)(f >> shift) & Digit - 1]++] = f; }
+            (_found, _spare) = (to, from);
+        }
     }
 }

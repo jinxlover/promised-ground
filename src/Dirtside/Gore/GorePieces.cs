@@ -21,6 +21,8 @@ public struct Flying
 /// <summary>
 /// Broken-off parts. They fly as rigid bodies that touch the real ground with their outermost points, then lie still: the same record in
 /// the same ring, no longer written. Every view (camera, each shadow cascade) picks what it sees by one pass over plain arrays.
+/// v0.3.11 (gore): what merely lies there costs nothing: only records that changed since the last frame are sent to the card (<see cref="Send"/>; the gaps between them went too,
+/// so the bytes grew with every piece lying), and a blast looks the ring over eight at a time.
 /// </summary>
 public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Render.Rt.IRayCaster, IDisposable
 {
@@ -29,6 +31,8 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
     private readonly LiveBuffer<PieceGpu> _gpu; private readonly LiveBuffer<uint> _visible; private GpuBuffer _vertices, _indices; private readonly VkPipeline _colour, _colourOwn, _velocity, _shadow;
     private readonly Flying[] _fly = new Flying[MaxFlying]; private int _flying;
     private readonly float[] _x = new float[Max + 16], _y = new float[Max + 16], _z = new float[Max + 16], _r = new float[Max + 16]; private readonly short[] _shape = new short[Max]; private readonly int[] _flyer = new int[Max]; private int _used, _next;
+    // The records changed since they were last sent, a bit each.
+    private readonly ulong[] _changed = new ulong[Max / 64];
     private readonly int[] _seen = new int[Max]; private readonly byte[] _level = new byte[Max]; private int[] _counts = []; private int _cursor; private long _version; private bool _moved; private Vector3 _eye;
     private Vector2 _origin; private (int First, int Count)[] _ranges = []; private Roll _roll = new(5);
     /// <summary>Called when a piece drips in flight (place, speed) and when it strikes the ground (place, speed, size, meat, human).</summary>
@@ -78,7 +82,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
 
     public GorePieces(GoreGpu g, GoreHeights ground, MeshPass meshes)
     {
-        _g = g; _ground = ground; _meshes = meshes; _gpu = new(g.Gpu, Max); _visible = new(g.Gpu, MaxIndex); g.Buffer(1, _gpu); g.Buffer(2, _visible); Array.Fill(_flyer, -1); Array.Fill(_r, -1e9f);
+        _g = g; _ground = ground; _meshes = meshes; _gpu = new(g.Gpu, Max, mostRanges: MaxFlying + 1024); _visible = new(g.Gpu, MaxIndex); g.Buffer(1, _gpu); g.Buffer(2, _visible); Array.Fill(_flyer, -1); Array.Fill(_r, -1e9f);
         (_vertices, _indices) = Upload();
         var input = new VertexInput(1, 5).AddBinding(0, ByteSize.Of<MeshVertex>(), VkVertexInputRate.Vertex)
             .AddAttribute(0, 0, VkFormat.R32G32B32SFloat, ByteSize.OffsetOf<MeshVertex>(nameof(MeshVertex.Position))).AddAttribute(1, 0, VkFormat.R32G32B32SFloat, ByteSize.OffsetOf<MeshVertex>(nameof(MeshVertex.Normal)))
@@ -117,7 +121,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
         _fly[_flying] = new Flying { At = at, Was = at, Turn = turn, TurnWas = turn, Speed = speed, Spin = spin, Size = size, Slot = slot, Shape = (short)shape, Human = human ? (byte)1 : (byte)0, Bleed = bleed, NextDrip = 0.02f }; _flyer[slot] = _flying++;
         _shape[slot] = (short)shape; _x[slot] = at.X; _y[slot] = at.Y; _z[slot] = at.Z; _r[slot] = s.Radius * size;
         var chance = _roll.Unit(); _ray[slot] = new RayPiece { At = at, Size = size, Turn = turn, Birth = birth, Chance = chance }; // RT
-        _gpu.Data[slot] = new PieceGpu { At = at, Size = size, Turn = turn, Before = at, Human = human ? 1 : 0, TurnBefore = turn, Chance = chance, Shell = shell, Wet = wet, Birth = birth }; _gpu.Flush(slot, 1);
+        _gpu.Data[slot] = new PieceGpu { At = at, Size = size, Turn = turn, Before = at, Human = human ? 1 : 0, TurnBefore = turn, Chance = chance, Shell = shell, Wet = wet, Birth = birth }; Mark(slot);
         return slot;
     }
 
@@ -133,13 +137,26 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
     public int Take(Vector2 at, float radius)
     {
         var taken = 0; var r2 = radius * radius;
-        for (var s = 0; s < _used; s++) { if (_flyer[s] >= 0 || _r[s] < 0) continue; var dx = _x[s] - at.X; var dz = _z[s] - at.Y; if (dx * dx + dz * dz <= r2) { _r[s] = -1e9f; taken++; } }
+        for (var s = Near(0, at.X, at.Y, r2); s >= 0; s = Near(s + 1, at.X, at.Y, r2)) if (_flyer[s] < 0) { _r[s] = -1e9f; taken++; }
         if (taken > 0) _moved = true; return taken;
+    }
+
+    /// <summary>The next piece from <paramref name="from"/> on that is not taken up and lies or flies within the root of <paramref name="r2"/> metres (flat) of a place; -1: none. Eight at a time.</summary>
+    private int Near(int from, float x, float z, float r2)
+    {
+        var lanes = Vector<float>.Count; var ox = new Vector<float>(x); var oz = new Vector<float>(z); var most = new Vector<float>(r2);
+        for (var i = from / lanes * lanes; i < _used; i += lanes)
+        {
+            var dx = new Vector<float>(_x, i) - ox; var dz = new Vector<float>(_z, i) - oz; var ok = Vector.LessThanOrEqual(dx * dx + dz * dz, most) & Vector.GreaterThanOrEqual(new Vector<float>(_r, i), Vector<float>.Zero);
+            if (Vector.EqualsAll(ok, Vector<int>.Zero)) continue;
+            for (var k = Math.Max(0, from - i); k < lanes && i + k < _used; k++) if (ok[k] != 0) return i + k;
+        }
+        return -1;
     }
 
     private void Land(int i)
     {
-        ref var f = ref _fly[i]; var p = _gpu.Data + f.Slot; p->At = p->Before = f.At; p->Turn = p->TurnBefore = f.Turn; _gpu.Flush(f.Slot, 1); _x[f.Slot] = f.At.X; _y[f.Slot] = f.At.Y; _z[f.Slot] = f.At.Z; _flyer[f.Slot] = -1;
+        ref var f = ref _fly[i]; var p = _gpu.Data + f.Slot; p->At = p->Before = f.At; p->Turn = p->TurnBefore = f.Turn; Mark(f.Slot); _x[f.Slot] = f.At.X; _y[f.Slot] = f.At.Y; _z[f.Slot] = f.At.Z; _flyer[f.Slot] = -1;
         _ray[f.Slot].At = f.At; _ray[f.Slot].Turn = f.Turn; // RT
         _flying--; if (i != _flying) { f = _fly[_flying]; _flyer[f.Slot] = i; }
     }
@@ -147,15 +164,17 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
     /// <summary>A blast throws what lies there; ground that fell away lets it drop.</summary>
     public void Stir(Vector3 at, float radius, float strength)
     {
-        for (var s = 0; s < _used; s++)
+        var r2 = radius * radius;
+        for (var s = Near(0, at.X, at.Z, r2); s >= 0 && _flying < MaxFlying; s = Near(s + 1, at.X, at.Z, r2))
         {
-            var dx = _x[s] - at.X; var dz = _z[s] - at.Z; var d2 = dx * dx + dz * dz; if (d2 > radius * radius || _flying == MaxFlying || _r[s] < 0) continue;
+            var dx = _x[s] - at.X; var dz = _z[s] - at.Z; var d2 = dx * dx + dz * dz;
             if (_flyer[s] >= 0) { ref var g = ref _fly[_flyer[s]]; g.Speed += new Vector3(dx, 1, dz) * (strength * 0.3f / (1 + d2)); continue; }
             var p = _gpu.Data[s]; var near = 1 - MathF.Sqrt(d2) / radius; var v = Vector3.Normalize(new Vector3(dx, 0.6f + radius * 0.5f, dz) + _roll.Ball() * 0.4f) * strength * near * _roll.Range(0.5f, 1.1f) / MathF.Sqrt(MathF.Max(p.Size, 0.5f));
             _fly[_flying] = new Flying { At = p.At, Was = p.At, Turn = p.Turn, TurnWas = p.Turn, Speed = v, Spin = _roll.Ball() * 12f * near, Size = p.Size, Slot = s, Shape = _shape[s], Bleed = 0 }; _flyer[s] = _flying++;
         }
     }
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public void Tick()
     {
         for (var i = _flying - 1; i >= 0; i--)
@@ -170,7 +189,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
             if (f.Quiet > 0.25f || f.Age > 7f) { _settled.Add(f.Slot); f.Was = f.At; f.TurnWas = f.Turn; Land(i); }
         }
     }
-    private readonly List<int> _settled = new(256);
+    private readonly List<int> _settled = new(MaxFlying * 2);
 
     private static Vector3 Thin(Vector3 half) => half.X <= half.Y && half.X <= half.Z ? Vector3.UnitX : half.Y <= half.Z ? Vector3.UnitY : Vector3.UnitZ;
 
@@ -182,20 +201,24 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
     }
 
     /// <summary>One small step. Returns the hardest strike (m/s).</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     private float Step(ref Flying f, PieceShape s, float dt, ref Vector3 where)
     {
         f.Speed.Y -= GoreFluid.Gravity * dt; f.Speed *= 1f - 0.15f * dt; f.At += f.Speed * dt;
         var w = f.Spin.Length(); if (w > 30f) { f.Spin *= 30f / w; w = 30f; }
         if (w > 1e-3f) f.Turn = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(f.Spin / w, w * dt) * f.Turn);
         var low = _ground.At(f.At.X, f.At.Z); var reach = s.Radius * f.Size; if (f.At.Y - low > reach + 0.4f) return 0;
-        var fall = _ground.Fall(f.At.X, f.At.Z); var n = Vector3.Normalize(new Vector3(fall.X, 1, fall.Y)); var half = s.Half * f.Size; var inverse = Quaternion.Conjugate(f.Turn);
+        var fall = _ground.Fall(f.At.X, f.At.Z); var n = Vector3.Normalize(new Vector3(fall.X, 1, fall.Y)); var half = s.Half * f.Size;
+        // v0.3.11 (gore): the piece's own axes once a step, instead of two quaternion turns for every foot and every push (the same sums).
+        var ax = Vector3.Transform(Vector3.UnitX, f.Turn); var ay = Vector3.Transform(Vector3.UnitY, f.Turn); var az = Vector3.Transform(Vector3.UnitZ, f.Turn);
         // Mass 1 spread over the box of the shape.
         var inertia = new Vector3(half.Y * half.Y + half.Z * half.Z, half.X * half.X + half.Z * half.Z, half.X * half.X + half.Y * half.Y) / 3f + new Vector3(reach * reach * 0.06f);
-        Vector3 Solve(Vector3 v) { var l = Vector3.Transform(v, inverse); return Vector3.Transform(l / inertia, f_Turn); }
-        f_Turn = f.Turn; var hard = 0f; var deepest = 0f; var contacts = 0; var back = s.Meat ? 0.04f : 0.24f; var grip = s.Meat ? 0.95f : 0.65f;
+        var ix = ax / inertia.X; var iy = ay / inertia.Y; var iz = az / inertia.Z;
+        Vector3 Solve(Vector3 v) => ix * Vector3.Dot(v, ax) + iy * Vector3.Dot(v, ay) + iz * Vector3.Dot(v, az);
+        var hard = 0f; var deepest = 0f; var contacts = 0; var back = s.Meat ? 0.04f : 0.24f; var grip = s.Meat ? 0.95f : 0.65f;
         foreach (var foot in s.Feet)
         {
-            var r = Vector3.Transform(foot * f.Size, f.Turn); var p = f.At + r; var deep = _ground.At(p.X, p.Z) - p.Y; if (deep <= 0) continue;
+            var r = (ax * foot.X + ay * foot.Y + az * foot.Z) * f.Size; var p = f.At + r; var deep = _ground.At(p.X, p.Z) - p.Y; if (deep <= 0) continue;
             contacts++; deepest = MathF.Max(deepest, deep); var v = f.Speed + Vector3.Cross(f.Spin, r); var vn = Vector3.Dot(v, n); if (vn >= 0) continue;
             if (-vn > hard) { hard = -vn; where = p; }
             var rn = Vector3.Cross(r, n); var j = -(1f + (vn < -0.8f ? back : 0f)) * vn / (1f + Vector3.Dot(rn, Solve(rn))); f.Speed += n * j; f.Spin += Solve(rn * j);
@@ -205,25 +228,42 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
         if (contacts > 0)
         {
             // Long and flat things don't stay on end: their thinnest way turns up.
-            var up = Vector3.Transform(Thin(half), f.Turn); f.Spin += Vector3.Cross(up, Vector3.Dot(up, n) < 0 ? -n : n) * (9f * dt / MathF.Sqrt(MathF.Max(reach, 0.1f)));
+            var up = half.X <= half.Y && half.X <= half.Z ? ax : half.Y <= half.Z ? ay : az; f.Spin += Vector3.Cross(up, Vector3.Dot(up, n) < 0 ? -n : n) * (9f * dt / MathF.Sqrt(MathF.Max(reach, 0.1f)));
         }
         if (contacts > 0) { f.At.Y += MathF.Max(0, deepest - 0.008f) * 0.6f; f.Spin *= 1f - MathF.Min(0.9f, (s.Meat ? 4.5f : 3f) * dt); f.Speed *= 1f - 1.2f * dt; }
         return hard;
     }
-    private Quaternion f_Turn;
 
     // ------------------------------------------------------------------ drawing
 
     public void Frame(double time, double before, double tickTime, float blend, Vector2 origin)
     {
-        _now = (float)time; /* RT */ _origin = origin; _cursor = 0; LastDrawn = 0; LastTriangles = 0; foreach (var s in _settled) { _gpu.Data[s].Before = _gpu.Data[s].At; _gpu.Data[s].TurnBefore = _gpu.Data[s].Turn; _gpu.Flush(s, 1); } _settled.Clear();
+        _now = (float)time; /* RT */ _origin = origin; _cursor = 0; LastDrawn = 0; LastTriangles = 0; foreach (var s in _settled) { _gpu.Data[s].Before = _gpu.Data[s].At; _gpu.Data[s].TurnBefore = _gpu.Data[s].Turn; Mark(s); } _settled.Clear();
         var dt = (float)(time - before); var ticks = dt * 20f;
         for (var i = 0; i < _flying; i++)
         {
             ref var f = ref _fly[i]; var p = _gpu.Data + f.Slot; var at = Vector3.Lerp(f.Was, f.At, blend); var turn = Quaternion.Slerp(f.TurnWas, f.Turn, blend); p->At = at; p->Turn = turn; _ray[f.Slot].At = at; _ray[f.Slot].Turn = turn; /* RT */
-            p->Before = at - (f.At - f.Was) * ticks; p->TurnBefore = ticks > 0 ? Quaternion.Slerp(f.TurnWas, f.Turn, blend - ticks) : turn; _gpu.Flush(f.Slot, 1);
+            p->Before = at - (f.At - f.Was) * ticks; p->TurnBefore = ticks > 0 ? Quaternion.Slerp(f.TurnWas, f.Turn, blend - ticks) : turn; Mark(f.Slot);
         }
-        if (_flying > 0 || _moved) _version++; _moved = _flying > 0;
+        if (_flying > 0 || _moved) _version++; _moved = _flying > 0; Send();
+    }
+
+    private void Mark(int slot) => _changed[slot >> 6] |= 1UL << (slot & 63);
+
+    /// <summary>v0.3.11 (gore): the changed records go to the card, in the order of the ring, those side by side (or with one or two between) in one copy.</summary>
+    private void Send()
+    {
+        int from = -1, to = -1;
+        for (var w = 0; w < _changed.Length; w++)
+        {
+            var bits = _changed[w]; if (bits == 0) continue; _changed[w] = 0;
+            for (; bits != 0; bits &= bits - 1)
+            {
+                var s = w * 64 + System.Numerics.BitOperations.TrailingZeroCount(bits); if (from >= 0 && s - to <= 3) { to = s; continue; }
+                if (from >= 0) _gpu.Flush(from, to - from + 1); from = to = s;
+            }
+        }
+        if (from >= 0) _gpu.Flush(from, to - from + 1);
     }
 
     public bool HasContent => _used > 0 && GorePart.Level > 0;

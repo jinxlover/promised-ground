@@ -152,7 +152,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
 
     private void Look(LiveContext c)
     {
-        _focus = new Vector2((float)(c.Camera.Focus.X + c.OriginX), (float)(c.Camera.Focus.Z + c.OriginZ)); _view = c.Camera.ViewWidthMetres; _ground.Centre(_focus.X, _focus.Y);
+        _focus = new Vector2((float)(c.Camera.Focus.X + c.OriginX), (float)(c.Camera.Focus.Z + c.OriginZ)); _view = c.Camera.ViewWidthMetres; _ground.Now = _tick; _ground.Centre(_focus.X, _focus.Y);
     }
 
     private int Index(int id)
