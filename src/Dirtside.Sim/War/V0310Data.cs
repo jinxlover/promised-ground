@@ -70,9 +70,9 @@ public sealed partial class BattleData
         float Push = 2.5f, float Reach = 700, float Least = 60, float Turn = 1.2f, float Damage = 500, float Feels = 900, float FeelsNight = 1200, float Low = 15, float LowFrom = 250,
         float Behind = 150, float BehindMost = 300, float Moves = 80, float Scald = 5,
         /* v0310-rocket-bug */ int Most = 3, float Every = 600, float Posts = 120, float RankBack = 18, float Near = 6, float Leaves = 12, float Settle = 1, float SetUp = 2.6f,
-        float Rise = 2.8f, float Launch = 1.8f, float LetGo = 0.8f, float PackUp = 2.8f, float Calm = 20, float Top = 5, float Climb = 0.6f,
+        float Rise = 2.8f, float Launch = 1.8f, float LetGo = 0.8f, float PackUp = 2.8f, float Calm = 20, float Top = 5, float Stalk = 1.43f,
         float Blind = 0.5f, float Slows = 37, float Cone = 0.6f, float FireHeat = 2, float Hit = 5, float Wet = 4, float Kg = 0.4f, float Harm = 60,
-        float Home = 120, float HomeEvery = 300, float ScaldHarm = 80, float Bladder = 6, float RearArc = 60, float RootAt = 1.4f, float RootUp = 0.9f,
+        float Home = 300, float HomeLeast = 240, float HomeEvery = 300, float ScaldHarm = 80, float Bladder = 6, float RearArc = 60, float RootAt = 1.4f, float RootUp = 0.9f,
         float MarksmanPull = 400, float SquadPull = 30, float LauncherPull = 120, float TankPull = 250, float Marked = 180, float MarkBlur = 120,
         /* v0310-bugs-seen: where a missile's nose stands when its stalk lets it go */ float TipBack = 0.8f, float TipUp = 4.5f, float TipApart = 0.5f);
     /// <summary>Woods that hide bugs, and burnt ones.</summary>

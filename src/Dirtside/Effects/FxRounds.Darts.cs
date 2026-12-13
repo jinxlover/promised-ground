@@ -110,10 +110,10 @@ public sealed partial class RoundsPart
     private Vector4 Steamed(LiveContext c, int k, int back, double now, Vector3 wind) { ref readonly var s = ref SpotAt(k, back); return Hung(c, s.X, s.Y, s.Z, (float)Math.Max(0, now - s.At), wind); }
     private static Vector4 Hung(LiveContext c, double x, double y, double z, float age, Vector3 wind) => new((float)(x - c.OriginX) + wind.X * age, (float)y + 0.15f * age, (float)(z - c.OriginZ) + wind.Z * age, age);
 
-    /// <summary>A box of hot clinker falling: a handful of glowing lumps that part as they fall. Each is its own light's streak and no more: too small to see as a thing.</summary>
-    private void DrawClinker(in Kept k, Vector3 from, Vector3 to, float flight, float t, BattleData.RoundsLook look)
+    /// <summary>A box of hot clinker falling: a handful of glowing lumps that part as they fall, each with the streak of its own light (v0310-picture: and its own model, tumbling).</summary>
+    private void DrawClinker(in Kept k, Vector3 from, Vector3 to, float flight, float t, float tBefore, BattleData.RoundsLook look)
     {
         var light = new Vector4(Colour(look.ClinkerColour, new Vector3(1.0f, 0.30f, 0.07f)), look.ClinkerGlow); var lumps = Math.Clamp(look.ClinkerLumps, 1, 16);
-        for (var j = 0; j < lumps; j++) { var turn = k.Seed + j * 2.3999632f; var off = look.ClinkerSpread * MathF.Sqrt((j + 0.5f) / lumps); _trails.Add(from, to + new Vector3(MathF.Cos(turn) * off, 0, MathF.Sin(turn) * off), flight, t - 0.02f * j, light); }
+        for (var j = 0; j < lumps; j++) { var turn = k.Seed + j * 2.3999632f; var off = look.ClinkerSpread * MathF.Sqrt((j + 0.5f) / lumps); var end = to + new Vector3(MathF.Cos(turn) * off, 0, MathF.Sin(turn) * off); _trails.Add(from, end, flight, t - 0.02f * j, light); Lump(from, end, flight, t - 0.02f * j, tBefore - 0.02f * j, turn, light); }
     }
 }

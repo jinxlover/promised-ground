@@ -65,6 +65,8 @@ internal struct DartSlot
     public int Serial; public float Far; public bool Hot; public float HotX, HotY, HotZ;
     /// <summary>The falling clinker it goes for, by its Serial among the rounds (0: none).</summary>
     public int Clinker;
+    /// <summary>It has bent over from its stalk: what it was raised for has been in front of it, and it chooses for itself.</summary>
+    public bool Bent;
 }
 
 /// <summary>The one request (v0310-asks). Number 0: none. Squad1: the squad that asks, + 1. Who: the sergeant's first number (Body.Born, or his Id when that is 0), which he keeps when he changes squads.
