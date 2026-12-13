@@ -349,7 +349,7 @@
     { "say": "Smoke's out. Stay back!", "who": "sergeant" },
     { "say": "Clear the line! Run!", "who": "sergeant", "when": "inStrike" },
     { "say": "It's going to hit us!", "who": "shaken", "when": "inStrike" },
-    { "say": "Here it comes.", "who": "steady" },
+    { "say": "Here it comes.", "who": "steady", "when": "strikeSoon" },
     { "say": "They're coming in low.", "when": "craftSeen" }
   ] },
 
@@ -377,7 +377,7 @@
 
   "gunshipCrew": { "_": "A4. Gunship crew, over the men", "importance": 6, "lines": [
     { "say": "We're above you.", "when": "arrived" },
-    { "say": "I see them. Firing." },
+    { "say": "I see them. Firing.", "when": "seesBugs" },
     { "say": "Keep low down there." },
     { "say": "Empty. Going home.", "when": "goesToReload" },
     { "say": "Back again.", "when": "backAgain" },
@@ -398,7 +398,7 @@
     { "say": "Hold on!", "when": "falling" },
     { "say": "We're going down!", "when": "falling" },
     { "say": "Watch it! Coming down!", "when": "underIt" },
-    { "say": "Nobody got out.", "who": "steady", "when": "nearWreck" },
+    { "say": "Nobody got out.", "who": "steady", "when": "nobodyOut" },
     { "say": "Stay clear. It's burning.", "who": "sergeant", "when": "nearWreck" }
   ] },
 

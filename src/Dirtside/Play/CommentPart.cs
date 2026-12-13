@@ -14,10 +14,10 @@ public sealed partial class CommentPart : IPlayPart
 {
     /// <summary>One man who could say something now. Who, Squad: him (Born) and his squad's place; Man: his place in view, -1: not a man (the air track). True: conditions known to hold, Must: what
     /// the line has to ask for. X, Z: where it is about (the line's direction is from him to there); Bug, Big: the bug it is about (its place in the look, its name), -1 none. Thing: the
-    /// happening it comes from, 0 none; Began: the order or the fight it belongs to. Instead: whose words give way. AnswerTo: whom he answers.</summary>
+    /// happening it comes from, 0 none; Began: the order or the fight it belongs to. Instead: whose words give way. AnswerTo: whom he answers. Far (comments-air): a big bug that is not close: only a line that says where it is.</summary>
     private struct Cue
     {
-        public Talk Talk; public TalkClass Class; public int Importance, Who, Man, Squad, Bug, Big, Thing, Instead, AnswerTo, Building; public bool Answer, Hasty; public Talker Is; public UInt128 True, Must; public float X, Z, Score, Began; public Vector2 Head;
+        public Talk Talk; public TalkClass Class; public int Importance, Who, Man, Squad, Bug, Big, Thing, Instead, AnswerTo, Building; public bool Answer, Hasty, Far; public Talker Is; public UInt128 True, Must; public float X, Z, Score, Began; public Vector2 Head;
         public TalkWay Way; public CommentLine? Line; public string Text;
     }
     /// <summary>One who speaks. Since: from when; Left: from when his words fade (0: they don't); then he counts for nothing any more and is only told on until they are gone.</summary>
@@ -75,7 +75,7 @@ public sealed partial class CommentPart : IPlayPart
     /// <summary>Where the man stands whom the player drives by hand.</summary>
     private Vector2 Mine(PlayContext c)
     {
-        var bodies = c.Battle.Bodies; if ((uint)_me >= (uint)bodies.Length || bodies[_me].Id != c.DirectBody) { var found = -1; for (var i = 0; i < bodies.Length && found < 0; i++) if (bodies[i].Id == c.DirectBody) found = i; if (found < 0) return _at; _me = found; }
+        if (c.DirectBody < 0) { var gun = _at; AirMine(c, ref gun); return gun; } /* an aircraft's gun by hand: it has no body */ var bodies = c.Battle.Bodies; if ((uint)_me >= (uint)bodies.Length || bodies[_me].Id != c.DirectBody) { var found = -1; for (var i = 0; i < bodies.Length && found < 0; i++) if (bodies[i].Id == c.DirectBody) found = i; if (found < 0) return _at; _me = found; }
         return new((float)bodies[_me].X, (float)bodies[_me].Z);
     }
 
@@ -112,9 +112,9 @@ public sealed partial class CommentPart : IPlayPart
     {
         var inView = _direct ? k.DirectMetres * 1.5f : width * 0.75f; _watch.Take(c, ui, project, k, _now, _at, _direct ? k.DirectMetres : width * 1.5f + 20, inView);
         if (_watch.GoneN > _watch.Gone.Length) Forget(-1); else for (var i = 0; i < _watch.GoneN; i++) Forget(_watch.Gone[i]);
-        if (_watch.BugsInView || _first && FightsIn(c, inView)) _fightAt = _now; Happens(c, k); _first = false; Late();
+        if (_watch.BugsInView || _first && FightsIn(c, inView)) _fightAt = _now; Happens(c, k); AirSee(c, k); _first = false; Late();
         if (_now < _from || share < k.StartShare || Over(c)) return; Limits(k); var ask = false; AirOpen(ref ask); var due = _asked is not null && _now >= _answerAt; if (!ask && !due && !Allows(1, TalkClass.Urgent, k)) return; // the limits let nobody speak: what changed is noted, nothing more is looked for
-        _cuesN = 0; _mid = float.IsFinite(_mouse.X) && !_direct ? _mouse : ui.Size / 2; FromThings(c, k); FromWhatLasts(c, k); FromRounds(c, k); FromAnswer(c, k); AirLook(c, k); Offers(c, ui, k); Array.Clear(_cues, 0, _cuesN); _cuesN = 0;
+        _cuesN = 0; _mid = float.IsFinite(_mouse.X) && !_direct ? _mouse : ui.Size / 2; FromThings(c, k); FromWhatLasts(c, k); FromRounds(c, k); FromAnswer(c, k); AirLook(c, ui, project, k); Offers(c, ui, k); Array.Clear(_cues, 0, _cuesN); _cuesN = 0;
     }
 
     private static bool Over(PlayContext c) => c.Battle switch { BattleSim s => s.End != BattleEnd.None, Net.RemoteWar r => r.End != BattleEnd.None, _ => false };
@@ -222,7 +222,7 @@ public sealed partial class CommentPart : IPlayPart
         if (q.Man >= 0 && !Knows(c, ref q, k)) return false; var lines = q.Answer ? _asked!.Answers : _lines.Of(q.Talk).Lines; var own = false; var all = 0f; CommentLine? best = null, last = null; var grief = DeathNear(q, k);
         foreach (var l in lines)
         {
-            if (!l.Fits(q.Is) || l.Slot && grief && !l.AfterDeath || q.Class != TalkClass.Ask && _now - _lineAt[l.Id] < (l.Rare ? k.RareWords : k.SameWords) * (_lastLine[(int)l.Talk] == l.Id ? 2 : 1) || l.HasBug && q.Big < 0) continue;
+            if (!l.Fits(q.Is) || l.Slot && grief && !l.AfterDeath || q.Class != TalkClass.Ask && _now - _lineAt[l.Id] < (l.Rare ? k.RareWords : k.SameWords) * (_lastLine[(int)l.Talk] == l.Id ? 2 : 1) || l.HasBug && q.Big < 0 || q.Far && !l.HasWay) continue;
             UInt128 asks = 0; var holds = true; foreach (var w in l.When) { asks |= Bit(w); if (!(holds = (q.True & Bit(w)) != 0 && w != TalkWhen.Dark /* and no lamp on him */ || Holds(c, w, ref q, k))) break; } if (!holds || (asks & q.Must) != q.Must) continue;
             var his = (l.Who & (Talker.Sergeant | Talker.Medic)) != 0; if (his && !own) { own = true; best = last = null; all = 0; } else if (own && !his) continue;
             if (q.Hasty && best is not null) { if (l.Words > best.Words) continue; if (l.Words < best.Words) { best = null; all = 0; } }
@@ -246,7 +246,11 @@ public sealed partial class CommentPart : IPlayPart
     /// <summary>A squad asks for aircraft: it is looked at although the limits let nobody else speak.</summary>
     partial void AirOpen(ref bool ask);
     /// <summary>Wants its cues (<see cref="Want(Cue, int, int, PlayContext, BattleData.CommentsLook)"/>).</summary>
-    partial void AirLook(PlayContext c, BattleData.CommentsLook k);
+    partial void AirLook(PlayContext c, Ui ui, Ui.Projection project, BattleData.CommentsLook k);
+    /// <summary>At each look, also while nobody may speak: what changed on the aircraft since the last one.</summary>
+    partial void AirSee(PlayContext c, BattleData.CommentsLook k);
+    /// <summary>Where the aircraft is whose gun the player has by hand.</summary>
+    partial void AirMine(PlayContext c, ref Vector2 at);
     /// <summary>Each step, while comments show: one happening.</summary>
     partial void AirTick(PlayContext c, in Happening h);
     /// <summary>Whether a line's condition about aircraft holds (what a cue's True doesn't say already).</summary>
