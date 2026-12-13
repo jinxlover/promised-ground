@@ -130,7 +130,8 @@ public sealed partial class BattleSim
             var far = reach + gap + MathF.Sqrt(hw * hw + hd * hd); float dx = s.X - m.X, dz = s.Z - m.Y; if (dx * dx + dz * dz > far * far || !BoxesMeet(m.X, m.Y, yaw, half, deep, s.X, s.Z, s.Yaw, hw, hd, gap)) continue; by = s.Number; return s.Ruin ? LieRuin : LieTaken;
         }
         if (StripUnder(m.X, m.Y, yaw, half, deep, but) is var strip and >= 0) { by = strip; return LieTaken; } // another strip's lane (its plate is a building, above)
-        if (MathF.Abs(MathF.Abs(aside) - HangarLane.Mid) > 0.1f && CraftInBox(m.X, m.Y, yaw, aside == 0 ? MathF.Min(half, a.Wide / 2) : half, deep)) return LieTaken; // an aircraft stands there. Beside a strip it may (one without a bay does), and it makes room by itself when a lane is laid under it (GoesAside)
+        var lot = MathF.Abs(aside) > HangarLane.Mid + 0.1f; var bare = lot ? m + p.Right * (MathF.Sign(aside) * _d.Hangar.Apron / 2) : m; // a hangar: its floor only. On its apron an aircraft may stand, as one does whose hangar fell here
+        if ((lot || aside == 0) && CraftInBox(bare.X, bare.Y, yaw, lot ? half - _d.Hangar.Apron / 2 : MathF.Min(half, a.Wide / 2), deep)) return LieTaken; // an aircraft stands there: off such a floor it goes by itself (OnOldFloor). Beside a strip it may (one without a bay does), and it makes room when a lane is laid under it (GoesAside)
         if (w.AgeStage is 1 or 2 && (uint)w.AgeKind < (uint)_d.Buildings.Length && _d.Buildings[w.AgeKind] is var sec && BoxesMeet(w.AgeX, w.AgeZ, w.AgeYaw, sec.HalfWide, sec.HalfDeep, m.X, m.Y, yaw, half, deep, 1)) return LieLanding; // the spot kept for the ship's next section
         foreach (var o in w.Planet.Patches)
         {

@@ -105,6 +105,9 @@ New file `BattleSim.War.CraftRoom.cs`: one measure (the hull, `long` and the new
 | People who stood on the plate stopped every Sparrow, and it said "Strip in use" | Soldiers, Engineers, medics and driven vehicles leave it while the lamps are red and go back after. Who stays (wounded, a truck without a driver) for the lamps' whole time: "People on the strip", also as the reason no strike can be sent |
 | Things were built on standing aircraft, and one hung over a new hole | "In the way"; and it stands on the ground as it is now, looked at once a second |
 | A load asked for once stayed on a called-off Sparrow's bay (`BaySlot.Want`) | `StaysHere` empties it |
+| An aircraft that lived through its hangar's fall kept the next one from being drawn there | On the apron it doesn't count. Off the old floor it goes by itself within seconds (`OnOldFloor`): a Billygoat or Lifter Mach 1 that is fit flies to the ship, any other rolls straight out onto the old apron, and takes a bay when the new hangar stands. Nothing sets down on such ground |
+| "People on the strip" stayed on after those who wouldn't leave were gone | `craft.before` seconds after the lamps went off it is tried again |
+| An aircraft in its bay just past another strip's end kept every Sparrow of that strip in | One in its bay is in nobody's way (`MayLane`) |
 
 **Others' files:** `Men.cs` and `Rides.cs` (one line each: leaving the plate), `Craft.cs` (`HomeStep`: `CraftPad` may have sent it down already; a word), `CraftStrike.cs` (`StrikeCount`, `StripWhy`), `WarView.cs` (`CraftWhy.StripPeople`, at the end), `AirBook.cs`, `V0310Data.cs`, `craft.json`, `settings.json` (`wide`).
 **Left:** one out of coal still comes down after four minutes whoever lies on the plate, and rolls through him.

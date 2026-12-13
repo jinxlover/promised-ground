@@ -52,10 +52,10 @@ public sealed partial class BattleSim
         }
         return false;
     }
-    /// <summary>A strip of ours, its lanes (laid or not), or the apron before a hangar lies within r metres.</summary>
+    /// <summary>A strip of ours, its lanes (laid or not), the ground for a hangar beside a lane that is laid, or the apron before a hangar lies within r metres.</summary>
     private bool StripNear(float x, float z, float r)
     {
-        var wide = HangarLane.Mid + HangarLane.Half + r; for (var s = 0; s < _strips.Length; s++) if (_strips[s].Number != 0) { StripFrom(_strips[s], x, z, out var at, out var aside, out var length); if (at > -r && at < length + r && MathF.Abs(aside) < wide) return true; } return ApronUnder(x, z, 0, r, r, -1, 0) >= 0;
+        var wide = HangarLane.Mid + HangarLane.Half + r; for (var s = 0; s < _strips.Length; s++) if (_strips[s].Number != 0) { StripFrom(_strips[s], x, z, out var at, out var aside, out var length); if (at > -r && at < length + r && (MathF.Abs(aside) < wide || MathF.Abs(aside) < HangarLot.Mid + HangarLot.Half + r && !NoLaneBy(aside > 0 ? _strips[s].Right : _strips[s].Left, _strips[s], at, r))) return true; } return ApronUnder(x, z, 0, r, r, -1, 0) >= 0;
     }
 
     /// <summary>An aircraft of ours stands in this box, or comes straight down there: nothing is built on it (CanBuild, LieWhy).</summary>
@@ -82,17 +82,30 @@ public sealed partial class BattleSim
     /// <summary>The slot of the strip it is in the way of where it stands, whichever it is, -1: none.</summary>
     private int BlocksWhich(in CraftSlot c, bool soft) { for (var s = 0; s < _strips.Length; s++) if (BlocksStrip(_strips[s], c, soft)) return s; return -1; }
 
-    /// <summary>It stands where others must pass and can't go on: one that rises straight up and is fit to does so, and comes down at home or beside the ship; any other begins to clear the strip it is on (StepsAside).</summary>
+    /// <summary>The hull of aircraft c is over the floor of a hangar that isn't there any more, beside a lane of a strip: no other can be built there while it is. to: straight out onto that one's apron.</summary>
+    private bool OnOldFloor(in CraftSlot c, out Vector2 to)
+    {
+        var apron = _d.Airstrip.Level / 2 + _d.Hangar.Lane + _d.Hangar.Apron / 2; var half = CraftKindOf(c).Long / 2 + 1; to = default;
+        for (var h = 0; h < _hangars.Length; h++) if (_hangars[h].Number != 0) { HangarFrom(_hangars[h], c.X, c.Z, out var u, out var v); if (MathF.Abs(u) < _d.Airstrip.Piece / 2 && v > -_d.Hangar.Deep / 2 && v < _d.Hangar.Deep / 2 + _d.Hangar.Apron) return false; } // it is at one that is there
+        for (var s = 0; s < _strips.Length; s++)
+        {
+            ref readonly var t = ref _strips[s]; if (t.Number == 0) continue; StripFrom(t, c.X, c.Z, out var at, out var aside, out var length); var off = MathF.Abs(aside); if (at < 0 || at >= length || off <= apron + 1 || off + half <= apron + _d.Hangar.Apron / 2 || off >= HangarLot.Mid + HangarLot.Half) continue;
+            if (((aside > 0 ? t.Right : t.Left) >> PieceAt(t, at) & 1) == 0) continue; StripPlace(t, at, (aside < 0 ? -1 : 1) * apron, out to.X, out _, out to.Y); return true;
+        }
+        return false;
+    }
+
+    /// <summary>It stands where others must pass, or a hangar may be built again, and can't go on: one that rises straight up and is fit to does so, and comes down at home or beside the ship; any other begins to clear the strip or the floor it is on (StepsAside).</summary>
     private void GoesAside(int k)
     {
-        ref var c = ref _craft[k]; if (Aloft(c) || BlocksWhich(c, true) < 0) return; var a = CraftKindOf(c); if (!NeedsRun(a) && FitToFly(c, a) && SendCraft(k, c.X, c.Z)) { c.Goes = CraftGoes.Nowhere; HomeCraft(k, CraftWhy.None); return; } c.Goes = CraftGoes.Aside; c.Held = 0;
+        ref var c = ref _craft[k]; if (Aloft(c) || BlocksWhich(c, true) < 0 && !OnOldFloor(c, out _)) return; var a = CraftKindOf(c); if (!NeedsRun(a) && FitToFly(c, a) && SendCraft(k, c.X, c.Z)) { c.Goes = CraftGoes.Nowhere; HomeCraft(k, CraftWhy.None); return; } c.Goes = CraftGoes.Aside; c.Held = 0;
     }
     private bool FitToFly(in CraftSlot c, BattleData.AircraftData a) => c.EnginesOut == 0 && c.Hp >= a.Health * _d.Craft.HurtHome;
 
     /// <summary>GoesIn, for one that clears the strip, when it has come to its last point. It finds no way at all: it stands again, and BaysGiven has it look anew in a second, for its own way in first.</summary>
     private void StepsAside(int k, ref CraftSlot c)
     {
-        if ((_tick + k) % 4 != 0) return; var s = BlocksWhich(c, true); if (s < 0 && TurnsSquare(ref c)) return; if (s < 0 || !AsidePlace(k, s, out var to, out var over)) { StopsHere(ref c); return; } var far = Dist(c.X, c.Z, to.X, to.Y); if (far < 1) { StopsHere(ref c); c.InAgain = (int)_tick + 10 * ISimView.TicksPerSecond; return; } // no better place than this one
+        if ((_tick + k) % 4 != 0) return; var s = BlocksWhich(c, true); if (s < 0 && OnOldFloor(c, out var apron)) { if (!InItsWay(k, apron.X, apron.Y)) TaxiCraft(k, apron.X, apron.Y); return; } if (s < 0 && TurnsSquare(ref c)) return; if (s < 0 || !AsidePlace(k, s, out var to, out var over)) { StopsHere(ref c); return; } var far = Dist(c.X, c.Z, to.X, to.Y); if (far < 1) { StopsHere(ref c); c.InAgain = (int)_tick + 10 * ISimView.TicksPerSecond; return; } // no better place than this one
         if (over) { StripFrom(_strips[s], c.X, c.Z, out var at, out _, out _); StripFrom(_strips[s], to.X, to.Y, out var end, out _, out _); var now = _tick * Dt; if (!StripTaken(s, c.Number, false, now, MathF.Min(at, end) - 8, MathF.Max(at, end) + 8, now + far / MathF.Max(0.5f, _d.Craft.Taxi) + 2)) return; } // out of a lane and over the plate: it must have the strip to itself
         if (!InItsWay(k, to.X, to.Y)) TaxiCraft(k, to.X, to.Y);
     }
@@ -168,15 +181,19 @@ public sealed partial class BattleSim
 
     // ---- People leave the plate when its lamps go red
 
-    /// <summary>By strip: how many looks (two a second, only while its lamps were red) somebody of ours has been on the plate and didn't go. Somebody who can't walk, a truck nobody drives.</summary>
-    [Save.Made("counted again")] private readonly byte[] _stripStays = new byte[MostStrips];
-    /// <summary>StrikeCount, twice a second. says: what is on the plate now. Only the part an aircraft waits for counts: nobody leaves the rest.</summary>
+    /// <summary>By strip: how many looks (two a second, only while its lamps were red) somebody of ours has been on the plate and didn't go. Somebody who can't walk, a truck nobody drives. From StaysMost on they stay, and it counts
+    /// the looks since the lamps went off.</summary>
+    [Save.Made("counted again")] private readonly int[] _stripStays = new int[MostStrips];
+    /// <summary>StrikeCount, twice a second. says: what is on the plate now. Only the part an aircraft waits for counts: nobody leaves the rest.
+    /// With the lamps off nobody can tell who would go at them, so craft.before seconds later it is tried again.</summary>
     private void StripStays(int s, int craft, StripSays says)
     {
-        ref readonly var t = ref _strips[s]; if (says != StripSays.People) { _stripStays[s] = 0; return; } if (!StripDue(t, _tick * Dt)) return; if (PlateHolds(s, craft, t.DueFrom, t.DueTo) != StripSays.People) _stripStays[s] = 0; else if (_stripStays[s] < 255) _stripStays[s]++;
+        ref readonly var t = ref _strips[s]; if (says != StripSays.People) { _stripStays[s] = 0; return; } if (!StripDue(t, _tick * Dt)) { if (PeopleStay(s) && ++_stripStays[s] >= StaysMost + (int)(2 * _d.Craft.Before)) _stripStays[s] = 0; return; }
+        _stripStays[s] = PlateHolds(s, craft, t.DueFrom, t.DueTo) != StripSays.People ? 0 : Math.Min(_stripStays[s] + 1, StaysMost);
     }
     /// <summary>They had all the time the lamps give (airstrip.lamp) and are there still. Never sooner than 5 s: a man walks over the plate in less.</summary>
-    private bool PeopleStay(int s) => _stripStays[s] >= 2 * Math.Clamp(_d.Airstrip.Lamp, 5, 60);
+    private bool PeopleStay(int s) => _stripStays[s] >= StaysMost;
+    private int StaysMost => (int)(2 * Math.Clamp(_d.Airstrip.Lamp, 5, 60));
 
     /// <summary>x, z lies on the part of a strip that is needed now, or no further than within metres off its edge. beside: the place past that edge, beyond metres off it, on the side of fromX, fromZ. Any thread.</summary>
     private bool OnRedPlate(float x, float z, float fromX, float fromZ, float within, float beyond, out Vector2 beside)

@@ -66,7 +66,7 @@ public sealed partial class BattleSim
         ref readonly var c = ref _craft[k]; var number = _strips[s].Number; var rank = StripRank(c); var gives = 0; StripFrom(_strips[s], c.X, c.Z, out _, out var aside, out _); var side = aside < 0 ? -1 : 1;
         for (var j = 0; j < _craft.Length; j++)
         {
-            ref readonly var o = ref _craft[j]; if (j == k || o.Number == 0 || Downed(o.Doing)) continue; if (!Aloft(o) && (o.Goes == CraftGoes.Aside || o.Goes == CraftGoes.Nowhere && o.Aim == CraftAim.Stay) && BlocksStrip(_strips[s], o, o.Goes == CraftGoes.Aside, side)) return false; // on the plate or in this lane, whoever it is: it makes room first (BaysGiven)
+            ref readonly var o = ref _craft[j]; if (j == k || o.Number == 0 || Downed(o.Doing)) continue; if (!Aloft(o) && (o.Goes == CraftGoes.Aside || o.Goes == CraftGoes.Nowhere && o.Aim == CraftAim.Stay) && BlocksStrip(_strips[s], o, o.Goes == CraftGoes.Aside, side) && !(HangarAt(o.Hangar) is var h and >= 0 && InBay(o, _hangars[h]))) return false; // on the plate or in this lane, whoever it is: it makes room first (BaysGiven). Not one in its bay, just past this strip's end: it is in nobody's way
             if (o.Strip != number) continue; var a = CraftKindOf(o); if (o.Goes is CraftGoes.Along or CraftGoes.Cross or CraftGoes.Lane) return false; if (!NeedsRun(a)) continue;
             if (o.Aim == CraftAim.Land) { if (!GivesWay(o, a, k)) return false; gives = o.Number; continue; }
             if (WaitsToLand(o) && StripRank(o) < rank || o.Goes == CraftGoes.OutApron && (StripRank(o) < rank || StripRank(o) == rank && (o.OutSince < c.OutSince || o.OutSince == c.OutSince && j < k))) return false;
