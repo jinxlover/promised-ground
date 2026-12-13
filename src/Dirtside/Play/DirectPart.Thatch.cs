@@ -43,12 +43,12 @@ public sealed partial class DirectPart
         var size = ui.Size; var mid = size / 2; var per = DirectHud.PerRadian(size.Y, _fov); var sight = _view == DirectView.First || Scoped;
         float camYaw = sight ? _now.TurretYaw : _yaw, camPitch = sight ? _now.TurretPitch : _pitch - 0.22f;
         static Vector2 On(Vector2 mid, Vector2 off, float per, Vector2 size) => Vector2.Clamp(mid + new Vector2(-off.X, -off.Y) * per, new Vector2(8), size - new Vector2(8));
-        var line = On(mid, new Vector2(Wrap(_now.TurretYaw - camYaw), _now.TurretPitch - camPitch), per, size); const float G = 6, L = 9;
+        var line = On(mid, new Vector2(Wrap(_now.TurretYaw - camYaw), _now.TurretPitch - camPitch), per, size); c.Labels.Sight(line); /* v0.3.10 (comments-bubble) */ const float G = 6, L = 9;
         ui.Line2(line + new Vector2(G, 0), line + new Vector2(G + L, 0), ThatchBone, 2); ui.Line2(line - new Vector2(G, 0), line - new Vector2(G + L, 0), ThatchBone, 2);
         ui.Line2(line + new Vector2(0, G), line + new Vector2(0, G + L), ThatchBone, 2); ui.Line2(line - new Vector2(0, G), line - new Vector2(0, G + L), ThatchBone, 2);
         if (_hit > 0) ui.Ring(line, 13, ThatchBone with { W = Math.Clamp(_hit * 6, 0, 1) }, 2);
         var look = On(mid, new Vector2(Wrap(_yaw - camYaw), Math.Max(_pitch, _now.Least) - camPitch), per, size); if (Vector2.DistanceSquared(look, line) > 9) ui.Ring(look, 7, _now.OnBearing ? ThatchBone : ThatchDim, 2);
-        var at = new Vector2(24, size.Y - 132); ui.Box(at, new Vector2(250, 112), ThatchBack, 4);
+        var at = new Vector2(24, size.Y - 132); ui.Box(at, new Vector2(250, 112), ThatchBack, 4); c.Labels.Keep(at, new Vector2(250, 112));
         var kmh = (int)MathF.Round(_now.Speed * 3.6f); if (kmh != _thatchSpeed) { _thatchSpeed = kmh; _thatchSpeedWords = string.Create(CultureInfo.InvariantCulture, $"{kmh} km/h"); }
         var deg = (int)MathF.Round(_now.TurretPitch * 180 / MathF.PI); if (deg != _thatchDeg) { _thatchDeg = deg; _thatchDegWords = string.Create(CultureInfo.InvariantCulture, $"hood {deg} deg"); }
         if (_now.Shells != _thatchRounds) { _thatchRounds = _now.Shells; _thatchRoundsWords = string.Create(CultureInfo.InvariantCulture, $"{_now.Shells} rounds"); }
@@ -56,6 +56,6 @@ public sealed partial class DirectPart
         ui.TextAt(at + new Vector2(12, 8), _thatchSpeedWords, ThatchBone, 20); ui.TextAt(at + new Vector2(130, 12), _thatchDegWords, ThatchDim, 14);
         ui.TextAt(at + new Vector2(12, 40), _thatchRoundsWords, _now.Shells == 0 ? ThatchRed : ThatchBone, 18); ui.TextAt(at + new Vector2(130, 40), _now.Word, _now.Word is "Ready" or "Firing at flyers" ? ThatchBone : ThatchRed, 14);
         ui.TextAt(at + new Vector2(12, 68), _thatchFuzeWords, ThatchDim with { W = 0.95f }, 14);
-        ui.TextAt(new Vector2(24, size.Y - 160), ThatchHint(c.Map), ThatchDim, 13);
+        c.Labels.KeepWords(ui, new Vector2(24, size.Y - 160), ThatchHint(c.Map), 13); ui.TextAt(new Vector2(24, size.Y - 160), ThatchHint(c.Map), ThatchDim, 13);
     }
 }

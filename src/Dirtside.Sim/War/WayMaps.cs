@@ -67,11 +67,19 @@ internal sealed partial class WayMaps : ILoaded
     /// A change of less than a sixteenth is left; otherwise the fine pieces there are made again, and maps when they are next looked at. One thread.</summary>
     private void Relower(int c)
     {
-        if (_g.Earth is not { } e) return; var was = Untouched(c); if (was == 0) return; Span<float> a = stackalloc float[9], b = stackalloc float[9]; int cx = c % _c, cz = c / _c;
+        if (_g.Earth is not { } e) return; var first = Untouched(c); if (first == 0) return; var was = Trees(c, first); Span<float> a = stackalloc float[9], b = stackalloc float[9]; int cx = c % _c, cz = c / _c;
         for (var k = 0; k < 9; k++) { double x = cx * Big - _half + 10.7 + k % 3 * 21.3, z = cz * Big - _half + 10.7 + k / 3 * 21.3; a[k] = e.Base(x, z); b[k] = a[k] + e.Broad(x, z); }
         var now = (ushort)Math.Clamp(MathF.Round(was * Steep(Slope(b)) / Steep(Slope(a))), Flat, 2800); if (Math.Abs(now - _step[c]) * 16 < _step[c]) return;
-        _step[c] = now; if (now == was) _lowStep.Remove(c); else _lowStep[c] = now; Low = Dice.Mix(Low ^ (ulong)(uint)c ^ (ulong)now << 32); var m = Middle(c); Changed(m.X, m.Y, Big / 2);
+        _step[c] = now; if (now == first) _lowStep.Remove(c); else _lowStep[c] = now; Low = Dice.Mix(Low ^ (ulong)(uint)c ^ (ulong)now << 32); var m = Middle(c); Changed(m.X, m.Y, Big / 2);
     }
+
+    /// <summary>v0.3.10 (v0310-bugs): what the untouched square costs once its wood has burnt down: what it would without trees.</summary>
+    private ushort Trees(int c, ushort cost)
+    {
+        if (_o is null || _planet is null || _o.Ground[c] != GroundKind.Wood || Wire is null) return cost; var m = Middle(c); return Wire.BurntAt(m.X, m.Y) ? (ushort)Math.Clamp(8 * Flat * _o.Cost[c] / _planet.WoodSlow, 8 * Flat, 2800) : cost;
+    }
+    /// <summary>v0.3.10 (v0310-bugs): the wood round x, z burned down: its square is costed again in the next seconds (Lowering). One thread.</summary>
+    internal void Burnt(float x, float z) { var c = BigAt(x, z); if (_lowIn[c] != 0 || _lowDue.Count >= LowMost) return; _lowIn[c] = 1; _lowDue.Enqueue(c); }
 
     /// <summary>Takes where the ground was dug or slid (from the footing) and, once a second, costs a few of those squares again. One thread.</summary>
     private void Lowering(int tick)
