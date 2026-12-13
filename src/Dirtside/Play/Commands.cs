@@ -224,7 +224,7 @@ public sealed partial class Commands : IPlayPart
     {
         if (c.Sight is not { } s) return -1; foreach (ref readonly var b in s.Buildings)
         {
-            if (b.Side != _me || b.Ruin || b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; float dx = at.X - b.X, dz = at.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw); if (MathF.Abs(dx * cos - dz * sin) < MathF.Max(1.5f, k.HalfWide) + 1.2f && MathF.Abs(dx * sin + dz * cos) < MathF.Max(1.5f, k.HalfDeep) + 1.2f) return b.Number;
+            if (b.Side != _me || b.Ruin || b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; if (k.Does == Purpose.Airstrip) continue; /* v0.3.10 (v0310-hand): what stands or lies on a strip first, then the strip */ float dx = at.X - b.X, dz = at.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw); if (MathF.Abs(dx * cos - dz * sin) < MathF.Max(1.5f, k.HalfWide) + 1.2f && MathF.Abs(dx * sin + dz * cos) < MathF.Max(1.5f, k.HalfDeep) + 1.2f) return b.Number;
         }
         return _me == Side.Humans ? StripBook.Of(c).Under(c, at) : -1; // v0.3.10 (v0310-hand): an airstrip, anywhere along it
     }

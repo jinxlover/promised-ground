@@ -173,7 +173,7 @@ public sealed partial class WarPanels : IPlayPart
         Corner(c, ui);
         if (!_tree.Open && !Records.Open) MakeBar(c, ui, w); // v0.3.3 (v033-panel, H10): the Make bar, top left (WarPanels.MakeBar.cs)
         if (_tree.Open) { if (_treeAsked != _asked) { _treeAsked = _asked; _tree.Set(_makes, (s, size) => ui is Ui u ? u.Measure(s, size) : s.Length * size * 0.5f); } _tree.Draw(c, ui, w); return; } // the tree covers the rest
-        if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var b) && b.Side == Side.Humans && KindOf(b) is { } k) { Building(c, ui, at, b, k); at.X -= Wide + 8; }
+        if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var b) && b.Side == Side.Humans && KindOf(b) is { } k) { if (b.Ruin && k.Does == Purpose.Airstrip) c.ChosenBuilding = -1; /* v0.3.10 (v0310-hand): a strip taken down leaves nothing to show */ else { Building(c, ui, at, b, k); at.X -= Wide + 8; } }
         else if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var wb) && wb.Side != Side.Humans && KindOf(wb) is { } wk) { Warren(ui, at, wb, wk); at.X -= Wide + 8; } // v0.1.3 (look, #7)
         if (_supply) Supply(c, ui, at);
     }

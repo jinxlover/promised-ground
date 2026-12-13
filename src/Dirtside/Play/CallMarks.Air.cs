@@ -23,8 +23,6 @@ public sealed partial class CallMarks
     {
         var fit = Math.Max(1, (int)((aim.MapSize.Y + 2) / (RowTall + 2))); return new Vector2(CellAt(aim, Shown(aim) - 1).X + CellWide + 8 + k / fit * (RowWide + 4), aim.MapAt.Y + k % fit * (RowTall + 2));
     }
-    /// <summary>How far right the tiles and the row reach now.</summary>
-    private static float RightOf(CallAim aim) => aim.Choices is > 0 and var n ? RowAt(aim, n - 1).X + RowWide : CellAt(aim, Shown(aim) - 1).X + CellWide;
 
     /// <summary>The mouse on the row. True: it is, and nothing behind it answers.</summary>
     private bool RowHit(PlayInput input, CallAim aim)

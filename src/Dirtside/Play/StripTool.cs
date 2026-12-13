@@ -39,6 +39,7 @@ public sealed class StripTool
     {
         _now += input.Dt; var a = StripBook.Numbers(c); Piece = a.Piece; if (c.War is not { } war || c.BugsPlayed) { Close(); return Step.Closed; }
         if (input.Take("Escape") || input.RightPressed && !input.OverPanel) { input.RightPressed = input.RightReleased = input.RightDown = false; if (_from is null) { Close(); return Step.Closed; } Forget(); return Step.Open; }
+        if (_held && c.MapOpen) { if (_fresh) Forget(); else _held = _dragged = false; } // the big map opened with the button down: nothing is ordered; a line begun by a click before stays
         input.RightReleased = input.RightDown = false; var up = input.LeftReleased || !input.LeftDown; var at = input.OverPanel ? null : c.Ground(input.Mouse); _at = at ?? (_from is not null ? _at : null);
         if (_due) return Answer(c, war, input);
         if (_from is null) Ends(c, war, input);

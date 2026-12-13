@@ -32,7 +32,7 @@ Everything the player touches of the aircraft, the strip and the requests. Branc
 
 - **The bar** (`CallAim.Read`): Strike stands where the Bombing run stood, Cover and Lift come last (so 2, 6 and 7). The Bombing row is then load 8 and gives it its wait, price and why not. Nothing shades the Strike tile. Under it: "2 ready", "Hanging, 25 s", "None ready".
 - **What is sent** is the tile's row number, not its place; with the load, or land or ropes; with the squad; and with the far end for Strike and Cover (`CallAim.Orders`, the one place for all of them).
-- **The row beside the tiles** (`CallMarks.Air.cs`): the eight loads, each its number key, picture, name and how many are ready, seconds, or 0; or Land and Ropes. A column from the small map's top, so the hint line and the squads' cards stay clear; the Commander panel opens right of it.
+- **The row beside the tiles** (`CallMarks.Air.cs`): the eight loads, each its number key, picture, name and how many are ready, seconds, or 0; or Land and Ropes. A column from the small map's top, so the hint line and the squads' cards stay clear; the Commander panel opens above them all.
   1 to 8 (Lift: 1, 2) or a click; the same load again is the crew's choice. With Ctrl, Alt or Shift, and while the bar is lit, the numbers mean what they did. The load goes back to the crew's choice when Strike is put away; land or ropes stays.
 - **Strike:** drag, or click. Less than 7 points of mouse movement is a click, however far off the camera is. Before the click: the rules' own line at its width, its arrow, an arrowhead for each Sparrow, a thin red dashed edge as far as ours are in danger, red rings on ours inside, a white one on the man who will point; one label with the seconds or why not, the load, the bugs inside;
   the dashed ring of a known Rocket bug that reaches the line, and the line turns amber.
@@ -72,14 +72,15 @@ The four new fields stand at the ends of `CallInfo` and `CallGuess` (`WarView.cs
 |---|---|
 | `WarView.cs` (the contract's) | Four fields at the ends of `CallInfo` (Hanging) and `CallGuess` (Load, Sparrows, Trips). Protocol 9 still |
 | `Commands.cs`, `CommandsRts.cs`, `CommandsDraw.cs` | One line each: a map click armed with Strike, Cover or Lift in hand; `SendFromMap` hands it over; the hint line with a call in hand |
-| `CommandsAide.cs` | The Commander panel opens right of the calls (three columns of tiles reached under it) |
+| `CommandsAide.cs` | The Commander panel stands above the calls and the aim's words over them; further left, above the compass, where the orders' block would reach it |
 | `Ui.cs` | `Line` draws the same two passes without making garbage, for everybody |
 | `CallMarks.cs`, `CommandsCalls.cs`, `WarMap.Calls.cs` | This track's own: changed throughout. `CallAim.InHand` is worked out from the row's number; `From` is gone |
 | `interface.json`, `InterfaceData.cs` | Block `calls`: `row`, `rowWide`, `standing`, `noteSeconds` |
 | `WarBar.cs` | The tool held (one field), `StripHand`, its ghost and marks (a call each), the page's name, price per piece, help line; strips left out of the plain lines' outline and hover; `Over` as wide as the line; a snapped ghost and its undo spot |
-| `WarPanels.cs`, `WarMap.cs` | One calling line; one and one |
-| `Commands.cs` | `House`: a strip is under the mouse anywhere along it |
-| `CommandsIntent.cs` | "Mend this" (two places); a meeting point on a finished strip is the spot, not its middle |
+| `WarPanels.cs`, `WarMap.cs` | One calling line, and a fallen strip is let go; one and one |
+| `Commands.cs` | `House`: a strip is under the mouse anywhere along it, after whatever stands or lies on it |
+| `WarMap.cs` | A left button that went down on the ground is left alone over the map: for every tool, not only ours |
+| `CommandsIntent.cs` | "Mend this" (two places); a meeting point, and labourers told "Go here", on a finished strip: the spot, not its middle |
 | `CopyTool.cs`, `DeconstructTool.cs`, `FieldBook.cs` | Strips left out; "Hangar on it"; its price |
 | `InterfaceData.cs`, `interface.json` | Block `airstrip` (13 numbers of the window; as everything in that file, no line on the settings page) |
 | `GhostPass.cs`, `PlacesPart.cs` | `GhostHand.Clear` clears the strip's ghost; one call to draw it; strips left out of `Queue` |
@@ -96,7 +97,7 @@ All are the window's: made anew with each battle or loaded save (`PlayContext`, 
 | `StripBook._strips` (16), `_hangars` (32) | place in this answer | written over by `CopyStrips`, `CopyHangars` every 5 ticks; only the first n are read |
 | `StripTool` (the line, the end held, the last answer, its words) | nothing: the one line in hand | `Forget`: laid, right click, Esc; `Close`: put away or another thing taken in hand |
 | `StripTool._team` | a team's Number, 3 s at most | `Send`: told, or its time is over |
-| `StripGhost` (one answer, two lots of boxes; static) | nothing | `GhostHand.Clear`, every frame and when nothing is in hand; the lots are emptied at each `Draw` |
+| `StripGhost` (one answer, two lots of boxes; static) | nothing | `GhostHand.Clear`, every frame, when nothing is in hand, and when the battle is left (`WarBar.Dispose`); the lots are emptied at each `Draw` |
 | `CallAim._kept` (16, the rules' last answers), `_ask` (16), `Squads`, `SquadsAt` (16) | place among the squads in hand | `Let`: another call taken in hand, or put away. `_kept` holds for the very same question only, 5 ticks; the others are written over, only the first n are read |
 | `CallAim.Infos` (12) | place on the bar | written over by `Read` every frame |
 | `AirBook._craft` (64) | place in the list | written over by `CopyCraft` each tick |
@@ -111,13 +112,28 @@ All are the window's: made anew with each battle or loaded save (`PlayContext`, 
 Release build, whole: 0 errors, 18 warnings, as main, after each part. Number check: the same 266 old faults, none about strips or calls. **Not run:** tests and the game.
 **Garbage:** none made in a frame by the new files, by reading; words are made when the answer or the state changes.
 
+## Faults the reviewers found, all seven real and mended
+| Fault | Now |
+|---|---|
+| The ghost of a strip stayed in the next battle drawn (Spectate, behind the menu) | Cleared when a battle is left; the other ghosts in hand too |
+| A strip taken down left an empty panel | It is let go |
+| Several strips in hand: the buttons told one only | Deconstruct, Cancel and Keep it go to each. One with a hangar beside it is passed over; grey only when all have one. "Cancel" only when none has any ground levelled |
+| A crate on a strip's middle couldn't be clicked | What stands or lies on a strip comes first |
+| **A Strike being drawn flew when the mouse crossed the small map or the big one was opened, the button still down.** A long strip too | It waits for the button. Let go over the small map: to where it was last on the land, as over a panel. The big map opened meanwhile: the line goes, nothing is ordered |
+| Labourers told "Go here" on a strip walked to its middle | To the spot |
+| The Commander panel lay on the aim's words, and on the orders in a small window | Above them |
+
+Left as it is: in a very small window with the largest letters and many men's cards open, the Commander panel may still touch the Make bar or the orders.
+
 ## For DEV_NOTES
 - `StripBook.Of(c)` has the strips and hangars for every part of the window, asked once every 5 ticks, and their words. Use it; don't copy them again.
 - The land under the mouse is the old ground. To draw on a plane that isn't there yet, give `Ui.Project` the lift `height - c.Battle.Ground(x, z)`: both are metres above sea level (`StripTool.Stroke`).
 - `IUi.Ring` makes a little garbage at each call (a lambda); `Line`, `Line2`, `DashedRing` and `Fan` don't.
 - A call in hand is known by its row (`CallAim.Row`), never by its place on the bar: places move when a row appears. Make its order with `CallAim.Orders` and ask the rules with `CallAim.Ask`, which keeps the answer for 5 ticks.
 - Aircraft for the window: `AirBook.Of(c).Craft(war)`, asked once a tick for everybody.
-- What opens at the bottom left must start right of `CallAim.Right`: the bar grows with each call.
+- What opens at the bottom left must stand above the small map (`CallAim.MapAt.Y`, less 28 for the words over the calls): the bar grows to the right with each call.
+- A left button that went down on the ground is the ground's until it comes up, over panels (`Ui.Begin`) and over both maps (`WarMap._leftHere`). Whoever eats `LeftDown` in the middle of somebody else's drag makes the hands think it was let go.
+- What is static and drawn in the world (`GhostHand`, `StripGhost`) is cleared in the `Dispose` of the part that writes it: the next battle may be drawn without that part (Spectate, behind the menu).
 - The parts' `Update` and `Draw` run in the order of `IPlayPart.Order`: the maps (20) before the calls (48) before the hands (60). What the hands decide is seen by the map one frame later.
 - A building that may be built gets a place in `BuildingKinds`, the copy tool, the pipette, undo and the Field book by itself. One that has an order of its own must be left out of the copy tool, and refused as a `Build` at the host.
 - `BuildingInfo.Cost` 0 reads "Free" on the tile: a thing with a price of its own gets it in `BuildingKinds`.

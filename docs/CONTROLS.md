@@ -695,6 +695,7 @@ Human aircraft. What they are and why: `docs/v0310/20-aircraft-plan.md` 3 to 6. 
 | **1 to 8** while Strike is in hand | The load: 1 Cannon, 2 Bombs, 3 Small bombs, 4 Fire bombs, 5 Smoke, 6 Rockets, 7 Big bomb, 8 From the ship (the Bombing run, with its own five minutes). The same number again: the crew choose |
 | **Shift** as you let go | Keeps Strike in hand for the next line |
 | **Right click** or **Esc** | Puts it away |
+| The big map opened with the button still down | The line goes, nothing is sent. Strike stays in hand |
 | Left click on the small or the big map | The same, the crew's way in. Refused with "Ours are there" if any of ours is inside. The mouse on the map shows the line first, with the seconds or why not (over the loads, or in the big map's corner) |
 
 The ground shows the line at its true width with an arrow, the man who will point, bugs inside, **ours inside in red rings,** and the seconds, or why not: "Nobody sees it", "No Sparrow ready", "No shells", "Strip cut", "Bugs on the strip". A thin red dashed edge shows how far it is dangerous to ours. A known Rocket bug near turns the line's edge amber. You may still send it.

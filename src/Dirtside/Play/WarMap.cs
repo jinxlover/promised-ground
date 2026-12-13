@@ -44,7 +44,9 @@ public sealed partial class WarMap : IPlayPart
     {
         if (c.Sight is not { } s) return; Little = MathF.Max(120, Look.Size * (c.Prefs?.SmallMapShare ?? 1)); _layers = c.Prefs?.MapLayers ?? MapLayer.All; _now += input.Dt; _mouse = input.Mouse; if (!input.Ctrl && !input.Alt && !c.BarOpen && input.Take(c.Map["map"])) Open(c, s, !_open); if (_open && input.Pressed.Contains("Escape")) { input.Take("Escape"); _open = false; }
         if (c.ResearchOpen && !_open) return; // v0.1.8 (ui, item 13): the small map is hidden under the open research tree
-        _look = c.At; _viewWide = c.Camera.ViewWidthMetres; Lay(s); if (Rtsui(c, input)) return; if (!input.LeftDown) _looking = false; if (!input.MiddleDown) _pan = false; var over = !input.OverPanel && In(input.Mouse, _at, _size); if (input.LeftReleased && _open && over && _pressed.X > 0 && Vector2.Distance(_pressed, input.Mouse) < 7) { c.Go(OnMap(input.Mouse), MathF.Min(c.Camera.ViewWidthMetres, 900)); _open = false; _pressed = default; input.LeftReleased = false; input.LeftDown = false; input.OverPanel = true; return; }
+        _look = c.At; _viewWide = c.Camera.ViewWidthMetres; Lay(s);
+        if (input.LeftPressed) { _leftHere = _open || In(input.Mouse, _at, _size); _pressed = default; } else if (!input.LeftDown && !input.LeftReleased) _leftHere = false; // v0.3.10 (v0310-hand): whose the left button is until it comes up
+        if (Rtsui(c, input)) return; if (!input.LeftDown) _looking = false; if (!input.MiddleDown) _pan = false; var over = !input.OverPanel && In(input.Mouse, _at, _size); if (input.LeftReleased && _open && over && _pressed.X > 0 && Vector2.Distance(_pressed, input.Mouse) < 7) { c.Go(OnMap(input.Mouse), MathF.Min(c.Camera.ViewWidthMetres, 900)); _open = false; _pressed = default; input.LeftReleased = false; input.LeftDown = false; input.OverPanel = true; return; }
         if (!over && !_looking && !_pan && !(_open && !input.OverPanel)) return;
         if (_open)
         {
@@ -56,9 +58,10 @@ public sealed partial class WarMap : IPlayPart
         else { if (input.Wheel != 0 && over) _across = Span(input.Wheel > 0 ? _across / 2 : Shown(s) * 2, s); /* v0.3.3 (v033-playtest, P4): wheel up closer (to smallMap.nearest), down wider (to the whole planet) */ if (input.LeftPressed) _looking = true; if (_looking) { var to = OnMap(input.Mouse); var h = (float)s.Half; to = Vector2.Clamp(to, new(-h), new(h)); c.Jump(to, 0); } } // v0.1.1 (note 17): at once, ending a glide or following
         if (input.RightPressed && over) { var to = OnMap(input.Mouse); if (c.Send is { } send && send(to, input)) { _sent = to; _sentAt = _now; } }
         // Nothing here is meant for the ground behind it.
-        input.LeftPressed = input.RightPressed = false; input.LeftReleased = input.RightReleased = false; input.Wheel = 0; input.OverPanel = true; input.LeftDown = false;
+        input.LeftPressed = input.RightPressed = false; input.RightReleased = false; input.Wheel = 0; input.OverPanel = true;
+        if (_leftHere) input.LeftReleased = input.LeftDown = false; // v0.3.10 (v0310-hand): a drag that began on the ground goes on over the map, as over a panel (Ui.Begin); taken away, the hands thought it was let go, and a strike being drawn flew
     }
-    private Vector2 _sent; private float _sentAt = -9;
+    private bool _leftHere; private Vector2 _sent; private float _sentAt = -9;
 
     // ---- v0.1.2 (rtsui): B13 gap 16 (an armed order given with a left click on the map), gap 39 (the compass: it turns with the view; a click resets it), gap 41 (layers on the big map).
     private int _layers = MapLayer.All; private static readonly (int Bit, string Says)[] Layers = [(MapLayer.Ore, "Ore"), (MapLayer.Lines, "Lines"), (MapLayer.Ours, "Ours"), (MapLayer.Bugs, "Bugs")];

@@ -69,9 +69,9 @@ public sealed partial class CallMarks : IPlayPart
     public void Update(PlayContext c, PlayInput input)
     {
         _clock += input.Dt; var aim = CallAim.Of(c); aim.Read(c.Me == Side.Humans ? c.War : null); _over = _rowOver = -1;
-        if (!BarShown(c, aim)) { aim.Bar = false; aim.LitFor = 0; aim.Right = 0; return; } // v0.3.3 (v033-panel, P2): lit only while it can be seen
+        if (!BarShown(c, aim)) { aim.Bar = false; aim.LitFor = 0; return; } // v0.3.3 (v033-panel, P2): lit only while it can be seen
         if (aim.Bar && InterfaceData.Now.Calls.LitSeconds > 0) { aim.LitFor -= input.Dt; if (aim.LitFor <= 0) { aim.Bar = false; aim.LitFor = 0; } } // no pick in time: it goes out by itself
-        aim.Right = RightOf(aim); if (RowHit(input, aim)) return; // v0.3.10 (v0310-hand): the loads, land or ropes
+        if (RowHit(input, aim)) return; // v0.3.10 (v0310-hand): the loads, land or ropes
         var size = new Vector2(CellWide, CellTall - TileGap);
         for (var k = 0; k < Shown(aim); k++)
         {

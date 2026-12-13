@@ -757,5 +757,5 @@ public sealed class WarBar : IPlayPart
     /// <summary>An arrow on the ground from a place, so long, pointing along f.</summary>
     private static void Arrow(IUi ui, Vector2 from, Vector2 f, float length, Vector4 ink) { var tip = from + f * length; var r = new Vector2(f.Y, -f.X); ui.Line(from, tip, ink, 2); ui.Line(tip, tip - f * 0.35f + r * 0.25f, ink, 2); ui.Line(tip, tip - f * 0.35f - r * 0.25f, ink, 2); }
 
-    public void Dispose() { }
+    public void Dispose() => Places.GhostHand.Clear(); // v0.3.10 (v0310-hand): what was in hand is static and would stand in the next battle drawn without a build bar (Spectate, behind the menu)
 }
