@@ -259,6 +259,7 @@ public sealed class Hearing
                 case HappeningKind.Death: anyDeath = true; Offer(_deaths, sim, tickTime, h, _humanDeath, need: Need.Death); break;
                 case HappeningKind.Built: Offer(_misc, sim, tickTime, h, SideOf(war, atWar, kinds, h.What) == Side.Bugs ? _builtTheirs : _builtOurs); break;
                 case HappeningKind.Wrecked: Offer(_misc, sim, tickTime, h, _wrecked); break;
+                case HappeningKind.Fire when h.Other == Happening.PutOut: FirePutOut(h, tickTime); break; // v0.3.10: a missile came down on it
                 case HappeningKind.Fire: AddFire(h, tickTime, Math.Abs(h.X - _canX) + Math.Abs(h.Z - _canZ) < 1 ? Burns.Strip : _air.AtWreck(h) ? Burns.Wreck : Burns.Fire); break; // v0.3.10 (issue 92): which fire
                 case HappeningKind.Spray: Offer(_misc, sim, tickTime, h, _glueSplash); break;
                 case HappeningKind.Smoke or HappeningKind.Gas when h.Other == Happening.BlownAway: break; // v0.3.10 (v0310-cover): a cloud blown away, nothing burst
@@ -628,6 +629,15 @@ public sealed class Hearing
             }
         }
         k = _fireNext++ % _fireX.Length; _fireX[k] = h.X; _fireZ[k] = h.Z; _fireUntil[k] = until; _fireIs[k] = what; _fireMany[k] = 1;
+    }
+    /// <summary>v0.3.10: the fire there was put out: its crackle ends. Those of one drop sound as one in their middle: that ends with the last of them.</summary>
+    private void FirePutOut(in Happening h, double tickTime)
+    {
+        var join = AudioData.Current.Air.FireJoin; var k = -1; var best = double.MaxValue; for (var i = 0; i < _fireX.Length; i++)
+        {
+            if (_fireUntil[i] <= tickTime || _fireIs[i] == Burns.Tins) continue; double dx = _fireX[i] - h.X, dz = _fireZ[i] - h.Z, d = dx * dx + dz * dz, most = _fireIs[i] == Burns.Fire ? 2 : join; if (d > most * most || d >= best) continue; best = d; k = i;
+        }
+        if (k >= 0 && --_fireMany[k] <= 0) _fireUntil[k] = tickTime;
     }
     private SoundDef FireSound(Burns what) => what switch { Burns.Strip => _air.FireStrip, Burns.Tins => _air.SmokeRun, Burns.Wreck => _air.WreckBurns, _ => _fire };
 

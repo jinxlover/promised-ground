@@ -98,12 +98,12 @@ public sealed partial class BattleSim
     /// <summary>How long one that is up stays there yet (s): its time, or until the coal it took along is burnt.</summary>
     private float KeptLeft(in KeptSlot v, float now) => MathF.Min(_d.Craft.KeepFor - (now - v.Since), _d.Craft.KeepCoal > 0 ? v.Coal * 60 / _d.Craft.KeepCoal : float.MaxValue);
 
-    /// <summary>Once a second: whose time is over goes home, and whoever is up for a strip that is gone, or with a Rocket bug's ring over the ship.</summary>
+    /// <summary>Once a second: whose time is over goes home, and whoever is up for a strip that is gone; with a Rocket bug's ring over the ship everybody, those too that only left because of Bomber bugs (RaidStep ends those else).</summary>
     private void KeepEnds(float now)
     {
         var ring = false; var asked = false; for (var k = 0; k < _kept.Length; k++)
         {
-            ref readonly var v = ref _kept[k]; if (v.Strip == 0 || !v.Up || !Aloft(_craft[k])) continue; if (!asked) { asked = true; ring = KeptRing(); } if (ring) HomeCraft(k, CraftWhy.RocketBug); else if (KeptLeft(v, now) <= 0 || StripAt(v.Strip) < 0) HomeCraft(k, CraftWhy.None);
+            ref readonly var v = ref _kept[k]; if (v.Strip == 0 && !v.Raid || !v.Up || !Aloft(_craft[k])) continue; if (!asked) { asked = true; ring = KeptRing(); } if (ring) HomeCraft(k, CraftWhy.RocketBug); else if (v.Strip != 0 && (KeptLeft(v, now) <= 0 || StripAt(v.Strip) < 0)) HomeCraft(k, CraftWhy.None);
         }
     }
 

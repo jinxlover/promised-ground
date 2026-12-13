@@ -149,6 +149,14 @@ public sealed partial class BattleSim
         if (next >= 0) { var h = _houses[m.Mail[next].Nest]; g.ToX = h.X; g.ToZ = h.Z; } return next;
     }
 
+    /// <summary>v0.3.10: no letter for this nest is worth anything any more, waiting or on its way: a later order was given it on the spot (tunnels: its Tunnel bug may dig all the same), or its place is another nest's now (tunnels too).</summary>
+    private void DropMail(int nest, bool tunnels) { var mail = _hive.Mail; for (var j = 0; j < mail.Length; j++) { if (mail[j].Nest != nest || mail[j].Dig >= 0 && !tunnels) continue; mail[j] = default; mail[j].Nest = -1; } }
+    /// <summary>v0.3.10: an order for this nest is decided, or waits in a mailbox, or is on its way with a messenger.</summary>
+    private bool OrderOut(int nest)
+    {
+        var seat = _hive.Seat; for (var k = 0; k < seat.Count; k++) if (seat.Pending[(seat.Head + k) % Seat.Ring].Group == nest) return true; foreach (ref readonly var l in _hive.Mail.AsSpan()) if (l.Nest == nest && l.Dig < 0) return true; return false;
+    }
+
     /// <summary>The messenger carrying a place's letters died: they are lost.</summary>
     private void DropLetters(int place) { var m = _hive; var at = place * HiveMind.MailEach; if (at < 0 || at + HiveMind.MailEach > m.Mail.Length) return; for (var j = at; j < at + HiveMind.MailEach; j++) if (m.Mail[j].Nest >= 0 && m.Mail[j].Taken) { m.Mail[j] = default; m.Mail[j].Nest = -1; } }
 

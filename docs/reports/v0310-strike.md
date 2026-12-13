@@ -128,6 +128,21 @@ Nothing of the issue is knowingly missing. **None of it has been run:** the flig
 - `CraftView.Why` gives Wait before Why. At great speed the window may look only after the aircraft has begun to wait for the strip: then no reason stands over the line, only "Called off".
 - Merge with cover and lift: rows of `calls`, the one line each in `CraftFly.cs`, the three `...Stays` hooks, the end of `CraftWhy`.
 
+## After the whole-release review
+All eight faults it found here are mended, each at its cause. **Not run.**
+1. **Who pointed a line out** was kept by his place in the list, and nobody told it when he moved. Lines, what falls, rockets and fires now go with him to his new place, and with the place freed nobody pointed (`PointerMoves`, from
+   `StrikeClears`). `Stung` learns nothing from a place that is empty. So the Hive no longer notes a man in the middle of the map.
+2. **A fire put out by a missile** is told to the picture and the sound (`Happening.PutOut`, Other -3 of a Fire): the flames die down in 3 s, the crackle ends. Only where the viewer watches.
+3. **Clinker** goes on with the aircraft's own speed. It fell straight down: the way flown was read before the aircraft had flown that tick.
+4. **Bugs burnt by fire bombs** count as killed from the air, so the Hive learns it was bombed.
+5. A Rocket bug that boils over as it dies is hidden from us where nobody of ours watches.
+6. A burst that does buildings no harm leaves them alone (`BlastWalls`): a missile beside a half ruined building set it alight.
+7. Fire bombs do a fifth to the Hive's headquarters, as bombs do, and their own `vsBuildings` (0.5) counts now. It did nothing before: they burnt buildings with the flamer's 0.8.
+8. A burst nobody pointed out carries its aircraft's Number, not body 0's. So does a load that goes up in a wreck.
+
+Lines in others' files: `View.cs` (`PutOut`), `Sight.cs` (`Hides`, 2 and 5), `Build.cs` (6), `BugRules.cs` (7), `CraftDown.cs` (8), `Hive.cs` (1), `EffectsPart.cs`, `LiveVolumes.cs`, `FxParticles.cs`, `PlaySound.cs`, `WarGround.cs`,
+`CommentPart.Happens.cs`, `SettingsCounts.cs` (2). No new array: `StrikeClears` now answers for bodies too.
+
 ## For DEV_NOTES
 - A call flown by our own aircraft never goes through the ship's rules: `FliesCall`, and the hooks of `Overhead.cs`.
 - Ask the rules about a strike with `GuessCall`: the order asks the very same function (`PlanStrike`), so the ghost and the order agree.

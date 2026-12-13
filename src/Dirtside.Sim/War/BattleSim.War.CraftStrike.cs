@@ -40,7 +40,19 @@ public sealed partial class BattleSim
 
     partial void StrikeClears(KeptBy what, int at, int from)
     {
+        if (what == KeptBy.Body) { if ((uint)at < (uint)FirstBug) PointerMoves(at, from); return; }
         if (what == KeptBy.Craft && (uint)at < (uint)_strike.Length) _strike[at] = default; else if (what == KeptBy.Strip && (uint)at < 32) _stripBugs &= ~(1u << at); else if (what == KeptBy.Hangar && (uint)at < 32) _noHands &= ~(1u << at);
+    }
+
+    /// <summary>Lines, what falls, rockets and fires keep the place of the man who pointed them out. He has another place now (from, or below 0: his place is freed or somebody else's): they go with him, or nobody pointed. What isn't
+    /// an aircraft's keeps the place when it is freed: its Blast wants a body (Stung looks whether he is gone).</summary>
+    private void PointerMoves(int at, int from)
+    {
+        var moved = from >= 0; var was = moved ? from : at; var now = moved ? at : -1;
+        for (var j = 0; j < _calls.Length; j++) { ref var c = ref _calls[j]; if (!c.On || !moved && !OurLine(c)) continue; if (c.By == was) c.By = now; if (c.Marker == was) c.Marker = now; }
+        for (var n = 0; n < _flyN; n++) if (_fly[n].By == was && (moved || FromCraft(_fly[n].What))) _fly[n].By = now;
+        for (var n = 0; n < _rocketN; n++) if (_rockets[n].By == was && _rockets[n].Kind == 2 /* a man's own rocket ends in the picture by the Id it was fired under, which his old place keeps */) _rockets[n].By = now;
+        for (var n = 0; n < _fireN; n++) if (_fires[n].By == was && _fires[n].All && (moved || _fires[n].Ours)) _fires[n].By = now;
     }
 
     /// <summary>The place in _calls of the line with this Serial, or -1.</summary>

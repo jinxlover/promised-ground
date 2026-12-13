@@ -73,13 +73,19 @@ public sealed partial class BattleSim
     /// <summary>The computer Hive: its first once its bugs have seen an aircraft of ours, the next not before snuffer.every seconds.</summary>
     private bool SnufferGrow()
     {
-        var m = _hive; var w = _w!; if (!_airSeen || SnufferKind < 0 || m.Places.Count == 0 || _snufferRaised > 0 && (_tick + 1 - _snufferRaised) * Dt < Sn.Every || NestMakeOf(NestSnuffer) is not { } make || !CanPay(Side.Bugs, make.Cost)) return false;
-        var p = m.Places[0]; var size = _d.Household.Size; var total = 0; foreach (var q in m.Places) if (q.State == HivePlace.Standing) total += q.Bugs;
-        if (p.State != HivePlace.Standing || w.Hive.Ruin || (_tick + 1 - _airSince) * Dt < make.Seconds /* its first is grown from when an aircraft was first seen: the ordinary households start the place's own clock (LastRaise) again long before this */ || p.Bugs + size > p.Room || total + size > _d.Hive.Most || SnufferMakeWhy(0).Length > 0) return false;
+        if (!SnufferMay(out var make) || !CanPay(Side.Bugs, make.Cost)) return false; var m = _hive; var p = m.Places[0]; var size = _d.Household.Size;
         var at = FreeHouse(); if (at < 0) return false; var spot = SpotFor(0, at); Pay(Side.Bugs, make.Cost); var got = RaiseNest(size, SeamFor(), spot.X, spot.Y, -1, NestSnuffer); if (got < 0) { PayBack(Side.Bugs, make.Cost); return false; }
         var h = _houses[got]; m.Seat.Forget(got); m.PlaceOf[got] = 0; SetDoing(got, HiveMind.Home); m.Wild[got] = false; m.Cut[got] = -1; if (PlaceAwake(got)) h.Awake = true;
         p.LastRaise = _tick; p.Bugs += h.Able; p.Nests++; m.Raised++; m.PaidNests++; for (var i = h.First; i < h.First + h.Used; i++) m.Grown[_b[i].Shell]++;
         _snufferRaised = (int)_tick + 1; Think("A Rocket bug is grown", spot.X, spot.Y); return true;
+    }
+
+    /// <summary>It would grow one now if it had the goods: SnufferGrow, and whether it is worth saving for one (SnufferSaves).</summary>
+    private bool SnufferMay(out BattleData.MakeData make)
+    {
+        make = null!; var m = _hive; if (!_airSeen || SnufferKind < 0 || m.Places.Count == 0 || _snufferRaised > 0 && (_tick + 1 - _snufferRaised) * Dt < Sn.Every || NestMakeOf(NestSnuffer) is not { } row) return false;
+        make = row; var p = m.Places[0]; var size = _d.Household.Size; if (p.State != HivePlace.Standing || _w!.Hive.Ruin || (_tick + 1 - _airSince) * Dt < row.Seconds /* its first is grown from when an aircraft was first seen: the ordinary households start the place's own clock (LastRaise) again long before this */ || p.Bugs + size > p.Room) return false;
+        var total = 0; foreach (var q in m.Places) if (q.State == HivePlace.Standing) total += q.Bugs; return total + size <= _d.Hive.Most && SnufferMakeWhy(0).Length == 0;
     }
 
     /// <summary>The computer Hive sends one to stand behind its front, where our aircraft have passed most. None of ours known, or the front at its door: it stays at home.</summary>

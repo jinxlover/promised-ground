@@ -56,7 +56,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < w.Buildings.Count; k++)
         {
             var s = w.Buildings[k]; if (s.Ruin || s.Side == side || s.Side == Side.Nobody || s.Long > 0) continue; var d = KindOf(s); if (d.Does == Purpose.BugHole) continue; /* lines (trenches, banks, fences) don't burn */
-            var reach = r + (d.HalfWide <= 0 ? 4 : 0); var big = MathF.Max(d.HalfWide, d.HalfDeep) * 1.42f + reach; if (MathF.Abs(s.X - x) > big || MathF.Abs(s.Z - z) > big) continue; var e = Edge(s, x, z, out _); if (e > reach) continue; Burns(s, damage * (1 - 0.4f * MathF.Min(1, e / reach)), x, z, by, at);
+            var reach = r + (d.HalfWide <= 0 ? 4 : 0); var big = MathF.Max(d.HalfWide, d.HalfDeep) * 1.42f + reach; if (MathF.Abs(s.X - x) > big || MathF.Abs(s.Z - z) > big) continue; var e = Edge(s, x, z, out _); if (e > reach) continue; Burns(s, damage * OnHeart(d) /* v0.3.10 (v0310-strike) */ * (1 - 0.4f * MathF.Min(1, e / reach)), x, z, by, at);
         }
     }
 

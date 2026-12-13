@@ -92,7 +92,7 @@ public sealed partial class BattleSim
         for (var j = 0; j < _cook.Length; j++)
         {
             ref var q = ref _cook[j]; if (q.What == 0 || _tick < q.At) continue; var now = q; q = default; // emptied first: what it brings down may lay another here
-            _nobodys = true; Blast(now.X, now.Z, 0.5f, now.What, by: 0, struck: -1, at: 0, size: now.Kg); _nobodys = false;
+            var first = _h.Count; _nobodys = true; Blast(now.X, now.Z, 0.5f, now.What, by: 0, struck: -1, at: 0, size: now.Kg); _nobodys = false; NamesCraft(first, now.What, 0); /* not body 0's */
         }
     }
 

@@ -107,6 +107,7 @@ public sealed partial class EffectsPart : ILivePart, IFrameLights
                 case HappeningKind.Shot when Laser(h): LaserShot(c, h, at); break; // v0.1.2 (lasers W2): the emitter's bloom only
                 case HappeningKind.Shot: Shot(c, h, at, n + 1 < all.Length && all[n + 1].Kind == HappeningKind.Hit && all[n + 1].Body == h.Other, bodies); break;
                 case HappeningKind.Hit when hitsLeft-- > 0: Hit(c, h, at, bodies); break;
+                case HappeningKind.Fire when h.Other == Happening.PutOut: { var place = c.Place(h.X, h.Z); _volumes.PutOut(place, h.What, at); _particles.PutOut(place, h.What, at); break; } // v0.3.10: a missile came down on it
                 case HappeningKind.Fire:
                 {
                     var size = h.Size > 0 ? h.Size : 2.6f; var seconds = h.What > 0 ? h.What : 25; var place = c.Place(h.X, h.Z, h.Lift);

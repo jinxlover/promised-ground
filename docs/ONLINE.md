@@ -592,7 +592,8 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
   yet: medics' lifter (16.2).
 - `CraftView`, at its very end (hand): Rounds (u16), Rockets (u8): what a Billygoat's gun and pods hold; Passes (u8): for how many passes a Sparrow still has its Load; Belts (u8): for how many its cannon has shells. All 0 for the bugs.
 - A Smoke or Gas happening with Other -2 (`BattleSim.Blown`): no new cloud; the one that stands there ends in What seconds (an aircraft's wind). Either side gets it only where it watches (`Hides`), and none starts where none is drawn.
-- A Shot or a Bolt with a Body below 0 comes from an aircraft (its Number below nought). The bugs' eyes get it only where they watch (`Hides`).
+- A Fire happening with Other -3 (`Happening.PutOut`): nothing new burns; the fire that stands there dies down in What seconds (a Rocket bug's missile came down on it). Either side gets it only where it watches.
+- A Shot or a Bolt with a Body below 0 comes from an aircraft (its Number below nought). The bugs' eyes get it only where they watch (`Hides`). So does a Blast of an aircraft's load that no man of ours pointed out, or of a load that goes up in its wreck.
 
 **A lifter's work** (v0310-lift; the ship's guest only, but for the men on the ground).
 - A `Call` of kind Lift is never in the calls' list (no `CallNow`, no smoke, no man who points). `group` a squad, or the head of squads that go together: they are fetched, always by landing, and set down (`dir` 0) or roped down (`dir` 1);

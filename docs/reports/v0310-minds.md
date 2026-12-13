@@ -16,7 +16,7 @@ It knows only what its linked bugs see. No new lesson.
 | When | What |
 |---|---|
 | Our aircraft kill its bugs | It remembers where, 900 s. It knows then that there are aircraft, also if none was seen |
-| Bombed, a Hearth stands, fewer than three Rocket bugs | Ordinary nests leave the price of one in the store for up to 300 s, once for each it may grow. Before, they took the copper first |
+| Bombed, a Hearth stands, fewer than three Rocket bugs | Ordinary nests leave the price of one in the store for up to 300 s, once for each it may grow, from the bombing or from when the next may be grown if that is later. Before, they took the copper first |
 | It sees laid planks of a strip | Known by piece, as it is hundreds of metres long. Aimed at where planks lie whole |
 | It sees an aircraft in the open | Counts as a few of ours on wheels: defence and attacks go there. Men in an aircraft overhead no longer count as men on the ground there |
 | It knows a hangar or strip | Worth 6 and 5 to its ground attacks, 2 more while a bombing is fresh. Bomber bugs fly at them before a gun as far off |
@@ -103,6 +103,21 @@ The first part also changed `WayMaps.cs` and `PlanetLand.cs`. `WarView.cs`, `Vie
 Release build, whole, after the review's fixes: 0 errors, the 18 old warnings. Number check: the same 266 old faults, none about this. Save check: the one old fault (`s_postsFull`). **Not run:** tests, the game, saving with a nest down a hole, anything online. Whether a war saved before this still loads was not tried.
 **Garbage:** by reading, none a tick; two lists by household are made once; words when something is decided.
 **Cost:** with no aircraft, a look through 64 places a tick. Each awake bug asks how far the aircraft on the ground are. The computer's strip reads some 4,000 heights a thought while it looks for a place, at most about 2.5 minutes, then rests.
+
+## After the whole-release review
+All seven faults it found here are mended. **Not run.**
+1. **The nest sent for planks** was given up before its order reached it, and the order then landed all the same. Its time on the way counts from when the order reaches it (`PlanksGo`), and is never shorter than half as long again as
+   the way takes. An order that is lost with its messenger, or takes longer than `plankOrder` (new, 1,800 s), ends it. An order given on the spot now voids what is still in the mail for that nest (`DropMail`, from `FlushHand`).
+   Found with it: a scouting nest of a colony was called home before its order had come, and left only because the late letter still landed. Now it waits for the letter, and comes home when it has looked.
+2. **Saving for a Rocket bug** holds ordinary nests back only while one could be grown but for the goods (`SnufferMay`, shared with `SnufferGrow`), and only over goods a nest takes.
+   The 300 s count from when the next one may be grown, if that is later than the bombing (`SavesFrom`): the first is grown 480 s after an aircraft was first seen, so counted from the bombing nothing was ever saved for it.
+3. The computer's humans end Keep up when they have too few rifle squads.
+4. A Tunnel bug chosen for a tunnel doesn't hide in a hole while its order is on the way.
+5. Aircraft up because of Bomber bugs go home, too, when a Rocket bug's ring reaches the ship.
+6. Nests hide from a marked line whatever it carries, smoke too.
+7. A dead nest's letters go when its place is used again (`MindClears`).
+
+Lines in others' files: `Snuffer.cs`, `CraftKeep.cs`, `HiveMail.cs`, `HiveHand.cs`, `HiveDig.cs`, `HiveWar.cs` (one each). No new array: `PlankParty` has two more fields, emptied with it.
 
 ## Left
 - **Spectate (93):** the battle there is a script on both sides, so neither mind plays. Biting and smoke work in it; hiding doesn't come up, as its nests are always attacking.
