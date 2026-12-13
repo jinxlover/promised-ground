@@ -28,7 +28,7 @@ public sealed partial class AirPart
         // The fans blow down to hover and are tilted ahead by how fast it flies; a little back to brake.
         Toward(ref f.Arm, slows ? -0.15f : Math.Clamp(v.Speed / MathF.Max(1, Row(_c, v.Kind)?.Speed ?? 40), 0, 1), 0.7f * dt);
         Toward(ref f.Flap, v.Doing switch { CraftDoing.Landing => 1, CraftDoing.Rolling or CraftDoing.Climbing or CraftDoing.Attacking => 0.5f, _ => 0 }, 0.35f * dt); Toward(ref f.Brake, v.Doing == CraftDoing.Landing && slows ? 1 : 0, 2 * dt);
-        Toward(ref f.Bay, v.Doors, 2 * dt); Toward(ref f.Side, v.Ropes ? 1 : v.Doors, dt); Toward(ref f.Ramp, v.Doing == CraftDoing.Landed ? v.Doors : 0, 0.7f * dt); Toward(ref f.Rope, v.Ropes ? 1 : 0, (v.Ropes ? 0.9f : 0.5f) * dt);
+        Toward(ref f.Bay, v.Doors, 2 * dt); var open = Guns(ref f, m, dt); Toward(ref f.Side, open ? 1 : v.Doors, dt); Toward(ref f.Ramp, v.Doing == CraftDoing.Landed ? v.Doors : 0, 0.7f * dt); var hangs = v.Ropes && v.Doing == CraftDoing.Ropes; /* Ropes says how they will get down, Doing that they do */ Toward(ref f.Rope, hangs ? 1 : 0, (hangs ? 0.9f : 0.5f) * dt);
         if (f.Clinker > 0) f.Clinker = MathF.Max(0, f.Clinker - dt / 1.5f); // a box fell: its flap drops open and shuts again
         if (f.Low) f.Rolled = (f.Rolled + v.Speed * MathF.Min(dt, 1) / m.WheelRadius) % MathF.Tau;
         var runs = v.Doing switch { CraftDoing.Parked => 0f, CraftDoing.Landed => 0.45f, CraftDoing.Readying => 0.6f, _ => 1f }; var turns = Look(_c).FanTurns * 360;
@@ -43,7 +43,7 @@ public sealed partial class AirPart
             {
                 AirMove.Arm => f.Arm >= 0 ? o.From * f.Arm : o.To * MathF.Min(1, -f.Arm / 0.15f), AirMove.Fan => _spin[k * 4 + Math.Min(3, o.Engine)] * o.Spins, AirMove.Flap => o.To * f.Flap, AirMove.Brake => o.To * f.Brake, AirMove.Bay => o.To * f.Bay,
                 AirMove.SideDoor => o.To * f.Side, AirMove.Clinker => o.To * MathF.Min(1, 3 * f.Clinker), AirMove.Leg => o.To * (1 - Math.Clamp(v.Wheels, 0, 1)), AirMove.Wheel => -f.Rolled * deg, AirMove.Ramp => o.To * f.Ramp,
-                AirMove.Turret => Math.Clamp(v.GunYaw * deg, o.From, o.To), AirMove.Gun => Math.Clamp(v.GunPitch * deg, o.From, o.To), _ => o.Rest,
+                AirMove.Turret => Math.Clamp(v.GunYaw * deg, o.From, o.To), AirMove.Gun => Math.Clamp(v.GunPitch * deg, o.From, o.To), AirMove.LampTurn or AirMove.Lamp or AirMove.DoorArm or AirMove.DoorTurn or AirMove.DoorGun or AirMove.Hook or AirMove.Winch => Hand(f, m, o, a[j], dt), _ => o.Rest,
             };
         }
     }
@@ -62,14 +62,15 @@ public sealed partial class AirPart
 
     private void Draw(in Flown f, int k, AirModel m, Vector3 at, Quaternion turn, Vector3 was, Quaternion turnWas)
     {
-        var pass = _pass!; var n = m.Joints.Length; if (!pass.Open(at + Vector3.Transform(m.Middle, turn), Wide(m), !f.Low)) return; pass.Add(Hurt(f.V) ? m.Hurt : m.Hull, at, turn, was, turnWas); pass.Add(m.Glass, at, turn, was, turnWas, 1, 1); // near, its panes are left out: the crew sit behind them
+        var pass = _pass!; var n = m.Joints.Length; if (!pass.Open(at + Vector3.Transform(m.Middle, turn), Wide(m), !f.Low)) return; pass.Add(Hurt(f.V) ? m.Hurt : m.Hull, at, turn, was, turnWas); pass.Add(m.Glass, at, turn, was, turnWas, Manned ? 1 : 0, 1); // near, its panes are left out: the crew sit behind them
         Pose(m, _angle.AsSpan(k * AirModel.MostJoints, n), at, turn, _at, _turn); Pose(m, _angleWas.AsSpan(k * AirModel.MostJoints, n), was, turnWas, _was, _turnWas);
         for (var j = 0; j < n; j++) pass.Add(m.Joints[j].Mesh, _at[j], _turn[j], _was[j], _turnWas[j], 0, m.Joints[j].Far ? 2 : 1);
         if (f.Rope > 0.02f) foreach (var r in m.Ropes)
         {
             pass.Add(m.Rope, at + Vector3.Transform(r, turn), turn, was + Vector3.Transform(r, turnWas), turnWas, 0, 1, f.Rope); var foot = r - Vector3.UnitY * (m.RopeLong * f.Rope); pass.Add(m.RopeEnd, at + Vector3.Transform(foot, turn), turn, was + Vector3.Transform(foot, turnWas), turnWas, 0, 1);
         }
-        Hangs(f, m, at, turn, was, turnWas);
+        if (f.Hook > 0.02f) pass.Add(m.Cable, at + Vector3.Transform(m.CableAt, turn), turn, was + Vector3.Transform(m.CableAt, turnWas), turnWas, 0, 1, f.Hook / m.CableLong);
+        Hangs(f, m, at, turn, was, turnWas); Crew(f, k, m, at, turn, was, turnWas); Shines(f, m);
     }
 
     /// <summary>The radius of a sphere round an aircraft, whatever its pieces do.</summary>
@@ -96,7 +97,7 @@ public sealed partial class AirPart
             ref readonly var r = ref _rounds[i]; if (r.Serial <= last || r.Kind == RoundKind.Dart) continue; _lastRound = Math.Max(_lastRound, r.Serial);
             if (!_begun || r.Kind is not (RoundKind.FlightBomb or RoundKind.SmallBomb or RoundKind.FireCan or RoundKind.SmokeCan or RoundKind.BigBomb)) continue; var k = Near(r.FromX, r.FromY, r.FromZ, false); if (k >= 0) _flown[k].Let++;
         }
-        foreach (ref readonly var h in c.Sim.Happenings) { if (h.Kind != HappeningKind.Shot || h.What != 11 /* the rules' SalvoShot */ || h.Body >= 0 /* a truck's */) continue; var k = Near(h.X, c.Sim.Ground(h.X, h.Z) + h.Lift, h.Z, true); if (k >= 0) _flown[k].Let++; }
+        foreach (ref readonly var h in c.Sim.Happenings) { if (h.Kind != HappeningKind.Shot || h.Body >= 0 /* a man's, a truck's */) continue; if (h.What == 1 /* the squads' machine gun: a door gun's */) { DoorFires(h); continue; } if (h.What != 11 /* the rules' SalvoShot */) continue; var k = Near(h.X, c.Sim.Ground(h.X, h.Z) + h.Lift, h.Z, true); if (k >= 0) _flown[k].Let++; }
     }
 
     private int Near(double x, double y, double z, bool rocket)

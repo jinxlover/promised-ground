@@ -40,6 +40,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         public int Holder; public byte MoveWas; public float MoveT;
         /// <summary>v0.1.2 (cutaway W3): in a room of a building (BodyView.Where 6): which (its Number) and his Lift. Drawn on its floor; not drawn above its cut (Places/CutAway.cs).</summary>
         public bool InRoom; public int RoomOf; public float RoomLift;
+        /// <summary>v0.3.10 (v0310-picture, CrowdAboard.cs): the Number of the aircraft he is aboard, 0 none. Set every tick.</summary>
+        public int Flies;
         /// <summary>v0.1.2 (B11): his pose last tick, and the move between stances he is playing (its clip, seconds left).</summary>
         /// <summary>v0.3.9 (v039-motions, CrowdMotions.cs): his ground speed whichever way he goes, how much of it is ahead and to his right, how fast he turns (radians a second), which step he is in
         /// (0 ahead, 1 back, 2 left, 3 right), whether a crawl is played crouched, and whether he steps round on the spot.</summary>
@@ -712,6 +714,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// nothing shows it) and walks on along that slope in between; a large one asks five times a tick.</summary>
     private void Stand(ref Slot s, in BodyView b, KindInfo info, bool dead, bool human, bool fresh)
     {
+        s.Flies = b.Where == 7 && !dead ? b.Within : 0; if (s.Flies != 0) { Aboard(ref s, b); return; } // v0.3.10 (v0310-picture): aboard an aircraft (CrowdAboard.cs)
         var sim = _c.Sim; var small = info.Radius <= 1; var soft = b.Act == Act.OnStretcher ? 0 /* v0.3.9 (v039-medics): the stretcher is held level */ : human && !dead && b.Act is not (Act.Crawl or Act.Wounded or Act.Dragged or Act.CallMedic) ? 0.12f : 0.9f; float y; var up = s.Up1; Vector2 slope;
         if (small)
         {
@@ -969,7 +972,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         ref var s = ref _slots[i]; var legs = HeldView.Hands.On && s.Id == HeldView.Hands.Body && s.Act != Act.Dead;
         if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Id == HiddenBody && !legs || HidesTorn(s.Torn, s.Act == Act.Dead, s.Carrier >= 0, _goreLevel)
-            || s.InRoom && Dirtside.Places.CutAway.Room(s.RoomOf, s.RoomLift, out _, out var aboveCut) && aboveCut || s.Carrier >= 0 && Inside(s.Carrier) && !ShownInside(in s) /* v0.3.4 (v034-thatch): the gunner, the Thatch's spotter */) { _pass.Skip(i); return; } // v0.1.6 (crews): inside the Ox, out of sight // v0.1.2 (cutaway W3): above a building's cut, not drawn
+            || s.InRoom && Dirtside.Places.CutAway.Room(s.RoomOf, s.RoomLift, out _, out var aboveCut) && aboveCut || s.Carrier >= 0 && Inside(s.Carrier) && !ShownInside(in s) /* v0.3.4 (v034-thatch): the gunner, the Thatch's spotter */ || Thinned(in s) /* v0.3.10 (v0310-picture) */) { _pass.Skip(i); return; } // v0.1.6 (crews): inside the Ox, out of sight // v0.1.2 (cutaway W3): above a building's cut, not drawn
         if ((s.Carrier >= 0 || s.Holder >= 0) && !riders) return; // after those they ride (v0.1.2: or the bug that holds him)
         var kind = _kinds[s.Kind]; var b = _blend; var (at, turn) = Where(ref s); var pose = PoseOf(kind, in s, b);
         if (s.Carrier >= 0) (at, turn) = Riding(ref s, turn);
@@ -1020,7 +1023,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         var b = _blend; var at = new Vector3((float)(s.X0 + (s.X1 - s.X0) * b - _c.OriginX), s.Y0 + (s.Y1 - s.Y0) * b, (float)(s.Z0 + (s.Z1 - s.Z0) * b - _c.OriginZ)); var up = Vector3.Normalize(Vector3.Lerp(s.Up0, s.Up1, b));
         if (s.Drop != 0 && s.Live == 0 && s.Still == 0) { var t = Math.Clamp((s.DeadFor - s.Moved + (b - 1) * Dt) / 0.7f, 0, 1); at.Y -= s.Drop * t * t; } // v0.3.1: a live ragdoll or a still lies as physics left it
-        var turn = Tilt(up) * Facing(s.Yaw0 + (s.Yaw1 - s.Yaw0) * b);
+        var turn = Tilt(up) * Facing(s.Yaw0 + (s.Yaw1 - s.Yaw0) * b); if (s.Flies != 0) Carried(in s, ref at, ref turn); /* v0.3.10 (v0310-picture): as his aircraft carries him (CrowdAboard.cs) */
         if (_kinds[s.Kind].Human && s.Act is Act.Aim or Act.Fire or Act.Reload or Act.TakeCover) { at.Y += (Hash(s.Born, 14) - 0.65f) * 0.20f; turn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, (Hash(s.Born, 15) - 0.5f) * 0.30f) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, (Hash(s.Born, 16) - 0.5f) * 0.16f)); }
         // No two fall alike: each rolls a little further or less far over, and comes to rest at its own slant.
         if (s.Act == Act.Dead && !_kinds[s.Kind].Human && _kinds[s.Kind].Acts[(int)Act.Dead].Length > 0 && s.Live == 0 && s.Still == 0) // v0.3.2 (v032-ragdoll): a falling or frozen bug lies as physics left it

@@ -123,6 +123,12 @@ internal sealed unsafe class AirPass : IMovingPass, IOpaquePass, IRayCaster, IDi
     /// <summary>Set each frame from planet.json look.craft: an aircraft bigger than this many pixels (its radius) is drawn at its near level, its middle level; and it fades when the eye is this near its side (m).</summary>
     public float NearPixels { get; set; } = 48; public float MiddlePixels { get; set; } = 14; public float FadeNear { get; set; } = 12;
 
+    /// <summary>Whether a thing with this sphere is drawn at its near level from where the camera was last frame, and not fading before the eye: then its crew are seen.</summary>
+    public bool Near(Vector3 centre, float radius, bool fades) { var off = Vector3.Distance(_eye, centre); return _perRadian > 0 && radius / MathF.Max(0.1f, off) * _perRadian >= NearPixels * 0.97f /* a little before the panes go */ && !Fading(centre, radius, fades); }
+    /// <summary>It is about to pass through the commander's eye, and is drawn thinned out or not at all.</summary>
+    public bool Fading(Vector3 centre, float radius, bool fades) => fades && _above && FadeNear > 0 && Vector3.Distance(_eye, centre) - radius < FadeNear;
+    private Vector3 _eye; private float _perRadian; private bool _above;
+
     public bool HasContent => _n > 0;
     public long ShadowVersion => _version;
 
@@ -130,7 +136,7 @@ internal sealed unsafe class AirPass : IMovingPass, IOpaquePass, IRayCaster, IDi
     /// when something that casts them is elsewhere, turned or at another level: a field of parked aircraft keeps them.</summary>
     public void Prepare(in FrameInfo frame)
     {
-        Array.Clear(_count); Array.Clear(_seen); if (_n == 0) { if (_hadAny) { _hadAny = false; _cast = 0; _version++; } return; } _hadAny = true; if (_worn != PaintSchemes.Worn) Paint();
+        _eye = frame.CameraPosition; _perRadian = frame.PixelsPerRadian; _above = float.IsPositiveInfinity(frame.Far); Array.Clear(_count); Array.Clear(_seen); if (_n == 0) { if (_hadAny) { _hadAny = false; _cast = 0; _version++; } return; } _hadAny = true; if (_worn != PaintSchemes.Worn) Paint();
         Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(frame.ViewProj, planes); frame.ClampFar(planes); var above = float.IsPositiveInfinity(frame.Far); // only the commander's view has no far end
         for (var i = 0; i < _crafts; i++)
         {
