@@ -70,7 +70,7 @@ public sealed partial class BattleSim
         var head = _squads[o.Group]; if (_byHand) TakeBack(o.Group); /* a person's own; the computer player's squads stay its own */ var need = 0; for (var k = 0; k < Infantry; k++) if (InGroup(head, _squads[k]) && Standing(_squads[k]) > 0) need++; var room = 0; for (var t = 0; t < _trips.Length; t++) if (_trips[t].Number == 0) room++; if (room < need) return LiftFull;
         var last = -1; var seats = Math.Max(1, _d.Lifting.Seats); var taken = 0; for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (!InGroup(head, q)) continue; var men = Standing(q); if (men == 0) continue; Rejoin(q, false); q.HasLast = false; q.LineState = 0; q.QueueN = 0;
+            var q = _squads[k]; if (!InGroup(head, q)) continue; var men = Standing(q); if (men == 0) continue; Rejoin(q, false); ChainTold(q, o); /* a rout ends, as with any order */ q.HasLast = false; q.LineState = 0; q.QueueN = 0; _tripInto[k] = default;
             if (q.InCraft == 0 && (OnTheMove(q) || q.Patrols || q.Follows >= 0)) Halt(q); // on its way somewhere: it waits here for its lifter
             var (mx, mz) = FetchMid(q); if (TripAt(_tripOf[k]) is var had and >= 0)
             {
@@ -178,7 +178,7 @@ public sealed partial class BattleSim
 
     partial void StepTrips()
     {
-        TripSize(); var now = _tick * Dt; for (var t = 0; t < _trips.Length; t++) { if (_trips[t].Number == 0) continue; if (_trips[t].Kind == TripKind.Fetch) FetchStep(t, now); else if (_trips[t].Kind == TripKind.Route) RouteStep(t, now); } /* v0310-medics-lifter: its own two kinds step in StepMedicLifts */
+        TripSize(); for (var q = 0; q < _tripInto.Length; q++) if (_tripInto[q].What == 2) GoesInNow(q); var now = _tick * Dt; for (var t = 0; t < _trips.Length; t++) { if (_trips[t].Number == 0) continue; if (_trips[t].Kind == TripKind.Fetch) FetchStep(t, now); else if (_trips[t].Kind == TripKind.Route) RouteStep(t, now); } /* v0310-medics-lifter: its own two kinds step in StepMedicLifts */
         for (var k = 0; k < _craft.Length; k++) if (IsLifter(_craft[k])) LifterStep(k, now); if (_tick % 20 == 3) for (var q = 0; q < _tripOf.Length; q++) if (_tripOf[q] != 0 && TripAt(_tripOf[q]) < 0) { _tripOf[q] = 0; _tripSays[q] = SaysNothing; } PadsNow();
     }
 
@@ -190,17 +190,17 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Who of this trip is still to be fetched (able, on the ground, not there yet) and the middle of those who stand together; how many are aboard its aircraft. A squad that was told something else isn't fetched any more, but
-    /// for those who are getting in beside their mates.</summary>
+    /// for those who are getting in beside their mates; nor is one man who was told something alone. The one in the player's hands counts only when he is all there is to fetch, and once: no second flight comes for him.</summary>
     private int ToFetch(in TripSlot p, out float x, out float z, out int aboard)
     {
-        var n = 0; x = z = 0; aboard = 0; Span<Vector2> at = stackalloc Vector2[48]; for (var k = 0; k < Infantry; k++)
+        var n = 0; var hand = -1; x = z = 0; aboard = 0; Span<Vector2> at = stackalloc Vector2[48]; for (var k = 0; k < Infantry; k++)
         {
-            if (_tripOf[k] != p.Number) continue; var q = _squads[k]; var other = _tripSays[k] != SaysNothing && p.Stage != TripStage.Boards; for (var i = q.First; i < q.First + q.Count; i++) { ref readonly var b = ref _b[i]; if (!b.Able) continue; if (b.Where == WhereIs.Aircraft) { if (b.Within == p.Craft) aboard++; continue; } if (other || _tripMan[i].There) continue; if (n < at.Length) at[n] = new(b.X, b.Z); n++; }
+            if (_tripOf[k] != p.Number) continue; var q = _squads[k]; var other = _tripSays[k] != SaysNothing && p.Stage != TripStage.Boards; for (var i = q.First; i < q.First + q.Count; i++) { ref readonly var b = ref _b[i]; if (!b.Able) continue; if (b.Where == WhereIs.Aircraft) { if (b.Within == p.Craft) aboard++; continue; } if (other || _tripMan[i].There) continue; if (i == _steerI) { hand = i; continue; } if (IsAlone(i)) continue; if (n < at.Length) at[n] = new(b.X, b.Z); n++; }
         }
-        if (n > 0) (x, z) = Together(at[..Math.Min(n, at.Length)], _d.Lifting.Reach); return n;
+        if (n == 0 && aboard == 0 && hand >= 0 && p.Runs == 0) { x = _b[hand].X; z = _b[hand].Z; return 1; } if (n > 0) (x, z) = Together(at[..Math.Min(n, at.Length)], _d.Lifting.Reach); return n;
     }
     /// <summary>Of those still to come aboard, how many could be at its ramp before its doors shut: it doesn't stand open for one who is far off.</summary>
-    private int ComeYet(in TripSlot p, in CraftSlot c) { var n = 0; var near = _d.Lifting.Reach * _d.Lifting.Late; for (var k = 0; k < Infantry; k++) { if (_tripOf[k] != p.Number) continue; var q = _squads[k]; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Where != WhereIs.Aircraft && !_tripMan[i].There && Dist(_b[i].X, _b[i].Z, c.X, c.Z) < near) n++; } return n; }
+    private int ComeYet(in TripSlot p, in CraftSlot c) { var n = 0; var near = _d.Lifting.Reach * _d.Lifting.Late; for (var k = 0; k < Infantry; k++) { if (_tripOf[k] != p.Number) continue; var q = _squads[k]; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Where != WhereIs.Aircraft && !_tripMan[i].There && i != _steerI && !IsAlone(i) && Dist(_b[i].X, _b[i].Z, c.X, c.Z) < near) n++; } return n; }
 
     /// <summary>Where it is told to go, for the player's side. A route: the place it flies to now, near the one he clicked; the clicked one itself between trips, and when he moved the route while this trip still ends at the old place.</summary>
     private void TripTask(ref CraftSlot c, in TripSlot p)
@@ -231,9 +231,10 @@ public sealed partial class BattleSim
     private void FetchStep(int t, float now)
     {
         ref var p = ref _trips[t]; var k = CraftAt(p.Craft); if (p.Craft != 0 && (k < 0 || !IsLifter(_craft[k]))) { var shot = k >= 0 && _craft[k].Doing == CraftDoing.Falling || RingAt(p.FromX, p.FromZ) >= 0 || RingAt(p.ToX, p.ToZ) >= 0; p.Craft = 0; k = -1; if (shot) { TripEnds(t); return; } TripGoes(ref p, TripStage.Waits, now); } // lost, and whoever was aboard with it. Shot down: no other goes there without another click
+        if ((_tick + t) % 20 == 0) GoneIn(p);
         if (k < 0)
         {
-            if ((_tick + t) % 20 != 0) return; var many = ToFetch(p, out var x, out var z, out _); if (Lifters() == 0 || p.Ends || WentIn(p) || (many == 0 ? !TripRidden(p) : p.Runs > 0 && Dist(x, z, p.ToX, p.ToZ) < _d.Lifting.Square * _d.Lifting.There) /* its lifter was lost there as they got out */) { TripEnds(t); return; } if (many == 0) return; k = FreeLifter(x, z, false); if (k < 0) return; var yaw = 0f;
+            if ((_tick + t) % 20 != 0) return; var many = ToFetch(p, out var x, out var z, out _); if (Lifters() == 0 || p.Ends || (many == 0 ? !TripRidden(p) : p.Runs > 0 && Dist(x, z, p.ToX, p.ToZ) < _d.Lifting.Square * _d.Lifting.There) /* its lifter was lost there as they got out */) { TripEnds(t); return; } if (many == 0) return; k = FreeLifter(x, z, false); if (k < 0) return; var yaw = 0f;
             if (RingBars(p, x, z)) { _craft[k].Why = CraftWhy.RocketBug; return; }
             if (!TripPlace(x, z, false, t, _d.Lifting.Reach, out var fx, out var fz, ref yaw, out _) || p.Runs == 0 && !ToPlace(t)) { if (++p.Held > _d.Lifting.Wait) { _craft[k].Why = CraftWhy.NoRoom; TripEnds(t); } return; }
             if (!LifterGoes(k, fx, fz)) return; p.Craft = _craft[k].Number; p.FromX = fx; p.FromZ = fz; TripGoes(ref p, TripStage.Comes, now); TripTask(ref _craft[k], p); return;
@@ -256,8 +257,14 @@ public sealed partial class BattleSim
             default: p.Craft = 0; TripGoes(ref p, TripStage.Waits, now); return;
         }
     }
-    /// <summary>A squad of this trip has gone into a building or onto a truck: it has another way.</summary>
-    private bool WentIn(in TripSlot p) { for (var k = 0; k < Infantry; k++) if (_tripOf[k] == p.Number && (_squads[k].Truck >= 0 || _squads[k].Enter >= 0)) return true; return false; }
+    /// <summary>A squad of this trip that is on a truck or in a building has another way: it isn't fetched any more, and those who share the flight are. By itself no squad does that while it waits (WaitsForLift); a person's order took it
+    /// off the trip already (LiftTold), so this is for the computer player's.</summary>
+    private void GoneIn(in TripSlot p) { for (var k = 0; k < Infantry; k++) if (_tripOf[k] == p.Number && _tripSays[k] != SaysElse && (_squads[k].Truck >= 0 || _squads[k].Enter >= 0) && !AnyAboard(_squads[k], p.Craft)) { _tripOf[k] = 0; LetBe(_squads[k]); } }
+    /// <summary>It was told Lift, and is fetched, or will be when a lifter is free. Till then it holds there: no cover farther off, no bunker, no defence, no other group of its own accord. Once the first of it is down where it was to go it
+    /// may do all that again, though others of it are still to come.</summary>
+    private bool WaitsForLift(Squad q) { if ((uint)q.I >= (uint)_tripOf.Length || _tripOf[q.I] == 0 || _tripSays[q.I] == SaysElse) return false; for (var i = q.First; i < q.First + q.Count && i < _tripMan.Length; i++) if (_tripMan[i].There) return false; return true; }
+    /// <summary>This squad, or one of its band, waits for a Lift or is aboard an aircraft.</summary>
+    private bool GroupLifts(Squad head) { for (var k = 0; k < Infantry; k++) if (InGroup(head, _squads[k]) && (_squads[k].InCraft != 0 || (uint)k < (uint)_tripOf.Length && _tripOf[k] != 0)) return true; return false; }
 
     /// <summary>One of this trip's squads that wants to go still rides in another aircraft.</summary>
     private bool TripRidden(in TripSlot p) { for (var k = 0; k < Infantry; k++) if (_tripOf[k] == p.Number && _tripSays[k] == SaysNothing && AnyAboard(_squads[k])) return true; return false; }
@@ -293,7 +300,7 @@ public sealed partial class BattleSim
         if (!p.Second) // it stands open
         {
             for (var q = 0; q < Infantry; q++) if (_tripOf[q] == p.Number && Standing(_squads[q]) > 0) _squads[q].InCraft = c.Number; // on the way into one: nothing else is asked of them (Squad.Carried)
-            var open = DoorsOpen(ref p, ref c, now); var upon = open && BugsUpon(c); var seat = FreeSeat(c.Number); if (open && now >= p.Way0 && seat >= 0 && !upon && NextIn(p, c) is var i and >= 0 && StepsIn(i, k, seat)) { p.Way0 = now + MathF.Max(0.1f, d.InEach); return; }
+            var open = DoorsOpen(ref p, ref c, now); var upon = open && BugsUpon(c); var seat = FreeSeat(c.Number); if (open && now >= p.Way0 && seat >= 0 && !upon && NextIn(p, c) is var i and >= 0 && StepsIn(i, k, seat)) { HandSeated(i); p.Way0 = now + MathF.Max(0.1f, d.InEach); return; }
             if (!open || (ComeYet(p, c) > 0 || aboard == 0 && left > 0) && seat >= 0 && !upon && now - p.Opened < d.Ground) return; p.Second = true;
             for (var q = 0; q < Infantry; q++) if (_tripOf[q] == p.Number && !AnyAboard(_squads[q], c.Number)) _squads[q].InCraft = 0; if (upon) p.Turns = CraftWhy.BugsThere; return;
         }
@@ -304,7 +311,7 @@ public sealed partial class BattleSim
     /// <summary>Whoever of them stands at the foot of the ramp, the nearest first; -1 nobody.</summary>
     private int NextIn(in TripSlot p, in CraftSlot c)
     {
-        var foot = OnField(c, RampEnd - RampFoot, 0); var best = -1; var bd = RampSteps; for (var k = 0; k < Infantry; k++) { if (_tripOf[k] != p.Number) continue; var q = _squads[k]; for (var i = q.First; i < q.First + q.Count; i++) { ref readonly var b = ref _b[i]; if (CanBoard(i, b) && Dist(b.X, b.Z, foot.X, foot.Y) is var d && d < bd) { bd = d; best = i; } } } return best;
+        var foot = OnField(c, RampEnd - RampFoot, 0); var best = -1; var bd = RampSteps; for (var k = 0; k < Infantry; k++) { if (_tripOf[k] != p.Number) continue; var q = _squads[k]; for (var i = q.First; i < q.First + q.Count; i++) { ref readonly var b = ref _b[i]; if ((CanBoard(i, b) && !IsAlone(i) || HandBoards(i, b)) && Dist(b.X, b.Z, foot.X, foot.Y) is var d && d < bd) { bd = d; best = i; } } } return best;
     }
 
     /// <summary>Those who have come to their place inside sit down there, or lie in their rack. True: somebody is still between it and the ground.</summary>
@@ -358,7 +365,12 @@ public sealed partial class BattleSim
     /// <summary>The first of them is on his way out: from now on the trip's place is theirs to hold. A squad that was told something else meanwhile does that; one that is to be fetched again stays where it gets out.</summary>
     private void SendsOn(ref TripSlot p)
     {
-        if (p.Runs > 0) return; p.Runs = 1; var first = Dist(p.ToX, p.ToZ, p.X, p.Z) < _d.Lifting.Square + _d.Lifting.AtClick; float x = first ? p.X : p.ToX, z = first ? p.Z : p.ToZ; for (var k = 0; k < Infantry; k++) if (_tripOf[k] == p.Number && _tripSays[k] != SaysElse && Standing(_squads[k]) > 0) GiveSquad(_squads[k], _tripSays[k] == SaysAgain ? new Told(OrderKind.Move, k, p.ToX, p.ToZ) : new Told(OrderKind.Move, k, x, z));
+        if (p.Runs > 0) return; p.Runs = 1; var first = Dist(p.ToX, p.ToZ, p.X, p.Z) < _d.Lifting.Square + _d.Lifting.AtClick; float x = first ? p.X : p.ToX, z = first ? p.Z : p.ToZ; for (var k = 0; k < Infantry; k++) if (_tripOf[k] == p.Number && _tripSays[k] != SaysElse && Standing(_squads[k]) > 0) SendsSquad(_squads[k], _tripSays[k] == SaysAgain ? new Told(OrderKind.Move, k, p.ToX, p.ToZ) : new Told(OrderKind.Move, k, x, z));
+    }
+    /// <summary>The order that ends a flight, for the whole squad but those who were told alone since they were told Lift: what they were told is newer.</summary>
+    private void SendsSquad(Squad s, in Told o)
+    {
+        Span<Alone> own = stackalloc Alone[TeamMost]; own.Clear(); for (var m = 0; m < s.Count && m < own.Length; m++) if (IsAlone(s.First + m)) own[m] = _alone[s.First + m]; GiveSquad(s, o); for (var m = 0; m < s.Count && m < own.Length; m++) if (own[m].Go != 0) _alone[s.First + m] = own[m];
     }
 
     /// <summary>Everybody aboard is out. Some were left behind: it goes for them while its coal lasts, else the next free one does. Nobody left: the trip is over and it goes home.</summary>
@@ -404,10 +416,19 @@ public sealed partial class BattleSim
     private void WithThemHome(int t, int k, float now)
     {
         ref var p = ref _trips[t]; ref var c = ref _craft[k]; if (Aloft(c)) return; if (p.Second) { if (DoorsShut(ref c)) { NoTask(ref c); p.Craft = 0; TripEnds(t); } return; } if (!DoorsOpen(ref p, ref c, now)) return;
-        if (p.Opened == now) /* wide open just now: once */ { var at = OnField(c, RampEnd - _d.Lifting.HomeOut, 0); for (var q = 0; q < Infantry; q++) if (_tripOf[q] == p.Number && _tripSays[q] != SaysElse && AnyAboard(_squads[q], c.Number)) GiveSquad(_squads[q], new Told(OrderKind.Move, q, at.X, at.Y)); } if (AllWalkOut(ref p, c, now)) p.Second = true;
+        if (p.Opened == now) /* wide open just now: once */ { var at = OnField(c, RampEnd - _d.Lifting.HomeOut, 0); for (var q = 0; q < Infantry; q++) if (_tripOf[q] == p.Number && _tripSays[q] != SaysElse && AnyAboard(_squads[q], c.Number)) SendsSquad(_squads[q], new Told(OrderKind.Move, q, at.X, at.Y)); } if (AllWalkOut(ref p, c, now)) p.Second = true;
     }
 
     // ---- The player changes his mind
+
+    /// <summary>Enter, into a building: some of this squad who can walk are aboard an aircraft, or it is a medics' lifter's own team at work round it. Nobody is given a place inside now, as he sits in a seat of the aircraft; the order is
+    /// kept till the last of them is out. A team that isn't to get out (the computer's order) keeps nothing.</summary>
+    private bool GoesInLater(Squad q, in Told o) { if (!StillFlies(q)) return false; TripSize(); if (!LivesAboard(q) || _team[q.I].Off) _tripInto[q.I] = o with { Group = q.I, Then = false, Man = -1 }; return true; }
+    private bool StillFlies(Squad q) { if (LivesAboard(q) && AtItsWork(q)) return true; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Where == WhereIs.Aircraft) return true; return false; }
+    /// <summary>StepTrips: they are all out: in they go. What stood there may be gone or full by now: then it is an ordinary move, as ever.</summary>
+    private void GoesInNow(int squad) { var q = _squads[squad]; if (Standing(q) > 0 && StillFlies(q)) return; var o = _tripInto[squad]; _tripInto[squad] = default; GiveSquad(q, o); }
+    /// <summary>GiveSquad and TendOrder: a newer order takes the place of one that was kept.</summary>
+    private void IntoOver(Squad q, in Told o) { if ((uint)q.I < (uint)_tripInto.Length && o.Kind is not (OrderKind.HoldFire or OrderKind.Stance or OrderKind.Face or OrderKind.Post)) _tripInto[q.I] = default; }
 
     /// <summary>GiveSquad: a person's own order to a squad. Not aboard yet: it isn't fetched any more. In the air: it is done once they are out. The other squads of that flight were told nothing.</summary>
     private void LiftTold(Squad q, in Told o)

@@ -79,7 +79,7 @@ public sealed partial class BattleSim
     private bool Enter(Squad q, in Told o)
     {
         if (_w is null || !OnFoot(q)) return false; if (!EnterAt(o.X, o.Z, out var s, out var truck)) return BoardsLifter(q, o); /* v0.3.10 (v0310-medics-lifter): before anybody reads a building that isn't there */ var order = o.Kind == OrderKind.Attack ? Order.Counter : Order.Reinforce;
-        if (truck >= 0) return Board(q, truck, order);
+        if (truck >= 0) return Board(q, truck, order); if (!_byHand && WaitsForLift(q) /* not by itself, while a lifter is to fetch it */ || GoesInLater(q, o) /* in the air: when they are out */) return false; // v0310-fix-lift
         if (HasRooms(s!)) { EnterRooms(q, s!, order, o); return q.Enter == s!.Number; } // v0.1.2 (rooms W4): clear it or hold it (BattleSim.War.Clear.cs)
         if (s!.Side != Side.Humans || !s.Stands || s.Men is null || PlacesIn(KindOf(s), s.Men.Length) == 0 || PortsGassed(s)) return false;
         EnterBunker(q, s, order); return true;
@@ -88,7 +88,7 @@ public sealed partial class BattleSim
     /// <summary>Into this bunker: a place for each man who fits (the gunner a nest, the sergeant the middle slit), the rest in cover behind it. Full: they all take cover behind it.</summary>
     private void EnterBunker(Squad q, Structure s, Order order)
     {
-        if (q.Enter == s.Number) return; if (q.Enter >= 0 && BunkerOf(q) is { } was) Leave(q, was); q.Enter = -1; if (q.Truck >= 0) OffTruck(q);
+        if (q.Enter == s.Number && HasPlace(q, s)) return; /* told in, but nobody of it has a place: laid again */ if (q.Enter >= 0 && BunkerOf(q) is { } was) Leave(q, was); q.Enter = -1; if (q.Truck >= 0) OffTruck(q);
         Span<int> port = stackalloc int[q.Count]; var fit = Lay(q, s, port); var d = KindOf(s); var face = new Vector2(MathF.Sin(s.Yaw), MathF.Cos(s.Yaw)); var around = new Vector2(s.X, s.Z) - face * (d.HalfDeep + 3);
         _faceAs = face; try { Send(q, order, around.X, around.Y); } finally { _faceAs = default; }
         q.QueueN = 0; q.Patrols = false; q.Follows = -1; q.Suspended = false; /* v0.1.2 (the owner): Hold fire lasts through moves, into a bunker too */ Unpost(q); Log(q.I, true, Side.Humans, Choice.Reinforce, Why.Ordered, s.X, s.Z, -1); if (fit == 0) return;
@@ -99,6 +99,9 @@ public sealed partial class BattleSim
             var p = Spot(s, d, k); q.PostX[m] = p.In.X; q.PostZ[m] = p.In.Y; q.PostNode[m] = -1; q.PostYaw[m] = p.Yaw;
         }
     }
+
+    /// <summary>One of the squad is in this bunker, or on his way to a place in it.</summary>
+    private bool HasPlace(Squad q, Structure s) { if (s.Men is { } men) foreach (var v in men) if ((uint)v < (uint)_b.Length && _b[v].Group == q.I) return true; return false; }
 
     /// <summary>Which place each man of the squad would take (by his number in it; -1: he doesn't fit), the gunner a nest first, the sergeant the slit most to the front. How many fit. Changes nothing.</summary>
     private int Lay(Squad q, Structure s, Span<int> port)
@@ -135,7 +138,7 @@ public sealed partial class BattleSim
         if (HasRooms(s!)) return RoomPosts(q, s!, into, out n); // v0.1.2 (rooms W4)
         if (s!.Side != Side.Humans || !s.Stands || s.Men is null || PlacesIn(KindOf(s), s.Men.Length) == 0 || PortsGassed(s)) return false;
         var d = KindOf(s); var face = new Vector2(MathF.Sin(s.Yaw), MathF.Cos(s.Yaw)); var around = new Vector2(s.X, s.Z) - face * (d.HalfDeep + 3); Span<int> port = stackalloc int[q.Count];
-        if (q.Enter == s.Number) for (var m = 0; m < q.Count; m++) port[m] = _b[q.First + m].Port; else Lay(q, s, port);
+        if (q.Enter == s.Number && HasPlace(q, s)) for (var m = 0; m < q.Count; m++) port[m] = _b[q.First + m].Port; else Lay(q, s, port);
         Keeping(q.Count); Keep(q, 0, 0);
         try
         {
@@ -340,7 +343,7 @@ public sealed partial class BattleSim
     /// <summary>Fall back (O) was just given and leads to the very middle of a bunker of ours with room (<see cref="BackTo"/>): they go into it.</summary>
     private void FallIn(Squad q)
     {
-        if (!OnFoot(q)) return; foreach (var s in _w!.Buildings) if (s.X == q.GoX && s.Z == q.GoZ && RoomFor(q, s)) { EnterBunker(q, s, Order.FallBack); return; }
+        if (!OnFoot(q) || WaitsForLift(q)) return; foreach (var s in _w!.Buildings) if (s.X == q.GoX && s.Z == q.GoZ && RoomFor(q, s)) { if (!GoesInLater(q, new Told(OrderKind.Move, q.I, s.X, s.Z, What: 2))) EnterBunker(q, s, Order.FallBack); return; }
     }
 
     /// <summary>A bunker of ours that stands, with a place free for this squad, and no gas at its ports.</summary>

@@ -25,7 +25,8 @@ public sealed partial class BattleSim
 
     private void SizeClear()
     {
-        var n = Infantry; if (_cPhase.Length != n) { Array.Resize(ref _cPhase, n); Array.Resize(ref _cFront, n); Array.Resize(ref _cStage, n); Array.Resize(ref _cExit, n); Array.Resize(ref _cAt, n); Array.Resize(ref _cNext, n); Array.Resize(ref _cBlastAt, n); Array.Resize(ref _cBy, n); Array.Resize(ref _cTeamN, n); Array.Resize(ref _cFree, n); Array.Resize(ref _cHeart, n); Array.Resize(ref _cHeartBlast, n); Array.Resize(ref _cBX, n); Array.Resize(ref _cBZ, n); Array.Resize(ref _cWords, n); Array.Resize(ref _cWordsOf, n); }
+        var n = Infantry; if (_cPhase.Length != n) { Array.Resize(ref _cPhase, n); Array.Resize(ref _cFront, n); Array.Resize(ref _cStage, n); Array.Resize(ref _cExit, n); Array.Resize(ref _cAt, n); Array.Resize(ref _cNext, n); Array.Resize(ref _cBlastAt, n); Array.Resize(ref _cBy, n); Array.Resize(ref _cTeamN, n); Array.Resize(ref _cFree, n); Array.Resize(ref _cHeart, n); Array.Resize(ref _cHeartBlast, n); Array.Resize(ref _cBX, n); Array.Resize(ref _cBZ, n); }
+        if (_cWords.Length != n) { _cWords = new string?[n]; _cWordsOf = new int[n]; } // v0310-fix-lift: by themselves: they aren't saved and the others are, so after a load only they are missing
         if (_cTeam.Length != _b.Length) Array.Resize(ref _cTeam, _b.Length);
     }
 
@@ -38,7 +39,7 @@ public sealed partial class BattleSim
     private void EnterRooms(Squad q, Structure s, Order order, in Told o)
     {
         SizeClear(); SizeRooms(); var rn = RoomsOf(s); var p = rn is null ? null : PlanOf(rn); if (rn is null || p is null) return; var k = q.I;
-        if (q.Enter == s.Number) { HeartOrBreach(q, s, rn, p, o); return; }
+        if (q.Enter == s.Number && InOrOutside(q, s)) { HeartOrBreach(q, s, rn, p, o); return; }
         if (q.Enter >= 0 && BunkerOf(q) is { } was) Leave(q, was); q.Enter = -1; if (q.Truck >= 0) OffTruck(q);
         var exit = NearestExit(s, p, rn, q.X, q.Z); if (exit < 0) return; var e = ExitOut(s, p, rn, exit);
         _faceAs = Vector2.Normalize(new Vector2(s.X - e.X, s.Z - e.Y) + new Vector2(1e-4f, 0)); try { Send(q, order, e.X, e.Y); } finally { _faceAs = default; }
@@ -47,6 +48,9 @@ public sealed partial class BattleSim
         for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; _cTeam[i] = false; if (!Goes(b) || b.Within >= 0) continue; b.Port = Outside; WaitSpot(ref b, s, p, rn, exit, i - q.First, false); }
         _cPhase[k] = Secured(s, rn) || FollowsAnother(q, s) ? CHold : CStack; HeartOrBreach(q, s, rn, p, o);
     }
+
+    /// <summary>One of the squad is inside, or waits outside to go in. Nobody: told in again, it is laid again.</summary>
+    private bool InOrOutside(Squad q, Structure s) { for (var i = q.First; i < q.First + q.Count; i++) { ref readonly var b = ref _b[i]; if (b.Port == Outside || b.Where == WhereIs.Room && b.Within == s.Number) return true; } return false; }
 
     /// <summary>The order's point says more: on the Hive's heart (charges), or a double right click away from every doorway (breach the wall there).</summary>
     private void HeartOrBreach(Squad q, Structure s, RoomsNow rn, RoomPlan p, in Told o)
@@ -410,7 +414,7 @@ public sealed partial class BattleSim
     {
         var k = q.I; if (_w is null || (uint)k >= (uint)_cPhase.Length || q.Enter < 0 || BunkerOf(q) is not { } s || (uint)s.Slot >= (uint)_rooms.Length || _rooms[s.Slot] is not { } rn || rn.Number != s.Number || PlanOf(rn) is not { } p) return null;
         var phase = _cPhase[k]; var all = p.N - System.Numerics.BitOperations.PopCount(rn.Fallen); var done = System.Numerics.BitOperations.PopCount(rn.Cleared & ~rn.Fallen);
-        var key = phase is CHold or CStop or CLeave or CBreach or CFlag ? phase * 100000 : 1 + done * 100 + all; if (_cWords[k] is { } said && _cWordsOf[k] == key) return said;
+        var key = phase is CHold or CStop or CLeave or CBreach or CFlag ? phase * 100000 : 1 + done * 100 + all; SizeClear(); /* the window may ask before the first tick */ if (_cWords[k] is { } said && _cWordsOf[k] == key) return said;
         _cWordsOf[k] = key; return _cWords[k] = phase switch { CHold => "Holding the windows", CStop => "Holding", CLeave => "Getting out", CBreach => "Breaching", CFlag => "Hanging the flag", _ => $"Clearing {done} of {all}" };
     }
 

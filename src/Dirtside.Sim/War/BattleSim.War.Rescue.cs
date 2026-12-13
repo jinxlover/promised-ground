@@ -34,6 +34,14 @@ public sealed partial class BattleSim
         if (_carer.Length != n) { _carer = new int[n]; _bearer = new int[n]; _medics = new int[n]; } if (_tendTo.Length != _squads.Length) _tendTo = new int[_squads.Length];
     }
 
+    /// <summary>After a load, before the first tick: who has whose job and who has the stretcher's other end, from the medics' own books, which are saved. StepCare works them out once a second, but a stretcher may come off a
+    /// lifter (RackStep), or its team be called in (CallsIn), in the ticks before that.</summary>
+    private void CareAgain()
+    {
+        var n = FirstBug; if (_carer.Length == n || _medicFor.Length != n || _medicJob.Length != n) return; CareSize(n); Array.Fill(_carer, -1); Array.Fill(_bearer, -1); _medicsN = 0;
+        for (var i = 0; i < n; i++) { var v = _medicFor[i]; if (_medicJob[i] == MedFree || (uint)v >= (uint)n || _b[v].Id != _medicMan[i]) continue; if (_medicJob[i] == MedBack) _bearer[v] = i; else _carer[v] = i; }
+    }
+
     private static bool BleedsOut(in Body b) => b.Down && !b.Stable && !b.Asleep && b.Alive && !b.Gone && b.Within < 0 && !b.Riding && b.Killer == 0;
     private bool InBay(int i) => (uint)i < (uint)_inBay.Length && _inBay[i];
     /// <summary>Somebody has his job and is on his way or at him.</summary>
@@ -233,7 +241,7 @@ public sealed partial class BattleSim
     partial void TendOrder(in Told o)
     {
         if ((uint)o.Group >= (uint)Infantry || _squads[o.Group] is not { Trade: Trade.Medics, Able: > 0 } q || (uint)o.Group >= (uint)_tendTo.Length) return; var v = SlotOf(o.Man); if (v < 0 || v >= FirstBug) return;
-        ref readonly var s = ref _b[v]; if (s.Side != Side.Humans || !BleedsOut(s) && !WaitsForMedic(s) || InBay(v)) return; _tendTo[q.I] = s.Id + 1; q.HasLast = false; q.LineState = 0; /* sent to a man: an older move is over, so after falling back they don't walk off to it */ if ((uint)v < (uint)_careAsk.Length) _careAsk[v] = 0; if (TeamTends(q)) return; /* v0310-medics-lifter: they fly there */
+        ref readonly var s = ref _b[v]; if (s.Side != Side.Humans || !BleedsOut(s) && !WaitsForMedic(s) || InBay(v)) return; _tendTo[q.I] = s.Id + 1; q.HasLast = false; q.LineState = 0; /* sent to a man: an older move is over, so after falling back they don't walk off to it */ if ((uint)v < (uint)_careAsk.Length) _careAsk[v] = 0; IntoOver(q, o); if (TeamTends(q)) return; /* v0310-medics-lifter: they fly there */
         var edge = _g.Half - 6; float x = Math.Clamp(s.X, -edge, edge), z = Math.Clamp(s.Z, -edge, edge); GiveHands(q, new Told(OrderKind.Move, q.I, x, z), x, z);
     }
 

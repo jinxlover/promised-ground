@@ -183,7 +183,7 @@ public sealed partial class BattleSim
     /// <summary>The others of the squad (and of its band) follow the driven man: further than steer.squadFollow from their posts, and they are posted round him again.</summary>
     private void Follow(int i)
     {
-        ref var b = ref _b[i]; var q = _squads[b.Group]; float x = 0, z = 0; var n = 0;
+        ref var b = ref _b[i]; var q = _squads[b.Group]; if (GroupLifts(q)) { _steerStay = true; return; } /* v0310-fix-lift: they wait for their Lift, or fly: they stay where it brings them until he comes there */ float x = 0, z = 0; var n = 0;
         for (var m = 0; m < q.Count; m++) { var j = q.First + m; if (j == i || !_b[j].Able) continue; x += q.PostX[m]; z += q.PostZ[m]; n++; }
         if (n == 0) return; x /= n; z /= n; var from = _d.Steer.SquadFollow; var near = (x - b.X) * (x - b.X) + (z - b.Z) * (z - b.Z) < from * from;
         if (_steerStay) { if (near) _steerStay = false; return; } if (near) return; // sent away by the player: they stay until he rejoins them

@@ -244,7 +244,7 @@ public sealed partial class BattleSim
     /// list of its dead and both sides' memory of where it lies follow it; carriers already sent for it are put right after (Carriers).</summary>
     private void SwapCorpse(int d, Household src, int i)
     {
-        var c = _b[d]; var was = c.Id; c.Id = NewId(i); c.Born = c.Born != 0 ? c.Born : was; c.Group = src.I; c.Slot = i - src.First;
+        var c = _b[d]; var was = c.Id; var kept = (uint)d < (uint)_snuff.Length ? _snuff[d] : default; c.Id = NewId(i); if (kept.Id == was && (uint)i < (uint)_snuff.Length) _snuff[i] = kept with { Id = c.Id }; /* v0310-fix-lift: a dead Rocket bug: its missiles, and how it lies */ c.Born = c.Born != 0 ? c.Born : was; c.Group = src.I; c.Slot = i - src.First;
         _b[i] = c; var snap = _s[d]; snap.Group = src.I; _s[i] = snap; _aside[i] = _aside[d]; _hashCell[i] = -1; _task[i] = new Task { Duty = Duty.Rest, X = c.X, Z = c.Z, Node = -1, Other = -1 }; _errand[i] = ErrandNone;
         if ((uint)i < (uint)_joinWay.Length) _joinWay[i] = 0; if ((uint)i < (uint)_killState.Length) _killState[i] = new KillState { Target = -1 }; Clean(i);
         Seen(_deadX, _deadZ, _deadSeen, d, i); Seen(_farDeadX, _farDeadZ, _farDeadSeen, d, i);
