@@ -78,7 +78,15 @@ The door guns' shield is 8 cm lower on both craft: lifted, it went into the Bill
 ## Checks
 - `python tools/blender/check_assets.py`: every aircraft and load file passes. The failures left in it are older (the Ox, the first-person lasers, the ridge pieces, the total for
   textures, now 3.5 GB by its sum where the limit it knows is 0.8; the aircraft are about 0.3 of it).
+- Doors, guns, arms, fans, rockets, hook and ramp were turned through their ranges and the finished files looked at for crossings; every wreck and thrown piece for loose parts: none.
 - `make_icons.py` ran clean. No C# was changed, so nothing was compiled and no crash check was run.
+
+## For whoever makes the next one (put these in DEV_NOTES when the branches join)
+- `air_break.py` breaks any craft: `pierce` tears a hole through the real plates, `jag` snaps a wing off, `soften` before bending a burnt shell (or the small parts come off it), `settle` after,
+  `one_body` and `heal` for thrown pieces.
+- A map texel that is half paint must be dark first: `crowd.frag` mixes by Diffuse's alpha, and the paint's neutral grey shows as a pale ring round every burn if colour and alpha fade together.
+- Chamfers a texel wide eat the whole picture as islands of their own: `fold_slivers` lays them on their plate's edge. Rings lay out their own picture in `air_parts.ring`.
+- Never hang a gun in a doorway, a pod behind a gun or a hook over a ramp without turning everything through its whole range once and looking for crossings. All of ours had one.
 
 ## Tables (written from the files by `E:/Dirtside-data/v0310-art/air/work/tables.py`)
 <!-- tables -->
