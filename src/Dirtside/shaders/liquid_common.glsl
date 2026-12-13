@@ -1,6 +1,7 @@
 // The liquid's data on the card (Build 5, liquid-look W3; C# side src/Dirtside/Liquid/LiquidGpu.cs). One descriptor set, bound as set 1 by the liquid's own passes and as
 // set 2 by the ground. Define LIQUID_SET before including to choose.
-//   coarse: the rules' copy as our side last saw it, one metre cells in a window of 1024 x 1024 round the camera (wrapping)
+//   coarse: the rules' copy as our side last saw it, one metre cells in a window of 1024 x 1024 round the camera (wrapping), tile after tile of 32 x 32 (v0.3.11: so a tile that
+//           changed is one piece to send, not 32)
 //   fine:   the card's own flow, quarter-metre cells in a window of 1024 x 1024 (256 m) round the camera (wrapping), run in blocks of 64 x 64 that are wet
 #ifndef LIQUID_COMMON_GLSL
 #define LIQUID_COMMON_GLSL
@@ -49,19 +50,21 @@ int fineState(ivec2 cell)
     return s.x == b.x && s.y == b.y ? s.z : 0;
 }
 
+// Where a metre cell lies in coarseCells and soilCells (LiquidGpu.CoarseIndex): the tile's place in the window, then its row, then the cell.
+int coarseIndex(ivec2 c) { return ((c.y & 992) << 10) | ((c.x & 992) << 5) | ((c.y & 31) << 5) | (c.x & 31); }
 // The rules' copy at a cell (map metres, floored): volume, juice share, age; false outside the window.
 bool coarseAt(ivec2 c, out vec3 v)
 {
     v = vec3(0.0); ivec2 o = ivec2(lp.coarse.xy), d = c - o;
     if (lp.coarse.z <= 0.0 || any(lessThan(d, ivec2(0))) || any(greaterThanEqual(d, ivec2(COARSE_SIDE)))) return false;
-    uvec2 u = coarseCells[(c.y & (COARSE_SIDE - 1)) * COARSE_SIDE + (c.x & (COARSE_SIDE - 1))];
+    uvec2 u = coarseCells[coarseIndex(c)];
     v = vec3(unpackHalf2x16(u.x), unpackHalf2x16(u.y).x); return true;
 }
 vec4 soilAt(ivec2 c)
 {
     ivec2 d = c - ivec2(lp.coarse.xy);
     if (lp.coarse.z <= 0.0 || any(lessThan(d, ivec2(0))) || any(greaterThanEqual(d, ivec2(COARSE_SIDE)))) return vec4(0.0);
-    return unpackUnorm4x8(soilCells[(c.y & (COARSE_SIDE - 1)) * COARSE_SIDE + (c.x & (COARSE_SIDE - 1))]);
+    return unpackUnorm4x8(soilCells[coarseIndex(c)]);
 }
 // Between cell middles, for the ground: soil (soaked, stain, stain's juice, seen) and the liquid (volume, juice share, age, 1 where inside the window).
 void coarseBetween(vec2 map, out vec4 soil, out vec4 wet)

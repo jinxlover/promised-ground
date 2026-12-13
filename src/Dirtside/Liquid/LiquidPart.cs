@@ -17,15 +17,19 @@ public sealed class LiquidPart : ILivePart, IOpaquePass
     public int Order => 115;
 
     private struct Plume { public float X, Z, Strength, Juice, DirX, DirZ; public double Seconds; }
-    private readonly LiveContext _c; private readonly LiquidGpu? _gpu; private readonly Earth? _earth; private readonly LiquidSeen _seen = new();
+    private readonly LiveContext _c; private readonly LiquidGpu? _gpu; private readonly Earth? _earth; private readonly LiquidSeen _seen;
     private readonly Action<CommandBuffer, FrameInfo> _record; private readonly Func<float, float, bool> _watchedPoint; private readonly Func<int, int, bool> _wetBlock, _watchedBlock;
     private readonly Plume[] _plumes = new Plume[LiquidGpu.MostPlumes]; private int _plumeN; private double _lastPlume = -1; private readonly LiquidPlume[] _newPlumes = new LiquidPlume[64];
-    private Sim.Battle.BattleData.LiquidData _rules = new(); private IWar? _war; private int _steps = -1; private bool _moved; private double _seconds;
-    private double _tickMs; private int _ticks;
+    private Sim.Battle.BattleData.LiquidData _rules = new(); private IWar? _war; private int _steps = -1; private bool _ticked; private double _seconds;
+    private double _frameMs; private int _frames;
+    /// <summary>v0.3.11 (liquid): about how long a frame may take what changed from the rules' copy (ms). All of a big battle's tiles need two or three such frames, and the rules step five times a second.</summary>
+    private const double TakeMs = 0.5;
+    /// <summary>v0.3.11 (liquid): how far the camera goes from the middle of the card's window before the window follows (m): a tile or two come in at a time, never a wide strip.</summary>
+    private const int FollowAfter = 32;
 
     public LiquidPart(LiveContext c)
     {
-        _c = c; _gpu = c.Renderer.Ground?.Liquid; _earth = c.Renderer.Ground?.Earth;
+        _c = c; _gpu = c.Renderer.Ground?.Liquid; _earth = c.Renderer.Ground?.Earth; _seen = new(_gpu);
         _ = LiquidColours.From(c.Renderer.Look); // the colours come from planet.json only: a missing key stops here, by name
         _record = Record; _watchedPoint = (x, z) => _war!.WatchedAt(x, z); _wetBlock = (bx, bz) => _seen.Wet(bx, bz);
         _watchedBlock = (bx, bz) => _war is null || _war.WatchedAt((bx + 0.5f) * LiquidGpu.BlockMetres, (bz + 0.5f) * LiquidGpu.BlockMetres);
@@ -37,15 +41,11 @@ public sealed class LiquidPart : ILivePart, IOpaquePass
 
     public void OnTick(LiveContext c)
     {
-        if (_gpu is null || _earth is null) return; var watch = System.Diagnostics.Stopwatch.GetTimestamp();
-        _war = c.Sim as IWar; if (c.Sim is Sim.Battle.IChanging { Data: { } data }) _rules = data.Liquid;
+        if (_gpu is null || _earth is null) return;
+        _war = c.Sim as IWar; if (c.Sim is Sim.Battle.IChanging { Data: { } data }) _rules = data.Liquid; _ticked = true;
         foreach (ref readonly var h in c.Sim.Happenings) if (h.Kind == HappeningKind.Ground) _gpu.GroundChanged((float)h.X, (float)h.Z, h.Size * 2.2f + 1);
         var liquid = _earth.Liquid; _seconds = liquid.Seconds;
-        if (liquid.Steps != _steps)
-        {
-            _steps = liquid.Steps; _seen.Update(liquid, _war is null ? null : _watchedPoint, MathF.Max(_rules.SoakHolds, 1)); Plumes(liquid);
-        }
-        _tickMs += System.Diagnostics.Stopwatch.GetElapsedTime(watch).TotalMilliseconds; _ticks++;
+        if (liquid.Steps != _steps) { _steps = liquid.Steps; Plumes(liquid); } // the liquid itself is taken a few tiles a frame (Frame)
     }
 
     /// <summary>New plumes where blood or juice ran into water that our side watches; each leans out into the water from the bank.</summary>
@@ -71,13 +71,12 @@ public sealed class LiquidPart : ILivePart, IOpaquePass
 
     public void Frame(LiveContext c)
     {
-        if (_gpu is null) return;
+        if (_gpu is null) return; var began = System.Diagnostics.Stopwatch.GetTimestamp();
         // Liquid lies over every ground; the gore part puts itself last over it.
         var focus = new Vector2((float)(c.Camera.Focus.X + c.OriginX), (float)(c.Camera.Focus.Z + c.OriginZ));
         int wantX = ((int)MathF.Floor(focus.X) - LiquidGpu.CoarseSide / 2) & ~31, wantZ = ((int)MathF.Floor(focus.Y) - LiquidGpu.CoarseSide / 2) & ~31;
-        var place = Math.Abs(wantX - _gpu.CoarseX) > 192 || Math.Abs(wantZ - _gpu.CoarseZ) > 192;
-        if (place) { _gpu.PlaceCoarse(wantX, wantZ); _moved = true; }
-        _seen.Write(_gpu, _moved); _moved = false;
+        if (Math.Abs((long)wantX - _gpu.CoarseX) > FollowAfter || Math.Abs((long)wantZ - _gpu.CoarseZ) > FollowAfter) _seen.Place(wantX, wantZ);
+        if (_ticked) _seen.Look(_earth!.Liquid, _war is null ? null : _watchedPoint, MathF.Max(_rules.SoakHolds, 1), focus.X, focus.Y, TakeMs); // the rules stand still now (Picture.Ready)
         // Plumes that still show, into the card.
         var shown = 0; var plumes = _gpu.Plumes.Span;
         for (var i = 0; i < _plumeN && shown < LiquidGpu.MostPlumes; i++)
@@ -90,6 +89,7 @@ public sealed class LiquidPart : ILivePart, IOpaquePass
         foreach (var (name, ms) in c.Renderer.LastTimings) if (name == "before the ground") _gpu.StepsAFrame = ms > 1.0 ? 1 : 2;
         var eye = c.Camera.Position(c.Aspect) + new Vector3((float)c.OriginX, 0, (float)c.OriginZ);
         _gpu.Frame(focus, eye, (float)(c.Time - c.PreviousTime), c.OriginX, c.OriginZ, (float)c.Time, _wetBlock, _watchedBlock);
+        _frameMs += System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds; _frames++;
     }
 
     private void Record(CommandBuffer commands, FrameInfo info) => _gpu?.RecordFlow(commands, info);
@@ -97,7 +97,7 @@ public sealed class LiquidPart : ILivePart, IOpaquePass
     public void Prepare(in FrameInfo frame) { }
     public void Draw(CommandBuffer commands, in FrameInfo frame) => _gpu?.DrawSurface(commands, frame);
 
-    public string? Summary => _gpu is null ? null : FormattableString.Invariant($"{_seen.Kept} tiles seen, {_gpu.Running} blocks flowing, {_gpu.Held} held as last seen, {_gpu.Drawn} drawn, {_gpu.GroundFilled} blocks of ground taken, {_plumeN} plumes, {_tickMs / Math.Max(1, _ticks):F2} ms a tick");
+    public string? Summary => _gpu is null ? null : FormattableString.Invariant($"{_seen.Kept} tiles seen, {_seen.Sent} sent, {_gpu.Running} blocks flowing, {_gpu.Held} held as last seen, {_gpu.Drawn} drawn, {_gpu.GroundFilled} blocks of ground taken, {_plumeN} plumes, {_frameMs / Math.Max(1, _frames):F2} ms a frame, taking at most {_seen.Most:F2}");
 
     public void Dispose()
     {
