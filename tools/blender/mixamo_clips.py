@@ -459,8 +459,12 @@ def made_up(name, c, r, kind):
     """v0.3.9 (v039-motions): what Mixamo has no single move for, put together from its moves. In this order:
     still   its first frame, held for so many frames
     unturn  a turn on the spot, its whole turn (degrees, + to his left) taken out evenly: the rules turn him, the clip runs with the turn
-    upper   (upper_still: its first frame only) everything above his hips from another of our clips (converted before this one), as it stands in the world
+    upper   (upper_still: its first frame only) everything above his hips from another of our clips (converted before this one), as it stands in the world; or an entry of its own
+            ({"seq": ..., "frames": ...}: v039-signs), taken from Mixamo here
     lean    {joint: degrees}: bent forward there (standing), or raised off the ground (on his back)
+    side    {joint: degrees}: tilted to his right there (v039-signs; - to his left)
+    step    metres to his right (- left) the whole man stands from his place (v039-signs)
+    raise   [up, ahead]: both wrists that much higher and further ahead than the move has them, his rifle with them (v039-signs)
     hands   {"Left"|"Right": [ahead, up, right]}: the wrist held on that spot (m, from the middle of the clip's ground place)
     pump    [metres, seconds]: those hands go down and up by so much, so often"""
     Rw, root, N = r["Rw"], r["root"], len(r["Rw"]); up = IX["Spine"]
@@ -470,7 +474,9 @@ def made_up(name, c, r, kind):
             D = axis_turn(np.array([0.0, 1, 0]), -math.radians(c["unturn"]) * t / (N - 1)); Rw[t] = np.einsum("ab,jbc->jac", D, Rw[t]); m = root[0] * np.array([1.0, 0, 1]); root[t] = m + D @ (root[t] - m)
         r["loops"], r["closing"], r["travel"] = True, True, "none"
     if c.get("upper"):
-        u = read_clip(os.path.join(ANIM, f"{kind}_{c['upper']}.wlanim")); Uw, _ = decode(u["root"], u["q"]); want = len(Uw) if c.get("length") == "upper" else N
+        if isinstance(c["upper"], dict): Uw = retarget(name, {"loop": False, **c["upper"]}, "soldier")["Rw"]
+        else: u = read_clip(os.path.join(ANIM, f"{kind}_{c['upper']}.wlanim")); Uw, _ = decode(u["root"], u["q"])
+        want = len(Uw) if c.get("length") == "upper" else N
         if want != N: idx = [t % N for t in range(want)]; Rw, root, N = Rw[idx].copy(), root[idx].copy(), want; r["misses"] = []
         for t in range(N):
             for k in RIG.below(up): Rw[t, k] = Uw[0 if c.get("unturn") or c.get("upper_still") else t % len(Uw)][k]
@@ -479,6 +485,12 @@ def made_up(name, c, r, kind):
         for j, deg in c.get("lean", {}).items():
             D = axis_turn(np.array([0.0, 0, 1]), -math.radians(deg))
             for k in RIG.below(IX[j]): Rw[t, k] = D @ Rw[t, k]
+        for j, deg in c.get("side", {}).items():
+            D = axis_turn(np.array([1.0, 0, 0]), math.radians(deg))
+            for k in RIG.below(IX[j]): Rw[t, k] = D @ Rw[t, k]
+        if c.get("raise"):
+            at = RIG.positions(Rw[t], root[t])
+            for s in ("Left", "Right"): two_bone(Rw[t], root[t], IX[f"{s}Arm"], IX[f"{s}ForeArm"], IX[f"{s}Hand"], at[IX[f"{s}Hand"]] + np.array([c["raise"][1], c["raise"][0], 0]), False)
         if c.get("hands"):
             base = np.array([root[0][0], root[0][1] - 0.12 if c.get("ground") == "body" else 0, root[0][2]]) + r["speed"] * t / FPS * r["way"]   # a lying man: from the ground under his hips (Mixamo lays him on a bed)
             dip = c["pump"][0] * 0.5 * (1 - math.cos(2 * math.pi * t / FPS / c["pump"][1])) if c.get("pump") else 0.0
@@ -540,6 +552,7 @@ def finish(name, c, r, kind):
             for k in range(J): q[t, k] = quat_mul(q[t, k], qslerp(np.array([0, 0, 0, 1.0]), D[k], t / (N - 1)))
         end = root[0] + r["speed"] * (N - 1) / FPS * r["way"]; root += np.outer(np.arange(N) / (N - 1), end - root[-1])
         if seam > 5: report.setdefault("fail", []).append(f"loop seam {seam:.1f} degrees")
+    if c.get("step"): root[:, 2] += c["step"]   # v0.3.9 (v039-signs): after every recentring
     # checks, on the file as the game will read it
     Rd, Pd = decode(root, q)
     ymin = skin_min(g, Rd, Pd, g.norifle)
@@ -614,7 +627,7 @@ ACTS = {  # clip -> act in body.json (others are extras the picture loads by nam
     "stack_door": "Stack", "enter_room": "EnterRoom", "window_aim": "WindowAim", "ramp": "Ramp",   # v0.1.2 (Wave 4 join): rooms' moves
     "hand_over": "Hand", "kneel_body": "Loot",   # v0.1.2 (Wave 5 join): the sergeant's Give and taking from the dead, on the humans track's clips
     "crew_lay": "Lay", "crew_load": "Load", "crew_ears": "Ears", "crew_pull": "Pull", "crew_swab": "Swab", "crew_spot": "Spot", "crew_idle": "AtPost",   # v0.1.6 (crews): a gun's crew at work
-    "bandage": "Bandage", "tend": "Tend", "compress": "Compress", "drag_man": "DragMan", "dragged": "Dragged", "bear": "BearFront", "on_stretcher": "OnStretcher", "call_medic": "CallMedic", "drop_in": "DropIn", "vault": "Vault",   # v0.3.9 (v039-motions)
+    "bandage": "Bandage", "tend": "Tend", "compress": "Compress", "drag_man": "DragMan", "dragged": "Dragged", "bear": "BearFront", "on_stretcher": "OnStretcher", "call_medic": "CallMedic", "drop_in": "DropIn", "vault": "Vault", "lean_left": "LeanLeft", "lean_right": "LeanRight", "blind_fire": "BlindFire", "signal": "Signal", "check_weapon": "CheckWeapon", "fidget": "Fidget",   # v0.3.9 (v039-motions)
     "haul": "Haul"}   # v0.3.3 (v033-pit): a man hauling a mate out of a Lych's pit (a soldier with no haul clip plays Drag: the same Mixamo move)
 
 
@@ -630,9 +643,13 @@ def body_acts(who, kind, speeds):
     if "carry_box" in cfg: acts["Carry"] = {"clip": "carry_box", "speed": speeds["carry_box"], "others": ["carry"]}   # v0.1.2 (economy): Carry a box at the chest, Carry2 a sack on the shoulder (CrowdPart picks)
     if "BearFront" in acts: acts["BearBack"] = dict(acts["BearFront"])   # v0.3.9 (v039-motions): both bearers walk the same way round
     if kind == "soldier_gunner": acts["Fire"] = {"clip": "burst"}
+    if "kneel_to_stand" in cfg: acts["PopUp"] = {"clip": "kneel_to_stand"}   # v0.3.9 (v039-signs): up from behind his cover
+    for act, more in (("Signal", ("signal_b", "signal_c")), ("Fidget", ("fidget_b",))):
+        for k, n in enumerate(more):
+            if n in cfg: acts[f"{act}{k + 2}"] = {"clip": n}
     if "flinch_b" in cfg: acts["Flinch2"] = {"clip": "flinch_b"}
     order = ["Idle", "Walk", "Run", "Crawl", "TakeCover", "Aim", "Fire", "Reload", "Throw", "Flare", "Strike", "Work", "Lift", "SetDown", "Carry", "TeamCarry", "CrateLift", "CrateCarry", "CrateLower", "Drag", "Haul", "Board", "Stack", "EnterRoom", "WindowAim", "Ramp", "Hand", "Loot", "Lay", "Load", "Ears", "Pull", "Swab", "Spot", "AtPost", "Feed", "Emerge", "Flinch", "Flinch2", "Wounded", "Dead", "Dig", "Ride"]
-    order += ["Bandage", "Tend", "Compress", "DragMan", "Dragged", "BearFront", "BearBack", "OnStretcher", "CallMedic", "DropIn", "Vault"]
+    order += ["Bandage", "Tend", "Compress", "DragMan", "Dragged", "BearFront", "BearBack", "OnStretcher", "CallMedic", "DropIn", "Vault", "PopUp", "LeanLeft", "LeanRight", "BlindFire", "Signal", "Signal2", "Signal3", "CheckWeapon", "Fidget", "Fidget2"]
     return {k: acts[k] for k in order if k in acts}
 
 

@@ -169,6 +169,36 @@
   },
   "Vault": {
    "clip": "vault"
+  },
+  "PopUp": {
+   "clip": "kneel_to_stand"
+  },
+  "LeanLeft": {
+   "clip": "lean_left"
+  },
+  "LeanRight": {
+   "clip": "lean_right"
+  },
+  "BlindFire": {
+   "clip": "blind_fire"
+  },
+  "Signal": {
+   "clip": "signal"
+  },
+  "Signal2": {
+   "clip": "signal_b"
+  },
+  "Signal3": {
+   "clip": "signal_c"
+  },
+  "CheckWeapon": {
+   "clip": "check_weapon"
+  },
+  "Fidget": {
+   "clip": "fidget"
+  },
+  "Fidget2": {
+   "clip": "fidget_b"
   }
  },
  "parts": [

@@ -82,6 +82,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         public byte Charge;
         /// <summary>v0.1.2 (humans W5): getting up after a knock: the clip (up_from_back or up_from_stomach) and seconds of it left.</summary>
         public byte UpClip; public float UpLeft;
+        /// <summary>v0.3.9 (v039-signs): the small move he is making while he stands about (its clip, seconds left), and the last turn he had for one (CrowdLife.cs).</summary>
+        public byte LifeClip; public float LifeLeft; public int LifeTurn;
         /// <summary>Build 4 (item 5): when his last rocket left the tube (the Shot with What 2), and whether the tube is on his shoulder now (rifle stowed) or slung on his back.</summary>
         public double RocketAt; public bool TubeUp;
         /// <summary>Build 4 (item 6, gore-look): thrown by a blast. Aloft: in the air now (its height changes); Thrown: it flew after it died. Spin: how far it has
@@ -127,7 +129,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private double _tickMs, _fillMs, _listMs; private int _ticks, _frames; private readonly Stopwatch _watch = new();
     // ---- Item 9 and plan K (looks only): idle poses, the officer's binoculars, rank bars, the kit ----
     /// <summary>Roles as numbered in Battle/State.cs: who keeps his own clips (gun crews, workers, drivers), and the kit soldiers.</summary>
-    private const byte RoleSergeant = 1, RoleGunner = 3, RoleLauncher = 5, RoleCrew = 6, RoleEngineer = 13, RoleHand = 14, RoleDriver = 15, RoleFlamer = 17, RoleShortgun = 18, RoleMarksman = 19;
+    private const byte RoleSergeant = 1, RoleMedic = 2, RoleGunner = 3, RoleAssistant = 4, RoleLauncher = 5, RoleCrew = 6, RoleEngineer = 13, RoleHand = 14, RoleDriver = 15, RoleFlamer = 17, RoleShortgun = 18, RoleMarksman = 19;
     /// <summary>Props are drawn only this near the camera: zoomed out, no bars.</summary>
     private const float PropsNear = 70;
     /// <summary>Build 4 (item 5; v0.1.2 humans W5: the tube's model, held_tube.glb): seconds the tube stays on his shoulder after a rocket (the rules show its reload for
@@ -208,7 +210,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         (_glasses, _bar, _bottle) = (Held("held_binoculars"), Held("held_rank_bar"), Held("held_bottle"));
         _work = WorkLooks.Load(Path.Combine(AssetFolder.Find(), "anim", "work.json"), Say); var w = _work; _tool = Held(w.ToolModel); _kit = new int[w.Kit.Length];
         var kitOf = new Dictionary<string, int>(); for (var p = 0; p < w.Kit.Length; p++) _kit[p] = kitOf.TryGetValue(w.Kit[p].Model, out var had) ? had : kitOf[w.Kit[p].Model] = Held(w.Kit[p].Model);
-        _tube = Held("held_tube");
+        _tube = Held("held_tube"); (_wornMedic, _wornAmmo, _wornWire) = (Held("worn_medic"), Held("worn_ammo"), Held("worn_wire")); // v0.3.9 (v039-signs): who does what, seen on him (CrowdLife.cs)
         (_heldMine, _heldFlare) = (Held("held_mine"), Held("held_flare")); // v0.3.2 (v032-field): a mine in a Biter's jaws, the flare tube in a man's hand (CrowdField.cs)
         _heldStone = Held("held_stone"); // v0.3.3 (v033-bomber): a Mourner's stone (CrowdMourner.cs)
         var lasers = new Dictionary<string, int>(); int Laser(string kind) => lasers.TryGetValue(kind, out var l) ? l : lasers[kind] = Held("held_laser_" + kind);
@@ -544,7 +546,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (b.Kind == _sowerOf && b.Look == 1 && _sower >= 0) { k = _sower; s.Rods = b.Rockets; s.Legs0 = s.Fresh ? b.Legs / 255f : s.Legs1; s.Legs1 = b.Legs / 255f; } // Build 5: a Sower (its rack rides it)
         k = ByHealth(k, in b); // Build 5 (W 7.3): its damaged model when hurt, its wreck when dead (CrowdVehicles.cs)
         if (k == _rifleKind && k >= 0) k = b.Officer && _officerKind >= 0 ? _officerKind : b.Role < _roleKind.Length && _roleKind[b.Role] >= 0 ? _roleKind[b.Role] : k; // v0.1.2 (humans W5): his own body
-        if (!s.Fresh && s.Kind != ushort.MaxValue && s.Kind != k && _kinds[s.Kind].Clips.Length != _kinds[k].Clips.Length) { s.Clip = s.OldClip = 0; s.Mix0 = s.Mix1 = 0; s.BetweenLeft = 0; s.BetweenNext = 0; s.ThrownClip = 255; s.UpLeft = 0; } // a new body: his clips start again
+        if (!s.Fresh && s.Kind != ushort.MaxValue && s.Kind != k && _kinds[s.Kind].Clips.Length != _kinds[k].Clips.Length) { s.Clip = s.OldClip = 0; s.Mix0 = s.Mix1 = 0; s.BetweenLeft = 0; s.BetweenNext = 0; s.ThrownClip = 255; s.UpLeft = 0; s.LifeLeft = 0; } // a new body: his clips start again
         var kind = _kinds[k]; var fresh = s.Fresh; s.Fresh = false; s.Kind = (ushort)k; s.Health = b.Health; s.Look = (byte)Math.Min(b.Look, kind.Looks.Length - 1); s.Load = b.Load; s.Job = b.Job; /* v0.3.2 (v032-field) */ s.High = Math.Abs(b.Lift) > 1; var dead = b.Act == Act.Dead; var human = info.Side == Side.Humans;
         if (fresh)
         {
@@ -648,6 +650,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         // the clips' length), instead of popping up. Not a man left lying wounded.
         if (human && !dead && b.Move == 0 && b.Act == Act.Idle && s.MoveWas >= KillClips.KnockBase && kind.Source.Extra.TryGetValue(UpFaceDown(in s) /* v0.3.7 (F26): as his ragdoll lies */ ? "up_from_stomach" : "up_from_back", out var up)) { s.UpClip = (byte)up; s.UpLeft = kind.Clips[up].Length; }
         if (s.UpLeft > 0 && human && !dead && b.Move == 0 && s.UpClip < kind.Clips.Length) { play = new CrowdKind.Play(s.UpClip, 0, true); pose = -1; between = true; s.UpLeft -= Dt; if (kind.RifleBit is >= 0 and < 16) s.Stowed |= (ushort)(1 << kind.RifleBit); } else s.UpLeft = 0;
+        if (Life(kind, ref s, in b, human && !dead && !fresh && !between, pose, ref play)) { pose = -1; between = true; } // v0.3.9 (v039-signs): he shifts about, checks his rifle
         var killing = KillPlay(ref s, in b, k, dead, ref play); if (killing) { pose = -1; between = false; } // v0.1.2 (kills W3): a kill move's or a knock's clip (CrowdKills.cs)
         var spin = Math.Abs(turned) / Dt * info.Radius * 0.6f;
         if (play.Speed > 0 && (human && !dead ? MathF.Max(s.Foot, Math.Abs(s.Pace)) /* v0.3.9 (v039-motions): going sideways his signed pace passes through 0 */ : Math.Abs(s.Pace)) + spin < (s.Speed > 0 ? 0.10f : 0.22f)) { play = human && b.Pose == BodyPose.Crouch && kind.Poses is { } still ? still[(int)IdlePose.Crouch] : kind.Acts[(int)Act.Idle][0]; if (play.Speed > 0) play = play with { Speed = 0 }; }
@@ -670,7 +673,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         else if (pose >= 0) { s.T1 = pose == (int)IdlePose.Crouch && s.Hold ? s.T0 : s.T0 + Dt; /* review (B11): the crouch idle breathes; only a held crouch (the old walk held still) is frozen */ if (s.Hold) { s.T0 = MathF.Min(s.T0, length); s.T1 = MathF.Min(s.T1, length); } else if (s.T0 > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
         else if (between) s.T1 = MathF.Min(s.T0 + Dt, length);
         else if (clip.Loops) { s.T1 = s.T0 + (s.TurnsNow ? MathF.Min(3 * Dt, MathF.Abs(turned) / TurnClip * length) /* v0.3.9 (v039-motions): his feet go round with him */ : Dt); if (s.T0 > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
-        else s.T1 = plays.Length == 0 ? 0 : Math.Max(b.ActTime, s.T0);
+        else s.T1 = plays.Length == 0 ? 0 : Math.Max(b.ActTime * (b.Act == Act.PopUp ? RiseFast : 1) /* v0.3.9 (v039-signs): up from his cover in the rules' moment, not at the drill's pace */, s.T0);
         if (b.Act == Act.Dig && _digClip[k] == play.Clip && s.Shown && s.T1 > s.T0) Stroke(ref s, length);
         s.Act = b.Act; s.ActTime = b.ActTime;
     }
@@ -992,7 +995,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         {
             // The shovel is the whole read of a digger, so it is drawn much further than the other props (work.json shovel.far).
             var far = Vector3.DistanceSquared(at, _eye); var near = far < PropsNear * PropsNear;
-            if (s.Act == Act.Dig && far < _work.ToolFar * _work.ToolFar || s.TubeUp && far < TubeFar * TubeFar || near && (s.Glasses || s.Level > 0 || s.Team || s.Role is RoleFlamer or RoleLauncher)) Props(in s, in body, near, legs);
+            if (s.Act == Act.Dig && far < _work.ToolFar * _work.ToolFar || s.TubeUp && far < TubeFar * TubeFar || near && (s.Glasses || s.Level > 0 || s.Team || s.Role is RoleFlamer or RoleLauncher) || far < WornFar * WornFar && Worn(in s) >= 0) Props(in s, in body, near, legs);
         }
         s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
     }
@@ -1139,6 +1142,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             }
             else if (near && _jBack[k] >= 0) Prop(_tube, kind, _jBack[k], SlungTube.At, SlungTube.Turn, in on, s);
         }
+        if (Worn(in s) is var worn and >= 0 && _jBack[k] >= 0) Prop(worn, kind, _jBack[k], Vector3.Zero, Quaternion.Identity, in on, s); // v0.3.9 (v039-signs): made in his own bind pose
         if (!near) return;
         // The driven man's head is the eye and his arms are the held view's: no binoculars or bars floating where they would be. His bottle on the back is gear: it stays.
         if (s.Glasses && _jHead[k] >= 0 && !driven && _glasses >= 0) Prop(_glasses, kind, _jHead[k], new Vector3(0.17f, 1.6f, 0), Quaternion.Identity, in on, s);
