@@ -385,11 +385,70 @@ def blackglass(s):
     return base, .04 + .04 * n1, n1 * 0, n2 * .002
 
 
+# ------------------------------------------------------------------------------------------------ v0.3.10: the airstrip (art-field, GAME_BIBLE 8.57; tools/blender/war/build_strip.py)
+# Last in the list, so every number before them stays. The planks run along u (3 m long, 0.5 m wide, every second row moved half a plank), so a model's faces map in plain metres.
+
+def plank_shape(seed=211):
+    """The strip's iron plank, shared by the bare and the painted one so paint lies on the very same planks: two rolled ribs, a row of long slots between them and round holes
+    outside them (stone and water come up through both), a lap along one side, a gap and two square spikes at each end. Returns everything in metres over the 6 m tile."""
+    T = 6.0; u, v = X * T, Y * T; row = np.floor(v / .5).astype(int); fv = v - row * .5; off = (row % 2) * 1.5; pu = (u - off) % 3.0; col = np.floor(((u - off) % T) / 3.0).astype(int)
+    r = np.random.default_rng(seed); ids = r.random((12, 2))[row, col]; ids2 = r.random((12, 2))[row, col]
+    rib = sum(np.sqrt(np.clip(1 - ((fv - c) / .021) ** 2, 0, 1)) for c in (.135, .365)) * step(pu, .05, .13) * step(3.0 - pu, .05, .13)
+    su = pu % .30 - .15; slot = np.maximum(np.abs(su) - .050, 0); slot = np.hypot(slot, fv - .25); slot = step(slot, .030, .024)            # 15 cm by 5 cm slots, every 30 cm
+    hu = (pu - .15) % .30 - .15; hole = np.minimum(np.hypot(hu, fv - .065), np.hypot(hu, fv - .435)) + (np.minimum(pu, 3.0 - pu) < .15); lip = step(hole, .036, .030) * (1 - step(hole, .024, .019)); hole = step(hole, .021, .017)
+    ends = np.minimum(pu, 3.0 - pu); gap = step(ends, .007, .003); side = np.minimum(fv, .5 - fv); lap = step(fv, .030, .022); seam = step(side, .005, .002)
+    spike = np.maximum(*[step(np.maximum(np.abs(ends - .055), np.abs(fv - c)), .021, .017) for c in (.135, .365)]); ring = np.maximum(*[step(np.hypot(ends - .055, fv - c), .060, .022) for c in (.135, .365)])
+    through = np.clip(np.maximum(slot, hole), 0, 1); return ids, ids2, rib, through, lip, gap, lap, seam, spike, ring, fv, pu, slot
+
+
+def plank_height(ids, ids2, rib, through, lip, gap, lap, seam, spike, fv, pu, n2, slot):
+    bow = (ids - .5) * .006 + (pu / 3.0 - .5) * (ids2 - .5) * .010                                    # each lies a little its own way
+    edge = np.clip(blur(slot, 4.0) * 4 * (1 - slot), 0, 1)                                            # the slots' pressed lip
+    return bow + rib * .016 + lip * .004 + edge * .003 + lap * .005 + spike * .011 * (1 - through) + n2 * .0007 - through * .026 - np.maximum(gap, seam) * .014
+
+
+@layer("plank", 6.0)
+def plank(s, paint=False):
+    """The airstrip's iron planks: black mill scale and old oil, the ribs rubbed bright by wheels and boots, pale stone in the slots, spikes at the ends. paint: the same planks with
+    thin white paint on them, gone from the ribs and round the holes (the bars at the ends, the centre line, the lane's line)."""
+    ids, ids2, rib, through, lip, gap, lap, seam, spike, ring, fv, pu, slot = plank_shape(); n1, n2, n3, n4 = noise(212, 2.2, 1), noise(213, 1.5, 24), noise(214, 1.9, 5, sx=.22), noise(215, 1.8, 12)
+    h = plank_height(ids, ids2, rib, through, lip, gap, lap, seam, spike, fv, pu, n2, slot); worn = np.clip(step(rib, .45, .9) * step(n1 * .35 + n4 * .65, .30, .50) + lip * step(n4, .5, .62) * .6 + spike * .7, 0, 1) * (1 - through)
+    base = mix(rgb(46, 46, 46), rgb(72, 71, 69), np.clip(ids * .75 + n1 * .35, 0, 1)); base = base * (.90 + .2 * n2[..., None]); scuff = step(n3, .60, .74) * .55 * (1 - through); base = mix(base, rgb(98, 96, 92), scuff); base = mix(base, rgb(138, 135, 129), worn * .75)
+    rust = np.clip(step(n4 * .6 + n1 * .4 + (gap + seam) * .25 + ring * .10, .60, .74), 0, 1) * (ids2 > .35); base = mix(base, rgb(84, 62, 48), rust * .42 * (1 - worn))
+    oil = step(noise(216, 2.3, 3), .66, .80); base = mix(base, rgb(24, 23, 23), oil * .55)
+    rough = .56 + .16 * rust - .20 * worn - .16 * oil + .10 * (n2 - .5); metal = .42 + .45 * worn - .2 * rust
+    if paint:
+        coat = 1 - np.clip(step(rib, .35, .85) * step(n4 * .7 + n2 * .3, .40, .54) + step(n2 * .5 + n4 * .3 + n1 * .2 + ring * .12 + (gap + seam) * .2, .60, .66), 0, 1); coat = coat * (1 - through)
+        white = mix(rgb(172, 169, 159), rgb(200, 196, 186), n2); white = mix(white, rgb(120, 115, 106), step(n3, .50, .80) * .55 + oil * .35); base = mix(base, white, coat); rough = rough * (1 - coat) + .62 * coat; metal = metal * (1 - coat) + .02 * coat; h = h + coat * .0006
+    base = mix(base, rgb(112, 110, 106) * (.55 + .6 * n2[..., None]), through * .8); base = mix(base, rgb(30, 30, 29), step(blur(through, 2.5), .25, .6) * (1 - step(blur(through, 5.0), .45, .95)) * .55)
+    base = mix(base, rgb(16, 16, 16), np.maximum(gap, seam) * .85); rough = rough * (1 - through) + .92 * through; metal = metal * (1 - through) * (1 - np.maximum(gap, seam) * .8)
+    return base, rough, metal, h, None, np.maximum(plank_height(ids * 0 + .5, ids2 * 0 + .5, rib, through, lip, gap, lap, seam, spike, fv, pu, n2, slot), -.024)
+
+
+@layer("plankwhite", 6.0)
+def plankwhite(s): return plank(s, paint=True)
+
+
+@layer("ballast", 3.0)
+def ballast(s):
+    """Broken stone rolled flat: basalt and pale tephra lumps of 3 to 9 cm pressed into their own grit, tops all at one level, a few standing proud."""
+    r = np.random.default_rng(221); h = np.zeros((N, N)); tone = np.full((N, N), .30); warm = np.zeros((N, N))
+    for size, count in ((.030, 5200), (.052, 1700), (.085, 330)):
+        for _ in range(count):
+            cx, cy = r.random(2) * N; R = size / 3.0 * N * r.uniform(.6, 1.1); a = r.uniform(0, 6.28); k = int(R * 1.4) + 1; xs = np.arange(int(cx) - k, int(cx) + k + 1); ys = np.arange(int(cy) - k, int(cy) + k + 1); u = (xs[None] - cx) / R; v = (ys[:, None] - cy) / R; top = np.full((len(ys), len(xs)), 1.0)
+            for q in range(6): b = a + q * 1.05 + r.uniform(-.3, .3); top = np.minimum(top, (r.uniform(.65, 1.0) - (u * np.cos(b) + v * np.sin(b))) * 2.6)
+            z = np.clip(top, 0, 1) * size * .34 * r.uniform(.8, 1.1); z = np.minimum(z, .017 + r.uniform(0, .003) + (r.random() < .05) * .006) + (u * r.uniform(-1, 1) + v * r.uniform(-1, 1)) * .0012 * (z > 0); ix = np.ix_(ys % N, xs % N); m = z > h[ix]; h[ix] = np.where(m, z, h[ix]); tone[ix] = np.where(m, r.random(), tone[ix]); warm[ix] = np.where(m, r.random(), warm[ix])
+    n1, n2, n3 = noise(222, 2.1, 1), noise(223, 1.3, 30), noise(224, 1.4, 60); grit = step(h + (n3 - .5) * .006, .0135, .006); h = h + grit * n3 * .004 + n2 * .0012
+    base = mix(rgb(78, 77, 76), rgb(150, 147, 141), np.clip(tone, 0, 1) ** 1.3); base = mix(base, rgb(134, 124, 112), (warm > .82) * .5); base = mix(base, mix(rgb(84, 81, 77), rgb(112, 108, 102), n3), grit * .85); base = base * (.86 + .28 * n2[..., None]) * (.92 + .16 * n1[..., None])
+    return base, .90 - .06 * tone, n1 * 0, h
+
+
 # v0.3.8 (places G26): the close-up detail each layer wears (tools/textures/make_detail.py makes the kinds) and how strongly. None: no detail.
 DETAIL = {"concrete": ("pores", .7), "plate": ("paint", .6), "iron": ("cast", .7), "steel": ("scratch", .5), "rust": ("cast", .6), "brass": ("scratch", .5),
           "brick": ("pores", .6), "sheet": ("paint", .4), "timber": ("grain", .6), "burlap": ("felt", .5), "lumps": ("soil", .5), "orange": ("paint", .6),
           "bone": ("paint", .6), "belt": ("grit", .4), "grate": ("cast", .5), "earth": ("soil", .7), "turf": ("felt", .7), "paste": ("grit", .6),
-          "shell": ("scratch", .6), "copperrib": ("scratch", .5), "resin": ("scratch", .2)}
+          "shell": ("scratch", .6), "copperrib": ("scratch", .5), "resin": ("scratch", .2),
+          "plank": ("cast", .5), "plankwhite": ("paint", .5), "ballast": ("pores", .6)}
 
 
 def main():
