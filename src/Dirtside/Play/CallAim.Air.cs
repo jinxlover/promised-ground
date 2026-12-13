@@ -30,8 +30,6 @@ public sealed partial class CallAim
     public readonly int[] Squads = new int[16]; public readonly Vector2[] SquadsAt = new Vector2[16]; public int SquadN; public bool Others;
     /// <summary>The land under the mouse on the small or the big map while one of these is in hand; null: the mouse is on neither. The map sets it each frame it is drawn.</summary>
     public Vector2? OnMap;
-    /// <summary>How far right the tiles and the row beside them reach on the window (points), 0 when they aren't shown: what opens beside them starts there.</summary>
-    public float Right;
 
     public const string OursThere = "Ours are there", OnlySquads = "Squads only";
 

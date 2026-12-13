@@ -53,6 +53,7 @@ public sealed partial class Commands
     {
         var aim = CallAim.Of(c); if (c.War is not { } war || aim.InHand < 0) { CallAway(aim); return; }
         if (input.RightPressed) { input.RightPressed = input.RightReleased = false; CallAway(aim); return; }
+        if ((c.MapOpen || input.Lost) && _callFrom is not null) { _callFrom = null; _callDrag = false; } // v0.3.10 (v0310-hand): the big map opened over a line being drawn, or another program came in front: the line goes, nothing is called
         var kind = aim.Kind(aim.InHand); if (kind == CallKind.Lift) CallSquads(aim); if (_callFrom is null) _callSquad = kind == CallKind.Cover && !input.OverPanel ? CallSquad(c, input.Mouse) : -1;
         if (_callFrom is null && (input.OverPanel || _at is null)) { aim.Point(null, default, -1, false); return; }
         if (input.LeftPressed && _at is { } press) { _callFrom = press; _callPress = input.Mouse; _callDrag = false; input.LeftPressed = false; }

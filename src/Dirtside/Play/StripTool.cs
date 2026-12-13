@@ -39,6 +39,7 @@ public sealed class StripTool
     {
         _now += input.Dt; var a = StripBook.Numbers(c); Piece = a.Piece; if (c.War is not { } war || c.BugsPlayed) { Close(); return Step.Closed; }
         if (input.Take("Escape") || input.RightPressed && !input.OverPanel) { input.RightPressed = input.RightReleased = input.RightDown = false; if (_from is null) { Close(); return Step.Closed; } Forget(); return Step.Open; }
+        if (_held && (c.MapOpen || input.Lost)) { if (_fresh) Forget(); else _held = _dragged = false; } // the big map opened, or another program came in front, with the button down: nothing is ordered; a line begun by a click before stays
         input.RightReleased = input.RightDown = false; var up = input.LeftReleased || !input.LeftDown; var at = input.OverPanel ? null : c.Ground(input.Mouse); _at = at ?? (_from is not null ? _at : null);
         if (_due) return Answer(c, war, input);
         if (_from is null) Ends(c, war, input);
@@ -95,15 +96,15 @@ public sealed class StripTool
         _say1 = _say2 = _say3 = ""; _price = null; _seconds = 0; _red = false; ref readonly var g = ref _g; if (g.Waiting && g.Pieces == 0) return; var drawn = _from is not null;
         if (!drawn) { if (BadSpot(g)) { _red = true; _say1 = g.Why; } else _say1 = "Airstrip"; return; }
         var length = g.Pieces > 0 ? $"{g.Long:0} m: {StripBook.Loads(a, g.Long)}" : "";
-        if (!g.Can) { _red = true; _say1 = InTheWay(c, war, g); _say2 = length; return; }
+        if (!g.Can) { _red = true; _say1 = InTheWay(c, war, g.Why, g.Blocker); _say2 = length; return; }
         _say1 = length; _price = g.Price; _seconds = g.Seconds; var earth = (g.Seconds - BitOperations.PopCount(g.New) * a.Work) * a.Earth; if (earth >= 50) _say2 = $"Earth: {(MathF.Round(earth / 100) * 100).ToString("N0", CultureInfo.InvariantCulture)} m3"; if (!g.CanPay) _say3 = "Waiting for goods";
     }
     /// <summary>Before anything is drawn only the spot itself is judged: the way it will run, and so what stands before its ends, isn't known yet.</summary>
     private static bool BadSpot(in StripGuess g) => !g.Can && (g.Outside || g.Pieces == 0 || (g.New & ~g.Good) != 0);
     /// <summary>"Bunkhouse in the way": what the rules name by its number, by its name.</summary>
-    private static string InTheWay(PlayContext c, IWar war, in StripGuess g)
+    internal static string InTheWay(PlayContext c, IWar war, string why, int blocker)
     {
-        if (g.Blocker < 0 || !g.Why.EndsWith(Way, StringComparison.OrdinalIgnoreCase) || !war.Building(g.Blocker, out var b)) return g.Why; var kinds = c.Sight?.Kinds ?? war.BuildingKinds; return (uint)b.Kind < (uint)kinds.Count ? $"{kinds[b.Kind].Shown} {Way}" : g.Why;
+        if (blocker < 0 || !why.EndsWith(Way, StringComparison.OrdinalIgnoreCase) || !war.Building(blocker, out var b)) return why; var kinds = c.Sight?.Kinds ?? war.BuildingKinds; return (uint)b.Kind < (uint)kinds.Count ? $"{kinds[b.Kind].Shown} {Way}" : why;
     }
     private const string Way = "in the way";
 
@@ -172,7 +173,7 @@ public sealed class StripTool
     private const float OnLand = float.NaN;
     private static void Circle(IUi ui, Vector2 at, float radius, Vector4 ink, float wide) => ui.DashedRing(at, radius, ink, wide, 28); // (a whole ring and IUi.Line make a little garbage each time)
     /// <summary>A straight line from a to b, at heights above sea level (OnLand: following the land). In short steps, so one that runs out of the window is cut there.</summary>
-    private static void Stroke(PlayContext c, IUi ui, Vector2 a, float ya, Vector2 b, float yb, Vector4 ink, float wide)
+    internal static void Stroke(PlayContext c, IUi ui, Vector2 a, float ya, Vector2 b, float yb, Vector4 ink, float wide)
     {
         if (ui is not Ui { Project: { } project } u) { ui.Line(a, b, ink, wide); return; } const float Over = 0.2f; var n = Math.Clamp((int)(Vector2.Distance(a, b) / MathF.Max(2, c.Camera.ViewWidthMetres / 24)) + 1, 1, 120); var had = false; Vector2 p = default;
         for (var i = 0; i <= n; i++)
@@ -207,6 +208,7 @@ public sealed class StripTool
             }
         }
         var ground = overPanel || c.Planning >= 0 || c.Camera.ViewWidthMetres > 1500 ? null : c.Ground(mouse); var shown = _hover.Step(ground is { } g0 ? book.Under(c, g0) : -1, dt); if (shown >= 0 && book.Find(war, shown, out var on) && ground is { } here && war.Building(shown, out var b)) Label(c, ui, on, b, here);
+        WarPanels.StripSign(c, ui, war); // how many aircraft are ready, with the strip or a hangar of it in hand (WarPanels.Hangar.cs)
     }
 
     /// <summary>A piece's colour on the land. W 0: nothing is drawn (the picture shows it).</summary>

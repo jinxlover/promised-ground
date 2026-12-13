@@ -1,0 +1,13 @@
+{
+ "_": "Written by tools/blender/build_air.py (v0.3.10). Faces +X.",
+ "height": 0.2,
+ "radius": 0.35,
+ "acts": {},
+ "looks": {},
+ "glow": [
+  0,
+  0,
+  0
+ ],
+ "wears": "lifter_hull"
+}

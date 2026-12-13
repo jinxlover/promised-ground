@@ -101,7 +101,7 @@ public sealed partial class BattleSim
     /// <summary>GoesIn, for one on its way out, when it has come to its last point.</summary>
     private void StepsOut(int k, ref CraftSlot c)
     {
-        var a = CraftKindOf(c); var taxi = MathF.Max(0.5f, _d.Craft.Taxi); Vector2 to; if (c.Goes == CraftGoes.Beside) { c.Doing = CraftDoing.Parked; return; } if (c.Goes == CraftGoes.OutApron) c.Held = 0; else if (c.Goes == CraftGoes.Out || !OthersTurn(c)) c.Held += Dt; if (c.Held >= MathF.Max(20, _d.Craft.Before)) { c.Held = 0; StaysHere(k, CraftWhy.StripBusy); return; } // stuck out there it would keep those who come in from landing
+        var a = CraftKindOf(c); var taxi = MathF.Max(0.5f, _d.Craft.Taxi); Vector2 to; if (c.Goes == CraftGoes.Beside) { c.Doing = CraftDoing.Parked; return; } if (c.Goes == CraftGoes.OutApron) c.Held = 0; else if (c.Goes == CraftGoes.Out || !OthersTurn(c)) c.Held += Dt; if (c.Held >= _d.Craft.Before) { c.Held = 0; StaysHere(k, CraftWhy.StripBusy); return; } // stuck out there it would keep those who come in from landing
         if (c.Goes == CraftGoes.Out)
         {
             var h = HangarAt(c.Hangar); if (h < 0) { c.Goes = CraftGoes.OutApron; return; } to = BayPoint(_hangars[h], c.Bay, ApronOut); if (Dist(c.X, c.Z, to.X, to.Y) < 0.5f) { c.Goes = CraftGoes.OutApron; return; }
@@ -181,7 +181,7 @@ public sealed partial class BattleSim
     /// <summary>A Bomber bug in the air within 1,500 m of x, z that our side sees.</summary>
     private bool BombersNear(float x, float z)
     {
-        if (MournerKind < 0) return false; foreach (var q in _houses) { if (q.Used == 0 || !FlightHouse(q)) continue; for (var i = q.First; i < q.First + q.Used; i++) { ref readonly var b = ref _b[i]; if (b.Able && Flies(i) && Dist(b.X, b.Z, x, z) < 1500 && _w!.Sight.Watched(b.X, b.Z)) return true; } } return false;
+        if (MournerKind < 0) return false; foreach (var q in _houses) { if (q.Used == 0 || !FlightHouse(q)) continue; for (var i = q.First; i < q.First + q.Used; i++) { ref readonly var b = ref _b[i]; if (b.Able && Flies(i) && Dist(b.X, b.Z, x, z) < _d.Hangar.Bombers && _w!.Sight.Watched(b.X, b.Z)) return true; } } return false;
     }
 
     // ---- Coming home with no turn, or no strip
