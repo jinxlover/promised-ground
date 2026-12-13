@@ -32,7 +32,7 @@ Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftLift.cs` (the order, the t
 **No lifter goes anywhere unasked:** a trip is one click, a route is the player's standing order for supplies and wounded (plan 5.1). It attacks nothing on its way.
 
 ## Merged with strike and cover
-Both are in this branch since 13 December (strike 789e57ab, pull request 123; cover with it); `CraftLiftHooks.cs` is gone, and a `Call` of kind Lift now comes here through strike's hooks (`Overhead.cs`). Built whole, never run.
+Both are in this branch since 13 December (strike fc4cf1ea, pull request 123; cover with it); `CraftLiftHooks.cs` is gone, and a `Call` of kind Lift now comes here through strike's hooks (`Overhead.cs`). Built whole, never run.
 - **`war.json` `calls`:** strike, cover, lift. Saves go by the place. **`CraftWhy`:** strike's twelve (13 to 24), cover's two (25, 26), then these five (27 to 31). **`CraftView`:** cover's two angles, then `Crates` and `Hook`.
 - Strike's `LiftStays` hook is left empty on purpose: each trip sees for itself whether its lifter got away.
 
