@@ -47,10 +47,11 @@ No exception; every part asked for was placed; every call and nest came. Two lul
 **when it happens differs from run to run.** At the end 545 men held the line.
 
 ## Open
+- **Fewer bugs than before are alive at once:** about 2,500 where 2,900 to 4,000 stood. The first four waves are smaller (8, 6, 4, 4 nests; were 10, 10, 6, 6), as the Hill bugs and Bomber bugs come on top, and `livingMost` holds the later ones back. That keeps the rule "no more living than now at any time"; it is not the cure for the lag.
+  For the old crowds: raise `goesOn.livingMost` (4,000) and the nests in `waves`. The lead's or the owner's to decide.
 - **Only a run of the game shows:** the opening view (worked out on paper: the wall with gates and four towers across the lower third, the first wave above it), and what four spotlights with their beams cost the card. If it is too much: `fort.parts`, `spotlight`.
 - An Ox may stand wedged beside a gate for a while; it is told its way again every 24 s.
 - Bugs that slip round the ends reach the land behind the guns: 50 to 100 at a time.
-
 - The rules cost about half a millisecond a tick more than before in the first minutes (beside the picture, 20 times a second).
 
 ## Shared files touched
