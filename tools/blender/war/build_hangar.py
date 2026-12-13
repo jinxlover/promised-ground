@@ -482,8 +482,8 @@ def fire_bomb(k, c, axis, fine=True):
     """The fire bomb: a thin sheet drum of tar, 1.25 m and .40 across, rolled swages, two black straps, a brass igniter at each flat end."""
     with along(k, c, axis):
         R, h = .190, .60
-        if k.d == 2: k.box((0, 0, 0), (.36, .36, 1.2), "paste", 0, sides="xXY"); return
-        n = near(k, 18 if fine else 9, 12); old, k.soot = k.soot, .88; k.lathe([(0, -h), (R * .9, -h), (R, -h - .016), (R, h + .016), (R * .9, h), (0, h)] if k.d == 0 else [(0, -h), (R, -h), (R, h), (0, h)], (0, 0, 0), (0, 0, 1), "paste", n)
+        if k.d == 2: k.box((0, 0, 0), (.36, .36, 1.2), "belt", 0, sides="xXY"); return
+        n = near(k, 18 if fine else 9, 12); old, k.soot = k.soot, .12; k.lathe([(0, -h), (R * .9, -h), (R, -h - .016), (R, h + .016), (R * .9, h), (0, h)] if k.d == 0 else [(0, -h), (R, -h), (R, h), (0, h)], (0, 0, 0), (0, 0, 1), "belt", n)
         if k.d == 0:
             k.soot = .3
             for z in (-.17, .17) if fine else (): turned(k, n, ("iron", [(R, z - .024), (R + .010, z - .02), (R + .010, z + .02), (R, z + .024)]))
@@ -1234,7 +1234,7 @@ def main():
         sys.stdout.flush(); os._exit(1 if bad else 0)
     if what == "fit": ok = fit_models(opt("--craft", kit.ROOT)); sys.stdout.flush(); os._exit(0 if ok else 1)
     if what == "card":
-        pics = opt("--pics") or os.path.join(kit.ROOT, "assets", "ui", "cards"); cam = bw.card_stage(); mats = bw.bb.materials(); bw.KINDS["_hangar"] = [placed, None]; bw.front34(cam, mats, "_hangar", os.path.join(pics, "building.hangar.png"), card=True)
+        pics = opt("--pics") or os.path.join(kit.ROOT, "assets", "ui", "cards"); import field_look as fl; cam = bw.card_stage(); mats = fl.materials(); bw.KINDS["_hangar"] = [placed, None]; bw.front34(cam, mats, "_hangar", os.path.join(pics, "building.hangar.png"), card=True)
     sys.stdout.flush(); os._exit(0)
 
 

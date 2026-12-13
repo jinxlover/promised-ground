@@ -104,7 +104,7 @@ The push bar is at 1.00 m, not 0.98: the clip was made again for the draw bar's 
 wings' path; fallen roof sheets lay where the aircraft stand.
 
 ## Left
-- The fire bomb's drum is olive in its own file. No place layer is olive, so the two in each store are dark grey-brown. On a trolley the real one is drawn.
+- The fire bomb's drum is olive in its own file. No place layer is olive, so the two in each store are dark drab brown. On a trolley the real one is drawn.
 - No clip for working the jacks' crank or for pulling by the draw bar (the push clip fits its handle).
 
 ## Differences from the plan
