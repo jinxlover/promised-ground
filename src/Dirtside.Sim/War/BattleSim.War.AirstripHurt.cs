@@ -29,9 +29,9 @@ public sealed partial class BattleSim
     private bool StripTouched(int k, float x, float z, float r, out uint plate, out uint right, out uint left)
     {
         plate = right = left = 0; ref readonly var t = ref _strips[k]; var half = _d.Airstrip.Level / 2; var lane = half + _d.Hangar.Lane; StripFrom(t, x, z, out var at, out var aside, out var length); var off = MathF.Abs(aside);
-        if (at <= -r || at >= length + r || off >= lane + r) return false; var piece = MathF.Max(1, t.Piece); var first = Math.Clamp((int)((at - r) / piece), 0, StripPieces - 1); var last = Math.Clamp((int)((at + r) / piece), 0, StripPieces - 1); var bits = 0u;
+        if (at <= -r || at >= length + r) return false; LotsTouched(t.Number, x, z, r, out right, out left); right &= t.Right; left &= t.Left; /* v0310-hangar: a hole on an apron or in a hangar's floor counts as one in the lane before it */ if (off >= lane + r) return (right | left) != 0; var piece = MathF.Max(1, t.Piece); var first = Math.Clamp((int)((at - r) / piece), 0, StripPieces - 1); var last = Math.Clamp((int)((at + r) / piece), 0, StripPieces - 1); var bits = 0u;
         for (var p = first; p <= last; p++) bits |= 1u << p;
-        if (off < half + r) plate = bits & t.Levelled; if (aside > half - r) right = bits & t.Right; if (-aside > half - r) left = bits & t.Left; return (plate | right | left) != 0;
+        if (off < half + r) plate = bits & t.Levelled; if (aside > half - r) right |= bits & t.Right; if (-aside > half - r) left |= bits & t.Left; return (plate | right | left) != 0;
     }
 
     /// <summary>Those pieces of strip k have a hole in them now: they are work again from the start (a new hole undoes half a mending; its goods are still there).</summary>
@@ -107,7 +107,7 @@ public sealed partial class BattleSim
             {
                 var q = o.Long > 0 ? LinePoint(o, (j + 0.5f) / steps * o.Long, 0) : new Vector2(o.X, o.Z); StripFrom(t, q.X, q.Y, out var at, out var aside, out var length); if (at <= -r || at >= length + r) continue;
                 var first = Math.Clamp((int)((at - r) / piece), 0, StripPieces - 1); var last = Math.Clamp((int)((at + r) / piece), 0, StripPieces - 1);
-                for (var p = first; p <= last; p++) { var wide = half + (((aside > 0 ? t.Right : t.Left) >> p & 1) != 0 ? _d.Hangar.Lane : 0); if (MathF.Abs(aside) < wide + r) t.Shut |= 1u << p; }
+                for (var p = first; p <= last; p++) { var wide = half + (((aside > 0 ? t.Right : t.Left) >> p & 1) != 0 ? _d.Hangar.Lane + (HangarOn(t.Number, p, aside > 0 ? 1 : -1) >= 0 ? _d.Hangar.Apron + _d.Hangar.Deep : 0) /* v0310-hangar */ : 0); if (MathF.Abs(aside) < wide + r) t.Shut |= 1u << p; }
             }
         }
     }
@@ -181,7 +181,7 @@ public sealed partial class BattleSim
     private void LaneLevel(in StripSlot t, int p, int side)
     {
         var (mid, half) = HangarLane; StripPlace(t, p * t.Piece, side * mid, out var x0, out var h0, out var z0); StripPlace(t, (p + 1) * t.Piece, side * mid, out var x1, out var h1, out var z1);
-        GroundLevel(x0, z0, x1, z1, half, h0, h1, _d.Airstrip.Bank, Side.Humans); StripWays(t, p, side);
+        GroundLevel(x0, z0, x1, z1, half, h0, h1, _d.Airstrip.Bank, Side.Humans); StripWays(t, p, side); LotAgain(t, p, side); // v0310-hangar: and the hangar's ground behind it
     }
 
     /// <summary>The lane of the strip in slot k on that side is made one piece longer, from the home end on, until it reaches piece n (at most one piece a call: each changes much ground). True: it

@@ -28,6 +28,8 @@ internal struct CraftSlot
     public CraftTask Task; public float TaskX, TaskZ, TaskToX, TaskToZ, TaskReach; public int TaskSquad1, Call;
     /// <summary>Ropes: they hang out. GunYaw, GunPitch: where its gun points, from its own nose (radians).</summary>
     public bool Ropes; public float GunYaw, GunPitch;
+    /// <summary>v0310-hangar: where on its way to its bay it is, over the ground (Nowhere: it isn't). Whoever gives it another way over the ground sets this to Nowhere first.</summary>
+    public CraftGoes Goes;
 }
 
 /// <summary>One strip (v0310-strip). Number: its building's (0: free). Height, ToHeight: the levelled plane at its two ends, metres above sea level. Laid, Broken: a bit for each piece from X, Z on.
@@ -50,9 +52,15 @@ internal struct StripSlot { public int Number; public float X, Z, ToX, ToZ, Heig
 internal struct StripSeen { public uint Laid, Broken, Levelled, Stoned, Right, Left, RightHoles, LeftHoles; }
 
 /// <summary>One hangar (v0310-hangar). Number, Strip: the buildings' (0: free, none). Its two bays are places 2k and 2k + 1 of the bays' list.</summary>
-internal struct HangarSlot { public int Number, Strip; }
+internal struct HangarSlot
+{
+    public int Number, Strip;
+    /// <summary>At: the building's place in the list (its Number is asked too); X, Z, Yaw: where it stands, its front toward the strip. Earth: team-seconds of work its ground takes. Levelled: that is done.</summary>
+    public int At; public float X, Z, Yaw, Earth; public bool Levelled;
+}
 
-/// <summary>One bay (v0310-hangar). Craft: the Number of the aircraft that lives in it (0 none). Left: seconds until it is ready. Fixed: the load the player fixed (Crew: the crew choose).</summary>
+/// <summary>One bay (v0310-hangar). Craft: the Number of the aircraft that lives in it (0 none). Left: seconds until it is ready. Fixed: the load the player fixed (Crew: the crew choose).
+/// State Building: one is being made there, paid by the hangar's line; Craft is 0 until it is done.</summary>
 internal struct BaySlot { public int Craft; public BayState State; public CraftLoad Load, Fixed; public float Left; }
 
 /// <summary>One dart in the air (v0310-rocket-bug). Number 0: free. From: the Id of the Rocket bug that fired it; Target: the Number of the aircraft it follows (0: it lost it).</summary>

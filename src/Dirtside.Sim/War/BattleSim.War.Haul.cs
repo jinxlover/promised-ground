@@ -127,7 +127,7 @@ public sealed partial class BattleSim
     // ---- Crews: once a second, one thread. Mines, farms, furnaces and works that can work get labourers in the order of crews.priority (then the oldest first); a building stalled
     // crews.freeAfter seconds lets its crew go (3-hour run issue 1). Idle labourers come first, then carriers (who set their load down as a pile); never a man digging.
 
-    private static bool Crewed(Purpose p) => p is Purpose.Mine or Purpose.Farm or Purpose.Works or Purpose.HandFurnace or Purpose.AdvancedFurnace; // v0.1.2 (C0): the advanced furnace is crewed by labourers
+    private static bool Crewed(Purpose p) => p is Purpose.Mine or Purpose.Farm or Purpose.Works or Purpose.HandFurnace or Purpose.AdvancedFurnace or Purpose.Hangar /* v0310-hangar */; // v0.1.2 (C0): the advanced furnace is crewed by labourers
 
     /// <summary>By building kind: its place in crews.priority (the length of the list when it isn't named). Made once from the data.</summary>
     [Made("from the data")] private int[]? _crewRank;
@@ -156,7 +156,7 @@ public sealed partial class BattleSim
             while (h.Crew[k] < want)
             {
                 var best = CrewHand(s.X, s.Z); if (best < 0) return; if (HandCarries(best)) DropCarry(best); // B1 2.3: crews before carrying; his load lies where he stood
-                var at = h.Crew[k]++; h.WorksAt[best] = s.Number; h.WorksSlot[best] = k; var a = at * MathF.Tau / MathF.Max(1, d.Crew) + s.Yaw; var r = MathF.Max(d.HalfWide, d.HalfDeep) + 2.5f; Toward(FirstWorker + best, s.X + r * MathF.Sin(a), s.Z + r * MathF.Cos(a));
+                var at = h.Crew[k]++; h.WorksAt[best] = s.Number; h.WorksSlot[best] = k; var a = at * MathF.Tau / MathF.Max(1, d.Crew) + s.Yaw; var r = MathF.Max(d.HalfWide, d.HalfDeep) + 2.5f; if (d.Does == Purpose.Hangar) { var stand = HangarStand(s, at); Toward(FirstWorker + best, stand.X, stand.Y); continue; } /* v0310-hangar */ Toward(FirstWorker + best, s.X + r * MathF.Sin(a), s.Z + r * MathF.Cos(a));
             }
         }
     }
@@ -396,6 +396,7 @@ public sealed partial class BattleSim
                 if (from is null) break; var many = Math.Min(Math.Min(need, LoadOf(Good.Rockets)), Spare(from, Good.Rockets)); if (many <= 0 || !Send(from, r, Good.Rockets, many)) break; need -= many;
             }
         }
+        PlanHangarCarries(); // 6. v0310-hangar: the hangars' own stores (BattleSim.War.Hangar.cs)
         PlanRuns();
         // What every walk is doing now.
         for (var u = 0; u < h.Hands.Length; u++) { ref var c = ref h.Hands[u]; if (c.Stage == 0 || c.Lead != 0 && c.Lead - 1 != u) continue; var a = Store(c.From, c.FromSlot); var b = Store(c.To, c.ToSlot); if (a is null || b is null) continue; ref var l = ref MenLine(a, b); l.Trucks += Math.Max(1, (int)c.Team); if (l.State != LineState.Cut) l.State = LineState.Moving; }
@@ -436,7 +437,7 @@ public sealed partial class BattleSim
     /// (carry.edgeSpread apart), as the bug workers each keep their own spot round a dig, so nobody walks into the middle of a building or queues at one corner. Any thread: reads only.</summary>
     private Vector2 CarrySpot(Structure s, int u, float fromX, float fromZ)
     {
-        var d = KindOf(s); float gap = MathF.Max(0, _d.Carry.EdgeGap), spread = MathF.Max(0, _d.Carry.EdgeSpread), c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = fromX - s.X, dz = fromZ - s.Z;
+        var d = KindOf(s); if (d.Does == Purpose.Hangar) return HangarFill(s, u); /* v0310-hangar: from behind, never among the aircraft */ float gap = MathF.Max(0, _d.Carry.EdgeGap), spread = MathF.Max(0, _d.Carry.EdgeSpread), c = MathF.Cos(s.Yaw), n = MathF.Sin(s.Yaw), dx = fromX - s.X, dz = fromZ - s.Z;
         float lu = dx * c - dz * n, lv = dx * n + dz * c, hw = MathF.Max(0.3f, d.HalfWide), hd = MathF.Max(0.3f, d.HalfDeep), k = u * 7 % 13 - 6, pu, pv;
         if (MathF.Abs(lu) / hw >= MathF.Abs(lv) / hd) { pu = lu < 0 ? -hw - gap : hw + gap; pv = Math.Clamp(lv + k * spread, -hd, hd); }
         else { pv = lv < 0 ? -hd - gap : hd + gap; pu = Math.Clamp(lu + k * spread, -hw, hw); }
@@ -444,7 +445,7 @@ public sealed partial class BattleSim
     }
     /// <summary>v0.1.4 (note 4): he stands by the store: within reach of its real outline (carry.edgeGap and a couple of steps; a man of a team further, by his place), or nearly there
     /// and pressed in a crowd at it (as the bug workers: in a crowd, nearly there is there). Any thread.</summary>
-    private bool ByStore(Structure s, in Body b, int place = 0) { var e = Edge(s, b.X, b.Z, out _); var gap = MathF.Max(0, _d.Carry.EdgeGap); return e <= gap + 2.5f + place * 1.2f || e <= gap + 8 && b.Held > 0.8f; }
+    private bool ByStore(Structure s, in Body b, int place = 0) { if (!BehindHangar(s, b.X, b.Z)) return false; /* v0310-hangar */ var e = Edge(s, b.X, b.Z, out _); var gap = MathF.Max(0, _d.Carry.EdgeGap); return e <= gap + 2.5f + place * 1.2f || e <= gap + 8 && b.Held > 0.8f; }
 
     // ---- v0.1.4 (note 4): stuck carriers. The leader (or a man alone) on his way to a store is watched every tick; no headway of carry.stuckGain on its wall for carry.stuckAfter
     // seconds (a team's leader: the furthest of his team, while they gather) and he gives the job up: bookings freed, a load set down as a pile, the walk shunned for carry.shunFor

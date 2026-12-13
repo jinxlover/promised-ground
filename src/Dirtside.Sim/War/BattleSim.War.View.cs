@@ -76,7 +76,7 @@ public sealed partial class BattleSim : IWar
         {
             // build: two lines, research and the rest; the first of each goes on.
             if (n == into.Length) break; var research = _d.Makes[m].Made == Made.Research; var head = n == Head(s, research); var kept = research ? ResearchNow(m) : default; /* v0.3.2 (v032-workers, G20): a research's own progress, head or not */
-            var paid = research ? kept.Paid : head && s.Paid; into[n] = new QueueNow(m, research ? kept.Part : head ? s.Part : 0, paid, head && !paid ? WhyNot(m) : "", s.Repeats.Contains(m)); /* v0.1.2 (ui-build W4): the loop mark */ n++;
+            var paid = research ? kept.Paid : head && s.Paid; into[n] = new QueueNow(m, research ? kept.Part : head ? s.Part : 0, paid, head && !paid ? WhyNot(m, s) : "", s.Repeats.Contains(m)); /* v0.1.2 (ui-build W4): the loop mark */ n++;
         }
         return n;
     }

@@ -65,6 +65,7 @@ public sealed partial class BattleSim
         {
             case CraftAim.Stay: if (Aloft(c)) CircleCraft(k, c.X, c.Z); return;
             case CraftAim.Taxi: TaxiStep(ref c); return;
+            case CraftAim.Winch: WinchStep(ref c); return; // v0310-hangar: backwards into its bay
             case CraftAim.Roll: RunStep(k, ref c, a); return;
             case CraftAim.Land: if (wings) ComesIn(k, ref c, a); else ComesDown(k, ref c, a); return;
         }

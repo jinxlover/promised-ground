@@ -4,8 +4,8 @@ using Told = Dirtside.Sim.Order;
 namespace Dirtside.Sim.Battle;
 
 /// <summary>What an aircraft is told now (v0310-craft). Stay: it stands on the ground. Taxi: over the ground to Aim. Roll: a run along Aim to AimTo until it flies. Go: to Aim; there it circles, or
-/// hangs if it can. Land: one that rolls comes down along Aim to AimTo and stops at AimTo; one that doesn't comes straight down at Aim. Kept in saves: append only.</summary>
-internal enum CraftAim : byte { Stay, Taxi, Roll, Go, Circle, Hover, Land }
+/// hangs if it can. Land: one that rolls comes down along Aim to AimTo and stops at AimTo; one that doesn't comes straight down at Aim. Winch (v0310-hangar): turned to the yaw AimToX, then drawn backwards to Aim. Kept in saves: append only.</summary>
+internal enum CraftAim : byte { Stay, Taxi, Roll, Go, Circle, Hover, Land, Winch }
 
 // v0.3.10 (v0310-craft, issue 75): the aircraft in the rules: raised, hurt, lost, sent home and why, and the men aboard. How one flies: BattleSim.War.CraftFly.cs. Plan 20, sections 2 and 7.1.
 // For the tracks that come after. All of it on the one thread of StepWar, unless it says otherwise:

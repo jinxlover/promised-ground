@@ -123,5 +123,5 @@ public sealed partial class BattleSim
     // ---- Taking it down
 
     /// <summary>A hangar stands beside it: a strip is not taken down under its aircraft (plan 4.6). The hangars go first.</summary>
-    private bool StripHeld(Structure s) { if (!IsStrip(s)) return false; for (var j = 0; j < _hangars.Length; j++) if (_hangars[j].Number != 0 && _hangars[j].Strip == s.Number) return true; return false; }
+    private bool StripHeld(Structure s) { if (HangarHeld(s)) return true; /* v0310-hangar: nor a hangar with an aircraft in it */ if (!IsStrip(s)) return false; for (var j = 0; j < _hangars.Length; j++) if (_hangars[j].Number != 0 && _hangars[j].Strip == s.Number) return true; return false; }
 }

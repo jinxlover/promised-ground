@@ -215,7 +215,7 @@ public sealed partial class BattleSim
     private StripSays PlateStands(in StripSlot t, int craft, float from, float to)
     {
         var wide = _d.Airstrip.Wide / 2; var list = _w!.Wrecks; if (_w.WreckCount > 0) for (var r = 0; r < list.Length; r++) if (list[r].Used && On(t, list[r].X, list[r].Z, MathF.Max(2, CarcassHalf(r)))) return StripSays.Wreck;
-        for (var j = 0; j < _craft.Length; j++) { ref readonly var c = ref _craft[j]; if (c.Number != 0 && c.Number != craft && c.Speed < 0.5f && !Aloft(c) && On(t, c.X, c.Z, CraftKindOf(c).Long / 2)) return StripSays.Taken; } return StripSays.Fine;
+        for (var j = 0; j < _craft.Length; j++) { ref readonly var c = ref _craft[j]; if (c.Number != 0 && c.Number != craft && (c.Speed < 0.5f || c.Goes != CraftGoes.Nowhere /* v0310-hangar: or is on its way off it */) && !Aloft(c) && On(t, c.X, c.Z, CraftKindOf(c).Long / 2)) return StripSays.Taken; } return StripSays.Fine;
         bool On(in StripSlot t, float x, float z, float r) { StripFrom(t, x, z, out var at, out var aside, out _); return at > from - r && at < to + r && MathF.Abs(aside) < wide + r; }
     }
 
@@ -266,12 +266,12 @@ public sealed partial class BattleSim
         if (b.Side != Side.Humans || b.InTrench || b.Press > (_d.SelfCare?.Crouch ?? 0.2f) || Steered(i) || (uint)b.Group < (uint)_squads.Length && _squads[b.Group].Near > 0) return false; return AtRedLamp(b.X, b.Z, ux, uz, 0, 1.5f);
     }
 
-    /// <summary>x, z lies on levelled ground of a strip of ours, plate, shoulder or lane: no road is worn there, no rut pressed and no earth heaped. Any thread.</summary>
+    /// <summary>x, z lies on levelled ground of a strip of ours, plate, shoulder, lane or hangar: no road is worn there, no rut pressed and no earth heaped. Any thread.</summary>
     internal bool OnStrip(float x, float z)
     {
         var half = _d.Airstrip.Level / 2; var lane = half + _d.Hangar.Lane; for (var k = 0; k < _strips.Length; k++)
         {
-            ref readonly var t = ref _strips[k]; if (t.Levelled == 0 || t.Number == 0) continue; StripFrom(t, x, z, out var at, out var aside, out var length); var off = MathF.Abs(aside); if (at < 0 || at >= length || off > lane) continue;
+            ref readonly var t = ref _strips[k]; if (t.Levelled == 0 || t.Number == 0) continue; StripFrom(t, x, z, out var at, out var aside, out var length); var off = MathF.Abs(aside); if (at < 0 || at >= length) continue; if (off > lane) { if (off <= lane + _d.Hangar.Apron + _d.Hangar.Deep && (t.Right | t.Left) != 0) { LotsTouched(t.Number, x, z, 0, out var lots, out var others); if ((lots | others) != 0) return true; } continue; } /* v0310-hangar: aprons and floors too */
             if (((off <= half ? t.Levelled : aside > 0 ? t.Right : t.Left) >> Math.Clamp((int)(at / MathF.Max(1, t.Piece)), 0, StripPieces - 1) & 1) != 0) return true;
         }
         return false;
