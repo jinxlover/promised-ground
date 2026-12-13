@@ -22,7 +22,7 @@ public static unsafe class PngFast
         int w = BinaryPrimitives.ReadInt32BigEndian(s[16..]), h = BinaryPrimitives.ReadInt32BigEndian(s[20..]); if (s[24] != 8 || s[26] != 0 || s[27] != 0 || s[28] != 0 || w is <= 0 or > MostSide || h is <= 0 or > MostSide) return null;
         var channels = s[25] switch { 0 => 1, 2 => 3, 4 => 2, 6 => 4, _ => 0 }; if (channels == 0) return null;
         var row = w * channels; var all = (long)(row + 1) * h; if (all > int.MaxValue / 2) return null;
-        var packed = ArrayPool<byte>.Shared.Rent(file.Length); var raw = ArrayPool<byte>.Shared.Rent((int)all);
+        var packed = ArrayPool<byte>.Shared.Rent(file.Length); var raw = PixelRoom.Take((int)all);
         try
         {
             int at = 33, size = 0; var ended = false;
@@ -45,7 +45,7 @@ public static unsafe class PngFast
             return new DecodedImage(w, h, to);
         }
         catch (InvalidDataException) { return null; }
-        finally { ArrayPool<byte>.Shared.Return(packed); ArrayPool<byte>.Shared.Return(raw); }
+        finally { ArrayPool<byte>.Shared.Return(packed); PixelRoom.Give(raw); }
     }
 
     /// <summary>A line of a PNG is kept as what it differs by from its neighbours: left (1), above (2), their mean (3), or the likeliest of three (4).</summary>

@@ -58,11 +58,12 @@ public static class AssetFiles
     }
 
     /// <summary>The first picture stands: the order its files were wanted in is written down for the next start, and if the disk was slow a copy of them all is made, quietly.</summary>
-    public static void Stands()
+    /// <param name="keep">A player's own start: only then is a copy made. (Scripts and other checkouts of the game on this PC use the one that fits them, and leave it alone.)</param>
+    public static void Stands(bool keep)
     {
         if (!_begun || Interlocked.Exchange(ref _keeping, 1) != 0) return;
         string[] order; lock (Order) { _ordering = false; order = [.. Order]; }
-        new Thread(() => { try { WriteOrder(order); AllRead.Task.Wait(); Thread.Sleep(20_000); KeepCopy(); } catch (Exception e) { GameLog.Say(Area.Game, $"The game's files were not kept ready: {e.GetBaseException().Message}"); } })
+        new Thread(() => { try { WriteOrder(order); if (!keep) return; AllRead.Task.Wait(); Thread.Sleep(20_000); KeepCopy(); } catch (Exception e) { GameLog.Say(Area.Game, $"The game's files were not kept ready: {e.GetBaseException().Message}"); } })
         { IsBackground = true, Name = "keeping files", Priority = ThreadPriority.Lowest }.Start();
     }
 
@@ -166,27 +167,28 @@ public sealed class KeptFiles : IDisposable
 
     private KeptFiles(Microsoft.Win32.SafeHandles.SafeFileHandle file) => _file = file;
 
-    /// <summary>The newest whole copy in a folder, for these files. Null: there is none. Older ones and half-written ones go.</summary>
+    /// <summary>The newest copy in a folder that holds any of these files as they are today, or null. What is damaged or was never finished goes; a whole one that belongs to another version or
+    /// another copy of the game stays until a new one is written (<see cref="Write"/>).</summary>
     public static KeptFiles? Open(string folder, IReadOnlyList<Source> files)
     {
-        if (!Directory.Exists(folder)) return null; KeptFiles? found = null;
+        if (!Directory.Exists(folder)) return null;
         foreach (var path in Directory.GetFiles(folder).OrderByDescending(f => f, StringComparer.Ordinal))
         {
-            if (found is null && path.EndsWith(".pack", StringComparison.Ordinal)) found = TryOpen(path, files);
-            if (found is not null && path.EndsWith(".pack", StringComparison.Ordinal) && found._path == path) continue;
-            if (path.EndsWith(".part", StringComparison.Ordinal) && DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < TimeSpan.FromHours(1)) continue; // another start may be writing it
-            try { File.Delete(path); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            var pack = path.EndsWith(".pack", StringComparison.Ordinal); if (!pack && DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < TimeSpan.FromHours(1)) continue; // another start may be writing it
+            var whole = false; if (pack && TryOpen(path, files, out whole) is { } found) return found;
+            if (!whole) Drop(path);
         }
-        return found;
+        return null;
     }
-    private string _path = "";
 
-    private static KeptFiles? TryOpen(string path, IReadOnlyList<Source> files)
+    private static void Drop(string path) { try { File.Delete(path); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+
+    private static KeptFiles? TryOpen(string path, IReadOnlyList<Source> files, out bool whole)
     {
-        Microsoft.Win32.SafeHandles.SafeFileHandle? h = null;
+        whole = false; Microsoft.Win32.SafeHandles.SafeFileHandle? h = null;
         try
         {
-            h = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete); var kept = new KeptFiles(h) { _path = path }; var length = RandomAccess.GetLength(h);
+            h = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete); var kept = new KeptFiles(h); var length = RandomAccess.GetLength(h);
             using var r = new BinaryReader(new BufferedStream(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete), 1 << 16));
             if (!r.ReadBytes(Magic.Length).AsSpan().SequenceEqual(Magic)) throw new InvalidDataException("not a copy of ours"); var n = r.ReadInt32(); if (n is <= 0 or > 1_000_000 || r.ReadInt64() != length) throw new InvalidDataException("cut off");
             var now = files.ToDictionary(f => f.Name, StringComparer.OrdinalIgnoreCase);
@@ -195,7 +197,7 @@ public sealed class KeptFiles : IDisposable
                 var name = r.ReadString(); long size = r.ReadInt64(), ticks = r.ReadInt64(), at = r.ReadInt64(); var sum = r.ReadUInt32(); if (size is <= 0 or > int.MaxValue || at < 0 || at + size > length) throw new InvalidDataException("its list is damaged");
                 if (now.TryGetValue(name, out var f) && f.Length == size && f.Ticks == ticks) kept._entries[f.Full] = new(at, (int)size, sum);
             }
-            if (kept._entries.IsEmpty) throw new InvalidDataException("nothing in it is today's"); return kept;
+            whole = true; if (!kept._entries.IsEmpty) return kept; h.Dispose(); return null; // nothing in it is today's
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or FormatException) { h?.Dispose(); return null; }
     }
@@ -244,9 +246,9 @@ public sealed class KeptFiles : IDisposable
                     for (var i = 0; i < files.Count; i++) { to.Write(files[i].Name); to.Write(files[i].Length); to.Write(files[i].Ticks); to.Write(at); to.Write(sums[i]); at += files[i].Length; }
                 }
             }
-            File.Move(part, Path.Combine(folder, name + ".pack"));
+            File.Move(part, Path.Combine(folder, name + ".pack")); foreach (var old in Directory.GetFiles(folder, "*.pack")) if (Path.GetFileName(old) != name + ".pack") Drop(old);
         }
-        catch { try { File.Delete(part); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } throw; }
+        catch { Drop(part); throw; }
     }
 
     private static uint Sum(uint sum, ReadOnlySpan<byte> bytes)
