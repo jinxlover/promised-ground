@@ -12,7 +12,7 @@ public sealed class UiVoices
     private readonly SoundBank _bank;
     private readonly Random _random = new(7);
     private readonly Dictionary<string, ShuffleBag> _bags = [];
-    private readonly float[]?[] _take = new float[Most][];
+    private readonly SoundTake?[] _take = new SoundTake?[Most];
     private readonly double[] _pos = new double[Most];
     private readonly float[] _step = new float[Most], _gain = new float[Most];
 
@@ -36,7 +36,7 @@ public sealed class UiVoices
             if (age > oldest) { oldest = age; k = i; }
         }
         _take[k] = take; _pos[k] = 0;
-        _step[k] = MathF.Pow(2f, def.PitchSemis * Signed() / 12f);
+        _step[k] = MathF.Pow(2f, def.PitchSemis * Signed() / 12f) * take.Step;
         _gain[k] = Spatial.Gain(def, extraDb + def.GainJitterDb * Signed(), 0, 0, positional: false);
         return true;
     }
@@ -53,8 +53,8 @@ public sealed class UiVoices
             var g = _gain[i] * volume * 0.70710677f; var pos = _pos[i]; var step = _step[i];
             for (var f = 0; f < frames; f++)
             {
-                var j = (int)pos; if (j + 1 >= t.Length) { _take[i] = null; break; }
-                var x = t[j] + (t[j + 1] - t[j]) * (float)(pos - j);
+                if (pos >= t.Length) { _take[i] = null; break; }
+                var x = t.At(pos, false);
                 stereo[2 * f] += x * g; stereo[2 * f + 1] += x * g; pos += step;
             }
             _pos[i] = pos;

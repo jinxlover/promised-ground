@@ -63,6 +63,12 @@ public sealed class OrbitCamera
 
     public float YawDeg { get; set; }
 
+    /// <summary>v0.3.10 (v0310-picture): how far the picture is shifted now, to its right and up, as a share of the view's width: a big bomb's tremble (EffectsPart.Craft.cs). Never through an eye.</summary>
+    public Vector2 Sway { get; set; }
+    /// <summary>The player aims or builds: nothing may shift the picture under his hand.</summary>
+    public bool Steady { get; set; }
+    private Vector3 Middle => Sway == default || Steady ? Focus : Focus + (Right * Sway.X + Vector3.UnitY * Sway.Y) * _viewWidth;
+
     /// <summary>Angle below the horizon, clamped to [12, 75] degrees, or down to <see cref="LowestPitch"/>.</summary>
     public float PitchDeg
     {
@@ -196,7 +202,7 @@ public sealed class OrbitCamera
             return _eye;
         var back = Backward;
         var distance = Distance(aspect);
-        var position = Focus + back * distance;
+        var middle = Middle; var position = middle + back * distance;
         if (Ground is null)
             return position;
 
@@ -205,14 +211,14 @@ public sealed class OrbitCamera
         for (var i = 0; i < 400 && position.Y < Ground(position.X, position.Z) + MinClearance; i++)
         {
             distance += MathF.Max(0.5f, distance * 0.01f);
-            position = Focus + back * distance;
+            position = middle + back * distance;
         }
 
         return position;
     }
 
     public Matrix4x4 View(float aspect) =>
-        _eyeOn ? Matrix4x4.CreateLookAt(_eye, _eye + _forward, Vector3.UnitY) : Matrix4x4.CreateLookAt(Position(aspect), Focus, Vector3.UnitY);
+        _eyeOn ? Matrix4x4.CreateLookAt(_eye, _eye + _forward, Vector3.UnitY) : Matrix4x4.CreateLookAt(Position(aspect), Middle, Vector3.UnitY);
 
     /// <summary>Reversed-Z perspective with an infinite far plane and a Vulkan (y down) clip space, through the commander's lens.</summary>
     public static Matrix4x4 Projection(float aspect) => Projection(aspect, Lens.Orbit);

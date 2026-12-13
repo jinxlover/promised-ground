@@ -299,7 +299,7 @@ public sealed partial class CrowdPart
         for (var r = 0; r < _bugMost; r++)
         {
             var i = _bugOf[r]; if (i < 0) continue; ref readonly var s = ref _slots[i]; float x = (float)(s.X0 + (s.X1 - s.X0) * b), z = (float)(s.Z0 + (s.Z1 - s.Z0) * b);
-            live.FollowBug(r, new Vector3(x, _c.Sim.Ground(x, z), z), MathF.Max(0, s.LiftNow));
+            live.FollowBug(r, new Vector3(x, Under(x, z), z), MathF.Max(0, s.LiftNow));
             x0 = MathF.Min(x0, x - 2); z0 = MathF.Min(z0, z - 2); x1 = MathF.Max(x1, x + 2); z1 = MathF.Max(z1, z + 2); CellAdd(x, z);
         }
     }

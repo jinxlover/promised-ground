@@ -108,6 +108,7 @@ public sealed partial class BattleSim
     public static string CraftWord(CraftWhy why) => why switch
     {
         CraftWhy.BugsThere => "Bugs at the landing place", CraftWhy.NoRoom => "No room to land", CraftWhy.NobodyCame => "Nobody came", CraftWhy.NoGoods => "No ammunition", CraftWhy.NoMedics => "No medics there", // v0310-lift
+        CraftWhy.TooFar => "Too far", CraftWhy.BugsNearThem => "Bugs near them", CraftWhy.RocketNearThem => "Rocket bug near them", CraftWhy.OurFireThere => "Our fire there", // v0310-medics-lifter
         CraftWhy.Told => "Called home", CraftWhy.Spent => "Nothing left to drop", CraftWhy.Hit => "Hit, going home", CraftWhy.Unseen => "Nobody could see it", CraftWhy.BugsGone => "Bugs gone", CraftWhy.OursThere => "Ours were there",
         CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", CraftWhy.NoWayIn => "Too near the edge", CraftWhy.SetDown => "Hit, setting down",
         CraftWhy.StripShort => StripIsShort, CraftWhy.StripShut => "Ends blocked", CraftWhy.StripBugs => StripBugs, CraftWhy.StripTaken => "Strip in use", CraftWhy.NoHands => WaitHands, CraftWhy.NoShells => WaitShells, CraftWhy.NoCoal => WaitCoal,
@@ -161,8 +162,9 @@ public sealed partial class BattleSim
         for (var k = 0; k < _craft.Length && n < into.Length; k++)
         {
             ref readonly var c = ref _craft[k]; if (c.Number == 0 || BugEyes && !WatchedAt(c.X, c.Z) && !CraftKnown(k) /* v0.3.10 (v0310-rocket-bug) */) continue; var wounded = 0; if (c.Medics > 0 && !BugEyes) AboardCraft(c.Number, out wounded); var health = Math.Clamp(c.Hp / MathF.Max(1, CraftKindOf(c).Health), 0, 1);
-            into[n++] = new CraftView(c.Number, c.Kind, c.WasX, c.WasY, c.WasZ, c.X, c.Y, c.Z, c.Speed, c.Yaw, c.Nose, c.Roll, c.Doing, health, c.EnginesOut, c.Wheels, c.Doors, c.Firing, GunYaw: c.GunYaw, GunPitch: c.GunPitch);
+            into[n++] = new CraftView(c.Number, c.Kind, c.WasX, c.WasY, c.WasZ, c.X, c.Y, c.Z, c.Speed, c.Yaw, c.Nose, c.Roll, c.Doing, health, c.EnginesOut, c.Wheels, c.Doors, c.Firing, GunYaw: c.GunYaw, GunPitch: c.GunPitch, Packed: BugEyes ? (ushort)0 : CratesPacked(c.Number) /* v0310-picture */);
             if (!BugEyes) into[n - 1] = into[n - 1] with { Load = c.Load, Boxes = c.Boxes, Medics = c.Medics - 1, Wounded = wounded, Task = c.Task, TaskX = c.TaskX, TaskZ = c.TaskZ, TaskToX = c.TaskToX, TaskToZ = c.TaskToZ, TaskReach = c.TaskReach, TaskGroup = c.TaskSquad1 - 1, Call = c.Call, Ropes = c.Ropes, Why = c.Wait != CraftWhy.None ? c.Wait : c.Why }; /* issue 102: the bugs are told nothing of what it carries or was told */
+            if (!BugEyes) MedicShown(k, ref into[n - 1]); // v0310-medics-lifter
             if (!BugEyes) CoverShown(k, ref into[n - 1]); // v0310-cover
             if (!BugEyes) into[n - 1] = into[n - 1] with { Crates = LiftCrates(c.Number, out var hook, out var lying), Hook = hook, Wounded = Math.Max(wounded, lying), Rounds = (ushort)Math.Clamp(c.Rounds, 0, ushort.MaxValue), Rockets = (byte)Math.Clamp(c.Rockets, 0, 255), Passes = c.Load == CraftLoad.Crew ? (byte)0 : c.Passes, Belts = c.Belts /* v0310-hand */ }; // v0310-lift
         }
@@ -173,7 +175,7 @@ public sealed partial class BattleSim
         if (!CraftDoes(o)) return; if (o.What == (int)CraftJob.KeepUp) { CraftKeepUp(StripAt(o.Group), o); return; } if (o.What == (int)CraftJob.ComeHome) CoverStops(CraftAt(o.Group)); // v0310-cover: its circle is over, on the ground too
         var k = CraftAt(o.Group); switch ((CraftJob)o.What)
         {
-            case CraftJob.ComeHome: if (!StrikeCalledOff(k) /* v0310-strike */) HomeCraft(k, CraftWhy.Told); break;
+            case CraftJob.ComeHome: if (StrikeCalledOff(k) /* v0310-strike */) break; if (LeavesToKeep(_craft[k])) StaysHere(k, CraftWhy.Told); /* v0310-asks: still on the ground, on its way out to be kept up */ else if (!KeptCalledOff(k) /* on its run */) HomeCraft(k, CraftWhy.Told); break;
             case CraftJob.FixLoad: CraftFixLoad(k, o); break;
             case CraftJob.MoveCircle: CraftMoveCircle(k, o); break;
             case CraftJob.MoveRoute: CraftMoveRoute(k, o); break;

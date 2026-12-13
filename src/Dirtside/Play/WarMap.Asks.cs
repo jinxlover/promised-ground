@@ -12,6 +12,7 @@ public sealed partial class WarMap
     private void AskMark(PlayContext c, IUi ui, float k)
     {
         var r = RadioLine.Of(c); if (Bugs || !r.Stands) return; var mid = OnWindow(r.Mid); if (!Inside(mid, AskRing * k)) return; var ink = CallInk with { W = 0.65f + 0.35f * MathF.Sin(_now * 4) }; var a = OnWindow(new(r.Ask.X, r.Ask.Z)); var b = OnWindow(new(r.Ask.ToX, r.Ask.ToZ)); var half = Vector2.Distance(a, b) / 2;
+        if (half < 0.01f && r.Kind != CallKind.Lift && c.War is { } war && r.Guess(war).Mark is { Wide: > 0 } m) { if (r.Strike) { var to = m.Along * (m.Deep / 2); a = OnWindow(m.Mid - to); b = OnWindow(m.Mid + to); half = Vector2.Distance(a, b) / 2; } else half = m.Wide / 2 / _scale; } // a circle, or a known Rocket bug: how it would be flown is the rules' answer
         if (r.Strike) Way(ui, a, b, ink, k); else if (r.Kind == CallKind.Lift) LiftMark(ui, mid, false, ink, k); else if (half > 3 * k) Dashes(ui, mid, half, ink, 1.8f * k, 2);
         Circle(ui, mid, MathF.Max(r.Strike ? half + 4 * k : 0, AskRing * k) + 1.5f * k * MathF.Sin(_now * 4), ink, 2 * k); ui.Call("map.ask", mid - new Vector2(AskRing * k), new Vector2(2 * AskRing * k));
     }

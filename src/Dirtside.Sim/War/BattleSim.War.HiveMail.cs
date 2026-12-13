@@ -47,8 +47,8 @@ public sealed partial class BattleSim
 
     /// <summary>The messengers out of a nest now.</summary>
     private int MessengersOf(int nest) { var n = 0; foreach (ref readonly var g in _hive.Messengers.AsSpan()) if (g.Kind != Messenger.None && g.Nest == nest) n++; return n; }
-    /// <summary>The Psybugs a nest has with it (not those out running, v0.2.1: nor one still walking to join it): what links it (BattleSim.War.Hive.cs Linked) and who may run.</summary>
-    private int HomeBeadles(Household h) { var n = 0; for (var i = h.First; i < h.First + h.Used; i++) { ref readonly var b = ref _b[i]; if (b.Role == Role.Beadle && b.Able && Errand(i) is not (ErrandRun or ErrandJoin)) n++; } return n; }
+    /// <summary>The Psybugs a nest has with it (not those out running, v0.2.1: nor one still walking to join it; v0.3.10 (v0310-minds): those down a hole with it count): what links it (BattleSim.War.Hive.cs Linked) and who may run.</summary>
+    private int HomeBeadles(Household h) { var n = 0; for (var i = h.First; i < h.First + h.Used; i++) { ref readonly var b = ref _b[i]; if (b.Role == Role.Beadle && (b.Able ? Errand(i) is not (ErrandRun or ErrandJoin) : Below(i))) n++; } return n; }
     private int MessengersOut() { var n = 0; foreach (ref readonly var g in _hive.Messengers.AsSpan()) if (g.Kind != Messenger.None) n++; return n; }
 
     /// <summary>A Psybug of the nest that may run (the nest keeps messenger.keep; <paramref name="last"/>: its last one may go, a colony that falls). -1: none.</summary>

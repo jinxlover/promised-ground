@@ -88,7 +88,7 @@ public sealed partial class CrowdPart
         var start = fresh || !r.Used; var (sn, cs) = MathF.SinCos(s.Yaw1); Vector2 ahead = new(sn, cs), right = new(-cs, sn);
         g.CopyTo(was); l1.CopyTo(l0);
         if (start || s.Shown || _c.Due(_c.Sim.Tick + b.Id, 4)) // v0.3.3 (v033-perf 4a)
-            for (var j = 0; j < n; j++) { var p = pts[j]; g[j] = _c.Sim.Ground(s.X1 + ahead.X * p.X + right.X * p.Y, s.Z1 + ahead.Y * p.X + right.Y * p.Y); }
+            for (var j = 0; j < n; j++) { var p = pts[j]; double px = s.X1 + ahead.X * p.X + right.X * p.Y, pz = s.Z1 + ahead.Y * p.X + right.Y * p.Y; g[j] = _c.Sim.Ground(px, pz) + Dirtside.Ground.StripGround.Over(px, pz); /* v0.3.10 (v0310-picture): its wheels roll on an airstrip's planks */ }
         var v = float.IsFinite(b.Velocity.X + b.Velocity.Y) ? b.Velocity : Vector2.Zero;
         if (start) { g.CopyTo(was); r = new RideSlot { Slot = r.Slot, Used = true, Was = v }; }
         var raw = (v - r.Was) / Dt; if (raw.LengthSquared() > 900) raw *= 30 / raw.Length(); r.Was = v; r.Acc += (raw - r.Acc) * _accEase;

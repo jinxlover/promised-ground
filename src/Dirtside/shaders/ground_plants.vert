@@ -60,6 +60,7 @@ void main()
     vec2 bend = frame.wind.xy * (0.02 + 0.07 * gust), across = vec2(-frame.wind.y, frame.wind.x);
     if (species == 2) own += across * sin(clock * 6.5 + phase * 3.0 + inPosition.y * 4.0) * 0.007 * (0.4 + gust) * up; // fronds: a quick small flutter, most at the tips
     else if (species == 0) own += frame.wind.xy * sin(clock * 1.3 + phase) * 0.012 * (0.3 + gust); // caps: a nod along the wind
+    bend += 0.30 * craftWash(base.xz, 0.0); // v0.3.10 (v0310-picture): and away from under an aircraft's fans
     vec2 moved = (own + bend) * sway; // in the world's directions (the wind's), so added after the plant's own turn
     v.xz = vec2(c * v.x + s * v.z, -s * v.x + c * v.z) + moved; n.xz = vec2(c * n.x + s * n.z, -s * n.x + c * n.z);
     worldPosition = base + v; worldNormal = n; colour = vec4(inColour.b, up, inColour.a, phase); tone = hash(me + 4u);

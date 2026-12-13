@@ -3,7 +3,8 @@ using Told = Dirtside.Sim.Order;
 
 namespace Dirtside.Sim.Battle;
 
-internal enum TripKind : byte { None, Fetch, Route }
+/// <summary>v0310-medics-lifter: Medics: the medics' own flight for wounded (CraftMedicsTrip.cs); Team: they go aboard or get out, at home (CraftMedics.cs). Kept in saves: append only.</summary>
+internal enum TripKind : byte { None, Fetch, Route, Medics, Team }
 
 /// <summary>v0310-lift: how far a trip is. Waits: no aircraft has it, or (a route) it stands in its bay. Comes: on its way to fetch them. Lands: over them, or coming down there. Boards: doors open, they come in. Goes: on its way
 /// with them, or with crates. Puts: it lands or stands there, and they come out. Ropes: it hangs there with its ropes out, or lowers crates. Brings: wounded aboard, on its way to the ship. Unloads: it stands and they are taken
@@ -20,6 +21,10 @@ internal struct TripSlot
 {
     public int Number; public TripKind Kind; public TripStage Stage; public bool Ropes, Ends, Warned, Second, NextRopes; public int Craft, Squad1, Runs; public float X, Z, ToX, ToZ, ToYaw, FromX, FromZ, Since, Held, Opened, Way0, Way1, Way2, Way3;
     public CraftWhy Turns; public int Crates, Cartridges, Shells, Rockets; public float NextAt, Hook, NextX, NextZ;
+    /// <summary>v0310-medics-lifter. Team1: the Medic team whose trip it is, its squad + 1 (0: nobody of it is left). Ward: the hospital it takes the wounded to, its Number (0: the ship). Calls: the team is called back in, since CallsAt.
+    /// Placed: they were given their place behind the ramp. OpAt: when something was last done by the beds. Op: what two of them do with a stretcher inside, and with whom: the one toward the nose, the one toward the tail, the man on it
+    /// (their Ids + 1). Spare: a route that waits in its bay, and at its last look (AtHome) had nothing for its lifter to do: the medics may have it meanwhile.</summary>
+    public int Team1, Ward, OpFront, OpBack, OpMan; public bool Calls, Placed, Spare; public float CallsAt, OpAt; public RackOp Op;
 }
 
 // v0.3.10 (v0310-lift, issue 82; docs/v0310/20-aircraft-plan.md 2.3 and 5.5): a Lifter Mach 1 fetches the squads it is told to and brings them where the player clicked. The owner: "Lands them and ropes, you can choose."
@@ -37,7 +42,7 @@ public sealed partial class BattleSim
 
     private int TripAt(int number) { if (number > 0) for (var t = 0; t < _trips.Length; t++) if (_trips[t].Number == number) return t; return -1; }
     private int TripOfCraft(int craft) { if (craft > 0) for (var t = 0; t < _trips.Length; t++) if (_trips[t].Number != 0 && _trips[t].Craft == craft) return t; return -1; }
-    private static void TripGoes(ref TripSlot p, TripStage stage, float now) { p.Stage = stage; p.Since = now; p.Held = p.Opened = 0; p.Second = false; p.Way0 = p.Way1 = p.Way2 = p.Way3 = 0; }
+    private static void TripGoes(ref TripSlot p, TripStage stage, float now) { p.Stage = stage; p.Since = now; p.Held = p.Opened = 0; p.Second = p.Spare = false; p.Way0 = p.Way1 = p.Way2 = p.Way3 = 0; }
 
     // ---- Asked and given. Strike's hooks in BattleSim.War.Overhead.cs, which is strike's file: a Lift never has a place among the ship's calls
 
@@ -133,7 +138,7 @@ public sealed partial class BattleSim
     {
         var men = 0; x = z = 0; Span<Vector2> at = stackalloc Vector2[96]; if ((uint)group >= (uint)Infantry) return LiftWalkers; var head = _squads[group]; for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (!InGroup(head, q)) continue; if (q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics)) return LiftWalkers; if (q.Truck >= 0 || q.Enter >= 0) return LiftGetOut;
+            var q = _squads[k]; if (!InGroup(head, q)) continue; if (q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics)) return LiftWalkers; if (q.Truck >= 0 || q.Enter >= 0 || LivesAboard(q) /* v0310-medics-lifter: they live aboard one: medics out first */) return LiftGetOut;
             for (var i = q.First; i < q.First + q.Count && men < at.Length; i++) if (_b[i].Able) at[men++] = new(_b[i].X, _b[i].Z);
         }
         if (men == 0) return LiftNobody; (x, z) = Together(at[..men], _d.Lifting.Reach); return "";
@@ -173,14 +178,14 @@ public sealed partial class BattleSim
 
     partial void StepTrips()
     {
-        TripSize(); var now = _tick * Dt; for (var t = 0; t < _trips.Length; t++) { if (_trips[t].Number == 0) continue; if (_trips[t].Kind == TripKind.Fetch) FetchStep(t, now); else RouteStep(t, now); }
+        TripSize(); var now = _tick * Dt; for (var t = 0; t < _trips.Length; t++) { if (_trips[t].Number == 0) continue; if (_trips[t].Kind == TripKind.Fetch) FetchStep(t, now); else if (_trips[t].Kind == TripKind.Route) RouteStep(t, now); } /* v0310-medics-lifter: its own two kinds step in StepMedicLifts */
         for (var k = 0; k < _craft.Length; k++) if (IsLifter(_craft[k])) LifterStep(k, now); if (_tick % 20 == 3) for (var q = 0; q < _tripOf.Length; q++) if (_tripOf[q] != 0 && TripAt(_tripOf[q]) < 0) { _tripOf[q] = 0; _tripSays[q] = SaysNothing; } PadsNow();
     }
 
     /// <summary>Every lifter, every tick: how far it has flown on its coal; its guns; and whoever is still aboard with no trip to let him out gets out where it stands.</summary>
     private void LifterStep(int k, float now)
     {
-        ref var c = ref _craft[k]; if (c.Coal) c.Flown = 0; else if (Aloft(c)) c.Flown += c.Speed * Dt; DoorGuns(k, now); if (Aloft(c) || (_tick + k) % 10 != 0 || TripOfCraft(c.Number) >= 0 || AboardCraft(c.Number, out _) == 0) return;
+        ref var c = ref _craft[k]; if (c.Coal) c.Flown = 0; else if (Aloft(c)) c.Flown += c.Speed * Dt; DoorGuns(k, now); if (Aloft(c) || (_tick + k) % 10 != 0 || TripOfCraft(c.Number) >= 0 || OthersAboard(c.Number) == 0) return;
         for (var i = 0; i < FirstBug && i < _tripMan.Length; i++) { ref var b = ref _b[i]; if (b.Where != WhereIs.Aircraft || b.Within != c.Number || b.Act == Act.Dead || FliesHer(b)) continue; ref var m = ref _tripMan[i]; m.Does = TripDoes.Sits; m.F = RampEnd - StrayBack - b.Slot / 2; m.R = (b.Slot & 1) == 0 ? -StrayAside : StrayAside; GetsOff(i, c); m = default; }
     }
 
@@ -210,8 +215,8 @@ public sealed partial class BattleSim
     {
         var best = -1; var least = float.MaxValue; for (var k = 0; k < _craft.Length; k++)
         {
-            ref readonly var c = ref _craft[k]; if (!IsLifter(c) || c.EnginesOut != 0 || c.Hp < CraftKindOf(c).Health * _d.Craft.HurtHome || c.Breaks > 0) continue; var t = TripOfCraft(c.Number); if (t >= 0 ? route || _trips[t].Kind != TripKind.Route || _trips[t].Stage != TripStage.Waits : c.Task != CraftTask.None) continue;
-            var h = HangarAt(c.Hangar); var bay = h >= 0 && InBay(c, _hangars[h]); if (Aloft(c) ? route || !c.Home || c.Why is CraftWhy.Told or CraftWhy.Hit or CraftWhy.RocketBug || c.Flown > _d.Lifting.Range || c.Aim == CraftAim.Land || AboardCraft(c.Number, out _) > 0 : !bay || !c.Coal || HangarOf(h) is not { Alight: <= 0 }) continue;
+            ref readonly var c = ref _craft[k]; if (!IsLifter(c) || c.EnginesOut != 0 || c.Hp < CraftKindOf(c).Health * _d.Craft.HurtHome || c.Breaks > 0) continue; var t = TripOfCraft(c.Number); var own = t >= 0 && MayBreakOff(_trips[t]); /* v0310-medics-lifter: the player's order comes first */ if (t >= 0 ? route || !own && (_trips[t].Kind != TripKind.Route || _trips[t].Stage != TripStage.Waits) : c.Task != CraftTask.None) continue;
+            var h = HangarAt(c.Hangar); var bay = h >= 0 && InBay(c, _hangars[h]); if (Aloft(c) ? route || !c.Home && !own || c.Why is CraftWhy.Told or CraftWhy.Hit or CraftWhy.RocketBug || c.Flown > _d.Lifting.Range || c.Aim == CraftAim.Land || OthersAboard(c.Number) > 0 : !bay || !c.Coal || HangarOf(h) is not { Alight: <= 0 }) continue;
             var d = Dist(c.X, c.Z, x, z) + (bay ? _d.Lifting.BayFar : 0) + (c.Medics > 0 ? AskedLast : 0) + (t >= 0 ? _d.Lifting.RouteFar : 0); if (d >= least) continue; least = d; best = k;
         }
         return best;
@@ -220,7 +225,7 @@ public sealed partial class BattleSim
     /// <summary>It sets out for x, z, from its bay or from where it flies. False: it can't.</summary>
     private bool LifterGoes(int k, float x, float z)
     {
-        ref var c = ref _craft[k]; if (TripOfCraft(c.Number) is var t and >= 0 && _trips[t].Kind == TripKind.Route) RouteLetsGo(t); if (!Aloft(c)) return SendsOut(k, x, z, true); c.Home = false; c.Why = c.Wait = CraftWhy.None; return SendCraft(k, x, z);
+        ref var c = ref _craft[k]; if (TripOfCraft(c.Number) is var t and >= 0) { if (_trips[t].Kind == TripKind.Route) RouteLetsGo(t); else if (_trips[t].Kind == TripKind.Medics) BreaksOff(t); } if (!Aloft(c)) return SendsOut(k, x, z, true); c.Home = false; c.Why = c.Wait = CraftWhy.None; return SendCraft(k, x, z);
     }
 
     private void FetchStep(int t, float now)
@@ -316,7 +321,7 @@ public sealed partial class BattleSim
     /// <summary>On its way to the place with them, and there: down on its skids, or over its ropes, until the last one is out.</summary>
     private void BringsMen(int t, int k, float now)
     {
-        ref var p = ref _trips[t]; ref var c = ref _craft[k]; if (!p.Second && (_tick + t) % 20 == 0 && AboardCraft(c.Number, out _) == 0) { ThenMore(t, k, now); return; } // they are out some other way
+        ref var p = ref _trips[t]; ref var c = ref _craft[k]; if (!p.Second && (_tick + t) % 20 == 0 && OthersAboard(c.Number) == 0) { ThenMore(t, k, now); return; } // they are out some other way
         switch (p.Stage)
         {
             case TripStage.Goes:
@@ -388,7 +393,7 @@ public sealed partial class BattleSim
     {
         ref var p = ref _trips[t]; ref var c = ref _craft[k]; var why = c.Why; if (why == CraftWhy.Told) p.Ends = true;
         if (p.Stage == TripStage.Ropes && !p.Second) { AllRopeDown(ref p, c, now, false, out var hanging); if (hanging > 0) { c.Home = false; p.Turns = why == CraftWhy.None ? CraftWhy.Told : why; HoverCraft(k, p.ToX, p.ToZ, MathF.Max(3, _d.Lifting.RopeUp)); c.Doing = CraftDoing.Ropes; TripTask(ref c, p); return; } }
-        if (AboardCraft(c.Number, out _) > 0)
+        if (OthersAboard(c.Number) > 0)
         {
             for (var i = 0; i < FirstBug && i < _tripMan.Length; i++) if (_b[i].Where == WhereIs.Aircraft && _b[i].Within == c.Number && _tripMan[i].Does == TripDoes.ToDoor) _tripMan[i].Does = TripDoes.Sits; TripGoes(ref p, TripStage.Back, now); TripTask(ref c, p); return;
         }
@@ -413,7 +418,7 @@ public sealed partial class BattleSim
     /// <summary>CraftDo, come home. A route is over, wherever its aircraft is, on its way home already too. One with a trip that flies turns by HomeCraft; one that stands with its doors open lets whoever is aboard out again.</summary>
     private void LiftStops(int k)
     {
-        if ((uint)k >= (uint)_craft.Length || TripOfCraft(_craft[k].Number) is not (var t and >= 0)) return; ref var p = ref _trips[t]; if (p.Kind == TripKind.Route) { RouteStops(t); return; } for (var q = 0; q < Infantry; q++) if (_tripOf[q] == p.Number && _tripSays[q] == SaysAgain) _tripSays[q] = SaysNothing; if (Aloft(_craft[k])) return; p.Ends = true;
-        if (AboardCraft(_craft[k].Number, out _) == 0) { TripEnds(t, CraftWhy.Told); return; } if (p.Stage == TripStage.Boards) { TripGoes(ref p, TripStage.Puts, _tick * Dt); p.Runs = Math.Max(1, p.Runs); } // they keep the posts they had
+        if ((uint)k >= (uint)_craft.Length || TripOfCraft(_craft[k].Number) is not (var t and >= 0)) return; ref var p = ref _trips[t]; if (p.Kind == TripKind.Route) { RouteStops(t); return; } if (p.Kind == TripKind.Medics) { RescueStops(t); return; } if (p.Kind == TripKind.Team) return; for (var q = 0; q < Infantry; q++) if (_tripOf[q] == p.Number && _tripSays[q] == SaysAgain) _tripSays[q] = SaysNothing; if (Aloft(_craft[k])) return; p.Ends = true;
+        if (OthersAboard(_craft[k].Number) == 0) { TripEnds(t, CraftWhy.Told); return; } if (p.Stage == TripStage.Boards) { TripGoes(ref p, TripStage.Puts, _tick * Dt); p.Runs = Math.Max(1, p.Runs); } // they keep the posts they had
     }
 }
