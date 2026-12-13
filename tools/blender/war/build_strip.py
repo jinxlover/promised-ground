@@ -18,6 +18,9 @@ build writes into DIR (default assets/places):
                             its middle, planks curled back), _torn and _torn_end (the +Z or +X edge torn by a big
                             hole whose middle is the next cell), _gone (that next cell), _mended, _mended_2, _lifted; strip_side (the shoulder, its planks at -X;
                             turn it half round for the other side), strip_side_hole
+  strip_cell_bars, _2       a whole cell of the end's first and second row, with its share of the white band and bars (-Z is the end; turn it half round for the far end)
+  strip_cell_line, _a, _b   a whole cell left of the middle line (-X), with its half of that line at its +X edge: all its length, its last quarter (+Z), its first; turned half round for the right
+  strip_sill                what lies past the end's planks: the iron sill, its eight lamps, the stone run out
   strip_lamp, strip_crossing   one edge lamp on its own; the crossing post (its lamp, and a board that slides up with Busy)
   strip_lane                30 m of the lane between the shoulder and the aprons (x -15..15 along the strip, z -7..7, +Z toward the strip)
   strip_link, _2            planks laid over the right (_2: the left) shoulder of the home end's piece, so a craft can roll between the lane and the strip
@@ -154,11 +157,8 @@ def strip_c(k): whole(k, "c")
 def strip_d(k): whole(k, "d")
 
 
-def strip_end(k):
-    """The end: a white band and eight bars on the planks, a sill of iron with lamps along it, the stone run out past it."""
-    whole(k, "a", line=False); e = lift_of(k); dash(k, 0, 0, 6.0, 15.0)
-    sheet(k, -WIDE, WIDE, HOME + .5, HOME + 1.5, e, "plankwhite", 0, 0, near(k, 8, 4, 1), 1, soot=lambda x, z: .10 + .15 * math.exp(-(x / 4) ** 2))
-    for i in range(8): x = (i - 3.5) * 3.0; sheet(k, x - .75, x + .75, -12.5, -3.5, e, "plankwhite", 0, 0, 1, near(k, 3, 1, 1), soot=lambda x_, z: .08 + .28 * math.exp(-(x_ / 4) ** 2))
+def sill(k):
+    """Past the end's planks: a sill of iron with lamps along it, the stone run out."""
     k.box((0, DECK / 2, HOME - .12), (2 * WIDE + .5, DECK + .03, .24), "iron", .015, sides="xXYz", wear=.7)
     n = near(k, 8, 2, 1); h = lambda z: BED * max(0.0, 1 + (z - HOME + .2) / 4.8)
     for i in range(n):
@@ -169,6 +169,17 @@ def strip_end(k):
         x = (i - 3.5) * 3.2
         if k.d < 2: lamp(k, x, HOME - .75, BED - .02)
     stones(k, random.Random(5), near(k, 20, 5, 0), -18, 18, HOME - 5.6, HOME - 3.6)
+
+
+def strip_sill(k): sill(k)
+
+
+def strip_end(k):
+    """The end: a white band and eight bars on the planks, and what lies past them."""
+    whole(k, "a", line=False); e = lift_of(k); dash(k, 0, 0, 6.0, 15.0)
+    sheet(k, -WIDE, WIDE, HOME + .5, HOME + 1.5, e, "plankwhite", 0, 0, near(k, 8, 4, 1), 1, soot=lambda x, z: .10 + .15 * math.exp(-(x / 4) ** 2))
+    for i in range(8): x = (i - 3.5) * 3.0; sheet(k, x - .75, x + .75, -12.5, -3.5, e, "plankwhite", 0, 0, 1, near(k, 3, 1, 1), soot=lambda x_, z: .08 + .28 * math.exp(-(x_ / 4) ** 2))
+    sill(k)
 
 
 # ------------------------------------------------------------------------------------------------ building it
@@ -353,6 +364,15 @@ def flung(k, x, z, y, yaw, tilt, bend=.5):
 def strip_cell(k):
     sheet(k, -3, 3, -3, 3, DECK, "plank", 3, 3, near(k, 2, 1, 1), near(k, 2, 1, 1), soot=lambda x, z: .22)
     if k.d < 2: k.box((0, .04, 0), (6, .158, 6), "iron", 0, sides="xXzZ") if k.d else k.box((0, .03, 0), (5.998, .178, 5.998), "iron", 0, sides="xXzZ")   # its edge, seen where the next cell is torn open
+def painted(k, *marks):
+    """A whole cell with white paint on its planks: (x0, x1, z0, z1) each."""
+    strip_cell(k)
+    for x0, x1, z0, z1 in marks: sheet(k, x0, x1, z0, z1, lift_of(k), "plankwhite", 3, 3, 1, 1, soot=lambda x, z: .16)
+def strip_cell_bars(k): painted(k, (-3, 3, -2.5, -1.5), (-2.25, -.75, -.5, 3), (.75, 2.25, -.5, 3))
+def strip_cell_bars_2(k): painted(k, (-2.25, -.75, -3, 2.5), (.75, 2.25, -3, 2.5))
+def strip_cell_line(k): painted(k, (2.5, 3, -3, 3))
+def strip_cell_line_a(k): painted(k, (2.5, 3, 1.5, 3))
+def strip_cell_line_b(k): painted(k, (2.5, 3, -3, -1.5))
 def strip_cell_hole(k): blown_cell(k, .1, -.15, 1.75, 4)
 BIG = 4.0   # a big hole's radius: its middle is the middle of the cell that is gone
 def strip_cell_torn(k): blown_cell(k, 0, CELL, BIG, 6)        # the +Z side opens into the hole next door
@@ -548,6 +568,7 @@ def strip_apron_2(k): apron(k, -1)
 PLACES = {"strip_a": strip_a, "strip_b": strip_b, "strip_c": strip_c, "strip_d": strip_d, "strip_end": strip_end, "strip_earth": strip_earth, "strip_stone": strip_stone, "strip_laying": strip_laying,
           "strip_broken": strip_broken, "strip_lifted": strip_lifted, "strip_mended": strip_mended, "strip_cell": strip_cell, "strip_cell_hole": strip_cell_hole, "strip_cell_torn": strip_cell_torn,
           "strip_cell_torn_end": strip_cell_torn_end, "strip_cell_gone": strip_cell_gone, "strip_cell_mended": strip_cell_mended, "strip_cell_mended_2": strip_cell_mended_2, "strip_cell_lifted": strip_cell_lifted, "strip_side": strip_side, "strip_side_hole": strip_side_hole,
+          "strip_cell_bars": strip_cell_bars, "strip_cell_bars_2": strip_cell_bars_2, "strip_cell_line": strip_cell_line, "strip_cell_line_a": strip_cell_line_a, "strip_cell_line_b": strip_cell_line_b, "strip_sill": strip_sill,
           "strip_lamp": strip_lamp, "strip_crossing": strip_crossing, "strip_lane": strip_lane, "strip_link": strip_link, "strip_link_2": strip_link_2,
           "strip_apron": strip_apron, "strip_apron_2": strip_apron_2}
 PIECE = {"deckY": DECK, "length": LONG, "halfPlanks": WIDE, "halfLevelled": EDGE, "lampsAt": [[-(WIDE + .85), .05, 0.0], [WIDE + .85, .05, 0.0]], "crossingAt": [[-17.3, 0.0, 6.0], [17.3, 0.0, 6.0]], "_": "v0.3.10 (art-field): the strip runs along +Z"}

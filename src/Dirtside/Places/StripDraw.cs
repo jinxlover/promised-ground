@@ -26,7 +26,7 @@ public sealed partial class PlacesPart
 
     private bool _stripLoaded, _stripSaid; private readonly List<KindDraw> _stripKinds = []; private int _hangarKind = -1; private long _stripTick = long.MinValue, _deckAt = long.MinValue; private ulong _stripMark;
     private readonly KindDraw?[] _sWhole = new KindDraw?[4]; private KindDraw? _sEnd, _sEarth, _sStone, _sLaying, _sBroken, _sLifted, _sMended, _sLamp, _sCrossing, _sLane, _sLink, _sLink2, _sApron, _sApron2;
-    private KindDraw? _cWhole, _cHole, _cTorn, _cTornEnd, _cGone, _cMended, _cMended2, _cLifted, _cSide, _cSideHole; private KindDraw? _hWhole, _hHurt, _hBurnt, _hStage1, _hStage2, _hWinch, _hLamp, _tBombs, _tBig, _tCoal, _tBelts, _tRockets;
+    private KindDraw? _cWhole, _cHole, _cTorn, _cTornEnd, _cGone, _cMended, _cMended2, _cLifted, _cSide, _cSideHole, _cBars, _cBars2, _cLine, _cLineA, _cLineB, _sSill; private KindDraw? _hWhole, _hHurt, _hBurnt, _hStage1, _hStage2, _hWinch, _hLamp, _tBombs, _tBig, _tCoal, _tBelts, _tRockets;
     private readonly StripNow[] _strips = new StripNow[MostStrips]; private int _stripN; private readonly int[] _stripSlot = new int[MostStrips];
     private readonly int[] _deckOf = new int[MostStrips]; private readonly Vector2[] _deckHome = new Vector2[MostStrips]; private readonly DeckNow[] _decks = new DeckNow[MostStrips * StripSides * StripPieces]; private readonly float[] _boards = new float[MostStrips * StripPieces];
     private readonly HangarNow[] _hangars = new HangarNow[MostHangars]; private int _hangarN;
@@ -41,6 +41,7 @@ public sealed partial class PlacesPart
         for (var i = 0; i < 4; i++) _sWhole[i] = Get("strip_" + (char)('a' + i)); _sEnd = Get("strip_end"); _sEarth = Get("strip_earth"); _sStone = Get("strip_stone"); _sLaying = Get("strip_laying"); _sBroken = Get("strip_broken"); _sLifted = Get("strip_lifted"); _sMended = Get("strip_mended");
         _sLamp = Get("strip_lamp"); _sCrossing = Get("strip_crossing"); _sLane = Get("strip_lane"); _sLink = Get("strip_link"); _sLink2 = Get("strip_link_2"); _sApron = Get("strip_apron"); _sApron2 = Get("strip_apron_2");
         _cWhole = Get("strip_cell"); _cHole = Get("strip_cell_hole"); _cTorn = Get("strip_cell_torn"); _cTornEnd = Get("strip_cell_torn_end"); _cGone = Get("strip_cell_gone"); _cMended = Get("strip_cell_mended"); _cMended2 = Get("strip_cell_mended_2") ?? _cMended; _cLifted = Get("strip_cell_lifted"); _cSide = Get("strip_side"); _cSideHole = Get("strip_side_hole");
+        _cBars = Get("strip_cell_bars"); _cBars2 = Get("strip_cell_bars_2"); _cLine = Get("strip_cell_line"); _cLineA = Get("strip_cell_line_a"); _cLineB = Get("strip_cell_line_b"); _sSill = Get("strip_sill");
         _hWhole = Get("hangar"); _hHurt = Get("hangar_hurt") ?? _hWhole; _hBurnt = Get("hangar_burnt"); _hStage1 = Get("hangar_stage_1"); _hStage2 = Get("hangar_stage_2"); _hWinch = Get("hangar_winch"); _hLamp = Get("hangar_lamp");
         _tBombs = Get("hangar_trolley_bombs"); _tBig = Get("hangar_trolley_bigbomb"); _tCoal = Get("hangar_trolley_coal"); _tBelts = Get("hangar_trolley_belts"); _tRockets = Get("hangar_trolley_rockets"); foreach (var k in (ReadOnlySpan<KindDraw?>)[_tBombs, _tBig, _tCoal, _tBelts, _tRockets]) if (k is not null) Twin(k); // they roll: drawn as moving (HangarWork.cs)
         Sockets("strip_a", ("lampsAt", _lampsAt), ("crossingAt", _crossingAt)); Sockets("hangar", ("winchAt", _winchAt), ("lampAt", _bayLampAt)); HangarSockets();
@@ -194,7 +195,7 @@ public sealed partial class PlacesPart
                 for (var side = 1; side < StripSides; side++)
                 {
                     if (((side == 1 ? s.Right : s.Left) >> p & 1) == 0) continue; var (x, z, y, yaw, nx, nz) = DeckFrame(d, s, side, p); var at = new Vector3((float)(x - c.OriginX), y, (float)(z - c.OriginZ)); ref readonly var k = ref _decks[(slot * StripSides + side) * StripPieces + p];
-                    if ((k.Broken || k.Patched != 0) && Vector3.Distance(eye, at) < look.Near && _cWhole is not null) Cells(c, at, yaw, yaw - s.Yaw, rise, nx, nz, k, s.Piece(p).Done, SpotHash(x, z));
+                    if ((k.Broken || k.Patched != 0) && Vector3.Distance(eye, at) < look.Near && _cWhole is not null) Cells(c, at, yaw, yaw - s.Yaw, rise, nx, nz, k, s.Piece(p).Done, SpotHash(x, z), 0);
                     else Put(c, _sLane, OnPlane(at, yaw, yaw - s.Yaw, rise, SpotHash(x, z)));
                 }
             }
@@ -210,22 +211,33 @@ public sealed partial class PlacesPart
             if ((s.Stoned >> p & 1) != 0) Put(c, _sLaying, OnPlane(at, yaw, 0, rise, hash, full: stage == 2 ? done : 0)); else Put(c, stage == 1 && done > 0 ? _sStone : _sEarth, OnPlane(at, yaw, 0, rise, hash)); return;
         }
         ref readonly var k = ref _decks[slot * StripSides * StripPieces + p]; var red = (s.RedPieces >> p & 1) != 0; var lamp = red ? Math.Clamp(dark * 3, 0, 1) : 0; // plan 20: by night only the part an aircraft needs is lit
+        var end = bugs ? 0 : p == 0 ? 1 : p == n - 1 ? 2 : 0; // a bug player doesn't know where it ends
         if (k.Broken || k.Patched != 0)
         {
-            if (Vector3.Distance(eye, at) < look.Near && _cWhole is not null)
+            // An end is drawn in cells from any distance: the far models have no bars, and there are two ends at most.
+            if ((end != 0 || Vector3.Distance(eye, at) < look.Near) && _cWhole is not null)
             {
-                Cells(c, at, yaw, 0, rise, nx, nz, k, done, hash); var (rx, rz) = Rises(rise, 0); foreach (var l in _lampsAt) Put(c, _sLamp, OnPlane(Local(at, yaw, rx, rz, l), yaw, 0, rise, hash, lamp));
+                Cells(c, at, yaw, 0, rise, nx, nz, k, done, hash, end); if (end != 0) Put(c, _sSill, end == 1 ? OnPlane(at, yaw, 0, rise, hash, lamp) : OnPlane(at, yaw + MathF.PI, MathF.PI, rise, hash, lamp)); var (rx, rz) = Rises(rise, 0); foreach (var l in _lampsAt) Put(c, _sLamp, OnPlane(Local(at, yaw, rx, rz, l), yaw, 0, rise, hash, lamp));
             }
             else Put(c, !k.Broken ? _sMended : k.Holes != 0 ? _sBroken : _sLifted, OnPlane(at, yaw, 0, rise, hash, lamp));
         }
-        else if (!bugs && (p == 0 || p == n - 1)) Put(c, _sEnd, p == 0 ? OnPlane(at, yaw, 0, rise, hash, lamp) : OnPlane(at, yaw + MathF.PI, MathF.PI, rise, hash, lamp)); // a bug player doesn't know where it ends
+        else if (end != 0) Put(c, _sEnd, end == 1 ? OnPlane(at, yaw, 0, rise, hash, lamp) : OnPlane(at, yaw + MathF.PI, MathF.PI, rise, hash, lamp));
         else Put(c, _sWhole[hash & 3], OnPlane(at, yaw, 0, rise, hash, lamp));
         if (p == 0 && !bugs) { if ((s.Right & 1) != 0) Put(c, _sLink, OnPlane(at, yaw, 0, rise, hash)); if ((s.Left & 1) != 0) Put(c, _sLink2, OnPlane(at, yaw, 0, rise, hash)); }
         var board = _boards[slot * StripPieces + p]; var (cx, cz) = Rises(rise, 0); foreach (var q in _crossingAt) Put(c, _sCrossing, OnPlane(Local(at, yaw, cx, cz, q), yaw, 0, rise, hash, red ? 1 : 0, board, red: true));
     }
 
-    /// <summary>A hurt or patched floor, cell by cell. done: how far its mending is.</summary>
-    private void Cells(LiveContext c, Vector3 at, float yaw, float turned, float rise, int nx, int nz, in DeckNow k, float done, uint hash)
+    /// <summary>The paint on a whole cell of the strip's own floor: the end's band and bars, the middle line. New planks have none. half: the model is turned half round.</summary>
+    private KindDraw? Painted(int ix, int iz, int nz, int end, ref bool half)
+    {
+        var far = end == 2; if (end != 0) { var row = far ? nz - 1 - iz : iz; if (row < 2) { half = far; return row == 0 ? _cBars : _cBars2; } } if (ix is not (2 or 3)) return _cWhole;
+        // The line lies on the joint between columns 2 and 3: on an ordinary piece over the middle three rows, on an end over the two that are farthest from its bars.
+        var right = ix == 3; half = right; if (end == 0 ? iz == nz / 2 : iz == (far ? 0 : nz - 1)) return _cLine; var at = end == 0 ? iz - nz / 2 : far ? 1 : -1; // +1: it comes in from this cell's -Z side, -1: from its +Z side
+        if (end == 0 && at is not (1 or -1) || end != 0 && iz != (far ? 1 : nz - 2)) { half = false; return _cWhole; } return at < 0 != right ? _cLineA : _cLineB;
+    }
+
+    /// <summary>A hurt or patched floor, cell by cell. done: how far its mending is. end: 1 the strip's home end, 2 its far end.</summary>
+    private void Cells(LiveContext c, Vector3 at, float yaw, float turned, float rise, int nx, int nz, in DeckNow k, float done, uint hash, int end)
     {
         var edged = nx == 6; var (rx, rz) = Rises(rise, turned); var lifted = k.Broken && k.Lifted ? LiftedCells(at.X + c.OriginX, at.Z + c.OriginZ, nx, nz) : 0; var work = k.Broken ? k.Lifted ? lifted : k.Holes & ~k.Open : 0; var most = BitOperations.PopCount(work); var patched = 0; var gone = k.Open & k.Big;
         for (var i = 0; i < nx * nz; i++)
@@ -238,7 +250,7 @@ public sealed partial class PlacesPart
             else if (iz > 0 && (gone >> (i - nx) & 1) != 0) { m = _cTorn; half = true; }
             else if (ix + 1 < nx && (gone >> (i + 1) & 1) != 0) m = _cTornEnd;
             else if (ix > 0 && (gone >> (i - 1) & 1) != 0) { m = _cTornEnd; half = true; }
-            else m = (k.Patched & bit) != 0 ? (cell & 1) == 0 ? _cMended : _cMended2 : _cWhole;
+            else m = (k.Patched & bit) != 0 ? (cell & 1) == 0 ? _cMended : _cMended2 : edged ? Painted(ix, iz, nz, end, ref half) ?? _cWhole : _cWhole;
             var spot = Local(at, yaw, rx, rz, new Vector3((ix - (nx - 1) / 2f) * StripCell, 0, (iz - (nz - 1) / 2f) * StripCell)); var by = half ? MathF.PI : 0; Put(c, m, OnPlane(spot, yaw + by, turned + by, rise, cell));
         }
     }
