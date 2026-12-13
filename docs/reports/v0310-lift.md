@@ -1,5 +1,110 @@
-# v0.3.10 lift (issue 82)
+# v0310-lift (issue 82)
 
-The Lifter Mach 1 carries men, ammunition and wounded. Plan 20, sections 2.3 and 5.5. **Being built: this page is kept up as it goes.**
+The Lifter Mach 1 carries men, ammunition and wounded. Plan 20, sections 2.3 and 5.5. Branch `upstairs/v0310-lift`, on the hangar and the first half of the hand.
+**Built and read, never run.** No test and no game run, as the rules say. First numbers only. **Nothing of it shows yet:** its row has `canCall` false and its research is hidden.
+Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftLift.cs` (the order, the trips), `...CraftLiftSpot.cs` (where it may come down), `...CraftLiftMen.cs` (the men aboard, ramp, doors, ropes), `...CraftLiftRoute.cs` (supply routes, crates, wounded), `...CraftDoorGuns.cs`,
+`...CraftLiftHooks.cs` (**goes at the merge with strike**, below).
 
-Code in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftLift.cs` (the order, the trips), `...CraftLiftSpot.cs` (where it may come down), `...CraftLiftMen.cs` (the men aboard, the ramp, the ropes), `...CraftLiftRoute.cs` (supply routes, wounded, crates), `...CraftDoorGuns.cs`.
+## What happens
+| When | What |
+|---|---|
+| **The call** | One for each group in hand: riflemen, Engineers or Medics on foot. Dir 0 lands them, 1 ropes them down; it never changes that by itself. No price (its coal was paid for in the bay). While every lifter is busy it waits for one |
+| **Why not** | "No Lifter Mach 1", "Squads only", "Get them out first" (in a bunker or a truck), "Nobody left to fetch", "They are there", "No room to land", "Trees in the way", "No room for ropes", "Off the map", "Needs Research", "Too many trips" |
+| **Trips** | Twelve seats. Whole squads fly together while they fit, so a group of three squads of nine is three trips, flown by as many lifters as are free. `CallGuess.Trips` says how many. A squad of more than twelve is fetched in two goes |
+| **The place** | The nearest good one to the click, within 48 m (ropes: 18 m). Each trip has its own, so several squads to one spot find room side by side. **Land:** 16 m square, level, no water, tree, wall, wire, trench, building or wreck, not on a strip, its lanes or before a hangar. **Ropes:** a hole of 6 m between the trees, nothing taller than 3.5 m under the hull, and all four ropes must end where a man can stand: it turns until they do. A wall's step, a trench and a wood are all good |
+| **It comes for them** | It always lands to fetch them, near the middle of them. They step out from under it, then run round the hull and up the ramp two abreast. Doors open 20 s at most; it leaves when all are in |
+| **Left behind** | Who wasn't aboard in time waits near that spot and is fetched by the next flight while its coal lasts (8 km), else by the next lifter that is free |
+| **There, landed** | The front four out of the side doors, the rest down the ramp, all in about 6 s on paper. Then they take up the place that was clicked |
+| **There, roped** | It hangs with its drums 8 m up and turns. Four ropes, three men to a rope, 12 s in all. Each stands in the door, takes the rope, slides, lets go and steps back. He can't shoot on the way |
+| **Bugs** | 10 within 60 m: it doesn't land, waits high, tries twice a second, after 60 s goes home: "Bugs at the landing place". The men aboard get out there. **Over ropes only bugs within 20 m count,** or it could never reach a wall that is under attack. On the ground with 10 within 20 m: it shuts its doors and goes with whoever is aboard |
+| **The place is taken** | Looked at again when it arrives; another near it, else "No room to land" |
+| **Men die waiting** | Those who are left are fetched. Nobody left: the trip is over, the lifter goes home |
+| **Hit, a Rocket bug, "Come home"** | It turns with whoever is aboard, and they get out where it lands, at its hangar or in the field. **Men on the ropes come down first.** With nobody aboard another lifter takes the trip over; "Come home" ends it |
+| **Lost** | In the air everybody aboard dies, those on the ropes too; who has let go of the rope lives. On the ground they get out hurt. Those still waiting are fetched by another |
+| **Told something else** | Not aboard yet: that squad isn't fetched any more. In the air: it does it once it is out. Another Lift: it goes there instead, also while it flies |
+| **Door guns** | Two machine guns, 80 m, five rounds a second each, each on its own side, sixty degrees each way. Only while it stands with its doors open or hangs over its ropes |
+| **Supply route** (nobody in hand) | One lifter, which waits in its bay. It flies when the stores within 60 m of the place hold under half the cartridges its two crates bring and a squad is there, or when a man lies there who needs a hospital. Ropes: crates only. It goes on until "Come home" |
+| **Crates** | Filled in the bay (8 s each) as the ammunition drop is: 80 cartridges, 30 shells, 20 rockets, or what there is. **Paid out of our stores then.** Rolled out beside the ramp as ammo crates, or lowered on the hook one by one. Brought home unused, or the route stopped: back into the stores, and what finds no room lies in a pile |
+| **Wounded on a route** | The medics there bring them to where its ramp will be from the moment it is in the air. Four racks, then six seats. It stands longer, 40 s at most, for one who is nearly there. Then it lands by the ship's bay; medics, or after two seconds labourers, bring them in |
+| **A route stays at home** | A known Rocket bug reaches the place, 10 bugs seen there, no ammunition, no room: `CraftView.Why` says which. Chased off, it flies again after 30 s |
+
+**No lifter goes anywhere unasked:** a trip is one click, a route is the player's standing order for supplies and wounded (plan 5.1). It attacks nothing on its way.
+
+## For the merge with strike and cover
+Tried in a scratch copy on 13 December with strike at 2fd9d702 and cover at 8bd5a85b: joined, without the two hooks files, the rules build with 0 errors.
+- **Delete `BattleSim.War.CraftLiftHooks.cs`.** Strike's `Overhead.cs` declares the same three (`LiftGuess`, `LiftGiven`, `LiftWhy`); with both, the build fails and says so. Until then no `Call` reaches this track.
+- **`war.json` `calls`:** strike's row, cover's, then `lift`. Saves go by the place.
+- The other clashes are lines that stand side by side; keep both everywhere. `craft.json` and `settings.json`: cover's line of cover, this branch's line of lifting. `CraftWhy`: cover's `Reload`, then these four. `CraftView`: cover's two fields, then `Crates` and `Hook`. `CraftOut`: both lines.
+- Cover's line in `Sight.cs` (`Hides`: a Shot or Bolt with a Body below 0) is needed here too: without it the bug player is told where the door guns fire.
+- Strike's `LiftStays` hook is left empty on purpose: each trip sees for itself whether its lifter got away.
+
+## How the medics' lifter (83) plugs in
+- **Aboard:** `StepsIn(i, k, seat)` takes a man in by the ramp. `FliesHer(b)` is true for a man of `CraftSlot.Medics`: no trip lets him out, and he keeps his seat. A team may also be fetched by a Lift like any squad: then `Medics` is 0.
+- **`FreeLifter`** asks one with medics last, and never one that has a Task of its own. So give it Task 6 while it is at its own work: the player's Lift then waits until that is done. "Your order first, then your route" is there for routes (`RouteLetsGo`).
+- **Wounded in:** teach `RampOpen` its trips, and the rest follows: `RampFor` (from `CareTo`) sends any medic there, `RampDoor` says where, `WoundedIn` puts him in a rack. **Wounded out:** `Unloads`, with another place than the ship's bay (`CareDoor(ward)`).
+- **A trip of its own:** a `TripKind` at the enum's end and a step beside `FetchStep` and `RouteStep`. `MayLand`, `DoorsOpen`, `DoorsShut`, `Settling`, `LeavesFor` and `TripPlace` are made for it. `MayLand` goes by `lifting.bugs`: its own limits (none within 80 m, 5 within 60 m) need a test of their own.
+- Its 60 s, its 8 s and the clips for the racks (`StretcherOnLow` and the rest) are not used yet.
+
+## Left, for whoever comes next
+1. **Read one trip through in the joined code:** `LiftGiven`, `FreeLifter`, `SendsOut`, the trip, the hangar. Nothing was ever seen moving: not the turn over the ropes, the queue at the ramp, nor any of the seconds.
+2. **Nothing hurts a lifter that stands in the field but a burst beside it.** No bug aims at an aircraft on the ground yet: bugs and minds (85). Until then landing among bugs costs less than plan 5.5 wants.
+3. **Stretchers roll up and down the ramp by themselves,** over the floor's rollers. The two men at a rack's ends have their clips; 83 has them aboard anyway. One of the colony's own people (no squad) isn't taken aboard.
+4. The wounded of a **fetched** squad stay behind, as when it walks off. A route or the medics' lifter gets them.
+5. **hand:** take `canCall` false out of the `lift` row with the hangar's tile and the research cards. Its panel: Task, Why, Crates, Wounded. A route's lifter shows Task 5 in its bay too; "Come home" ends it there.
+6. The computer's Lift: `HumanCraftCall` (85). A `Call` with the row, `Group` and `Dir`; a squad it sends stays its own.
+7. A route's place is marked only while it has a lifter.
+
+## Chosen here
+- The plan's "won't land with 10 bugs within 60 m" is for landing; ropes have the shorter 20 m, above.
+- The route's "half its ammunition" is the stores there, not what the men carry.
+- A few bugs (under 10) right under it don't keep it from landing.
+- It minds the trees' trunks, not their crowns: in a wood its fans may pass through high branches.
+- One route to a place: a second click there only changes land or ropes.
+
+## Report lines (files of others)
+| File | What |
+|---|---|
+| `Craft.cs` | `FliesAlong` hands a man in a lifter to `TripRides`; four words; `Crates`, `Hook`, `Wounded` in the view; come home for one on the ground |
+| `CraftFly.cs` | `FlyHeight`: over its ropes the height is the ropes' |
+| `CraftDown.cs` | `GetOut`: wounded of squads that are elsewhere get out too, and their squad isn't called to the wreck |
+| `CraftSlots.cs` | `Flown`, `GunAt`, `GunLeft`, `GunRight` at the end of `CraftSlot` |
+| `WarView.cs`, `View.cs`, `interface.json` | `CraftWhy` (4), `CraftView.Crates`, `.Hook`; `BodyJob.Roping`, "On the rope". Protocol stays 9 |
+| `BattleSim.cs` | Each man aboard has a height of his own (`AboardHigh`; the contract's `AboardLift` put all of them at the aircraft's middle); one in a rack isn't put on a carried stretcher's bed |
+| `Men.cs` | Three calls: he lets go of the rope; a labourer drags a wounded man; he is being fetched |
+| `Orders.cs` | `LiftTold`, beside the other two that hear a person's own order |
+| `Rescue.cs` | A lifter's ramp is a place to carry to (`LifterRamp - k`); a labourer may have hold of a man; racks in the stretchers' list |
+| `V0310Data.cs`, `craft.json`, `settings.json`, `war.json` | 15 more numbers in `craft.lifting`, each with its line; the row `lift` and its word |
+| `Flight/AirPart.Pieces.cs` | The ropes hang out when Doing is Ropes, as `Ropes` now says only how they will get down |
+| `docs/ONLINE.md` 16 | What is sent; lift's lines gone from 16.2 |
+
+**picture (89):** the hook and the winch (`CraftView.Hook`, metres down; joints `hook`, `winch`) and the crates aboard (`Crates`, places in `lifter.vehicle.json`) are not drawn, so a lowered crate appears when it touches. Door guns: `GunYaw`, `GunPitch` point where the last round went. The model's ropes are 8 m long: `ropeUp` above that leaves them short.
+**sound (92):** a door gun's round is the squads' machine gun (Shot and Bolt, What 1), Body the aircraft's Number below nought.
+
+## Checked
+Release build: 0 errors, 18 warnings, as main. Number check: the same 266 old faults. Save check: the one old fault (`s_postsFull`). Nothing is allocated in a tick, by reading (16 lists of trees are made once). **Not run:** tests and the game, saving with men on the ropes, anything online.
+**Cost a tick:** without a trip, 48 and 64 places looked at and, four times a second, our men for wounded a lifter brought. A trip that loads or unloads: our men a few times a tick. A question with Lift in hand: one place if the click is good, else up to some hundreds near it.
+
+## Every new array, and the line that clears it
+| What | Kept by | Cleared by |
+|---|---|---|
+| `_trips` (48) | a trip; named by its Number, never used again | `TripEnds`, `RouteStep`, `RouteStops` (`p = default`); `NewTrip` writes it whole |
+| `_trips[].Craft` | names an aircraft by its Number, never used again | `FetchStep`, `RouteStep` as soon as it is gone or lost; `RouteLetsGo` |
+| `_trips[].Squad1` | names a squad, + 1 (for the view only) | `LiftClears`, Squad |
+| `_trips[]` crates and goods | trip | `CrateDown`; `CratesBack` (into the stores); lost with the aircraft |
+| `_tripOf` | squad: the Number of its trip | `LiftClears`, Squad (`Fresh0310`: raised, split off, used again); `TripEnds`; `LiftTold`; once a second if that trip is over |
+| `_tripMan` | body of ours | `LiftClears`, Body: raised, freed, and carried with him when he moves (`MovedBody0310`); `TripGiven`, `LetBe`, `GetsOff`, `HandsDrag` |
+| `_tripMan[].Of` (Drags) | names a wounded man by his Id | `HandsDrag`, five ticks at most after he is up, dead, in bed or a medic's |
+| `CraftSlot.Flown`, `GunAt`, `GunLeft`, `GunRight` | aircraft; the guns' name a bug by its Id | `FreeCraft`; `Flown` when it is coaled; the guns' when its doors shut, and asked by Id before each round |
+| `_medicWard` with a ramp (old array) | medic; names an aircraft's place | asked each second (`RampOpen`): closed or gone, another place is found |
+| `_tripTrees`, `_tripTreesOf` (16) | squares of the map; not saved | written over, the oldest first; the planet's trees don't change |
+
+A squad in the air or at the ramp is `Carried`, so it is neither split nor merged there, and its men keep their places in the list. A squad raised in a lost one's place has no trip.
+
+## For DEV_NOTES
+- **A man in a lifter** is placed by `TripRides` from `_tripMan` (metres in the aircraft's own frame), and his height is `AboardHigh`. To move one aboard give him a `TripDoes` with `T` 0 and read `T` back on the one thread; never write his X, Z.
+- `OnField` and `InFrame` turn an aircraft's own frame (the model's X forward, Z right) into the field's and back. Right is (-cos Yaw, sin Yaw).
+- `CraftSlot.Task` must be something while men are aboard a craft on the ground, or the hangar draws it in with them (`BaysGiven`); and None when it is to go in.
+- `HomeCraft` can come out of `HurtCraft` at any moment, and it empties the Task: a trip sees `Home` in its next step and decides there.
+- A wounded man who boards must not take his squad with him: `BoardCraft` sets `InCraft`; put it back (`WoundedIn`).
+- `PayBack` loses ammunition that finds no room; `CratesBack` shows the way that doesn't.
+- `Footing.Fits` with a `Block` of your own asks for level, dry, free ground of any size. It knows no trees (`TreeWithin`), wire or trenches.
