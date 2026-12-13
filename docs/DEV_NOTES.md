@@ -20,6 +20,10 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - **Everything written on the land goes through `Labels`.** Reserve room with `Keep`; say your words with `Say` and an importance. Nothing may overlap (the owner).
 - **Work a thing out once a frame**, not inside a loop over pairs (`WarMarks.Apart`).
 - **A new order, view field or message** needs `docs/ONLINE.md` first, `Wire.Protocol`, the same number in `server/src/common.ts`, and one bump for the whole update. `War/BattleSim.War.Online.cs` drops an order whose `Dir` is over 3: widen it with the order.
+- **A round in the picture is a fall, drawn once** (`RoundsPart`, `Effects/FxRounds.cs`): a Serial seen before is skipped, its end is put on the ground each tick (but for Sky), and nothing is drawn before its Left, while the frame drawn is always a tick behind. Anything that steers or sends a new leg needs its own lines there (`docs/ONLINE.md` 16.7). A new `RoundKind` counts as the ship's until `CopyRounds` names it as the bugs'.
+- **28 Groups sends a bug player every squad whose place he watches.** Hiding the men (a new `Where`) doesn't hide their squad: `NetHost.cs`, `Panel.Groups`, needs its own test.
+- **`CallInfo.Left` shades the whole tile and `_callReady` refuses the whole row.** A wait for one choice inside a row travels another way.
+- **`recipes` are set with `Switch` (one for the building); `makes` are queued and repeated with `Make`.** An order's `what` is a place in one list or the other.
 - **Offline only:** the F12 panel. Never send thoughts online.
 - **New files the game opens** must be listed in `tools/release_needs.txt`, or the publish script can't notice they are missing. `assets/volumes` is not in git: the share has it.
 

@@ -663,7 +663,7 @@ All with a line in `data/battle/settings.json`. `craft.json` and `strip.json` ar
 | Crater that breaks a piece | 1 m across | `strip.json` |
 | Take-off gap; landing holds the strip; crossing lamp; (critic) line step, longest line | 8 s; 20 s; 12 s; 30 m; 900 m, its own, not `builders` | `strip.json` |
 | Hangar: cost, labourers, health, seconds, own store | 45 iron 10 copper 20 stone 10 steel; 3; 7,000; 90; 120 shells 80 coal 24 rockets | `war.json` buildings |
-| Sparrow: cost, people, seconds, health | 60 iron 25 copper 15 steel; 2; 100; 900 | `war.json` recipes, `craft.json` |
+| Sparrow: cost, people, seconds, health | 60 iron 25 copper 15 steel; 2; 100; 900 | `war.json` makes, `craft.json` |
 | Billygoat: same | 90, 35, 25; 3; 140; 1,300 | same |
 | Lifter Mach 1: same | 70, 25, 20; 3; 120; 1,500 | same |
 | Sparrow: full, light, home weight; lift-off; roll | 7.5, 6.6, 6.0 t; 55, 52 m/s; 392, 299 m (14, 11 s) | `craft.json` |
@@ -711,7 +711,7 @@ As `docs/v039-contract.md`: one pull request a track, merged by its builder on `
 | **1** | **contract** | `BattleSim.V0310.cs` (empty hooks), `V0310Data.cs`, `craft.json`, `strip.json`, `WarView.cs` and `Orders.cs` lines, `Wire.cs` protocol 9, `GroundOpKind` Level, body kind 22 (the Rocket bug) and every fixed list by kind, `WreckKind` values **with their places** in `CrowdVehicles.cs:19` (the list is full), `Wrecks.cs:42`, `:52`, `Shelter.cs:25`; munitions from 22 on; `Where` 7 (critic); `AskNow`; burnt woods; the two order gates of 5.6 and the three of 6.8 (critic) | 0 | Builds in Release, plays as v0.3.9, every hook empty, the save holds the new lists |
 | **2** | **craft** | `Craft.cs`, `CraftFly.cs`: list, flight, roll, hover, terrain, passengers aboard, health, going home and why | 1 | One rolls, flies to a point and back, is saved and loaded, makes nothing per tick |
 | **3** | **strip** | `Strip.cs`, `Earth.Level`, its placing, pieces, breaking, mending, crossing, way maps | 1 | Drawn, levelled, built in stages, lengthened, broken and mended; the longest run is right after each |
-| **4** | **hangar** | `Hangar.cs`, `StripQueue.cs`; rows in `war.json` (hangar, recipes, five researches) | 2, 3 | Snaps, is crewed and fed, makes the three, loads, mends, burns, falls with aircraft in it; who goes first |
+| **4** | **hangar** | `Hangar.cs`, `StripQueue.cs`; rows in `war.json` (hangar; at the end of `makes`: the three aircraft, which are not recipes, and five researches) | 2, 3 | Snaps, is crewed and fed, makes the three, loads, mends, burns, falls with aircraft in it; who goes first |
 | **5** | **strike** | `Overhead.cs` (alone), `CraftStrike.cs`, `CraftLoads.cs` | 4 | All loads fall from the craft; lines up to four; From the ship; every one flown by a click; called off, refused and come home each with a reason |
 | **6** | **down** | `CraftDown.cs`, wreck rows | 2 | Glide, spiral, scar, load going up, wreck cleared or stripped |
 | **7** | **Rocket bug** | `Snuffer.cs`, `Darts.cs`, `CraftDodge.cs` (6.4), men's choice of target in `BattleSim.Men.cs`, `hive.json`, `tactics.json`, `bug_names.json`, the Make row | 2, 5, 6 | Grown, paid, fed, fires, steers, is fooled, puts out fires at home; aircraft dodge by themselves |
