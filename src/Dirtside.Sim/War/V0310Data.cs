@@ -66,7 +66,23 @@ public sealed partial class BattleData
         /* v0310-lift: how far from the place asked for it may look for room; how steep the square may be; metres flown on one coal; its doors' seconds; seconds between two men in, and out by each way; m/s down a rope; as many bugs this near drive it off */
         float Reach = 48, float Steep = 0.06f, float Range = 8000, float Shut = 1.5f, float InEach = 0.5f, float OutEach = 0.6f, float RopePace = 5, float Upon = 20,
         /* a route: the place is this wide; seconds between two flights; a crate filled, a crate rolled out; m/s of the hook; the door guns: their reach, rounds a second each */
-        float RouteNear = 60, float RouteAgain = 30, float CrateTime = 8, float CrateOut = 3, float HookPace = 2, float GunReach = 80, float GunRate = 5);
+        float RouteNear = 60, float RouteAgain = 30, float CrateTime = 8, float CrateOut = 3, float HookPace = 2, float GunReach = 80, float GunRate = 5,
+        /* the trip: s between two looks at its landing place; over it from (m); s it waits for men under it; this near (squares) they are there; they go on to a click this near its square (m); its doors wait for men this far off (times Reach);
+           one in its bay, one with a route: so many m farther off when a lifter is picked; beside the place as it waits its turn (m); behind its ramp, where those it brought home gather (m) */
+        float Look = 0.5f, float Over = 90, float StepAside = 6, float There = 2, float AtClick = 4, float Late = 1.5f, float BayFar = 200, float RouteFar = 400, float Aside = 30, float HomeOut = 14,
+        /* its men: m/s in, out, and of a stretcher; s for one still on his way in; m between two in the queue; m they keep from its square, how much farther its posts wait, and how near they may stay; where those left behind wait, how spread */
+        float InPace = 2, float OutPace = 2.6f, float RollPace = 1.2f, float InMost = 6, float Queue = 1, float Clear = 3, float ClearWait = 2, float ClearStays = 6, float LeftWait = 13, float LeftWide = 4,
+        /* its ropes: rad/s as it turns; s to fall, to be wound in, between two men on one; s it may hang unsteadily; how far off it looks (holes); the highest building under it, the deepest water under them (m) */
+        float RopeTurn = 0.5f, float RopeFall = 1.2f, float RopeIn = 2, float RopeEach = 1.5f, float Steady = 40, float RopeReach = 3, float RopeOver = 3.5f, float RopeWater = 0.5f,
+        /* its place, m from: the map's edge, another lifter (beside its length), one that is parked, a strip's end, the middle of a wall or trench */
+        float Edge = 20, float Apart = 3, float Parked = 1, float StripOff = 2, float LineOff = 1.2f,
+        /* the seconds shown before the click: its pace (share); a busy one; rising; getting in; getting out; down to its ropes' height; each flight more */
+        float GuessPace = 0.85f, float GuessBusy = 60, float GuessRise = 12, float GuessIn = 22, float GuessOut = 12, float GuessHang = 8, float GuessAgain = 50,
+        /* a route: a click this near is the same one (squares); s it stands at least; a stretcher this near (m) it waits for, so many times Ground at most; where stretchers wait beside its square (m); s between two rolled out; the hook up, times
+           HookPace; s between two looks of the labourers, and from how far they come (m) */
+        float RouteSame = 2, float StandsLeast = 4, float BearerNear = 25, float BearerTimes = 2, float RampOut = 4, float RackEach = 1, float HookUp = 2, float DragLook = 2, float DragFrom = 120,
+        /* its door guns: the chance to hit at the muzzle, less by 1 at the end of their reach; at least; at most; a miss, m aside for each m */
+        float GunHit = 1.05f, float GunLeast = 0.15f, float GunMost = 0.9f, float GunLoose = 0.03f);
     /// <summary>A Lifter Mach 1 with a Medic team aboard.</summary>
     public sealed record MedicLiftData(float Reach = 4000, float Alone = 10, float BedFar = 300, float Group = 40, float Doors = 60, float Waits = 8, float Clear = 80,
         int LeaveBugs = 5, float LeaveNear = 60, float Again = 180, float Health = 0.6f, float Door = 40);

@@ -10,7 +10,7 @@ namespace Dirtside.Sim.Battle;
 // - It flies when the place has less than lifting.routeShare of what two crates hold, or lifting.routeWounded men lie there who need a hospital. With ropes: crates only.
 // - The crates are filled in its bay from the colony's stores: what they cost is taken there, and goes back when they come home unused. Lost with the aircraft they are lost.
 // - There the crates are rolled out beside the ramp as ammo crates of ours (or lowered on the hook, one by one). The wounded are brought by the medics there, who know the lifter is coming (RampFor, from CareTo in
-//   BattleSim.War.Rescue.cs). It stands lifting.ground seconds, a little longer for a man who is nearly there.
+//   BattleSim.War.Rescue.cs). It stands lifting.ground seconds, longer (bearerTimes) for a man who is nearly there (bearerNear).
 // - Wounded aboard go to the ship's bay: it lands beside it, they are rolled out, and medics or else labourers carry them in.
 // - A known Rocket bug that reaches the place, or too many bugs there: it stays at home and says so. Hit or chased off it comes home, and flies again after lifting.routeAgain seconds.
 // One thread, but TripDrags (the labourer's own). Nothing is made.
@@ -27,7 +27,7 @@ public sealed partial class BattleSim
         if (!RouteRoom(out var idle)) return LiftRoutes; if (idle >= 0) _trips[idle] = default; /* nothing is aboard one without a lifter */ return NewTrip(TripKind.Route, o.X, o.Z, o.Dir == 1) < 0 ? LiftFull : "";
     }
     /// <summary>The route to that place, -1 none.</summary>
-    private int RouteTo(float x, float z) { for (var t = 0; t < _trips.Length; t++) if (_trips[t].Number != 0 && _trips[t].Kind == TripKind.Route && !_trips[t].Ends && Dist(_trips[t].X, _trips[t].Z, x, z) < _d.Lifting.Square * 2) return t; return -1; }
+    private int RouteTo(float x, float z) { for (var t = 0; t < _trips.Length; t++) if (_trips[t].Number != 0 && _trips[t].Kind == TripKind.Route && !_trips[t].Ends && Dist(_trips[t].X, _trips[t].Z, x, z) < _d.Lifting.Square * _d.Lifting.RouteSame) return t; return -1; }
     /// <summary>One route more may be told: there is a lifter for it, or a route that has none now gives up its place (idle, the oldest; -1 none has to).</summary>
     private bool RouteRoom(out int idle)
     {
@@ -80,13 +80,13 @@ public sealed partial class BattleSim
             case TripStage.Waits: AtHome(t, k, now); return;
             case TripStage.Goes:
                 if (!Aloft(c)) { if (!GoesOut(c.Goes)) { p.NextAt = now + _d.Lifting.RouteAgain; NoTask(ref c); TripGoes(ref p, TripStage.Waits, now); } return; } // it couldn't leave after all
-                if (Dist(c.X, c.Z, p.ToX, p.ToZ) > 90 || (_tick + t) % 10 != 0) return; if (!MayLand(ref p, k, p.X, p.Z, p.Ropes, t, ref p.ToX, ref p.ToZ, ref p.ToYaw)) { TripTask(ref c, p); if (p.Held > _d.Lifting.Wait) HomeCraft(k, c.Wait == CraftWhy.None ? CraftWhy.NoRoom : c.Wait); return; } TripTask(ref c, p);
-                if (!p.Ropes) { LandCraft(k, p.ToX, p.ToZ, p.ToX, p.ToZ); TripGoes(ref p, TripStage.Puts, now); } else if (Dist(c.X, c.Z, p.ToX, p.ToZ) < 3) { HoverCraft(k, p.ToX, p.ToZ, MathF.Max(3, _d.Lifting.RopeUp)); TripGoes(ref p, TripStage.Ropes, now); } else High(k, p.ToX, p.ToZ); return;
+                if (Dist(c.X, c.Z, p.ToX, p.ToZ) > _d.Lifting.Over || (_tick + t) % LandLook != 0) return; if (!MayLand(ref p, k, p.X, p.Z, p.Ropes, t, ref p.ToX, ref p.ToZ, ref p.ToYaw)) { TripTask(ref c, p); if (p.Held > _d.Lifting.Wait) HomeCraft(k, c.Wait == CraftWhy.None ? CraftWhy.NoRoom : c.Wait); return; } TripTask(ref c, p);
+                if (!p.Ropes) { LandCraft(k, p.ToX, p.ToZ, p.ToX, p.ToZ); TripGoes(ref p, TripStage.Puts, now); } else if (Dist(c.X, c.Z, p.ToX, p.ToZ) < OverIt) { HoverCraft(k, p.ToX, p.ToZ, MathF.Max(3, _d.Lifting.RopeUp)); TripGoes(ref p, TripStage.Ropes, now); } else High(k, p.ToX, p.ToZ); return;
             case TripStage.Puts: Delivers(t, k, now); return;
             case TripStage.Ropes: Lowers(t, k, now); return;
             case TripStage.Brings:
             {
-                if (!Aloft(c)) { SendCraft(k, p.ToX, p.ToZ); return; } if (Dist(c.X, c.Z, p.ToX, p.ToZ) > 90 || (_tick + t) % 10 != 0) return; var (bx, bz) = CareDoor(ShipBay); var yaw = 0f; if (MayLand(ref p, k, bx, bz, false, t, ref p.ToX, ref p.ToZ, ref yaw)) { LandCraft(k, p.ToX, p.ToZ, p.ToX, p.ToZ); TripGoes(ref p, TripStage.Unloads, now); }
+                if (!Aloft(c)) { SendCraft(k, p.ToX, p.ToZ); return; } if (Dist(c.X, c.Z, p.ToX, p.ToZ) > _d.Lifting.Over || (_tick + t) % LandLook != 0) return; var (bx, bz) = CareDoor(ShipBay); var yaw = 0f; if (MayLand(ref p, k, bx, bz, false, t, ref p.ToX, ref p.ToZ, ref yaw)) { LandCraft(k, p.ToX, p.ToZ, p.ToX, p.ToZ); TripGoes(ref p, TripStage.Unloads, now); }
                 else if (p.Held > _d.Lifting.Wait) HomeCraft(k, c.Wait == CraftWhy.None ? CraftWhy.NoRoom : c.Wait); return; // it takes them to its hangar then
             }
             case TripStage.Unloads: Unloads(t, k, now); return;
@@ -101,7 +101,7 @@ public sealed partial class BattleSim
     private void AtHome(int t, int k, float now)
     {
         ref var p = ref _trips[t]; ref var c = ref _craft[k]; if (Aloft(c)) { if (!c.Home) HomeCraft(k, CraftWhy.None); return; } if ((_tick + t) % 20 != 0) return; var h = HangarAt(c.Hangar);
-        if (h < 0) { while (p.Crates > 0) { var at = OnField(c, RampEnd - 1.6f, (p.Crates & 1) == 0 ? -2.6f : 2.6f); CrateDown(ref p, at.X, at.Y, c.Yaw); } RouteLetsGo(t); return; } // its hangar fell: its crates stand beside it, and any other lifter may take the route
+        if (h < 0) { while (p.Crates > 0) { var at = OnField(c, RampEnd - CrateBack, (p.Crates & 1) == 0 ? -CrateAside : CrateAside); CrateDown(ref p, at.X, at.Y, c.Yaw); } RouteLetsGo(t); return; } // its hangar fell: its crates stand beside it, and any other lifter may take the route
         if (!InBay(c, _hangars[h])) { if (c.Goes == CraftGoes.Nowhere) NoTask(ref c); return; } /* the hangar draws it in (BaysGiven) */ if (c.Task == CraftTask.None) { p.FromX = c.X; p.FromZ = c.Z; TripTask(ref c, p); if (p.Crates > 0) CratesBack(ref p, Find(c.Hangar)); } /* what it brought home unused */ if (p.Ends) return;
         c.Wait = CraftWhy.None; if (!c.Coal || !Whole(c) || HangarOf(h) is not { Alight: <= 0 } s || now < p.NextAt) return; var d = _d.Lifting; var most = Math.Max(0, d.Crates); var hurt = !p.Ropes && WoundedThere(p.X, p.Z) >= Math.Max(1, d.RouteWounded); var lacks = most > 0 && PlaceLacks(p.X, p.Z); var carries = hurt && MedicThere(p.X, p.Z); if (!lacks && !carries) { StaysIn(ref p, ref c, hurt ? CraftWhy.NoMedics : CraftWhy.None); return; }
         if (RingAt(p.X, p.Z) >= 0) { StaysIn(ref p, ref c, CraftWhy.RocketBug); return; } if (Inside(new LandMark(new Vector2(p.X, p.Z), new Vector2(0, 1), d.BugsNear * 2, d.BugsNear * 2, 0, MarkShape.Disc), 0, Side.Bugs) >= Math.Max(1, d.Bugs)) { StaysIn(ref p, ref c, CraftWhy.BugsThere); return; }
@@ -148,20 +148,23 @@ public sealed partial class BattleSim
         ref var p = ref _trips[t]; ref var c = ref _craft[k]; var d = _d.Lifting; if (Aloft(c)) { if (c.Aim != CraftAim.Land) TripGoes(ref p, TripStage.Goes, now); return; } var moving = Settling(c.Number);
         if (!p.Second)
         {
-            if (!DoorsOpen(ref p, ref c, now)) return; if (p.Crates > 0 && now >= p.Way0) { var at = OnField(c, RampEnd - 1.6f, (p.Crates & 1) == 0 ? -2.6f : 2.6f); CrateDown(ref p, at.X, at.Y, c.Yaw); p.Way0 = now + MathF.Max(0.2f, d.CrateOut); return; }
-            if ((_tick + t) % 10 != 0) return; var stood = now - p.Opened; var full = WoundedRoom(k) <= 0; if (BugsUpon(c)) { p.Second = true; return; } if (stood < d.Ground && (p.Crates > 0 || !full && (stood < 4 || WoundedThere(p.X, p.Z) > 0 && MedicThere(p.X, p.Z)))) return; if (!full && stood < d.Ground * 2 && BearerNear(k, 25)) return; p.Second = true; return;
+            if (!DoorsOpen(ref p, ref c, now)) return; if (p.Crates > 0 && now >= p.Way0) { var at = OnField(c, RampEnd - CrateBack, (p.Crates & 1) == 0 ? -CrateAside : CrateAside); CrateDown(ref p, at.X, at.Y, c.Yaw); p.Way0 = now + MathF.Max(0.2f, d.CrateOut); return; }
+            if ((_tick + t) % 10 != 0) return; var stood = now - p.Opened; var full = WoundedRoom(k) <= 0; if (BugsUpon(c)) { p.Second = true; return; } if (stood < d.Ground && (p.Crates > 0 || !full && (stood < d.StandsLeast || WoundedThere(p.X, p.Z) > 0 && MedicThere(p.X, p.Z)))) return; if (!full && stood < d.Ground * d.BearerTimes && BearerNear(k, d.BearerNear)) return; p.Second = true; return;
         }
         if (moving || !DoorsShut(ref c)) return; if (AboardCraft(c.Number, out _) == 0) { p.NextAt = now + d.RouteAgain; LeavesFor(k, CraftWhy.None); TripGoes(ref p, TripStage.Back, now); return; }
         var (x, z) = CareDoor(ShipBay); var yaw = 0f; if (!TripPlace(x, z, false, t, d.Reach, out p.ToX, out p.ToZ, ref yaw, out _)) { p.ToX = x; p.ToZ = z; } SendCraft(k, p.ToX, p.ToZ); TripGoes(ref p, TripStage.Brings, now); TripTask(ref c, p);
     }
 
+    /// <summary>HookAt, HookTop: where the hook hangs when it is up (lifter.vehicle.json, hook); CrateTall: an ammo crate's height (war.json, crate). HookAside, HookHigh: it hangs still enough for the hook: m aside, m too high or
+    /// low.</summary>
+    private const float HookAt = -6.3f, HookTop = 2.56f, CrateTall = 0.8f, HookAside = 1, HookHigh = 0.5f;
     /// <summary>It hangs over the place: crate after crate goes down on the hook, which is at the open ramp.</summary>
     private void Lowers(int t, int k, float now)
     {
         ref var p = ref _trips[t]; ref var c = ref _craft[k]; if (c.Breaks > 0) return; if (p.Hook <= 0 && p.Crates <= 0) { p.Hook = 0; p.NextAt = now + _d.Lifting.RouteAgain; LeavesFor(k, CraftWhy.None); TripGoes(ref p, TripStage.Back, now); return; }
-        if (Dist(c.X, c.Z, p.ToX, p.ToZ) > 1 || c.Speed > 0.5f || MathF.Abs(c.Y - LiftHangs(c)) > 0.5f) { if (p.Hook <= 0) { if (now - p.Since > 40) { TripGoes(ref p, TripStage.Goes, now); SendCraft(k, p.ToX, p.ToZ); } return; } }
-        const float At = -6.3f, Up = 2.56f, Tall = 0.8f; var under = OnField(c, At, 0); var step = MathF.Max(0.2f, _d.Lifting.HookPace) * Dt; if (p.Second) { p.Hook = MathF.Max(0, p.Hook - step * 2); if (p.Hook <= 0) p.Second = false; return; } // up again, empty
-        p.Hook += step; if (HullHigh(c, At, 0, Up) - p.Hook - Tall > _g.Drawn(under.X, under.Y)) return; CrateDown(ref p, under.X, under.Y, c.Yaw); p.Second = true;
+        if (Dist(c.X, c.Z, p.ToX, p.ToZ) > HookAside || c.Speed > StillPace || MathF.Abs(c.Y - LiftHangs(c)) > HookHigh) { if (p.Hook <= 0) { if (now - p.Since > _d.Lifting.Steady) { TripGoes(ref p, TripStage.Goes, now); SendCraft(k, p.ToX, p.ToZ); } return; } }
+        var under = OnField(c, HookAt, 0); var step = MathF.Max(0.2f, _d.Lifting.HookPace) * Dt; if (p.Second) { p.Hook = MathF.Max(0, p.Hook - step * _d.Lifting.HookUp); if (p.Hook <= 0) p.Second = false; return; } // up again, empty
+        p.Hook += step; if (HullHigh(c, HookAt, 0, HookTop) - p.Hook - CrateTall > _g.Drawn(under.X, under.Y)) return; CrateDown(ref p, under.X, under.Y, c.Yaw); p.Second = true;
     }
 
     // ---- Wounded in
@@ -178,7 +181,7 @@ public sealed partial class BattleSim
     /// <summary>Where a stretcher is brought to for it: behind its ramp, or where that will be (it comes down facing the way it flew).</summary>
     private Vector2 RampDoor(int k)
     {
-        if ((uint)k >= (uint)_craft.Length) return default; ref readonly var c = ref _craft[k]; if (!Aloft(c)) return OnField(c, RampEnd - 0.8f, 0); var t = TripOfCraft(c.Number); float x = t >= 0 ? _trips[t].ToX : c.X, z = t >= 0 ? _trips[t].ToZ : c.Z, dx = c.X - x, dz = c.Z - z, l = MathF.Sqrt(dx * dx + dz * dz); var off = _d.Lifting.Square / 2 + 4; return l < 5 ? OnField(c, -off, 0) : new(x + dx / l * off, z + dz / l * off);
+        if ((uint)k >= (uint)_craft.Length) return default; ref readonly var c = ref _craft[k]; if (!Aloft(c)) return OnField(c, RampEnd - RampDoorBack, 0); var t = TripOfCraft(c.Number); float x = t >= 0 ? _trips[t].ToX : c.X, z = t >= 0 ? _trips[t].ToZ : c.Z, dx = c.X - x, dz = c.Z - z, l = MathF.Sqrt(dx * dx + dz * dz); var off = _d.Lifting.Square / 2 + _d.Lifting.RampOut; return l < StandsAt ? OnField(c, -off, 0) : new(x + dx / l * off, z + dz / l * off);
     }
     /// <summary>CareTo: the lifter a wounded man at x, z is best brought to (as a medic's place: LifterRamp - k), or 0. now: the one chosen already, kept while it takes him.</summary>
     private int RampFor(int now, float x, float z)
@@ -197,7 +200,7 @@ public sealed partial class BattleSim
     {
         if (!RampOpen(k, false)) return false; ref var c = ref _craft[k]; var v = _b[i].Carries; if ((uint)v >= (uint)_tripMan.Length) return false; if ((uint)_b[v].Group >= (uint)_squads.Length) return true; Span<bool> has = stackalloc bool[4]; has.Clear(); for (var j = 0; j < FirstBug; j++) if (_b[j].Where == WhereIs.Aircraft && _b[j].Within == c.Number && _b[j].Port is >= RackSeat and < RackSeat + 4) has[_b[j].Port - RackSeat] = true;
         var seat = -1; for (var n = 0; n < Math.Min(4, _d.Lifting.Stretchers) && seat < 0; n++) if (!has[n]) seat = RackSeat + n; if (seat < 0) seat = FreeSeat(c.Number); if (seat < 0) return false; Put(i); var q = _squads[_b[v].Group]; var was = q.InCraft;
-        if (!BoardCraft(v, k, seat)) return false; q.InCraft = was; _tripMan[v] = new TripMan { Does = TripDoes.RollsIn, F = RampEnd - 1.2f, U = 0.15f }; return true; // only he is taken: his squad stays where it is
+        if (!BoardCraft(v, k, seat)) return false; q.InCraft = was; _tripMan[v] = new TripMan { Does = TripDoes.RollsIn, F = RampEnd - RollBack, U = RollHigh }; return true; // only he is taken: his squad stays where it is
     }
 
     // ---- Wounded out, and in to the ship's bay
@@ -208,26 +211,27 @@ public sealed partial class BattleSim
         var left = false; var rolls = false; Span<Vector3> path = stackalloc Vector3[5]; var long2 = PathLong(path[..PathRack(0, path)]); for (var i = 0; i < FirstBug && i < _tripMan.Length; i++)
         {
             ref var b = ref _b[i]; if (b.Where != WhereIs.Aircraft || b.Within != c.Number || b.Act == Act.Dead || FliesHer(b)) continue; ref var m = ref _tripMan[i]; left = true; if (m.Does != TripDoes.RollsOut) continue; rolls = true; if (m.T * RollPace < long2) continue;
-            p.Runs++; m.F = RampEnd - 1.4f - p.Runs % 3 * 1.1f; m.R = (p.Runs & 1) == 0 ? -1.2f : 1.2f; GetsOff(i, c); m = new TripMan { Way = Brought, Of = -1 }; rolls = false; // beside the ramp's foot, one behind the other
+            p.Runs++; m.F = RampEnd - LaidBack - p.Runs % 3 * LaidStep; m.R = (p.Runs & 1) == 0 ? -LaidAside : LaidAside; GetsOff(i, c); m = new TripMan { Way = Brought, Of = -1 }; rolls = false; // beside the ramp's foot, one behind the other
         }
-        if (!left) { p.Second = true; return; } if (rolls || now < p.Way0) return; for (var i = 0; i < FirstBug && i < _tripMan.Length; i++) { ref readonly var b = ref _b[i]; if (b.Where != WhereIs.Aircraft || b.Within != c.Number || b.Act == Act.Dead || FliesHer(b)) continue; ref var m = ref _tripMan[i]; m.Does = TripDoes.RollsOut; m.T = 0; p.Way0 = now + 1; return; }
+        if (!left) { p.Second = true; return; } if (rolls || now < p.Way0) return; for (var i = 0; i < FirstBug && i < _tripMan.Length; i++) { ref readonly var b = ref _b[i]; if (b.Where != WhereIs.Aircraft || b.Within != c.Number || b.Act == Act.Dead || FliesHer(b)) continue; ref var m = ref _tripMan[i]; m.Does = TripDoes.RollsOut; m.T = 0; p.Way0 = now + _d.Lifting.RackEach; return; }
     }
 
-    /// <summary>The ship's own people: a labourer with free hands takes each man a lifter brought whom no medic has after two seconds, and drags him in to the bay. Who goes is chosen once a second; what he does with him is done here, his
+    private const float HandTakes = 1.8f, HandLays = 3.5f; // m: near enough to take hold of him; at the bay's door, as for a medic (Bears)
+    /// <summary>The ship's own people: a labourer with free hands takes each man a lifter brought whom no medic has by then, and drags him in to the bay. Who goes is chosen every lifting.dragLook seconds; what he does with him is done here, his
     /// walking by himself (TripDrags).</summary>
     private void HandsDrag()
     {
-        if (_tick % 5 != 1 || _w!.Ship.Ruin || _inBay.Length != FirstBug || _tripMan.Length != FirstBug) return; var pick = _tick % 40 == 1;
+        if (_tick % 5 != 1 || _w!.Ship.Ruin || _inBay.Length != FirstBug || _tripMan.Length != FirstBug) return; var pick = _tick % (5 * Math.Max(1, (int)MathF.Round(_d.Lifting.DragLook / (5 * Dt)))) == 1;
         for (var i = 0; i < FirstBug; i++)
         {
             ref var m = ref _tripMan[i]; if (m.Does != TripDoes.Drags) { if (m.Way == Brought && pick) Taken(i, ref m); continue; } ref var b = ref _b[i]; var v = SlotOf(m.Of);
             if (v < 0 || !b.Able || b.Broken || _b[v].Act == Act.Dead || _inBay[v] || _b[v].Where == WhereIs.Aircraft || !(_b[v].Down || _b[v].Asleep) || Spoken(v) || _b[v].Carrier >= 0 && _b[v].Carrier != i) { if (b.Carries >= 0 && b.Carries == v) Put(i); m = default; continue; }
-            if (b.Carries != v) { if (b.Carries < 0 && b.Load == 0 && Within2(b, _b[v].X, _b[v].Z, 1.8f)) { _b[v].Carrier = i; b.Carries = v; _b[v].InTrench = false; _b[v].Helper = i + 1; _b[v].Helper2 = 0; } continue; } var (x, z) = CareDoor(ShipBay); if (!Within2(b, x, z, 3.5f)) continue; Put(i); LayInBay(v, ref _b[v]); _tripMan[v] = default; m = default;
+            if (b.Carries != v) { if (b.Carries < 0 && b.Load == 0 && Within2(b, _b[v].X, _b[v].Z, HandTakes)) { _b[v].Carrier = i; b.Carries = v; _b[v].InTrench = false; _b[v].Helper = i + 1; _b[v].Helper2 = 0; } continue; } var (x, z) = CareDoor(ShipBay); if (!Within2(b, x, z, HandLays)) continue; Put(i); LayInBay(v, ref _b[v]); _tripMan[v] = default; m = default;
         }
     }
     private void Taken(int v, ref TripMan m)
     {
-        ref readonly var s = ref _b[v]; if (!WaitsForMedic(s) || InBay(v)) { m = default; return; } if (Spoken(v) || s.Carrier >= 0) return; var best = -1; var bd = 120f; for (var u = 0; u < WorkerSlots; u++) { var j = FirstWorker + u; if ((uint)j >= (uint)_tripMan.Length || _tripMan[j].Does == TripDoes.Drags || !FreeHand(u)) continue; var d = Dist(_b[j].X, _b[j].Z, s.X, s.Z); if (d < bd) { bd = d; best = j; } }
+        ref readonly var s = ref _b[v]; if (!WaitsForMedic(s) || InBay(v)) { m = default; return; } if (Spoken(v) || s.Carrier >= 0) return; var best = -1; var bd = _d.Lifting.DragFrom; for (var u = 0; u < WorkerSlots; u++) { var j = FirstWorker + u; if ((uint)j >= (uint)_tripMan.Length || _tripMan[j].Does == TripDoes.Drags || !FreeHand(u)) continue; var d = Dist(_b[j].X, _b[j].Z, s.X, s.Z); if (d < bd) { bd = d; best = j; } }
         if (best < 0) return; for (var j = FirstWorker; j < FirstWorker + WorkerSlots && j < _tripMan.Length; j++) if (_tripMan[j].Does == TripDoes.Drags && _tripMan[j].Of == s.Id) return; _tripMan[best] = new TripMan { Does = TripDoes.Drags, Of = s.Id };
     }
     /// <summary>Keeps (BattleSim.War.Rescue.cs): this labourer has a wounded man by the collar, though he is no medic.</summary>

@@ -69,6 +69,12 @@ Seats, racks and door guns moved after this branch began. The places in `CraftLi
 guns out at 0.56 forward and 1.48 aside. A gun turns 60 degrees toward the nose, 25 toward the tail, and 10 toward the tail with men on the ropes (the model's `ropes_down`), so it doesn't fire through them. The ropes and the ramp's foot are as they were.
 If the model changes again these numbers go with it.
 
+## Numbers
+**Every distance, wait, pace, share and chance a player can feel is in `craft.json` `lifting`,** with its line in `settings.json` (War, "Lifter Mach 1s"; the fussy ones under "More"). 53 of them stood in the code until 13 December; they were only moved, none changed.
+No range lets a number switch something off. For that five older ranges begin higher now (stretchers, sitting, crates, wait, routeShare), and stretchers and ropes end at four, which is all the model has.
+**Left in code, each with a name and where it is from:** the model's places (seats, racks, ropes, drums, hook, ramp, doors, guns and how far they turn; the spots on the ground round its ramp and hull), the clips' lengths, how exactly it
+must hang or stand (`OverIt`, `Still...`), how finely it looks for a place (`Spot...`, `RopeWays`), guards against nought, and the sizes of lists.
+
 ## Chosen here
 - The plan's "won't land with 10 bugs within 60 m" is for landing; ropes have the shorter 20 m, above.
 - The route's "half its ammunition" is the stores there, not what the men carry.
@@ -91,7 +97,7 @@ If the model changes again these numbers go with it.
 | `Men.cs` | Three calls: he lets go of the rope; a labourer drags a wounded man; he is being fetched |
 | `Orders.cs` | `LiftTold`, beside the other two that hear a person's own order |
 | `Rescue.cs` | A lifter's ramp is a place to carry to (`LifterRamp - k`); a labourer may have hold of a man; racks in the stretchers' list |
-| `V0310Data.cs`, `craft.json`, `settings.json`, `war.json` | 15 more numbers in `craft.lifting`, each with its line; the row `lift` and its word |
+| `V0310Data.cs`, `craft.json`, `settings.json`, `war.json` | 68 more numbers in `craft.lifting`, each with its line; the row `lift` and its word |
 | `Flight/AirPart.Pieces.cs` | The ropes hang out when Doing is Ropes, as `Ropes` now says only how they will get down; the ramp stops at 63 degrees, its lip on the ground (its range in the finished model goes to 120, for the hook in the air) |
 | `docs/ONLINE.md` 16 | What is sent; lift's lines gone from 16.2 |
 
@@ -107,7 +113,7 @@ All were real; all are mended, two of them (a route's lifter whose hangar fell; 
 Not mended here, and why: bugs that go for a lifter on the ground (85: their aim); who walks with the stretchers (83: its medics do); the wounded of a fetched squad (the owner: only medics' lifters go for wounded unasked); hook, winch, crates and door guns in the picture (89).
 
 ## Checked
-Release build: 0 errors, 18 warnings, as main. Number check: the same 266 old faults. Save check: the one old fault (`s_postsFull`). Nothing is allocated in a tick, by reading (16 lists of trees are made once). **Not run:** tests and the game, saving with men on the ropes, anything online.
+Release build: 0 errors, 18 warnings, as main. Number check, run again after the numbers were moved: the same 266 old faults. Save check: the one old fault (`s_postsFull`). Nothing is allocated in a tick, by reading (16 lists of trees are made once). **Not run:** tests and the game, saving with men on the ropes, anything online.
 **Cost a tick:** a soldier on foot asks one number more, and while a lifter comes down or stands, the distance to it. Without a trip, 48 and 64 places looked at and, four times a second, our men for wounded a lifter brought. A trip that loads or unloads: our men a few times a tick. A question with Lift in hand: one place if the click is good, else up to some hundreds near it, twice if other trips fly; with squads in hand the same near the men.
 
 ## Every new array, and the line that clears it
@@ -131,7 +137,7 @@ A squad in the air or at the ramp is `Carried`, so it is neither split nor merge
 
 ## For DEV_NOTES
 - **A man in a lifter** is placed by `TripRides` from `_tripMan` (metres in the aircraft's own frame), and his height is `AboardHigh`. To move one aboard give him a `TripDoes` with `T` 0 and read `T` back on the one thread; never write his X, Z.
-- The places inside an aircraft come twice: the model's sidecar and constants here (the rules read no models). When `build_air.py` moves a seat, look at `CraftLiftMen.cs` and `CraftDoorGuns.cs`.
+- The places inside an aircraft come twice: the model's sidecar and constants here (the rules read no models; everything else is in `craft.json`). When `build_air.py` moves a seat, look at `CraftLiftMen.cs` and `CraftDoorGuns.cs`.
 - Several squads in hand are one `Call` each. What should be shared between them is found by place (`Shares`), not handed over.
 - `OnField` and `InFrame` turn an aircraft's own frame (the model's X forward, Z right) into the field's and back. Right is (-cos Yaw, sin Yaw).
 - `CraftSlot.Task` must be something while men are aboard a craft on the ground, or the hangar draws it in with them (`BaysGiven`); and None when it is to go in.

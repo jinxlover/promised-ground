@@ -32,31 +32,32 @@ public sealed partial class BattleSim
         for (var cz = z0; cz <= z1; cz++) for (var cx = x0; cx <= x1; cx++) { if (TreesOf(cx, cz) is not { } list) return false; foreach (var t in list) { double dx = t.X - x, dz = t.Z - z; if (dx * dx + dz * dz < r * r) return true; } } return false;
     }
 
+    private const float HalfLong = 7.5f, HullHeight = 4; // lifter.vehicle.json, size: half its length, if there is no row for it; about its height
     /// <summary>Why a Lifter Mach 1 can't come down at x, z, "" when it can; yaw (ropes): the way it must turn. trip: the one that asks (its own men on their feet step aside), -1 none.</summary>
     private string TripPlaceWhy(float x, float z, bool ropes, int trip, TripRoom room, ref float yaw)
     {
-        var d = _d.Lifting; var none = ropes ? LiftNoHole : LiftNoRoom; var edge = _g.Half - 20; if (!(MathF.Abs(x) < edge && MathF.Abs(z) < edge)) return CallOffMap; var long2 = LifterRow is { } a ? a.Long / 2 : 7.5f; var half = MathF.Max(2, (ropes ? d.Hole : d.Square) / 2);
+        var d = _d.Lifting; var none = ropes ? LiftNoHole : LiftNoRoom; var edge = _g.Half - d.Edge; if (!(MathF.Abs(x) < edge && MathF.Abs(z) < edge)) return CallOffMap; var long2 = LifterRow is { } a ? a.Long / 2 : HalfLong; var half = MathF.Max(2, (ropes ? d.Hole : d.Square) / 2);
         if (room == TripRoom.Beside) for (var k = 0; k < _trips.Length; k++) // as many as there are trips, each has its own place
         {
-            ref readonly var o = ref _trips[k]; if (k == trip || o.Number == 0) continue; if ((o.Kind == TripKind.Fetch ? o.Stage != TripStage.Back : o.Stage is >= TripStage.Goes and <= TripStage.Unloads) && Dist(o.ToX, o.ToZ, x, z) < long2 * 2 + 3 || o.Stage is TripStage.Comes or TripStage.Lands or TripStage.Boards && Dist(o.FromX, o.FromZ, x, z) < long2 * 2 + 3) return none;
+            ref readonly var o = ref _trips[k]; if (k == trip || o.Number == 0) continue; if ((o.Kind == TripKind.Fetch ? o.Stage != TripStage.Back : o.Stage is >= TripStage.Goes and <= TripStage.Unloads) && Dist(o.ToX, o.ToZ, x, z) < long2 * 2 + d.Apart || o.Stage is TripStage.Comes or TripStage.Lands or TripStage.Boards && Dist(o.FromX, o.FromZ, x, z) < long2 * 2 + d.Apart) return none;
         }
         for (var k = 0; k < _craft.Length; k++)
         {
-            ref readonly var c = ref _craft[k]; if (c.Number == 0 || trip >= 0 && _trips[trip].Craft == c.Number) continue; if (!Aloft(c)) { if (Dist(c.X, c.Z, x, z) < CraftKindOf(c).Long / 2 + long2 + 1 && (room != TripRoom.InTurn || TripOfCraft(c.Number) < 0)) return none; continue; } if (room != TripRoom.Now) continue;
-            if (c.Doing == CraftDoing.Climbing && Dist(c.X, c.Z, x, z) < long2 * 2 + 3 || (c.Aim == CraftAim.Land && !NeedsRun(CraftKindOf(c)) || HangsLow(c)) && Dist(c.AimX, c.AimZ, x, z) < long2 * 2 + 3) return none;
+            ref readonly var c = ref _craft[k]; if (c.Number == 0 || trip >= 0 && _trips[trip].Craft == c.Number) continue; if (!Aloft(c)) { if (Dist(c.X, c.Z, x, z) < CraftKindOf(c).Long / 2 + long2 + d.Parked && (room != TripRoom.InTurn || TripOfCraft(c.Number) < 0)) return none; continue; } if (room != TripRoom.Now) continue;
+            if (c.Doing == CraftDoing.Climbing && Dist(c.X, c.Z, x, z) < long2 * 2 + d.Apart || (c.Aim == CraftAim.Land && !NeedsRun(CraftKindOf(c)) || HangsLow(c)) && Dist(c.AimX, c.AimZ, x, z) < long2 * 2 + d.Apart) return none;
         }
         if (!ropes)
         {
-            if (WreckAt(x, z, long2)) return none; for (var s = 0; s < _strips.Length; s++) if (_strips[s].Number != 0) { StripFrom(_strips[s], x, z, out var at, out var aside, out var length); if (at > -half - 2 && at < length + half + 2 && MathF.Abs(aside) < HangarLane.Mid + HangarLane.Half + half) return none; } // the strip and its lanes
+            if (WreckAt(x, z, long2)) return none; for (var s = 0; s < _strips.Length; s++) if (_strips[s].Number != 0) { StripFrom(_strips[s], x, z, out var at, out var aside, out var length); if (at > -half - d.StripOff && at < length + half + d.StripOff && MathF.Abs(aside) < HangarLane.Mid + HangarLane.Half + half) return none; } // the strip and its lanes
         }
         var list = _w!.Buildings; for (var n = 0; n < list.Count; n++)
         {
             var s = list[n]; if (s.Ruin && !s.Lies) continue; var b = KindOf(s); if (b.Does == Purpose.Airstrip || Liftable(s) && Lifted(s)) continue; float dx = x - s.X, dz = z - s.Z, sn = MathF.Sin(s.Yaw), cs = MathF.Cos(s.Yaw), u = MathF.Abs(dx * cs - dz * sn), v = MathF.Abs(dx * sn + dz * cs);
-            if (Lined(b)) { if (!ropes && u < MathF.Max(b.HalfWide, 1.2f) + half && v < s.Long / 2 + half) return none; continue; } // a wall, wire, traps, mines, a trench: nothing for skids; a man on a rope chooses his spot between them (RopeFeet)
-            if (b.HalfWide <= 0) continue; if (ropes) { if (b.Height > 3.5f && u < b.HalfWide + long2 && v < b.HalfDeep + long2) return none; } /* the hull hangs five metres up */ else if (u < b.HalfWide + half && v < b.HalfDeep + half + (IsHangar(b) ? _d.Hangar.Apron : 0)) return none;
+            if (Lined(b)) { if (!ropes && u < MathF.Max(b.HalfWide, d.LineOff) + half && v < s.Long / 2 + half) return none; continue; } // a wall, wire, traps, mines, a trench: nothing for skids; a man on a rope chooses his spot between them (RopeFeet)
+            if (b.HalfWide <= 0) continue; if (ropes) { if (b.Height > d.RopeOver && u < b.HalfWide + long2 && v < b.HalfDeep + long2) return none; } /* the hull hangs five metres up */ else if (u < b.HalfWide + half && v < b.HalfDeep + half + (IsHangar(b) ? _d.Hangar.Apron : 0)) return none;
         }
         if (TreeWithin(x, z, half)) return LiftTrees; if (Underfoot(x, z, half, trip, ropes || room != TripRoom.Beside)) return none; if (ropes) return RopeFeet(x, z, ref yaw) ? "" : none;
-        if (!_g.Fits(new Block("", x, z, 0, half, half, 4), MathF.Max(0.01f, d.Steep), out _)) return none; for (var i = -2; i <= 2; i++) for (var j = -2; j <= 2; j++) if (_g.Dug(x + i * half / 2, z + j * half / 2)) return none; return "";
+        if (!_g.Fits(new Block("", x, z, 0, half, half, HullHeight), MathF.Max(0.01f, d.Steep), out _)) return none; for (var i = -2; i <= 2; i++) for (var j = -2; j <= 2; j++) if (_g.Dug(x + i * half / 2, z + j * half / 2)) return none; return "";
     }
 
     /// <summary>Somebody of ours would be under it: one who can't walk, whoever he is; or one on his feet who isn't of this trip. moves: those on their feet make room (under ropes, or by KeepsClear).</summary>
@@ -77,12 +78,13 @@ public sealed partial class BattleSim
     /// <summary>Where the foot of rope r hangs for one at x, z turned to yaw.</summary>
     private static Vector2 RopeFoot(float x, float z, float yaw, int r) { var (f, a) = RopeAt(r); float n = MathF.Sin(yaw), s = MathF.Cos(yaw); return new(x + n * f - s * a, z + s * f + n * a); }
 
+    private const int RopeWays = 12; // so many ways it tries, to a quarter turn each way round: the ropes are the same on both sides
     /// <summary>All four ropes end where a man can stand, whichever way it must turn for that; the way it faces already is tried first.</summary>
     private bool RopeFeet(float x, float z, ref float yaw)
     {
-        for (var t = 0; t < 12; t++)
+        for (var t = 0; t < RopeWays; t++)
         {
-            var way = yaw + (t % 2 == 0 ? 1 : -1) * ((t + 1) / 2) * MathF.PI / 12; var good = true; for (var r = 0; r < 4 && good; r++) { var p = RopeFoot(x, z, way, r); good = !_g.Stuck(p.X, p.Y) && _g.Water(p.X, p.Y) < 0.5f; } if (!good) continue; yaw = MathF.IEEERemainder(way, MathF.Tau); return true;
+            var way = yaw + (t % 2 == 0 ? 1 : -1) * ((t + 1) / 2) * MathF.PI / RopeWays; var good = true; for (var r = 0; r < RopeMost && good; r++) { var p = RopeFoot(x, z, way, r); good = !_g.Stuck(p.X, p.Y) && _g.Water(p.X, p.Y) < _d.Lifting.RopeWater; } if (!good) continue; yaw = MathF.IEEERemainder(way, MathF.Tau); return true;
         }
         return false;
     }
@@ -92,15 +94,16 @@ public sealed partial class BattleSim
     {
         if (PlaceNear(x, z, ropes, trip, TripRoom.Beside, reach, out px, out pz, ref yaw, out why)) return true; if (why == CallOffMap) return false; var others = trip >= 0; for (var k = 0; k < _trips.Length && !others; k++) others = _trips[k].Number != 0; return others && PlaceNear(x, z, ropes, trip, TripRoom.InTurn, reach, out px, out pz, ref yaw, out why);
     }
+    private const float SpotStep = 4, SpotStepRopes = 2, SpotAlong = 1.5f; private const int SpotLeast = 6, SpotMost = 40; // how finely it looks, ring after ring: m from ring to ring, steps between two places on one, how many on one
     private bool PlaceNear(float x, float z, bool ropes, int trip, TripRoom room, float reach, out float px, out float pz, ref float yaw, out string why)
     {
-        px = x; pz = z; why = TripPlaceWhy(x, z, ropes, trip, room, ref yaw); if (why == "") return true; if (why == CallOffMap) return false; var step = ropes ? 2f : 4f;
+        px = x; pz = z; why = TripPlaceWhy(x, z, ropes, trip, room, ref yaw); if (why == "") return true; if (why == CallOffMap) return false; var step = ropes ? SpotStepRopes : SpotStep;
         for (var r = step; r <= reach; r += step)
         {
-            var n = Math.Clamp((int)(r * MathF.Tau / (step * 1.5f)), 6, 40); for (var k = 0; k < n; k++) { var a = k * MathF.Tau / n + r; px = x + MathF.Sin(a) * r; pz = z + MathF.Cos(a) * r; if (TripPlaceWhy(px, pz, ropes, trip, room, ref yaw) == "") { why = ""; return true; } }
+            var n = Math.Clamp((int)(r * MathF.Tau / (step * SpotAlong)), SpotLeast, SpotMost); for (var k = 0; k < n; k++) { var a = k * MathF.Tau / n + r; px = x + MathF.Sin(a) * r; pz = z + MathF.Cos(a) * r; if (TripPlaceWhy(px, pz, ropes, trip, room, ref yaw) == "") { why = ""; return true; } }
         }
         px = x; pz = z; return false;
     }
     /// <summary>How far from the place asked for it may look: a squad that is fetched walks over; down the ropes they come where they were told, or nearly.</summary>
-    private float TripReach(bool ropes) => MathF.Max(0, ropes ? MathF.Min(_d.Lifting.Reach, MathF.Max(6, _d.Lifting.Hole * 3)) : _d.Lifting.Reach);
+    private float TripReach(bool ropes) => MathF.Max(0, ropes ? MathF.Min(_d.Lifting.Reach, MathF.Max(6, _d.Lifting.Hole * _d.Lifting.RopeReach)) : _d.Lifting.Reach);
 }

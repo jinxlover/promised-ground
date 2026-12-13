@@ -12,7 +12,8 @@ internal struct TripMan { public TripDoes Does; public float T, F, R, U, FromF, 
 
 // v0.3.10 (v0310-lift, issue 82): the men aboard a Lifter Mach 1, between the ground, their seats and the ropes. A man aboard (WhereIs.Aircraft) is moved here, on his own thread, writing only himself (TripRides, from
 // FliesAlong); when he begins the next thing, and when he is in or out, is decided on one thread (the trips: BattleSim.War.CraftLift.cs). A man on the ground who is being fetched queues behind the ramp (TripWalks).
-// The places are the model's (tools/blender/build_air.py, lifter.vehicle.json): they go with it, so they are no settings. The moves' lengths are the clips' (docs/reports/v0310-clips.md).
+// The places are the model's (tools/blender/build_air.py, lifter.vehicle.json): they go with it, so they are no settings. The moves on the rope are the clips' (docs/reports/v0310-clips.md). Paces, waits and
+// the distances men keep are craft.json's (lifting).
 // Everybody aboard is Where 7, the men on the ropes too: until his boots touch he is one of the aircraft's, and dies with it.
 public sealed partial class BattleSim
 {
@@ -30,8 +31,19 @@ public sealed partial class BattleSim
 
     // ---- The aircraft's places, in its own frame: X forward, Y up from its skids, Z to its right
 
+    /// <summary>lifter.vehicle.json. Deck: the floor's height; RampTop, RampEnd: where its ramp begins and ends (ramp, ramp_foot); RampAside: its two files, so far from its middle; SillAside: the side doors' sill (door_l, door_r);
+    /// RackPoles: a stretcher's poles over its feet; DoorFoot: where one lands who steps out of a side door (door_out, and a step). The ways through the hold below (Path...) go between these places.</summary>
     private const float Deck = 0.8f, RampTop = -5.32f, RampEnd = -7.4f, RampAside = 0.45f, SillAside = 1.49f, RackPoles = 0.92f, DoorFoot = 2.3f;
-    private const float RopeOutTime = 1.3f, RopeLandTime = 1.5f, RopeHangs = 0.23f, InPace = 2, OutPace = 2.6f, RollPace = 1.2f;
+    /// <summary>The clips' (rope_out, rope_slide, rope_land). RopeOutTime, RopeLandTime: their lengths (s); RopeHangs: he hangs this much lower than he stood (m); RopeHands: the second his feet leave the floor; from then on, as long
+    /// again, he swings RopeAhead m out. RopeTouch: so near the ground (m) his boots touch. RopeLongest: a guard, nobody is on a rope longer (s).</summary>
+    private const float RopeOutTime = 1.3f, RopeLandTime = 1.5f, RopeHangs = 0.23f, RopeHands = 0.6f, RopeAhead = 0.14f, RopeTouch = 0.03f, RopeLongest = 8;
+    /// <summary>Places on the ground round the model, in its frame (m): they go with its ramp's foot and its hull (collision). RampFoot: who steps in stands this far behind the ramp, or within RampSteps of that. QueueBack: the first two
+    /// of the queue. Hull...: the way round its hull for one who isn't behind its ramp: HullSlack, how far before its end that begins; HullAside, beside the hull; HullNear, under it; HullNose, its nose; HullTail, behind the ramp.
+    /// Stray...: who gets out with no trip. RampDoorBack: where a stretcher is brought; Roll...: where it is put on the rollers. Crate...: a crate rolled out. Laid...: wounded laid down, one behind the other.</summary>
+    private const float RampFoot = 0.4f, RampSteps = 2.2f, QueueBack = 0.7f, HullSlack = 0.2f, HullAside = 3.6f, HullNear = 3, HullNose = 8.5f, HullTail = 1.4f, StrayBack = 1, StrayAside = 1, RampDoorBack = 0.8f, RollBack = 1.2f, RollHigh = 0.15f,
+        CrateBack = 1.6f, CrateAside = 2.6f, LaidBack = 1.4f, LaidStep = 1.1f, LaidAside = 1.2f;
+    /// <summary>m/s: up the ramp and to a seat or a door; out again; a stretcher over the rollers.</summary>
+    private float InPace => MathF.Max(0.5f, _d.Lifting.InPace); private float OutPace => MathF.Max(0.5f, _d.Lifting.OutPace); private float RollPace => MathF.Max(0.2f, _d.Lifting.RollPace);
     private const int LifterSeats = 12, RackSeat = 100; // a man in rack n has Port RackSeat + n
     private static readonly float[] SeatF = [3.4f, 3.4f, 2.6f, 2.6f, 1.8f, 1.8f, -1.95f, -1.95f, -2.7f, -2.7f, -3.45f, -3.45f];
 
@@ -62,7 +74,7 @@ public sealed partial class BattleSim
     }
     /// <summary>0, 1: the ramp's left and right file; 2, 3: the left and the right door.</summary>
     private static int WayOut(int seat) => (seat < 6 ? 2 : 0) + (seat & 1);
-    private static int PathRack(int rack, Span<Vector3> p) { var to = RackAt(rack); p[0] = new(RampEnd - 1.2f, 0.15f, 0); p[1] = new(RampTop, Deck + 0.1f, 0); p[2] = new(to.X, Deck + 0.12f, 0); p[3] = new(to.X, to.Y, to.Z * 0.6f); p[4] = to; return 5; }
+    private static int PathRack(int rack, Span<Vector3> p) { var to = RackAt(rack); p[0] = new(RampEnd - RollBack, RollHigh, 0); p[1] = new(RampTop, Deck + 0.1f, 0); p[2] = new(to.X, Deck + 0.12f, 0); p[3] = new(to.X, to.Y, to.Z * 0.6f); p[4] = to; return 5; }
     private static int PathDoor(int seat, int rope, Span<Vector3> p) { var (f, r) = RopeAt(rope); var from = SeatAt(seat); p[0] = from; p[1] = new(from.X, Deck, MathF.Sign(r) * 0.3f); p[2] = new(f, Deck, MathF.Sign(r) * 0.6f); p[3] = new(f, Deck, MathF.Sign(r) * SillAside); return 4; }
 
     private static float PathLong(ReadOnlySpan<Vector3> p) { var l = 0f; for (var k = 1; k < p.Length; k++) l += Vector3.Distance(p[k - 1], p[k]); return l; }
@@ -86,8 +98,8 @@ public sealed partial class BattleSim
             case TripDoes.RollsIn: { var n = PathRack(b.Port - RackSeat, p); at = PathAt(p[..n], m.T * RollPace, out _); act = Act.OnStretcher; break; }
             case TripDoes.RollsOut: { var n = PathRack(b.Port - RackSeat, p); at = PathAt(p[..n], MathF.Max(0, PathLong(p[..n]) - m.T * RollPace), out _); act = Act.OnStretcher; break; }
             case TripDoes.ToDoor: { var n = PathDoor(b.Port, m.Way, p); var l = PathLong(p[..n]); at = PathAt(p[..n], m.T * InPace, out way); act = m.T * InPace < l ? Act.Walk : Act.AtPost; b.Job = BodyJob.Roping; break; }
-            case TripDoes.RopeOut: { var (f, r) = RopeAt(m.Way); at = new(f, Deck, MathF.Sign(r) * (SillAside + 0.14f * Math.Clamp((m.T - 0.6f) / 0.6f, 0, 1))); way = new(0, r); act = Act.RopeOut; b.Job = BodyJob.Roping; break; }
-            case TripDoes.RopeDown: { var (f, r) = RopeAt(m.Way); at = new(f, Deck - RopeHangs - m.T * MathF.Max(0.5f, _d.Lifting.RopePace), MathF.Sign(r) * (SillAside + 0.14f)); way = new(0, r); act = Act.RopeSlide; b.Job = BodyJob.Roping; break; }
+            case TripDoes.RopeOut: { var (f, r) = RopeAt(m.Way); at = new(f, Deck, MathF.Sign(r) * (SillAside + RopeAhead * Math.Clamp((m.T - RopeHands) / RopeHands, 0, 1))); way = new(0, r); act = Act.RopeOut; b.Job = BodyJob.Roping; break; }
+            case TripDoes.RopeDown: { var (f, r) = RopeAt(m.Way); at = new(f, Deck - RopeHangs - m.T * MathF.Max(0.5f, _d.Lifting.RopePace), MathF.Sign(r) * (SillAside + RopeAhead)); way = new(0, r); act = Act.RopeSlide; b.Job = BodyJob.Roping; break; }
             default:
                 if (b.Port >= RackSeat) { at = RackAt(b.Port - RackSeat); act = Act.OnStretcher; } else { at = SeatAt(b.Port); way = new(0, b.Port >= LifterSeats ? 0 : -at.Z); if (way.Y == 0) way.X = 1; } break;
         }
@@ -112,22 +124,23 @@ public sealed partial class BattleSim
         _padN = 0; for (var t = 0; t < _trips.Length && _padN < _padAt.Length; t++)
         {
             ref readonly var p = ref _trips[t]; if (p.Number == 0 || CraftAt(p.Craft) is not (var k and >= 0)) continue; ref readonly var c = ref _craft[k]; if (!IsLifter(c)) continue; var at = p.Stage is TripStage.Lands or TripStage.Boards ? new Vector2(p.FromX, p.FromZ) : new Vector2(p.ToX, p.ToZ);
-            if (p.Stage is TripStage.Lands or TripStage.Boards or TripStage.Puts or TripStage.Brings or TripStage.Unloads || p.Stage == TripStage.Goes && !p.Ropes) { if (Dist(c.X, c.Z, at.X, at.Y) < (Aloft(c) ? 90 : 5)) _padAt[_padN++] = at; }
+            if (p.Stage is TripStage.Lands or TripStage.Boards or TripStage.Puts or TripStage.Brings or TripStage.Unloads || p.Stage == TripStage.Goes && !p.Ropes) { if (Dist(c.X, c.Z, at.X, at.Y) < (Aloft(c) ? _d.Lifting.Over : StandsAt)) _padAt[_padN++] = at; }
         }
     }
 
+    private const float ClearMore = 2, ClearPast = 1, ClearStep = 4; // KeepsClear, m: a place this much farther off still turns his way; so far past the edge he goes; a step at a time between two places
     /// <summary>A soldier, Engineer or medic where a lifter comes down, of whatever squad: he runs out from under it. One whose post lies there waits beside it until it has gone, and fires as ever. So the next flight finds the place
     /// free where the last one's men have just got out.</summary>
     private bool KeepsClear(ref Body b, int i, Squad q, ref Task t)
     {
-        if (q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || q.Enter >= 0 || b.InTrench || t.Duty is Duty.Fetch or Duty.Help or Duty.Build) return false; var clear = _d.Lifting.Square / 2 + 3; float sx = 0, sz = 0; var many = 0; var inside = -1; var post = -1;
-        for (var n = 0; n < _padN; n++) { var at = _padAt[n]; var d = Dist(b.X, b.Z, at.X, at.Y); if (d < clear) inside = n; if (d < clear + 2) { var w = 1 / MathF.Max(1, d * d); sx += (b.X - at.X) * w; sz += (b.Z - at.Y) * w; many++; } if (Dist(t.X, t.Z, at.X, at.Y) < clear) post = n; }
+        if (q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || q.Enter >= 0 || b.InTrench || t.Duty is Duty.Fetch or Duty.Help or Duty.Build) return false; var clear = _d.Lifting.Square / 2 + _d.Lifting.Clear; float sx = 0, sz = 0; var many = 0; var inside = -1; var post = -1;
+        for (var n = 0; n < _padN; n++) { var at = _padAt[n]; var d = Dist(b.X, b.Z, at.X, at.Y); if (d < clear) inside = n; if (d < clear + ClearMore) { var w = 1 / MathF.Max(1, d * d); sx += (b.X - at.X) * w; sz += (b.Z - at.Y) * w; many++; } if (Dist(t.X, t.Z, at.X, at.Y) < clear) post = n; }
         if (inside >= 0)
         {
-            var l = MathF.Sqrt(sx * sx + sz * sz); if (l < 1e-3f) { sx = MathF.Sin(b.Slot * 2.4f); sz = MathF.Cos(b.Slot * 2.4f); l = 1; } var to = many == 1 ? _padAt[inside] + new Vector2(sx, sz) / l * (clear + 1) : new Vector2(b.X + sx / l * 4, b.Z + sz / l * 4); // between two of them: out sideways
+            var l = MathF.Sqrt(sx * sx + sz * sz); if (l < 1e-3f) { sx = MathF.Sin(b.Slot * 2.4f); sz = MathF.Cos(b.Slot * 2.4f); l = 1; } var to = many == 1 ? _padAt[inside] + new Vector2(sx, sz) / l * (clear + ClearPast) : new Vector2(b.X + sx / l * ClearStep, b.Z + sz / l * ClearStep); // between two of them: out sideways
             if ((uint)q.I < (uint)_tripOf.Length && _tripOf[q.I] != 0) b.Job = BodyJob.Boarding; GoTo(i, ref b, to.X, to.Y, -1, _d.Kinds[b.Kind].Run * b.Pace, 0.5f); Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return true;
         }
-        if (post < 0) return false; var p = _padAt[post]; var off = Dist(b.X, b.Z, p.X, p.Y); if (off < clear + 6) { t.X = b.X; t.Z = b.Z; } else { t.X = p.X + (b.X - p.X) / off * (clear + 2); t.Z = p.Y + (b.Z - p.Y) / off * (clear + 2); } t.Node = -1; return false; // his squad's next thought gives him his post again (Squads)
+        if (post < 0) return false; var p = _padAt[post]; var off = Dist(b.X, b.Z, p.X, p.Y); if (off < clear + _d.Lifting.ClearStays) { t.X = b.X; t.Z = b.Z; } else { t.X = p.X + (b.X - p.X) / off * (clear + _d.Lifting.ClearWait); t.Z = p.Y + (b.Z - p.Y) / off * (clear + _d.Lifting.ClearWait); } t.Node = -1; return false; // his squad's next thought gives him his post again (Squads)
     }
 
     /// <summary>One whose squad is being fetched: to his place behind the ramp when it stands open. Those left for the next flight wait where they were to be fetched.</summary>
@@ -137,10 +150,10 @@ public sealed partial class BattleSim
         if (p.Stage == TripStage.Boards && CraftAt(p.Craft) is var k and >= 0)
         {
             ref readonly var c = ref _craft[k]; var place = 0; for (var o = 0; o < Infantry; o++) { if (_tripOf[o] != p.Number) continue; var sq = _squads[o]; for (var j = sq.First; j < sq.First + sq.Count && !(o == q.I && j >= i); j++) if (CanBoard(j, _b[j])) place++; if (o == q.I) break; }
-            var at = OnField(c, RampEnd - 0.7f - place / 2 * 1.0f, (place & 1) == 0 ? -RampAside : RampAside); InFrame(c, b.X, b.Z, out var f, out var r); var goes = f > RampEnd - 0.2f; if (goes) { var side = r < 0 ? -3.6f : 3.6f; at = MathF.Abs(r) < 3 ? OnField(c, MathF.Min(f, 8.5f), side) : OnField(c, RampEnd - 1.4f, side); } /* round its hull, never through it */ b.Job = BodyJob.Boarding; if (GoTo(i, ref b, at.X, at.Y, -1, run, goes ? 0.8f : 0.4f)) { Move(i, ref b, 0, 0, false); b.Yaw = Turn(b.Yaw, c.Yaw, 4 * Dt); Do(ref b, Act.Idle); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return true;
+            var at = OnField(c, RampEnd - QueueBack - place / 2 * _d.Lifting.Queue, (place & 1) == 0 ? -RampAside : RampAside); InFrame(c, b.X, b.Z, out var f, out var r); var goes = f > RampEnd - HullSlack; if (goes) { var side = r < 0 ? -HullAside : HullAside; at = MathF.Abs(r) < HullNear ? OnField(c, MathF.Min(f, HullNose), side) : OnField(c, RampEnd - HullTail, side); } /* round its hull, never through it */ b.Job = BodyJob.Boarding; if (GoTo(i, ref b, at.X, at.Y, -1, run, goes ? 0.8f : 0.4f)) { Move(i, ref b, 0, 0, false); b.Yaw = Turn(b.Yaw, c.Yaw, 4 * Dt); Do(ref b, Act.Idle); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return true;
         }
-        if (p.Runs > 0) Waits(ref t, p); return false;
-        static bool Waits(ref Task t, in TripSlot p) { var a = t.X * 0.7f + t.Z; var r = 13 + MathF.Abs(a) % 4; var way = MathF.Atan2(t.X - p.FromX, t.Z - p.FromZ); if (t.Duty == Duty.Hold && Dist(t.X, t.Z, p.FromX, p.FromZ) < 18) return false; t.X = p.FromX + MathF.Sin(way + a % 1.5f) * r; t.Z = p.FromZ + MathF.Cos(way + a % 1.5f) * r; t.Duty = Duty.Hold; t.Node = -1; t.Other = -1; t.Way = 0; return false; }
+        if (p.Runs > 0) Waits(ref t, p, _d.Lifting); return false;
+        static bool Waits(ref Task t, in TripSlot p, BattleData.LiftingData d) { const float turn = 1.5f; /* radians: not all of them in one line */ var a = t.X * 0.7f + t.Z; /* any number of his own */ var wide = MathF.Max(0.1f, d.LeftWide); var r = d.LeftWait + MathF.Abs(a) % wide; var way = MathF.Atan2(t.X - p.FromX, t.Z - p.FromZ); if (t.Duty == Duty.Hold && Dist(t.X, t.Z, p.FromX, p.FromZ) < d.LeftWait + wide + 1) return false; t.X = p.FromX + MathF.Sin(way + a % turn) * r; t.Z = p.FromZ + MathF.Cos(way + a % turn) * r; t.Duty = Duty.Hold; t.Node = -1; t.Other = -1; t.Way = 0; return false; }
     }
 
     /// <summary>He could go aboard now: on his feet, steady, on the ground, held by nothing, not told by hand.</summary>
@@ -162,7 +175,7 @@ public sealed partial class BattleSim
     /// <summary>He is off the aircraft where he stands now in its frame, on the ground.</summary>
     private void GetsOff(int i, in CraftSlot c)
     {
-        ref var m = ref _tripMan[i]; var p = OnField(c, m.F, m.R); if (_g.Stuck(p.X, p.Y)) for (var t = 0; t < 24; t++) { var a = t * 2.4f; var r = 0.5f + t * 0.1f; var q = new Vector2(p.X + MathF.Sin(a) * r, p.Y + MathF.Cos(a) * r); if (!_g.Stuck(q.X, q.Y)) { p = q; break; } }
+        ref var m = ref _tripMan[i]; var p = OnField(c, m.F, m.R); if (_g.Stuck(p.X, p.Y)) for (var t = 0; t < 24; t++) /* round and round, a little farther each time */ { var a = t * 2.4f; var r = 0.5f + t * 0.1f; var q = new Vector2(p.X + MathF.Sin(a) * r, p.Y + MathF.Cos(a) * r); if (!_g.Stuck(q.X, q.Y)) { p = q; break; } }
         var roped = m.Does == TripDoes.RopeDown; AlightCraft(i, p.X, p.Y); m = new TripMan { There = true }; if (roped && _b[i].Able) Do(ref _b[i], Act.RopeLand);
     }
     /// <summary>He has just come down a rope and stands by it still: he lets go and steps back.</summary>
@@ -175,7 +188,7 @@ public sealed partial class BattleSim
         {
             ref var b = ref _b[i]; if (b.Where != WhereIs.Aircraft || b.Within != c.Number || b.Act == Act.Dead || !b.Able || FliesHer(b)) continue; ref var m = ref _tripMan[i];
             if (m.Does == TripDoes.WalksOut) { var n = PathOut(b.Port, path); if (m.T * OutPace >= PathLong(path[..n])) { GetsOff(i, c); continue; } left = true; continue; }
-            left = true; if (m.Does != TripDoes.Sits) { if (m.Does is TripDoes.GoesIn && m.T < 6) continue; m.Does = TripDoes.Sits; } ref var free = ref WayFree(ref p, WayOut(b.Port)); if (now < free) continue; free = now + MathF.Max(0.2f, _d.Lifting.OutEach); m.Does = TripDoes.WalksOut; m.T = 0;
+            left = true; if (m.Does != TripDoes.Sits) { if (m.Does is TripDoes.GoesIn && m.T < _d.Lifting.InMost) continue; m.Does = TripDoes.Sits; } ref var free = ref WayFree(ref p, WayOut(b.Port)); if (now < free) continue; free = now + MathF.Max(0.2f, _d.Lifting.OutEach); m.Does = TripDoes.WalksOut; m.T = 0;
         }
         return !left;
     }
@@ -184,7 +197,7 @@ public sealed partial class BattleSim
     /// <summary>The men aboard go down the ropes, one after another on each. more: others may begin (it isn't leaving). Gives how many are still aboard; hanging: how many of those are out of the door.</summary>
     private int AllRopeDown(ref TripSlot p, in CraftSlot c, float now, bool more, out int hanging)
     {
-        var ropes = Math.Clamp(_d.Lifting.Ropes, 1, RopeMost); var each = MathF.Max(1.5f, (_d.Lifting.RopeTime - RopeOutTime - _d.Lifting.RopeUp / MathF.Max(0.5f, _d.Lifting.RopePace)) / MathF.Max(1, MathF.Ceiling(_d.Lifting.Seats / (float)ropes))); hanging = 0; var left = 0;
+        var ropes = Math.Clamp(_d.Lifting.Ropes, 1, RopeMost); var each = MathF.Max(_d.Lifting.RopeEach, (_d.Lifting.RopeTime - RopeOutTime - _d.Lifting.RopeUp / MathF.Max(0.5f, _d.Lifting.RopePace)) / MathF.Max(1, MathF.Ceiling(_d.Lifting.Seats / (float)ropes))); hanging = 0; var left = 0;
         Span<int> waits = stackalloc int[RopeMost]; waits.Clear(); Span<Vector3> path = stackalloc Vector3[5];
         for (var i = 0; i < FirstBug && i < _tripMan.Length; i++)
         {
@@ -193,7 +206,7 @@ public sealed partial class BattleSim
             {
                 case TripDoes.ToDoor: waits[m.Way & 3]++; if (!more || now < WayFree(ref p, m.Way)) break; { var n = PathDoor(b.Port, m.Way, path); if (m.T * InPace < PathLong(path[..n])) break; } WayFree(ref p, m.Way) = now + each; m.Does = TripDoes.RopeOut; m.T = 0; waits[m.Way & 3]--; hanging++; break;
                 case TripDoes.RopeOut: hanging++; if (m.T >= RopeOutTime) { m.Does = TripDoes.RopeDown; m.T = 0; } break;
-                case TripDoes.RopeDown: hanging++; if (HullHigh(c, m.F, m.R, m.U) <= _g.Drawn(b.X, b.Z) + 0.03f || m.T > 8) { GetsOff(i, c); left--; hanging--; } break;
+                case TripDoes.RopeDown: hanging++; if (HullHigh(c, m.F, m.R, m.U) <= _g.Drawn(b.X, b.Z) + RopeTouch || m.T > RopeLongest) { GetsOff(i, c); left--; hanging--; } break;
             }
         }
         if (more) for (var r = 0; r < ropes; r++) // whoever is next for a rope goes and stands in the door
