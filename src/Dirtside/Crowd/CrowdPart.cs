@@ -74,8 +74,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         // As last drawn, for the velocity target.
         public Vector3 WasAt, WasPose; public Quaternion WasTurn;
         /// <summary>Item 9: how far an idle man looks off his post (radians, eased); Scout: he is his squad's officer this tick; Glasses: he holds the binoculars up.
-        /// Level and Role as the rules give them, for the rank bars and the kit.</summary>
-        public float Drift; public bool Scout, Glasses; public byte Level, Role;
+        /// Rank and Role as the rules give them, for the rank bars and the kit.</summary>
+        public float Drift; public bool Scout, Glasses; public byte Rank, Role;
         /// <summary>Build 4: one of a team of Engineers (who carry the kit on the pack, Build 5: work.json "kit"), not a squad's own engineer.</summary>
         public bool Team;
         /// <summary>v0.1.2 (humans W5): how full his cartridge is (BodyView.Charge, 0..255): the laser's window glows with it.</summary>
@@ -554,7 +554,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         }
         // Item 9 (looks only): an idle soldier is never a statue. He takes a pose from the mix for where he stands and looks off his post, changing every
         // few seconds, never with a squad mate on the same tick; the officer sweeps with binoculars. Gun crews, workers and drivers keep their own clips.
-        var pose = -1; s.Level = b.Level; s.Role = b.Role; s.Charge = b.Charge; s.Glasses = false; s.Team = b.Role == RoleEngineer && b.Slot != 5; // a squad's own engineer stands in place 5; a team of Engineers is places 0..3
+        var pose = -1; s.Rank = b.Rank; s.Role = b.Role; s.Charge = b.Charge; s.Glasses = false; s.Team = b.Role == RoleEngineer && b.Slot != 5; // a squad's own engineer stands in place 5; a team of Engineers is places 0..3
         // Build 5 (item 2): out of cover (Where 0) a man shows the ONE pose the rules gave him (BodyView.Pose) until his next order: standing, kneeling or prone, idle or aiming.
         // The picture decides no pose for him: no idle pose mix and no random duck. In cover (a trench, a bank, a bunker) and at buildings the mix stays as it was.
         var kept = human && b.Where == 0 && b.Within < 0 && !b.Asleep && kind.Poses is not null && b.Role is not (RoleCrew or RoleHand or RoleDriver) && b.Act is Act.Idle or Act.Aim or Act.Fire or Act.Reload or Act.TakeCover;
@@ -995,7 +995,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         {
             // The shovel is the whole read of a digger, so it is drawn much further than the other props (work.json shovel.far).
             var far = Vector3.DistanceSquared(at, _eye); var near = far < PropsNear * PropsNear;
-            if (s.Act == Act.Dig && far < _work.ToolFar * _work.ToolFar || s.TubeUp && far < TubeFar * TubeFar || near && (s.Glasses || s.Level > 0 || s.Team || s.Role is RoleFlamer or RoleLauncher) || far < WornFar * WornFar && Worn(in s) >= 0) Props(in s, in body, near, legs);
+            if (s.Act == Act.Dig && far < _work.ToolFar * _work.ToolFar || s.TubeUp && far < TubeFar * TubeFar || near && (s.Glasses || s.Rank > 0 || s.Team || s.Role is RoleFlamer or RoleLauncher) || far < WornFar * WornFar && Worn(in s) >= 0) Props(in s, in body, near, legs);
         }
         s.WasAt = at; s.WasTurn = turn; s.WasPose = pose; s.Drawn = true;
     }
@@ -1146,7 +1146,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (!near) return;
         // The driven man's head is the eye and his arms are the held view's: no binoculars or bars floating where they would be. His bottle on the back is gear: it stays.
         if (s.Glasses && _jHead[k] >= 0 && !driven && _glasses >= 0) Prop(_glasses, kind, _jHead[k], new Vector3(0.17f, 1.6f, 0), Quaternion.Identity, in on, s);
-        if (_jArm[k] >= 0 && !driven && _bar >= 0) for (var i = 0; i < Math.Min(3, (int)s.Level); i++) Prop(_bar, kind, _jArm[k], new Vector3(0.085f, 1.48f - i * 0.035f, -0.2f), Quaternion.Identity, in on, s);
+        if (_jArm[k] >= 0 && !driven && _bar >= 0) for (var i = 0; i < Math.Min(4, (int)s.Rank); i++) Prop(_bar, kind, _jArm[k], new Vector3(0.085f, 1.48f - i * 0.035f, -0.2f), Quaternion.Identity, in on, s);
         if (s.Role == RoleFlamer && k != _flameKind && _jBack[k] >= 0 && _bottle >= 0) Prop(_bottle, kind, _jBack[k], new Vector3(-0.2f, 1.18f, 0), Quaternion.Identity, in on, s);
     }
 

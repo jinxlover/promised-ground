@@ -90,7 +90,7 @@ public sealed class StyleData
 public sealed class BadgeData { public float OffsetX { get; init; } = 18; public float OffsetY { get; init; } = 20; public float Size { get; init; } = 16; public float Fill { get; init; } = 0.45f; public float Outline { get; init; } = 0.6f; public float Open { get; init; } = 0.3f; }
 
 /// <summary>Build 5 (AA 4): the men's profile cards when several are picked. Card: width, height (points); Gap between cards; Most cards before a "+n"; Bars: health, kit, rank.</summary>
-public sealed class ProfileData { public float[] Card { get; init; } = [38, 50]; public float Gap { get; init; } = 4; public int Most { get; init; } = 24; public int Bars { get; init; } = 3; }
+public sealed class ProfileData { public float[] Card { get; init; } = [38, 50]; public float Gap { get; init; } = 4; public int Most { get; init; } = 24; public int Bars { get; init; } = 4; }
 
 /// <summary>Build 5 (X 9): ghosts of buildings. Colours linear r, g, b, a: one that may go there, one refused, one waiting for goods, one ordered (queued); the waiting icon flashes every Flash seconds.
 /// Opacity: the fill seen face-on; Rim: at grazing edges; XRay: what shows behind the land or a building; Mix: how far its own colours go toward the tint; Band: the faint band rising through it;

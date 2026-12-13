@@ -96,7 +96,7 @@ public sealed partial class BattleSim
     private void Lives(Squad q)
     {
         if (_w is null) return; var st = _d.Steady; var contact = q.Opened == _tick || q.Near + q.Inside > 0; var gain = _d.Veterancy.Contact * 5 * Dt; float levels = 0; var able = 0;
-        for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able) continue; if (contact || b.Press >= _d.People.Pinned) b.Xp += gain; Rise(ref b); able++; levels += b.Level; }
+        for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able) continue; if (contact || b.Press >= _d.People.Pinned) b.Xp += gain; Rise(ref b); Ranked(ref b, contact || b.Press >= _d.People.Pinned); /* v0.3.9 (v039-temper) */ able++; levels += b.Level; }
         var lived = able == 0 || Levels == 0 ? 0 : Math.Clamp(levels / able / Levels, 0, 1);
         var led = HasOfficer(q); var reach = st.OfficerReach * st.OfficerReach;
         for (var k = 0; k < Infantry && !led; k++) { var o = _squads[k]; if (o == q || !HasOfficer(o)) continue; ref var s = ref _s[o.Officer]; if ((s.X - q.X) * (s.X - q.X) + (s.Z - q.Z) * (s.Z - q.Z) < reach) led = true; }

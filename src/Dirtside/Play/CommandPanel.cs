@@ -402,7 +402,7 @@ public sealed partial class Commands
             if (ui is Ui ru && ru.HasIcon(role)) { ru.Icon(role, p + new Vector2((s.X - pic) / 2, 2), pic); if (!man.Officer && man.Role == RoleSergeant) Chevron(ui, p + new Vector2(s.X - 9, 4)); }
             else ui.TextAt(p + new Vector2(s.X / 2, 3), man.Officer ? "OF" : man.Role < Tags.Length ? Tags[man.Role] : "", White, 13, true); // no sheet (the tests' paper): the letters
             var low = 2 + pic + 2;
-            for (var r = 0; r < Math.Min((int)man.Level, Math.Max(0, Look.Profile.Bars)); r++) ui.Box(p + new Vector2(3, low + r * 3.5f), new Vector2(8, 2.5f), Amber, 0); // rank
+            for (var r = 0; r < Math.Min((int)man.Rank, Math.Max(0, Look.Profile.Bars)); r++) ui.Box(p + new Vector2(3, low + r * 3.1f), new Vector2(8, 2.2f), Amber, 0); // rank: the bars on his shoulder (v0.3.9, v039-temper)
             for (int bit = 0, n = 0; bit < _kitN && n < 3; bit++) if ((man.Kit & 1u << bit) != 0) ui.TextAt(p + new Vector2(s.X - 9 - n++ * 8, low - 1), _kitLetters[bit], Quiet, 10);
             Bar(p + new Vector2(3, s.Y - 10), s.X - 6, man.Health, man.Health < 0.35f ? Red : Green); Bar(p + new Vector2(3, s.Y - 5), s.X - 6, man.Ammo, man.Ammo < 0.25f ? Red : White with { W = 0.55f });
             if (k == _cardOver) ui.Hint(p, s, CardWords(c, man));
@@ -421,14 +421,20 @@ public sealed partial class Commands
     private static void Chevron(IUi ui, Vector2 at) { ui.Line2(at, at + new Vector2(3, 3), Amber, 1.6f); ui.Line2(at + new Vector2(3, 3), at + new Vector2(6, 0), Amber, 1.6f); ui.Line2(at + new Vector2(0, 3), at + new Vector2(3, 6), Amber, 1.6f); ui.Line2(at + new Vector2(3, 6), at + new Vector2(6, 3), Amber, 1.6f); }
 
     private string _more = ""; private int _moreN = -1;
-    private string _cardWords = ""; private (int Id, int Hp, int Rounds, int Mags, int Level) _cardWordsOf = (-1, 0, 0, 0, 0);
+    private string _cardWords = ""; private (int Id, int Hp, int Rounds, int Mags, int Level, int Own) _cardWordsOf = (-1, 0, 0, 0, 0, 0);
+    private static readonly string[] BarWords = ["", ", one bar", ", two bars", ", three bars", ", four bars"];
+    /// <summary>v0.3.9 (v039-temper): what stands out in his temper, "" for an ordinary man. Packed as War/BattleSim.War.Temper.cs says: steadiness x 15 + patience + 1, each 0..14.</summary>
+    private static string TemperWords(byte temper)
+    {
+        if (temper == 0) return ""; int steady = (temper - 1) / 15 - 7, patient = (temper - 1) % 15 - 7; return (steady >= 3 ? ", steady" : steady <= -3 ? ", nervous" : "") + (patient >= 3 ? ", patient" : patient <= -3 ? ", hasty" : "");
+    }
     /// <summary>The hover words for the card under the mouse: made again only when he changes.</summary>
     private string CardWords(PlayContext c, in ManInfo m)
     {
-        var key = (_cardIds[_cardOver], (int)(m.Health * 100), m.Rounds, m.Mags, (int)m.Level); if (key == _cardWordsOf) return _cardWords; _cardWordsOf = key;
+        var key = (_cardIds[_cardOver], (int)(m.Health * 100), m.Rounds, m.Mags, (int)m.Level, m.Rank << 8 | m.Temper); if (key == _cardWordsOf) return _cardWords; _cardWordsOf = key;
         var kit = ""; for (var bit = 0; bit < _kitN; bit++) if ((m.Kit & 1u << bit) != 0) kit += (kit == "" ? ", kit: " : ", ") + _kits[bit].Shown.ToLowerInvariant();
         var rank = m.Level switch { 0 => "green", 1 => "seasoned", 2 => "veteran", _ => "hardened" }; var squad = Find(m.Group) is >= 0 and var i ? NameOf(_g[i]) : "no squad";
-        return _cardWords = $"{(m.Officer ? "Officer" : m.Role < Jobs.Length ? Jobs[m.Role] : "Soldier")}, {rank}{kit}. Health {(int)(m.Health * 100)}%, shots {m.Rounds}, {m.Mags} {(m.Role == 17 ? "refills" : "cartridges")}, {m.Grenades} grenades. {squad}{(m.Broken ? ". RUNNING" : "")}";
+        return _cardWords = $"{(m.Officer ? "Officer" : m.Role < Jobs.Length ? Jobs[m.Role] : "Soldier")}, {rank}{BarWords[Math.Min((int)m.Rank, 4)]}{TemperWords(m.Temper)}{kit}. Health {(int)(m.Health * 100)}%, shots {m.Rounds}, {m.Mags} {(m.Role == 17 ? "refills" : "cartridges")}, {m.Grenades} grenades. {squad}{(m.Broken ? ". RUNNING" : "")}";
     }
 
     // ---- v0.1.2 (sergeant W5; B18 3.4): the squad totals strip under the men's cards: what the squads in hand carry, added up (an icon and a count an item, the most first);

@@ -22,7 +22,7 @@ public sealed partial class BattleSim
             case Order.Hold when !q.Player: if (_secondLine is false && HasSecondLine && q.Inside >= s.Breach && q.Able < q.Count * s.FallShare) { fx.Decide(q.I, true, Choice.FallBack, Why.Losses, q.X, q.Z); Give(q, Order.FallBack, NodeNear(1, 60, q.Z)); } break;
             case Order.FallBack or Order.Counter or Order.Reinforce: Bounds(q, fx); break;
         }
-        Assign(q, fx); if (_w is not null) Sergeant(q, fx); // v0.1.2 (sergeant W5): he runs the fight where they were sent (War/BattleSim.War.Sergeant.cs)
+        if (_w is not null) FlankThink(q, fx); /* v0.3.9 (v039-temper) */ Assign(q, fx); if (_w is not null) Sergeant(q, fx); // v0.1.2 (sergeant W5): he runs the fight where they were sent (War/BattleSim.War.Sergeant.cs)
     }
 
     /// <summary>Every able man of a squad that was told into a building is inside it.</summary>
@@ -157,7 +157,7 @@ public sealed partial class BattleSim
                 }
                 if (b.Carries >= 0) continue;
             }
-            t.X = q.PostX[b.Slot]; t.Z = q.PostZ[b.Slot]; t.Node = q.PostNode[b.Slot]; t.Other = -1; t.Why = Why.Ordered; t.Duty = Duty.Hold; t.Way = moving ? q.Way : 0; if (i == q.Fetcher) { t.Duty = Duty.Fetch; if (_w is not null) t.Way = RunWay(q.I, i, t.Way); /* v0.1.1 (A2): out to fill the ammo crate, down the war's maps */ continue; } if (_w is not null && Builds(i, ref b, ref t, q)) continue; if (!moving) continue;
+            t.X = q.PostX[b.Slot]; t.Z = q.PostZ[b.Slot]; t.Node = q.PostNode[b.Slot]; t.Other = -1; t.Why = Why.Ordered; t.Duty = Duty.Hold; t.Way = moving ? q.Way : 0; if (i == q.Fetcher) { t.Duty = Duty.Fetch; if (_w is not null) t.Way = RunWay(q.I, i, t.Way); /* v0.1.1 (A2): out to fill the ammo crate, down the war's maps */ continue; } if (_w is not null && Builds(i, ref b, ref t, q)) continue; if (war && OnFlank(q, i, ref b, ref t, fx)) continue; /* v0.3.9 (v039-temper) */ if (!moving) continue;
             if (forced) { t.Duty = Duty.Fast; continue; } // forced: all run at once, nobody stops to cover the others
             // v0.3.1 (plan 05 M-m, Q13): falling back by itself, its gunner and leader hold and fire selfCare.coverFor seconds, then follow.
             if (q.Order == Order.FallBack && _tick < q.CoverUntil && (b.Role == Role.Gunner || i == lead)) { t.Duty = Duty.Hold; t.X = b.X; t.Z = b.Z; t.Node = b.InTrench ? b.Node : -1; continue; }
@@ -218,6 +218,11 @@ public sealed partial class BattleSim
                 var p = here + dir * along + side * (off * 1.5f); if (MathF.Abs(p.X) > edge || MathF.Abs(p.Y) > edge || _g.Stuck(p.X, p.Y) || _g.Lip(p.X, p.Y) || IsFlooded(p.X, p.Y) || InDanger(p.X, p.Y) || InGas(p.X, p.Y)) continue;
                 var score = Score(p.X, p.Y, face); if (score < low) continue; score += along * 0.02f - MathF.Abs(off) * 0.05f; if (score <= bs || Taken(q, i, p)) continue; bs = score; best = p;
             }
+        for (var n = 0; NextShelter(q, ref n, out var p);) // v0.3.9 (v039-temper): behind a wreck, rubble or a carcass on his way
+        {
+            var along = Vector2.Dot(p - here, dir); var off = MathF.Abs(Vector2.Dot(p - here, side)); if (along < 4 || along > most || off > 5 || !Standable(p, edge)) continue;
+            var score = Score(p.X, p.Y, face); if (score < low) continue; score += along * 0.02f - off * 0.033f; if (score <= bs || Taken(q, i, p)) continue; bs = score; best = p;
+        }
         return best;
     }
 
@@ -235,8 +240,14 @@ public sealed partial class BattleSim
                 var score = Score(p.X, p.Y, face) - 0.05f * r + 0.03f * Vector2.Dot(p - from, go); if (score <= bs || Taken(q, i, p)) continue; bs = score; best = p; found = true;
             }
         }
+        for (var n = 0; NextShelter(q, ref n, out var p);) // v0.3.9 (v039-temper): behind a wreck, rubble or a carcass
+        {
+            var r = Vector2.Distance(p, from); if (r > reach || !Standable(p, edge)) continue; var score = Score(p.X, p.Y, face) - 0.05f * r + 0.03f * Vector2.Dot(p - from, go); if (score <= bs || Taken(q, i, p)) continue; bs = score; best = p; found = true;
+        }
         return found ? best : null;
     }
+    /// <summary>A man may stand there: on the map, nothing in the way, no trench's lip, not flooded, no gas and no danger.</summary>
+    private bool Standable(Vector2 p, float edge) => MathF.Abs(p.X) <= edge && MathF.Abs(p.Y) <= edge && !_g.Stuck(p.X, p.Y) && !_g.Lip(p.X, p.Y) && !IsFlooded(p.X, p.Y) && !InDanger(p.X, p.Y) && !InGas(p.X, p.Y);
 
     /// <summary>Plan 05 M-g: where a wounded man is dragged: the best cover within people.dragTo of him on the side away from the bugs (q.Arc), else toward the squad's rear.</summary>
     private Vector2 DragSpot(Squad q, int v)

@@ -48,6 +48,8 @@ internal sealed partial class Footing
 
     /// <summary>Whether nobody can stand there.</summary>
     public bool Stuck(float x, float z) { if (!_war) return _solid[At(x, z)]; int ix = Near(x), iz = Near(z); var w = PageFor(ix, iz).Walls; return w is not null && w.Solid[(iz & 31) << 5 | ix & 31]; }
+    /// <summary>v0.3.9 (v039-temper): in a war: in the middle of a low hulk one can walk through (<see cref="Block.Open"/>): no place to stand for cover.</summary>
+    public bool InHulk(float x, float z) { if (!_war) return false; int ix = Near(x), iz = Near(z); var p = PageFor(ix, iz); if (p.Walls is not { } w) return false; var i = (iz & 31) << 5 | ix & 31; return !w.Solid[i] && w.Top[i] > p.Walk[(iz & 31) * Row + (ix & 31)] + 0.5f; }
     /// <summary>The nearest point of the trench net, or <see cref="Nowhere"/>. Nobody digs trenches in a war yet.</summary>
     public int NodeOn(float x, float z) => _war ? Nowhere : NodeAt[At(x, z)];
     /// <summary>In a war: which building stands there, its place in the list + 1. Nobody's: 0.</summary>
@@ -114,7 +116,7 @@ internal sealed partial class Footing
             var r = Round(block); if (block.X + r < ox || block.X - r > ox + PageSide || block.Z + r < oz || block.Z - r > oz + PageSide) continue; float c = MathF.Cos(block.Yaw), s = MathF.Sin(block.Yaw);
             for (var z = 0; z < PageSide; z++) for (var x = 0; x < PageSide; x++)
             {
-                float dx = ox + x - block.X, dz = oz + z - block.Z, u = dx * c - dz * s, v = dx * s + dz * c; if (MathF.Abs(u) > block.HalfWide + 0.35f || MathF.Abs(v) > block.HalfThick + 0.35f) continue; Need(); var i = z << 5 | x; w!.Solid[i] = true; w.Owner[i] = (ushort)(owner + 1); w.Top[i] = MathF.Max(w.Top[i], p.Walk[z * Row + x] + block.Height);
+                float dx = ox + x - block.X, dz = oz + z - block.Z, u = dx * c - dz * s, v = dx * s + dz * c; if (MathF.Abs(u) > block.HalfWide + 0.35f || MathF.Abs(v) > block.HalfThick + 0.35f) continue; Need(); var i = z << 5 | x; if (!block.Open) { w!.Solid[i] = true; w.Owner[i] = (ushort)(owner + 1); } w!.Top[i] = MathF.Max(w.Top[i], p.Walk[z * Row + x] + block.Height);
             }
         }
         if (p.Wet) for (var k = 0; k < 64; k++) if (p.Water[k] == 255) { Need(); for (var z = 0; z < 4; z++) for (var x = 0; x < 4; x++) w!.Solid[((k >> 3) * 4 + z) << 5 | (k & 7) * 4 + x] = true; }

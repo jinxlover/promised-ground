@@ -49,7 +49,7 @@ public sealed partial class BattleSim
     /// <summary>Look found a bug in range that he can't see from his place: at a building he leans out to the side from which he can (at most four looks, for the one bug he likes best).</summary>
     private void LeansOut(ref Body b, float eye, int t)
     {
-        if (t < 0 || b.Where != 5 || b.InTrench || b.Riding || b.Role == Role.Flamer) return; ref var s = ref _s[t]; if (s.InTrench) return; var yaw = MathF.Atan2(s.X - b.X, s.Z - b.Z); var mid = (s.Foot + s.Head) * 0.5f;
+        if (t < 0 || b.Where is not (2 or 5) /* v039-temper: behind rubble, a carcass or a bank too */ || b.InTrench || b.Riding || b.Role == Role.Flamer) return; ref var s = ref _s[t]; if (s.InTrench) return; var yaw = MathF.Atan2(s.X - b.X, s.Z - b.Z); var mid = (s.Foot + s.Head) * 0.5f;
         for (var side = 1; side >= -1; side -= 2)
         {
             var (x, z) = LeanAt(b, yaw, side); if (!_g.Clear(b.X, eye, b.Z, x, eye, z) || !_g.Clear(x, eye, z, s.X, mid, s.Z) || _cloudN > 0 && Smoked(x, z, s.X, s.Z)) continue; b.Target = t; b.AimAt = 0.5f; b.LeanSide = (byte)(side > 0 ? 2 : 1); return;

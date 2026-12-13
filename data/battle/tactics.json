@@ -31,6 +31,16 @@
       "pace": { "stand": 1, "crouch": 0.42, "prone": 0.15 } },
   "signs": { "_": "v0.3.9 (v039-signs): squads that look alive. The fields are explained in Battle/BattleData.cs (SignsData)",
       "most": 0.5, "underFire": 0.25, "duck": 0.5, "rise": 0.35, "blindFrom": 0.6, "blindAim": 3, "lean": 0.7, "signal": 1.6, "glance": 20, "glanceFor": 2 },
+  "temper": { "_": "v0.3.9 (v039-temper): what a man's own temper does at its ends (BattleData.cs TemperData)", "nerve": 8, "fear": 0.15, "pause": 0.12, "aim": 0.1 },
+  "ranks": { "_": "v0.3.9 (v039-temper): ranks earned by fights lived through, the bars on the shoulder (BattleData.cs RanksData)", "least": 8, "calm": 20,
+    "steps": [
+      { "name": "one",   "fights": 2,  "nerve": 2, "aim": 0.98 },
+      { "name": "two",   "fights": 5,  "nerve": 4, "aim": 0.95 },
+      { "name": "three", "fights": 10, "nerve": 6, "aim": 0.92 },
+      { "name": "four",  "fights": 18, "nerve": 8, "aim": 0.9 }
+    ] },
+  "shelter": { "_": "v0.3.9 (v039-temper): wrecks, rubble and carcasses as cover (BattleData.cs ShelterData)", "wide": 0.6, "long": 1.3, "high": 0.9, "off": 1.2, "squad": 45 },
+  "flanking": { "_": "v0.3.9 (v039-temper): half a squad round the side (BattleData.cs FlankingData)", "every": 6, "men": 6, "least": 2, "per": 1.5, "near": 25, "far": 80, "nerve": 0.6, "out": 24, "ahead": 10, "leash": 30, "gap": 3, "stay": 25 },
   "selfCare": { "_": "Soldiers care for their own lives (Build 5, AB 26). Seconds and metres",
       "lead": 2, "clear": 3, "lane": 1.5, "reach": 8, "every": 3, "squadReach": 12, "crouch": 0.2, "prone": 0.5, "overrun": 2.5, "spent": 0.4, "rest": 30, "rescueSafe": 15, "dangers": 128, "defendReach": 250, "defendNear": 45, "defendBack": 20, "defendAlarm": 15, "jobBack": 1.0, "handsFlee": 30, "handsBack": 20, "backClear": 15, "pinnedCrawl": 3, "trenchClear": 5, "defendPer": 15, "defendMost": 3, "defendQuiet": 20, "shelledR": 6, "shelledFor": 30, "outnumber": 6, "leaveBy": 30, "coverFor": 3, "gasClear": 15, "crowdPose": "crouch", "agreeReach": 60, "shelledNear": 40, "duckFor": 0.6, "sidestepMost": 3, "armsLength": 2.4, "runnerShoots": 5, "crawlSpeed": 0.5, "coverKeep": 3, "crawlLook": 2,
       "flagReach": 600, "flagSafe": 30, "flagThere": 25 },

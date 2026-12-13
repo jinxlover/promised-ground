@@ -157,6 +157,13 @@ public sealed partial class BattleSim
                 var then = 0f; for (var i = 0; i < q.Count; i++) if (_b[q.First + i].Able) then += Score(q.PostX[i], q.PostZ[i], face); then /= able; PutBack(q, 0, 0);
                 if (then - now > bestGain) { bestGain = then - now; to = p; found = true; }
             }
+            for (var k = 0; k < ShelterNear && (uint)(q.I * ShelterNear + k) < (uint)_shelterBy.Length; k++) // v0.3.9 (v039-temper): behind the nearest wrecks, rubble and carcasses
+            {
+                var r = _shelterBy[q.I * ShelterNear + k] - 1; if (r < 0) break; var p = _shelterMid[r] - face * (_shelterHalf[r] + 1.5f); var off = Vector2.Distance(p, here); if (off > reach || off < 3 || InGas(p.X, p.Y) || !InArea(area, ar, p)) continue;
+                _faceAs = face; PostsFor(q, Order.Reinforce, p.X, p.Y, default); _faceAs = default;
+                var then = 0f; for (var i = 0; i < q.Count; i++) if (_b[q.First + i].Able) then += Score(q.PostX[i], q.PostZ[i], face); then /= able; PutBack(q, 0, 0);
+                if (then - now > bestGain) { bestGain = then - now; to = p; found = true; }
+            }
         }
         finally { _faceAs = default; }
         if (!found) return;

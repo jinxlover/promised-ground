@@ -475,7 +475,7 @@ public sealed partial class BattleSim
     {
         ref readonly var t = ref _b[b.Target]; var y = rn.Foot + _rmY[i] + RoomEye; var ty = rn.Foot + _rmY[b.Target] + _d.Kinds[t.Kind].Height * 0.5f;
         float dx = t.FloorX - b.FloorX, dz = t.FloorZ - b.FloorZ, d = MathF.Max(0.3f, MathF.Sqrt(dx * dx + dz * dz)); var pp = _d.People;
-        var spread = gun.Spread * 0.001f / b.Skill * (1 + 1.3f * b.Press) * (b.Nerve < pp.Shaken ? 1.8f : 1) * (d > gun.Good ? d / gun.Good : 1); var yaw0 = MathF.Atan2(dx, dz) + Bell(ref b.Dice) * spread; var pitch = MathF.Atan2(ty - y, d) + Bell(ref b.Dice) * spread * 0.8f;
+        var spread = gun.Spread * 0.001f / b.Skill * (1 + 1.3f * b.Press) * (b.Nerve < pp.Shaken ? 1.8f : 1) * (d > gun.Good ? d / gun.Good : 1) * Wide(b); var yaw0 = MathF.Atan2(dx, dz) + Bell(ref b.Dice) * spread; var pitch = MathF.Atan2(ty - y, d) + Bell(ref b.Dice) * spread * 0.8f;
         var n = gun.Bolt is { Bolts: > 1 } many ? many.Bolts : 1; var fan = n > 1 ? gun.FanDeg * MathF.PI / 180 / (n - 1) : 0; var most = MathF.Min(gun.Most * 1.4f, 40);
         for (var k = 0; k < n; k++) { var a = yaw0 + (k - (n - 1) * 0.5f) * fan; var h = FirstOnLine(i, b, p, rn, new(MathF.Sin(a), MathF.Cos(a)), 0.2f, most, out _); if (h >= 0 && _b[h].Side == Side.Humans) { if (_tick - b.LastDeed > 60) { b.LastDeed = _tick; fx.Decide(i, false, Choice.CheckFire, Why.FriendsTooNear, b.X, b.Z, h); } return false; } }
         var what = WeaponWhat(b.Role); b.Rounds--; var (sn, cs) = MathF.SinCos(s.Yaw); var ground = _g.Walk(b.X, b.Z);

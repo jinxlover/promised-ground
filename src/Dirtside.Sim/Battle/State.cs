@@ -70,6 +70,8 @@ internal struct Body
     public Act Hop; public float HopFor;
     /// <summary>v0.3.9 (v039-signs): he leans out at a corner to shoot (0 no, 1 to his left, 2 to his right); he fires over the top without looking.</summary>
     public byte LeanSide; public bool Blind;
+    /// <summary>v0.3.9 (v039-temper, War/BattleSim.War.Temper.cs): fights he has lived through; the fight he is in: its ticks in contact, and the last of them.</summary>
+    public ushort Fights; public int FightFor, FightAt;
     public int Node; public float X, Z, VX, VZ, Yaw, AimYaw, ActTime, Hp, Full, Pace, Skill, WX, WZ; public ushort PartsLost; public Dice Dice;
     /// <summary>Build 4, thrown by a blast: speed upwards (m/s) and height above the ground (m); 0 when on the ground (the blast-rules track). AimPitch: the gun's or rifle's elevation while driven by hand.</summary>
     public float VY, Air, AimPitch;
@@ -229,6 +231,9 @@ internal sealed class Squad
     public int Lead = -1; public float RallyX = float.NaN, RallyZ = float.NaN; public bool RallyClear; public int CoverUntil, TeamsAt;
     /// <summary>05 H5 step 4: Hopeless set this mark on a squad the commander runs; Commander.Decide reads it and sends just that squad a line back.</summary>
     public bool WantsBack;
+    /// <summary>v0.3.9 (v039-temper, War/BattleSim.War.Flanks.cs): half the squad is out on its side until FlankUntil (a tick; 0: nobody is): which team, where, and the order they went under
+    /// (Since). FlankNext: the tick it may think of it again.</summary>
+    public int FlankUntil, FlankNext, FlankSince; public byte FlankTeam; public float FlankX, FlankZ;
     /// <summary>01 2B: the sergeant wants to settle on the one thread (SergeantTick); 01 3.4: it had seen bugs last look. 05 H8 step 9: the move goes toward the enemy (0 not decided, 1 toward,
     /// 2 away). 05 M-q: the followed vehicle's place at the last send. Made again after a load (harmless).</summary>
     [Made("v0.3.1: decided again after a load")] public bool WantsSettle, HadSeen; [Made("v0.3.1: decided again after a load")] public byte Toward;
