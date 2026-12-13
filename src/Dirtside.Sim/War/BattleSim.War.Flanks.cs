@@ -18,7 +18,7 @@ public sealed partial class BattleSim
         var f = _d.Flanking; var every = Math.Max(1, (int)(f.Every * ISimView.TicksPerSecond)); var closest = float.MaxValue; for (var n = 0; n < q.SeenN; n++) closest = MathF.Min(closest, q.SeenAt[n]);
         if (q.FlankUntil != 0)
         {
-            if (MayFlank(q) && q.Since == q.FlankSince && _tick < q.FlankUntil && q.SeenN > 0 && closest >= f.Near * 0.6f) return;
+            if (MayFlank(q) && q.Since == q.FlankSince && _tick < q.FlankUntil && q.SeenN > 0 && closest >= f.Back) return;
             q.FlankUntil = 0; q.FlankNext = (int)_tick + every; return;
         }
         if (_tick < q.FlankNext || f.Stay <= 0 || q.Crowd == 0 || q.SeenN == 0) return; q.FlankNext = (int)_tick + every;

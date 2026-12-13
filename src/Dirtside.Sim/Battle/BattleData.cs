@@ -67,8 +67,8 @@ public sealed partial class BattleData
     public sealed record ShelterData(float Wide = 0.6f, float Long = 1.3f, float High = 0.9f, float Off = 1.2f, float Squad = 45);
     /// <summary>Half a squad round the side. Every: seconds between thoughts of it; Men: able men it needs; Least: men who must be free to go; Per: at most so many bugs in sight a man; Near, Far: the
     /// bugs at least and at most so far (m); Nerve: share of ordinary courage the squad needs; Out, Ahead: how far to the side and forward (m); Leash: never further than that; Gap: m between them;
-    /// Stay: seconds at most (0: never).</summary>
-    public sealed record FlankingData(float Every = 6, int Men = 6, int Least = 2, float Per = 1.5f, float Near = 25, float Far = 80, float Nerve = 0.6f, float Out = 24, float Ahead = 10, float Leash = 30, float Gap = 3, float Stay = 25);
+    /// Stay: seconds at most (0: never); Back: they come back when a bug is this near the squad (m).</summary>
+    public sealed record FlankingData(float Every = 6, int Men = 6, int Least = 2, float Per = 1.5f, float Near = 25, float Far = 80, float Nerve = 0.6f, float Out = 24, float Ahead = 10, float Leash = 30, float Gap = 3, float Stay = 25, float Back = 15);
     public sealed record SignsData(float Most = 0.5f, float UnderFire = 0.25f, float Duck = 0.5f, float Rise = 0.35f, float BlindFrom = 0.6f, float BlindAim = 3, float Lean = 0.7f, float Signal = 1.6f, float Glance = 20, float GlanceFor = 2);
 
     public sealed record PeopleData(float Nerve, float Shaken, float Broken, float Mend, float NerveBack, float LeaderBack, float MateDown, float LeaderDown, float Near, float ShellNear, float PressFade, float Pinned, float Down, float DownBlast,

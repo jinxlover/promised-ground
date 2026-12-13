@@ -1014,14 +1014,15 @@
       "men":        { "name": "Men the squad needs", "means": "Able to fight.", "range": [2, 60] },
       "least":      { "name": "Men who must be free to go", "means": "", "range": [1, 30] },
       "per":        { "name": "At most so many bugs a man", "means": "With more in sight nobody leaves.", "range": [0.1, 10] },
-      "near":       { "name": "Bugs at least so far (m)", "means": "They come back when one gets much closer.", "range": [5, 100] },
+      "near":       { "name": "Bugs at least so far (m)", "means": "With one nearer nobody leaves.", "range": [5, 100] },
       "far":        { "name": "Bugs at most so far (m)", "means": "", "range": [10, 200] },
       "nerve":      { "name": "Courage the squad needs", "means": "Share of an ordinary soldier's.", "unit": "%", "range": [0, 1.5] },
       "out":        { "name": "To the side (m)", "means": "", "range": [5, 100] },
       "ahead":      { "name": "And forward (m)", "means": "", "range": [0, 60] },
       "leash":      { "name": "Never further from the squad than (m)", "means": "", "range": [5, 100] },
       "gap":        { "name": "Room between them (m)", "means": "", "range": [1, 15] },
-      "stay":       { "name": "Back after (s)", "means": "0: never go.", "range": [0, 300] } } },
+      "stay":       { "name": "Back after (s)", "means": "0: never go.", "range": [0, 300] },
+      "back":       { "name": "Back when a bug is within (m)", "means": "Of the squad.", "range": [0, 100] } } },
     { "tab": "Soldiers", "group": "Hit and still standing", "at": "tactics.people", "track": "v039-motions", "numbers": {
       "flinch":     { "name": "Seconds a man flinches when hit", "means": "From a bullet or spit he lives through. He stops for that long. 0: never.", "range": [0, 2] } } },
     { "tab": "Soldiers", "group": "The wounded", "at": "tactics.people", "numbers": {

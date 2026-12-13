@@ -31,7 +31,7 @@ public sealed partial class BattleSim
         for (var r = 0; r < list.Length; r++)
         {
             ref readonly var k = ref list[r]; var number = k.Used ? k.Number : 0; if (number == 0 && _shelterOf[r] == 0 && _wreckUp[r] == 0) continue;
-            if (_wreckUp[r] != 0 && _wreckUp[r] != number) { _g.Stand(_wreckBlock[r], false, WreckKeys + r, -1); _wreckUp[r] = 0; w.CoverVersion++; }
+            if (_wreckUp[r] != 0 && (_wreckUp[r] != number || _wreckBlock[r].X != k.X || _wreckBlock[r].Z != k.Z)) { _g.Stand(_wreckBlock[r], false, WreckKeys + r, -1); _wreckUp[r] = 0; w.CoverVersion++; }
             if (number == 0) { _shelterOf[r] = 0; continue; } var mid = new Vector2(k.X, k.Z);
             if (_shelterOf[r] != number || _shelterMid[r] != mid) any |= Shelters(r, k, mid); else any = true;
         }
