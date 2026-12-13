@@ -286,7 +286,11 @@ public enum GroundShape : byte
 
 /// <summary>Something that happened in one tick: what effects and sound are made from.</summary>
 public readonly record struct Happening(HappeningKind Kind, float At, int Body, int Other, ushort What, double X, double Z, float Lift,
-    Vector3 From, float Size);
+    Vector3 From, float Size)
+{
+    /// <summary>Other of a Smoke or Gas (v0310-cover): an aircraft's fans blew that cloud away. Nothing new has burst.</summary>
+    public const int BlownAway = -2;
+}
 
 /// <summary>What a kind of body or place is called and how big it is; models and clips are found by <see cref="Name"/>.</summary>
 public sealed record KindInfo(string Name, Side Side, bool IsPlace, float Radius, float Height, IReadOnlyList<string> Looks, IReadOnlyList<string> Parts)

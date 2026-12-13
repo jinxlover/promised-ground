@@ -49,7 +49,7 @@ public sealed partial class BattleSim
         for (var n = 0; n < _houses.Length; n++)
         {
             var h = _houses[n]; if (h.Used == 0 || h.Able == 0 || !h.Awake || h.Plan is Plan.Leave or Plan.Back) continue;
-            for (var c = 0; c < _poolN; c++) if (!_box[n].Far(_litX[c], _litZ[c], _litR[c])) for (var i = h.First; i < h.First + h.Used; i++) { ref var b = ref _b[i]; if (!b.Able || b.Gone) continue; float dx = b.X - _litX[c], dz = b.Z - _litZ[c]; if (dx * dx + dz * dz <= _litR[c] * _litR[c]) return true; }
+            for (var c = 0; c < _poolN; c++) if (!_box[n].Far(_litX[c], _litZ[c], _litR[c])) for (var i = h.First; i < h.First + h.Used; i++) { ref var b = ref _b[i]; if (!b.Able || b.Gone) continue; float dx = b.X - _litX[c], dz = b.Z - _litZ[c]; if (dx * dx + dz * dz <= _litR[c] * _litR[c] && !CrewBlind(c, b.X, b.Z) /* v0.3.10 (v0310-cover) */) return true; }
             foreach (var s in _w!.Buildings)
             {
                 if (s.Side != Side.Humans || !s.Stands || _box[n].Far(s.X, s.Z, reach + 8)) continue; var d = KindOf(s); var r = reach + MathF.Max(d.HalfWide, d.HalfDeep);

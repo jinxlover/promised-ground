@@ -179,6 +179,15 @@ public sealed class LiveVolumes : VolumePass.IFeed
     public bool Gas(Vector3 at, float size, float seconds, double start, int owner, ref Sim.Dice d) =>
         Lasting(_white, at - new Vector3(0, 0.45f, 0), Math.Clamp(size / 6f, 0.4f, 2.5f), d.Range(0.7f, 0.9f), seconds, start, owner, new Vector3(0.95f, 0.92f, 0.72f), 1, 0.22f, 0, 0.25f, ref d, tall: 0.45f);
 
+    /// <summary>v0.3.10 (v0310-cover): the white smoke (or the gas) that stands here is gone in so many seconds, if it wasn't sooner. None stands here: nothing. The orange marker, told by its height, stays.</summary>
+    public void BlownAway(Vector3 at, float seconds, bool gas, double start)
+    {
+        for (var i = 0; i < _slots.Length; i++)
+        {
+            ref var o = ref _slots[i]; if (!o.Used || o.Play != Play.Loop || o.Asset != _white || (gas ? o.Tall >= 1 : o.Tall != 1) || Vector2.DistanceSquared(new(o.At.X, o.At.Z), new(at.X, at.Z)) >= 4) continue; o.Life = MathF.Min(o.Life, (float)(start - o.Start) + seconds);
+        }
+    }
+
     private bool Lasting(int asset, Vector3 at, float scale, float rate, float seconds, double start, int owner, Vector3 tint, float glow, float kind, float light, float lean, ref Sim.Dice d, float tall = 1, bool haze = true)
     {
         for (var i = 0; i < _slots.Length; i++)
