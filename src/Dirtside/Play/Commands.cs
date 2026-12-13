@@ -146,7 +146,7 @@ public sealed partial class Commands : IPlayPart
     /// <summary>Our group under the mouse, or -1; and the body there, of any side.</summary>
     private int Under(PlayContext c, Vector2 mouse, out int body)
     {
-        if (Ours(c, mouse) is >= 0 and var own) { body = own; return c.Battle.GroupOf(own); } body = c.Pick(mouse, 16); if (body >= 0 && c.Battle.GroupOf(body) is >= 0 and var g && Find(g) is >= 0 and var i && Mine(_g[i])) return g; if (c.Ground(mouse) is not { } at) return -1;
+        if (Ours(c, mouse) is >= 0 and var own) { body = own; return c.Battle.GroupOf(own); } body = c.Pick(mouse, 16); if (body >= 0 && Aloft(c, body)) body = -1; /* v0.3.10: the aircraft answers for those inside it */ if (body >= 0 && c.Battle.GroupOf(body) is >= 0 and var g && Find(g) is >= 0 and var i && Mine(_g[i])) return g; if (c.Ground(mouse) is not { } at) return -1;
         // A gun is as good as its crew.
         foreach (ref readonly var p in c.Battle.Places) { if (p.Side != _me || (p.X - at.X) * (p.X - at.X) + (p.Z - at.Y) * (p.Z - at.Y) > 9) continue; var kind = GunKind(c, p); if (kind is { } k) for (var n = 0; n < _n; n++) if (_g[n].Kind == k && _g[n].Able > 0) return _g[n].Number; }
         return -1;
@@ -156,11 +156,15 @@ public sealed partial class Commands : IPlayPart
     {
         if (_eye == default || _bugs) return -1; var best = -1; var least = 16f * 16; foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != _me || (b.Act == Act.Dead || b.Downed) || c.Battle.GroupOf(b.Id) < 0) continue; var at = Where(c, b); var v = Vector4.Transform(c.Live.Place(at.X, at.Y, b.Lift + 0.9f), _eye); if (v.W < 0.3f) continue;
+            if (b.Side != _me || (b.Act == Act.Dead || b.Downed) || InCraft(b) || c.Battle.GroupOf(b.Id) < 0) continue; var at = Where(c, b); var v = Vector4.Transform(c.Live.Place(at.X, at.Y, b.Lift + 0.9f), _eye); if (v.W < 0.3f) continue;
             var d = Vector2.DistanceSquared((new Vector2(v.X, v.Y) / v.W / _share + Vector2.One) / 2 * _ui, mouse); if (d < least) { least = d; best = b.Id; }
         }
         return best;
     }
+    /// <summary>v0.3.10: he sits in an aircraft (or is on its ramp or rope). A click or a box on the land never takes him: an order to one man in there does nothing, and an order to a whole Medic team takes it off its aircraft.
+    /// Such a squad is taken by its card, its number or its own sign.</summary>
+    private static bool InCraft(in BodyView b) => b.Where == WhereIs.Aircraft;
+    private static bool Aloft(PlayContext c, int body) { foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) return InCraft(b); return false; }
     private static GroupKind? GunKind(PlayContext c, in PlaceView p) => c.Battle.Kinds[p.Kind].Name switch { "gun_howitzer" => GroupKind.Howitzers, "gun_mortar" => GroupKind.Mortars, _ => null };
 
     private void Choose(PlayContext c, PlayInput input)
@@ -182,7 +186,7 @@ public sealed partial class Commands : IPlayPart
         // Item 24: a box over men takes those men; a squad whose every man is inside is taken whole. Guns, crews, trucks, workers, Ploughs and tanks are always whole.
         _boxN = _boxHandsN = 0; foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != _me && !_bugs || (b.Act == Act.Dead || b.Downed) || !Within(q, new Vector2((float)b.X, (float)b.Z))) continue;
+            if (b.Side != _me && !_bugs || (b.Act == Act.Dead || b.Downed) || InCraft(b) || !Within(q, new Vector2((float)b.X, (float)b.Z))) continue;
             if (c.Battle.GroupOf(b.Id) is not (>= 0 and var g)) { if (Labourer(b) && !b.Broken && _boxHandsN < _boxHands.Length) _boxHands[_boxHandsN++] = b.Id; continue; } // v0.3.2 (v032-workers): labourers, taken below when no soldier is
             if (!ManKind(g)) { Whole(g); continue; } if (b.Broken) continue; if (_boxN < _box.Length) _box[_boxN++] = b.Id;
         }
@@ -359,7 +363,7 @@ public sealed partial class Commands : IPlayPart
         switch (_hand)
         {
             case Hand.Aim: if (input.LeftPressed && _at is { } a) { _from = a; _press = input.Mouse; _hand = Hand.Draw; Aim(c, a); if (input.LeftReleased) DrawnFire(c, a); Take(input); } else if (_at is { } p) { _from = null; Aim(c, p); } else _fires.Clear(); break;
-            case Hand.Draw: if (input.Lost) { _hand = Hand.Aim; break; } if (_at is { } b) Aim(c, b); if (input.LeftReleased || !input.LeftDown) { DrawnFire(c, null); Take(input); } break; // v0.3.2 (v032-guns): a Walk's front drawn: next, where it ends (CommandsWalk.cs)
+            case Hand.Draw: if (c.MapOpen || c.ResearchOpen || input.LeftGone /* v0.3.10: as a call being drawn: he never let go over the ground, so nothing fires */) { _hand = Hand.Aim; _from = null; break; } if (_at is { } b) Aim(c, b); if (input.LeftReleased) { DrawnFire(c, null); Take(input); } break; // v0.3.2 (v032-guns): a Walk's front drawn: next, where it ends (CommandsWalk.cs)
             case Hand.Sure: // Our own are inside: only a hand that stays on it for a second fires.
                 if (input.LeftPressed) { _pressOnGround = _at is not null; _press = input.Mouse; _held = 0; } if (!input.LeftDown) { _held = 0; _pressOnGround = false; } else if (_pressOnGround) { _held += input.Dt; if (Vector2.Distance(_press, input.Mouse) > 25 && c.Ground(_press) is { } n) { _from = n; _hand = Hand.Draw; } else if (_held >= HoldSeconds) Shoot(c); } Take(input); break;
         }
@@ -461,7 +465,7 @@ public sealed partial class Commands : IPlayPart
         var n = 0; foreach (var g in _chosen) if (n < _convert.Length && ManKind(g) && !Partial(g)) _convert[n++] = g; if (n == 0) return;
         foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != Side.Humans || (b.Act == Act.Dead || b.Downed) || b.Broken) continue; var g = c.Battle.GroupOf(b.Id); if (Array.IndexOf(_convert, g, 0, n) < 0) continue; if (!AddMan(b.Id, g)) break;
+            if (b.Side != Side.Humans || (b.Act == Act.Dead || b.Downed) || b.Broken || InCraft(b)) continue; var g = c.Battle.GroupOf(b.Id); if (Array.IndexOf(_convert, g, 0, n) < 0) continue; if (!AddMan(b.Id, g)) break;
         }
     }
 
@@ -483,7 +487,7 @@ public sealed partial class Commands : IPlayPart
         if (!add) ClearAll(); else ToMen(c); var full = false;
         foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != Side.Humans || b.Role != role || (b.Act == Act.Dead || b.Downed) || b.Broken || !Seen(c, (float)b.X, (float)b.Z, b.Lift + 0.9f)) continue; var g = c.Battle.GroupOf(b.Id); if (g < 0 || !ManKind(g)) continue;
+            if (b.Side != Side.Humans || b.Role != role || (b.Act == Act.Dead || b.Downed) || b.Broken || InCraft(b) || !Seen(c, (float)b.X, (float)b.Z, b.Lift + 0.9f)) continue; var g = c.Battle.GroupOf(b.Id); if (g < 0 || !ManKind(g)) continue;
             if (!AddMan(b.Id, g)) { full = true; break; }
         }
         if (full) Say($"{_men.Length} men at most"); c.Deeds.Did("select job");
