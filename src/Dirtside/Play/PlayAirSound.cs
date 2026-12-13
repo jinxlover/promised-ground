@@ -286,8 +286,8 @@ public sealed class PlayAirSound
     }
     private static bool Near(in Spot s, double x, double z, float within) { var dx = s.X - x; var dz = s.Z - z; return dx * dx + dz * dz < within * within; }
 
-    /// <summary>A big burst: its earth comes down a little later.</summary>
-    public void Rains(in Happening h, float db) => Play(_rain, new Vector3((float)h.X, _sim!.Ground(h.X, h.Z) + 1, (float)h.Z), _now + h.At * Dt + _k.RainAfter, db);
+    /// <summary>A big burst: its earth comes down a little later. It has gone off, so nothing is held back for it any more.</summary>
+    public void Rains(in Happening h, float db) { _held = default; Play(_rain, new Vector3((float)h.X, _sim!.Ground(h.X, h.Z) + 1, (float)h.Z), _now + h.At * Dt + _k.RainAfter, db); }
 
     /// <summary>A cloud that comes from a can an aircraft dropped, not from a shell.</summary>
     public bool FromCan(in Happening h)
