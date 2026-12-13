@@ -36,7 +36,7 @@ public sealed partial class BattleSim
     /// <summary>Whether this group could go into what stands at X, Z if told now. Uses <see cref="EnterTarget"/>'s finder, as the order does. Asking changes nothing.</summary>
     public EnterGuess CanEnter(int group, float x, float z)
     {
-        if (_w is null || (uint)group >= (uint)Infantry || !float.IsFinite(x) || !float.IsFinite(z) || !EnterAt(x, z, out var s, out var truck)) return new(false, 0, "");
+        if (_w is null || (uint)group >= (uint)Infantry || !float.IsFinite(x) || !float.IsFinite(z)) return new(false, 0, ""); if (!EnterAt(x, z, out var s, out var truck)) return LifterGuess(_squads[group], x, z); // v0.3.10 (v0310-medics-lifter): or a Lifter Mach 1 (BattleSim.War.CraftMedics.cs)
         var q = _squads[group]; var isTruck = truck >= 0; if (!OnFoot(q)) return new(false, 0, "Men on foot only", isTruck);
         var able = 0; for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m == q || q.Band >= 0 && m.Band == q.Band) able += Goers(m); } if (able == 0) return new(false, 0, "Nobody left to go in", isTruck);
         if (isTruck)
@@ -53,10 +53,10 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The one finder of what stands at X, Z to go into, for the cursor and the order alike: our finished bunker (its Number; whether there is room is for each group), or our cargo
-    /// truck (its body). False: neither.</summary>
+    /// truck (its body). False: neither. v0.3.10: true with neither of them: one of our lifters stands there.</summary>
     private bool EnterTarget(float x, float z, out int building, out int truck)
     {
-        building = truck = -1; if (!EnterAt(x, z, out var s, out var t)) return false;
+        building = truck = -1; if (!EnterAt(x, z, out var s, out var t)) return LifterAt(x, z, false) >= 0; /* v0.3.10 (v0310-medics-lifter): neither of the two, but nothing is laid out there */
         if (t >= 0) { if (Hauler(_b[t]) && !_w!.Rides[t - FirstTruck].Armed && !_w.Rides[t - FirstTruck].Plough) truck = t; return truck >= 0; }
         if (s is { Side: Side.Humans, Stands: true, Men: not null } || s is not null && HasRooms(s)) building = s.Number; return building >= 0;
     }
@@ -78,7 +78,7 @@ public sealed partial class BattleSim
     /// <summary>A Move or Attack with What = 2 (from <see cref="GiveHands"/>, the idle look for cover and the meeting point). False: there is nothing to go into (or it can't be), and it is taken as an ordinary move.</summary>
     private bool Enter(Squad q, in Told o)
     {
-        if (_w is null || !OnFoot(q) || !EnterAt(o.X, o.Z, out var s, out var truck)) return false; var order = o.Kind == OrderKind.Attack ? Order.Counter : Order.Reinforce;
+        if (_w is null || !OnFoot(q)) return false; if (!EnterAt(o.X, o.Z, out var s, out var truck)) return BoardsLifter(q, o); /* v0.3.10 (v0310-medics-lifter): before anybody reads a building that isn't there */ var order = o.Kind == OrderKind.Attack ? Order.Counter : Order.Reinforce;
         if (truck >= 0) return Board(q, truck, order);
         if (HasRooms(s!)) { EnterRooms(q, s!, order, o); return q.Enter == s!.Number; } // v0.1.2 (rooms W4): clear it or hold it (BattleSim.War.Clear.cs)
         if (s!.Side != Side.Humans || !s.Stands || s.Men is null || PlacesIn(KindOf(s), s.Men.Length) == 0 || PortsGassed(s)) return false;
@@ -125,7 +125,7 @@ public sealed partial class BattleSim
     /// <summary>The ghosts of such an order: each man at the place inside he would take, the rest where they would take cover (from <see cref="CopyPosts(ReadOnlySpan{Told}, Span{PostGuess})"/>). False: as an ordinary move.</summary>
     private bool EnterPosts(in Told o, Span<PostGuess> into, out int n)
     {
-        n = 0; if (_w is null || (uint)o.Group >= (uint)Infantry || !EnterAt(o.X, o.Z, out var s, out var truck)) return false; var q = _squads[o.Group]; if (!OnFoot(q)) return false;
+        n = 0; if (_w is null || (uint)o.Group >= (uint)Infantry) return false; if (!EnterAt(o.X, o.Z, out var s, out var truck)) return LifterPosts(o, into, out n); /* v0.3.10 (v0310-medics-lifter) */ var q = _squads[o.Group]; if (!OnFoot(q)) return false;
         if (truck >= 0)
         {
             ref readonly var r = ref _w.Rides[truck - FirstTruck]; if (r.Armed || r.Plough || !Hauler(_b[truck]) || r.Lift != Lift.None && r.Holds != q.I) return false; ref readonly var t = ref _b[truck];

@@ -97,7 +97,10 @@ public sealed partial class BattleData
         float GunHit = 1.05f, float GunLeast = 0.15f, float GunMost = 0.9f, float GunLoose = 0.03f);
     /// <summary>A Lifter Mach 1 with a Medic team aboard.</summary>
     public sealed record MedicLiftData(float Reach = 4000, float Alone = 10, float BedFar = 300, float Group = 40, float Doors = 60, float Waits = 8, float Clear = 80,
-        int LeaveBugs = 5, float LeaveNear = 60, float Again = 180, float Health = 0.6f, float Door = 40);
+        int LeaveBugs = 5, float LeaveNear = 60, float Again = 180, float Health = 0.6f, float Door = 40,
+        /* v0310-medics-lifter: at home its doors open for one of the team this near (m), and it doesn't leave while one is this near (m); the longest it stands by the beds with nothing done (s); with a stretcher: m/s up and down its
+           ramp, s to turn at the rack, s to turn about on the ground */
+        float Comes = 30, float BayNear = 60, float Stays = 120, float RackPace = 1.3f, float RackTurn = 0.5f, float Swing = 2.5f);
     /// <summary>What a sergeant asks for and how often.</summary>
     public sealed record AsksData(float Lasts = 5, int Pressed = 25, float PressedNear = 80, int Crowd = 40, float CrowdNear = 300, float HardNear = 400, int Wounded = 3,
         float WoundedFor = 120, float Rounds = 0.25f, float Twice = 180, float Leaves = 90, float Shown = 25, float Marked = 60, float Quiet = 30, float Squad = 120, float Apart = 150,

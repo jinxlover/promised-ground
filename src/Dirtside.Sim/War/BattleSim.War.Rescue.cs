@@ -78,7 +78,7 @@ public sealed partial class BattleSim
         {
             if (_task[i].Duty != Duty.Help || _task[i].Other != v || !BleedsOut(s) || s.Carrier >= 0 && s.Carrier != i || _carer[v] >= 0 || !has && (CountNear(s.X, s.Z, 7, Side.Bugs) > 0 || InDanger(s.X, s.Z))) return false; _carer[v] = i; return true;
         }
-        if (!WaitsForMedic(s) || _inBay[v]) return false; var bugs = _medicCalm[i] <= 0; // bugs came near before they had him up: they stay with their squad
+        if (!WaitsForMedic(s) || _inBay[v]) return false; var bugs = _medicCalm[i] <= 0 && !TeamStays(i) /* v0310-medics-lifter */; // bugs came near before they had him up: they stay with their squad
         if (_medicJob[i] == MedBack) { if (_bearer[v] >= 0 || bugs && s.Helper2 != i + 1) return false; _bearer[v] = i; return true; }
         if (_carer[v] >= 0 || s.Carrier >= 0 && !has || !has && bugs) return false; _carer[v] = i; return true;
     }
@@ -103,7 +103,7 @@ public sealed partial class BattleSim
     /// <summary>The front bearer, once a second: where to, lift, take or lose the second man, in at the door. False: there is nowhere to take him.</summary>
     private bool Bears(int i, ref Body b, BattleData.MedicsData m)
     {
-        var v = _medicFor[i]; if (v < 0) return false; ref var s = ref _b[v]; var to = CareTo(_medicWard[i], _squads[b.Group].Trade == Trade.Medics, s.X, s.Z, true); if (to == -1) return false; _medicWard[i] = to; var j = _bearer[v]; var gap = MathF.Max(1, m.Gap);
+        var v = _medicFor[i]; if (v < 0) return false; ref var s = ref _b[v]; var to = CareToOf(v, _medicWard[i], _squads[b.Group].Trade == Trade.Medics, s.X, s.Z, true); /* v0310-medics-lifter: up its ramp, if it has come for him */ if (to == -1) return false; _medicWard[i] = to; var j = _bearer[v]; var gap = MathF.Max(1, m.Gap);
         if (b.Carries != v)
         {
             if (!Within2(b, s.X, s.Z, 1.8f) || s.Carrier >= 0) return true; var near = j >= 0 && Within2(_b[j], s.X, s.Z, 2.5f); if (j >= 0 && !near && (b.Work += 1) < m.WaitFor) return true; // the other is on his way
@@ -140,7 +140,7 @@ public sealed partial class BattleSim
     {
         if (b.Role != Role.Medic || b.Side != Side.Humans || !b.Able || b.Broken || b.Riding || b.Within >= 0 || b.Carries >= 0 || b.Load != 0 || b.Press > 0.5f || b.KnockUntil > _tick || b.Killer != 0 || (uint)b.Group >= (uint)Infantry || IsAlone(i) || i == _steerI) return false;
         if (_medicFor[i] >= 0 && !(bind && _medicJob[i] >= MedBear && (_medicJob[i] != MedBack || _b[_medicFor[i]].Helper2 != i + 1)) || _task[i].Duty is Duty.Fetch or Duty.Build or Duty.Carry) return false;
-        var q = _squads[b.Group]; return !Hurried(q) && !q.Carried && q.Enter < 0 && q.Inside <= 2 && !(q.Near > 0 && OnTheMove(q));
+        var q = _squads[b.Group]; return !Hurried(q) && (LivesAboard(q) ? TeamWorks(q) /* v0310-medics-lifter: its team, on the ground */ : !q.Carried) && q.Enter < 0 && q.Inside <= 2 && !(q.Near > 0 && OnTheMove(q));
     }
 
     /// <summary>How far this medic is from the man if he may go to him, else a very large number. A Medic team works round the place it was sent to, its own order first; a squad's medic stays near.</summary>
@@ -169,8 +169,8 @@ public sealed partial class BattleSim
         if (InDanger(s.X, s.Z)) return; var first = _carer[v] < 0; var best = -1; var bd = float.MaxValue; var to = -1;
         for (var k = 0; k < _medicsN; k++)
         {
-            var i = _medics[k]; ref readonly var b = ref _b[i]; if (i == v || _medicCalm[i] < m.Calm || !FreeMedic(i, b, false)) continue; var d = CareWay(b, v, s, m.Reach); if (d >= bd) continue;
-            if (first) { var at = CareTo(-1, _squads[b.Group].Trade == Trade.Medics, s.X, s.Z, beds > 0); if (at == -1) continue; to = at; } bd = d; best = i;
+            var i = _medics[k]; ref readonly var b = ref _b[i]; if (i == v || _medicCalm[i] < m.Calm && !TeamStays(i) || !FreeMedic(i, b, false) || !TeamCarries(i, v, first) /* v0310-medics-lifter: whose man he is */) continue; var d = CareWay(b, v, s, m.Reach); if (d >= bd) continue;
+            if (first) { var at = CareToOf(v, -1, _squads[b.Group].Trade == Trade.Medics, s.X, s.Z, beds > 0); if (at == -1) continue; to = at; } bd = d; best = i;
         }
         if (best < 0) return; if (first && to >= 0) beds--; Take(best, v, first ? MedBear : MedBack, first ? to : -1); _task[best] = new Task { Duty = Duty.Help, Other = v, Why = Why.Bleeding, X = s.X, Z = s.Z, Node = -1 };
         Log(_b[best].Id, false, Side.Humans, Choice.Help, s.Asleep ? Why.Asleep : Why.Healing, s.X, s.Z, s.Id);
@@ -233,7 +233,7 @@ public sealed partial class BattleSim
     partial void TendOrder(in Told o)
     {
         if ((uint)o.Group >= (uint)Infantry || _squads[o.Group] is not { Trade: Trade.Medics, Able: > 0 } q || (uint)o.Group >= (uint)_tendTo.Length) return; var v = SlotOf(o.Man); if (v < 0 || v >= FirstBug) return;
-        ref readonly var s = ref _b[v]; if (s.Side != Side.Humans || !BleedsOut(s) && !WaitsForMedic(s) || InBay(v)) return; _tendTo[q.I] = s.Id + 1; q.HasLast = false; q.LineState = 0; /* sent to a man: an older move is over, so after falling back they don't walk off to it */ if ((uint)v < (uint)_careAsk.Length) _careAsk[v] = 0;
+        ref readonly var s = ref _b[v]; if (s.Side != Side.Humans || !BleedsOut(s) && !WaitsForMedic(s) || InBay(v)) return; _tendTo[q.I] = s.Id + 1; q.HasLast = false; q.LineState = 0; /* sent to a man: an older move is over, so after falling back they don't walk off to it */ if ((uint)v < (uint)_careAsk.Length) _careAsk[v] = 0; if (TeamTends(q)) return; /* v0310-medics-lifter: they fly there */
         var edge = _g.Half - 6; float x = Math.Clamp(s.X, -edge, edge), z = Math.Clamp(s.Z, -edge, edge); GiveHands(q, new Told(OrderKind.Move, q.I, x, z), x, z);
     }
 
@@ -254,10 +254,10 @@ public sealed partial class BattleSim
         if (b.Carries == v)
         {
             var slot = _medicWard[i]; if (slot == -1 || slot >= _w!.Buildings.Count) { Move(i, ref b, 0, 0, false); Do(ref b, two > 0 ? Act.BearFront : Act.DragMan); return true; } // StepMedics finds him a bed within the second
-            var (dx, dz) = CareDoor(slot); var yaw = b.Yaw; GoTo(i, ref b, dx, dz, -1, two > 0 ? run * m.Carry : _d.People.Drag, 1.5f); b.Job = two > 0 ? BodyJob.CarryingStretcher : BodyJob.PullingBack;
+            var (dx, dz) = CareDoor(slot); RoundHull(b, ref dx, ref dz); /* v0310-medics-lifter */ var yaw = b.Yaw; GoTo(i, ref b, dx, dz, -1, two > 0 ? run * m.Carry : _d.People.Drag, 1.5f); b.Job = two > 0 ? BodyJob.CarryingStretcher : BodyJob.PullingBack;
             if (two > 0) Do(ref b, b.Climb > 0 ? Act.Emerge : Act.BearFront); else DragsOn(ref b, yaw); return true;
         }
-        if (s.Inside) return false; b.Job = BodyJob.Rescuing; if (GoTo(i, ref b, s.X, s.Z, s.InTrench ? s.Node : -1, run, job == MedBack ? 1.6f : 1.2f)) { b.Yaw = Turn(b.Yaw, MathF.Atan2(s.X - b.X, s.Z - b.Z), 5 * Dt); Do(ref b, Act.Tend); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return true; // beside him: lifted within the second
+        if (s.Inside) return false; b.Job = BodyJob.Rescuing; float gx = s.X, gz = s.Z; RoundHull(b, ref gx, ref gz); /* v0310-medics-lifter */ if (GoTo(i, ref b, gx, gz, s.InTrench ? s.Node : -1, run, job == MedBack ? 1.6f : 1.2f)) { b.Yaw = Turn(b.Yaw, MathF.Atan2(s.X - b.X, s.Z - b.Z), 5 * Dt); Do(ref b, Act.Tend); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return true; // beside him: lifted within the second
     }
 
     /// <summary>He drags: walking backwards, his face to the man he has by the collar. yaw: how he faced before this step.</summary>
