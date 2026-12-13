@@ -120,7 +120,7 @@ public sealed partial class BattleSim
         {
             if (HangarOf(h) is not { Stands: true, Doomed: false, Alight: <= 0 } s) continue; for (var b = 0; b < 2; b++)
             {
-                ref readonly var y = ref _bays[h * 2 + b]; if (CraftAt(y.Craft) is not (var j and >= 0) || _craft[j].Hp <= 0 || !NeedsRun(CraftKindOf(_craft[j])) || !(InBay(_craft[j], _hangars[h]) || _craft[j].Beside || _craft[j].Goes == CraftGoes.Beside) || _craft[j].Task != CraftTask.None || y.Fixed != CraftLoad.Crew && y.Fixed != load || load > CraftLoad.Cannon && PassesFor(_craft[j], load) <= 0) continue;
+                ref readonly var y = ref _bays[h * 2 + b]; if (CraftAt(y.Craft) is not (var j and >= 0) || _craft[j].Hp <= 0 || !NeedsRun(CraftKindOf(_craft[j])) || !(InBay(_craft[j], _hangars[h]) || _craft[j].Beside || _craft[j].Goes == CraftGoes.Beside) || _craft[j].Task != CraftTask.None || _strike[j].Call != 0 /* v0310-strike: kept for a line already */ || y.Fixed != CraftLoad.Crew && y.Fixed != load || load > CraftLoad.Cannon && PassesFor(_craft[j], load) <= 0) continue;
                 if (!(Laden(_craft[j]) && _craft[j].Load == load && _craft[j].Passes > 0) && ShortOf(s, JobPrice(load == CraftLoad.Cannon ? BayJob.Belts : BayJob.Hang, _craft[j], load)) != BayWait.None) continue; var t = ReadyIn(j, load) + WayBack(_craft[j], _hangars[h]); if (t < best) { best = t; k = j; }
             }
         }

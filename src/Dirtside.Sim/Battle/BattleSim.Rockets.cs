@@ -11,7 +11,8 @@ namespace Dirtside.Sim.Battle;
 public sealed partial class BattleSim
 {
     /// <summary>A rocket in the air: where and which way it left the tube (Y: height in the world), how long ago, and who fired it (a place in the body list, and his Id).
-    /// Kind (Build 5): 0 a launcher's rocket (weapons.json launcher.rocket), 1 the Sower's (weapons.json salvo: its own motor, its burst and the fire it leaves).</summary>
+    /// Kind (Build 5): 0 a launcher's rocket (weapons.json launcher.rocket), 1 the Sower's (weapons.json salvo: its own motor, its burst and the fire it leaves).
+    /// v0.3.10 (v0310-strike): 2 an aircraft's (the Sower's motor, its own burst, no fire): Id is then the aircraft's Number, By the man who pointed.</summary>
     internal struct RocketFlight { public float X, Y, Z, DX, DY, DZ, Age; public int By, Id; public byte Kind; }
 
     /// <summary>The most rockets in the air at once. A hundred launchers and six Sowers rippling together still fit; past it a rocket fizzles in the tube (counted in <see cref="RocketsLost"/>).</summary>
@@ -87,7 +88,7 @@ public sealed partial class BattleSim
         if (_rocketN == 0) return; var launcher = Motor; var salvo = SalvoMotor; var edge = _g.Half - 1; var k = 0;
         while (k < _rocketN)
         {
-            ref var r = ref _rockets[k]; var m = r.Kind == 1 ? salvo : launcher; var from = new Vector3(r.X, r.Y, r.Z); var dir = new Vector3(r.DX, r.DY, r.DZ); float t0 = r.Age, t1 = r.Age + Dt; var last = t1 >= m.MaxSeconds; if (last) t1 = MathF.Max(t0, m.MaxSeconds);
+            ref var r = ref _rockets[k]; var m = r.Kind >= 1 ? salvo : launcher; var from = new Vector3(r.X, r.Y, r.Z); var dir = new Vector3(r.DX, r.DY, r.DZ); float t0 = r.Age, t1 = r.Age + Dt; var last = t1 >= m.MaxSeconds; if (last) t1 = MathF.Max(t0, m.MaxSeconds);
             var p0 = RocketPath.At(m, from, dir, t0); var p1 = RocketPath.At(m, from, dir, t1); var seg = p1 - p0; var len = seg.Length();
             if (len > 1e-4f && Flies(ref r, p0, seg / len, len, t0)) { _rockets[k] = _rockets[--_rocketN]; continue; } // burst: the last one takes its place
             if (last || MathF.Abs(p1.X) >= edge || MathF.Abs(p1.Z) >= edge) // past its time it bursts in the air (as a PG-7 does); off the map it is gone
@@ -114,6 +115,7 @@ public sealed partial class BattleSim
     /// <summary>A rocket bursts: a launcher's through Blast as a Rocket; the Sower's through Blast as a SalvoRocket, and it leaves a fire that burns bugs and our men alike (BattleSim.Fires.cs).</summary>
     private void Burst(in RocketFlight r, float x, float z, float up, int struck, float at)
     {
+        if (r.Kind == 2) { CraftRocketBursts(x, z, up, r.By, struck, at, r.Id); return; } // v0.3.10 (v0310-strike): an aircraft's
         if (r.Kind != 1) { Blast(x, z, up, Rocket, r.By, struck, at); return; }
         Blast(x, z, up, SalvoRocket, r.By, struck, at); if (up < 3) SalvoFire(x, z, r.By, at); // a burst high in the air leaves no fire on the ground
     }
