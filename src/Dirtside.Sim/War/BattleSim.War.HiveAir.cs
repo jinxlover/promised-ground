@@ -33,7 +33,7 @@ public sealed partial class BattleSim
     private PlankParty _planks; private AirPush _push;
     /// <summary>The way the last aircraft flew out of their sight: where, which way (radians), and the tick + 1 (0: none).</summary>
     private float _trailX, _trailZ, _trailYaw; private int _trailAt;
-    /// <summary>The tick + 1 from which it saves up for a Rocket bug (0: not yet).</summary>
+    /// <summary>The tick + 1 of the bombing it saves up for a Rocket bug after (0: none yet). It starts at SavesFrom.</summary>
     private int _airSaves;
     /// <summary>By household: the hole it hides in (a pair's place * 2 + its end, + 1; 0: none), and the tick until which it stays down; with no hole: until which it doesn't hide again, because an order brought it up.</summary>
     private int[] _hideHole = [], _hideUntil = [];
@@ -65,18 +65,25 @@ public sealed partial class BattleSim
         for (var k = 0; k < _airHits.Length; k++) { if (_airHits[k].At > 0 && Dist(_airHits[k].X, _airHits[k].Z, b.X, b.Z) < near) { at = k; break; } if (_airHits[k].At < _airHits[old].At) old = k; }
         if (at < 0) _airHits[at = old] = new AirHit { X = b.X, Z = b.Z }; ref var h = ref _airHits[at]; h.At = now; h.Lost++;
         if (!_airSeen) { _airSeen = true; _airSince = now; _airX = b.X; _airZ = b.Z; } // it needn't have seen the aircraft to know there is one
-        if (_airSaves == 0 || _snufferRaised > _airSaves || (now - _airSaves) * Dt > Sn.Every) _airSaves = now;
+        if (_airSaves == 0 || _snufferRaised > _airSaves || (now - SavesFrom()) * Dt > Sn.Every) _airSaves = now;
     }
 
     /// <summary>It was bombed within near metres of x, z lately.</summary>
     private bool BombedLately(float x, float z, float near) { foreach (ref readonly var h in _airHits.AsSpan()) if (AirLately(h.At, Ha.Remember) && Dist(h.X, h.Z, x, z) < near) return true; return false; }
     private bool BombedLately() { foreach (ref readonly var h in _airHits.AsSpan()) if (AirLately(h.At, Ha.Remember)) return true; return false; }
 
-    /// <summary>GrowHive: an ordinary nest would take what it saves for a Rocket bug. Only for a while after a bombing, never while it couldn't grow one anyway for another reason than goods (SnufferMay), and only for goods an ordinary
-    /// nest takes: what that doesn't cost isn't saved by holding it back.</summary>
+    /// <summary>The tick + 1 from which it saves: the bombing, or when the next Rocket bug may be grown, if that is later (the first some time after an aircraft was first seen, the others snuffer.every after the last). Counted from the bombing
+    /// alone, the time to save was over before there was anything to save for.</summary>
+    private int SavesFrom()
+    {
+        var from = _airSaves; if (_snufferRaised > 0) from = Math.Max(from, _snufferRaised + AirTicks(Sn.Every)); return NestMakeOf(NestSnuffer) is { } make ? Math.Max(from, _airSince + AirTicks(make.Seconds)) : from;
+    }
+
+    /// <summary>GrowHive: an ordinary nest would take what it saves for a Rocket bug. Only for a while (SavesFrom), only if it was bombed since it grew the last one, never while it couldn't grow one
+    /// anyway for another reason than goods (SnufferMay), and only for goods an ordinary nest takes: what that doesn't cost isn't saved by holding it back.</summary>
     private bool SnufferSaves(in Cost nest)
     {
-        if (!AirLately(_airSaves, Ha.Saves) || !SnufferMay(out var make)) return false;
+        if (_airSaves == 0 || _snufferRaised > _airSaves || !AirLately(SavesFrom(), Ha.Saves) || !SnufferMay(out var make)) return false;
         var c = make.Cost; for (var g = 1; g < WarState.Goods; g++) if (nest[(Good)g] > 0 && c[(Good)g] > 0 && Stored(Side.Bugs, (Good)g) < nest[(Good)g] + c[(Good)g]) return true; return false;
     }
 

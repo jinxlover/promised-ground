@@ -7,7 +7,7 @@ public sealed partial class BattleData
     public HiveAirData HiveAir = new();
 
     /// <summary>What it remembers. Remember: seconds a bombing counts; Within: metres in which two are one place.
-    /// Rocket bugs: Saves: seconds after a bombing in which its ordinary nests leave the price of one in the store, once for each it may grow.
+    /// Rocket bugs: Saves: seconds in which its ordinary nests leave the price of one in the store, once for each it may grow: from a bombing, or from when the next may be grown if that is later.
     /// Where it goes: StripWorth, HangarWorth: what they are worth to its attacks; BombedWorth: more while a bombing counts; Again: seconds after it has been at a strip before that is worth anything again; Stay: seconds an
     /// attack holds a strip before it goes on; AimNear: metres of it round the aim; RaidPull: a hangar or a strip counts as so much nearer to a flight of Bomber bugs (share of the distance, squared).
     /// Parked: how many of ours an aircraft on the ground counts for when it is seen.
