@@ -93,6 +93,11 @@ Release build: 0 errors, 18 warnings, as main. Number check: the same 266 old fa
 
 A team partly aboard is `Carried`, so it is neither split nor merged there. One whose men are all on the ground may be: `CareMoves` lets a medic's job go, and whoever is in another squad afterwards isn't of the team.
 
+## The whole-release review's faults, mended (13 December)
+- **A save made while two medics carry a man off a lifter** crashed within a second of loading: `_carer` and `_bearer` aren't saved, and only `StepCare`, once a second, made them again. `CareAgain` (from `Warm`, right after a load) makes them from the medics' own books.
+- **The second bearer** isn't taken back aboard as the two step off the ramp: `TeamIn` takes nobody who carries or goes for a man.
+- **A medic of the team in direct control** isn't waited for or fetched until he is let go; at the foot of the open ramp he gets in.
+
 ## For DEV_NOTES
 - **`AboardCraft` counts the Medic team that lives in a lifter.** To ask whether anybody must be brought or let out use `OthersAboard`; `FliesHer` says who lives there (a wounded one of them doesn't).
 - **A squad partly aboard is `Carried`, also for those on the ground.** Ask `LivesAboard(q)` and `TeamWorks(i)` before you skip its men.

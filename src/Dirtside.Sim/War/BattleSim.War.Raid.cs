@@ -95,7 +95,7 @@ public sealed partial class BattleSim
         _fetchWhy = "One at a time"; if (CradlesOut() >= RaidMost) return;
         _fetchWhy = "Too few men"; if (Standing(q) <= CrateTeam) return;
         RaidWish(q.I, s.Number); GiveSquad(q, new Told(OrderKind.Move, q.I, s.X, s.Z, What: 2)); // in, room by room (Clear.cs)
-        if (q.Enter != s.Number) { _raidWant[q.I] = -1; _fetchWhy = "Can't go in"; return; }
+        if (q.Enter != s.Number && !KeptInto(q.I) /* v0310-fix-lift: in the air: in when they are out */) { _raidWant[q.I] = -1; _fetchWhy = "Can't go in"; return; }
         _fetchWhy = "";
     }
 
@@ -190,7 +190,7 @@ public sealed partial class BattleSim
     partial void StepRaid()
     {
         if (_w is not { } w || CradleKind < 0) return; SizeRaid(); const int T = ISimView.TicksPerSecond;
-        for (var k = 0; k < _raidWant.Length; k++) if (_raidWant[k] >= 0 && (_squads[k].Used == 0 || _squads[k].Enter != _raidWant[k] && _tick - _raidWantAt[k] > MathF.Max(0, Rad.WishSeconds) * T)) _raidWant[k] = -1; // told elsewhere
+        for (var k = 0; k < _raidWant.Length; k++) if (_raidWant[k] >= 0 && (_squads[k].Used == 0 || _squads[k].Enter != _raidWant[k] && !KeptInto(k) && _tick - _raidWantAt[k] > MathF.Max(0, Rad.WishSeconds) * T)) _raidWant[k] = -1; // told elsewhere
         GiveOwed(w); var bugs = !Frozen(Side.Bugs); var study = 0;
         for (var ci = 0; ci < _cradles.Length; ci++)
         {

@@ -70,7 +70,7 @@ public sealed partial class BattleSim
         var head = _squads[o.Group]; if (_byHand) TakeBack(o.Group); /* a person's own; the computer player's squads stay its own */ var need = 0; for (var k = 0; k < Infantry; k++) if (InGroup(head, _squads[k]) && Standing(_squads[k]) > 0) need++; var room = 0; for (var t = 0; t < _trips.Length; t++) if (_trips[t].Number == 0) room++; if (room < need) return LiftFull;
         var last = -1; var seats = Math.Max(1, _d.Lifting.Seats); var taken = 0; for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (!InGroup(head, q)) continue; var men = Standing(q); if (men == 0) continue; Rejoin(q, false); ChainTold(q, o); /* a rout ends, as with any order */ q.HasLast = false; q.LineState = 0; q.QueueN = 0; _tripInto[k] = default;
+            var q = _squads[k]; if (!InGroup(head, q)) continue; var men = Standing(q); if (men == 0) continue; Rejoin(q, false); ChainTold(q, o); /* a rout ends, as with any order; so does what they had gone to man or defend by themselves, or they would walk back from it */ LeaveNest(q); q.Manning = q.Defending = false; q.HasLast = false; q.LineState = 0; q.QueueN = 0; _tripInto[k] = default;
             if (q.InCraft == 0 && (OnTheMove(q) || q.Patrols || q.Follows >= 0)) Halt(q); // on its way somewhere: it waits here for its lifter
             var (mx, mz) = FetchMid(q); if (TripAt(_tripOf[k]) is var had and >= 0)
             {
@@ -178,7 +178,7 @@ public sealed partial class BattleSim
 
     partial void StepTrips()
     {
-        TripSize(); for (var q = 0; q < _tripInto.Length; q++) if (_tripInto[q].What == 2) GoesInNow(q); var now = _tick * Dt; for (var t = 0; t < _trips.Length; t++) { if (_trips[t].Number == 0) continue; if (_trips[t].Kind == TripKind.Fetch) FetchStep(t, now); else if (_trips[t].Kind == TripKind.Route) RouteStep(t, now); } /* v0310-medics-lifter: its own two kinds step in StepMedicLifts */
+        TripSize(); for (var q = 0; q < _tripInto.Length; q++) if (KeptInto(q)) GoesInNow(q); var now = _tick * Dt; for (var t = 0; t < _trips.Length; t++) { if (_trips[t].Number == 0) continue; if (_trips[t].Kind == TripKind.Fetch) FetchStep(t, now); else if (_trips[t].Kind == TripKind.Route) RouteStep(t, now); } /* v0310-medics-lifter: its own two kinds step in StepMedicLifts */
         for (var k = 0; k < _craft.Length; k++) if (IsLifter(_craft[k])) LifterStep(k, now); if (_tick % 20 == 3) for (var q = 0; q < _tripOf.Length; q++) if (_tripOf[q] != 0 && TripAt(_tripOf[q]) < 0) { _tripOf[q] = 0; _tripSays[q] = SaysNothing; } PadsNow();
     }
 
@@ -427,6 +427,8 @@ public sealed partial class BattleSim
     private bool StillFlies(Squad q) { if (LivesAboard(q) && AtItsWork(q)) return true; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Where == WhereIs.Aircraft) return true; return false; }
     /// <summary>StepTrips: they are all out: in they go. What stood there may be gone or full by now: then it is an ordinary move, as ever.</summary>
     private void GoesInNow(int squad) { var q = _squads[squad]; if (Standing(q) > 0 && StillFlies(q)) return; var o = _tripInto[squad]; _tripInto[squad] = default; GiveSquad(q, o); }
+    /// <summary>There is such an order for this squad.</summary>
+    private bool KeptInto(int squad) => (uint)squad < (uint)_tripInto.Length && _tripInto[squad].What == 2;
     /// <summary>GiveSquad and TendOrder: a newer order takes the place of one that was kept.</summary>
     private void IntoOver(Squad q, in Told o) { if ((uint)q.I < (uint)_tripInto.Length && o.Kind is not (OrderKind.HoldFire or OrderKind.Stance or OrderKind.Face or OrderKind.Post)) _tripInto[q.I] = default; }
 
