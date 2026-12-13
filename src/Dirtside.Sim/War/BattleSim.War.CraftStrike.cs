@@ -25,9 +25,9 @@ public sealed partial class BattleSim
 {
     private const string NoSparrow = "No Sparrow ready", TooNearEdge = "Too near the edge", StripBugs = "Bugs on the strip", StripIsShort = "Strip too short";
     /// <summary>The least run a Sparrow has before a line (m): the map must leave it that much.</summary>
-    private const float RunLeast = 600;
+    private float RunLeast => _d.Strike.RunIn;
     /// <summary>The seconds after the smoke is gone in which one may still come over a line that others have bombed already; later it goes home.</summary>
-    private const float LateMost = 20;
+    private float LateMost => _d.Strike.Late;
 
     /// <summary>Kept by an aircraft's place in _craft. Emptied in StrikeClears when that place is freed or used again, and by itself when its part in the line is over.</summary>
     private readonly StrikeSlot[] _strike = new StrikeSlot[MostCraft];
@@ -151,7 +151,7 @@ public sealed partial class BattleSim
     {
         var p = new StrikePlan { Why = "", Marker = -1, Load = (CraftLoad)o.Dir, X = o.X, Z = o.Z, ToX = o.ToX, ToZ = o.ToZ }; var edge = _g.Half - 2; float dx = o.ToX - o.X, dz = o.ToZ - o.Z, drag = MathF.Sqrt(dx * dx + dz * dz); var click = p.Click = drag < 10; if (click) { p.ToX = o.X; p.ToZ = o.Z + 1; }
         if (p.Load > CraftLoad.BigBomb || o.Group != -1) { p.Why = CallUnknown; p.Load = CraftLoad.Bombs; return p; } if (MathF.Abs(o.X) > edge || MathF.Abs(o.Z) > edge || MathF.Abs(o.ToX) > edge * 2 || MathF.Abs(o.ToZ) > edge * 2) { p.Why = CallOffMap; if (p.Load == CraftLoad.Crew) p.Load = CraftLoad.Bombs; return p; }
-        float px = o.X, pz = o.Z; var each = MathF.Max(20, _d.Craft.Each); if (click && RocketMarkBy(px, pz, 60) is var m and >= 0) { px = _rocketMarks[m].X; pz = _rocketMarks[m].Z; p.Bug = _rocketMarks[m].Id; } // a click at a known Rocket bug: the line goes over it
+        float px = o.X, pz = o.Z; var each = MathF.Max(20, _d.Craft.Each); if (click && RocketMarkBy(px, pz, _d.Strike.Snap) is var m and >= 0) { px = _rocketMarks[m].X; pz = _rocketMarks[m].Z; p.Bug = _rocketMarks[m].Id; } // a click at a known Rocket bug: the line goes over it
         // The load: the crew look at what is there, and take the best of what is ready; if nothing is, the best that can be hung.
         if (p.Load == CraftLoad.Crew)
         {
@@ -201,7 +201,7 @@ public sealed partial class BattleSim
     private int RocketMarkBy(float x, float z, float near) { var best = -1; var bd = near; for (var k = 0; k < _rocketMarks.Length; k++) { ref readonly var m = ref _rocketMarks[k]; if (!MarkFresh(m)) continue; var d = Dist(x, z, m.X, m.Z); if (d <= bd) { bd = d; best = k; } } return best; }
 
     /// <summary>What rockets are for: the great armoured ones, and the Rocket bug.</summary>
-    private bool HardBug(in Body b) => b.Side == Side.Bugs && (b.Role == Role.Snuffer || _d.Kinds[b.Kind].Front >= 4.5f);
+    private bool HardBug(in Body b) => b.Side == Side.Bugs && (b.Role == Role.Snuffer || _d.Kinds[b.Kind].Front >= _d.Strike.Hard);
 
     private StrikeScene LooksAt(in LandMark at)
     {
@@ -223,7 +223,7 @@ public sealed partial class BattleSim
     private CraftLoad CrewLoad(in StrikeScene v, bool rocketBug)
     {
         const CraftLoad G = CraftLoad.Cannon, B = CraftLoad.Bombs, S = CraftLoad.SmallBombs, F = CraftLoad.FireBombs, R = CraftLoad.Rockets;
-        if (v.Ours > 0) return FirstOf([G]); if (v.Hard > 0 || rocketBug) return FirstOf([R, B, G]); if (v.Works) return FirstOf([B, R, G]); if (v.Bugs > 0 && v.Wood * 2 > v.Bugs) return FirstOf([F, S, B, G]); return v.Bugs >= 20 && v.Wide >= 14 ? FirstOf([S, B, G]) : FirstOf([B, S, G, R]);
+        if (v.Ours > 0) return FirstOf([G]); if (v.Hard > 0 || rocketBug) return FirstOf([R, B, G]); if (v.Works) return FirstOf([B, R, G]); if (v.Bugs > 0 && v.Wood * 2 > v.Bugs) return FirstOf([F, S, B, G]); return v.Bugs >= _d.Strike.Crowd && v.Wide >= _d.Strike.CrowdWide ? FirstOf([S, B, G]) : FirstOf([B, S, G, R]);
     }
     private CraftLoad FirstOf(ReadOnlySpan<CraftLoad> loads) { foreach (var l in loads) if (ReadyWith(l) > 0) return l; foreach (var l in loads) if (HangsFor(l, false, out _) >= 0) return l; foreach (var l in loads) if (LoadOpen(l)) return l; return loads[0]; /* none to be had: of what is learnt, so the reason is the true one */ }
 
@@ -235,7 +235,7 @@ public sealed partial class BattleSim
         if (who >= 0) { cx = _craft[who].X; cz = _craft[who].Z; } else for (var k = 0; k < _craft.Length; k++) if (_craft[k].Number != 0 && Dist(_craft[k].X, _craft[k].Z, x, z) is var d && d < near && CanFly(k, load)) { near = d; cx = _craft[k].X; cz = _craft[k].Z; } var come = MathF.Atan2(x - cx, z - cz);
         if (load == CraftLoad.Smoke) // a wall of smoke stands between the bugs and ours, not along the way from one to the other
         {
-            float bx = 0, bz = 0; for (var i = FirstBug; i < _b.Length; i++) { ref readonly var b = ref _b[i]; if (b.Alive && !b.Gone && Dist(b.X, b.Z, x, z) is > 1 and < 250 && Watched(b.X, b.Z)) { bx += b.X - x; bz += b.Z - z; } }
+            float bx = 0, bz = 0; for (var i = FirstBug; i < _b.Length; i++) { ref readonly var b = ref _b[i]; if (b.Alive && !b.Gone && Dist(b.X, b.Z, x, z) is > 1 and var off && off < _d.Strike.Wall && Watched(b.X, b.Z)) { bx += b.X - x; bz += b.Z - z; } }
             if (bx != 0 || bz != 0) { var to = MathF.Atan2(bx, bz); for (var n = 0; n < Ways; n++) score[n] += 10 * MathF.Abs(MathF.Sin(n * MathF.Tau / Ways - to)); }
         }
         for (var i = 0; i < _b.Length; i++)
@@ -306,7 +306,7 @@ public sealed partial class BattleSim
     private bool Follows(ref CallSlot c, float now)
     {
         var m = -1; for (var n = 0; n < _rocketMarks.Length && m < 0; n++) if (_rocketMarks[n].Id == c.Bug && MarkFresh(_rocketMarks[n])) m = n; if (m < 0) { if (!NothingLeft(c)) return false; LineOver(ref c, now, CraftWhy.BugsGone); return true; }
-        float x = _rocketMarks[m].X, z = _rocketMarks[m].Z; if (Dist(x, z, (c.X + c.ToX) / 2, (c.Z + c.ToZ) / 2) < (c.Waits ? 6 : 25) || !LaidAnew(ref c, x, z)) return false;
+        float x = _rocketMarks[m].X, z = _rocketMarks[m].Z; if (Dist(x, z, (c.X + c.ToX) / 2, (c.Z + c.ToZ) / 2) < (c.Waits ? _d.Strike.Follows : _d.Strike.FollowsLate) || !LaidAnew(ref c, x, z)) return false;
         PointAnew(ref c); return false;
     }
 
@@ -403,7 +403,7 @@ public sealed partial class BattleSim
                     if ((_tick + k) % ISimView.TicksPerSecond != 0) break; s.Call = 0; var can = CanFly(k, s.Load); s.Call = line.Serial; if (can) { if (!SentTo(k, line, from)) GivenUp(k, CraftWhy.StripTaken); break; }
                     ShowsLine(ref c, line); var b = BayOf(k); var waited = now - s.Since; var stuck = b < 0 ? CraftWhy.NoLoad : Grounded(k, s.Load); s.Stuck = stuck == CraftWhy.None ? 0 : s.Stuck + 1;
                     if (b < 0 || waited > 5 && !HasOn(c, s.Load) && _bays[b].Want != s.Load) GivenUp(k, CraftWhy.NoLoad); // its hangar is gone, or the player fixed another load
-                    else if (s.Stuck > MathF.Max(20, _d.Craft.Before)) GivenUp(k, stuck); else if (waited > (_bays[b].State is BayState.Loading or BayState.Mending ? 600 : 240)) GivenUp(k, HasOn(c, s.Load) ? CraftWhy.StripCut : CraftWhy.NoLoad); break;
+                    else if (s.Stuck > MathF.Max(20, _d.Craft.Before)) GivenUp(k, stuck); else if (waited > (_bays[b].State is BayState.Loading or BayState.Mending ? _d.Strike.Loads : _d.Strike.Hangs)) GivenUp(k, HasOn(c, s.Load) ? CraftWhy.StripCut : CraftWhy.NoLoad); break;
                 }
                 case StrikeLeg.Leaves:
                 {
