@@ -92,7 +92,7 @@ public sealed partial class WarPanels
     internal static string OutWords(in CraftView a) => a.Doing switch
     {
         CraftDoing.Falling or CraftDoing.Burning => "Shot down", CraftDoing.Taxiing => "Rolling", CraftDoing.Rolling => "Taking off", CraftDoing.Landing => "Landing",
-        _ => a.Task switch { CraftTask.Strike => "On a strike", CraftTask.CircleAt or CraftTask.CircleOver => "Covering", CraftTask.Lift => "Carrying a squad", CraftTask.Route => "On its route", CraftTask.Wounded => "Fetching wounded", CraftTask.KeptUp => "Circling", _ => BattleSim.CraftWord(a.Why) is { Length: > 0 } why ? why : "Coming home" },
+        _ => a.Task switch { CraftTask.Strike => "On a strike", CraftTask.CircleAt or CraftTask.CircleOver => "Covering", CraftTask.Lift => "Carrying a squad", CraftTask.Route => "On its route", CraftTask.Wounded => MedicWords(a) /* v0310-medics-lifter */, CraftTask.KeptUp => "Circling", _ => BattleSim.CraftWord(a.Why) is { Length: > 0 } why ? why : "Coming home" },
     };
     /// <summary>"Hanging fire bombs", kept once made (made again when a load's name changes).</summary>
     private string LoadWork(PlayContext c, string?[] kept, string work, CraftLoad load)
