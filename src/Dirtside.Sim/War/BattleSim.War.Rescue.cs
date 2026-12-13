@@ -266,7 +266,7 @@ public sealed partial class BattleSim
             ref var c = ref _s[b.Carrier]; if (!c.Alive || c.Down) b.Carrier = -1;
             else if (c.Side != Side.Humans) { b.X = c.X - MathF.Sin(c.Yaw) * 0.9f; b.Z = c.Z - MathF.Cos(c.Yaw) * 0.9f; b.Yaw = c.Yaw; b.InTrench = c.InTrench; b.Node = c.Node; }
             else if (b.Helper2 > 0 && b.Helper2 <= FirstBug && _s[b.Helper2 - 1] is { Alive: true, Down: false } k) { b.X = (c.X + k.X) / 2; b.Z = (c.Z + k.Z) / 2; b.Yaw = MathF.Atan2(c.X - k.X, c.Z - k.Z); b.InTrench = false; b.Marks |= BodyMarks.OnStretcher; Do(ref b, Act.OnStretcher); }
-            else { b.X = c.X + MathF.Sin(c.Yaw) * 0.9f; b.Z = c.Z + MathF.Cos(c.Yaw) * 0.9f; b.Yaw = c.Yaw; b.InTrench = c.InTrench; b.Node = c.Node; b.Marks |= BodyMarks.Dragged; Do(ref b, Act.Dragged); } // his back to the man who has his collar
+            else { b.X = c.X + MathF.Sin(c.Yaw) * m.DragGap; b.Z = c.Z + MathF.Cos(c.Yaw) * m.DragGap; b.Yaw = c.Yaw; b.InTrench = c.InTrench; b.Node = c.Node; b.Marks |= BodyMarks.Dragged; Do(ref b, Act.Dragged); } // his back to the man who has his collar
         }
         var held = b.Carrier >= 0; // Helper and Helper2 are read by his bearers on other threads: only StepCare, Pick and Put write them
         if (InBay(i) || b.Stable && b.Within >= 0 && InWard(b)) { Do(ref b, Act.Wounded); return; } // the ward or the ship heals him (BattleSim.War.Medics.cs)

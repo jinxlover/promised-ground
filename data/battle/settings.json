@@ -315,6 +315,8 @@
       "crawlPace": {"name": "A wounded man crawls at (m/s)", "means": "", "range": [0.05, 2]},
       "weak": {"name": "Too weak to crawl with so many seconds of blood left", "means": "", "range": [0, 120]},
       "legShare": {"name": "Share of wounds that are in the leg", "means": "He limps until it is bandaged and a while after.", "range": [0, 1], "unit": "%"},
+      "limpRun": {"name": "A limping man runs at most at", "means": "Share of a run.", "range": [0.1, 1], "unit": "%"},
+      "dragGap": {"name": "A dragged man lies ahead of the one who drags him (m)", "means": "Nearer than 1 and their bodies meet.", "range": [0.8, 2]},
       "limp": {"name": "A limping man walks at", "means": "Share of his speed.", "range": [0.1, 1], "unit": "%"},
       "limpFor": {"name": "Seconds he limps after the bandage", "means": "", "range": [0, 900]},
       "bayOut": {"name": "The wounded lie so far from the ship (m)", "means": "Towards its meeting point.", "range": [10, 100]},
@@ -967,7 +969,11 @@
       "soldier_*.turn":   { "name": "How quickly {many} turn", "means": "While moving.", "range": [1, 20], "more": true } } },
     { "tab": "Soldiers", "group": "In and out of the trench", "at": "tactics.people", "numbers": {
       "climb":      { "name": "Seconds to climb out", "means": "For soldiers and bugs alike.", "range": [0, 4] },
-      "drop":       { "name": "Seconds to get down into it", "means": "For soldiers and bugs alike.", "range": [0, 4] } } },
+      "drop":       { "name": "Seconds to get down into it", "means": "For soldiers and bugs alike.", "range": [0, 4] },
+      "dropIn":     { "name": "Seconds a running man takes to jump down into a trench", "means": "Only how it looks: he keeps going. 0: no jump.", "range": [0, 3] },
+      "vault":      { "name": "Seconds a running man takes to vault a bank", "means": "Only how it looks: he keeps going. 0: no vault.", "range": [0, 3] } } },
+    { "tab": "Soldiers", "group": "Hit and still standing", "at": "tactics.people", "track": "v039-motions", "numbers": {
+      "flinch":     { "name": "Seconds a man flinches when hit", "means": "From a bullet or spit he lives through. He stops for that long. 0: never.", "range": [0, 2] } } },
     { "tab": "Soldiers", "group": "The wounded", "at": "tactics.people", "numbers": {
       "down":       { "name": "Wounded, not dead: bolts and blades", "means": "The chance that a man whose health is gone can still be saved.", "unit": "%", "range": [0, 1] },
       "downBlast":  { "name": "Wounded, not dead: bursts", "means": "The same when it was a burst.", "unit": "%", "range": [0, 1] },

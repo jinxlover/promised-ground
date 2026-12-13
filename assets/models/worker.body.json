@@ -70,6 +70,15 @@
   },
   "Ride": {
    "clip": "ride"
+  },
+  "Dragged": {
+   "clip": "dragged"
+  },
+  "OnStretcher": {
+   "clip": "on_stretcher"
+  },
+  "CallMedic": {
+   "clip": "call_medic"
   }
  },
  "_": "The worker (Build 4, items 11, 12): knit cap, pale smock, tool roll, empty hands. No gun: the Rifle joint carries only the shovel prop while he digs.",
@@ -193,6 +202,8 @@
   "thrown_right",
   "thrown_spin",
   "thrown_skid",
+  "up_from_back",
+  "up_from_stomach",
   "thrown_charge_left",
   "thrown_charge_right",
   "thrown_charge_left_hard",
@@ -202,8 +213,6 @@
   "thrown_tip_back",
   "thrown_tip_forward_hard",
   "thrown_tip_back_hard",
-  "up_from_back",
-  "up_from_stomach",
   "wounded_arm",
   "wounded_leg"
  ]

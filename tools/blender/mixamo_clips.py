@@ -42,6 +42,7 @@ CFG = json.load(open(os.path.join(ROOT, "tools", "mixamo", "clips.json")))
 GRIP = os.path.join(ROOT, "tools", "mixamo", "grip.json")
 STEP1 = "d1e8c6f"   # step 1: the 39-joint skeleton, clips moved onto it; its aim and ride hold the rifle as we want it held
 SOLDIERS = ("soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant")
+WAYS = {"ahead": np.array([1.0, 0, 0]), "back": np.array([-1.0, 0, 0]), "left": np.array([0, 0, -1.0]), "right": np.array([0, 0, 1.0])}   # +X forward, +Z his right
 CAP = 1.0           # metres a one-off move may carry the body (the owner, board q62: death falls capped at about 1 m)
 FPS = 30.0
 
@@ -208,21 +209,21 @@ def retarget(name, c, who):
     def vel(p):
         return (np.roll(p, -1, 0) - np.roll(p, 1, 0)) * FPS / 2 if loops else np.gradient(p, axis=0) * FPS
     planted = {s: feet[s][:, 1] < feet[s][:, 1].min() + 0.03 for s in feet}   # low; still is tested once the travel is back
-    speed = 0.0
+    speed = 0.0; way = WAYS[c.get("way", "ahead")]   # v0.3.9 (v039-motions): a walk backwards or sideways travels that way
     if travel == "walk":
         vs = []
         for s in feet:
-            vx = -vel(feet[s])[:, 0]; vs += list(vx[planted[s]])
+            vx = -vel(feet[s]) @ way; vs += list(vx[planted[s]])
         speed = float(np.median(vs)) if vs else 0.0
         if speed < 0.05: raise SystemExit(f"{name}: an in-place walk with no forward speed")
-    shift = np.zeros((N, 3)); shift[:, 0] = speed * np.arange(N) / FPS
+    shift = np.outer(speed * np.arange(N) / FPS, way)
     if travel != "walk":   # standing moves: planted while low and still. A walk's stance foot is planted while low.
         for s in feet:
             v = np.linalg.norm(vel(feet[s])[:, [0, 2]], axis=1); planted[s] &= v < 0.3   # slow shuffles and pivots lock too
     # a loop's cycle: Mixamo's file either ends on its first frame again (closing) or stops one frame short of it
     def turn_deg(A_, B_): return math.degrees(math.acos(np.clip((np.trace(A_.T @ B_) - 1) / 2, -1, 1)))
     closing = max(turn_deg(Ra[0, k], Ra[-1, k]) for k in range(Ra.shape[1])) < 5
-    period = N - 1 if closing else N; cycle = np.array([speed * period / FPS, 0, 0])
+    period = N - 1 if closing else N; cycle = speed * period / FPS * way
     # lock: each planted run of frames stands on one spot. A loop is laid out three cycles long first, so a stance over the seam
     # is one stance and the cycle still closes.
     target = {}
@@ -332,7 +333,7 @@ def retarget(name, c, who):
             Rw[tw] = (Rw[f] @ BR[f].T) @ axis_turn(ax, 0.5 * tw_ang) @ BR[tw]
             at_ = IX[f"{s}ArmTwist"]; a_ = IX[f"{s}Arm"]; Rw[at_] = Rw[a_] @ BR[a_].T @ BR[at_]
         Rw_all[t] = Rw; root_all[t] = root
-    return dict(Rw=Rw_all, root=root_all, closing=closing, speed=speed, scale=sc, source=src, frames=[a, b], planted=planted, misses=misses, loops=loops, travel=travel, mode=mode)
+    return dict(Rw=Rw_all, root=root_all, closing=closing, speed=speed, scale=sc, source=src, frames=[a, b], planted=planted, misses=misses, loops=loops, travel=travel, mode=mode, way=way)
 
 
 # ---------------------------------------------------------------------------------------------------------------- the launcher's tube
@@ -454,6 +455,39 @@ def tube_place(name, c, tube, t, Rw, root, P, Ra, ta, ix, G, W2, N):
 TUBE_LOG = []
 
 
+def made_up(name, c, r, kind):
+    """v0.3.9 (v039-motions): what Mixamo has no single move for, put together from its moves. In this order:
+    still   its first frame, held for so many frames
+    unturn  a turn on the spot, its whole turn (degrees, + to his left) taken out evenly: the rules turn him, the clip runs with the turn
+    upper   (upper_still: its first frame only) everything above his hips from another of our clips (converted before this one), as it stands in the world
+    lean    {joint: degrees}: bent forward there (standing), or raised off the ground (on his back)
+    hands   {"Left"|"Right": [ahead, up, right]}: the wrist held on that spot (m, from the middle of the clip's ground place)
+    pump    [metres, seconds]: those hands go down and up by so much, so often"""
+    Rw, root, N = r["Rw"], r["root"], len(r["Rw"]); up = IX["Spine"]
+    if c.get("still"): Rw, root, N = np.repeat(Rw[:1], c["still"], 0), np.repeat(root[:1], c["still"], 0), c["still"]; r["loops"], r["closing"] = True, False   # one frame held that long, for the hands to work over
+    if c.get("unturn"):
+        for t in range(N):
+            D = axis_turn(np.array([0.0, 1, 0]), -math.radians(c["unturn"]) * t / (N - 1)); Rw[t] = np.einsum("ab,jbc->jac", D, Rw[t]); m = root[0] * np.array([1.0, 0, 1]); root[t] = m + D @ (root[t] - m)
+        r["loops"], r["closing"], r["travel"] = True, True, "none"
+    if c.get("upper"):
+        u = read_clip(os.path.join(ANIM, f"{kind}_{c['upper']}.wlanim")); Uw, _ = decode(u["root"], u["q"]); want = len(Uw) if c.get("length") == "upper" else N
+        if want != N: idx = [t % N for t in range(want)]; Rw, root, N = Rw[idx].copy(), root[idx].copy(), want; r["misses"] = []
+        for t in range(N):
+            for k in RIG.below(up): Rw[t, k] = Uw[0 if c.get("unturn") or c.get("upper_still") else t % len(Uw)][k]
+        r["misses"] = []
+    for t in range(N):
+        for j, deg in c.get("lean", {}).items():
+            D = axis_turn(np.array([0.0, 0, 1]), -math.radians(deg))
+            for k in RIG.below(IX[j]): Rw[t, k] = D @ Rw[t, k]
+        if c.get("hands"):
+            base = np.array([root[0][0], root[0][1] - 0.12 if c.get("ground") == "body" else 0, root[0][2]]) + r["speed"] * t / FPS * r["way"]   # a lying man: from the ground under his hips (Mixamo lays him on a bed)
+            dip = c["pump"][0] * 0.5 * (1 - math.cos(2 * math.pi * t / FPS / c["pump"][1])) if c.get("pump") else 0.0
+            for s, at in c["hands"].items():
+                two_bone(Rw[t], root[t], IX[f"{s}Arm"], IX[f"{s}ForeArm"], IX[f"{s}Hand"], base + np.array([at[0], at[1] - dip, at[2]]), False)
+                h = RIG.positions(Rw[t], root[t])[IX[f"{s}Hand"]]; r.setdefault("reach", []).append(float(np.linalg.norm(h - base - np.array([at[0], at[1] - dip, at[2]]))))
+    r["Rw"], r["root"] = Rw, root; return r
+
+
 def finish(name, c, r, kind):
     """Ground, travel cap, loop seam -> local turns; then the checks."""
     Rw, root = r["Rw"].copy(), r["root"].copy(); N = len(Rw); g = model(kind); report = {"frames": N}
@@ -492,7 +526,7 @@ def finish(name, c, r, kind):
     if r["loops"]:
         def deg(i, j): return max(2 * math.degrees(math.acos(min(1.0, abs(float(np.dot(q[i, k], q[j, k])))))) for k in range(J))
         if "cut" not in c and not r["closing"]:   # Mixamo's file has no closing frame: the cycle is all N frames, close it with frame 0
-            q = np.concatenate([q, q[:1]]); end = root[0] + np.array([r["speed"] * N / FPS, 0, 0]); root = np.concatenate([root, end[None]]); N += 1
+            q = np.concatenate([q, q[:1]]); end = root[0] + r["speed"] * N / FPS * r["way"]; root = np.concatenate([root, end[None]]); N += 1
         L = c.get("cut", N - 1); L = min(L, N - 1)
         def pose_err(i, j): return float(np.mean([1 - abs(np.dot(q[i, k], q[j, k])) for k in range(J)]))
         lens = range(int(L * 0.8), min(N - 1, int(L * 1.25)) + 1) if "cut" in c else [L]
@@ -504,15 +538,17 @@ def finish(name, c, r, kind):
         D = np.array([quat_mul(quat_inv(q[-1, k]), q[0, k]) for k in range(J)])   # spread what is left of the seam over the cycle
         for t in range(N):
             for k in range(J): q[t, k] = quat_mul(q[t, k], qslerp(np.array([0, 0, 0, 1.0]), D[k], t / (N - 1)))
-        end = root[0] + np.array([r["speed"] * (N - 1) / FPS, 0, 0]); root += np.outer(np.arange(N) / (N - 1), end - root[-1])
+        end = root[0] + r["speed"] * (N - 1) / FPS * r["way"]; root += np.outer(np.arange(N) / (N - 1), end - root[-1])
         if seam > 5: report.setdefault("fail", []).append(f"loop seam {seam:.1f} degrees")
     # checks, on the file as the game will read it
     Rd, Pd = decode(root, q)
     ymin = skin_min(g, Rd, Pd, g.norifle)
     under = float(-ymin.min()); report["under_cm"] = round(under * 100, 1)
+    air = float(ymin[0] + min(under, 0.0)); report["start_up_cm"] = round(air * 100, 1)   # v0.3.9 (v039-motions): he must start on the ground (the v0.3.1 dives came off a ledge: 1.3 m up)
+    if air > 0.10 and not c.get("air"): report.setdefault("fail", []).append(f"he starts {air * 100:.0f} cm up in the air")
     if under > 0.03 and not c.get("lift") and not sink: report.setdefault("fail", []).append(f"{under * 100:.1f} cm under the ground")
     slide = 0.0
-    if ground == "feet" and not c.get("lift") and not sink:
+    if ground == "feet" and not c.get("lift") and not sink and not c.get("unturn"):   # unturn: the rules turn him under the clip, so its feet do move against his own frame
         for s in ("Left", "Right"):
             f = Pd[:, IX[f"{s}Foot"]]; v = np.linalg.norm(np.gradient(f[:, [0, 2]], axis=0), axis=1) * FPS
             low = (f[:, 1] < f[:, 1].min() + 0.02) & (v < 0.15); t0 = None   # planted: low and still, as the lock sees it
@@ -578,6 +614,7 @@ ACTS = {  # clip -> act in body.json (others are extras the picture loads by nam
     "stack_door": "Stack", "enter_room": "EnterRoom", "window_aim": "WindowAim", "ramp": "Ramp",   # v0.1.2 (Wave 4 join): rooms' moves
     "hand_over": "Hand", "kneel_body": "Loot",   # v0.1.2 (Wave 5 join): the sergeant's Give and taking from the dead, on the humans track's clips
     "crew_lay": "Lay", "crew_load": "Load", "crew_ears": "Ears", "crew_pull": "Pull", "crew_swab": "Swab", "crew_spot": "Spot", "crew_idle": "AtPost",   # v0.1.6 (crews): a gun's crew at work
+    "bandage": "Bandage", "tend": "Tend", "compress": "Compress", "drag_man": "DragMan", "dragged": "Dragged", "bear": "BearFront", "on_stretcher": "OnStretcher", "call_medic": "CallMedic", "drop_in": "DropIn", "vault": "Vault",   # v0.3.9 (v039-motions)
     "haul": "Haul"}   # v0.3.3 (v033-pit): a man hauling a mate out of a Lych's pit (a soldier with no haul clip plays Drag: the same Mixamo move)
 
 
@@ -587,13 +624,15 @@ def body_acts(who, kind, speeds):
         if clip not in cfg: continue
         if kind == "soldier_gunner" and clip == "fire": continue
         e = {"clip": clip}
-        if act in ("Walk", "Run", "Crawl", "Carry", "TeamCarry", "CrateCarry", "Ramp"): e["speed"] = speeds[clip]
+        if act in ("Walk", "Run", "Crawl", "Carry", "TeamCarry", "CrateCarry", "Ramp", "DragMan", "BearFront"): e["speed"] = speeds[clip]
         if act == "Dead": e["hold"] = True; e["others"] = [n for n in ("die_face", "die_side", "die_knees") if n in cfg]
         acts[act] = e
     if "carry_box" in cfg: acts["Carry"] = {"clip": "carry_box", "speed": speeds["carry_box"], "others": ["carry"]}   # v0.1.2 (economy): Carry a box at the chest, Carry2 a sack on the shoulder (CrowdPart picks)
+    if "BearFront" in acts: acts["BearBack"] = dict(acts["BearFront"])   # v0.3.9 (v039-motions): both bearers walk the same way round
     if kind == "soldier_gunner": acts["Fire"] = {"clip": "burst"}
     if "flinch_b" in cfg: acts["Flinch2"] = {"clip": "flinch_b"}
     order = ["Idle", "Walk", "Run", "Crawl", "TakeCover", "Aim", "Fire", "Reload", "Throw", "Flare", "Strike", "Work", "Lift", "SetDown", "Carry", "TeamCarry", "CrateLift", "CrateCarry", "CrateLower", "Drag", "Haul", "Board", "Stack", "EnterRoom", "WindowAim", "Ramp", "Hand", "Loot", "Lay", "Load", "Ears", "Pull", "Swab", "Spot", "AtPost", "Feed", "Emerge", "Flinch", "Flinch2", "Wounded", "Dead", "Dig", "Ride"]
+    order += ["Bandage", "Tend", "Compress", "DragMan", "Dragged", "BearFront", "BearBack", "OnStretcher", "CallMedic", "DropIn", "Vault"]
     return {k: acts[k] for k in order if k in acts}
 
 
@@ -603,11 +642,11 @@ def write_acts(speeds):
         for kind in kinds:
             p = os.path.join(MODELS, f"{kind}.body.json"); body = json.load(open(p)); body["acts"] = body_acts(who, kind, speeds.get(who, {}))
             json.dump(body, open(p, "w"), indent=1); open(p, "a").write("\n")
-            # first person (his arms and legs play his clips, so the same acts), and v0.1.2 humans W5: kinds that play his clips (CrowdKind.SameBody, SameClips)
+            # first person (his arms and legs play his clips, so the same acts); a clip made for the first person alone (fp_...: fp_clips.py) stays, and v0.1.2 humans W5: kinds that play his clips (CrowdKind.SameBody, SameClips)
             for other in [f"{kind}.fp", f"{kind}.legs"] + [f"{k}{v}" for k, of in SAME_CLIPS.items() if of == kind for v in ("", ".fp", ".legs")]:
                 pv = os.path.join(MODELS, f"{other}.body.json")
                 if not os.path.exists(pv): continue
-                bv = json.load(open(pv)); bv["acts"] = body["acts"]; json.dump(bv, open(pv, "w"), indent=1); open(pv, "a").write("\n")
+                bv = json.load(open(pv)); own = {k: v for k, v in bv["acts"].items() if v.get("clip", "").startswith("fp_")}; bv["acts"] = {**body["acts"], **own}; json.dump(bv, open(pv, "w"), indent=1); open(pv, "a").write("\n")
 
 
 SAME_CLIPS = {"soldier_officer": "soldier_sergeant", "soldier_marksman": "soldier_rifle", "soldier_shortgun": "soldier_rifle", "soldier_launcher": "soldier_rifle"}  # CrowdKind.ClipsOf
@@ -627,7 +666,9 @@ def main():
         for name, c in CFG[who].items():
             if name.startswith("_") or "seq" not in c or (want and name not in want and f"{who}:{name}" not in want): continue
             r = retarget(name, c, who)
+            r = made_up(name, c, r, kinds[0])
             root, q, rep = finish(name, c, r, kinds[0])
+            if r.get("reach"): rep["reach_cm"] = round(max(r["reach"]) * 100, 1)
             rep.update({"seq": c["seq"], "mixamo": r["source"], "mode": c["mode"]})
             written = []
             for kind in kinds:
@@ -638,7 +679,7 @@ def main():
             if err > 0.001: rep.setdefault("fail", []).append(f"decoded {err * 1000:.1f} mm off")
             if r["speed"]: speeds[who][name] = round(float(np.linalg.norm(root[-1, [0, 2]] - root[0, [0, 2]]) / ((len(q) - 1) / FPS)), 3)
             report[f"{who}:{name}"] = rep
-            print(f"{who:8s} {name:15s} {c['seq']:4d} {len(q):4d} fr  " + "  ".join(f"{k}={v}" for k, v in rep.items() if k in ("speed", "slide_cm", "under_cm", "grip_cm", "seam_deg", "travel_m", "bent_back", "decode_mm")) + (f"  FAIL: {rep['fail']}" if rep.get("fail") else ""), flush=True)
+            print(f"{who:8s} {name:15s} {c['seq']:4d} {len(q):4d} fr  " + "  ".join(f"{k}={v}" for k, v in rep.items() if k in ("speed", "slide_cm", "under_cm", "start_up_cm", "grip_cm", "seam_deg", "reach_cm", "travel_m", "bent_back", "decode_mm")) + (f"  FAIL: {rep['fail']}" if rep.get("fail") else ""), flush=True)
             if rep.get("fail"): bad.append(f"{who}:{name}")
     report["_speeds"] = speeds; json.dump(report, open(rp, "w"), indent=1)
     # body.json acts, written in one place (B11 critic): the rest of each file is kept as it is
