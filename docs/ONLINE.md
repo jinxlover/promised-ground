@@ -587,7 +587,7 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
 - `Steer.Craft` (the aircraft whose gun is in hand, by its Number, 0 none; `body` is then -1) and, at the end of `SteerNow`, `Craft` with Mode 4: TurretYaw, TurretPitch the gun as it lies in the world, EyeX, EyeY, EyeZ over it, LandX, LandZ where a
   round would land, Rounds, Rockets, Reach, Word. `SteerNow` goes as a packer record, so a guest reads it already; **frame 7 doesn't carry `Craft` yet** (hand, 16.2).
 - A Smoke or Gas happening with Other -2 (`BattleSim.Blown`): no new cloud; the one that stands there ends in What seconds (an aircraft's wind).
-- A Shot or a Bolt with Body -1 comes from an aircraft. The bugs' eyes get it only where they watch (`Hides`).
+- A Shot or a Bolt with a Body below 0 comes from an aircraft (its Number below nought). The bugs' eyes get it only where they watch (`Hides`).
 
 **Values in bytes already sent.**
 - `Where` 7: aboard an aircraft. `Within` is then its Number, `Lift` the aircraft's height over the ground. Body kind 22 `bug_snuffer` (the Rocket bug), with its own role, sent like any body.

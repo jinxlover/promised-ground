@@ -27,13 +27,13 @@ Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftCover.cs` (order, flight, 
 **The rule "it goes back by itself"** stands in one place: `BackByItself()` in `CraftCover.cs`. Returning false makes one click one visit; nothing else has to change.
 
 ## For the merge with strike, lift and the others
-- **Delete `BattleSim.War.CraftCoverHooks.cs`:** it only declares the three hooks strike's `Overhead.cs` declares and calls (`CoverGuess`, `CoverGiven`, `CoverWhy`; signatures read in strike's working copy). With both, the build fails and says so. Until then no `Call` reaches this track.
-- **Row order in `war.json` `calls`:** strike's row goes before `cover`, lift's after it. Saves go by the place.
-- **`cover` has `"canCall": false`,** so its tile is hidden and the order refused, as the contract asks until the hand is done. **hand:** take that out when the hangar's tile and the research cards come out.
-- **`BattleSim.Rockets.cs`:** Kind 2 (an aircraft's rocket: the Sower's motor, a burst of `CraftRocket`, no fire). Strike needs the same; keep one. The same for `CraftRocketLeaves` here, if strike has its own.
-- **A round of the chin gun lands by strike's `CraftLands`;** without it, it would burst as an ordinary shell of nothing. Its harm is the cannon's row (`craftLoads`), the rockets' the rockets' row.
-- `Flying.By` and a rocket's `By` are the squad's leader, else the nearest of ours by the circle, **else body 0**, as the plan says. Whoever lands them should not let body 0 point the Hive at a man far away (`_nobodys`).
-- `CraftStays` (strike's) is called for a Billygoat too when it is stopped on the lane: nothing is to be done for it; this track looks for itself each second.
+Tried on paper on 13 December with strike's first commit (b15cb725), in a scratch copy: the only clash is the row in `war.json`, and without the hooks file the rules build with 0 errors.
+- **Delete `BattleSim.War.CraftCoverHooks.cs`.** It holds strike's three hooks (`CoverGuess`, `CoverGiven`, `CoverWhy`) and stand-ins for strike's `CannonSpeed`, `CraftRound` and `CraftRocketAway`, so that this branch builds by itself. With both, the build fails and says so. Until then no `Call` reaches this track.
+- **`war.json` `calls`:** keep both rows, strike's first, then `cover`, then lift's. Saves go by the place.
+- **`cover` has `"canCall": false`,** so its tile is hidden and the order refused, as the contract asks until the hand is done. **hand:** take that out when the hangar's tile and the research cards come out, or no Billygoat can ever be called.
+- A round and a rocket do what strike's `CraftLands` and `CraftRocketBursts` say, with the harm of `craftLoads` cannon and rockets.
+- **`By`** of a round or rocket is the squad's leader, else the nearest of ours by the circle, **else body 0**, as the plan says. Then the nest that is hit would be told where body 0 stands, wherever that is (`Stung`): strike's `CraftBurst` could set `_nobodys` for a craft's burst nobody points for. The door gun's bolts do it already.
+- `CoverStays` (strike's hook for one that can't leave after all) is left empty on purpose: this track looks for itself each second.
 - `CraftWhy.Reload`, the two fields at the end of `CraftView`, one at the ends of `Steer` and `SteerNow`: whoever else appended there, keep both.
 
 ## For others
@@ -42,7 +42,7 @@ Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftCover.cs` (order, flight, 
 - **hand, its panel:** Task and Why say it all: circle and no Why: there or on its way; Why "Reloading" or "Hit, going home" with the circle still shown: it comes back; "Rocket bug" in its bay: it waits.
 - **picture:** the manned door gun's angles are in `CraftView.DoorYaw`, `DoorPitch` (`door_turn_l`, `door_gun_l` when positive, `_r` when negative; `AirModel.MoveOf` leaves all four at rest). The lamp points where the chin gun does (`lamp_turn`, `lamp`); at night (`IWar.Night` over half), with a circle and not on its way home, it shines and needs its light on the ground, 20 m.
 - **minds:** the computer's Cover is an ordinary `Call` with the row's number, `Group` or place. Its squad stays with its commander; only a person's call takes a squad back.
-- **sound:** the chin gun is a Shot of What 22, the door gun the squads' machine gun (What 1), a rocket Shot 11, all with Body -1.
+- **sound:** the chin gun is a Shot of What 22, the door gun the squads' machine gun (What 1), a rocket Shot 11, all with Body the aircraft's Number below nought, as strike's.
 
 ## Chosen here
 - A call is never refused because of a ring: the player may send it.
@@ -59,11 +59,10 @@ Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftCover.cs` (order, flight, 
 | `Craft.cs` | Come home ends the circle first; the circle and door gun into the view (`CoverShown`); the word "Reloading" |
 | `Steer.cs` | Three lines: an aircraft's gun is asked first, shown first, let go with the rest |
 | `Online.cs` | The hand is let go on an aircraft too when its person leaves |
-| `Rockets.cs` | Kind 2 |
 | `Night.cs` | One call in `MakeLit` |
 | `Sight.cs` | `Hides`: a Shot or Bolt of nobody's body is hidden from the bugs where they don't watch. Without it the bug player would be told where an unseen aircraft fires |
 | `PlaySound.cs`, `CommentPart.Happens.cs` | A cloud blown away is no new burst (Happening's Other -2) |
-| `V0310Data.cs`, `craft.json`, `settings.json`, `war.json` | 17 more numbers in `craft.cover`, each with its line; the row `cover` and its word |
+| `V0310Data.cs`, `craft.json`, `settings.json`, `war.json` | 16 more numbers in `craft.cover`, each with its line; the row `cover` and its word |
 | `docs/ONLINE.md` 16 | What is sent; cover's line gone from 16.2. Protocol stays 9 |
 
 ## Checked
@@ -80,13 +79,16 @@ Release build: 0 errors, 18 warnings, as main. Number check: the same 266 old fa
 | `_cover[].By1` | names a man's place + 1 | chosen afresh at each look; asked whether he lives before each use |
 | `_cover[].Dares` | a Rocket bug's Id, never used again | `CraftMoveCircle`, `CoverGiven`; driven off once |
 | `_steerCraft`, `_steerCraftAsked` and what its sight shows | an aircraft's Number, never used again | `LetGo`; `CraftHandEnds` when it landed or is lost; not saved |
-| `_rockets` with Kind 2, `_fly` with What 22, `_bolts` | nothing: rounds in the air | as before: when they land |
+| `_rockets`, `_fly`, `_bolts` (old) | nothing: rounds in the air | as before: when they land |
 
 ## Left
-Nothing of the issue on the rules' side that fits before strike is merged. After it: the merge above, then read the chin gun's landing and the rockets' burst together with strike's code once.
+The whole issue is built on the rules' side. For whoever comes next, in this order:
+1. The merge above; then read one circle through in the joined code once: `CallGiven`, `CoverGiven`, `SendsOut`, `CoverFlies`, `CraftRound`, `CraftLands`, `HomeCraft`, the bay, back.
+2. Body 0 (above): one line in strike's `CraftBurst`.
+3. Not this track's: `canCall` and the panel, T and its sight, frame 7 (hand); door gun and lamp moving and the lamp's light (picture); the computer's Cover (minds); sounds.
 
 ## For DEV_NOTES
-- A happening without a body (Body -1) is shown to both sides everywhere: `Hides` goes by whose body it names. Whoever sends one from something secret must add it there.
+- A happening without a body (Body below 0) is shown to both sides everywhere: `Hides` goes by whose body it names. Whoever sends one from something secret must add it there.
 - `LiveVolumes` takes a Smoke or Gas happening at the place of a cloud it already draws as "that one, so many seconds more from now": the way to shorten one too.
 - An aircraft's `Task` must be empty on the ground, or it never finds its bay (`BaysGiven`, `CraftCame`). What it goes back to afterwards belongs in a list of the track's own, shown through a hook in `CraftOut`.
 - `FlyCraft` runs before `StepCovers` in the same tick: turning `Yaw` there is kept; `Nose` and `Roll` are levelled a little each tick (`Leans`).
