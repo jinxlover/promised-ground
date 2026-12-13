@@ -3,7 +3,7 @@
     python tools/publish_itch.py          E:/Dirtside-data/itch/promised-ground-windows/ and promised-ground-windows-<v0.1>-<date>.zip beside it (Build 5: the version from Directory.Build.props)
     python tools/publish_itch.py --all    a folder with every asset in it, no zip: to see with tools/trace_files.py what a battle opens
 
-Nothing is uploaded. The owner's own build (E:/Dirtside-data/play) is never touched. No downloads: .NET's runtime pack must be on this PC already.
+Nothing is uploaded. The owner's own build (tools/publish_play.py) is never touched. No downloads: .NET's runtime pack must be on this PC already.
 Without the official BRUTAL logo and NOTICE.txt in assets/brand the zip is marked NOT FOR RELEASE (BRUTAL License 2.2 and 2.3).
 """
 import fnmatch, json, os, re, shutil, subprocess, sys, time, zipfile

@@ -1,0 +1,40 @@
+# How fast the game runs, as the owner looks at it: quality high, scale 0.76, a window of 2560 x 1440, ten minutes of the Spectate battle by the clock, from afar and close up (45 m).
+# python tools/run.py --gpu --max 15 -- <exe> --play-smoke OUTFOLDER --script <full path>/tools/measure.smoke.txt --quality high --scale 0.76
+# To compare two versions: one after the other, with nothing else working on the PC.
+# Read afterwards: the "clock off" lines, "The last minute" and "A slow frame" in the log, and "frames N.txt" (every frame, and how far the picture went on in it).
+# Running the game needs the owner's yes. What the numbers mean: docs/DEV_NOTES.md, "How fast it runs".
+size 2560 1440
+wait 30
+click Arrows
+click Spectate battle
+until 1
+real
+pic s00
+clock on
+minutes 1
+clock off minute 0 to 1
+state
+clock on
+minutes 3
+clock off minute 1 to 3
+state
+pic s03
+clock on
+minutes 5
+clock off minute 3 to 5
+state
+pic s05
+look 588 32 45 86
+wait 30
+clock on
+minutes 7.5
+clock off minute 5 to 7.5, close to the trench (45 m)
+state
+pic s07_close
+key Home
+wait 60
+clock on
+minutes 10
+clock off minute 7.5 to 10
+state
+pic s10

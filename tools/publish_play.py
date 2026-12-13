@@ -2,8 +2,8 @@
 
     python tools/publish_play.py [FOLDER]
 
-Publishes Release to E:/Dirtside-data/play/Dirtside with its data and assets. The build that stands there is deleted once the new one is made (the owner keeps no previous builds for now). It is made beside first, so a failed publish leaves the old build alone. Needs the .NET 10 runtime, which is on this PC.
-FOLDER: somewhere else than E:/Dirtside-data/play, to try a build before the owner gets it.
+Publishes Release to Promised Ground/play/Dirtside in the user's own folder, with its data and assets (since v0.3.11: before, it stood on a USB hard disk, which made every start slow). The build that stands there is deleted once the new one is made (the owner keeps no previous builds for now). It is made beside first, so a failed publish leaves the old build alone. Needs the .NET 10 runtime, which is on this PC.
+FOLDER: somewhere else than that, to try a build before the owner gets it.
     python tools/publish_play.py --check GAME    only checks a made copy (GAME: the folder with Dirtside.exe) against tools/release_needs.txt
 
 v0.1.1b (the missing fire): the copy is checked against tools/release_needs.txt, as tools/publish_itch.py does, before it replaces the owner's build.
@@ -11,7 +11,7 @@ A file listed there and missing from the copy (git-ignored ones like assets/volu
 """
 import glob, os, re, shutil, subprocess, sys, time
 from game_version import NUMBER, SHOWN  # Build 5: Directory.Build.props
-HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1] != "--check" else r"E:\Dirtside-data\play"
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1] != "--check" else os.path.join(os.path.expanduser("~"), "Promised Ground", "play")
 PACKED = r"E:\Dirtside-data\cache\volumes-packed"
 NOW, OLD, NEW = (os.path.join(OUT, n) for n in ("Dirtside", "Dirtside (previous)", "Dirtside (being made)"))
 
