@@ -25,6 +25,7 @@ import build_strip as bs  # noqa: E402
 import check_assets as ca  # noqa: E402
 import kit  # noqa: E402
 from kit import V, at, rot, STACK, HEAP, SPIN  # noqa: E402
+from mathutils import Matrix  # noqa: E402
 from build_strip import up, sheet, stones, DECK, BED  # noqa: E402
 
 near = bw.near
@@ -195,7 +196,7 @@ def bank(k, r, share=1.0):
         for i in range(26):
             x = -14.6 + i * 1.16
             if min(abs(x - q) for q in RIBS) > .5: k.box((0, 0, 0), (.64, .2, .38), "burlap", .05, at(x, 4.43, -9.28) @ rot("Y", r.uniform(-8, 8)), wear=.1)
-        stones(k, r, 26, -14.6, 14.6, -10.7, -9.6, 2.6, .12, .3, "earth")
+        stones(k, r, 18, -14.6, 14.6, -10.7, -9.6, 2.6, .12, .3, "earth")
         for b, s in zip(BAYS, (-1, 1)):   # timber steps up the bank to the coal hopper
             for i in range(8): t = (i + .5) / 8; k.box((b + s * 4.3 - s * 1.45, .35 + t * 4.0, -11.15 + t * 1.9), (.9, .12, .32), "timber", 0, sides="xXYz")
         k.soot = old
@@ -236,7 +237,6 @@ def bomb(k, c, axis, L=.9, r=.095, step=None, big=False):
 
 def frame(o, x, z):
     """A frame at o with its x and z along the given ways."""
-    from mathutils import Matrix
     x, z = V(x).normalized(), V(z).normalized(); y = z.cross(x); m = Matrix((x, y, z)).transposed().to_4x4(); m.translation = o; return m
 
 
@@ -252,7 +252,8 @@ def coal_bin(k, x, z, w=2.5, d=1.15):
     for s in (-1, 1) if k.d < 2 else (): k.box((x + s * .7, 4.75, -9.55), (.07, .62, 1.3), "plate", 0, at(x + s * .7, 4.75, -9.55) @ rot("Z", -s * 18) @ at(-x - s * .7, -4.75, 9.55))
     k.box((x, 4.75, -10.2), (1.5, .62, .07), "plate", 0); k.box((x, 4.56, -9.6), (1.2, .04, 1.2), "rust", 0, sides="Y")
     k.moving(HEAP, (x, y, z)); k.soot = .75
-    k.lathe([(1.0, 0), (.9, .42), (.62, .80), (.25, 1.05), (0, 1.1)], (x, y, z - .05), (0, 1, 0), "lumps", near(k, 14, 9, 6)); k.soot = 0; k.still()
+    with k.under(at(x, y, z - .02) @ Matrix.Diagonal((1.14, 1.0, .5, 1.0))): k.lathe([(1.0, 0), (.96, .42), (.66, .80), (.25, 1.05), (0, 1.1)], (0, 0, 0), (0, 1, 0), "lumps", near(k, 14, 9, 6))   # as long as the bin, inside its front
+    k.soot = 0; k.still()
 
 
 def shell_rack(k, x, z, w=2.1):
@@ -640,13 +641,14 @@ def pictures(pics, only=None, root=None):
     import field_look as fl
     global CRAFT_ROOT; CRAFT_ROOT = root; want = lambda n: only is None or n in only.split(","); R = os.path.join(pics, "hangar_")
     if any(want(n) for n in ("front34", "front", "side", "back", "top", "in", "hero", "under")):
-        fl.clear(); cam = fl.stage(sun=(30, 35)); mats = fl.materials(); fl.show(placed, mats, full=.85); fl.show(bs.strip_apron, mats, (0, 0, 21)); fl.show(bs.strip_lane, mats, (0, 0, 38)); fl.soldier(-3.2, 9.6, 20, y=DECK); fl.soldier(9.5, 8.0, 160, y=DECK); fl.soldier(5.6, -5.4, 90, y=DECK)
+        fl.clear(); inside = only is not None and set(only.split(",")) <= {"in", "under", "hero"}; cam = fl.stage(sun=(20, 8) if inside else (30, 35)); mats = fl.materials(); fl.show(placed, mats, full=.85); fl.show(bs.strip_apron, mats, (0, 0, 21)); fl.show(bs.strip_lane, mats, (0, 0, 38)); fl.soldier(-3.2, 9.6, 20, y=DECK); fl.soldier(9.5, 8.0, 160, y=DECK); fl.soldier(5.6, -5.4, 90, y=DECK)
+        bpy.context.scene.view_settings.exposure = .9 if inside else 0.0   # a low sun straight in, the eye used to the dark
         if want("front34"): fl.look(cam, R + "front34.png", (0, 3.2, 1.5), 32, 24, 46, (1600, 1000))
         if want("front"): fl.look(cam, R + "front.png", (0, 4.0, 0), 0, 6, 36, (1600, 700))
         if want("side"): fl.look(cam, R + "side.png", (0, 4.0, 0), 90, 6, 32, (1400, 700))
         if want("back"): fl.look(cam, R + "back.png", (0, 3.6, 0), 205, 26, 44, (1600, 900))
         if want("top"): fl.look(cam, R + "top.png", (0, 0, 6), 0, 88, 46, (1300, 1200))
-        if want("in"): fl.from_eye(cam, R + "in.png", (9.8, 1.8, 10.2), (5.2, 1.7, -8), (1600, 900), 68)
+        if want("in"): fl.from_eye(cam, R + "in.png", (11.6, 1.9, 5.2), (4.4, 1.3, -8), (1600, 900), 68)
         if want("hero"): fl.from_eye(cam, R + "hero.png", (-11.8, 1.75, 12.8), (-3.2, 3.0, 0), (1600, 1000), 66)
         if want("under"): fl.from_eye(cam, R + "under.png", (-7.3, 1.75, 7.0), (2, 6.2, -5), (1600, 900), 75)
     if want("fit"):

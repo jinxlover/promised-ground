@@ -72,6 +72,10 @@ def stones(k, r, n, x0, x1, z0, z1, y=.0, s0=.06, s1=.2, layer="ballast"):
     for _ in range(n):
         x, z, s, a = r.uniform(x0, x1), r.uniform(z0, z1), r.uniform(s0, s1), r.uniform(0, 6.28); top = V((x + r.uniform(-.2, .2) * s, y + s * r.uniform(.45, .8), z + r.uniform(-.2, .2) * s)); m = 4 if k.d == 0 else 3
         ring = [V((x + math.cos(a + i * 6.283 / m) * s * r.uniform(.7, 1.1), y - .02, z + math.sin(a + i * 6.283 / m) * s * r.uniform(.7, 1.1))) for i in range(m)]
+        if k.d == 0 and s > .13:   # a lump: broken flat on top
+            cap = [p.lerp(top, r.uniform(.45, .7)) + V((0, s * r.uniform(.12, .3), 0)) for p in ring]
+            for i in range(m): j = (i + 1) % m; k.face([ring[j], ring[i], cap[i]], layer, 0, split=False); k.face([ring[j], cap[i], cap[j]], layer, 0, split=False)
+            k.face(up(cap[:3]), layer, 0, split=False); k.face(up([cap[0], cap[2], cap[3]]), layer, 0, split=False); continue
         for i in range(m): k.face([ring[(i + 1) % m], ring[i], top], layer, 0, split=False)
 
 
@@ -140,7 +144,7 @@ def whole(k, look="a", lamps=True, line=True):
     for s in (-1, 1):
         shoulder(k, s, -HALF, HALF, r, du=r.random() * 3, dv=r.random() * 3); edge_iron(k, s, -HALF, HALF)
         if lamps: lamp(k, s * (WIDE + .85), 0.0, shoulder_y(WIDE + .85) - .01)
-        stones(k, r, near(k, 12, 4, 0), s * 15.5, s * 18.2, -HALF + .4, HALF - .4)
+        stones(k, r, near(k, 12, 4, 0), s * 15.5, s * 18.2, -HALF + .4, HALF - .4, 0, .05, .13)
     stones(k, r, near(k, 8, 0, 0), -11, 11, -14, 14, DECK, .02, .05)
 
 
@@ -187,7 +191,7 @@ def strip_earth(k):
         if k.d < 2:
             for z in (-12, -6, 0, 6, 12) if k.d == 0 else (-12, 0, 12): stake(k, s * (WIDE + .2), z, .9, r.uniform(-6, 6))
             if k.d == 0: k.bar((s * (WIDE + .2), .72, -15), (s * (WIDE + .2), .72, 15), .012, .012, "burlap")
-    stones(k, r, near(k, 46, 8, 0), -17, 17, -14.5, 14.5, .03, .08, .22, "earth")
+    stones(k, r, near(k, 46, 8, 0), -17, 17, -14.5, 14.5, .03, .06, .18, "earth")
     if k.d == 0:   # a barrow run of timber planks
         k.soot = .6
         for i in range(4): k.box((0, 0, 0), (.28, .05, 3.0), "timber", .01, at(-3 + r.uniform(-.1, .1), .10, -11 + i * 3.1) @ rot("Y", r.uniform(-3, 3)))
@@ -346,7 +350,9 @@ def flung(k, x, z, y, yaw, tilt, bend=.5):
         k.soot = 0
 
 
-def strip_cell(k): sheet(k, -3, 3, -3, 3, DECK, "plank", 3, 3, near(k, 2, 1, 1), near(k, 2, 1, 1), soot=lambda x, z: .22)
+def strip_cell(k):
+    sheet(k, -3, 3, -3, 3, DECK, "plank", 3, 3, near(k, 2, 1, 1), near(k, 2, 1, 1), soot=lambda x, z: .22)
+    if k.d < 2: k.box((0, .04, 0), (6, .158, 6), "iron", 0, sides="xXzZ") if k.d else k.box((0, .03, 0), (5.998, .178, 5.998), "iron", 0, sides="xXzZ")   # its edge, seen where the next cell is torn open
 def strip_cell_hole(k): blown_cell(k, .1, -.15, 1.75, 4)
 BIG = 4.0   # a big hole's radius: its middle is the middle of the cell that is gone
 def strip_cell_torn(k): blown_cell(k, 0, CELL, BIG, 6)        # the +Z side opens into the hole next door
@@ -355,7 +361,7 @@ def strip_cell_torn_end(k): blown_cell(k, CELL, 0, BIG, 8)    # the +X side
 
 def strip_cell_gone(k):
     """The middle of a big hole: no planks left lying, a bowl of stone and earth (over a crater the ground already shows, this one need not be drawn)."""
-    r = random.Random(17); bowl_grid(k, -3, 3, -3, 3, 0, 0, BIG)
+    r = random.Random(17); bowl_grid(k, -3, 3, -3, 3, 0, 0, BIG * .93)
     if k.d == 2: return
     for x, z, yaw, t in ((-.9, .5, 35, 14), (1.5, -1.0, -50, -12)): flung(k, x, z, -.62, yaw, t, .4)
     k.soot = .4; stones(k, r, near(k, 18, 6, 0), -2.1, 2.1, -2.1, 2.1, -.78, .12, .38, "earth"); stones(k, r, near(k, 22, 4, 0), -2.2, 2.2, -2.2, 2.2, -.78, .06, .2); k.soot = 0

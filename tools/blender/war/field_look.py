@@ -159,7 +159,7 @@ def clear():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def strip_pictures(pics):
+def strip_pictures(pics, only=None):
     import build_strip as bs
     clear(); cam = stage(hole=(-30, 30, -20, 160), sun=(26, 115)); mats = materials(); P = bs.PLACES
     for i, n in enumerate(("strip_end", "strip_a", "strip_b", "strip_broken", "strip_mended", "strip_c", "strip_lifted", "strip_d")):
@@ -167,6 +167,8 @@ def strip_pictures(pics):
     soldier(3, 4, 20, y=.12); soldier(5, 6, 200, y=.12)
     g = bpy.data.meshes.new("under"); g.from_pydata([(-30, 20, -.015), (-17.2, 20, -.015), (-17.2, -160, -.015), (-30, -160, -.015), (17.2, 20, -.015), (30, 20, -.015), (30, -160, -.015), (17.2, -160, -.015), (-18.0, 20, -.015), (18, 20, -.015), (18, 15.2, -.015), (-18, 15.2, -.015)], [], [(3, 2, 1, 0), (7, 6, 5, 4), (11, 10, 9, 8)]); g.materials.append(bpy.data.materials["ash"]); bpy.context.scene.collection.objects.link(bpy.data.objects.new("under", g))
     R = os.path.join(pics, "strip_")
+    if only == "long": look(cam, R + "long.png", (0, 0, 60), 200, 30, 130, (1600, 900)); return
+    if only == "hole": look(cam, R + "hole.png", (-1, 0, 90), 210, 32, 26, (1600, 900)); return
     look(cam, R + "long.png", (0, 0, 60), 200, 30, 130, (1600, 900)); look(cam, R + "end.png", (0, 0, -2), 205, 34, 44, (1600, 900)); from_eye(cam, R + "eye.png", (-4, 1.75, -13), (3, .6, 8), (1600, 900)); from_eye(cam, R + "hero.png", (1.5, .75, 1.0), (6.5, .1, 7.5), (1600, 900), 50)
     look(cam, R + "hole.png", (-1, 0, 90), 210, 32, 26, (1600, 900)); look(cam, R + "mended.png", (0, 0, 120), 210, 34, 26, (1600, 900)); look(cam, R + "top.png", (0, 0, 60), 180, 89, 60, (900, 1500))
 
@@ -175,7 +177,7 @@ def field_pictures(pics, root=None):
     """The whole home end: strip, link, lane, two hangars with their aprons, the craft in and on the way, men for size, the Muster hall behind."""
     import build_strip as bs
     import build_hangar as bh
-    clear(); cam = stage(sun=(30, 215), samples=32); mats = materials(); P = bs.PLACES; R = os.path.join(pics, "field_")
+    clear(); cam = stage(sun=(30, 215), samples=28); mats = materials(); P = bs.PLACES; R = os.path.join(pics, "field_")
     for i, n in enumerate(("strip_end", "strip_b", "strip_c", "strip_d", "strip_a", "strip_b")): show(P[n], mats, (0, 0, 30 * i), name=n, d=0 if i < 3 else 1)
     show(P["strip_link"], mats)
     for i in range(3): show(P["strip_lane"], mats, (25, 0, 30 * i), -90)
@@ -199,7 +201,7 @@ def stage_pictures(pics):
 
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []; opt = lambda key, d=None: argv[argv.index(key) + 1] if key in argv else d; pics = os.path.abspath(opt("--pics", ".")); os.makedirs(pics, exist_ok=True)
-    if "strip" in argv: strip_pictures(pics)
+    if "strip" in argv: strip_pictures(pics, opt("--only"))
     if "stages" in argv: stage_pictures(pics)
     if "field" in argv: field_pictures(pics, opt("--craft"))
     if "hangar" in argv:
