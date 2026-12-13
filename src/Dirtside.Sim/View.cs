@@ -59,14 +59,14 @@ public enum Act : byte
     /// corner, to his left or right.</summary>
     Signal, CheckWeapon, Fidget, PopUp, BlindFire, LeanLeft, LeanRight,
     // ---- v0.3.10 (v0310-clips, docs/reports/v0310-clips.md). Appended; the rules never set them until the track named fills its part. Chains for kinds with no clip: CrowdKind.cs.
-    /// <summary>craft: flying it; a gunner in his seat; a man at a door gun, watching and firing.</summary>
-    Pilot, GunSeat, DoorGun, DoorGunFire,
+    /// <summary>craft: flying it; a gunner in his seat; a man standing bent at a door gun, watching and firing; the same down on one knee at a low one.</summary>
+    Pilot, GunSeat, DoorGun, DoorGunFire, DoorGunLow, DoorGunLowFire,
     /// <summary>hangar: one of two men hanging a bomb under a wing; pushing a trolley; turning the winch's crank. strip: spiking a plank down.</summary>
     HangBomb, PushTrolley, TurnWinch, PinPlank,
     /// <summary>lift: out of the door onto the rope; down it; off it onto the ground.</summary>
     RopeOut, RopeSlide, RopeLand,
-    /// <summary>lift, medics' lifter: standing with a stretcher; sliding his end onto the ramp or the rack; drawing it towards him; the man on it while it is moved.</summary>
-    BearWait, StretcherPush, StretcherTake, StretcherHeld,
+    /// <summary>lift, medics' lifter: standing with a stretcher; a man at each end, facing over it, putting it on the low or the high rack and taking it off; the man on it while it is moved.</summary>
+    BearWait, StretcherOnLow, StretcherOnHigh, StretcherOffLow, StretcherOffHigh, StretcherHeld,
 }
 
 /// <summary>v0.1.2 (C0): what a body is doing, for the hover's job label (rts-ui W4 draws it; data/interface.json "jobs" holds the words). Every track sets

@@ -212,6 +212,12 @@
   "DoorGunFire": {
    "clip": "door_gun_fire"
   },
+  "DoorGunLow": {
+   "clip": "door_gun_low"
+  },
+  "DoorGunLowFire": {
+   "clip": "door_gun_low_fire"
+  },
   "PinPlank": {
    "clip": "plank_pin"
   },
@@ -227,11 +233,17 @@
   "BearWait": {
    "clip": "bear_wait"
   },
-  "StretcherPush": {
-   "clip": "stretcher_push"
+  "StretcherOnLow": {
+   "clip": "stretcher_on_low"
   },
-  "StretcherTake": {
-   "clip": "stretcher_take"
+  "StretcherOnHigh": {
+   "clip": "stretcher_on_high"
+  },
+  "StretcherOffLow": {
+   "clip": "stretcher_off_low"
+  },
+  "StretcherOffHigh": {
+   "clip": "stretcher_off_high"
   },
   "StretcherHeld": {
    "clip": "stretcher_held"

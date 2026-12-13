@@ -92,6 +92,12 @@
   "DoorGunFire": {
    "clip": "door_gun_fire"
   },
+  "DoorGunLow": {
+   "clip": "door_gun_low"
+  },
+  "DoorGunLowFire": {
+   "clip": "door_gun_low_fire"
+  },
   "HangBomb": {
    "clip": "bomb_hang"
   },

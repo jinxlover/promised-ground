@@ -25,6 +25,8 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 
 - **A new `Act`** needs three places: the end of `enum Act` (`View.cs`; a body file that names an act the enum lacks refuses to load), its chain in `CrowdKind.cs` for kinds without a clip, and `StowedFor` in `CrowdPart.cs` if his hands are busy.
 - **A clip Mixamo has no move for:** put it on a Mixamo stance with keys (`grips`, `hips`, `bend`, `feet`: the comment over `keyed_moves` in `tools/blender/mixamo_clips.py`). A fist is put on a place in metres, so it meets the model's handle: ask for the handle's height first. `mixamo_clips.py acts` now measures the paces on the clips themselves, so it is safe on any PC.
+- **A looped clip starts at a random point for each man** (`CrowdPart.cs`, `Hash(s.Born, 5)`), so `ActTime` says nothing about where his hands are. A one-off clip follows `ActTime`. A looped act that a sound, spark or crank must keep time with is named beside that line (`TurnWinch`, `PinPlank`).
+- **See a clip before you trust its numbers:** `tools/mixamo/clip_strips.py` with `side still fixed=0-20` shows a foot that slides; `props=FILE.json` draws the bar or rack his hands should meet. The converter's `sole_cm` measures the slide on the boot itself.
 
 ## How to check without breaking the owner's rules
 - Build: `dotnet build Dirtside.sln -c Release`. On v0.3.9 a full build gives 18 old warnings. A part build shows fewer.
@@ -38,6 +40,7 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - The basement PC: 6 GB graphics card, little room on C:, plenty on E:. The upstairs PC: 12 GB card, releases.
 
 ## Left over, for a later patch
+- **Every man stands on his toes** (needs its own issue). `retarget` in `tools/blender/mixamo_clips.py` lines each foot up with Mixamo's bone at rest, which falls 39 degrees from ankle to toe where ours falls 13: so every boot points 26 degrees down and every man is about 10 cm too high. The way: for `LeftFoot` and `RightFoot` take only the turn about the upright in `A[j]`, not the tilt (tried on four clips without keeping them: soles flat within 2 degrees, and the walk's toe slide went from 11.5 to 2.2 cm; `idle` then fails the loop check by a hair); extract every Mixamo file named in `clips.json` (`mixamo_clips.py extract`, upstairs PC) and convert all clips together, never a few. Then look at everything that was fitted to the tall man: muzzle and eye heights, crates, guns' crews, stretchers, seats, the first person's clips (`fp_clips.py`), and the keys of `rope_out` and `rope_land`, whose boots are flat already.
 - A nest asleep inside a new building's block walks out only when it wakes; men standing exactly on a new wall piece are not moved.
 - Men closer together than about 1.1 m have rings that cross.
 - A man healing in the yard who is told alone to walk off keeps healing wherever he goes.

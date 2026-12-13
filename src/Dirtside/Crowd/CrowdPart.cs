@@ -665,7 +665,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (fresh || play.Clip != s.Clip || again)
         {
             var wasWalk = s.Speed > 0; var wasLength = fresh ? 1 : Math.Max(kind.Clips[s.Clip].Length, 1e-3f); s.OldClip = s.Clip; s.Old0 = s.T0; s.Mix0 = fresh ? 0 : 1;
-            s.T0 = killing ? s.MoveT : between ? 0 : pose >= 0 ? pose == (int)IdlePose.Crouch ? (0.2f + 0.3f * Hash(s.Born, 17)) * length : clip.Loops ? Hash(s.Born, 5) * length : 0 : play.Speed > 0 ? wasWalk && !fresh ? (s.T0 / wasLength - MathF.Floor(s.T0 / wasLength)) * length : Hash(s.Born, 5) * length : clip.Loops ? Hash(s.Born, 5) * length : Math.Max(0, b.ActTime - Dt); s.Clip = play.Clip; s.Hold = play.Hold;
+            s.T0 = killing ? s.MoveT : between ? 0 : pose >= 0 ? pose == (int)IdlePose.Crouch ? (0.2f + 0.3f * Hash(s.Born, 17)) * length : clip.Loops ? Hash(s.Born, 5) * length : 0 : play.Speed > 0 ? wasWalk && !fresh ? (s.T0 / wasLength - MathF.Floor(s.T0 / wasLength)) * length : Hash(s.Born, 5) * length : clip.Loops && b.Act is not (Act.TurnWinch or Act.PinPlank) /* v0.3.10 (v0310-clips): these keep the rules' time from their start, so a crank, a blow's spark or its sound can too */ ? Hash(s.Born, 5) * length : Math.Max(0, b.ActTime - Dt); s.Clip = play.Clip; s.Hold = play.Hold;
         }
         s.Speed = play.Speed; s.Old1 = s.Old0 + Dt * 0.6f; s.Mix1 = Math.Max(0, s.Mix0 - Dt / Math.Min(0.45f, 0.10f + 0.06f * info.Height));
         if (killing) { s.T1 = MathF.Min(s.MoveT, length); s.T0 = MathF.Min(s.T0, s.T1); }

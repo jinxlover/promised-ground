@@ -491,9 +491,9 @@ public sealed partial class CrowdKind
                 Act.BearFront or Act.BearBack => [act, Act.TeamCarry, Act.Carry, Act.Walk, Act.Idle], Act.DropIn or Act.Vault => [act, Act.Run, Act.Walk, Act.Idle], Act.PopUp or Act.LeanLeft or Act.LeanRight => [act, Act.Aim, Act.Idle],
                 Act.BlindFire => [act, Act.Fire, Act.Aim, Act.Idle],
                 // v0.3.10 (v0310-clips): the air and ground crews, the ropes, a stretcher at the ramp
-                Act.Pilot or Act.GunSeat => [act, Act.Ride, Act.Idle], Act.DoorGun => [act, Act.Aim, Act.Idle], Act.DoorGunFire => [act, Act.Fire, Act.Aim, Act.Idle], Act.HangBomb or Act.TurnWinch => [act, Act.Work, Act.Idle],
-                Act.PushTrolley => [act, Act.Walk, Act.Idle], Act.PinPlank => [act, Act.Dig, Act.Work, Act.Idle], Act.RopeLand => [act, Act.DropIn, Act.Idle], Act.StretcherPush => [act, Act.SetDown, Act.Idle],
-                Act.StretcherTake => [act, Act.Lift, Act.Idle], Act.StretcherHeld => [act, Act.OnStretcher, Act.Wounded, Act.Idle],
+                Act.Pilot or Act.GunSeat => [act, Act.Ride, Act.Idle], Act.DoorGun => [act, Act.Aim, Act.Idle], Act.DoorGunFire => [act, Act.Fire, Act.Aim, Act.Idle], Act.DoorGunLow => [act, Act.DoorGun, Act.Aim, Act.Idle], Act.DoorGunLowFire => [act, Act.DoorGunFire, Act.Fire, Act.Aim, Act.Idle], Act.HangBomb or Act.TurnWinch => [act, Act.Work, Act.Idle],
+                Act.PushTrolley => [act, Act.Walk, Act.Idle], Act.PinPlank => [act, Act.Dig, Act.Work, Act.Idle], Act.RopeLand => [act, Act.DropIn, Act.Idle], Act.StretcherOnLow or Act.StretcherOnHigh => [act, Act.SetDown, Act.Idle],
+                Act.StretcherOffLow or Act.StretcherOffHigh => [act, Act.Lift, Act.Idle], Act.StretcherHeld => [act, Act.OnStretcher, Act.Wounded, Act.Idle],
                 _ => [act, Act.Idle], // v0.1.2 (economy W1): a labourer's lift, set-down, feed and team carry until their own clips come (humans W5)
             };
             acts[(int)act] = chain.Select(Own).FirstOrDefault(p => p.Length > 0) ?? (act == Act.Dead ? [] : [new Play((byte)(clips.Length - 1), 0, true)]);

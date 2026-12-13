@@ -23,7 +23,7 @@ Per clip:
    grip on Mixamo's hand calibrated once (aim clip 0040); our hands are put on our rifle's grips by IK. The rifle hangs from our
    left hand (step 1's skeleton), so the left hand always holds it: where Mixamo's left hand leaves the rifle (reloads) ours stays
    on the handguard. stowed: put away; hips/chest: held still against that joint (the bench ride, the slide).
-6. Checks (each fails the clip; tests break them once): foot slide < 3 cm, nothing > 3 cm under the ground, hands within 5 cm of
+6. Checks (each fails the clip; tests break them once): foot slide < 3 cm, measured on the sole too for keyed moves (sole_slide), nothing > 3 cm under the ground, hands within 5 cm of
    their grips, loop seam < 5 degrees, no knee or elbow bent backwards, travel under the cap, the written file decoded the game's
    way matches within 1 mm. Results: E:/Dirtside-data/work/mixamo/report.json.
 """
@@ -465,14 +465,21 @@ TUBE_LOG = []
 #   back    the move run backwards
 #   slow    times as long
 #   hips    [s, ahead, up, right]: his hips moved, his feet staying where they stand
-#   feet    {"Left"|"Right": [[s, ahead, up, right, toe]]}: an ankle held there, its toe so many degrees down
+#   knees   with "hips": his knees go straight ahead and this much outward (0.2) as he goes down (without it they follow his stance, and may swap sides in a deep squat)
+#   feet    {"Left"|"Right": [[s, ahead, up, right, toe]]}: an ankle held there, its toe so many degrees down (0: the sole flat; a flat sole is 0.067 under the ankle)
+#   feet_by "toe": those places are the boot's toe tip, not the ankle: the heel comes down and the toe stays where it is
+#   feet_on {"Left"|"Right": [[s, 0 to 1]]}: how much of that place (0: where his stance has that foot); let go of it while the foot is in the air, or it slides
+#   legs    "Left"|"Right": that leg's boot stands still from heel to toe while it is down (the converter holds the ankle, so the toe slid back as the heel came up), and the other leg walks as
+#           this one does, half a cycle later (a walk whose one leg is bad in Mixamo's file)
+#   hang    seconds: from then on his feet are off the floor and may go below it (he hangs on a rope past the edge): he is grounded by the time before it, and only that is looked at
 #   bend    {joint: [[s, forward, right, turn]]}: degrees there (turn: + to his left)
 #   look    [ahead, up, right], or keys of it: his head turned that way whatever his back does ("look_w": how much of it, 1)
 #   grips   {"Left"|"Right": {"keys": [[s, ahead, up, right]], "axis": [..] (the bar he holds), or "haft": [[s, degrees]] (a tool's handle swung in the plane ahead of him: 0 ahead, 90 up), "palm": [..] (the way his palm faces), "fingers": [..] (which way they point, if not along his arm), "open": 0 to 1, "arc": [..] (a long swing bulges that way, for each metre of it), "elbow": [..] (which way it points; down and out), "on": [[s, 0 to 1]]}}: the middle of
 #           his fist held on that spot ("crank": {"at": [..], "r": m, "every": s, "wide": m} in place of keys: round a crank's circle); "pace": true: the spot travels with his walk
 #   from    {"clip", "frame", "seconds"}: starts as that clip of ours stands at that frame and eases into this one
+TOE = np.array([0.239, -0.066, 0.0])   # the boot's toe tip from the ankle, the sole flat (m)
 FIST = (0.085, 0.032)   # a bar in his fist, from the wrist: along the fingers, off the palm (m)
-KEYED = ("first", "last", "back", "slow", "hips", "feet", "bend", "look", "grips", "from")
+KEYED = ("first", "last", "back", "slow", "hips", "feet", "bend", "look", "grips", "from", "legs")
 
 
 def keyed(keys, t, period=None, flow=False, arc=None):
@@ -532,6 +539,49 @@ def twist_joints(Rw):
         a_, at_ = IX[f"{s}Arm"], IX[f"{s}ArmTwist"]; Rw[at_] = Rw[a_] @ BR[a_].T @ BR[at_]
 
 
+def boot_points(g, s, R, at):
+    """The skinned points of one boot in one pose."""
+    sub = np.nonzero(np.isin(g.dom, [IX[f"{s}Foot"], IX[f"{s}ToeBase"]]))[0]; vh = np.c_[g.pos[sub], np.ones(len(sub))]; P = RIG.positions(R, at); v = np.zeros((len(sub), 3))
+    G = np.zeros((J, 4, 4)); G[:, :3, :3] = R; G[:, :3, 3] = P; G[:, 3, 3] = 1; Sm = G @ g.IBM
+    for k in range(4): v += g.weights[sub, k:k + 1] * np.einsum("vab,vb->va", Sm[g.joints[sub, k]][:, :3, :], vh)
+    return v
+
+
+def boot_step(was, v, touch=0.015):
+    """How far a boot went along the ground between two poses: the least that any point touching it in both moved, or None if it was off the ground."""
+    both = (v[:, 1] < touch) & (was[:, 1] < touch)
+    if not both.any(): return None
+    d = (v - was)[both][:, [0, 2]]; return d[np.argmin(np.linalg.norm(d, axis=1))]
+
+
+def still_boot(Rw, root, s, pace, g):
+    """A closing walk's one foot moved so that the part of the boot on the ground stays where it came down (Rw changed in place); in the air the foot eases back to its own path."""
+    n = len(Rw) - 1; foot = IX[f"{s}Foot"]; V = [boot_points(g, s, Rw[t], root[t]) - pace * t / FPS for t in range(n)]; start = int(np.argmax([v[:, 1].min() for v in V])); low = min(v[:, 1].min() for v in V)
+    V = [v - np.array([0, low, 0]) for v in V]; move = np.zeros((n + 1, 3)); down = np.zeros(n + 1, bool)
+    for i in range(1, n + 1):
+        a, b = (start + i - 1) % n, (start + i) % n; d = boot_step(V[a], V[b] + pace / FPS, 0.03); down[i] = d is not None; move[i] = move[i - 1] - (np.array([d[0], 0, d[1]]) if down[i] else 0)
+    last = int(np.nonzero(down)[0].max())
+    for i in range(last + 1, n + 1): move[i] = move[last] * (1 - smoothstep(last, n, i))
+    for t in range(n + 1):
+        two_bone_foot(Rw[t], root[t], s, RIG.positions(Rw[t], root[t])[foot] + move[(t - start) % n])
+
+
+def two_bone_foot(R, at, s, spot):
+    """A foot put on a spot by its leg, its own turn kept."""
+    keep = {k: R[k].copy() for k in RIG.below(IX[f"{s}Foot"])}; two_bone(R, at, IX[f"{s}UpLeg"], IX[f"{s}Leg"], IX[f"{s}Foot"], spot, True)
+    for k, v in keep.items(): R[k] = v
+
+
+def same_legs(Rw, root, good, pace):
+    """The other leg of a closing walk put where the good one is half a cycle later, mirrored (Rw changed in place): its foot's place from the middle of his path, and its turn."""
+    N = len(Rw); n = N - 1; F = np.diag([1.0, 1.0, -1.0]); bad = "Right" if good == "Left" else "Left"; mid = float(root[:n, 2].mean())
+    feet = [IX[f"{good}Foot"], IX[f"{good}ToeBase"]]; to = [IX[f"{bad}Foot"], IX[f"{bad}ToeBase"]]; P = np.array([RIG.positions(Rw[t], root[t])[feet[0]] - pace * t / FPS for t in range(n)]); G = Rw[:n].copy()
+    for t in range(N):
+        x = t + n / 2; a = int(math.floor(x)); u = x - a; a, b = a % n, (a + 1) % n; at = P[a] * (1 - u) + P[b] * u; at[2] = 2 * mid - at[2]
+        two_bone(Rw[t], root[t], IX[f"{bad}UpLeg"], IX[f"{bad}Leg"], to[0], at + pace * t / FPS, True)
+        for j, k in zip(feet, to): Rw[t, k] = F @ slerp_m(G[a, j], G[b, j], u) @ BR[j].T @ F @ BR[k]
+
+
 def keyed_moves(name, c, r, kind):
     Rw, root = r["Rw"].copy(), r["root"].copy(); loops = c["loop"]
     if c.get("still"): r["loops"], r["closing"] = loops, False
@@ -547,10 +597,11 @@ def keyed_moves(name, c, r, kind):
     N = len(Rw); g = model(kind); body = c.get("ground") == "body"; P0 = np.array([RIG.positions(Rw[t], root[t]) for t in range(N)])
     root[:, 1] -= float(np.percentile(skin_min(g, Rw, P0, g.norifle), 5 if body else 10))   # on the ground first, so the keys' heights are from it
     root[:, [0, 2]] -= root[0, [0, 2]]; period = (N if not r["closing"] else N - 1) / FPS if loops else None; miss = []; worst = (0.0, "", 0.0); flow = bool(c.get("flow"))
+    if c.get("legs"): still_boot(Rw, root, c["legs"], r["speed"] * r["way"], g); same_legs(Rw, root, c["legs"], r["speed"] * r["way"])
     if c.get("from"):
         u = read_clip(os.path.join(ANIM, f"{kind}_{c['from']['clip']}.wlanim")); Uw, _ = decode(u["root"], u["q"]); U, ur = Uw[c["from"]["frame"]], u["root"][c["from"]["frame"]]
     for t in range(N):
-        sec = t / FPS; R, at = Rw[t], root[t]
+        sec = t / FPS; R, at = Rw[t], root[t]; stood = RIG.positions(R, at) if c.get("feet_on") else None; stance = R.copy() if c.get("feet_on") else None   # his own feet, before the keys
         if c.get("from"):
             w = 1 - float(smoothstep(0, c["from"]["seconds"], sec))
             if w > 0:
@@ -560,7 +611,7 @@ def keyed_moves(name, c, r, kind):
             P = RIG.positions(R, at); d = keyed(c["hips"], sec, period, flow); at += np.array([d[0], d[1], d[2]])
             if not c.get("feet"):
                 for s in ("Left", "Right"):
-                    keep = {k: R[k].copy() for k in RIG.below(IX[f"{s}Foot"])}; two_bone(R, at, IX[f"{s}UpLeg"], IX[f"{s}Leg"], IX[f"{s}Foot"], P[IX[f"{s}Foot"]], True)
+                    keep = {k: R[k].copy() for k in RIG.below(IX[f"{s}Foot"])}; two_bone(R, at, IX[f"{s}UpLeg"], IX[f"{s}Leg"], IX[f"{s}Foot"], P[IX[f"{s}Foot"]], True, [1, 0, (-1 if s == "Left" else 1) * c["knees"]] if c.get("knees") is not None else None)
                     for k, v in keep.items(): R[k] = v
         for j, ks in c.get("bend", {}).items():
             f, side, turn = keyed(ks, sec, period, flow); D = axis_turn(np.array([0.0, 1, 0]), math.radians(turn)) @ axis_turn(np.array([1.0, 0, 0]), math.radians(side)) @ axis_turn(np.array([0.0, 0, 1]), -math.radians(f))
@@ -569,9 +620,11 @@ def keyed_moves(name, c, r, kind):
             f = norm(np.array(keyed(c["look"], sec, period, flow) if isinstance(c["look"][0], list) else c["look"], dtype=float)); z = norm(np.cross(f, np.array([0.0, 1, 0]))); D = np.stack([f, np.cross(z, f), z], 1); w = c.get("look_w", 1.0)
             for n, part in (("Neck", 0.5), ("Head", 1.0)): R[IX[n]] = slerp_m(R[IX[n]], D @ BR[IX[n]], part * w)
         for s, ks in c.get("feet", {}).items():
-            x, y, z, toe = keyed(ks, sec, period, flow); two_bone(R, at, IX[f"{s}UpLeg"], IX[f"{s}Leg"], IX[f"{s}Foot"], np.array([x, y, z]), True, [1, 0.1, 0])
-            D = axis_turn(np.array([0.0, 0, 1]), -math.radians(toe))
-            for k in RIG.below(IX[f"{s}Foot"]): R[k] = D @ BR[k]
+            x, y, z, toe = keyed(ks, sec, period, flow); on = float(keyed(c["feet_on"][s], sec, None)[0]) if c.get("feet_on") else 1.0; D = axis_turn(np.array([0.0, 0, 1]), -math.radians(toe)); spot = np.array([x, y, z])
+            if c.get("feet_by") == "toe": spot = spot - D @ TOE
+            if on < 1: spot = spot * on + stood[IX[f"{s}Foot"]] * (1 - on)
+            two_bone(R, at, IX[f"{s}UpLeg"], IX[f"{s}Leg"], IX[f"{s}Foot"], spot, True, [1, 0.1, 0], max(on, 0.3))
+            for k in RIG.below(IX[f"{s}Foot"]): R[k] = slerp_m(stance[k], D @ BR[k], on) if on < 1 else D @ BR[k]
         for s, e in c.get("grips", {}).items():
             on = float(keyed(e["on"], sec, None)[0]) if e.get("on") else 1.0
             if on <= 0: continue
@@ -651,12 +704,13 @@ def finish(name, c, r, kind):
     P = np.array([RIG.positions(Rw[t], root[t]) for t in range(N)])
     ground = c.get("ground", "feet")
     ymin = skin_min(g, Rw, P, g.norifle)
+    hang = int(round(c["hang"] * FPS)) if c.get("hang") else N   # v0.3.10 (v0310-clips): from this frame on he hangs on a rope past the floor's edge
     if c.get("lift"): off = -ymin[-1]   # emerge ends standing on the ground; before that he is lower (in the trench he climbs out of)
-    else: off = -float(np.percentile(ymin, 5 if ground == "body" else 10))
+    else: off = -float(np.percentile(ymin[:hang], 5 if ground == "body" else 10))
     root[:, 1] += off; ymin += off
     sink = c.get("sink")   # v0.3.3 (v033-pit): a Lych's pit: he goes down into the ground on purpose (the curve below), so no lift and no under-ground check
     if not c.get("lift") and not sink:   # never through the ground
-        lift = np.maximum(0.0, -ymin); k = 3; pad = np.pad(lift, k, mode="edge"); lift = np.maximum(lift, np.convolve(pad, np.ones(2 * k + 1) / (2 * k + 1), mode="valid"))
+        lift = np.maximum(0.0, -ymin); lift[hang:] = 0; k = 3; pad = np.pad(lift, k, mode="edge"); lift = np.maximum(lift, np.convolve(pad, np.ones(2 * k + 1) / (2 * k + 1), mode="valid"))
         root[:, 1] += lift
     h = root[:, [0, 2]] - root[0, [0, 2]]
     if r["travel"] == "still": root[:, [0, 2]] = root[0, [0, 2]]   # drawn on the spot (the rules move him)
@@ -701,9 +755,10 @@ def finish(name, c, r, kind):
     # checks, on the file as the game will read it
     Rd, Pd = decode(root, q)
     ymin = skin_min(g, Rd, Pd, g.norifle)
-    under = float(-ymin.min()); report["under_cm"] = round(under * 100, 1)
+    if c.get("hang"): report["hangs_to_cm"] = round(float(ymin[-1]) * 100, 1)
+    under = float(-ymin[:hang].min()); report["under_cm"] = round(under * 100, 1)
     air = float(ymin[0] + min(under, 0.0)); report["start_up_cm"] = round(air * 100, 1)   # v0.3.9 (v039-motions): he must start on the ground (the v0.3.1 dives came off a ledge: 1.3 m up)
-    if air > 0.10 and not c.get("air"): report.setdefault("fail", []).append(f"he starts {air * 100:.0f} cm up in the air")
+    if air > 0.10: report.setdefault("fail", []).append(f"he starts {air * 100:.0f} cm up in the air")
     if under > 0.03 and not c.get("lift") and not sink: report.setdefault("fail", []).append(f"{under * 100:.1f} cm under the ground")
     slide = 0.0
     if ground == "feet" and not c.get("lift") and not sink and not c.get("unturn"):   # unturn: the rules turn him under the clip, so its feet do move against his own frame
@@ -717,6 +772,8 @@ def finish(name, c, r, kind):
                     seg = f[t0:t, [0, 2]]; slide = max(slide, float(np.linalg.norm(seg.max(0) - seg.min(0)))); t0 = None
         report["slide_cm"] = round(slide * 100, 1)
         if slide > 0.03: report.setdefault("fail", []).append(f"a planted foot slides {slide * 100:.1f} cm")
+        sole, where = sole_slide(g, Rd, Pd); report["sole_cm"] = round(sole * 100, 1)
+        if sole > 0.03 and any(k in c for k in KEYED): report.setdefault("fail", []).append(f"a sole slides {sole * 100:.1f} cm along the ground ({where})")   # Mixamo's own moves: told, not failed
     if r["misses"]:
         m = float(np.max(r["misses"])); report["grip_cm"] = round(m * 100, 1)
         if m > 0.05: report.setdefault("fail", []).append(f"a hand {m * 100:.1f} cm off its grip")
@@ -725,6 +782,21 @@ def finish(name, c, r, kind):
     if r["travel"] == "keep" and not sink and np.linalg.norm(root[-1, [0, 2]]) > CAP + 1e-3: report.setdefault("fail", []).append("travels past the cap")
     report["speed"] = round(r["speed"], 3) if r["speed"] else 0
     return root, q, report
+
+
+def sole_slide(g, Rw, P, touch=0.015):
+    """v0.3.10 (v0310-clips): how far a boot goes along the ground while it touches it (m), whatever its speed (the check above takes a foot that moves for one that is in the air). Between two
+    frames: the points of the boot within touch of the ground in both, and the least any of them moved (a boot that rolls over its toe keeps that toe still); added up while it stays down."""
+    worst, where = 0.0, ""
+    for s in ("Left", "Right"):
+        gone, was, t0 = np.zeros(2), None, 0
+        for t in range(len(Rw)):
+            v = boot_points(g, s, Rw[t], P[t][0]); d = boot_step(was, v, touch) if was is not None else None
+            if d is None: gone = np.zeros(2); t0 = t
+            else: gone = gone + d
+            if np.linalg.norm(gone) > worst: worst, where = float(np.linalg.norm(gone)), f"{s.lower()}, frames {t0} to {t}"
+            was = v
+    return worst, where
 
 
 def backwards(Rw, P):
@@ -773,7 +845,7 @@ ACTS = {  # clip -> act in body.json (others are extras the picture loads by nam
     "hand_over": "Hand", "kneel_body": "Loot",   # v0.1.2 (Wave 5 join): the sergeant's Give and taking from the dead, on the humans track's clips
     "crew_lay": "Lay", "crew_load": "Load", "crew_ears": "Ears", "crew_pull": "Pull", "crew_swab": "Swab", "crew_spot": "Spot", "crew_idle": "AtPost",   # v0.1.6 (crews): a gun's crew at work
     "bandage": "Bandage", "tend": "Tend", "compress": "Compress", "drag_man": "DragMan", "dragged": "Dragged", "bear": "BearFront", "on_stretcher": "OnStretcher", "call_medic": "CallMedic", "drop_in": "DropIn", "vault": "Vault", "lean_left": "LeanLeft", "lean_right": "LeanRight", "blind_fire": "BlindFire", "signal": "Signal", "check_weapon": "CheckWeapon", "fidget": "Fidget",   # v0.3.9 (v039-motions)
-    "pilot": "Pilot", "gun_seat": "GunSeat", "door_gun": "DoorGun", "door_gun_fire": "DoorGunFire", "bomb_hang": "HangBomb", "trolley_push": "PushTrolley", "winch": "TurnWinch", "plank_pin": "PinPlank", "rope_out": "RopeOut", "rope_slide": "RopeSlide", "rope_land": "RopeLand", "bear_wait": "BearWait", "stretcher_push": "StretcherPush", "stretcher_take": "StretcherTake", "stretcher_held": "StretcherHeld",   # v0.3.10 (v0310-clips)
+    "pilot": "Pilot", "gun_seat": "GunSeat", "door_gun": "DoorGun", "door_gun_fire": "DoorGunFire", "bomb_hang": "HangBomb", "trolley_push": "PushTrolley", "winch": "TurnWinch", "plank_pin": "PinPlank", "rope_out": "RopeOut", "rope_slide": "RopeSlide", "rope_land": "RopeLand", "bear_wait": "BearWait", "door_gun_low": "DoorGunLow", "door_gun_low_fire": "DoorGunLowFire", "stretcher_on_low": "StretcherOnLow", "stretcher_on_high": "StretcherOnHigh", "stretcher_off_low": "StretcherOffLow", "stretcher_off_high": "StretcherOffHigh", "stretcher_held": "StretcherHeld",   # v0.3.10 (v0310-clips)
     "haul": "Haul"}   # v0.3.3 (v033-pit): a man hauling a mate out of a Lych's pit (a soldier with no haul clip plays Drag: the same Mixamo move)
 
 
@@ -796,7 +868,7 @@ def body_acts(who, kind, speeds):
     if "flinch_b" in cfg: acts["Flinch2"] = {"clip": "flinch_b"}
     order = ["Idle", "Walk", "Run", "Crawl", "TakeCover", "Aim", "Fire", "Reload", "Throw", "Flare", "Strike", "Work", "Lift", "SetDown", "Carry", "TeamCarry", "CrateLift", "CrateCarry", "CrateLower", "Drag", "Haul", "Board", "Stack", "EnterRoom", "WindowAim", "Ramp", "Hand", "Loot", "Lay", "Load", "Ears", "Pull", "Swab", "Spot", "AtPost", "Feed", "Emerge", "Flinch", "Flinch2", "Wounded", "Dead", "Dig", "Ride"]
     order += ["Bandage", "Tend", "Compress", "DragMan", "Dragged", "BearFront", "BearBack", "OnStretcher", "CallMedic", "DropIn", "Vault", "PopUp", "LeanLeft", "LeanRight", "BlindFire", "Signal", "Signal2", "Signal3", "CheckWeapon", "Fidget", "Fidget2"]
-    order += ["Pilot", "GunSeat", "DoorGun", "DoorGunFire", "HangBomb", "PushTrolley", "TurnWinch", "PinPlank", "RopeOut", "RopeSlide", "RopeLand", "BearWait", "StretcherPush", "StretcherTake", "StretcherHeld"]   # v0.3.10
+    order += ["Pilot", "GunSeat", "DoorGun", "DoorGunFire", "DoorGunLow", "DoorGunLowFire", "HangBomb", "PushTrolley", "TurnWinch", "PinPlank", "RopeOut", "RopeSlide", "RopeLand", "BearWait", "StretcherOnLow", "StretcherOnHigh", "StretcherOffLow", "StretcherOffHigh", "StretcherHeld"]   # v0.3.10
     return {k: acts[k] for k in order if k in acts}
 
 
@@ -848,7 +920,7 @@ def main():
             if err > 0.001: rep.setdefault("fail", []).append(f"decoded {err * 1000:.1f} mm off")
             if r["speed"]: speeds[who][name] = round(float(np.linalg.norm(root[-1, [0, 2]] - root[0, [0, 2]]) / ((len(q) - 1) / FPS)), 3)
             report[f"{who}:{name}"] = rep
-            print(f"{who:8s} {name:15s} {c['seq']:4d} {len(q):4d} fr  " + "  ".join(f"{k}={v}" for k, v in rep.items() if k in ("speed", "slide_cm", "under_cm", "start_up_cm", "grip_cm", "seam_deg", "reach_cm", "travel_m", "bent_back", "decode_mm")) + (f"  FAIL: {rep['fail']}" if rep.get("fail") else ""), flush=True)
+            print(f"{who:8s} {name:15s} {c['seq']:4d} {len(q):4d} fr  " + "  ".join(f"{k}={v}" for k, v in rep.items() if k in ("speed", "slide_cm", "sole_cm", "hangs_to_cm", "under_cm", "start_up_cm", "grip_cm", "seam_deg", "reach_cm", "travel_m", "bent_back", "decode_mm")) + (f"  FAIL: {rep['fail']}" if rep.get("fail") else ""), flush=True)
             if rep.get("fail"): bad.append(f"{who}:{name}")
     report["_speeds"] = speeds; json.dump(report, open(rp, "w"), indent=1)
     # body.json acts, written in one place (B11 critic): the rest of each file is kept as it is

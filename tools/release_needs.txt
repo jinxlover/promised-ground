@@ -1459,6 +1459,8 @@ assets/anim/soldier_flame_crouch_right.wlanim
 assets/anim/soldier_flame_dive_prone.wlanim
 assets/anim/soldier_flame_door_gun.wlanim
 assets/anim/soldier_flame_door_gun_fire.wlanim
+assets/anim/soldier_flame_door_gun_low.wlanim
+assets/anim/soldier_flame_door_gun_low_fire.wlanim
 assets/anim/soldier_flame_drag_man.wlanim
 assets/anim/soldier_flame_dragged.wlanim
 assets/anim/soldier_flame_drop_in.wlanim
@@ -1479,8 +1481,10 @@ assets/anim/soldier_flame_signal.wlanim
 assets/anim/soldier_flame_signal_b.wlanim
 assets/anim/soldier_flame_signal_c.wlanim
 assets/anim/soldier_flame_stretcher_held.wlanim
-assets/anim/soldier_flame_stretcher_push.wlanim
-assets/anim/soldier_flame_stretcher_take.wlanim
+assets/anim/soldier_flame_stretcher_off_high.wlanim
+assets/anim/soldier_flame_stretcher_off_low.wlanim
+assets/anim/soldier_flame_stretcher_on_high.wlanim
+assets/anim/soldier_flame_stretcher_on_low.wlanim
 assets/anim/soldier_flame_tend.wlanim
 assets/anim/soldier_flame_throw_kneel.wlanim
 assets/anim/soldier_flame_throw_prone.wlanim
@@ -1505,6 +1509,8 @@ assets/anim/soldier_gunner_crouch_right.wlanim
 assets/anim/soldier_gunner_dive_prone.wlanim
 assets/anim/soldier_gunner_door_gun.wlanim
 assets/anim/soldier_gunner_door_gun_fire.wlanim
+assets/anim/soldier_gunner_door_gun_low.wlanim
+assets/anim/soldier_gunner_door_gun_low_fire.wlanim
 assets/anim/soldier_gunner_drag_man.wlanim
 assets/anim/soldier_gunner_dragged.wlanim
 assets/anim/soldier_gunner_drop_in.wlanim
@@ -1525,8 +1531,10 @@ assets/anim/soldier_gunner_signal.wlanim
 assets/anim/soldier_gunner_signal_b.wlanim
 assets/anim/soldier_gunner_signal_c.wlanim
 assets/anim/soldier_gunner_stretcher_held.wlanim
-assets/anim/soldier_gunner_stretcher_push.wlanim
-assets/anim/soldier_gunner_stretcher_take.wlanim
+assets/anim/soldier_gunner_stretcher_off_high.wlanim
+assets/anim/soldier_gunner_stretcher_off_low.wlanim
+assets/anim/soldier_gunner_stretcher_on_high.wlanim
+assets/anim/soldier_gunner_stretcher_on_low.wlanim
 assets/anim/soldier_gunner_tend.wlanim
 assets/anim/soldier_gunner_throw_kneel.wlanim
 assets/anim/soldier_gunner_throw_prone.wlanim
@@ -1551,6 +1559,8 @@ assets/anim/soldier_rifle_crouch_right.wlanim
 assets/anim/soldier_rifle_dive_prone.wlanim
 assets/anim/soldier_rifle_door_gun.wlanim
 assets/anim/soldier_rifle_door_gun_fire.wlanim
+assets/anim/soldier_rifle_door_gun_low.wlanim
+assets/anim/soldier_rifle_door_gun_low_fire.wlanim
 assets/anim/soldier_rifle_drag_man.wlanim
 assets/anim/soldier_rifle_dragged.wlanim
 assets/anim/soldier_rifle_drop_in.wlanim
@@ -1571,8 +1581,10 @@ assets/anim/soldier_rifle_signal.wlanim
 assets/anim/soldier_rifle_signal_b.wlanim
 assets/anim/soldier_rifle_signal_c.wlanim
 assets/anim/soldier_rifle_stretcher_held.wlanim
-assets/anim/soldier_rifle_stretcher_push.wlanim
-assets/anim/soldier_rifle_stretcher_take.wlanim
+assets/anim/soldier_rifle_stretcher_off_high.wlanim
+assets/anim/soldier_rifle_stretcher_off_low.wlanim
+assets/anim/soldier_rifle_stretcher_on_high.wlanim
+assets/anim/soldier_rifle_stretcher_on_low.wlanim
 assets/anim/soldier_rifle_tend.wlanim
 assets/anim/soldier_rifle_throw_kneel.wlanim
 assets/anim/soldier_rifle_throw_prone.wlanim
@@ -1597,6 +1609,8 @@ assets/anim/soldier_sergeant_crouch_right.wlanim
 assets/anim/soldier_sergeant_dive_prone.wlanim
 assets/anim/soldier_sergeant_door_gun.wlanim
 assets/anim/soldier_sergeant_door_gun_fire.wlanim
+assets/anim/soldier_sergeant_door_gun_low.wlanim
+assets/anim/soldier_sergeant_door_gun_low_fire.wlanim
 assets/anim/soldier_sergeant_drag_man.wlanim
 assets/anim/soldier_sergeant_dragged.wlanim
 assets/anim/soldier_sergeant_drop_in.wlanim
@@ -1617,8 +1631,10 @@ assets/anim/soldier_sergeant_signal.wlanim
 assets/anim/soldier_sergeant_signal_b.wlanim
 assets/anim/soldier_sergeant_signal_c.wlanim
 assets/anim/soldier_sergeant_stretcher_held.wlanim
-assets/anim/soldier_sergeant_stretcher_push.wlanim
-assets/anim/soldier_sergeant_stretcher_take.wlanim
+assets/anim/soldier_sergeant_stretcher_off_high.wlanim
+assets/anim/soldier_sergeant_stretcher_off_low.wlanim
+assets/anim/soldier_sergeant_stretcher_on_high.wlanim
+assets/anim/soldier_sergeant_stretcher_on_low.wlanim
 assets/anim/soldier_sergeant_tend.wlanim
 assets/anim/soldier_sergeant_throw_kneel.wlanim
 assets/anim/soldier_sergeant_throw_prone.wlanim
@@ -1636,6 +1652,8 @@ assets/anim/worker_on_stretcher.wlanim
 assets/anim/worker_bomb_hang.wlanim
 assets/anim/worker_door_gun.wlanim
 assets/anim/worker_door_gun_fire.wlanim
+assets/anim/worker_door_gun_low.wlanim
+assets/anim/worker_door_gun_low_fire.wlanim
 assets/anim/worker_gun_seat.wlanim
 assets/anim/worker_pilot.wlanim
 assets/anim/worker_plank_pin.wlanim
