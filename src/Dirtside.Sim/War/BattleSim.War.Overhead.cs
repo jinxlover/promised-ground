@@ -130,14 +130,14 @@ public sealed partial class BattleSim
         var best = -1; var bd = float.MaxValue;
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Trade is not (Trade.Soldiers or Trade.Engineers) || q.Able == 0 || q.Truck >= 0 || !SquadSees(q, x, z)) continue;
+            var q = _squads[k]; if (q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || q.Able == 0 || q.Truck >= 0 || !SquadSees(q, x, z)) continue;
             for (var i = q.First; i < q.First + q.Count; i++) { if (i == not || !MaySignal(i)) continue; ref readonly var b = ref _b[i]; float dx = b.X - x, dz = b.Z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } }
         }
         return best;
     }
 
     /// <summary>He still can point it out: may signal, and his squad sees the spot.</summary>
-    private bool StillSignals(int i, float x, float z) => MaySignal(i) && (uint)_b[i].Group < (uint)Infantry && _squads[_b[i].Group] is { Trade: Trade.Soldiers or Trade.Engineers } q && SquadSees(q, x, z);
+    private bool StillSignals(int i, float x, float z) => MaySignal(i) && (uint)_b[i].Group < (uint)Infantry && _squads[_b[i].Group] is { Trade: Trade.Soldiers or Trade.Engineers or Trade.Medics } q && SquadSees(q, x, z);
 
     partial void Signalling(int i, ref Body b, Squad q, ref bool took)
     {

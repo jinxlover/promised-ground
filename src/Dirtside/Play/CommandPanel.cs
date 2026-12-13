@@ -12,7 +12,7 @@ public sealed partial class Commands
 {
     /// <summary>What the panel stands for, by what is in hand (several kinds: the first of these).</summary>
     /// <summary>v0.1.1 (A3.3): every unit kind its own panel. Tank: the battle tank (the Ox); GunTank: the howitzer tank. Truck: the transport (owed-window; v0.1.2 the CX-12 Troop Transport).</summary>
-    public enum PanelKind { None, Engineers, Plough, Workers, Squad, Sower, Tank, GunTank, Guns, /* v0.1.1 (owed-window): cargo trucks; v0.1.2 the CX-12 Troop Transport */ Truck,
+    public enum PanelKind { None, Engineers, Plough, Workers, Squad, /* v0.3.9 (v039-medics): a Medic team */ Medics, Sower, Tank, GunTank, Guns, /* v0.1.1 (owed-window): cargo trucks; v0.1.2 the CX-12 Troop Transport */ Truck,
         /* v0.3.2 (playtest, G28): the spotlight's row is gone: a spotlight is a building, and its Point and Sweep are its building panel's (WarPanels) */
         /* v0.2.1 (v021-bugui): a household of the Hive, in a war played as the bugs */ Nest,
         /* v0.3.3 (contract; v033-bomber): a flight of Mourners (GroupInfo.Flight), in a war played as the bugs */ Flight }
@@ -67,6 +67,7 @@ public sealed partial class Commands
     {
         PanelKind.Squad => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CBuildIt, CEntrench, CGetCrate, CUnload, CJoin, CSplit, CAide, CTakeAlive], // v0.3.3 (v033-panel): 14, was 21; the stances and crate kinds are switch rows; v0.3.5 (v035-raid): row 5's right cell is Take alive
         PanelKind.Engineers => [CMove, CAttack, CStop, CHoldIt, CBuildIt, CUndo, CEntrench, CMend], // v0.3.2 (v032-workers, G24): the Mend box
+        PanelKind.Medics => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CJoin, CSplit], // v0.3.9 (v039-medics): a man to help is a right click on him
         PanelKind.Plough => [CMove, CGap, CStop, CHoldIt, CBuildIt, CUndo, CReverse, CTow, CMend], // v0.3.3 (v033-panel): Stop in its row-1 place
         PanelKind.Workers => [CBuildIt, CUndo, CWork, CSleep], // v0.3.2 (v032-workers, G02): a right click sends them; Back to work gives them to the automatic share again
         PanelKind.Sower => [CMove, CAttack, CStop, CHoldIt, CHoldFire, CPatrol, CBack, CFire, CHoldLine, CFace, CReverse], // v0.3.2 (v032-guns): its Hold line; v0.3.3 (v033-panel): Fire first of its own
@@ -107,7 +108,7 @@ public sealed partial class Commands
         if (_truckN > 0) return PanelKind.Truck; if (_workers) return PanelKind.Workers; if (_chosen.Count == 0) return PanelKind.None; var best = PanelKind.None;
         for (var i = 0; i < _n; i++)
         {
-            if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind switch { GroupKind.Engineers => PanelKind.Engineers, GroupKind.Plough => PanelKind.Plough, GroupKind.Squad => PanelKind.Squad, GroupKind.Vehicle => VehicleOf(c, _g[i].Number) switch { 1 => PanelKind.Sower, 2 => PanelKind.GunTank, _ => PanelKind.Tank }, GroupKind.Howitzers or GroupKind.Mortars => PanelKind.Guns, GroupKind.Household when BugUi.Playing(c) => _g[i].Flight ? PanelKind.Flight : PanelKind.Nest, /* v0.3.3 (contract; v033-bomber) */ _ => PanelKind.None };
+            if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind switch { GroupKind.Engineers => PanelKind.Engineers, GroupKind.Plough => PanelKind.Plough, GroupKind.Squad => PanelKind.Squad, GroupKind.Medics => PanelKind.Medics, GroupKind.Vehicle => VehicleOf(c, _g[i].Number) switch { 1 => PanelKind.Sower, 2 => PanelKind.GunTank, _ => PanelKind.Tank }, GroupKind.Howitzers or GroupKind.Mortars => PanelKind.Guns, GroupKind.Household when BugUi.Playing(c) => _g[i].Flight ? PanelKind.Flight : PanelKind.Nest, /* v0.3.3 (contract; v033-bomber) */ _ => PanelKind.None };
             if (k != PanelKind.None && (best == PanelKind.None || k < best)) best = k;
         }
         return best;
@@ -372,7 +373,7 @@ public sealed partial class Commands
         _cardN = _cardAll = 0; var look = Look.Profile; var most = Math.Clamp(look.Most, 1, _cardIds.Length);
         if (_menN > 0) { for (var k = 0; k < _menN; k++) { if (_cardN < most) _cardIds[_cardN++] = _men[k]; _cardAll++; } }
         else if (_handsN > 0) { for (var k = 0; k < _handsN; k++) { if (_cardN < most) _cardIds[_cardN++] = _hands[k]; _cardAll++; } } // v0.3.2 (v032-workers): a card a labourer, his load on it
-        if (_kind is PanelKind.Squad or PanelKind.Engineers && _chosen.Count > _partialN)
+        if (_kind is PanelKind.Squad or PanelKind.Engineers or PanelKind.Medics && _chosen.Count > _partialN)
             foreach (ref readonly var b in c.Battle.Bodies)
             {
                 if (b.Side != Side.Humans || b.Act is Act.Dead || c.Battle.GroupOf(b.Id) is not (>= 0 and var g) || !_chosen.Contains(g) || Partial(g) || !ManKind(g)) continue; if (_cardN < most) _cardIds[_cardN++] = b.Id; _cardAll++;
@@ -381,7 +382,7 @@ public sealed partial class Commands
         _cardPer = Math.Max(1, (int)((PanelWide - 8 + gap) / (_cardSize.X + gap))); var rows = (_cardN + (_cardAll > _cardN ? 1 : 0) + _cardPer - 1) / _cardPer;
         var fit = (int)((room - 8 + gap) / (_cardSize.Y + gap)); if (fit < 1) { _cardN = 0; return Vector2.Zero; } // v0.1.1b (note 10): only as many rows as there is room for above the panel; the rest is "+n"
         if (rows > fit) { rows = fit; _cardN = Math.Max(0, Math.Min(_cardN, fit * _cardPer - 1)); }
-        _totalsShown = c.War is not null && _kind is PanelKind.Squad or PanelKind.Engineers && room - (rows * (_cardSize.Y + gap) + 8 - gap) > TotalsTall + 4; // v0.1.2 (sergeant W5): the squad's kit, added up
+        _totalsShown = c.War is not null && _kind is PanelKind.Squad or PanelKind.Engineers or PanelKind.Medics && room - (rows * (_cardSize.Y + gap) + 8 - gap) > TotalsTall + 4; // v0.1.2 (sergeant W5): the squad's kit, added up
         return new Vector2(PanelWide, rows * (_cardSize.Y + gap) + 8 - gap + (_totalsShown ? TotalsTall : 0));
     }
     private Vector2 CardAt(int k) => _cardAt + new Vector2(4 + k % _cardPer * (_cardSize.X + Look.Profile.Gap), 4 + k / _cardPer * (_cardSize.Y + Look.Profile.Gap));

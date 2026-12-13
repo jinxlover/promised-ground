@@ -16,7 +16,9 @@ public sealed partial class Commands
         /// <summary>v0.3.2 (v032-workers, G02): labourers in hand are sent (a Labour order: _wantDir, _wantWhat).</summary>
         Labour,
         /// <summary>v0.3.5 (v035-orders, C10): Ctrl held, rifle squads in hand, the ground: they fire at that spot (OrderKind.FireAt).</summary>
-        FireHere }
+        FireHere,
+        /// <summary>v0.3.9 (v039-medics): a Medic team in hand, a wounded man of ours under the mouse: they go to him first (OrderKind.Tend).</summary>
+        Tend }
     /// <summary>v0.3.5 (v035-orders, C10): Ctrl is held this frame (Update).</summary>
     private bool _ctrl;
     /// <summary>v0.3.2 (v032-workers): the Labour order a right click gives now and when the button went down (Dir, What), and whether the badge shows the hammer (build, dig, take down, clear).</summary>
@@ -86,10 +88,11 @@ public sealed partial class Commands
         var bug = BugAt(c, mouse); if (bug >= 0) { _want = Want.Attack; _wantBug = bug; return; }
         if (_ctrl && _me == Side.Humans && at is { } fire && RiflesInHand()) { _want = Want.FireHere; _wantAt = fire; _wantWords = FireHereWords; return; } // v0.3.5 (v035-orders, C10): Ctrl+right-click on the ground: Fire here
         if (InHand(GroupKind.Engineers) && HurtVehicle(c, mouse) is >= 0 and var v) { _want = Want.Repair; _wantBody = v; _wantWords = "Repair this"; if (at is { } va) _wantAt = va; return; } // Build 5 (C5): Engineers on a hurt vehicle
+        if (InHand(GroupKind.Medics) && HurtMan(c, mouse) is >= 0 and var h1) { _want = Want.Tend; _wantBody = h1; _wantWords = "Help this man"; if (at is { } ha) _wantAt = ha; return; } // v0.3.9 (v039-medics)
         var walkers = Walkers(_hoverPlan.Length); if (walkers == 0) { _door = default; _hoverSel = int.MinValue; } else if (at is { } p) Ask(c, p, force);
         if (walkers > 0 && at is not null && _door.Can) { _want = Want.Enter; return; }
         if (_wantUnder >= 0 && _chosen.Contains(_wantUnder)) { _want = Want.Face; return; }
-        if (_wantUnder >= 0 && Find(_wantUnder) is >= 0 and var i && _g[i].Kind is GroupKind.Squad or GroupKind.Vehicle or GroupKind.Engineers && _g[i].Side == _me) { _want = Want.Follow; return; }
+        if (_wantUnder >= 0 && Find(_wantUnder) is >= 0 and var i && _g[i].Kind is GroupKind.Squad or GroupKind.Vehicle or GroupKind.Engineers or GroupKind.Medics && _g[i].Side == _me) { _want = Want.Follow; return; }
         if (at is not { } q) return;
         if ((InHand(GroupKind.Engineers) || InHand(GroupKind.Plough)) && BuildWant(c, q)) return; // Build 5 (C5, item 34): the hammer
         if ((InHand(GroupKind.Vehicle) || InHand(GroupKind.Plough)) && RepairDepotAt(c, q) is >= 0 and var dep) { _want = Want.Wrench; _wantHouse = dep; _wantAt = q; _wantWords = "Repair here"; return; } // the wrench
@@ -170,6 +173,12 @@ public sealed partial class Commands
         return -1;
     }
 
+    /// <summary>v0.3.9 (v039-medics): the wounded man of ours under the mouse who can be helped, or -1.</summary>
+    private static int HurtMan(PlayContext c, Vector2 mouse)
+    {
+        var body = c.Pick(mouse, 16); if (body < 0) return -1; foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) return b.Side == Side.Humans && b.Within < 0 && b.Downed ? body : -1; return -1;
+    }
+
     /// <summary>Our standing repair depot under this ground point, or -1.</summary>
     private static int RepairDepotAt(PlayContext c, Vector2 at)
     {
@@ -237,6 +246,7 @@ public sealed partial class Commands
             case Want.Mend when _workers: if (c.War is { WorkersGroup: >= 0 and var hands }) { Give(c, new Order(OrderKind.Mend, hands, p.X, p.Y, What: _rMend, Force: _force)); n++; } break;
             case Want.Mend: for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Engineers or GroupKind.Plough && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Mend, _g[i].Number, p.X, p.Y, What: _rMend, Force: _force, Then: _then)); n++; } break; // v0.1.2 (the Engineers bug): Shift: after what they do, in order
             case Want.Repair: for (var i = 0; i < _n; i++) if (_g[i].Kind == GroupKind.Engineers && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Repair, _g[i].Number, p.X, p.Y, What: _rBody, Force: _force)); n++; } break;
+            case Want.Tend: for (var i = 0; i < _n; i++) if (_g[i].Kind == GroupKind.Medics && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.Tend, _g[i].Number, p.X, p.Y, Man: _rBody, Force: _force)); n++; } break; // v0.3.9 (v039-medics)
             case Want.Wrench:
                 if (c.War is not { } w || !w.Building(_rMend, out var dep)) break; var k = 0;
                 for (var i = 0; i < _n; i++) if (_g[i].Kind is GroupKind.Vehicle or GroupKind.Plough && _chosen.Contains(_g[i].Number)) { var a = k++ * 1.3f; Give(c, new Order(OrderKind.Move, _g[i].Number, dep.X + 14 * MathF.Cos(a), dep.Z + 14 * MathF.Sin(a), Force: _force)); n++; } break;
@@ -244,9 +254,9 @@ public sealed partial class Commands
             case Want.Labour: n += GiveLabour(c, _hands.AsSpan(0, _handsN), _rDir, _rWhat, p.X, p.Y); LastOrder = new Order(OrderKind.Labour, -1, p.X, p.Y, What: _rWhat, Dir: _rDir); break; // v0.3.2 (v032-workers, G02)
             case Want.FireHere: for (var i = 0; i < _n; i++) if (_g[i].Kind == GroupKind.Squad && _g[i].Side == Side.Humans && _chosen.Contains(_g[i].Number)) { Give(c, new Order(OrderKind.FireAt, _g[i].Number, p.X, p.Y, p.X, p.Y)); n++; } break; // v0.3.5 (v035-orders, C10): each rifle squad in hand
         }
-        if (n == 0) return; c.Deeds.Did(_rWant switch { Want.FireHere => "order fire here", Want.Repair => "order repair", Want.Wrench => "order repair depot", Want.Clear => "order clear", Want.Labour => "order labour", _ => "order mend" }); _sent = p; _sentAt = _now; _sentWar = false;
+        if (n == 0) return; c.Deeds.Did(_rWant switch { Want.FireHere => "order fire here", Want.Repair => "order repair", Want.Tend => "order tend", Want.Wrench => "order repair depot", Want.Clear => "order clear", Want.Labour => "order labour", _ => "order mend" }); _sent = p; _sentAt = _now; _sentWar = false;
         if (_rWant == Want.FireHere) { _sentWar = true; Say("Firing here"); return; } // v0.3.5 (v035-orders, C10)
-        Say(_rWant switch { Want.Repair => "Engineers repair it", Want.Wrench => "Off to the repair depot", Want.Clear => "Labourers clear the wreck", Want.Labour => "Labourers sent", _ when _workers => "Labourers dig it", _ => "They build it" });
+        Say(_rWant switch { Want.Tend => "Medics go to him", Want.Repair => "Engineers repair it", Want.Wrench => "Off to the repair depot", Want.Clear => "Labourers clear the wreck", Want.Labour => "Labourers sent", _ when _workers => "Labourers dig it", _ => "They build it" });
     }
 
     // ---- J and K: bands (item 6). Any number of squads of one kind; the rules keep the band (BattleSim.Bands.cs).
@@ -256,7 +266,7 @@ public sealed partial class Commands
     {
         var n = 0; var kind = GroupKind.Squad; var mixed = false; for (var i = 0; i < _n; i++)
         {
-            if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind; if (k is not (GroupKind.Squad or GroupKind.Engineers) || _g[i].Side != Side.Humans) return "Only rifle squads and Engineers join";
+            if (!_chosen.Contains(_g[i].Number)) continue; var k = _g[i].Kind; if (k is not (GroupKind.Squad or GroupKind.Engineers or GroupKind.Medics) || _g[i].Side != Side.Humans) return "Only rifle squads, Engineers and Medics join";
             if (n++ == 0) kind = k; else if (k != kind) mixed = true;
         }
         if (n < 2) return "Select two or more squads of one kind"; if (mixed) return "Only squads of one kind join";
@@ -308,6 +318,7 @@ public sealed partial class Commands
                 { ui.Box(at - new Vector2(3, 3) * s, new Vector2(22, 22) * s, Backing, 3); var mid = at + new Vector2(8, 8) * s; var ink = BugCircles.LinkInk with { W = 0.95f }; for (var j = 0; j < 10; j++) { float a0 = j * MathF.Tau / 10, a1 = (j + 1) * MathF.Tau / 10; ui.Line2(mid + new Vector2(MathF.Sin(a0), -MathF.Cos(a0)) * 4.5f * s, mid + new Vector2(MathF.Sin(a1), -MathF.Cos(a1)) * 4.5f * s, ink, 1.6f * s); } for (var j = 0; j < 3; j++) { var a = j * MathF.Tau / 3; var o1 = new Vector2(MathF.Sin(a), -MathF.Cos(a)); ui.Line2(mid + o1 * 2.7f * s, mid + o1 * 7.5f * s, ink, 1.8f * s); } if (_wantWords != "") Under_(ui, at, s, _wantWords, BoneInk); return; }
             case Want.Rally: ui.Box(at - new Vector2(3, 3) * s, new Vector2(16, 22) * s, Backing, 3); ui.Line2(at + new Vector2(2, 0) * s, at + new Vector2(2, 16) * s, BoneInk with { W = 0.9f }, 1.6f * s); ui.Box(at + new Vector2(3, 0) * s, new Vector2(9, 6) * s, Orange, 1); if (_wantWords != "") Under_(ui, at, s, _wantWords, BoneInk); return; // v0.3.2 (v032-workers): over a site, what new labourers do there
             case Want.Mend or Want.Repair: Hammer(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return;
+            case Want.Tend: Aid(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return; // v0.3.9 (v039-medics)
             case Want.Wrench: Wrench(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return;
             case Want.Clear: ClearMark(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return;
             case Want.Labour: if (_wantHammer) Hammer(ui, at, s); Under_(ui, at, s, _wantWords, Amber); return; // v0.3.2 (v032-workers): the hammer for work on a building, else the words alone
@@ -316,6 +327,13 @@ public sealed partial class Commands
                 if (!_door.Can && _door.Why is { Length: > 0 } why) { Door(ui, at, s, false); Under_(ui, at, s, why, Red); return; }
                 Shield(ui, at, s, b); return;
         }
+    }
+
+    /// <summary>v0.3.9 (v039-medics): the medics' badge: their white square with an open hand in orange (GAME_BIBLE 8.3).</summary>
+    private static void Aid(IUi ui, Vector2 at, float s)
+    {
+        Vector2 P(float x, float y) => at + new Vector2(x, y) * s; ui.Box(P(-3, -3), new Vector2(22, 22) * s, Backing, 3); ui.Box(P(0, 0), new Vector2(16, 16) * s, BoneInk, 1);
+        ui.Box(P(5, 7.5f), new Vector2(6.5f, 6) * s, Orange, 2); for (var f = 0; f < 4; f++) ui.Line2(P(5.7f + f * 1.7f, 8), P(5.3f + f * 1.9f, f is 0 or 3 ? 3.6f : 2.4f), Orange, 1.2f * s); ui.Line2(P(5.4f, 11), P(2.6f, 8.2f), Orange, 1.3f * s);
     }
 
     /// <summary>STAND-IN hammer (Build 5, C5): a head across the top of a handle.</summary>

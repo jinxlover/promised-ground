@@ -15,7 +15,7 @@ public sealed partial class BattleSim
     /// <summary>The drill the sergeant is running, in a word for the card, or null (the old words then). Read between steps.</summary>
     private string? DrillWord(Squad q, bool shooting)
     {
-        if (_w is null || q.Trade is not (Trade.Soldiers or Trade.Engineers) || q.Able == 0 || q.Enter >= 0 || q.Truck >= 0 || (uint)q.I >= (uint)_sgSmokeAt.Length) return null; var k = q.I;
+        if (_w is null || q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || q.Able == 0 || q.Enter >= 0 || q.Truck >= 0 || (uint)q.I >= (uint)_sgSmokeAt.Length) return null; var k = q.I;
         if (q.Aide != 0 && q.Order == Order.FallBack) return null; // v0.3.2 (review): a squad the AI commander runs says "Falling back" all the way (Commander.Base.cs Breaks reads it)
         if (q.Aide == 0 && (q.Order == Order.FallBack && (uint)k < (uint)_fellAt.Length && _fellAt[k] >= q.Since || _tick < q.CoverUntil)) return "Breaking away";
         for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Act == Act.Flare) return "Firing a flare";
@@ -34,7 +34,7 @@ public sealed partial class BattleSim
     /// <summary>A pinned squad's card (in place of "Pinned down"): the smoke it just threw, then its breaking away; null: "Pinned down". Read between steps.</summary>
     private string? PinnedDrill(Squad q)
     {
-        var k = q.I; if (_w is null || q.Trade is not (Trade.Soldiers or Trade.Engineers) || q.Enter >= 0 || q.Truck >= 0 || (uint)k >= (uint)_sgSmokeAt.Length) return null;
+        var k = q.I; if (_w is null || q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || q.Enter >= 0 || q.Truck >= 0 || (uint)k >= (uint)_sgSmokeAt.Length) return null;
         if (q.Aide == 0 && (q.Order == Order.FallBack && (uint)k < (uint)_fellAt.Length && _fellAt[k] >= q.Since || _tick < q.CoverUntil)) return "Breaking away";
         return _tick - _sgSmokeAt[k] < Sg.SmokeShown * ISimView.TicksPerSecond ? "Throwing smoke" : null;
     }

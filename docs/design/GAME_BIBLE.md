@@ -1278,6 +1278,15 @@ anti-air edits its plan names: the Mourner's price in 8.43 and the "not to be mo
 | **Its ruin** | One pole snapped in two, the sling torn open and slumped flat and empty on the ground, the net trailing, a stain of its sap under it | The young died in it; the ruin must say so without words | It fades as every ruin does |
 | **Take alive** (the button) | A rope net slung under two poles, a pale curled shape in it | The squad panel's one new order: which squad goes in for the young | A panel button only, no key |
 
+### 8.53 v0.3.9 (medics): the Medic team, its stretcher, the ship's bay (12 December 2026)
+*The stretcher as a thing carried on the back is in 8.4. This is the stretcher opened, with a man on it.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Stretcher, open** | Two wooden poles 2.6 m long with rope wound round the four grips, a sacking bed sagging between them, two thin iron spreaders, four stub feet. A pale cloth square with the orange hand hangs from one pole | A badly wounded or gassed man can't walk, and one man can only drag him. The bed lies low between the poles so he can't roll out; the feet keep him off wet ground; the cloth says from above what the two men are doing | Two medics who can't shoot while they carry, slower than a run, in the open |
+| **Medic team** | Four medics: white chest and helmet band, orange shoulders, no heavy weapon among them | One medic to a squad can't both stay with his squad and carry men home. A team of its own goes where the wounded are and does nothing else | Four places under the cap and the price of a squad's food for men who barely fight |
+| **The ship's bay** | Nothing new is built: the wounded are laid in rows beside the ship | Before the first hospital stands there was nowhere to carry anybody, so men died bandaged | Four minutes to heal there, slower than a hospital, and the rows lie in the open |
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 

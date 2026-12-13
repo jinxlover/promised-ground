@@ -63,6 +63,7 @@
     "repair_depot": {"many": "repair depots", "one": "repair depot", "tab": "Prices"},
     "squad": {"many": "a rifle squad", "one": "a rifle squad", "tab": "Prices"},
     "engineers": {"many": "a team of Engineers", "one": "a team of Engineers", "tab": "Prices"},
+    "medics": {"many": "a Medic team", "one": "a Medic team", "tab": "Prices"},
     "artillery": {"many": "research: artillery", "one": "research: artillery", "tab": "Prices"},
     "officer": {"many": "an officer", "one": "an officer", "tab": "Prices"},
     "officers": {"many": "research: officers", "one": "research: officers", "tab": "Prices"},
@@ -300,6 +301,22 @@
       "calm": { "name": "Seconds without bugs before a medic goes", "means": "", "range": [0, 120] },
       "carry": { "name": "A medic carrying walks at", "means": "Share of his speed.", "range": [0.1, 1], "unit": "%" },
       "wake": { "name": "Seconds a sleeper needs in the hospital", "means": "", "range": [0, 600] } } },
+    { "tab": "War", "group": "Medics at work", "at": "war.medics", "track": "v039-medics", "numbers": {
+      "ask": {"name": "Seconds between calls for an open job", "means": "An open job asks the nearest free medic, then waits this long to ask again.", "range": [1, 60]},
+      "callReach": {"name": "A squad's medic goes to a bleeding man within (m)", "means": "", "range": [0, 500]},
+      "teamReach": {"name": "A Medic team works within (m) of its place", "means": "", "range": [0, 2000]},
+      "shipReach": {"name": "A squad's medic carries a man to the ship within (m)", "means": "When no hospital has a bed. Medic teams go any distance.", "range": [0, 5000]},
+      "shipHeal": {"name": "Seconds a heavy wound needs at the ship", "means": "", "range": [5, 2400]},
+      "waitFor": {"name": "Seconds a medic waits for the second bearer", "means": "Then he drags the man alone.", "range": [0, 60]},
+      "gap": {"name": "Metres between stretcher bearers", "means": "", "range": [1.5, 4]},
+      "bed": {"name": "Height of the stretcher (m)", "means": "", "range": [0.2, 1.2]},
+      "selfAfter": {"name": "Seconds a wounded man waits before he bandages himself", "means": "If no medic is coming.", "range": [0, 300]},
+      "crawl": {"name": "A wounded man crawls to cover within (m)", "means": "0: he stays where he fell.", "range": [0, 40]},
+      "crawlPace": {"name": "A wounded man crawls at (m/s)", "means": "", "range": [0.05, 2]},
+      "weak": {"name": "Too weak to crawl with so many seconds of blood left", "means": "", "range": [0, 120]},
+      "legShare": {"name": "Share of wounds that are in the leg", "means": "He limps until it is bandaged and a while after.", "range": [0, 1], "unit": "%"},
+      "limp": {"name": "A limping man walks at", "means": "Share of his speed.", "range": [0.1, 1], "unit": "%"},
+      "limpFor": {"name": "Seconds he limps after the bandage", "means": "", "range": [0, 900]} } },
     { "tab": "War", "group": "Kit", "at": "war.kit", "numbers": {
       "slots": { "name": "Kits a squad may carry", "means": "Each kit once.", "range": [0, 10] } } },
     { "tab": "Prices", "group": "{Many}", "at": "war.kits", "numbers": {
@@ -719,6 +736,7 @@
     } },
     { "tab": "War", "group": "Crews", "at": "war.crews", "numbers": {
       "engineers": {"name": "Men in an Engineer team", "means": "", "range": [1, 20], "step": 1},
+      "medics": {"name": "Men in a Medic team", "means": "", "range": [1, 12], "step": 1},
       "plough": {"name": "Crew of a Construction Vehicle", "means": "", "range": [1, 10], "step": 1},
       "sower": {"name": "Sower crew if made at the ship", "means": "", "range": [1, 10], "step": 1}
     } },

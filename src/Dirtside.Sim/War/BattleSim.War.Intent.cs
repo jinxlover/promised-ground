@@ -58,7 +58,7 @@ public sealed partial class BattleSim
     {
         var r = _d.Intent.Beside * _d.Intent.Beside; for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (!q.HoldFire || q.Able == 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers)) continue;
+            var q = _squads[k]; if (!q.HoldFire || q.Able == 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics)) continue;
             for (var o = 0; o < Infantry; o++) { if (o == k || _tick - _attackedAt[o] >= ISimView.TicksPerSecond) continue; var m = _squads[o]; if (m.Able == 0 || (m.X - q.X) * (m.X - q.X) + (m.Z - q.Z) * (m.Z - q.Z) > r) continue; _provokedAt[k] = (int)_tick; break; }
         }
     }

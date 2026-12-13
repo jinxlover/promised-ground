@@ -10,7 +10,7 @@ namespace Dirtside.Play;
 /// </summary>
 public sealed class WarMarks : IPlayPart, IMarks
 {
-    private enum Sign : byte { Squad, Engineers, Guns, Truck, Bugs, Building, Base, Ship, Hive, Fight, Armed, Plough }
+    private enum Sign : byte { Squad, Engineers, Guns, Truck, Bugs, Building, Base, Ship, Hive, Fight, Armed, Plough, Medics }
     private struct Mark { /* v0.3.2 (v032-field, G15, G19): a depot's ammunition stock (0..1) and state (0 fed, 1 running short, 2 empty); our fall-back flag */ public bool Depot, Flag; public float Stock; public byte Supply; public bool Aide; public Sign Sign; public bool Ours, Now, Short, Chosen, Hurt, Work, Moving; public float X, Z, Share, Age; public int First, Count, Many, Building; public Vector2 At; public string Text; public Vector3 Colour; }
     private struct Thing { public bool Depot, Flag; public float Stock; public byte Supply; /* v0.3.2 (v032-field) */ public bool Aide; public Sign Sign; public bool Ours, Now, Short, Hurt, Work, Moving; public float X, Z, Share, Age; public int Group, Building, Many, Body; public string Text; public Vector3 Colour; } // Body: a transport's (v0.1.3, #3), else 0
 
@@ -61,7 +61,7 @@ public sealed class WarMarks : IPlayPart, IMarks
         foreach (ref readonly var g in s.Groups)
             if (g.Side == me && g.Able > 0)
             {
-                var kind = g.Kind switch { GroupKind.Engineers => Sign.Engineers, GroupKind.Howitzers or GroupKind.Mortars => Sign.Guns, GroupKind.Vehicle => Sign.Armed, GroupKind.Plough => Sign.Plough, _ => Sign.Squad }; var drawn = (uint)g.Number < (uint)_gn.Length && _gn[g.Number] > 0;
+                var kind = g.Kind switch { GroupKind.Engineers => Sign.Engineers, GroupKind.Howitzers or GroupKind.Mortars => Sign.Guns, GroupKind.Vehicle => Sign.Armed, GroupKind.Plough => Sign.Plough, GroupKind.Medics => Sign.Medics, _ => Sign.Squad }; var drawn = (uint)g.Number < (uint)_gn.Length && _gn[g.Number] > 0;
                 Add(new Thing { Sign = kind, Ours = true, Now = true, X = drawn ? _gx[g.Number] : g.X, Z = drawn ? _gz[g.Number] : g.Z, Moving = drawn && Moves(_gvx[g.Number], _gvz[g.Number]), Group = g.Number, Building = -1, Many = g.Able, Share = g.Able / (float)Math.Max(1, g.Full), Short = g.Ammo < 0.25f && kind is not (Sign.Engineers or Sign.Plough), Hurt = g.Nerve < 0.5f, Text = g.Doing, Aide = g.Aide > 0 });
             }
         foreach (ref readonly var b in s.Bugs) Add(new Thing { Sign = Sign.Bugs, Now = b.Now, X = b.X, Z = b.Z, Group = b.Group, Building = -1, Many = b.Able, Share = 1, Age = b.Now ? 0 : (war.Tick - b.Tick) / (float)ISimView.TicksPerSecond, Text = "" });
@@ -81,7 +81,7 @@ public sealed class WarMarks : IPlayPart, IMarks
     {
         for (var i = 0; i < _n; i++)
         {
-            ref var t = ref _things[i]; if (Show(t.Sign) <= 0) continue; var near = step * (t.Sign switch { Sign.Ship or Sign.Hive => 0, Sign.Fight => 60, Sign.Building => 27, Sign.Truck => 30, _ => 34 }); var best = -1; var least = near * near; var sign = t.Sign == Sign.Engineers && near > 400 || t.Sign == Sign.Guns && near > 900 ? Sign.Squad : t.Sign; if (t.Sign == Sign.Truck && near > 500) continue;
+            ref var t = ref _things[i]; if (Show(t.Sign) <= 0) continue; var near = step * (t.Sign switch { Sign.Ship or Sign.Hive => 0, Sign.Fight => 60, Sign.Building => 27, Sign.Truck => 30, _ => 34 }); var best = -1; var least = near * near; var sign = t.Sign is Sign.Engineers or Sign.Medics && near > 400 || t.Sign == Sign.Guns && near > 900 ? Sign.Squad : t.Sign; if (t.Sign == Sign.Truck && near > 500) continue;
             if (near > 0) for (var m = 0; m < _marksN; m++) { ref var q = ref _marks[m]; if (q.Sign != sign && !(q.Sign == Sign.Base && sign == Sign.Building) || q.Ours != t.Ours || q.Now != t.Now || q.Moving != t.Moving) continue; var d = (q.X - t.X) * (q.X - t.X) + (q.Z - t.Z) * (q.Z - t.Z); if (d < least) { least = d; best = m; } }
             if (best < 0)
             {
@@ -182,7 +182,7 @@ public sealed class WarMarks : IPlayPart, IMarks
             default:
                 // Our people: a plate with a chevron, a wrench's E, or a barrel; how many squads, and under it how many of them still stand.
                 ui.Box(p - h - new Vector2(1.5f, 1.5f), h * 2 + new Vector2(3, 3), q.Chosen ? Bone : new Vector4(0.02f, 0.02f, 0.02f, a), 3); ui.Box(p - h, h * 2, q.Chosen ? new Vector4(0.42f, 0.09f, 0.008f, a) : new Vector4(0.16f, 0.036f, 0.005f, a), 2); var left = q.Count > 1 ? p - new Vector2(7, 1) : p - new Vector2(0, 1);
-                if (q.Sign == Sign.Engineers) ui.TextAt(left, "E", ink, 14, true); else if (q.Sign == Sign.Plough) ui.TextAt(left, "CV", ink, 13, true); /* the Construction Vehicle (code name: plough) */ else if (q.Sign == Sign.Armed) ui.TextAt(left, "GT", ink, 13, true); else if (q.Sign == Sign.Guns) { ui.Line2(left + new Vector2(-6, 4), left + new Vector2(6, -5), ink, 2.6f); ui.Box(left + new Vector2(-6, 1), new Vector2(7, 7), ink, 4); } else { ui.Line2(left + new Vector2(-6, 4), left + new Vector2(0, -4), ink, 2.2f); ui.Line2(left + new Vector2(0, -4), left + new Vector2(6, 4), ink, 2.2f); }
+                if (q.Sign == Sign.Engineers) ui.TextAt(left, "E", ink, 14, true); else if (q.Sign == Sign.Medics) ui.TextAt(left, "M", ink, 14, true); else if (q.Sign == Sign.Plough) ui.TextAt(left, "CV", ink, 13, true); /* the Construction Vehicle (code name: plough) */ else if (q.Sign == Sign.Armed) ui.TextAt(left, "GT", ink, 13, true); else if (q.Sign == Sign.Guns) { ui.Line2(left + new Vector2(-6, 4), left + new Vector2(6, -5), ink, 2.6f); ui.Box(left + new Vector2(-6, 1), new Vector2(7, 7), ink, 4); } else { ui.Line2(left + new Vector2(-6, 4), left + new Vector2(0, -4), ink, 2.2f); ui.Line2(left + new Vector2(0, -4), left + new Vector2(6, 4), ink, 2.2f); }
                 if (q.Count > 1) ui.TextAt(p + new Vector2(9, -1), Num(q.Count), ink, 14, true); Bar(ui, p + new Vector2(-h.X + 2, h.Y - 4), h.X * 2 - 4, q.Share, a); if (q.Hurt) ui.Box(p + new Vector2(-h.X - 3, -h.Y - 3), new Vector2(6, 6), Red with { W = a }, 3); break;
         }
         if (q.Aide && q.Ours) ui.TextAt(p + new Vector2(-h.X - 8, -h.Y - 6), "C", AideInk with { W = a }, 13, true); // the AI commander has them
@@ -237,6 +237,7 @@ public sealed class WarMarks : IPlayPart, IMarks
     {
         var words = q.Sign switch
         {
+            Sign.Medics => q.Count == 1 ? $"Medic team, {q.Many} people. {q.Text}" : $"{q.Count} Medic teams, {q.Many} people", // v0.3.9 (v039-medics)
             Sign.Ship => "The ship" /* v0.1.8 (ui, item 29): one name, as its building card */, Sign.Hive => "The Hive", Sign.Truck => q.Count == 1 ? "A transport" : "Transports", /* v0.1.4 (note 6): the bar shows the health, the sign the count */ Sign.Guns => $"Guns, {q.Many} people. {q.Text}", Sign.Plough => q.Count == 1 ? $"Construction Vehicle, {q.Many} crew. {q.Text}" : $"{q.Count} Construction Vehicles, {q.Many} crew", Sign.Armed => q.Count == 1 ? $"Vehicle, {q.Many} crew. {q.Text}" : $"{q.Count} vehicles, {q.Many} crew", Sign.Engineers => q.Count == 1 ? $"Engineers, {q.Many} people. {q.Text}" : $"{q.Count} teams of Engineers, {q.Many} people",
             Sign.Bugs when _bugsPlayed => q.Now ? (q.Count == 1 ? $"Men, {q.Many}" : $"{q.Count} groups of men, {q.Many}") : $"{q.Many} men were here {(q.Age < 90 ? $"{q.Age:0} s" : $"{q.Age / 60:0} min")} ago", // v0.2.1: seen by the bugs, the enemy is men
             _ when _bugsPlayed && q.Sign == Sign.Squad => q.Count == 1 ? $"{BugNames.Shown("sign.nest", "Nest")}, {q.Many} bugs" : $"{q.Count} {BugNames.Shown("sign.nests", "nests")}, {q.Many} bugs", // v0.2.1: the bug player's own nests

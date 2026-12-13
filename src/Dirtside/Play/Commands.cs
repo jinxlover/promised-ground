@@ -155,7 +155,7 @@ public sealed partial class Commands : IPlayPart
     {
         if (_eye == default || _bugs) return -1; var best = -1; var least = 16f * 16; foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != _me || b.Act is Act.Dead or Act.Wounded || c.Battle.GroupOf(b.Id) < 0) continue; var at = Where(c, b); var v = Vector4.Transform(c.Live.Place(at.X, at.Y, b.Lift + 0.9f), _eye); if (v.W < 0.3f) continue;
+            if (b.Side != _me || (b.Act == Act.Dead || b.Downed) || c.Battle.GroupOf(b.Id) < 0) continue; var at = Where(c, b); var v = Vector4.Transform(c.Live.Place(at.X, at.Y, b.Lift + 0.9f), _eye); if (v.W < 0.3f) continue;
             var d = Vector2.DistanceSquared((new Vector2(v.X, v.Y) / v.W / _share + Vector2.One) / 2 * _ui, mouse); if (d < least) { least = d; best = b.Id; }
         }
         return best;
@@ -180,7 +180,7 @@ public sealed partial class Commands : IPlayPart
         // Item 24: a box over men takes those men; a squad whose every man is inside is taken whole. Guns, crews, trucks, workers, Ploughs and tanks are always whole.
         _boxN = _boxHandsN = 0; foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != _me && !_bugs || b.Act is Act.Dead or Act.Wounded || !Within(q, new Vector2((float)b.X, (float)b.Z))) continue;
+            if (b.Side != _me && !_bugs || (b.Act == Act.Dead || b.Downed) || !Within(q, new Vector2((float)b.X, (float)b.Z))) continue;
             if (c.Battle.GroupOf(b.Id) is not (>= 0 and var g)) { if (Labourer(b) && !b.Broken && _boxHandsN < _boxHands.Length) _boxHands[_boxHandsN++] = b.Id; continue; } // v0.3.2 (v032-workers): labourers, taken below when no soldier is
             if (!ManKind(g)) { Whole(g); continue; } if (b.Broken) continue; if (_boxN < _box.Length) _box[_boxN++] = b.Id;
         }
@@ -310,7 +310,7 @@ public sealed partial class Commands : IPlayPart
     private bool InLine(OrderKind kind)
     {
         if (_walkers.Count < 2 || kind is not (OrderKind.Move or OrderKind.Attack) || ShapeNow is Formation.Ring or Formation.Column) return false;
-        foreach (var i in _walkers) if (_g[i].Kind is not (GroupKind.Squad or GroupKind.Engineers) || Partial(_g[i].Number)) return false; return true;
+        foreach (var i in _walkers) if (_g[i].Kind is not (GroupKind.Squad or GroupKind.Engineers or GroupKind.Medics) || Partial(_g[i].Number)) return false; return true;
     }
     private readonly (Vector2 A, Vector2 B)[] _line = new (Vector2, Vector2)[256];
     /// <summary>One short line a squad, side by side across the way, each facing the way they go (<see cref="SquadLine.Lay"/>). Walkers are sorted across the way already.</summary>
@@ -420,7 +420,7 @@ public sealed partial class Commands : IPlayPart
     private bool Partial(int g) { for (var k = 0; k < _partialN; k++) if (_partial[k] == g) return true; return false; }
     private int ManAt(int id) => Array.BinarySearch(_men, 0, _menN, id);
     /// <summary>Riflemen and Engineers are taken man by man, in a war (a plain battle has no free squad slots to split them into).</summary>
-    private bool ManKind(int g) => _inWar && Find(g) is >= 0 and var i && _g[i].Side == Side.Humans && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers;
+    private bool ManKind(int g) => _inWar && Find(g) is >= 0 and var i && _g[i].Side == Side.Humans && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers or GroupKind.Medics;
     private static bool IsWorker(PlayContext c, int body) { foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == body) return b.Side == Side.Humans && _me == Side.Humans /* v0.2.1 */ && b.Role == RoleHand && b.Act != Act.Dead; return false; }
 
     private void ClearAll() { _chosen.Clear(); _menN = _partialN = 0; _handsN = 0; _truckN = 0; }
@@ -459,7 +459,7 @@ public sealed partial class Commands : IPlayPart
         var n = 0; foreach (var g in _chosen) if (n < _convert.Length && ManKind(g) && !Partial(g)) _convert[n++] = g; if (n == 0) return;
         foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != Side.Humans || b.Act is Act.Dead or Act.Wounded || b.Broken) continue; var g = c.Battle.GroupOf(b.Id); if (Array.IndexOf(_convert, g, 0, n) < 0) continue; if (!AddMan(b.Id, g)) break;
+            if (b.Side != Side.Humans || (b.Act == Act.Dead || b.Downed) || b.Broken) continue; var g = c.Battle.GroupOf(b.Id); if (Array.IndexOf(_convert, g, 0, n) < 0) continue; if (!AddMan(b.Id, g)) break;
         }
     }
 
@@ -468,7 +468,7 @@ public sealed partial class Commands : IPlayPart
     {
         if (ids.Length == 0) return; Span<int> groups = stackalloc int[64]; Span<int> inside = stackalloc int[64]; Span<int> all = stackalloc int[64]; var gn = 0;
         foreach (var id in ids) { var g = c.Battle.GroupOf(id); if (g < 0 || !ManKind(g)) continue; var at = groups[..gn].IndexOf(g); if (at < 0) { if (gn == groups.Length) continue; at = gn++; groups[at] = g; inside[at] = all[at] = 0; } inside[at]++; }
-        foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != Side.Humans || b.Act is Act.Dead or Act.Wounded || b.Broken) continue; var at = groups[..gn].IndexOf(c.Battle.GroupOf(b.Id)); if (at >= 0) all[at]++; }
+        foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != Side.Humans || (b.Act == Act.Dead || b.Downed) || b.Broken) continue; var at = groups[..gn].IndexOf(c.Battle.GroupOf(b.Id)); if (at >= 0) all[at]++; }
         var men = false; for (var k = 0; k < gn; k++) if (inside[k] < all[k]) men = true; if (men) ToMen(c); var full = false;
         for (var k = 0; k < gn; k++) if (inside[k] >= all[k] && !Partial(groups[k])) Whole(groups[k]);
         foreach (var id in ids) { var g = c.Battle.GroupOf(id); var at = groups[..gn].IndexOf(g); if (at < 0 || inside[at] >= all[at] && !Partial(g)) continue; if (!AddMan(id, g)) { full = true; break; } }
@@ -481,7 +481,7 @@ public sealed partial class Commands : IPlayPart
         if (!add) ClearAll(); else ToMen(c); var full = false;
         foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != Side.Humans || b.Role != role || b.Act is Act.Dead or Act.Wounded || b.Broken || !Seen(c, (float)b.X, (float)b.Z, b.Lift + 0.9f)) continue; var g = c.Battle.GroupOf(b.Id); if (g < 0 || !ManKind(g)) continue;
+            if (b.Side != Side.Humans || b.Role != role || (b.Act == Act.Dead || b.Downed) || b.Broken || !Seen(c, (float)b.X, (float)b.Z, b.Lift + 0.9f)) continue; var g = c.Battle.GroupOf(b.Id); if (g < 0 || !ManKind(g)) continue;
             if (!AddMan(b.Id, g)) { full = true; break; }
         }
         if (full) Say($"{_men.Length} men at most"); c.Deeds.Did("select job");
@@ -508,7 +508,7 @@ public sealed partial class Commands : IPlayPart
         {
             Array.Clear(_menSeen, 0, _menN); foreach (ref readonly var b in c.Battle.Bodies)
             {
-                if (b.Side != Side.Humans && !_bugs) continue; var k = ManAt(b.Id); if (k < 0 || b.Act is Act.Dead or Act.Wounded || b.Broken) continue; var g = c.Battle.GroupOf(b.Id); if (g < 0) continue; _menSeen[k] = true; _menGroup[k] = g;
+                if (b.Side != Side.Humans && !_bugs) continue; var k = ManAt(b.Id); if (k < 0 || (b.Act == Act.Dead || b.Downed) || b.Broken) continue; var g = c.Battle.GroupOf(b.Id); if (g < 0) continue; _menSeen[k] = true; _menGroup[k] = g;
             }
             var n = 0; for (var k = 0; k < _menN; k++) if (_menSeen[k]) { _men[n] = _men[k]; _menGroup[n] = _menGroup[k]; n++; } _menN = n;
         }
@@ -523,7 +523,7 @@ public sealed partial class Commands : IPlayPart
     private bool Loose(PlayContext c, int number = 0)
     {
         if (_menN == 0 || number == 0) return true; Span<int> all = stackalloc int[64]; Span<int> picked = stackalloc int[64]; all[.._partialN].Clear(); picked[.._partialN].Clear();
-        foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != Side.Humans || b.Act is Act.Dead or Act.Wounded || b.Broken) continue; var at = _partial.AsSpan(0, _partialN).IndexOf(c.Battle.GroupOf(b.Id)); if (at >= 0) all[at]++; }
+        foreach (ref readonly var b in c.Battle.Bodies) { if (b.Side != Side.Humans || (b.Act == Act.Dead || b.Downed) || b.Broken) continue; var at = _partial.AsSpan(0, _partialN).IndexOf(c.Battle.GroupOf(b.Id)); if (at >= 0) all[at]++; }
         for (var k = 0; k < _menN; k++) { var at = _partial.AsSpan(0, _partialN).IndexOf(_menGroup[k]); if (at >= 0) picked[at]++; }
         var sent = 0; for (var k = 0; k < _menN; k++) { var at = _partial.AsSpan(0, _partialN).IndexOf(_menGroup[k]); if (at < 0 || picked[at] >= all[at]) continue; c.Battle.Give(new Order(OrderKind.Detach, _men[k], What: number)); sent++; }
         if (sent == 0) { _menN = _partialN = 0; return true; } // every man of their squads: those squads, whole

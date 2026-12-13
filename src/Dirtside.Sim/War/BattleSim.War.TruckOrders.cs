@@ -92,7 +92,7 @@ public sealed partial class BattleSim : ITruckHands
                 if (o.Kind is OrderKind.Move or OrderKind.Attack && o.What == 1 && float.IsFinite(o.ToX + o.ToZ)) { float ax = o.ToX - o.X, az = o.ToZ - o.Z; if (ax * ax + az * az > 0.25f) { d.HasFace = true; d.FaceYaw = MathF.Atan2(-az, ax); d.Turns = 0; } }
             }
         }
-        else if (moves && (uint)o.Group < (uint)Infantry && _squads[o.Group].Trade is Trade.Soldiers or Trade.Engineers)
+        else if (moves && (uint)o.Group < (uint)Infantry && _squads[o.Group].Trade is Trade.Soldiers or Trade.Engineers or Trade.Medics)
         {
             var q = _squads[o.Group]; if (_paceAt != _tick) { _paceAt = _tick; _paceWalk = float.MaxValue; }
             for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m != q && (q.Band < 0 || m.Band != q.Band)) continue; for (var i = m.First; i < m.First + m.Count; i++) { ref readonly var b = ref _b[i]; if (b.Able && !b.Riding) _paceWalk = MathF.Min(_paceWalk, _d.Kinds[b.Kind].Run * MathF.Max(0.2f, b.Pace)); } }

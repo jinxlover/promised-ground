@@ -57,8 +57,8 @@ public sealed partial class PlaySmoke
     }
 
     private bool _leaving;
-    private BodyView? Officer() { foreach (ref readonly var b in C.Battle.Bodies) if (b.Side == Side.Humans && b.Officer && b.Act is not (Act.Dead or Act.Wounded) && b.Within < 0 && b.Carrier < 0) return b; return null; }
-    private BodyView? OfRole(int role) { foreach (ref readonly var b in C.Battle.Bodies) if (b.Side == Side.Humans && b.Act is not (Act.Dead or Act.Wounded) && b.Role == role && b.Within < 0 && b.Carrier < 0) return b; return null; }
+    private BodyView? Officer() { foreach (ref readonly var b in C.Battle.Bodies) if (b.Side == Side.Humans && b.Officer && !(b.Act == Act.Dead || b.Downed) && b.Within < 0 && b.Carrier < 0) return b; return null; }
+    private BodyView? OfRole(int role) { foreach (ref readonly var b in C.Battle.Bodies) if (b.Side == Side.Humans && !(b.Act == Act.Dead || b.Downed) && b.Role == role && b.Within < 0 && b.Carrier < 0) return b; return null; }
 
     private static readonly string[] Known = ["order move", "order attack", "order stop", "order hold", "order holdfire", "order patrol", "order back", "order face", "order follow", "ghosts", "formation line", "formation loose", "formation column", "formation ring", "formation auto",
         "group save", "group pick", "group add", "select squad", "select army", "idle squad", "idle engineers", "next kind", "press order.stop", "press formation.line", "press keys.wasd"];

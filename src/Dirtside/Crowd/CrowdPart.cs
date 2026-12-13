@@ -672,7 +672,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     /// <summary>Build 4 (critic 3.5): what a body has put away now: what its kind always has (the worker's rifle place), and the rifle while he digs (the shovel is in his hands).
     /// Never a wound: it is kept apart from Lost, which is what Sag, Shreds and Fallen read.</summary>
-    public static ushort StowedFor(CrowdKind kind, Act act) => (ushort)(kind.StowedAlways | (act is Act.Dig or Act.Work or Act.Lift or Act.Carry or Act.Wounded or Act.Emerge or Act.CrateLift or Act.CrateCarry or Act.CrateLower or Act.SetDown or Act.Drag or Act.Board or Act.Loot or Act.Lay or Act.Load or Act.Ears or Act.Pull or Act.Swab or Act.Spot or Act.AtPost && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); // v0.1.2 (B11): his hands are busy in those Mixamo moves (treating, lifting, carrying, lying hurt, climbing out)
+    public static ushort StowedFor(CrowdKind kind, Act act) => (ushort)(kind.StowedAlways | (act is Act.Dig or Act.Work or Act.Lift or Act.Carry or Act.Wounded or Act.DragMan or Act.Dragged or Act.BearFront or Act.BearBack or Act.OnStretcher or Act.CallMedic or Act.Tend or Act.Bandage or Act.Compress /* v0.3.9 (v039-medics) */ or Act.Emerge or Act.CrateLift or Act.CrateCarry or Act.CrateLower or Act.SetDown or Act.Drag or Act.Board or Act.Loot or Act.Lay or Act.Load or Act.Ears or Act.Pull or Act.Swab or Act.Spot or Act.AtPost && kind.RifleBit is >= 0 and < 16 ? 1 << kind.RifleBit : 0)); // v0.1.2 (B11): his hands are busy in those Mixamo moves (treating, lifting, carrying, lying hurt, climbing out)
 
     /// <summary>A digger whose stroke passed the drive or the throw this tick, near enough to the camera: a stroke for the dirt puffs, where his blade is then (work.json).</summary>
     private void Stroke(ref Slot s, float length)
@@ -696,7 +696,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// nothing shows it) and walks on along that slope in between; a large one asks five times a tick.</summary>
     private void Stand(ref Slot s, in BodyView b, KindInfo info, bool dead, bool human, bool fresh)
     {
-        var sim = _c.Sim; var small = info.Radius <= 1; var soft = human && !dead && b.Act is not (Act.Crawl or Act.Wounded) ? 0.12f : 0.9f; float y; var up = s.Up1; Vector2 slope;
+        var sim = _c.Sim; var small = info.Radius <= 1; var soft = b.Act == Act.OnStretcher ? 0 /* v0.3.9 (v039-medics): the stretcher is held level */ : human && !dead && b.Act is not (Act.Crawl or Act.Wounded or Act.Dragged or Act.CallMedic) ? 0.12f : 0.9f; float y; var up = s.Up1; Vector2 slope;
         if (small)
         {
             if (!fresh && !dead && !_c.Due(sim.Tick + b.Id, s.Shown ? 2 : 4)) y = /* v0.3.3 (v033-perf 4a): asked again on time over a 2x/4x batch too */ s.Ground + s.Slope.X * (float)(b.X - s.AskedX) + s.Slope.Y * (float)(b.Z - s.AskedZ);

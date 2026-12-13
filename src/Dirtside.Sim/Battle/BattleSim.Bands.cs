@@ -14,7 +14,7 @@ public sealed partial class BattleSim
 
     /// <summary>Whether a squad may fight in the band of another: the same trade, and only a trade that fights on foot as a squad (Soldiers with Soldiers, Engineers with Engineers).
     /// Never gun trucks (Armed), Ploughs, crews, trucks or workers. The one place to let lone specialists (a lone machine gunner, say) into a regular squad once they exist.</summary>
-    internal static bool CanJoin(Squad head, Squad other) => head.Trade == other.Trade && head.Trade is Trade.Soldiers or Trade.Engineers;
+    internal static bool CanJoin(Squad head, Squad other) => head.Trade == other.Trade && head.Trade is Trade.Soldiers or Trade.Engineers or Trade.Medics;
 
     /// <summary>Join (Group = the band's head or any member, What = the squad that joins; if that squad is in a band already, its whole band comes) and Part (Group = any member: the band falls apart).
     /// Nobody moves: each member keeps where it is and what it was doing until the next order.</summary>
@@ -217,7 +217,7 @@ public sealed partial class BattleSim
         {
             order[k] = k; var g = groups[k]; wide[k] = 8; gx[k] = float.NaN; gz[k] = float.NaN; if ((uint)g >= (uint)Infantry) continue; var q = _squads[g];
             float x = 0, z = 0; var n = 0; if (q.Band >= 0) for (var m = 0; m < Infantry; m++) { var o = _squads[m]; if (o.Band != q.Band || Standing(o) == 0) continue; x += o.X; z += o.Z; n++; } // a band: the middle of its members
-            if (n == 0) { x = q.X; z = q.Z; n = 1; } gx[k] = x / n; gz[k] = z / n; mx += gx[k]; mz += gz[k]; placed++; wide[k] = WidthOf(q.Trade is Trade.Soldiers or Trade.Engineers ? BandAble(q) : 1, click.Shape);
+            if (n == 0) { x = q.X; z = q.Z; n = 1; } gx[k] = x / n; gz[k] = z / n; mx += gx[k]; mz += gz[k]; placed++; wide[k] = WidthOf(q.Trade is Trade.Soldiers or Trade.Engineers or Trade.Medics ? BandAble(q) : 1, click.Shape);
         }
         var to = new Vector2(click.X, click.Z); var mid = placed > 0 ? new Vector2(mx / placed, mz / placed) : to; var way = to - mid;
         var on = way.Length() >= 8 ? Vector2.Normalize(way) : (uint)groups[0] < (uint)Infantry ? FaceNow(_squads[groups[0]], to.X, to.Y) : new Vector2(0, 1); var along = new Vector2(on.Y, -on.X); // a line along `along` faces `on` (FrameOf)
@@ -233,7 +233,7 @@ public sealed partial class BattleSim
         var trench = shape == Formation.Line && _w is not null && _d.Commands.TrenchNear > 0 && TrenchNear(Math.Clamp(to.X, -edge, edge), Math.Clamp(to.Y, -edge, edge), _d.Commands.TrenchNear, default, out _, out _) >= 0;
         // v0.3.9 (v039-orders, Q4): a wall's fire step the same way: every squad keeps the plain click, and each takes the step places still free (TrenchPosts, Held).
         if (!trench && shape == Formation.Line && _w is not null && _d.Commands.TrenchNear > 0) { _netKind = Purpose.Wall; try { trench = TrenchNear(Math.Clamp(to.X, -edge, edge), Math.Clamp(to.Y, -edge, edge), _d.Commands.TrenchNear, default, out _, out _) >= 0; } finally { _netKind = Purpose.Trench; } }
-        for (var k = 0; k < many; k++) { squad[k] = (uint)groups[k] < (uint)Infantry && _squads[groups[k]].Trade is Trade.Soldiers or Trade.Engineers; if (squad[k]) order[foot++] = k; }
+        for (var k = 0; k < many; k++) { squad[k] = (uint)groups[k] < (uint)Infantry && _squads[groups[k]].Trade is Trade.Soldiers or Trade.Engineers or Trade.Medics; if (squad[k]) order[foot++] = k; }
         var rest = foot; for (var k = 0; k < many; k++) if (!squad[k]) order[rest++] = k;
         Span<float> key = stackalloc float[many]; var men = 0;
         for (var n = 0; n < foot; n++) { var k = order[n]; var p = new Vector2(gx[k], gz[k]); key[k] = shape switch { Formation.Column => -Vector2.Dot(p, on), Formation.Ring => Turn(p - to), _ => Vector2.Dot(p, along) }; men += BandAble(_squads[groups[k]]); }

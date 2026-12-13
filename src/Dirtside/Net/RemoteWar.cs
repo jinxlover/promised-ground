@@ -200,7 +200,7 @@ public sealed partial class RemoteWar : MatchLink, ISim, IEarthed, ISideWar, IMa
 
     private void Count()
     {
-        int men = 0, bugs = 0, down = 0; for (var i = 0; i < _vn; i++) { ref readonly var b = ref _vb[i]; if (b.Act == Act.Dead) continue; if (b.Side == Side.Humans) { men++; if (b.Act == Act.Wounded) down++; } else if (b.Side == Side.Bugs) bugs++; }
+        int men = 0, bugs = 0, down = 0; for (var i = 0; i < _vn; i++) { ref readonly var b = ref _vb[i]; if (b.Act == Act.Dead) continue; if (b.Side == Side.Humans) { men++; if (b.Downed) down++; } else if (b.Side == Side.Bugs) bugs++; }
         Tally.Men = men; Tally.Bugs = bugs; Tally.Down = down;
     }
 

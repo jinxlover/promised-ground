@@ -143,7 +143,7 @@ public sealed partial class BattleSim
         var n = 0; foreach (var s in _w!.Buildings)
         {
             if (s.Side != Side.Humans || s.Ruin || !s.Paid || s.Queue.Count == 0) continue; var h = Head(s, false);
-            if (h >= 0 && _d.Makes[s.Queue[h]].Made is Made.Squad or Made.Engineers or Made.ClearingSquad) n++;
+            if (h >= 0 && _d.Makes[s.Queue[h]].Made is Made.Squad or Made.Engineers or Made.MedicTeam or Made.ClearingSquad) n++;
         }
         return n;
     }

@@ -95,7 +95,7 @@ public sealed partial class PlaySmoke
         RealTime = false; C.Speed = 0;
     }
 
-    private (int Bugs, int Men) Living() { int b = 0, m = 0; foreach (ref readonly var x in C.Battle.Bodies) if (x.Act is not (Act.Dead or Act.Wounded)) { if (x.Side == Side.Bugs) b++; else m++; } return (b, m); }
+    private (int Bugs, int Men) Living() { int b = 0, m = 0; foreach (ref readonly var x in C.Battle.Bodies) if (!(x.Act == Act.Dead || x.Downed)) { if (x.Side == Side.Bugs) b++; else m++; } return (b, m); }
 
     private int OnScreen()
     {

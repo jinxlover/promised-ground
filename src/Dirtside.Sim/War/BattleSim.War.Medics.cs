@@ -3,7 +3,8 @@ using Dirtside.Sim.Save;
 namespace Dirtside.Sim.Battle;
 
 // Medics carry gassed sleepers and the badly wounded to a hospital (the medics track; Build 5, item 25 and critic C2: the men track).
-// A squad's medic, when no bugs have been within medics.danger for medics.calm seconds, goes for the nearest of ours lying asleep from gas, or lying bandaged with a heavy wound
+// v0.3.9 (v039-medics): who goes for whom, the stretcher, the ship's bay and the man who lies there are in BattleSim.War.Rescue.cs; here are the hospitals themselves.
+// A medic, when no bugs have been within medics.danger for medics.calm seconds, goes for the nearest of ours lying asleep from gas, or lying bandaged with a heavy wound
 // (Body.Heavy; never one still bleeding: he would die on the way), within medics.reach and not inside a danger (BattleSim.SelfCare.cs); picks him up, carries him to the nearest
 // standing hospital with a free bed and puts him in. A sleeper wakes after medics.wake seconds there; a wounded man is healed after medics.heal: full health, his count of wounds
 // cleared. He comes out at the door and walks back to his squad. Squads grow back ONLY this way (the owner: "Fill a squad" is gone). v0.3.9 (v039-chain, the owner: "they rejoin as
@@ -17,8 +18,6 @@ public sealed partial class BattleSim
     private int[] _medicFor = [], _medicWard = [];
     /// <summary>By body: seconds since a bug was last within medics.danger of this medic.</summary>
     private float[] _medicCalm = [];
-    [Made("scratch of one StepMedics")] private int[] _sleepers = [];
-    [Made("scratch of one StepMedics")] private bool[] _sleeperTaken = [];
     /// <summary>What the ship's Why line about sleepers last said: 0 nothing, else 2 x sleepers, + 1 when hospitals stand but are full.</summary>
     private int _wardWhy;
     private const string NoHospital = "No hospital: ", WardsFull = "Hospitals full: ";
@@ -29,54 +28,18 @@ public sealed partial class BattleSim
     /// <summary>Lying in a hospital's bed.</summary>
     private bool InWard(in Body b) => b.Within >= 0 && InBuilding(b) && _w is not null && Find(b.Within) is { } s && KindOf(s).Does == Purpose.Hospital;
 
-    /// <summary>A medic in a war, before his ordinary duty (from Man). Writes only himself. False: he does as ordinary.</summary>
-    private bool MedicDuty(int i, ref Body b, Squad q)
-    {
-        if ((uint)i >= (uint)_medicFor.Length) return false; var v = _medicFor[i]; if (v < 0 || b.Carries >= 0 && b.Carries != v) return false;
-        if (b.Threat >= 0 && Distance(ref b, b.Threat) < 2.4f) return false; // a bug on him: he fights (and drops whoever he carries), as anybody would
-        var run = _d.Kinds[b.Kind].Run * b.Pace; b.Up = false;
-        if (b.Carries == v)
-        {
-            var w = _w!; var slot = _medicWard[i]; if ((uint)slot >= (uint)w.Buildings.Count) { Move(i, ref b, 0, 0, false); Do(ref b, Act.Carry); return true; } // StepMedics finds him a bed within the second
-            var (dx, dz) = DoorOf(w.Buildings[slot]); if (GoTo(i, ref b, dx, dz, -1, run * _d.Medics.Carry, 1.5f)) Do(ref b, Act.Work); else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Carry); return true; // at the door: let in within the second
-        }
-        ref var s = ref _s[v]; if (GoTo(i, ref b, s.X, s.Z, s.InTrench ? s.Node : -1, run, 1.2f)) Do(ref b, Act.Lift); else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return true; // beside him: lifted within the second
-    }
-
     /// <summary>Once a second, one thread (from <see cref="StepWar"/>): sleepers in hospitals, and which medic goes for whom.</summary>
     private void StepMedics()
     {
         var w = _w!; var m = _d.Medics; var n = FirstBug;
         if (_medicFor.Length != n) { _medicFor = new int[n]; _medicWard = new int[n]; _medicCalm = new float[n]; Array.Fill(_medicFor, -1); Array.Fill(_medicWard, -1); }
-        if (_sleepers.Length != n) { _sleepers = new int[n]; _sleeperTaken = new bool[n]; } if (_toWorker.Length != n) _toWorker = new bool[n];
+        CareSize(n); if (_toWorker.Length != n) _toWorker = new bool[n];
         for (var i = 0; i < n; i++) if (_toWorker[i]) { _toWorker[i] = false; if ((uint)_b[i].Group < (uint)Infantry && _squads[_b[i].Group] is { Trade: Trade.Soldiers } q && Standing(q) == 1 && ChainMay(q)) ToYard(q, null, false); }
         // The hospitals: who wakes, who is let out, and what a fallen one puts out at its door.
         var beds = 0; var standing = false; for (var bi = 0; bi < w.Buildings.Count; bi++) { var s = w.Buildings[bi]; /* v0.3.6 (contract, D01): by index, as WakeUp gives an order */ if (s.Side != Side.Humans || s.Men is null || KindOf(s).Does != Purpose.Hospital) continue; WardSecond(s, m); if (s.Stands) { standing = true; beds += s.Men.Length - s.Held; } }
-        // Ours lying asleep outside, and who is already being fetched.
-        var waiting = 0; var wounded = 0; for (var i = 0; i < n; i++) { ref var b = ref _b[i]; _sleeperTaken[i] = false; if (WaitsForMedic(b)) { _sleepers[waiting++] = i; if (!b.Asleep) wounded++; } }
-        var free = beds; for (var i = 0; i < n; i++) { var v = _medicFor[i]; if ((uint)v < (uint)n) { _sleeperTaken[v] = true; beds--; } }
-        for (var i = 0; i < n; i++) { ref var b = ref _b[i]; if (b.Role == Role.Medic && b.Side == Side.Humans) MedicSecond(i, ref b, m, waiting, ref beds); else _medicFor[i] = -1; }
-        ShipWhy(w.Ship, waiting - wounded, wounded, standing, free);
-    }
-
-    /// <summary>One medic, once a second: is his errand still good, is it calm, lift, let in, or a new errand.</summary>
-    private void MedicSecond(int i, ref Body b, BattleData.MedicsData m, int waiting, ref int beds)
-    {
-        var v = _medicFor[i];
-        if (!b.Able || b.Riding || b.Broken) { if (v >= 0 && b.Carries == v) Put(i); if (v >= 0) { _medicFor[i] = -1; beds++; } _medicCalm[i] = 0; return; } // down, gone or running: whoever he carried lies where he was dropped
-        if (v >= 0) { ref var s = ref _b[v]; if (!(s.Asleep || s.Down && s.Stable && s.Heavy) || !s.Alive || s.Gone || s.Within >= 0 || s.Carrier >= 0 && s.Carrier != i) { if (b.Carries == v) Put(i); _medicFor[i] = v = -1; beds++; } }
-        var near = Closest(b.X, b.Z, m.Danger, Side.Bugs, true) >= 0; _medicCalm[i] = near ? 0 : _medicCalm[i] + 1;
-        if (v >= 0 && b.Carries != v && (near || b.Within >= 0 || (uint)i < (uint)_task.Length && _task[i].Duty == Duty.Help)) { _medicFor[i] = -1; beds++; return; } // bugs came near before he reached him, a mate bleeds (bleeding men first), or he went into a bunker: he stays with his squad
-        if (v >= 0)
-        {
-            var ward = WardFor(_medicWard[i], b.X, b.Z); if (ward is null) { if (b.Carries == v) Put(i); _medicFor[i] = -1; return; } _medicWard[i] = ward.Slot; // no bed left anywhere: he lays him down
-            ref var s = ref _b[v];
-            if (b.Carries != v) { float lx = s.X - b.X, lz = s.Z - b.Z; if (lx * lx + lz * lz < 1.8f * 1.8f && s.Carrier < 0) { s.Carrier = i; b.Carries = v; s.InTrench = false; } return; } // lifted
-            var (dx, dz) = DoorOf(ward); float ex = dx - b.X, ez = dz - b.Z; if (ex * ex + ez * ez < 3.5f * 3.5f) { if (Admit(ward, v)) { b.Carries = -1; b.Load = 0; } else Put(i); _medicFor[i] = -1; } return; // let in (no bed after all: laid down at the door, fetched again)
-        }
-        if (waiting == 0 || beds <= 0 || _medicCalm[i] < m.Calm || b.Carries >= 0 || b.Within >= 0 || (uint)i >= (uint)_task.Length || _task[i].Duty is Duty.Help or Duty.Fetch or Duty.Build) return;
-        var best = -1; var bd = m.Reach * m.Reach; for (var k = 0; k < waiting; k++) { var c = _sleepers[k]; if (_sleeperTaken[c]) continue; ref var s = ref _b[c]; if (s.Carrier >= 0 || InDanger(s.X, s.Z)) continue; float dx = s.X - b.X, dz = s.Z - b.Z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = c; } }
-        if (best < 0) return; var to = WardFor(-1, b.X, b.Z); if (to is null) return; _medicFor[i] = best; _medicWard[i] = to.Slot; _sleeperTaken[best] = true; beds--;
+        BaySecond(n, m); StepCare(n, beds); SquadMedics();
+        var waiting = 0; var wounded = 0; for (var i = 0; i < n; i++) { ref var b = ref _b[i]; if (WaitsForMedic(b) && !_inBay[i]) { waiting++; if (!b.Asleep) wounded++; } }
+        ShipWhy(w.Ship, waiting - wounded, wounded, standing, beds);
     }
 
     /// <summary>The hospital to carry to: the one already chosen while it stands with a bed free, else the nearest such. Null: none.</summary>
@@ -114,8 +77,20 @@ public sealed partial class BattleSim
     /// If nobody else of his squad stands, a soldier forms up in the yard (v0.3.9, v039-chain) and the others' squad is sent to the ship's meeting point.</summary>
     private void WakeUp(int v, ref Body b, Structure s, int bed)
     {
-        var cured = !b.Asleep; if (cured) SavedOne(); /* v0.1.2 (app): records */ OutAtDoor(ref b, s, bed); b.Asleep = false; b.Down = false; b.Stable = false; b.Heavy = false; b.Gassed = 0; b.Bleed = 0; b.Work = 0; b.Nerve = MathF.Max(b.Nerve, 55); b.Broken = false; Do(ref b, Act.Idle);
-        if (cured) { b.Hp = b.Full; b.Downs = 0; b.PartsLost &= unchecked((ushort)~0x1F); } else b.Hp = MathF.Max(b.Hp, b.Full * _d.People.BackHealth); // v031-melee (plan 07 B.6): he comes out whole and armed (his weapon and four limbs)
+        OutAtDoor(ref b, s, bed); Mended(v, ref b); Rejoins(b, s);
+    }
+
+    /// <summary>He wakes or is whole again, in a ward or the ship's bay (v0.3.9, v039-medics).</summary>
+    private void Mended(int v, ref Body b)
+    {
+        var cured = !b.Asleep; if (cured) SavedOne(); /* v0.1.2 (app): records */ b.Asleep = false; b.Down = false; b.Stable = false; b.Heavy = false; b.Gassed = 0; b.Bleed = 0; b.Work = 0; b.Nerve = MathF.Max(b.Nerve, 55); b.Broken = false; Do(ref b, Act.Idle);
+        if (cured) { b.Hp = b.Full; b.Downs = 0; b.PartsLost &= unchecked((ushort)~0x1F); b.Leg = 0; b.Marks = BodyMarks.None; /* no bandage, no limp */ } else b.Hp = MathF.Max(b.Hp, b.Full * _d.People.BackHealth); // v031-melee (plan 07 B.6): he comes out whole and armed (his weapon and four limbs)
+        if ((uint)v < (uint)_sgSelf.Length) _sgSelf[v] = 0;
+    }
+
+    /// <summary>Back to his squad; alone, a soldier forms up in this hospital's yard (the ship: the nearest yard or its meeting point), the others go to the ship's meeting point.</summary>
+    private void Rejoins(in Body b, Structure s)
+    {
         if ((uint)b.Group >= (uint)Infantry) return; var q = _squads[b.Group];
         if (Standing(q) > 1) return; if (ChainMay(q)) { FormUp(q, s); return; } if (_w!.Ship is not { } ship) return; var edge = _g.Half - 6; float x = Math.Clamp(ship.RallyX, -edge, edge), z = Math.Clamp(ship.RallyZ, -edge, edge);
         GiveHands(q, new Dirtside.Sim.Order(OrderKind.Move, b.Group, x, z), x, z); // as the player's Move, without the player's door

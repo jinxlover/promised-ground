@@ -31,7 +31,7 @@ public sealed partial class BattleSim
     /// <summary>Why this man can't be split off now, or null when he can.</summary>
     private string? CantDetach(int i)
     {
-        ref var b = ref _b[i]; if (b.Side != Side.Humans || b.Group >= Infantry || _squads[b.Group].Trade is not (Trade.Soldiers or Trade.Engineers)) return "Only riflemen and Engineers can be split off";
+        ref var b = ref _b[i]; if (b.Side != Side.Humans || b.Group >= Infantry || _squads[b.Group].Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics)) return "Only soldiers, Engineers and Medics can be split off";
         if (!b.Able || b.Asleep || b.Carrier >= 0) return "The fallen stay where they are";
         if (b.Killer != 0 || b.Move != 0 || b.KnockUntil > _tick || b.Air > 0 || b.VY != 0) return "The fallen stay where they are"; // v0.3.1 (join review): held by a bug, knocked flat or thrown: the kill moves and the thrown list know him by his place
         if (b.Broken) return "He is running";
@@ -84,7 +84,7 @@ public sealed partial class BattleSim
     /// under the player's hand (taken from the AI commander), in no band, with no orders waiting. Each man is copied into the next place and his old place is left as nobody.</summary>
     private void NewSquad(Squad q, Squad from, ReadOnlySpan<int> men)
     {
-        LeaveBand(q); q.Trade = from.Trade; q.Team = q.Trade == Trade.Engineers && _w is not null ? ++_w.TeamsMade : 0; /* owed-rules review: men split off a team are a new team, with the next number */ q.HoldFire = from.HoldFire; q.Holds = from.Holds; q.Shape = from.Shape; q.Sure = from.Sure; q.Arc = from.Arc; q.RearX = from.RearX; q.RearZ = from.RearZ; q.FleeX = from.FleeX; q.FleeZ = from.FleeZ; q.Nerve = from.Nerve;
+        LeaveBand(q); q.Trade = from.Trade; q.Team = TeamNumber(q.Trade); /* owed-rules review: men split off a team are a new team, with the next number */ q.HoldFire = from.HoldFire; q.Holds = from.Holds; q.Shape = from.Shape; q.Sure = from.Sure; q.Arc = from.Arc; q.RearX = from.RearX; q.RearZ = from.RearZ; q.FleeX = from.FleeX; q.FleeZ = from.FleeZ; q.Nerve = from.Nerve;
         q.Player = true; q.Aide = 0; q.Band = -1; q.Kills = 0; q.Site = -1; q.SiteAt = -1; q.Way = 0; q.Fetcher = -1; q.Truck = -1; q.Enter = -1; q.Follows = -1; q.Face = float.NaN; q.Patrols = q.Suspended = q.Forced = q.Away = q.Quick = q.Led = false;
         q.QueueN = 0; Array.Clear(q.QHas); Array.Fill(q.PendAt, -1); q.Hand = q.Trade == Trade.Engineers ? 1 : 0; q.Heaped = 0; q.HeapWork = 0; q.JoinWay = 0; q.Wall = -1; q.Officer = -1; q.OfficerId = 0; q.Lookout = q.Anchor = -1; q.AnchorX = q.AnchorZ = float.NaN;
         q.SeenN = q.ReportN = q.ToldN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; q.Opened = -1000; q.OwnAt = -1; q.CoverSeen = 0; q.IdleSince = q.Since = q.Quiet = _tick; q.Order = q.Before = Order.Hold; q.Spare = true; q.Used = men.Length; q.Able = q.Fit = men.Length; q.Ammo = from.Ammo; Fresh039(q); FreshMind(q);
@@ -118,7 +118,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < Infantry; k++)
         {
             if (!_mergeWant[k]) continue; _mergeWant[k] = false; var q = _squads[k]; var able = Standing(q);
-            if (able == 0 || able > Math.Max(0, s.MergeBelow) || !q.Player || q.Aide != 0 || q.Band >= 0 || q.Truck >= 0 || q.Enter >= 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers) || _steerI >= 0 && q.I == _steerGroup) continue;
+            if (able == 0 || able > Math.Max(0, s.MergeBelow) || !q.Player || q.Aide != 0 || q.Band >= 0 || q.Truck >= 0 || q.Enter >= 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || _steerI >= 0 && q.I == _steerGroup) continue;
             Squad? into = null; var bd = s.MergeReach * s.MergeReach;
             for (var o = 0; o < Infantry; o++)
             {

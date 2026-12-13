@@ -18,7 +18,7 @@ public sealed partial class Commands
     public ReadOnlySpan<int> Hands => _hands.AsSpan(0, _handsN);
     private int HandAt(int id) => Array.BinarySearch(_hands, 0, _handsN, id);
     /// <summary>One of our labourers, on his feet (a labourer is no group the player commands: GroupOf says -1).</summary>
-    private static bool Labourer(in BodyView b) => b.Side == Side.Humans && _me == Side.Humans && b.Role == RoleHand && b.Act is not (Act.Dead or Act.Wounded);
+    private static bool Labourer(in BodyView b) => b.Side == Side.Humans && _me == Side.Humans && b.Role == RoleHand && !(b.Act == Act.Dead || b.Downed);
     /// <summary>A labourer with nothing to do now: idle, or waiting (by a home or depot, where he was sent, or by a store with nothing to carry).</summary>
     private static bool IdleLabourer(in BodyView b) => Labourer(b) && !b.Broken && (BodyJob)b.Job is BodyJob.Idle or BodyJob.Waiting;
 

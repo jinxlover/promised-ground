@@ -197,7 +197,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
             // Build 5 (buildings-wire W4): a roof made as its own piece (the bunker's) is on from afar and off near the camera, where the men show at their ports (interface.json bunker.roofFrom).
             if (_roofOf[v.Kind] is { Model: not null } roof && Vector3.Distance(eye, at + Vector3.UnitY * (v.Kind < _infoOf.Length && _infoOf[v.Kind] is { } bi ? bi.Height : m.Max.Y)) >= roofFrom) { Add(roof, _kindItem with { Light = new Vector4(0, 0, size, 0), Cut = new Vector4(0, 0, 0, _kindItem.Cut.W) }); /* v0.1.3 review: the roof keeps whose it is (no night light on theirs) */ roofs = roofs * 31 + v.Id + 1; }
         }
-        CarriedCrates(c); // v0.1.2 (crates W2): the crates in their carriers' hands (Crowd/CrateDraw.cs)
+        CarriedStretchers(c); /* v0.3.9 (v039-medics): Crowd/StretcherDraw.cs */ CarriedCrates(c); // v0.1.2 (crates W2): the crates in their carriers' hands (Crowd/CrateDraw.cs)
         PiecesSettle(piecesHash); // v0.1.2 (cutaway W3): eggs, flags and hearts redraw their kept shadows only when they change
         if (roofs != _roofs) { _roofs = roofs; foreach (var r in _roofOf) if (r is not null) r.StillChanged = true; }
         // v0.1.1 (bugwire W4): the vents' glow pieces; the kept shadows are redrawn only when they change (they come and go with the night and the works).

@@ -47,7 +47,7 @@ public sealed partial class Commands
     private bool NoFormers()
     {
         if (_menN > 0 || _truckN > 0 || _workers || _chosen.Count == 0) return false;
-        for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers or GroupKind.Plough) return false; return true;
+        for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers or GroupKind.Medics or GroupKind.Plough) return false; return true;
     }
     /// <summary>v0.3.3 (v033-panel): a gun group (howitzers or mortars) is in hand.</summary>
     private bool GunsChosen() { for (var i = 0; i < _n; i++) if (Guns(_g[i]) && _chosen.Contains(_g[i].Number)) return true; return false; }
@@ -93,7 +93,7 @@ public sealed partial class Commands
     /// <summary>Shoot: the walkers in hand when a Walk is given follow it, walk.follow metres behind the falling line.</summary>
     private void FollowWalk(PlayContext c, int guns)
     {
-        var n = 0; for (var i = 0; i < _n; i++) { if (!_chosen.Contains(_g[i].Number) || !Mine(_g[i]) || Guns(_g[i]) || _g[i].Kind is not (GroupKind.Squad or GroupKind.Engineers or GroupKind.Vehicle)) continue; Give(c, new Order(OrderKind.Follow, _g[i].Number, What: guns)); n++; }
+        var n = 0; for (var i = 0; i < _n; i++) { if (!_chosen.Contains(_g[i].Number) || !Mine(_g[i]) || Guns(_g[i]) || _g[i].Kind is not (GroupKind.Squad or GroupKind.Engineers or GroupKind.Medics or GroupKind.Vehicle)) continue; Give(c, new Order(OrderKind.Follow, _g[i].Number, What: guns)); n++; }
         Say(WalkSaid); if (n > 0) c.Deeds.Did("order walk follow");
     }
 

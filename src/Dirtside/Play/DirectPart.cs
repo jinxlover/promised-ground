@@ -391,7 +391,7 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
     {
         var best = -1; var n = 0; var riding = false; foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != Side.Humans || b.Act is Act.Dead or Act.Wounded || b.Asleep || c.Battle.GroupOf(b.Id) != group) continue;
+            if (b.Side != Side.Humans || (b.Act == Act.Dead || b.Downed) || b.Asleep || c.Battle.GroupOf(b.Id) != group) continue;
             var rides = b.Carrier >= 0; if (rides && !riding) { riding = true; n = 0; } else if (!rides && riding) continue;
             if (_dice.Below(++n) == 0) best = b.Id; // each of the n seen so far is kept with chance 1/n
         }

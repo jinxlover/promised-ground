@@ -8,6 +8,8 @@ shells standing in the middle, rockets lying across on the right, each bay a STA
     blender -b --factory-startup --python tools/blender/war/build_crate.py -- cradle [--out DIR]          v0.3.5 (v035-raid): cradle.place, cradle_ruin.place
     blender -b --factory-startup --python tools/blender/war/build_crate.py -- card-cradle [--pics DIR]    building.cradle.png
     blender -b --factory-startup --python tools/blender/war/build_crate.py -- render-cradle --pics DIR [--round N]
+    blender -b --factory-startup --python tools/blender/war/build_crate.py -- stretcher [--out DIR]       v0.3.9 (v039-medics): stretcher.place
+    blender -b --factory-startup --python tools/blender/war/build_crate.py -- render-stretcher --pics DIR [--round N]
 
 build   writes into DIR (default assets/places):
           crate.place          the crate with all three bays (parts 1, 2, 3: cartridges, shells, rockets), drawn by PlacesPart today with Full
@@ -253,8 +255,36 @@ def cradle_ruin(k):
     bw.scatter(k, r, CHW, CHD, near(k, 3, 1, 0), ("lumps", "earth"), .2)
 
 
+# ------------------------------------------------------------------------------------------------ v0.3.9 (v039-medics, G5): the stretcher (GAME_BIBLE 8.4)
+# Two ash poles along Z (the way it is carried), 0.56 m apart, longer than the sacking so a bearer stands between them at each end; the sacking slung a hand lower, so the man lies low and
+# doesn't roll; four bent iron feet that keep him off the mud; two iron spreaders. Same at both ends. The medics' white square with the orange hand hangs on both sides.
+
+ST_LONG, ST_HALF, ST_BED, ST_POLE = 1.3, .28, .12, .25   # half the poles' length, half the gap between them, the bed's height above the feet, the poles' height (src/Dirtside/Crowd/StretcherDraw.cs: BedUp)
+
+
+def stretcher(k):
+    for sx in (-1, 1):
+        x = sx * ST_HALF; k.cyl((x, ST_POLE, -ST_LONG), (x, ST_POLE, ST_LONG), .022, "timber", near(k, 10, 6, 4))
+        for sz in (-1, 1):
+            k.cyl((x, ST_POLE, sz * (ST_LONG - .24)), (x, ST_POLE, sz * (ST_LONG - .02)), .028, "burlap", near(k, 10, 6, 4), caps=False)   # the wound grips
+            if k.d < 2: k.cyl((x, ST_POLE, sz * .78), (x + sx * .03, .02, sz * .8), .013, "iron", near(k, 6, 4, 3)); k.box((x + sx * .03, .01, sz * .8), (.05, .02, .11), "iron", 0)   # the feet
+    for sz in (-1, 1): k.cyl((-ST_HALF, ST_POLE, sz * .86), (ST_HALF, ST_POLE, sz * .86), .012, "iron", near(k, 6, 4, 3))   # the spreaders
+    n, m = near(k, 10, 5, 2), near(k, 8, 4, 2); L = .92; xs = [-ST_HALF + 2 * ST_HALF * i / m for i in range(m + 1)]; zs = [-L + 2 * L * j / n for j in range(n + 1)]
+    def y(x, z): u = abs(x) / ST_HALF; return ST_BED + (ST_POLE - ST_BED) * u ** 4 + .015 * (abs(z) / L) ** 4   # flat in the middle, up to the poles at its edges
+    for i in range(m):
+        for j in range(n):
+            q = [(xs[a], y(xs[a], zs[b]), zs[b]) for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]; k.face(q[::-1], "burlap", .3, split=False); k.face(q, "burlap", .3, split=False)
+    if k.d == 2: return
+    for sx in (-1, 1):
+        x = sx * (ST_HALF + .026); k.box((x, .13, 0), (.006, .2, .2), "bone", 0, sides="xXyYzZ"); o = x + sx * .005   # the square, and on it the open hand: a palm, four fingers, a thumb
+        k.box((o, .105, 0), (.004, .065, .07), "orange", 0, sides="xXyYzZ")
+        for f in range(4): k.box((o, .165 + (.008 if f in (1, 2) else 0), -.027 + f * .018), (.004, .06, .012), "orange", 0, sides="xXyYzZ")
+        k.box((0, 0, 0), (.004, .05, .014), "orange", 0, at(o, .115, .05) @ rot("X", 40), sides="xXyYzZ")
+
+
 bw.KINDS["crate"] = [crate, crate_ruin]
 bw.KINDS["cradle"] = [cradle, cradle_ruin]   # v0.3.5 (v035-raid)
+bw.KINDS["stretcher"] = [stretcher, None]   # v0.3.9 (v039-medics)
 PIECES = {"crate_box": crate_box, "crate_cartridges": cartridges, "crate_shells": shells, "crate_rockets": rockets}
 INFO = {"bays": {"box": "crate_box", **{b: "crate_" + b for b in BAYS}}, "handles": HANDLES, "_": "v0.1.2 (warart): parts 1-3 are the bays: cartridges, shells, rockets (STACK, emptied from the top)"}
 
@@ -266,6 +296,10 @@ def main():
     if what == "cradle":   # v0.3.5 (v035-raid): the cradle and its ruin only
         kit.write("cradle", cradle, {"handles": CRADLE_HANDLES, "idle": 1, "_": "v0.3.5 (v035-raid): part 1 is the young, stirring (SWING); idle 1: it moves standing too"}); kit.write("cradle_ruin", cradle_ruin)
         bad = ca.check_places(kit.PLACES, only=["cradle", "cradle_ruin"])
+        for p in bad: print("FAIL", p, flush=True)
+        sys.stdout.flush(); os._exit(1 if bad else 0)
+    if what == "stretcher":   # v0.3.9 (v039-medics): drawn on its own between its bearers (a piece: it has no ruin)
+        kit.write("stretcher", stretcher, {"_": "v0.3.9 (v039-medics): along Z; the bed is 0.12 above its feet"}); bad = ca.check_places(kit.PLACES, only=["stretcher"])
         for p in bad: print("FAIL", p, flush=True)
         sys.stdout.flush(); os._exit(1 if bad else 0)
     if what == "build":
@@ -281,6 +315,7 @@ def main():
     elif what == "render-cradle":
         cam = bw.stage(); mats = bw.bb.materials(); rnd = opt("--round", "1")
         bw.front34(cam, mats, "cradle", os.path.join(pics, f"cradle_r{rnd}_front34.png")); bw.stages(cam, mats, "cradle", os.path.join(pics, f"cradle_r{rnd}_stages.png"))
+    elif what == "render-stretcher": cam = bw.card_stage(); mats = bw.bb.materials(); bw.front34(cam, mats, "stretcher", os.path.join(pics, f"stretcher_r{opt('--round', '1')}_front34.png"), card=True)
     elif what == "render":
         cam = bw.stage(); mats = bw.bb.materials(); rnd = opt("--round", "1")
         bw.front34(cam, mats, "crate", os.path.join(pics, f"crate_r{rnd}_front34.png")); bw.stages(cam, mats, "crate", os.path.join(pics, f"crate_r{rnd}_stages.png"))

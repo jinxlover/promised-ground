@@ -19,7 +19,7 @@ public sealed partial class PlaySmoke
     private BodyView Somebody()
     {
         var squads = Groups().Where(g => g is { Side: Side.Humans, Kind: GroupKind.Squad, Able: > 4 }).Select(g => g.Number).ToHashSet(); BodyView best = default; var least = double.MaxValue;
-        foreach (ref readonly var b in C.Battle.Bodies) if (b.Side == Side.Humans && b.Act is not (Act.Dead or Act.Wounded) && squads.Contains(C.Battle.GroupOf(b.Id)) && Math.Abs(b.Z) + Math.Abs(b.X) * 0.5 is var d && d < least) { least = d; best = b; }
+        foreach (ref readonly var b in C.Battle.Bodies) if (b.Side == Side.Humans && !(b.Act == Act.Dead || b.Downed) && squads.Contains(C.Battle.GroupOf(b.Id)) && Math.Abs(b.Z) + Math.Abs(b.X) * 0.5 is var d && d < least) { least = d; best = b; }
         return best;
     }
 

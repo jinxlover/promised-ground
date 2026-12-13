@@ -69,7 +69,7 @@ public sealed partial class BattleSim
     /// (the player, the AI commander, the computer player, the far player): only where it goes is theirs. Any thread.</summary>
     private bool SergeantRuns(Squad q)
     {
-        if (_w is null || (uint)q.I >= (uint)_sgNext.Length || q.Trade is not (Trade.Soldiers or Trade.Engineers) || q.Able == 0 || q.Enter >= 0 || q.Truck >= 0) return false;
+        if (_w is null || (uint)q.I >= (uint)_sgNext.Length || q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || q.Able == 0 || q.Enter >= 0 || q.Truck >= 0) return false;
         if (q.Forced && q.Order is Order.Reinforce or Order.Counter or Order.FallBack) return false; if (q.Spare && q.Used == 0) return false;
         if (_steerI >= 0 && (q.I == _steerGroup || q.Band >= 0 && _steerGroup >= 0 && _squads[_steerGroup].Band == q.Band)) return false;
         return true;
@@ -147,7 +147,7 @@ public sealed partial class BattleSim
         if (!SergeantRuns(q)) return; var k = q.I; if (_tick < _sgNext[k]) return; var s = Sg; var tps = ISimView.TicksPerSecond;
         // Who leads: the man with the chevron. Gone: slow until the next man takes the lead.
         var lead = SquadLead(q);
-        if (lead < 0 && q.Trade == Trade.Engineers && (uint)k < (uint)_sgLeadTeam.Length && _sgLeadTeam[k] != q.Team) { for (var i = q.First; i < q.First + q.Count && lead < 0; i++) if (_b[i].Able && !_b[i].Broken && _b[i].Role != Role.Medic) lead = i; if (lead >= 0) SetLead(q, lead); } // M-c: a new Engineers team leads from its first man
+        if (lead < 0 && q.Trade is Trade.Engineers or Trade.Medics && (uint)k < (uint)_sgLeadTeam.Length && _sgLeadTeam[k] != q.Team) { for (var i = q.First; i < q.First + q.Count && lead < 0; i++) if (_b[i].Able && !_b[i].Broken && (_b[i].Role != Role.Medic || q.Trade == Trade.Medics)) lead = i; if (lead >= 0) SetLead(q, lead); } // M-c: a new Engineers team leads from its first man
         if (lead < 0 && q.Trade == Trade.Soldiers && GroupLed(q)) { _sgLeadGone[k] = -1; _sgNext[k] = (int)_tick + Math.Max(5, (int)((q.Led ? s.Officer : 1) * tps)); Think(q, fx, true); return; } // v0.3.9 (v039-chain): a sergeant of its group leads it too
         if (lead < 0)
         {
@@ -175,7 +175,7 @@ public sealed partial class BattleSim
         }
         for (var pass = 0; pass < 3; pass++) for (var i = q.First; i < q.First + q.Count; i++)
         {
-            ref var b = ref _b[i]; if (!b.Able || b.Broken || pass < 2 && b.Role != (pass == 0 ? Role.Rifleman : Role.Assistant) || pass == 2 && b.Role == Role.Medic) continue;
+            ref var b = ref _b[i]; if (!b.Able || b.Broken || pass < 2 && b.Role != (pass == 0 ? Role.Rifleman : Role.Assistant) || pass == 2 && b.Role == Role.Medic && q.Trade != Trade.Medics) continue;
             if (pass < 2) b.Role = Role.Leader; SetLead(q, i); fx.Decide(q.I, true, Choice.TakeLead, Why.LeaderDown, b.X, b.Z, b.Id); return true;
         }
         return false;
@@ -500,13 +500,5 @@ public sealed partial class BattleSim
         if (hit >= 0 && _s[hit].Side == Side.Humans) { b.Cool = 0.5f; return; }
         b.Act = Act.Fire; b.ActTime = 0; Rounds(i, ref b, w, b.Dice.Unit(), fx, b.X, b.Z, y, dir, most, far, hit, false, false);
         b.Cool = (w.Burst == 1 ? (1 / MathF.Max(0.1f, w.Shots) + w.Pause) * b.Dice.Range(1.2f, 1.8f) : 2.5f / MathF.Max(1, w.Shots)) * (HeardInSmoke(q) ? 2 : 1); // M-j: into smoke, short bursts only
-    }
-
-    /// <summary>A man down, bleeding, with a med kit and no bug within selfCare.rescueSafe: he binds himself (people.treat seconds), and the kit is used up.</summary>
-    private bool SelfBandage(int i, ref Body b, FxList fx)
-    {
-        if ((uint)i >= (uint)_sgSelf.Length || b.Stable || b.Carrier >= 0 || b.Killer != 0 || b.Asleep || _itMed <= 0 || Count(i, _itMed) <= 0) return false;
-        if (CountNear(b.X, b.Z, _d.SelfCare?.RescueSafe ?? 15, Side.Bugs) > 0) { _sgSelf[i] = 0; return false; }
-        Do(ref b, Act.Wounded); _sgSelf[i] += Dt; if (_sgSelf[i] < _d.People.Treat) return true; _sgSelf[i] = 0; TakeFrom(i, _itMed, 1); Restow(i); fx.Add(FxKind.Heal, i, i); return true;
     }
 }

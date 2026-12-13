@@ -12,7 +12,7 @@ public sealed partial class BattleSim
     /// <summary>The men a make raises: a rifle squad tactics squads.size, Engineers crews.engineers, a Plough crews.plough, the Sower crews.sower, a made-up squad its makeup (0: none).</summary>
     internal int MenOf(Made made) => made switch
     {
-        Made.Squad => _d.Squads.Size, Made.Engineers => _d.Crews.Engineers, Made.Plough => _d.Crews.Plough, Made.Sower => _d.Crews.Sower,
+        Made.Squad => _d.Squads.Size, Made.Engineers => _d.Crews.Engineers, Made.MedicTeam => _d.Crews.Medics, Made.Plough => _d.Crews.Plough, Made.Sower => _d.Crews.Sower,
         Made.ClearingSquad => Array.Find(_d.Makes, m => m.Made == Made.ClearingSquad)?.Makeup?.Length ?? 8, _ => 0,
     };
 
