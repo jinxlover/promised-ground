@@ -45,25 +45,25 @@ public sealed partial class BattleSim
         else if (what == KeptBy.Squad) for (var k = 0; k < _cover.Length; k++) if (_cover[k].Squad1 == at + 1) _cover[k].Squad1 = 0; // the squad is gone: the circle stays where they last were, and never goes with the next squad in that place
     }
 
-    // ---- The order. Strike (78) asks these from its two hooks in Overhead.cs, before its own list, limit, pointing man and smoke.
+    // ---- The order: strike's three hooks for cover (Overhead.cs), asked before its limit, the man who points, its list and its smoke. They give no row that isn't offered yet (canCall).
 
-    /// <summary>GuessCall for a row of kind Cover: whether it can, why not, the seconds until it is there, the bugs seen and ours inside, the circle. It only reads.</summary>
-    private CallGuess CoverGuess(in Told o)
+    /// <summary>GuessCall: whether it can, why not, the seconds until it is there, the bugs seen and ours inside, the circle. It only reads.</summary>
+    partial void CoverGuess(in Told o, BattleData.CallData r, ref CallGuess g)
     {
-        if (_w is null) return new CallGuess(false, CallOnlyWar, -1, 0, 0, 0); if (BugEyes) return new CallGuess(false, CallNotOurs, -1, 0, 0, 0); if (CallRow(o.What) is not { CanCall: true, Kind: CallKind.Cover } r) return new CallGuess(false, CallUnknown, -1, 0, 0, 0);
-        var why = Unlocked(r.Needs) ? "" : CallNeedsResearch; if (!CoverPlace(o, out var x, out var z, out var bad) && why == "") why = bad; var round = CoverRound(o); var mark = new LandMark(new Vector2(x, z), new Vector2(0, 1), 2 * round, 2 * round, 0, MarkShape.Disc);
-        var k = CoverPick(x, z, out var seconds, out var none); if (k < 0 && why == "") why = none; return new CallGuess(why == "", why, -1, k < 0 ? 0 : seconds, Inside(mark, 0, Side.Bugs), Inside(mark, 0, Side.Humans), mark);
+        if (_w is null || BugEyes) return; var why = Unlocked(r.Needs) ? "" : CallNeedsResearch; if (!CoverPlace(o, out var x, out var z, out var bad) && why == "") why = bad; var round = CoverRound(o); var mark = new LandMark(new Vector2(x, z), new Vector2(0, 1), 2 * round, 2 * round, 0, MarkShape.Disc);
+        var k = CoverPick(x, z, out var seconds, out var none); if (k < 0 && why == "") why = none; g = new CallGuess(why == "", why, -1, k < 0 ? 0 : seconds, Inside(mark, 0, Side.Bugs), Inside(mark, 0, Side.Humans), mark);
     }
 
-    /// <summary>CallGiven for a row of kind Cover: "" and it is on its way, or why not. It takes no place among the calls, no man points, no smoke falls. The squad it goes with stays whoever's it was: it gets an escort, no order.</summary>
-    private string CoverOrder(in Told o)
+    /// <summary>CallGiven: it is on its way, or why not. It takes no place among the calls, no man points, no smoke falls. The squad it goes with is the person's from then on, as with any order he gives for one; the computer player
+    /// only sends an escort, so its squads stay with its commander.</summary>
+    partial void CoverGiven(in Told o, BattleData.CallData r, ref string why)
     {
-        var g = CoverGuess(o); if (!g.Can) return g.Why; CoverPlace(o, out var x, out var z, out _); var k = CoverPick(x, z, out _, out var none); if (k < 0) return none; ref var c = ref _craft[k]; ref var v = ref _cover[k]; var over = v.Over;
-        v = new CoverSlot { On = true, X = x, Z = z, Round = CoverRound(o), Squad1 = o.Group >= 0 ? o.Group + 1 : 0, Dares = RingId(x, z), Over = over, DoorSide = v.DoorSide }; if (CanTurnBack(k)) { c.Home = false; c.Why = c.Wait = CraftWhy.None; c.Held = 0; c.Aim = CraftAim.Stay; } else if (CoverFit(k)) CoverLeaves(k, ref c, ref v); return "";
+        why = Unlocked(r.Needs) ? "" : CallNeedsResearch; if (why != "") return; if (!CoverPlace(o, out var x, out var z, out why)) return; var k = CoverPick(x, z, out _, out why); if (k < 0) return; ref var c = ref _craft[k]; ref var v = ref _cover[k]; if (_byHand && o.Group >= 0) TakeBack(o.Group);
+        v = new CoverSlot { On = true, X = x, Z = z, Round = CoverRound(o), Squad1 = o.Group >= 0 ? o.Group + 1 : 0, Dares = RingId(x, z), Over = v.Over, DoorSide = v.DoorSide }; if (CanTurnBack(k)) { c.Home = false; c.Why = c.Wait = CraftWhy.None; c.Held = 0; c.Aim = CraftAim.Stay; } else if (CoverFit(k)) CoverLeaves(k, ref c, ref v);
     }
 
-    /// <summary>Why no Cover could be called anywhere now ("": one could): what its tile says. The price is none: what a flight uses was paid for when it was filled.</summary>
-    private string CoverWhy() => CoverPick(_w!.Ship.X, _w.Ship.Z, out _, out var why) >= 0 ? "" : why;
+    /// <summary>CallWhyNot: why no Cover could be called anywhere now ("": one could): what its tile says. There is no price: what a flight uses was paid for when it was filled.</summary>
+    partial void CoverWhy(ref string why) { if (CoverPick(_w!.Ship.X, _w.Ship.Z, out _, out var none) < 0) why = none; }
 
     /// <summary>The middle of the circle: the place, or where the squad stands.</summary>
     private bool CoverPlace(in Told o, out float x, out float z, out string why)
@@ -107,10 +107,10 @@ public sealed partial class BattleSim
     /// <summary>CraftDo, come home: the circle is over, wherever its Billygoat is, also while it is being filled. HomeCraft, right after, brings it home.</summary>
     private void CoverStops(int k)
     {
-        if ((uint)k >= (uint)_cover.Length) return; ref var c = ref _craft[k]; ref var v = ref _cover[k]; if (!v.On) return; CoverEnds(ref v); if (Aloft(c)) return; if (GoesOut(c.Goes)) StaysHere(k, CraftWhy.Told); else NoTask(ref c);
+        if ((uint)k >= (uint)_cover.Length) return; ref var c = ref _craft[k]; ref var v = ref _cover[k]; if (!v.On) return; CoverEnds(ref v); if (Aloft(c)) return; if (GoesOut(c.Goes)) StaysHere(k, CraftWhy.Told); else { NoTask(ref c); if (c.Why is CraftWhy.RocketBug or CraftWhy.Reload) c.Why = CraftWhy.None; }
     }
     /// <summary>It has no circle any more. How long it has been out, and where its door gunner is, stay.</summary>
-    private static void CoverEnds(ref CoverSlot v) => v = new CoverSlot { Over = v.Over, DoorSide = v.DoorSide, DoorSwap = v.DoorSwap, DoorShots = v.DoorShots, Cool = v.Cool, Pause = v.Pause, FiredAt = v.FiredAt };
+    private static void CoverEnds(ref CoverSlot v) => v = new CoverSlot { Over = v.Over, DoorSide = v.DoorSide, DoorSwap = v.DoorSwap, DoorShots = v.DoorShots, DoorYaw = v.DoorYaw, DoorPitch = v.DoorPitch, Cool = v.Cool, Pause = v.Pause, FiredAt = v.FiredAt };
 
     /// <summary>CraftDo, move its circle: to o.X, o.Z, as wide as it is dragged. One without a circle: refused. It is for a place from then on.</summary>
     partial void CraftMoveCircle(int k, in Told o)

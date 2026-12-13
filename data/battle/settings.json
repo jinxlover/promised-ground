@@ -205,7 +205,7 @@
     "wall": {"many": "walls", "one": "wall", "tab": "Prices"}, "gate": {"many": "gates", "one": "gate", "tab": "Prices"}, "gun_nest": {"many": "gun nests", "one": "gun nest", "tab": "Prices"}, "sky_gun": {"many": "sky guns", "one": "sky gun", "tab": "Prices"},
     "gun_tower": {"many": "gun towers", "one": "gun tower", "tab": "Prices"}, "plated_bunker": {"many": "plated bunkers", "one": "plated bunker", "tab": "Prices"}, "muster_hall": {"many": "muster halls", "one": "muster hall", "tab": "Prices"},
     "ridge": {"many": "ridges", "one": "ridge", "tab": "The Hive"}, "listening_floor": {"many": "feeler pits", "one": "feeler pit", "tab": "The Hive"}, "cistern": {"many": "cask pits", "one": "cask pit", "tab": "The Hive"},
-    "plated_wall": {"many": "plated walls", "one": "plated wall", "tab": "Prices"}, "cradle": {"many": "cradles", "one": "cradle", "tab": "Prices"}, "airstrip": {"many": "airstrips", "one": "airstrip", "tab": "Prices"}, "hangar": {"many": "hangars", "one": "hangar", "tab": "Prices"}, "plug": {"many": "plug", "one": "plug", "tab": "Artillery"}
+    "plated_wall": {"many": "plated walls", "one": "plated wall", "tab": "Prices"}, "cradle": {"many": "cradles", "one": "cradle", "tab": "Prices"}, "airstrip": {"many": "airstrips", "one": "airstrip", "tab": "Prices"}, "hangar": {"many": "hangars", "one": "hangar", "tab": "Prices"}, "plug": {"many": "plug", "one": "plug", "tab": "Artillery"}, "cover": {"many": "cover", "one": "cover", "tab": "Artillery"}
   },
   "handles": [
     { "id": "guns", "name": "How deadly guns are", "means": "Rifles, machine guns and launchers.", "range": [0.25, 4],
