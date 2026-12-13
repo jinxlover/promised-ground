@@ -1,0 +1,625 @@
+{
+ "_": "The Billygoat (v0.3.10, tools/blender/build_air.py; GAME_BIBLE 8.55). Game axes: X front, Y up, Z right; metres; origin on the ground under its weight. Every piece is modelled at angle 0 with its origin at 'at': in the hull's frame, or in the frame of the piece named in 'on'. 'rest' is where it stands when nobody moves it (0 if not said).",
+ "kind": "gunship",
+ "size": {
+  "long": 11.0,
+  "wide": 9.5,
+  "high": 3.4
+ },
+ "middle": [
+  0.1,
+  1.8,
+  0
+ ],
+ "pieces": {
+  "Hull": "billygoat_hull",
+  "Glass": "billygoat_glass"
+ },
+ "glass": {
+  "piece": "billygoat_glass",
+  "at": [
+   0,
+   0,
+   0
+  ],
+  "_": "The slits' panes. Leave them out (or draw them clear) when near: the crew sit behind them."
+ },
+ "moving": {
+  "arm_l": {
+   "piece": "billygoat_arm_l",
+   "at": [
+    0.15,
+    2.45,
+    -1.05
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": -80,
+   "to": 12,
+   "_": "0: the fan blows straight down (hover); negative tilts it ahead, -80 for speed; a few degrees back to brake"
+  },
+  "arm_r": {
+   "piece": "billygoat_arm_r",
+   "at": [
+    0.15,
+    2.45,
+    1.05
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": -80,
+   "to": 12,
+   "_": "as arm_l; a little different from it to turn on the spot"
+  },
+  "fan_l": {
+   "piece": "billygoat_fan_l",
+   "at": [
+    0.0,
+    0.07,
+    -2.05
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": 0,
+   "to": 360,
+   "_": "spins, about 900 turns a minute in the air; the raised edge leads, so it turns toward plus",
+   "on": "arm_l",
+   "spins": 1
+  },
+  "fan_r": {
+   "piece": "billygoat_fan_r",
+   "at": [
+    0.0,
+    0.07,
+    2.05
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": 0,
+   "to": 360,
+   "_": "spins the other way",
+   "on": "arm_r",
+   "spins": -1
+  },
+  "turret": {
+   "piece": "billygoat_turret",
+   "at": [
+    3.72,
+    0.97,
+    -0.0
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": -110,
+   "to": 110,
+   "_": "the chin gun's ball turns; positive to the left"
+  },
+  "gun": {
+   "piece": "billygoat_gun",
+   "at": [
+    0.0,
+    -0.27,
+    -0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": -75,
+   "to": 12,
+   "_": "the gun lifts; negative points down",
+   "on": "turret",
+   "rest": 0
+  },
+  "lamp_turn": {
+   "at": [
+    3.05,
+    0.9,
+    0.4
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": -110,
+   "to": 110,
+   "_": "the lamp turns"
+  },
+  "lamp": {
+   "piece": "billygoat_lamp",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": -85,
+   "to": 10,
+   "_": "the lamp lifts",
+   "on": "lamp_turn",
+   "rest": -20
+  },
+  "door_turn_l": {
+   "at": [
+    0.78,
+    1.8,
+    -0.56
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": 25,
+   "to": 125,
+   "_": "the left door's gun turns: 90 straight out to the left",
+   "rest": 90
+  },
+  "door_gun_l": {
+   "piece": "billygoat_door_gun",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": -60,
+   "to": 15,
+   "_": "and lifts",
+   "on": "door_turn_l",
+   "rest": -12
+  },
+  "door_turn_r": {
+   "at": [
+    0.78,
+    1.8,
+    0.56
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": -125,
+   "to": -25,
+   "_": "the right door's gun: -90 straight out to the right",
+   "rest": -90
+  },
+  "door_gun_r": {
+   "piece": "billygoat_door_gun",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": -60,
+   "to": 15,
+   "_": "the same file",
+   "on": "door_turn_r",
+   "rest": -12
+  },
+  "clinker": {
+   "piece": "billygoat_clinker",
+   "at": [
+    -2.95,
+    1.215,
+    -0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": 0,
+   "to": 65,
+   "_": "the flap under the tail drops open"
+  }
+ },
+ "muzzle": {
+  "on": "gun",
+  "at": [
+   1.44,
+   0,
+   0
+  ]
+ },
+ "door_muzzle": {
+  "on": [
+   "door_gun_l",
+   "door_gun_r"
+  ],
+  "at": [
+   1.12,
+   0.052,
+   0
+  ]
+ },
+ "lamp_at": {
+  "on": "lamp",
+  "at": [
+   0.14,
+   -0.195,
+   0
+  ],
+  "dir": [
+   1.0,
+   0.0,
+   0.0
+  ]
+ },
+ "rocket_slots": [
+  [
+   -0.43,
+   1.62,
+   -0.948
+  ],
+  [
+   -0.43,
+   1.62,
+   0.948
+  ],
+  [
+   -0.43,
+   1.62,
+   -1.112
+  ],
+  [
+   -0.43,
+   1.62,
+   1.112
+  ],
+  [
+   -0.43,
+   1.46,
+   -0.948
+  ],
+  [
+   -0.43,
+   1.46,
+   0.948
+  ],
+  [
+   -0.43,
+   1.46,
+   -1.112
+  ],
+  [
+   -0.43,
+   1.46,
+   1.112
+  ],
+  [
+   -0.43,
+   1.3,
+   -0.948
+  ],
+  [
+   -0.43,
+   1.3,
+   0.948
+  ],
+  [
+   -0.43,
+   1.3,
+   -1.112
+  ],
+  [
+   -0.43,
+   1.3,
+   1.112
+  ]
+ ],
+ "rocket_slots_": "Twelve, in firing order, left then right: where the rocket's point (round_air_rocket, its +Z turned to +X) shows in its tube's mouth.",
+ "clinker_at": [
+  -3.15,
+  1.18,
+  0
+ ],
+ "crew": [
+  {
+   "at": [
+    1.95,
+    1.2,
+    -0.0
+   ],
+   "face": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "seat": 0.43,
+   "_": "the pilot: the floor under his seat; seat: the cushion's height over it"
+  },
+  {
+   "at": [
+    3.02,
+    0.98,
+    -0.0
+   ],
+   "face": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "seat": 0.43,
+   "_": "the chin gun's gunner, in front and below"
+  },
+  {
+   "at": [
+    0.78,
+    1.04,
+    0.18
+   ],
+   "face": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "kneels": true,
+   "_": "a door gunner's feet, at the left gun (its grips are 0.43 behind the pivot)"
+  },
+  {
+   "at": [
+    0.78,
+    1.04,
+    -0.18
+   ],
+   "face": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "kneels": true,
+   "_": "the same man at the right gun"
+  }
+ ],
+ "wind": [
+  {
+   "on": "arm_l",
+   "at": [
+    0.0,
+    0.07,
+    -2.05
+   ],
+   "radius": 1.47
+  },
+  {
+   "on": "arm_r",
+   "at": [
+    0.0,
+    0.07,
+    2.05
+   ],
+   "radius": 1.47
+  }
+ ],
+ "exhaust": [
+  [
+   -3.1,
+   2.93,
+   -0.97
+  ],
+  [
+   -3.1,
+   2.93,
+   0.97
+  ]
+ ],
+ "exhaust_dir": [
+  -0.7,
+  0.7,
+  0.0
+ ],
+ "smoke": {
+  "at": [
+   -1.9,
+   2.9,
+   0
+  ]
+ },
+ "lamps": {
+  "nose_l": [
+   4.26,
+   1.25,
+   -0.32
+  ],
+  "nose_r": [
+   4.26,
+   1.25,
+   0.32
+  ],
+  "tail": [
+   -5.84,
+   3.2,
+   0
+  ]
+ },
+ "contacts": [
+  [
+   2.2,
+   0,
+   -0.98
+  ],
+  [
+   0.2,
+   0,
+   -0.98
+  ],
+  [
+   -1.8,
+   0,
+   -0.98
+  ],
+  [
+   2.2,
+   0,
+   0.98
+  ],
+  [
+   0.2,
+   0,
+   0.98
+  ],
+  [
+   -1.8,
+   0,
+   0.98
+  ]
+ ],
+ "belly": 0.86,
+ "variants": {
+  "repaired": "billygoat_hull",
+  "damaged": "billygoat_hull_damaged",
+  "wreck": "billygoat_wreck"
+ },
+ "bands": {
+  "damaged": "the craft's own health share in the rules (craft.json)",
+  "wreck": "lost: drawn where it came down"
+ },
+ "thrown": [
+  "debris_billygoat_ring",
+  "debris_billygoat_tail"
+ ],
+ "collision": [
+  {
+   "node": "Hull",
+   "centre": [
+    -0.6,
+    1.75,
+    0
+   ],
+   "half": [
+    4.9,
+    0.95,
+    0.7
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "node": "Hull",
+   "centre": [
+    0.15,
+    2.45,
+    0
+   ],
+   "half": [
+    1.65,
+    0.35,
+    4.75
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ ],
+ "triangles": {
+  "billygoat_arm_l": [
+   1958,
+   873,
+   163
+  ],
+  "billygoat_arm_r": [
+   1958,
+   873,
+   164
+  ],
+  "billygoat_clinker": [
+   68,
+   40
+  ],
+  "billygoat_door_gun": [
+   1777,
+   348,
+   83
+  ],
+  "billygoat_fan_l": [
+   986,
+   368,
+   86
+  ],
+  "billygoat_fan_r": [
+   986,
+   368,
+   86
+  ],
+  "billygoat_glass": [
+   104
+  ],
+  "billygoat_gun": [
+   726,
+   232,
+   35
+  ],
+  "billygoat_hull": [
+   12038,
+   4850,
+   714
+  ],
+  "billygoat_hull_damaged": [
+   8730,
+   4365,
+   879
+  ],
+  "billygoat_lamp": [
+   480,
+   174,
+   28
+  ],
+  "billygoat_turret": [
+   396,
+   163,
+   38
+  ],
+  "billygoat_wreck": [
+   8730,
+   4358,
+   752
+  ],
+  "debris_billygoat_ring": [
+   1891,
+   435
+  ],
+  "debris_billygoat_tail": [
+   526,
+   400
+  ]
+ }
+}
