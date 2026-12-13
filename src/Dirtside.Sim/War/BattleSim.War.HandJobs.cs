@@ -324,7 +324,7 @@ public sealed partial class BattleSim
         for (var j = 0; j < most; j++)
         {
             var s = _w.Buildings[_mendMine[j]];
-            if (j == 0 && !(o.Then && QueueSite(q, s))) { if (!o.Then) q.QueueN = 0; q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); continue; }
+            if (j == 0 && !(o.Then && QueueSite(q, s))) { if (!o.Then) q.QueueN = 0; q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); JobTaken(q); continue; }
             if (j > 0) QueueSite(q, s);
         }
     }

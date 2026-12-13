@@ -86,6 +86,14 @@ public sealed partial class BattleSim
         IntentSize(); if (q.Aide != 0 || !q.HasLast) return; SetLine(q, 1); _lineCalmAt[q.I] = (int)_tick;
     }
 
+    /// <summary>A team of Engineers has a job now (building, mending, a vehicle, a hole), given or taken: the order it remembered is over, so after falling back it goes back to its work, never to an
+    /// old move. An order that waits behind the job (Shift) is the later one, and stays. A band led by Engineers forgets with it; <see cref="BackToLine"/> ends the state within the second.</summary>
+    private void JobTaken(Squad q)
+    {
+        for (var n = 0; n < q.QueueN; n++) if (q.Queue[n].Kind != OrderKind.Face && Walks(q.Queue[n].Kind)) return;
+        q.HasLast = false; if (q.Band >= 0 && _squads[q.Band].Trade == Trade.Engineers) _squads[q.Band].HasLast = false;
+    }
+
     partial void MenMerged(Squad from, Squad into) { from.HasLast = false; from.LineState = 0; }
 
     /// <summary>The state of the squad, or of every member of its band (so it lasts when another becomes the head).</summary>

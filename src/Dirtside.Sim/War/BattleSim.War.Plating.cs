@@ -52,7 +52,7 @@ public sealed partial class BattleSim
         if (!CanPlate(o).Can) return; var d = _d.Buildings[o.What]; if (PlateHost(d, o.X, o.Z) is not { } host) return;
         var s = Place(o.What, host.X, host.Z, host.Yaw, 0); if (s is null) return; if (!_aideGives) _lastPlaced = s.Number;
         s.Long = host.Long; s.Out = host.Out; s.Improves = host.Number; Pieces(s); s.Laid = 0; s.Waiting = !Free(PriceOf(s)); s.Short = Good.None; s.Why = "Waiting for Engineers"; s.Asked = !_aideGives;
-        if (TeamOf(o.Group) is { } q) { if (q.Trade == Trade.Plough) s.Why = WaitingForPlough; if (!(o.Then && QueueSite(q, s))) { if (!o.Then) q.QueueN = 0; q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); } }
+        if (TeamOf(o.Group) is { } q) { if (q.Trade == Trade.Plough) s.Why = WaitingForPlough; if (!(o.Then && QueueSite(q, s))) { if (!o.Then) q.QueueN = 0; q.Site = s.Number; q.SiteAt = s.Slot; q.Hand = 0; SetAnchor(q, s.X, s.Z); JobTaken(q); } }
         else if (IsHands(o.Group) && _handLines.Count < WarState.Most) { _handLines.Add(s.Number); s.Why = WaitingDiggers; }
         else if (s.Asked) SendFar(s);
     }
