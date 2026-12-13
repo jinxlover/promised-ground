@@ -8,8 +8,9 @@ namespace Dirtside.Sim.Battle;
 internal enum StrikeLeg : byte { None, Hangs, Leaves, Comes, RunsIn, Drops, Climbs }
 
 /// <summary>A Sparrow's part in a line (v0310-strike), kept by its place in the list of aircraft. Call: the line's Serial (0: none). X, Z to ToX, ToZ: the part of the line that is its own. Load: what it drops there. Let: how many of
-/// this pass it has let go. Tries: how often it went round again. Owed: cannon rounds due, not a whole one yet. Since: the battle second the leg began. Target1: the bug its rockets go for, its Id + 1 (0: none, the line itself).</summary>
-internal struct StrikeSlot { public int Call; public StrikeLeg Leg; public CraftLoad Load; public byte Let, Tries; public float X, Z, ToX, ToZ, Owed, Since; public int Target1; }
+/// this pass it has let go. Tries: how often it went round again. Owed: cannon rounds due, not a whole one yet. Since: the battle second the leg began. Target1: the bug its rockets go for, its Id + 1 (0: none, the line itself).
+/// Why: what it comes home with, its line being over.</summary>
+internal struct StrikeSlot { public int Call; public StrikeLeg Leg; public CraftLoad Load; public byte Let, Tries; public float X, Z, ToX, ToZ, Owed, Since; public int Target1; public CraftWhy Why; }
 
 // v0.3.10 (v0310-strike, issue 78; docs/v0310/20-aircraft-plan.md 2.1, 3 and 5.1): a Sparrow flies the line the player drew.
 // ONE CLICK, ONE PASS EACH. StrikeGiven is the only place where a Sparrow is told to strike, and only an order of kind Call comes to it. Nothing here gives itself another: one that has a load left after its pass goes home with
@@ -24,7 +25,7 @@ public sealed partial class BattleSim
 {
     private const string NoSparrow = "No Sparrow ready", TooNearEdge = "Too near the edge", StripBugs = "Bugs on the strip", StripIsCut = "Strip cut", StripIsShort = "Strip too short";
     /// <summary>The least run a Sparrow has before a line (m): the map must leave it that much.</summary>
-    private const float RunLeast = 500;
+    private const float RunLeast = 600;
 
     /// <summary>Kept by an aircraft's place in _craft. Emptied in StrikeClears when that place is freed or used again, and by itself when its part in the line is over.</summary>
     private readonly StrikeSlot[] _strike = new StrikeSlot[MostCraft];
@@ -69,12 +70,12 @@ public sealed partial class BattleSim
             if (_strips[s].Number == 0) continue; var number = 0; for (var k = 0; k < any && number == 0; k++) { ref readonly var c = ref _craft[k]; if (c.Number != 0 && c.Kind == CraftKind.Sparrow && !Aloft(c) && c.Strip == _strips[s].Number) number = c.Number; } if (number == 0) continue;
             StripRun(_strips[s], out var a, out var b); if (b - a > 1 && PlateHolds(s, number, a, MathF.Min(b, a + _d.Airstrip.Full)) == StripSays.Bugs) _stripBugs |= 1u << s;
         }
-        var soonest = 255; for (var l = CraftLoad.Crew; l <= CraftLoad.BigBomb; l++)
+        var soonest = 255; var other = false; for (var l = CraftLoad.Crew; l <= CraftLoad.BigBomb; l++)
         {
             var n = any == 0 ? 0 : ReadyWith(l); _strikeReady |= (ulong)Math.Min(n, 255) << (int)l * 8; if (l == CraftLoad.Crew || n > 0) continue;
-            var t = any == 0 ? -1 : HangsFor(l, false, out _); var wait = t < 0 ? 255 : Math.Clamp((int)MathF.Ceiling(t), 1, 254); if (l is not (CraftLoad.Smoke or CraftLoad.BigBomb)) soonest = Math.Min(soonest, wait); _strikeHangs |= (ulong)wait << (int)l * 8;
+            var t = any == 0 ? -1 : HangsFor(l, false, out _); var wait = t < 0 ? 255 : Math.Clamp((int)MathF.Ceiling(t), 1, 254); if (l is not (CraftLoad.Smoke or CraftLoad.BigBomb)) soonest = Math.Min(soonest, wait); else other |= wait < 255; _strikeHangs |= (ulong)wait << (int)l * 8;
         }
-        if ((_strikeReady & 255) != 0) { _strikeNone = ""; return; } _strikeHangs |= (uint)soonest; _strikeNone = soonest < 255 ? "" : WhyNone(any);
+        if ((_strikeReady & 255) != 0) { _strikeNone = ""; return; } _strikeHangs |= (uint)soonest; _strikeNone = soonest < 255 || other ? "" : WhyNone(any); // the crew never choose smoke or the big bomb, but the player can
     }
 
     /// <summary>Why no Sparrow can be sent now: what is wrong with one of them.</summary>
@@ -261,12 +262,15 @@ public sealed partial class BattleSim
     private void StrikeStage(int j, ref CallSlot c, float now)
     {
         var stage = (CallStage)c.Stage; if (stage == CallStage.Off) { if (now >= c.StageAt + MathF.Max(0, Oh.OffShown)) c = default; return; }
-        var first = float.MaxValue; var last = 0f; var left = 0; var near = false; for (var k = 0; k < _strike.Length; k++) { ref readonly var s = ref _strike[k]; if (s.Call != c.Serial || s.Leg >= StrikeLeg.Climbs) continue; var t = LineIn(k, c); left++; near |= s.Leg >= StrikeLeg.RunsIn; first = MathF.Min(first, t); last = MathF.Max(last, t); }
+        var first = float.MaxValue; var last = 0f; var left = 0; var near = false; var there = false; LineWay(c, out var dx, out var dz); var from = RunStart(c.X, c.Z, dx, dz, c.Load); for (var k = 0; k < _strike.Length; k++)
+        {
+            ref readonly var s = ref _strike[k]; if (s.Call != c.Serial || s.Leg >= StrikeLeg.Climbs) continue; var t = LineIn(k, c); left++; near |= s.Leg >= StrikeLeg.RunsIn; there |= s.Leg == StrikeLeg.Comes && Dist(_craft[k].X, _craft[k].Z, from.X, from.Y) < TurnOf(CraftKindOf(_craft[k])) * 2; first = MathF.Min(first, t); last = MathF.Max(last, t);
+        }
         if (left == 0 && !c.Begun) { LineOver(ref c, now, CraftWhy.None); return; } // every one of them is lost, hit or called home
         if (left > 0) { var pass = MathF.Max(20, _d.Aircraft[(int)CraftKind.Sparrow].Work); if (!c.Begun) c.Lands = now + MathF.Max(0, first - Before(c.Load) / pass); c.Until = MathF.Max(c.Begun ? c.Until : c.Lands, now + last + PartLong(c.Load) / pass); }
         switch (stage)
         {
-            case CallStage.Marking: PointedOut(j, ref c, now); break;
+            case CallStage.Marking: PointedOut(j, ref c, now, there); break;
             case CallStage.Falling:
                 if (now < c.StageAt + MathF.Max(0.1f, Oh.MarkerFall)) break; c.Stage = (byte)CallStage.Coming; c.StageAt = c.SmokeAt = now; c.Of = MathF.Max(_d.Craft.SmokeLeast, c.Lands - now); // the smoke stands
                 _h.Add(new Happening(HappeningKind.Marker, 0.5f, -1, -1, (ushort)Math.Clamp(c.Until - now + MathF.Max(0, Oh.SmokeAfter), 1, 600), c.SeeX, c.SeeZ, 0, default, MathF.Max(1, Oh.SmokeWide))); break;
@@ -279,13 +283,13 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The man who points. While the first Sparrow is far off he only watches, and another takes over when he is gone. Then he stands and points; the seconds count only while he really does. Nobody sees the place for
-    /// overhead.markHeld seconds, or it can't be pointed out in craft.smokeMost: the line is called off.</summary>
-    private void PointedOut(int j, ref CallSlot c, float now)
+    /// overhead.markHeld seconds, or it can't be pointed out in craft.smokeMost: the line is called off. there: a Sparrow is where its run begins, whatever its seconds say.</summary>
+    private void PointedOut(int j, ref CallSlot c, float now, bool there)
     {
         if (c.Waits)
         {
             if ((_tick + j) % ISimView.TicksPerSecond == 0 && !c.Known && (c.Marker < 0 || !StillSignals(c.Marker, c.SeeX, c.SeeZ))) { c.Marker = Signaller(c.SeeX, c.SeeZ, -1); if (c.Marker >= 0) c.By = c.Marker; }
-            if (c.Lands - now > WarnFor + 1) return; c.Waits = false; c.StageAt = c.DueAt = now; c.Mark = c.Unseen = 0; _callSeen[j] = -1;
+            if (c.Lands - now > WarnFor + 2.5f && !there) return; c.Waits = false; c.StageAt = c.DueAt = now; c.Mark = c.Unseen = 0; _callSeen[j] = -1;
         }
         if (now - c.DueAt > MathF.Max(WarnFor, _d.Craft.SmokeMost)) { LineOver(ref c, now, CraftWhy.Unseen); return; }
         if (c.Known) c.Mark += Dt; // its own mark shows where
@@ -318,7 +322,7 @@ public sealed partial class BattleSim
             if (s.Leg == StrikeLeg.Climbs) { if (now - s.Since >= 4) { s = default; HomeCraft(k, HasOn(c, CraftLoad.Crew) ? CraftWhy.None : CraftWhy.Spent); } continue; }
             var j = LineAt(s.Call); if (j < 0 || _calls[j].Stage == (byte)CallStage.Off)
             {
-                var why = j < 0 ? CraftWhy.None : _calls[j].Why; if (aloft) { LeavesLine(k); HomeCraft(k, why); } else if (s.Leg == StrikeLeg.Hangs) s = default; else if (c.Doing != CraftDoing.Rolling) { s = default; StaysHere(k, why); } continue; // one that rolls can't stop: it comes round and home
+                if (j >= 0) s.Why = _calls[j].Why; var why = s.Why; if (aloft) { LeavesLine(k); HomeCraft(k, why); } else if (s.Leg == StrikeLeg.Hangs) s = default; else if (c.Doing != CraftDoing.Rolling) { s = default; StaysHere(k, why); } continue; // one that rolls can't stop: it comes round and home
             }
             ref var line = ref _calls[j]; LineWay(line, out var dx, out var dz); var from = RunStart(line.X, line.Z, dx, dz, line.Load);
             switch (s.Leg)
@@ -331,13 +335,17 @@ public sealed partial class BattleSim
                 case StrikeLeg.Leaves: if (aloft) { s.Leg = StrikeLeg.Comes; s.Since = now; } break;
                 case StrikeLeg.Comes:
                     if (c.Doing == CraftDoing.Climbing || c.Breaks != 0) break; if (c.Aim is not (CraftAim.Go or CraftAim.Circle) || Dist(c.AimX, c.AimZ, from.X, from.Y) > 5) SendCraft(k, from.X, from.Y);
-                    if (now - s.Since > MathF.Max(60, _d.Craft.Hold)) { LeavesLine(k); HomeCraft(k, CraftWhy.Unseen); break; } if (Dist(c.X, c.Z, from.X, from.Y) > TurnOf(CraftKindOf(c)) * 1.5f || LateBy(k, line) > 0.5f || TooClose(k, line, 3)) break; s.Leg = StrikeLeg.RunsIn; s.Since = now; break;
+                    if (now - s.Since > MathF.Max(60, _d.Craft.Hold)) { var why = line.Waits || line.Mark <= 0 ? CraftWhy.Unseen : CraftWhy.NoWayIn; LeavesLine(k); HomeCraft(k, why); break; }
+                    if ((_tick + k) % 4 != 0 || MayBurst(line) == float.MaxValue || Dist(c.X, c.Z, line.X, line.Z) > Dist(from.X, from.Y, line.X, line.Z) + TurnOf(CraftKindOf(c)) * 2) break; if (!LinesUp(c, s, CraftKindOf(c), dx, dz, out var bursts) || now + bursts < MayBurst(line) || TooClose(k, line, 3)) break; s.Leg = StrikeLeg.RunsIn; s.Since = now; break; // as soon as it would come onto the line from where it is, and not before the smoke
             }
         }
     }
 
     /// <summary>It has nothing to do with the line any more. A pass it had begun is spent: what it let go is gone, and the rest of it with it.</summary>
-    private void LeavesLine(int k) { if (_strike[k].Let > 0 && _strike[k].Leg is >= StrikeLeg.Comes and < StrikeLeg.Climbs) PassSpent(ref _craft[k], _strike[k].Load); _strike[k] = default; }
+    private void LeavesLine(int k) { if (_strike[k].Let > 0 && _strike[k].Leg is >= StrikeLeg.Comes and < StrikeLeg.Climbs) PassSpent(ref _craft[k], _strike[k].Load); _strike[k] = default; ref var c = ref _craft[k]; c.Doors = 0; c.Firing = false; if (c.Doing == CraftDoing.Attacking) c.Doing = CraftDoing.Flying; }
+
+    /// <summary>CraftDo, come home: a Sparrow that is still on the ground isn't sent after all. False: none of a line's, or it rolls or flies (HomeCraft).</summary>
+    private bool StrikeCalledOff(int k) { if (_strike[k].Call == 0 || Aloft(_craft[k]) || _craft[k].Doing == CraftDoing.Rolling) return false; var sent = _strike[k].Leg == StrikeLeg.Leaves; _strike[k] = default; if (sent) StaysHere(k, CraftWhy.Told); return true; }
 
     // ---- To the view
 

@@ -35,7 +35,7 @@ public sealed partial class BattleSim
     /// <summary>Where its run to a line that starts at x, z and goes along ux, uz begins: far enough out to slow down from its full speed and to line up, or as far as the map allows.</summary>
     private Vector2 RunStart(float x, float z, float ux, float uz, CraftLoad load)
     {
-        var a = _d.Aircraft[(int)CraftKind.Sparrow]; var far = SlowsIn(a.Speed, a) + LetAt(load, a) + 40 + TurnOf(a) / 2; far = MathF.Min(far, WayIn(x, z, ux, uz)); return new(x - ux * far, z - uz * far);
+        var a = _d.Aircraft[(int)CraftKind.Sparrow]; var far = SlowsIn(a.Speed, a) + LetAt(load, a) + 40 + TurnOf(a) * 1.5f; far = MathF.Min(far, WayIn(x, z, ux, uz)); return new(x - ux * far, z - uz * far);
     }
     /// <summary>The metres it needs to slow down from this speed to the one it works at.</summary>
     private float SlowsIn(float speed, BattleData.AircraftData a) => speed <= a.Work ? 0 : (speed * speed - a.Work * a.Work) / (2 * MathF.Max(0.5f, _d.Craft.Push));
@@ -45,12 +45,30 @@ public sealed partial class BattleSim
         var work = MathF.Max(20, a.Work); if (metres <= 0) return 0; if (speed <= work + 1) return metres / work; float slow = SlowsIn(speed, a), tail = LetAt(load, a) + 40; return metres >= slow + tail ? (metres - slow - tail) / speed + (speed - work) / MathF.Max(0.5f, _d.Craft.Push) + tail / work : metres / ((speed + work) / 2);
     }
 
-    /// <summary>The seconds until Sparrow k is over start, if it is sent now: off the ground, to from, round into the line, along it. What is still to be hung isn't counted.</summary>
+    /// <summary>The seconds until Sparrow k is over start, if it is sent now: off the ground, to from, round into the line and along it, or straight in if it comes that way. What is still to be hung isn't counted.</summary>
     private float GetsTo(int k, Vector2 from, Vector2 start, CraftLoad load)
     {
-        ref readonly var c = ref _craft[k]; var a = CraftKindOf(c); var turn = MathF.Max(0.1f, a.Turn); var t = 0f; var to = MathF.Atan2(from.X - c.X, from.Y - c.Z); var line = MathF.Atan2(start.X - from.X, start.Y - from.Y);
-        if (!Aloft(c)) { t = c.Doing == CraftDoing.Rolling ? MathF.Max(0, RollsFor(c, a) * (1 - c.Speed / LiftOff(c, a))) : MathF.Min(600, LeavesIn(k)); t += 5; /* it climbs and turns */ } else t = MathF.Abs(Angle(c.Yaw, to)) * 0.5f / turn;
-        return t + Dist(c.X, c.Z, from.X, from.Y) / MathF.Max(20, a.Speed) + MathF.Abs(Angle(to, line)) * 0.5f / turn + TimeIn(Vector2.Distance(from, start), a.Speed, load, a);
+        ref readonly var c = ref _craft[k]; var a = CraftKindOf(c); var turn = MathF.Max(0.1f, a.Turn); var t = 0f; float x = c.X, z = c.Z, yaw = c.Yaw; var line = MathF.Atan2(start.X - from.X, start.Y - from.Y); var (dx, dz) = MathF.SinCos(line);
+        if (!Aloft(c)) { var roll = 0f; if (c.Doing == CraftDoing.Rolling) { var left = MathF.Max(0, 1 - c.Speed / LiftOff(c, a)); t = RollsFor(c, a) * left; roll = RunOf(c, a) * left; } else { t = MathF.Min(600, LeavesIn(k)); LiftsFrom(c, a, ref x, ref z, ref yaw, ref roll); } t += 3; roll += 200; /* it climbs, straight on */ x += MathF.Sin(yaw) * roll; z += MathF.Cos(yaw) * roll; }
+        var to = MathF.Atan2(from.X - x, from.Y - z); var round = MathF.Abs(Angle(yaw, to)) * 0.5f / turn + Dist(x, z, from.X, from.Y) / MathF.Max(20, a.Speed) + MathF.Abs(Angle(to, line)) * 0.5f / turn + TimeIn(Vector2.Distance(from, start), a.Speed, load, a);
+        var ahead = (start.X - x) * dx + (start.Y - z) * dz; var aside = MathF.Abs((x - start.X) * dz - (z - start.Y) * dx); var off = MathF.Abs(Angle(yaw, line)); if (ahead > LetAt(load, a) + 150 && aside < ahead * 0.6f && off < 1.6f) round = MathF.Min(round, MathF.Sqrt(ahead * ahead + aside * aside) / 95 + off * 0.5f / turn); return t + round;
+    }
+    /// <summary>Where the run of a Sparrow that still stands would begin now, which way, and how long it is.</summary>
+    private void LiftsFrom(in CraftSlot c, BattleData.AircraftData a, ref float x, ref float z, ref float yaw, ref float roll)
+    {
+        var s = StripAt(c.Strip); if (s < 0) return; ref readonly var t = ref _strips[s]; StripFrom(t, x, z, out var at, out var aside, out _); if (!RunsFrom(c, a, s, aside >= 0 ? 1 : -1, at, out _, out var from, out var to)) return; StripPlace(t, from, 0, out x, out _, out z); yaw = MathF.Atan2(t.ToX - t.X, t.ToZ - t.Z) + (to < from ? MathF.PI : 0); roll = RunOf(c, a);
+    }
+
+    /// <summary>If it turned into its run now: does it come onto the line in time to let go there, and in how many seconds does the first thing burst? Flown ahead in steps of a tenth of a second by the very rule StrikeFlies flies by.</summary>
+    private bool LinesUp(in CraftSlot c, in StrikeSlot s, BattleData.AircraftData a, float dx, float dz, out float bursts)
+    {
+        const float Step = 0.1f; var letAt = LetAt(s.Load, a); var work = MathF.Max(20, a.Work); var push = MathF.Max(0.5f, _d.Craft.Push); var line = MathF.Atan2(dx, dz); bursts = 0; float along = (c.X - s.X) * dx + (c.Z - s.Z) * dz, aside = (c.X - s.X) * dz - (c.Z - s.Z) * dx, yaw = Angle(line, c.Yaw), v = c.Speed; if (along > -letAt - 50) return false;
+        for (var n = 0; n < 400; n++)
+        {
+            v += Math.Clamp(MathF.Min(a.Speed, MathF.Sqrt(work * work + 2 * push * MathF.Max(0, -along - letAt - 40))) - v, -push * Step, push * Step); var want = MathF.Atan2(-aside, MathF.Max(90, MathF.Abs(aside) * 1.5f)); yaw += Math.Clamp(Angle(yaw, want) * 2, -a.Turn, a.Turn) * Step; aside += MathF.Sin(yaw) * v * Step; along += MathF.Cos(yaw) * v * Step;
+            if (along >= -letAt) { bursts = (n + 1) * Step + (letAt - Before(s.Load)) / work; return MathF.Abs(aside) < 6 && MathF.Abs(Angle(0, yaw)) < 0.1f; }
+        }
+        return false;
     }
 
     /// <summary>The seconds until Sparrow k, kept for line c, is over the start of its own part.</summary>
@@ -68,7 +86,7 @@ public sealed partial class BattleSim
     private bool TooClose(int k, in CallSlot c, float seconds, bool ahead = false)
     {
         var work = MathF.Max(20, CraftKindOf(_craft[k]).Work); var mine = LineIn(k, c) - Dist(c.X, c.Z, _strike[k].X, _strike[k].Z) / work;
-        for (var j = 0; j < _strike.Length; j++) { if (j == k || _strike[j].Call != c.Serial || _strike[j].Leg is not (StrikeLeg.RunsIn or StrikeLeg.Drops)) continue; var d = mine - (LineIn(j, c) - Dist(c.X, c.Z, _strike[j].X, _strike[j].Z) / work); if (ahead ? d >= 0 && d < seconds || d == 0 && j < k : MathF.Abs(d) < seconds) return true; } return false;
+        for (var j = 0; j < _strike.Length; j++) { if (j == k || _strike[j].Call != c.Serial || _strike[j].Leg is not (StrikeLeg.RunsIn or StrikeLeg.Drops)) continue; var d = mine - (LineIn(j, c) - Dist(c.X, c.Z, _strike[j].X, _strike[j].Z) / work); if (ahead ? d > 0 && d < seconds || d == 0 && j < k : MathF.Abs(d) < seconds) return true; } return false;
     }
 
     // ---- The pass
@@ -79,7 +97,7 @@ public sealed partial class BattleSim
         ref var s = ref _strike[k]; if (s.Leg < StrikeLeg.RunsIn || c.Home) return false; var now = _tick * Dt; LookAheadOf(k, ref c); c.Wheels = MathF.Max(0, c.Wheels - Dt / 4);
         if (s.Leg == StrikeLeg.Climbs) { c.Doing = CraftDoing.Flying; c.Firing = false; c.Doors = MathF.Max(0, c.Doors - Dt); OnWings(ref c, a, c.X + MathF.Sin(c.Yaw) * 300, c.Z + MathF.Cos(c.Yaw) * 300, WithEngines(c, a.Speed)); ToHeight(ref c, OverLand(c, _d.Craft.Cruise), 4); return true; }
         var j = LineAt(s.Call); if (j < 0 || _calls[j].Stage == (byte)CallStage.Off) return false; ref var line = ref _calls[j]; LineWay(line, out var dx, out var dz); var work = MathF.Max(20, a.Work); var letAt = LetAt(s.Load, a); float along = (c.X - s.X) * dx + (c.Z - s.Z) * dz, aside = (c.X - s.X) * dz - (c.Z - s.Z) * dx;
-        var speed = MathF.Min(WithEngines(c, a.Speed), MathF.Sqrt(work * work + 2 * MathF.Max(0.5f, _d.Craft.Push) * MathF.Max(0, -along - letAt - 40))); var runs = s.Leg == StrikeLeg.RunsIn; var late = runs ? LateBy(k, line) : 0; if (runs && (late > 0 || TooClose(k, line, 2.5f, ahead: true))) speed = MathF.Min(speed, MathF.Max(work * 0.8f, a.LiftLight * 1.05f)); // a little slower, for the smoke or for the one before it
+        var speed = MathF.Min(WithEngines(c, a.Speed), MathF.Sqrt(work * work + 2 * MathF.Max(0.5f, _d.Craft.Push) * MathF.Max(0, -along - letAt - 40))); var runs = s.Leg == StrikeLeg.RunsIn; var late = runs && along > -700 ? LateBy(k, line) : 0; /* further out its turn onto the line isn't in that sum */ if (runs && (late > 0 || TooClose(k, line, 2.5f, ahead: true))) speed = MathF.Min(speed, MathF.Max(work * 0.8f, a.LiftLight * 1.05f)); // a little slower, for the smoke or for the one before it
         var lead = along + MathF.Max(90, MathF.Abs(aside) * 1.5f); OnWings(ref c, a, s.X + dx * lead, s.Z + dz * lead, speed); ToHeight(ref c, OverLand(c, PassHeight(s.Load, a)), 4); if (s.Load == CraftLoad.BigBomb && along > -letAt - work * 3) c.Doors = MathF.Min(1, c.Doors + Dt); along = (c.X - s.X) * dx + (c.Z - s.Z) * dz;
         if (runs)
         {
@@ -99,7 +117,8 @@ public sealed partial class BattleSim
     /// <summary>It leaves its run and comes again from where that begins. What it has let go it has let go: next time it goes on from there. Too often: home.</summary>
     private void RoundAgain(int k)
     {
-        ref var c = ref _craft[k]; ref var s = ref _strike[k]; c.Firing = false; c.Doors = 0; if (c.Doing == CraftDoing.Attacking) c.Doing = CraftDoing.Flying; if (++s.Tries > RoundsAgain || LineAt(s.Call) is not (var j and >= 0)) { LeavesLine(k); HomeCraft(k, CraftWhy.NoWayIn); return; }
+        ref var c = ref _craft[k]; ref var s = ref _strike[k]; c.Firing = false; c.Doors = 0; if (s.Load == CraftLoad.Cannon && s.Let > 0) { LeavesLine(k); HomeCraft(k, HasOn(c, CraftLoad.Crew) ? CraftWhy.None : CraftWhy.Spent); return; } // half a belt fired is a belt gone
+        if (c.Doing == CraftDoing.Attacking) c.Doing = CraftDoing.Flying; if (++s.Tries > RoundsAgain || LineAt(s.Call) is not (var j and >= 0)) { LeavesLine(k); HomeCraft(k, CraftWhy.NoWayIn); return; }
         s.Leg = StrikeLeg.Comes; s.Since = _tick * Dt; ref readonly var line = ref _calls[j]; LineWay(line, out var dx, out var dz); var from = RunStart(line.X, line.Z, dx, dz, line.Load); SendCraft(k, from.X, from.Y);
     }
 
@@ -139,7 +158,7 @@ public sealed partial class BattleSim
         while (s.Let < count)
         {
             var m = (s.Let + 0.5f) / count * len; if (along < m - c.Speed * fall) return false; var off = _dice.Range(-scatter, scatter); m += s.Load == CraftLoad.BigBomb ? 0 : _dice.Range(-1, 1) * MathF.Min(2, len / count / 2); float x = Math.Clamp(s.X + dx * m + dz * off, -edge, edge), z = Math.Clamp(s.Z + dz * m - dx * off, -edge, edge);
-            var hook = s.Load == CraftLoad.BigBomb ? 0 : (s.Let % 2 == 0 ? 1 : -1) * (1.4f + s.Let / 2 % 3); CraftDrop(k, (byte)what, kind, new(c.X + dz * hook, c.Y - 1, c.Z - dx * hook), x, z, fall, by, size); s.Let++; Begins(ref line, now + fall);
+            var hook = s.Load == CraftLoad.BigBomb ? 0 : (s.Let % 2 == 0 ? 1 : -1) * (1.4f + s.Let / 2 % 3); CraftDrop(k, (byte)what, kind, new(c.X + dz * hook, c.Y - 1, c.Z - dx * hook), x, z, fall, by, size); s.Let++; Begins(ref line, now + fall); if (s.Load == CraftLoad.BigBomb) line.Until = MathF.Max(line.Until, now + fall + MathF.Max(0, row.Seconds) + 0.2f);
         }
         return true;
     }

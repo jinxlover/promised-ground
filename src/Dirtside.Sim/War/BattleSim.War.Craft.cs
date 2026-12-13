@@ -168,7 +168,7 @@ public sealed partial class BattleSim
         if (!CraftDoes(o)) return; if (o.What == (int)CraftJob.KeepUp) { CraftKeepUp(StripAt(o.Group), o); return; }
         var k = CraftAt(o.Group); switch ((CraftJob)o.What)
         {
-            case CraftJob.ComeHome: HomeCraft(k, CraftWhy.Told); break;
+            case CraftJob.ComeHome: if (!StrikeCalledOff(k) /* v0310-strike */) HomeCraft(k, CraftWhy.Told); break;
             case CraftJob.FixLoad: CraftFixLoad(k, o); break;
             case CraftJob.MoveCircle: CraftMoveCircle(k, o); break;
             case CraftJob.MoveRoute: CraftMoveRoute(k, o); break;

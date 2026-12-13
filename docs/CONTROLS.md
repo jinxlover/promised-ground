@@ -692,6 +692,7 @@ Human aircraft. What they are and why: `docs/v0310/20-aircraft-plan.md` 3 to 6. 
 | **Y** (Classic) or **Caps Lock** (W A S D), then **2**. Or click the tile | Strike is in hand. A slim row of loads shows beside the bar, each with how many Sparrows have it hung |
 | **Press, drag, let go** | The line, flown the way you drag. One Sparrow for each 80 m, up to four and up to what is ready |
 | **A plain click** | One Sparrow. The crew choose the way in |
+| **A plain click on a known Rocket bug** | The line goes over it, with rockets if any are hung. Nobody has to see it: its own trail shows where it stands |
 | **1 to 8** while Strike is in hand | The load: 1 Cannon, 2 Bombs, 3 Small bombs, 4 Fire bombs, 5 Smoke, 6 Rockets, 7 Big bomb, 8 From the ship (the Bombing run, with its own five minutes). The same number again: the crew choose |
 | **Shift** as you let go | Keeps Strike in hand for the next line |
 | **Right click** or **Esc** | Puts it away |
