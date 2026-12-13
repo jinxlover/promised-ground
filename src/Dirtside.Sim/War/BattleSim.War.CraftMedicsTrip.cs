@@ -9,7 +9,7 @@ namespace Dirtside.Sim.Battle;
 //   medicLift.waits seconds it goes with whoever is aboard. Who isn't is a Medic team on foot there, and is fetched as the wounded are.
 // - Brings, Unloads: to the nearest hospital with beds for all of them, within medicLift.door of it, else to the ship's bay (Ward). There the team carries them in and gets back aboard.
 // - Back: it goes home, or has set down hurt, with wounded aboard: they are carried in from where it stands if a bed is near; else its crew patch it up first, and it goes on.
-// With nobody left of the team it takes whoever is aboard to the ship, where the labourers bring them in, and is an ordinary Lifter Mach 1 again.
+// With nobody left of the team it takes whoever is aboard to the ship, where they lie until another medic carries them in (only medics carry), and is an ordinary Lifter Mach 1 again.
 // One thread (StepMedicLifts). Nothing is made.
 public sealed partial class BattleSim
 {
@@ -65,7 +65,7 @@ public sealed partial class BattleSim
     private void BackWithThem(int t, int k, float now, bool second)
     {
         ref var p = ref _trips[t]; ref var c = ref _craft[k]; AboardCraft(c.Number, out var down); if (down == 0) { NoTask(ref c); p = default; return; } if (Aloft(c) || !second) return; p.ToX = c.X; p.ToZ = c.Z;
-        if (BedAway(c.X, c.Z) > (TeamHands(p, c) > 0 ? _d.MedicLift.BedFar : _d.Lifting.DragFrom)) { if (!LifterFit(c)) return; /* its crew patch it up first (FieldMends) */ if (BedFor(t, k) && Sets(k, p.ToX, p.ToZ)) { RescueGoes(ref p, ref c, TripStage.Brings, now); return; } p.ToX = c.X; p.ToZ = c.Z; }
+        if (BedAway(c.X, c.Z) > _d.MedicLift.BedFar) { if (!LifterFit(c)) return; /* its crew patch it up first (FieldMends) */ if (BedFor(t, k) && Sets(k, p.ToX, p.ToZ)) { RescueGoes(ref p, ref c, TripStage.Brings, now); return; } p.ToX = c.X; p.ToZ = c.Z; }
         var (sx, sz) = CareDoor(ShipBay); p.Ward = TeamHands(p, c) > 0 && WardFor(-1, c.X, c.Z) is { } s && DoorOf(s) is var (wx, wz) && (_w!.Ship.Ruin || Dist(wx, wz, c.X, c.Z) < Dist(sx, sz, c.X, c.Z)) ? s.Number : 0; RescueGoes(ref p, ref c, TripStage.Unloads, now);
     }
 
@@ -136,8 +136,8 @@ public sealed partial class BattleSim
         for (var t = 0; t < _trips.Length; t++) if (t != trip && _trips[t].Number != 0 && _trips[t].Kind == TripKind.Medics && _trips[t].Ward == s.Number && _trips[t].Stage is TripStage.Brings or TripStage.Unloads) { AboardCraft(_trips[t].Craft, out var down); n -= down; } return n;
     }
 
-    /// <summary>Where those aboard are taken (Ward, ToX, ToZ): the nearest hospital with a free bed for each of them and room to land by its door, else the ship's bay. With nobody to carry them always the ship's, where the labourers
-    /// do. False: no room to land at either.</summary>
+    /// <summary>Where those aboard are taken (Ward, ToX, ToZ): the nearest hospital with a free bed for each of them and room to land by its door, else the ship's bay. With nobody to carry them always the ship's, where other
+    /// medics come by. False: no room to land at either.</summary>
     private bool BedFor(int t, int k)
     {
         ref var p = ref _trips[t]; ref readonly var c = ref _craft[k]; AboardCraft(c.Number, out var down); var d = _d.MedicLift; var yaw = 0f; var list = _w!.Buildings; var least = -1f; if (TeamHands(p, c) > 0) for (var tries = 0; tries < 4; tries++) // the nearest first
@@ -154,7 +154,7 @@ public sealed partial class BattleSim
     /// <summary>It stands by the beds. Two of the team to a stretcher, out of its rack, down the ramp and in at the door; then back for the next, and at last aboard. With fewer than two of them the stretchers are rolled down the ramp.</summary>
     private void PutsThem(int t, int k, float now)
     {
-        ref var p = ref _trips[t]; ref var c = ref _craft[k]; if (Aloft(c)) { if (c.Aim != CraftAim.Land) RescueGoes(ref p, ref c, TripStage.Brings, now); return; } var d = _d.MedicLift; var team = p.Team1 - 1; TeamSettles(t, k); RackStep(t, k, now); RollsDown(ref p, c, p.Ward == 0 ? Brought : (byte)0); var moving = Settling(c.Number);
+        ref var p = ref _trips[t]; ref var c = ref _craft[k]; if (Aloft(c)) { if (c.Aim != CraftAim.Land) RescueGoes(ref p, ref c, TripStage.Brings, now); return; } var d = _d.MedicLift; var team = p.Team1 - 1; TeamSettles(t, k); RackStep(t, k, now); RollsDown(ref p, c); var moving = Settling(c.Number);
         if (!p.Second)
         {
             if (!DoorsOpen(ref p, ref c, now)) return; if (p.OpAt == 0) p.OpAt = now; AboardCraft(c.Number, out var down); var lying = StillOut(p.Number); if ((_tick + t) % 10 == 0)

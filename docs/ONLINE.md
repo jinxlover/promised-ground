@@ -581,7 +581,7 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
 - `CallInfo.Ready`: a u64, one byte for each load from 0 (any load) to 7: how many Sparrows hang it and are ready. Load 8 has no byte (`ReadyWith` answers 0).
 - `CallInfo.Hanging`: a u64, a byte a load as in Ready: the seconds until the next Sparrow has it hung, 0 not told, 255 none can (`HangsIn`). `CallGuess`, at its end: Load (what would be dropped, the crew's choice told), Sparrows (how many come), Trips (how often a Lifter Mach 1 flies).
   Strike fills Hanging, Load and Sparrows (counted twice a second); lift fills Trips.
-- `CallNow.Load`, and `CallNow.Craft`: one aircraft's Number, -1 the ship's own or none yet.
+- `CallNow.Load`, and `CallNow.Craft`: one aircraft's Number, -1 the ship's own or none yet. `CallNow.Fall`: the seconds a ship's run's bombs fall; `CallNow.Height` is the level on the map its craft bomb from (both 0 until the smoke stands).
 - **A `Call` of kind Cover** is never in the calls' list (no `CallNow`, no smoke, no man who points). Its radius is the distance from x, z to toX, toZ, held to 40 to 90 m; under 10 m: 60 m. `CraftDo` move its circle the same; refused for an
   aircraft without one, and over a place from then on. `CraftDo` come home ends the circle wherever the aircraft is. `CallGuess`: Seconds until it is there, Enemies and Ours inside, Mark the circle (round the squad when `group` is one), Danger 0.
 - `Steer.Craft` (the aircraft whose gun is in hand, by its Number, 0 none; `body` is then -1) and, at the end of `SteerNow`, `Craft` with Mode 4: TurretYaw, TurretPitch the gun as it lies in the world, EyeX, EyeY, EyeZ over it, LandX, LandZ where a
@@ -601,6 +601,17 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
   Wounded in its racks are in the stretchers' list (Front and Back -1) while it stands.
 - `CraftDo` move its route: toX, toZ the far end (x, z if those are 0); refused for an aircraft without one. `CraftDo` come home: in the air it turns with whoever is aboard; on the ground they get out; a route is over wherever its aircraft is, also when it was on its way home already.
 - `Why` StripBusy ("Waiting to land") also while another lifter has the only landing place; RocketBug or NoRoom on one in its bay: a Lift waits or was given up for that.
+
+**A lifter with a Medic team** (v0310-medics-lifter; the ship's guest only, but for the men on the ground).
+- Aboard: `Move` with `what` 2 at the aircraft's own place, of a Medic team; also while it flies (the place it has at that moment). Ask 4 CanEnter answers for it: `EnterGuess.Craft` (at the record's end) is the aircraft's Number in every answer
+  about one, refusals too, and 0 in all others. Can: they go aboard. Why not: "Use Lift" (any other squad, on one that stands), "Has a Medic team", "They are aboard", "Get them out first", "Nobody left to go in".
+- Off: `CraftDo` medics out, or any order to the team. `CraftView.Medics` is the team while one of it is aboard or it works round its aircraft; a team on its way there isn't named yet. `CraftDo` medics out without a team: nothing.
+- `CraftView` on its own flight: Task 6. TaskX, TaskZ where the wounded lie; TaskToX, TaskToZ where it is going now: there, then to the beds. TaskReach: how many are still to be brought in (no circle), 0 once it has left them.
+  Wounded: how many are aboard. No new field.
+- `CraftWhy`, at its end: TooFar (32), BugsNearThem (33), RocketNearThem (34), OurFireThere (35): why it goes home, waits over them, or (in its bay, with a team) leaves wounded men alone for now.
+- `Act` BearWait, StretcherOnLow, StretcherOnHigh, StretcherOffLow, StretcherOffHigh and StretcherHeld are sent now: two of the team and the man on the stretcher, at a rack. All three have `Where` 7 from the foot of the ramp on.
+  Their stretcher is in the stretchers' list, with Front and Back the one toward the nose and the one toward the tail.
+- A `Tend` order to a team that is aboard: its aircraft takes that man next.
 
 **Values in bytes already sent.**
 - `Where` 7: aboard an aircraft. `Within` is then its Number, `Lift` the aircraft's height over the ground. Body kind 22 `bug_snuffer` (the Rocket bug), with its own role, sent like any body.
@@ -665,12 +676,7 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 
 **lift (82):** nothing more on the wire. (16.1.)
 
-**medics' lifter (83)**
-- Going aboard is found in one place, `EnterAt` (`War/BattleSim.War.Garrison.cs`), which knows bunkers, buildings with rooms and trucks: teach **it** the Lifter Mach 1. Teach only `CanEnter` and the pointer says "Medics aboard" while the
-  order becomes a plain walk.
-- **Fault to avoid:** whoever asks `EnterAt` takes "no truck" to mean a building and reads it unasked. An aircraft needs its own answer and its own branch in `Enter` (the order), `EnterPosts` (the ghosts), `CanEnter` (ask 4, so a guest
-  gets the words too) and `EnterTarget`. For a Medic team only; any other squad gets its refusal.
-- `Act` for a stretcher at the ramp. Fills Medics, Wounded and Task 6.
+**medics' lifter (83):** nothing more on the wire. (16.1.)
 
 **asks (84)**
 - `AskNow` and `AskSlot`: the load he asks for (the cannon when bugs are too near for bombs), which Send's line and width are drawn with. **It is sent only if `CopyAsks` gives it on:** that stands in `Battle/BattleSim.V0310.cs`, which

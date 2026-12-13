@@ -743,7 +743,8 @@ Guns or vehicles in hand and no squad: "Squads only".
 | Do | What happens |
 |---|---|
 | **Click it, its sign or its circle** | Its small panel: what it is doing, its load, **Come home.** Right click then moves its circle or the end of its route |
-| **Medic team in hand, right click on a Lifter Mach 1** (or its sign, or its row in the hangar's panel) | "Medics aboard". From then on that one goes for the wounded by itself. Any other squad: "Use Lift" |
+| **Medic team in hand, right click on a Lifter Mach 1** (or its sign, or its row in the hangar's panel) | "Medics aboard". They walk to its bay and get in. From then on that one goes for the wounded by itself: those nobody on foot will bring in soon. One team to an aircraft. Any other squad: "Use Lift" |
+| **That team in hand, right click on a wounded man** | Their Lifter Mach 1 takes him next |
 | **Medics out** on its panel, or any order to the team | They get down the next time it stands at home |
 | **T** with the mouse on an aircraft | Its gun by hand; the crew go on flying. T again: from behind. T again or Esc: back |
 

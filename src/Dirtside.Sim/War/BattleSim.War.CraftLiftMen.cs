@@ -3,14 +3,14 @@ using System.Numerics;
 namespace Dirtside.Sim.Battle;
 
 /// <summary>v0310-lift: what a man aboard a Lifter Mach 1 does. Sits: in his seat, or lying in a rack. GoesIn: up the ramp to his seat. ToDoor: from his seat to the door he ropes from. RopeOut, RopeDown: onto the rope and down it.
-/// WalksOut: out of his seat and out. RollsIn, RollsOut: on a stretcher, over the floor's rollers. And on the ground, Drags: a labourer who brings a wounded man from the ramp to the ship's bay. Kept in saves: append only.</summary>
+/// WalksOut: out of his seat and out. RollsIn, RollsOut: on a stretcher, over the floor's rollers. Kept in saves: append only.</summary>
 /// <remarks>v0310-medics-lifter, for the team of a medics' lifter: ToSeat, ToRamp: from a rack to his seat, or out by the ramp; ToRack: from his seat to a rack's end. RackIn, RackOut: one of the three of a stretcher that is carried up and put
 /// on its rack, or taken off it and carried down (TripMan.Way says which of them). From ToSeat on: MedicMoves, BattleSim.War.CraftMedicsRack.cs.</remarks>
-internal enum TripDoes : byte { Sits, GoesIn, ToDoor, RopeOut, RopeDown, WalksOut, RollsIn, RollsOut, Drags, ToSeat, ToRamp, ToRack, RackIn, RackOut }
+internal enum TripDoes : byte { Sits, GoesIn, ToDoor, RopeOut, RopeDown, WalksOut, RollsIn, RollsOut, ToSeat, ToRamp, ToRack, RackIn, RackOut }
 
 /// <summary>v0310-lift, by man. T: seconds he has been at it. F, R, U: where he is in the aircraft's frame (metres forward of its middle, to its right, up from its skids). FromF, FromR: where he stood when he began. Way: his
-/// rope, or the way he goes out by. There: he was brought where his squad goes. Of: the Id of the man he drags (Drags).</summary>
-internal struct TripMan { public TripDoes Does; public float T, F, R, U, FromF, FromR; public byte Way; public bool There; public int Of; /* v0310-medics-lifter: how the stretcher lay when they came to the ramp with it (radians from the aircraft's nose) */ public float Turn; }
+/// rope, or the way he goes out by. There: he was brought where his squad goes.</summary>
+internal struct TripMan { public TripDoes Does; public float T, F, R, U, FromF, FromR; public byte Way; public bool There; /* v0310-medics-lifter: how the stretcher lay when they came to the ramp with it (radians from the aircraft's nose) */ public float Turn; }
 
 // v0.3.10 (v0310-lift, issue 82): the men aboard a Lifter Mach 1, between the ground, their seats and the ropes. A man aboard (WhereIs.Aircraft) is moved here, on his own thread, writing only himself (TripRides, from
 // FliesAlong); when he begins the next thing, and when he is in or out, is decided on one thread (the trips: BattleSim.War.CraftLift.cs). A man on the ground who is being fetched queues behind the ramp (TripWalks).

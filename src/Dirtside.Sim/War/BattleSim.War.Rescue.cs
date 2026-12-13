@@ -71,7 +71,7 @@ public sealed partial class BattleSim
     /// <summary>Whether this medic keeps the job he has (and is written down for it). One with none: whether his hands are free of a man.</summary>
     private bool Keeps(int i, ref Body b)
     {
-        var v = _medicFor[i]; if (v < 0) return _medicJob[i] == MedFree && (HandHasHim(i) /* v0310-lift */ || !((uint)b.Carries < (uint)FirstBug && _b[b.Carries].Side == Side.Humans && _b[b.Carries].Alive));
+        var v = _medicFor[i]; if (v < 0) return _medicJob[i] == MedFree && !((uint)b.Carries < (uint)FirstBug && _b[b.Carries].Side == Side.Humans && _b[b.Carries].Alive);
         if (_medicJob[i] == MedFree || (uint)v >= (uint)_carer.Length || _b[v].Id != _medicMan[i] || v == i) return false; ref var s = ref _b[v]; var has = b.Carries == v; var q = _squads[b.Group];
         if (!b.Able || b.Broken || b.Riding || b.Within >= 0 || b.Role != Role.Medic || Hurried(q) || i == _steerI) { if (!b.Able && _medicJob[i] == MedBind && (uint)v < (uint)_rescueBan.Length) _rescueBan[v] = (int)_tick; return false; } // M-g: his rescuer went down there
         if (_medicJob[i] == MedBind)
