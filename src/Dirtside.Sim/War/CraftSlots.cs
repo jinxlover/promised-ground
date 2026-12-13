@@ -12,6 +12,13 @@ internal struct CraftSlot
     public byte EnginesOut; public bool Firing; public CraftLoad Load; public int Boxes;
     /// <summary>Hangar, Strip: the buildings' Numbers (0 none); Bay: 0 or 1. Medics: the Medic team aboard, its squad + 1 (0 none).</summary>
     public int Hangar, Strip, Medics; public byte Bay;
+    // ---- v0310-craft (BattleSim.War.Craft.cs, CraftFly.cs)
+    /// <summary>What it is told (CraftAim) and where; Leg: how far it has come with it. ThenX, ThenZ: where it goes once it has left the ground.</summary>
+    public CraftAim Aim; public byte Leg; public float AimX, AimZ, AimToX, AimToZ, ThenX, ThenZ;
+    /// <summary>High: metres over the ground it flies at (0: craft.cruise); Round: its circle; Rise: m/s upwards; Top: the highest thing ahead of it, above sea level (0: not looked yet).</summary>
+    public float High, Round, Rise, Top;
+    /// <summary>Home: it is on its way home; Why: the reason; Wait: why it isn't down yet.</summary>
+    public bool Home; public CraftWhy Why, Wait;
 }
 
 /// <summary>One strip (v0310-strip). Number: its building's (0: free). Height, ToHeight: the levelled plane at its two ends, metres above sea level. Laid, Broken: a bit for each piece from X, Z on.

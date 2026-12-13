@@ -620,7 +620,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < Infantry; k++)
         {
             // A rifle squad, not moving, not in melee, not short itself (then its runner fetches for it): the crate nearest it under supply.crateLow full.
-            var q = _squads[k]; if (h.Runs[k].Stage != 0 || q.Trade != Trade.Soldiers || q.Able <= 2 || q.Fetcher >= 0 || q.Enter >= 0 || q.Truck >= 0 || q.Order is Order.FallBack or Order.Counter or Order.Reinforce || q.Ammo < _d.Squads.LowAmmo) continue;
+            var q = _squads[k]; if (h.Runs[k].Stage != 0 || q.Trade != Trade.Soldiers || q.Able <= 2 || q.Fetcher >= 0 || q.Enter >= 0 || q.Carried || q.Order is Order.FallBack or Order.Counter or Order.Reinforce || q.Ammo < _d.Squads.LowAmmo) continue;
             if (CrateNear(q.X, q.Z) is not { } crate || InMelee(q)) continue; var share = 0f; var kinds = 0; foreach (var g in AmmoGoods) { var most = MostOf(crate, g); if (most <= 0) continue; share += (crate.Has[(int)g] + crate.Coming[(int)g]) / (float)most; kinds++; }
             if (kinds == 0 || share / kinds >= su.CrateLow) continue;
             Structure? from = null; var bd = float.MaxValue; foreach (var s in w.Buildings)
