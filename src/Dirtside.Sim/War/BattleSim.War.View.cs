@@ -33,15 +33,21 @@ public sealed partial class BattleSim : IWar
     {
         get
         {
-            if (_w is not { } w) return default; if (BugEyes) return BugWarNow(w); /* v0.2.1: seen by the bugs (below) */ int soldiers = 0, engineers = 0, workers = 0, free = 0, carrying = 0, bugs = 0, left = 0; for (var i = 0; i < _b.Length; i++)
+            if (_w is not { } w) return default; if (BugEyes) return BugWarNow(w); /* v0.2.1: seen by the bugs (below) */ if (_headsAt == _tick + 1) return WarOf(w, _heads); /* v0.3.11 (frame): the maps and the Make bar ask several times a frame, and it looks at every body's place there is */ int soldiers = 0, engineers = 0, workers = 0, free = 0, carrying = 0, bugs = 0, left = 0; for (var i = 0; i < _b.Length; i++)
             {
                 ref var b = ref _b[i]; if (b.Act == Act.Dead) continue; if (b.Side == Side.Bugs) { bugs++; continue; }
                 switch (_squads[b.Group].Trade) { case Trade.Engineers: engineers++; break; case Trade.Trucks: break; case Trade.Workers: workers++; if (HandCarries(i - FirstWorker)) carrying++; else if (FreeHand(i - FirstWorker)) free++; break; default: soldiers++; break; }
             }
             for (var k = 0; k < Infantry; k++) if (_squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count)) left++;
-            var (gx, gz, gr) = HiveGuess(); return new WarNow(w.Ship.Number, HealthOf(w.Ship), w.Hive.Number, HealthSeen(w.Hive), /* Build 5 (fog): the Hive as last seen */ w.WokenAt >= 0, soldiers, engineers, workers, free, bugs, left, _d.Hive.Link, gx, gz, gr, w.Hive.Known, w.Aide.Mode, w.Aide.Stage, Commander.WhyText(w.Aide.Why), _heardN,
-                PopUsed(), PopCap(), carrying); // v0.1.1: Heard (opening W1); v0.1.2 (economy W1): population used and its cap, labourers carrying
+            _heads = (soldiers, engineers, workers, free, carrying, bugs, left); _headsAt = _tick + 1; return WarOf(w, _heads);
         }
+    }
+    /// <summary>v0.3.11 (frame): the bodies counted for <see cref="War"/>, and in which tick (+ 1). All else in it is asked anew each time.</summary>
+    [Save.Made("counted again when asked")] private (int Soldiers, int Engineers, int Workers, int Free, int Carrying, int Bugs, int Left) _heads; [Save.Made("counted again when asked")] private long _headsAt;
+    private WarNow WarOf(WarState w, in (int Soldiers, int Engineers, int Workers, int Free, int Carrying, int Bugs, int Left) n)
+    {
+            var (gx, gz, gr) = HiveGuess(); return new WarNow(w.Ship.Number, HealthOf(w.Ship), w.Hive.Number, HealthSeen(w.Hive), /* Build 5 (fog): the Hive as last seen */ w.WokenAt >= 0, n.Soldiers, n.Engineers, n.Workers, n.Free, n.Bugs, n.Left, _d.Hive.Link, gx, gz, gr, w.Hive.Known, w.Aide.Mode, w.Aide.Stage, Commander.WhyText(w.Aide.Why), _heardN,
+                PopUsed(), PopCap(), n.Carrying); // v0.1.1: Heard (opening W1); v0.1.2 (economy W1): population used and its cap, labourers carrying
     }
     private float HealthOf(Structure s) => Math.Clamp(s.Hp / MathF.Max(1, FullHp(s)), 0, 1); // v0.3.4 (contract; v034-garrison): FullHp
     /// <summary>v0.2.1: the war as the bugs see it. Ours: the Hive; Theirs: the ship, as the bugs last saw it; the guess circle round the ship until they have seen it (ShipGuess);

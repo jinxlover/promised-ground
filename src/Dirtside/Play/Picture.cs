@@ -31,7 +31,11 @@ public sealed class Picture : IDisposable
         catch { Dispose(); throw; } // out of memory, perhaps: a smaller one may be tried next
     }
 
-    public void Tick(PlayWatch? w = null) { foreach (var p in _parts) { p.OnTick(Live); w?.Lap(p.Name + ", tick"); } }
+    /// <remarks>v0.3.11 (frame): the laps' names are made once (one was put together for every part, every tick).</remarks>
+    public void Tick(PlayWatch? w = null) { if (_tickNames.Length != _parts.Count) _tickNames = [.. _parts.Select(p => p.Name + ", tick")]; for (var i = 0; i < _parts.Count; i++) { _parts[i].OnTick(Live); w?.Lap(_tickNames[i]); } }
+    private string[] _tickNames = [];
+    /// <summary>v0.3.11 (frame): torn pieces on the ground now, for the log's minute line.</summary>
+    public int PiecesLying { get { var n = 0; foreach (var p in _parts) if (p is Gore.GorePart g) n += g.Lying; return n; } }
     /// <summary>The map point that is (0, 0) in the picture from now on: everything drawn moves the other way, so nothing seems to happen.</summary>
     public void SetOrigin(double x, double z)
     {

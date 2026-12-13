@@ -80,7 +80,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     {
         _tick++; if (!_keep) _h.Clear(); _logTick = _logN; if (_stage is not null) Staged(); /* v0.1.5 (spectate): the script first */ if (_first) { _first = false; foreach (var c in _field.OldCraters) _h.Add(new Happening(HappeningKind.Ground, 0, -1, -1, (ushort)GroundShape.Crater, c.X, c.Y, 0, default, c.Z)); }
         if (_todo.Count > 0) Obey(); if (_on != 0) Grant();
-        var t = System.Diagnostics.Stopwatch.GetTimestamp(); _firedLast = _firedNow; _firedNow = 0; _crew.Run(_snap, (_b.Length + SnapPiece - 1) / SnapPiece); Meter(MSnap, t); var tp = System.Diagnostics.Stopwatch.GetTimestamp(); _crew.Run(_prepare, _w is null ? 2 : 8 + _w.Ways.Pieces); Meter(MPrepare, tp); Clock(0, ref t);
+        var t = System.Diagnostics.Stopwatch.GetTimestamp(); _firedLast = _firedNow; _firedNow = 0; _crew.Run(_snap, (_b.Length + SnapPiece - 1) / SnapPiece); Meter(MSnap, t); var tp = System.Diagnostics.Stopwatch.GetTimestamp(); if (_w is not null) BeginLooks(); _crew.Run(_prepare, _w is null ? 2 : 2 + WarEyes + _w.Ways.Pieces); Meter(MPrepare, tp); Clock(0, ref t);
         _crew.Run(_groups, _groupFx.Length); foreach (var h in _houses) Publish(h); foreach (var f in _groupFx) Carry(f); if (!Frozen(Side.Humans)) { Queues(); if (_tick % 20 == 0 && _w is null) Command(); Guns(); Batteries(); } if (_w is not null) StepWar(); Clock(1, ref t);
         _crew.Run(_bodies, _bodyFx.Length); Clock(2, ref t); foreach (var f in _bodyFx) Carry(f); Kills(); /* v0.1.2 (kills W3): the kill moves' beats, the knocked (BattleSim.Kills.cs) */ _w?.Ways.Gather(); Land(); Rockets(); Aloft(); if (_field.Land is { } e) Tread(e); Clock(3, ref t); if (!_hush) { Show(); if (_farShown is not null) ShowFor(_online!.Far, _farShown); } /* v0.3: the far side's own view, online only (War/BattleSim.War.Online.cs) */ Clock(4, ref t); Recorded(); // v0.1.2 (app): the war's records (BattleSim.War.Records.cs)
         if (_tick % MinuteTicks == 0) Minute(); // v0.3.7 (pace, F19): the last whole minute's clocks
@@ -147,8 +147,8 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     private void Prepare(int piece, int worker)
     {
         var t = System.Diagnostics.Stopwatch.GetTimestamp(); // v0.3.7 (pace, F19): each piece its own clock (one thread each; the way pieces add up together)
-        if (piece == 0) BuildTable(); else if (_w is not null) { if (piece == 1) _w.Ways.Slice(); else if (piece < 8) LookWar(piece - 2); else _w.Ways.Piece(piece - 8); } else { if (_tick % 12 == 0 && _g.NextLook() is >= 0 and var k) _g.Look(k); if (_tick % 3 == 0) LookAbout(); }
-        var d = System.Diagnostics.Stopwatch.GetTimestamp() - t; if (piece + MTable < MWays) _meter[piece + MTable] += d; else Interlocked.Add(ref _meter[MWays], d);
+        if (piece == 0) BuildTable(); else if (_w is not null) { if (piece == 1) _w.Ways.Slice(); else if (piece < 2 + WarEyes) LookWar(piece - 2); else _w.Ways.Piece(piece - 2 - WarEyes); } else { if (_tick % 12 == 0 && _g.NextLook() is >= 0 and var k) _g.Look(k); if (_tick % 3 == 0) LookAbout(); }
+        var d = System.Diagnostics.Stopwatch.GetTimestamp() - t; if (piece < 2) _meter[piece + MTable] += d; else if (_w is null || piece >= 2 + WarEyes) Interlocked.Add(ref _meter[MWays], d); else { var eye = piece - 2; if (eye < LookPieces) Interlocked.Add(ref _meter[MEyes + eye / Footing.LookParts], d); else _meter[MEyes + 2 + eye - LookPieces] += d; } // v0.3.11 (frame): an eye's clock adds up its pieces
     }
     private void LookPiece(int k, int worker) => _g.Look(k);
     private void GroupPiece(int i, int worker) { var f = _groupFx[i]; f.N = 0; if (Frozen(i < _squads.Length ? Side.Humans : Side.Bugs)) return; if (i < _squads.Length) ThinkSquad(_squads[i], f); else ThinkHouse(_houses[i - _squads.Length], f, worker); }
@@ -169,7 +169,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
 
     private void Show()
     {
-        var shown = System.Diagnostics.Stopwatch.GetTimestamp(); // v0.3.7 (pace, F19; F03): Show's own clock, apart from the ticks
+        _headsAt = 0; /* v0.3.11 (frame): a commander may have asked in the middle of the tick (IWar.War): the picture counts anew */ var shown = System.Diagnostics.Stopwatch.GetTimestamp(); // v0.3.7 (pace, F19; F03): Show's own clock, apart from the ticks
         var n = ShowBodies(_out, ref _deadX, ref _deadZ, ref _deadSeen, true, out var bugs, out var men, out var down, out var inside); /* v0.3: the far side's own view (ShowFor) makes the same list into its own buffers */
         if (_w is not null) _w.ShownN = ShowWar(_w.Shown, true); _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down; Tally.Inside = inside;
         var took = System.Diagnostics.Stopwatch.GetTimestamp() - shown; _meter[MShow] += took; _showN++; ShowMs = took * 1000.0 / System.Diagnostics.Stopwatch.Frequency;

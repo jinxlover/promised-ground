@@ -209,7 +209,7 @@ public sealed partial class PlayApp : IKeysHost
             GameLog.Say(Area.Game, $"Settings: {System.Text.Json.JsonSerializer.Serialize(Settings)}"); GameLog.Say(Area.Game, $"Battle: {Setup}"); _want = Setup; _first = Setup with { Replay = null }; var watch = _clock; watch.Restart(); var last = 0.0; _script?.Attach(this, _window);
             while (!_window.ShouldClose)
             {
-                Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = now; _realDt = Math.Clamp(real, 0, 0.5f); _dt = _script is null or { Long: true } or { RealTime: true } ? Math.Clamp(real, 0, 0.1f) : 1 / 60f; _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
+                Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = _frameBegan = now; if (_gaveAt > 0) { _tail += (Math.Clamp(now - _gaveAt - _aside, 0, 0.034) - _tail) * 0.1; _gaveAt = 0; } /* v0.3.11 (frame): up to this very reading, the window's messages with it */ _realDt = Math.Clamp(real, 0, 0.5f); _dt = _script is null or { Long: true } or { RealTime: true } ? Math.Clamp(real, 0, 0.1f) : 1 / 60f; _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
                 if (_script is not null) Wait(); // v0.1.3 (perf): a script reads the battle; never while fast time steps it beside the card
                 if (_c is not null && _script is not null && !_script.Before()) break; var size = _script?.Size ?? _window.FramebufferSize;
                 if (size.X <= 0 || size.Y <= 0 || _script is null && _window.IsIconified)
@@ -218,7 +218,7 @@ public sealed partial class PlayApp : IKeysHost
                     lock (_warLock) { Wait(); FrameOnline(); if (_c is { } c) _sound?.Frame(_time, 0, true, c.Camera, 1.6f); } if (_swapchain.IsUsable) _swapchain.Rebuild(0, 0); _script?.Skipped(); if (_script is null) Glfw.WaitEventsTimeout(0.1); last = watch.Elapsed.TotalSeconds; continue;
                 }
                 if ((!_swapchain.IsUsable || _swapchain.Width != size.X || _swapchain.Height != size.Y) && !_swapchain.Rebuild(size.X, size.Y)) { Glfw.WaitEventsTimeout(0.05); continue; }
-                lock (_warLock) { Work(); Worked(); } if (_script is not null) { Wait(); _script.After(); } /* v0.3.6 (contract, D02): the script reads the war only after the step ahead is done */ if (_script is null) Limit(watch);
+                lock (_warLock) { Work(); Worked(); } var idle = watch.Elapsed.TotalSeconds; if (_script is not null) { Wait(); _script.After(); } /* v0.3.6 (contract, D02): the script reads the war only after the step ahead is done */ if (_script is null) Limit(watch); _aside = watch.Elapsed.TotalSeconds - idle; /* v0.3.11 (frame): the limit's wait, or a script's for the rules */
             }
             lock (_warLock) { Wait(); LeaveWar(); } return _script?.Result(_gpu) ?? (_gpu.ValidationErrorCount > 0 ? 1 : 0);
         }
@@ -311,7 +311,7 @@ public sealed partial class PlayApp : IKeysHost
 
     private void Show(ISim sim)
     {
-        var watch = Stopwatch.StartNew(); _sim = sim; var from = Setup.Save; var made = Setup; Setup = Setup with { Save = null }; if (from is not null) Balance(from); _tape = sim is BattleSim real ? new BattleTape(real, made, _spareMen, _spareBugs, SettingsState.Known, _recording, GameLog.Path == "" ? null : Path.Combine(GameLog.Folder, $"{Path.GetFileNameWithoutExtension(GameLog.Path)} battle {Battles + 1}.txt")) : null; /* v0.3: the guest's war has no tape (it holds no rules) */ BattleTape.Current = _watch.Tape = _tape; _watch.Steps = 0; _told = 0; _time = _drawn = 0; Array.Clear(_heat); _endSeen = _over = false; _endWas = BattleEnd.None; _index = 0; var earth = ((IEarthed)sim).Earth; var atWar = sim is IWar { AtWar: true };
+        var watch = Stopwatch.StartNew(); _sim = sim; var from = Setup.Save; var made = Setup; Setup = Setup with { Save = null }; if (from is not null) Balance(from); _tape = sim is BattleSim real ? new BattleTape(real, made, _spareMen, _spareBugs, SettingsState.Known, _recording, GameLog.Path == "" ? null : Path.Combine(GameLog.Folder, $"{Path.GetFileNameWithoutExtension(GameLog.Path)} battle {Battles + 1}.txt")) : null; /* v0.3: the guest's war has no tape (it holds no rules) */ BattleTape.Current = _watch.Tape = _tape; _watch.Steps = 0; _told = 0; _time = _drawn = 0; Array.Clear(_heat); _endSeen = _over = false; _endWas = BattleEnd.None; _lead = 0; _index = 0; var earth = ((IEarthed)sim).Earth; var atWar = sim is IWar { AtWar: true };
         var land = atWar ? Math.Max(sim.HalfSize, earth.Land.HalfSize) : sim.HalfSize; var camera = new OrbitCamera { MaxWidth = MathF.Max(OrbitCamera.MaxViewWidth, (float)land * 4), Focus = Vector3.Zero, ViewWidthMetres = 100, YawDeg = atWar ? PlayCamera.NorthYaw : PlayCamera.LineYaw, Ground = (x, z) => earth.Roofed(x + (_camera?.OriginX ?? 0), z + (_camera?.OriginZ ?? 0)) }; _camera = null; var view = _view = new PlayView(camera, sim.Ground);
         var hand = _camera = new PlayCamera(camera, earth.Roofed, land) { Under = at => { view.Set(_ui.Size, _picture!.Aspect, _camera!.OriginX, _camera.OriginZ); return view.Under(at); } }; Start(now: true); _picture = Paint(sim, earth, camera, "Laying out the battle"); var (w, h) = (_picture.Width, _picture.Height); _picture.SetOrigin(hand.OriginX, hand.OriginZ);
         var c = new PlayContext
@@ -325,6 +325,7 @@ public sealed partial class PlayApp : IKeysHost
         ShowOnline(c); // v0.3: an online war's lines, chat and keeper (PlayApp.Online.cs); nothing outside one
         GC.Collect(2, GCCollectionMode.Aggressive, true, true); // what was read to make the picture, gigabytes of it, goes back to Windows now, not in the middle of the battle
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; // v0.1.3 (perf, playtest 11): from here on, no full blocking tidy-up while the battle runs
+        _watch.Fresh(); _lastFrame = 0; _minuteDue = false; // v0.3.11 (frame): neither the loading nor the tidying-up just now counts as a frame's
         Console.WriteLine(FormattableString.Invariant($"Battle {Battles}: seed {Setup.Seed}, {Setup.Bugs} bugs, {Setup.Men} people, {w}x{h} {Settings.Quality}; picture made in {watch.Elapsed.TotalSeconds:F1} s; parts: {(_parts.Count == 0 ? "none yet" : string.Join(", ", _parts.Select(p => p.Name)))}"));
     }
 
@@ -341,13 +342,27 @@ public sealed partial class PlayApp : IKeysHost
     /// <remarks>v0.3.7 (pace, F03): first it tells the rules the picture waits, so a batch stepped beside the card ends at the next tick once its time is up (BattleSim.StopAt).</remarks>
     private void Wait(bool quiet = false) { if (Real is { } r) r.PictureWaits = true; try { _ahead?.GetAwaiter().GetResult(); } catch when (quiet) { } _ahead = null; }
     private static long Need(double t) => (long)Math.Floor(t / Tick + 1e-9) + 1;
+    /// <summary>v0.3.11 (frame): when this frame began, when the card got its work, what usually follows that until the next one begins (the window, seconds), and what of it was only waiting for the frame limit or a script.</summary>
+    private double _frameBegan, _gaveAt, _tail, _aside;
+    /// <summary>v0.3.11 (frame): how long this frame will have lasted when the next one begins: the time the next frame moves on by. Nearly all of it has passed by now, so it is known, not
+    /// guessed. The length of the frame before was used, and after every long or short frame the tick was either not ready (the next frame stepped it itself, 5 ms in a frame that
+    /// was late already) or ready too soon (<see cref="Ahead"/>).</summary>
+    private double ThisFrame()
+    {
+        if (_script is not (null or { Long: true } or { RealTime: true })) return _dt; var now = _clock.Elapsed.TotalSeconds; _gaveAt = now; var all = now - _frameBegan + _tail;
+        if (_script is null && Settings.FrameLimit > 0) all = Math.Max(all, _frameAt + 1.0 / Settings.FrameLimit - _frameBegan); return all;
+    }
+    /// <summary>v0.3.11 (frame): the rules have stepped a tick the picture's clock hasn't quite reached (or a batch). It is shown now and the clock moved up to it. It waited for
+    /// the next frame, and all that asks the rules each frame (signs, marks, labels, the hand's own camera) stood a tick ahead of the crowd for one frame. What the clock gained is given back over the next frames, a fifth of each at most.</summary>
+    private void Ahead(ref double to, double least) { if (to >= least) return; _lead = Math.Min(Tick, _lead + least - to); to = least; }
+    private double _lead;
     /// <summary>The card has its work and we would only wait: the next tick, if the next frame will want it. v0.1.3 (perf, playtest 10): in fast time, the next frame's
     /// whole batch of ticks, as many as fit beside the card's drawing (<see cref="AheadMs"/>); the next frame shows them to the picture, the sound and the parts once.</summary>
     private void StepAhead()
     {
-        _mainMs = Stopwatch.GetElapsedTime(_workAt).TotalMilliseconds; if (_ahead is not null || _effective <= 0 || _sim!.Tick != _told) return; var need = (_link is not null ? Need(_due + _realDt) : Need(_time + _dt * _effective)) - _told; if (need <= 0 || _host is { MayStep: false }) return; // v0.3: an online war follows its own clock (_due); the host's war only while it may step
+        _mainMs = Stopwatch.GetElapsedTime(_workAt).TotalMilliseconds; if (_ahead is not null || _effective <= 0 || _sim!.Tick != _told) return; var dt = ThisFrame(); var need = (_link is not null ? Need(_due + Math.Min(dt, 0.5)) : Need(_time + Math.Min(dt, 0.1) * _effective)) - _told; if (need <= 0 || _host is { MayStep: false }) return; // v0.3: an online war follows its own clock (_due); the host's war only while it may step
         if (_effective >= Fast && _sim is IWar { AtWar: true } && _tape?.From is null) { _fastAsk = (int)Math.Min(need, 400); Steer(); _ahead = Task.Run(_fastStep); return; } // v0.3.7 (pace, F03): all the frame wants; the clock ends it
-        if (Paced) { _pacedAsk = (int)Math.Min(need, 64); Steer(); _ahead = Task.Run(_pacedStep); return; } // v0.3.3 (v033-perf 4a): 2x and 4x, the next frame's ticks in one go
+        if (Paced || need > 1 && _sim is IWar { AtWar: true } && _tape?.From is null && _link is null /* v0.3.11 (frame): a long frame at 1x needs two ticks or more: one batch, shown once, as at 2x. Shown one by one, every part of the picture did its tick twice and made the next frame long too */) { _pacedAsk = (int)Math.Min(need, 64); if (Paced) Steer(); else if (Real is { } r) { r.PictureWaits = false; r.StopAt = Stopwatch.GetTimestamp() + (long)(Budget * Stopwatch.Frequency / 1000); } /* what a frame may spend on the rules: past it the speed gives way, as below */ _ahead = Task.Run(_pacedStep); return; } // v0.3.3 (v033-perf 4a): 2x and 4x, the next frame's ticks in one go
         _ahead = Task.Run(_step);
     }
 
@@ -359,7 +374,7 @@ public sealed partial class PlayApp : IKeysHost
     private void PacedAhead()
     {
         var t = Stopwatch.GetTimestamp(); _tape?.Feed(); var n = ((IWar)_sim!).Batch(_pacedAsk); _tape?.Stepped(); var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds;
-        _stepMs += ms; RulesMs += ms; RulesTicks += n; _pacedDone = n; _fastMs = ms; Measure(_pacedAsk, n, ms);
+        _stepMs += ms; RulesMs += ms; RulesTicks += n; if (n > 0) _stepWorst = Math.Max(_stepWorst, ms / n); _pacedDone = n; _fastMs = ms; Measure(_pacedAsk, n, ms);
     }
 
     /// <summary>v0.3.3 (v033-perf 4a): a 2x/4x frame. What was stepped beside the card is shown once (a fast batch left from a speed change as fast time shows it; the paced batch
@@ -404,14 +419,16 @@ public sealed partial class PlayApp : IKeysHost
     /// once <see cref="AheadMs"/> from now has passed and the picture waits (waits: the main thread steps it itself, so it waits already; else Wait says so).</summary>
     private void Steer(bool waits = false) { if (Real is not { } r) return; r.PictureWaits = waits; r.StopAt = Stopwatch.GetTimestamp() + (long)(AheadMs * Stopwatch.Frequency / 1000); }
     /// <summary>One step of the rules, and everything that belongs to it, on whatever thread has time.</summary>
-    private void StepOnce() { var t = Stopwatch.GetTimestamp(); if (!StepWar()) return; var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; _stepMs += ms; RulesMs += ms; RulesTicks++; }
+    private void StepOnce() { var t = Stopwatch.GetTimestamp(); if (!StepWar()) return; var ms = Stopwatch.GetElapsedTime(t).TotalMilliseconds; _stepMs += ms; RulesMs += ms; RulesTicks++; _stepWorst = Math.Max(_stepWorst, ms); }
+    private double _stepWorst; // v0.3.11 (frame): the longest tick since the last frame looked
     private string Heard() { if (_sound is not { } s) return ""; var m = s.Audio.State(); return $"{m.Voices} voices now, {m.Stats.PeakVoices} at most; {s.Heard} sounds sent, {m.Stats.Started} played, {m.Stats.Stolen} gave way, {m.Stats.Merged} merged with the same sound, {m.Stats.Dropped} found no room, {s.Audio.Underruns} gaps{(s.Audio.Failure is { } f ? "; FAILED: " + f : "")}"; }
 
     private void Work()
     {
-        _watch.Begin(); _gpu.BeginFrame(); _watch.Lap("the card"); /* v0.2 (frames): this frame's slot comes free (the frame two back is done) while the rules tick beside it */ Wait(); _watch.Lap("waiting for the rules"); _workAt = Stopwatch.GetTimestamp(); var window = new Vector2(_swapchain.Width, _swapchain.Height); var scale = Ui.ScaleFor(window.X, window.Y); var input = _hands.Take(_dt, scale, out var typed); if (_hands.Caught) input.Mouse = window / scale / 2; // a caught cursor is the middle of the picture
+        _watch.Begin(); _gpu.BeginFrame(); _watch.Lap("the card"); /* v0.2 (frames): this frame's slot comes free (the frame two back is done) while the rules tick beside it */ Wait(); _watch.Lap("waiting for the rules"); _watch.Rules(RulesMs, RulesTicks, _stepWorst); _stepWorst = 0; /* v0.3.11 (frame): while nothing steps */ _workAt = Stopwatch.GetTimestamp(); var window = new Vector2(_swapchain.Width, _swapchain.Height); var scale = Ui.ScaleFor(window.X, window.Y); var input = _hands.Take(_dt, scale, out var typed); if (_hands.Caught) input.Mouse = window / scale / 2; // a caught cursor is the middle of the picture
         if (_want is { } want && _making is null) { LeaveWar(); TearDown(); Setup = want; _want = null; _recording = null; (_spareMen, _spareBugs) = Unbounded ?? (220, 3000); if (want.Replay is { } file) { _recording = ProblemReport.Open(file); (_spareMen, _spareBugs) = (_recording.SpareMen, _recording.SpareBugs); Setup = want = want with { Save = _recording.Setup.Save }; } var (men, bugs) = (_spareMen, _spareBugs); var free = Unbounded is not null && want.Replay is null; _making = Task.Run<ISim>(() => want.Online is { } online ? MakeOnline(online) : Make(want, men, bugs, free)); }
         FrameOnline(); SaveWork(); if (_c is not { } c) { Loading(input, window, typed); return; } if (LogoUp) { Blank(input, window, typed, ""); return; } if (GameLog.On(Area.Input)) Typed(input);
+        if (_minuteDue) { _minuteDue = false; GameLog.Say(Area.Graphics, MinuteWords()); } // v0.3.11 (frame)
         if (_remake) { _remake = false; Remake(c); }
         var ui = _ui; ui.Begin(input, window, typed); ui.ViewWidth = c.Camera.ViewWidthMetres; Follow(); _view!.Set(ui.Size, _picture!.Aspect, _camera!.OriginX, _camera.OriginZ);
         // Hidden (F10): the parts get a blank hand, so no click reaches the game; the camera, pause and speed keep the real one.
@@ -425,7 +442,7 @@ public sealed partial class PlayApp : IKeysHost
         _camera!.Letters = c.Map.Wasd; _camera.PanSpeed = Settings.PanSpeed / 100; // W A S D move the view only in that layout (CONTROLS.md 2); the menu's panning speed
         _camera.Use(Settings, c.Map); c.Prefs = Settings; c.Remember ??= Remember; _edge.Keep(_script is null ? _window : null, EdgeLock.Wanted(c.War is not null && !WarOver, Settings.EdgePan, _hands.Focused, _menu.Open, _hands.Caught, _script is not null)); // v0.1.2 (rtsui): camera keys, look and zoom speed, edge panning kept in the window (B13 gaps 35, 38, 43)
         if (!_menu.Open) _camera!.Update(input, ui.Size, _hands.Focused && _hands.Inside && !input.OverPanel); else if (_menu.Front) c.Camera.YawDeg = (c.Camera.YawDeg + 0.8f * _dt) % 360;
-        _effective = _link is not null ? OnlineEffective : !_menu.Open ? c.Speed : _menu.Front ? Behind : 0; _watch.Lap("window"); Advance(c); _direct?.Place(c, (float)Math.Clamp((_time - c.Live.TickTime) * ISimView.TicksPerSecond, 0, 1), _dt); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape is { From: not null, Playing: false } && !_over) { _over = true; c.Speed = 0; } c.Time = _time; Follow(); _view.Set(ui.Size, _picture.Aspect, _camera.OriginX, _camera.OriginZ);
+        _effective = _link is not null ? OnlineEffective : !_menu.Open ? c.Speed : _menu.Front ? Behind : 0; _watch.Lap("window"); Advance(c); _direct?.Place(c, (float)Math.Clamp((_time - c.Live.TickTime) * ISimView.TicksPerSecond, 0, 1), _dt); if (_stepMs > 0) { _watch.Add(PlayWatch.Beside, _stepMs); _stepMs = 0; } if (_tape is { From: not null, Playing: false } && !_over) { _over = true; c.Speed = 0; } c.Time = _time; Follow(); _view.Set(ui.Size, _picture.Aspect, _camera.OriginX, _camera.OriginZ); ui.ViewMoved();
         _sound!.Volume = Settings.Volume * (_menu.Open ? AudioData.Current.MenuDuck : 1); var master = Master(); _sound.Audio.Levels(master, Settings.InterfaceVolume, Settings.AmbienceVolume, Settings.AircraftVolume); _sound.Music(Fighting(), _menu.Front, Settings.MusicVolume * master); /* v0.1.2 (app): master, interface, ambience, quiet behind */ _sound.Frame(_time, _dt, _effective == 0, c.Camera, _picture.Aspect, _camera.OriginX, _camera.OriginZ, c, _effective); /* v0.3.10 (issue 92): the radio line, whose eyes, how fast */ _watch.Lap("sound"); _picture.Ready(_time, _drawn, _index, _watch); _watch.Lap("land");
         if (_menu.Open) _menu.Draw(ui); else if (_bare.On) { c.Labels.Skip(); BareNote(ui); } else { ui.Deeds = c.Deeds; foreach (var p in _parts) { p.Draw(c, ui); _watch.Lap(p.Name); } KeepNotices(c, ui); /* v0.3.10 (comments-bubble) */ c.Labels.Draw(ui, input.Mouse); _watch.Lap("Labels"); _script?.Draw(ui); TopLine(c, ui); RealSpeedLine(c, ui); SlowedLine(c, ui); if (_online is not null) OnlineEnding(ui); else if (!Setup.Spectate) Ending(ui); } _online?.Draw(ui, Now, _menu.Open || _bare.On); /* v0.3: over the menu too: the war goes on behind it; with the interface hidden only the line of where the war stands */ SaveWords(ui); ui.End(); _watch.Lap("window");
         if (!_swapchain.TryAcquire(out var image, out var poor)) { _swapchain.Rebuild(_swapchain.Width, _swapchain.Height); return; }
@@ -451,9 +468,17 @@ public sealed partial class PlayApp : IKeysHost
     /// <summary>The frame is done: where its time went, and a line in the log if it was a slow one.</summary>
     private void Measured()
     {
-        var now = Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency; var ms = _lastFrame > 0 ? now - _lastFrame : 0; _lastFrame = now; if (_index == 5 && Battles == 1) Unmark(); if (ms <= 0 || ms > 5000) return; var (part, worst) = _watch.End(ms); _sinceSlow += ms / 1000;
+        var now = Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency; var ms = _lastFrame > 0 ? now - _lastFrame : 0; _lastFrame = now; if (_index == 5 && Battles == 1) Unmark(); if (ms <= 0 || ms > 5000) return; _watch.End(ms); _sinceSlow += ms / 1000;
         // v0.3.8 (speed, G01): script runs log their slow frames too, marked; never in a battle's first 60 frames (the ground fills without a budget in its first 20, Picture.cs).
-        if (ms > 50 && _sinceSlow > 2 && _index > 60) { _sinceSlow = 0; GameLog.Say(Area.Graphics, FormattableString.Invariant($"A slow frame{(_script is null ? "" : " (scripted)")}: {ms:0} ms, {part} {worst:0} ms")); }
+        if (_index <= 60) return; if (ms > 50 && _sinceSlow > 2) { _sinceSlow = 0; GameLog.Say(Area.Graphics, FormattableString.Invariant($"A slow frame{Scripted}: {ms:0} ms: {_watch.Worst()}")); } // v0.3.11 (frame): its three longest parts, what each usually takes, and the tidying of memory
+        if (_effective <= 0 || _menu.Open) return; var card = 0.0; foreach (var (_, part) in _picture!.Renderer.LastTimings) card += part; _minuteDue |= _watch.Minute(ms, _mainMs, card); // written at the next frame's start: the rules are stepping now, and nobody may look at the bodies
+    }
+    private bool _minuteDue; private string Scripted => _script is null ? "" : " (scripted)";
+    /// <summary>v0.3.11 (frame): once a minute of battle, how it ran, in one line: to see what grows over a long battle, from anybody's log.</summary>
+    private string MinuteWords()
+    {
+        int living = 0, lying = 0; foreach (ref readonly var b in _c!.Battle.Bodies) if (b.Act == Act.Dead) lying++; else living++; var p = _picture!;
+        return FormattableString.Invariant($"The last minute{Scripted}: {_watch.MinuteLine()}; picture {p.Width} x {p.Height} ({Settings.RenderScale:0.00} of {_swapchain.Width} x {_swapchain.Height}, {Settings.Quality}), {_c.Camera.ViewWidthMetres:0} m wide, {_effective}x; {living} living, {lying} lying, {p.PiecesLying} pieces");
     }
 
     private static void Typed(PlayInput i)
@@ -474,11 +499,12 @@ public sealed partial class PlayApp : IKeysHost
     private void Advance(PlayContext c)
     {
         if (_link is not null) { AdvanceOnline(c); return; } // v0.3: an online war has its own clock (PlayApp.Online.cs)
-        var to = _time + _dt * _effective; if (_effective == 0 && _watch.Steps > 0 && !_menu.Open) { _watch.Steps--; to = (_told + 1) * Tick - 1e-5; } var began = Stopwatch.GetTimestamp(); var stepped = false;
+        var to = _time + _dt * _effective; if (_lead > 0 && _effective > 0 && _effective < 2) { var back = Math.Min(_lead, _dt * _effective * 0.2); _lead -= back; to -= back; } /* v0.3.11 (frame) */ if (_effective == 0 && _watch.Steps > 0 && !_menu.Open) { _watch.Steps--; to = (_told + 1) * Tick - 1e-5; } var began = Stopwatch.GetTimestamp(); var stepped = false;
         if (_effective >= Fast && _sim is IWar { AtWar: true } war && _tape?.From is null) { Run(c, war, to); return; }
         if (Paced) { PacedFrame(c, to); return; } // v0.3.3 (v033-perf 4a)
         if (_fastDone > 0 && _sim!.Tick != _told) { TakeBatch(c, out _); _time = Math.Max(_time, _told * Tick - 1e-5); to = Math.Max(to, _time); }
-        else if (_pacedDone > 0 && _sim!.Tick != _told) { ShowPaced(c); _time = Math.Max(_time, _told * Tick - 1e-5); to = Math.Max(to, _time); } // v0.3.3 (v033-perf 4a): a 2x/4x batch, then a slower speed or a pause: shown once, not replayed tick by tick // a fast batch, and then a slower speed or a pause: shown now, not replayed tick by tick; the clock comes up to it, so the battle doesn't stand still while time catches up
+        else if (_pacedDone > 0 && _sim!.Tick != _told) { ShowPaced(c); Ahead(ref to, (_told - 1) * Tick); /* its last tick goes on now */ if (_fastMs > Budget) to = Math.Min(to, _told * Tick - 1e-5); /* the rules have had their share: no more of them in this frame */ } // v0.3.3 (v033-perf 4a): a 2x/4x batch, then a slower speed or a pause, or (v0.3.11) a long frame's: shown once, not replayed tick by tick // a fast batch, and then a slower speed or a pause: shown now, not replayed tick by tick; the clock comes up to it, so the battle doesn't stand still while time catches up
+        else if (_sim!.Tick != _told) Ahead(ref to, _told * Tick); // v0.3.11 (frame)
         while (_told < Need(to))
         {
             if (_sim!.Tick == _told) { if (stepped && Stopwatch.GetElapsedTime(began).TotalMilliseconds > Budget) break; StepOnce(); stepped = true; } // v0.1.2 (app): the frame's budget (data/interface.json app.frameBudgetMs)

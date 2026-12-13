@@ -34,6 +34,8 @@ public sealed class Ui(UiPass pass) : IUi
     public Projection? Project { get; set; }
     /// <summary>Metres the picture is wide, to choose how finely lines follow the ground.</summary>
     public float ViewWidth { get; set; } = 100;
+    /// <summary>v0.3.11 (frame): the camera has moved on since the last line was drawn (the hands moved it in the middle of the frame): no kept end of a line is used again.</summary>
+    public void ViewMoved() => _lineFrame = -1;
 
     /// <summary>Scale 1 at the style's window size (1920x1080, interface.json): about 12% smaller than before (Build 3, item 20; this line alone can be undone).</summary>
     public static float ScaleFor(float width, float height) => Math.Clamp(MathF.Min(width / UiStyle.ScaleWidth, height / UiStyle.ScaleHeight), 0.8f, 4) * SizeShare;
@@ -491,40 +493,46 @@ public sealed class Ui(UiPass pass) : IUi
 
     // ---- On the ground
 
+    // v0.3.11 (frame): every point of a shape is put on the window once and kept in _run; the dark line and the coloured one over it are both stroked from there (each asked for the
+    // ground and the matrix before), and a line that begins where the last one ended takes that end along. The same pieces, in the same order.
+    private Vector2[] _run = new Vector2[1300]; private static readonly Vector2 Off = new(float.NaN); private Vector2 _lineEnd, _lineSpot; private int _lineFrame = -1;
+    private Vector2 Spot(Vector2 map) => Project!(map, 0.12f, out var q) && OnWindow(q) ? q : Off;
+    /// <summary>Strokes n pieces between the points kept from <paramref name="from"/> on.</summary>
+    private void Strokes(int from, int n, Vector4 colour, float width) { for (var i = from + 1; i <= from + n; i++) { var p = _run[i - 1]; var q = _run[i]; if (!float.IsNaN(p.X) && !float.IsNaN(q.X)) Stroke(p, q, colour, width); } }
+    private static Vector4 Under(Vector4 colour) => new(0, 0, 0, 0.35f * colour.W);
+
     public void Line(Vector2 a, Vector2 b, Vector4 colour, float width = 2)
     {
-        if (Project is null) return; var n = Math.Clamp((int)(Vector2.Distance(a, b) / MathF.Max(0.4f, ViewWidth / 160)), 1, 300); Straight(a, b, n, new Vector4(0, 0, 0, 0.35f * colour.W), width + 2); Straight(a, b, n, colour, width); // v0.3.10 (v0310-hand): the same two passes as Ribbon, with no garbage
+        if (Project is null) return; var n = Math.Clamp((int)(Vector2.Distance(a, b) / MathF.Max(0.4f, ViewWidth / 160)), 1, 300); Straight(a, b, n, 0); Strokes(0, n, Under(colour), width + 2); Strokes(0, n, colour, width);
     }
     public void Ring(Vector2 middle, float radius, Vector4 colour, float width = 2, float part = 1)
     {
-        if (Project is null || part <= 0 || radius <= 0) return; var n = Math.Clamp((int)(MathF.Tau * radius / MathF.Max(0.3f, ViewWidth / 200)), 20, 220); part = MathF.Min(part, 1); Ribbon(i => { var a = i / (float)n * MathF.Tau * part; return middle + radius * new Vector2(MathF.Sin(a), -MathF.Cos(a)); }, n, colour, width);
+        if (Project is null || part <= 0 || radius <= 0) return; var n = Math.Clamp((int)(MathF.Tau * radius / MathF.Max(0.3f, ViewWidth / 200)), 20, 220); part = MathF.Min(part, 1);
+        for (var i = 0; i <= n; i++) { var a = i / (float)n * MathF.Tau * part; _run[i] = Spot(middle + radius * new Vector2(MathF.Sin(a), -MathF.Cos(a))); } Strokes(0, n, Under(colour), width + 2); Strokes(0, n, colour, width);
     }
     /// <summary>v0.3.4 (v034-hand, B18): a dashed ring on the ground, drawn here with no garbage (the interface's default is made of Line pieces).</summary>
     public void DashedRing(Vector2 middle, float radius, Vector4 colour, float width = 2, int dashes = 48)
     {
-        if (Project is null || radius <= 0 || dashes < 2) return; var per = Math.Clamp((int)(MathF.PI * radius / dashes / MathF.Max(0.3f, ViewWidth / 200)), 1, 12); var step = MathF.Tau / dashes;
-        for (var pass = 0; pass < 2; pass++) for (var d = 0; d < dashes; d++) Arc(middle, radius, d * step, d * step + step * 0.5f, per, pass == 0 ? new Vector4(0, 0, 0, 0.35f * colour.W) : colour, pass == 0 ? width + 2 : width);
+        if (Project is null || radius <= 0 || dashes < 2) return; var per = Math.Clamp((int)(MathF.PI * radius / dashes / MathF.Max(0.3f, ViewWidth / 200)), 1, 12); var step = MathF.Tau / dashes; var each = per + 1; if (_run.Length < dashes * each) Array.Resize(ref _run, dashes * each);
+        for (var d = 0; d < dashes; d++) Arc(middle, radius, d * step, d * step + step * 0.5f, per, d * each);
+        for (var d = 0; d < dashes; d++) Strokes(d * each, per, Under(colour), width + 2); for (var d = 0; d < dashes; d++) Strokes(d * each, per, colour, width);
     }
     /// <summary>v0.3.4 (v034-hand, B18): a fan on the ground (two edges from the middle and the arc between, half radians either side of yaw), with no garbage.</summary>
     public void Fan(Vector2 middle, float yaw, float half, float radius, Vector4 colour, float width = 2)
     {
         if (Project is null || radius <= 0 || half <= 0) return; var per = Math.Clamp((int)(2 * half * radius / MathF.Max(0.3f, ViewWidth / 200)), 4, 220); var edge = Math.Clamp((int)(radius / MathF.Max(0.4f, ViewWidth / 160)), 1, 300);
-        for (var pass = 0; pass < 2; pass++)
-        {
-            var ink = pass == 0 ? new Vector4(0, 0, 0, 0.35f * colour.W) : colour; var w = pass == 0 ? width + 2 : width; Arc(middle, radius, yaw - half, yaw + half, per, ink, w);
-            for (var side = -1; side <= 1; side += 2) { var tip = middle + radius * new Vector2(MathF.Sin(yaw + side * half), MathF.Cos(yaw + side * half)); Straight(middle, tip, edge, ink, w); }
-        }
+        Arc(middle, radius, yaw - half, yaw + half, per, 0); for (var side = 0; side < 2; side++) { var a = yaw + (2 * side - 1) * half; Straight(middle, middle + radius * new Vector2(MathF.Sin(a), MathF.Cos(a)), edge, per + 1 + side * (edge + 1)); }
+        for (var pass = 0; pass < 2; pass++) { var ink = pass == 0 ? Under(colour) : colour; var w = pass == 0 ? width + 2 : width; Strokes(0, per, ink, w); Strokes(per + 1, edge, ink, w); Strokes(per + edge + 2, edge, ink, w); }
     }
-    /// <summary>Strokes an arc of a ground circle from angle a to b (radians, x = sin, z = cos) in n pieces.</summary>
-    private void Arc(Vector2 middle, float radius, float a, float b, int n, Vector4 colour, float width)
+    /// <summary>The n + 1 points of an arc of a ground circle from angle a to b (radians, x = sin, z = cos), kept from <paramref name="at"/> on.</summary>
+    private void Arc(Vector2 middle, float radius, float a, float b, int n, int at)
     {
-        var had = Project!(middle + radius * new Vector2(MathF.Sin(a), MathF.Cos(a)), 0.12f, out var p);
-        for (var i = 1; i <= n; i++) { var t = a + (b - a) * i / n; var has = Project(middle + radius * new Vector2(MathF.Sin(t), MathF.Cos(t)), 0.12f, out var q); if (had && has && OnWindow(p) && OnWindow(q)) Stroke(p, q, colour, width); (p, had) = (q, has); }
+        _run[at] = Spot(middle + radius * new Vector2(MathF.Sin(a), MathF.Cos(a))); for (var i = 1; i <= n; i++) { var t = a + (b - a) * i / n; _run[at + i] = Spot(middle + radius * new Vector2(MathF.Sin(t), MathF.Cos(t))); }
     }
-    /// <summary>Strokes a straight ground line from a to e in n pieces (following the land).</summary>
-    private void Straight(Vector2 a, Vector2 e, int n, Vector4 colour, float width)
+    /// <summary>The n + 1 points of a straight ground line from a to e (following the land), kept from <paramref name="at"/> on. Where it ends is remembered for the next one this frame.</summary>
+    private void Straight(Vector2 a, Vector2 e, int n, int at)
     {
-        var had = Project!(a, 0.12f, out var p); for (var i = 1; i <= n; i++) { var has = Project(Vector2.Lerp(a, e, i / (float)n), 0.12f, out var q); if (had && has && OnWindow(p) && OnWindow(q)) Stroke(p, q, colour, width); (p, had) = (q, has); }
+        _run[at] = _lineFrame == _frame && a == _lineEnd ? _lineSpot : Spot(a); for (var i = 1; i <= n; i++) _run[at + i] = Spot(Vector2.Lerp(a, e, i / (float)n)); (_lineEnd, _lineSpot, _lineFrame) = (e, _run[at + n], _frame);
     }
     private bool OnWindow(Vector2 v) => v.X > -200 && v.Y > -200 && v.X < Size.X + 200 && v.Y < Size.Y + 200;
     public void Figure(Vector2 at, float yaw, float tall, Vector4 colour)
@@ -533,12 +541,6 @@ public sealed class Ui(UiPass pass) : IUi
         var wide = Math.Clamp(Vector2.Distance(s1, s2), 2, 60); var fill = colour with { W = colour.W * 0.45f }; Stroke(foot, head, new Vector4(0, 0, 0, 0.3f * colour.W), wide + 2); Stroke(foot, head, fill, wide); // the body, see-through
         var u = Vector2.Normalize(head - foot + new Vector2(0, -0.001f)); var n = new Vector2(-u.Y, u.X) * wide / 2; Stroke(foot + n, head + n, colour, 1.5f); Stroke(foot - n, head - n, colour, 1.5f); Stroke(head + n, head - n, colour, 1.5f);
         if (Project(at + new Vector2(MathF.Sin(yaw), MathF.Cos(yaw)) * 0.45f, tall * 0.85f, out var nose) && Project(at, tall * 0.85f, out var face)) Stroke(face, nose, colour with { W = 1 }, MathF.Max(2, wide * 0.35f)); // the nose: his front
-    }
-    private void Ribbon(Func<int, Vector2> at, int n, Vector4 colour, float width)
-    {
-        var had = Project!(at(0), 0.12f, out var p); var dark = new Vector4(0, 0, 0, 0.35f * colour.W); for (var i = 1; i <= n; i++) { var has = Project(at(i), 0.12f, out var q); if (had && has && Near(p) && Near(q)) { Stroke(p, q, dark, width + 2); } (p, had) = (q, has); }
-        had = Project(at(0), 0.12f, out p); for (var i = 1; i <= n; i++) { var has = Project(at(i), 0.12f, out var q); if (had && has && Near(p) && Near(q)) Stroke(p, q, colour, width); (p, had) = (q, has); }
-        bool Near(Vector2 v) => v.X > -200 && v.Y > -200 && v.X < Size.X + 200 && v.Y < Size.Y + 200;
     }
     private readonly List<Vector4> _worded = new(64);
     /// <summary>v0.3.9 (v039-fix-picture): where this frame's <see cref="Word"/>s stand (left, top, right, bottom): the labels keep off them.</summary>

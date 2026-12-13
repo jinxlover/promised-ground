@@ -6,7 +6,7 @@ namespace Dirtside.Play;
 /// <summary>The last things the battle decided and did, kept as numbers and made into words only when somebody reads them. Also writes them to the log where it is told to say everything.</summary>
 public sealed class DevFeed
 {
-    private const int Keep = 4096; private readonly BattleSim _sim; private readonly Entry[] _all = new Entry[Keep]; private long _n; private readonly Decision[] _new = new Decision[4096]; private readonly Dictionary<int, Decision> _whyOf = []; private readonly int[] _was = new int[8]; private long _lost; private int _quiet;
+    private const int Keep = 4096; private readonly BattleSim _sim; private readonly Entry[] _all = new Entry[Keep]; private long _n, _part; private readonly Decision[] _new = new Decision[4096]; private readonly Dictionary<int, Decision> _whyOf = []; private readonly int[] _was = new int[8]; private long _lost; private int _quiet;
     public readonly record struct Entry(long Tick, bool Event, Decision D, Happening H);
     public static DevFeed? Current { get; private set; }
 
@@ -29,7 +29,7 @@ public sealed class DevFeed
             if (h.Kind is not (HappeningKind.Blast or HappeningKind.Death or HappeningKind.Smoke) && !(h.Kind == HappeningKind.Shot && h.Size > 75)) continue; var e = new Entry(_sim.Tick, true, default, h); Add(e); if (h.Kind == HappeningKind.Death ? rules : guns) GameLog.Say(h.Kind == HappeningKind.Death ? Area.Rules : Area.Artillery, Words(e));
         }
         var lost = _sim.ShellsLost + _sim.DeedsLost; if (lost > _lost && --_quiet < 0) { _quiet = 5; GameLog.Say(Area.Rules, $"GIVEN UP: {lost - _lost} shells and deeds found no room in this battle's lists ({lost} so far)"); _lost = lost; }
-        var t = _sim.Tally; if (_sim.Tick % 1200 == 0 || rules && _sim.Tick % 100 == 0) GameLog.Say(Area.Rules, $"People {t.Men}, down {t.Down}, bugs {t.Bugs} and {t.Inside} in their burrows; died {t.MenLost} people, {t.BugsLost} bugs; {t.Shots} shots, {t.Blasts} blasts{(_sim.AtWar && Records.LostTo(_sim.Records) is { Length: > 0 } lostTo ? $"; people lost to: {lostTo}" : "")}{(_sim.AtWar && _sim.Records.VehiclesLost > 0 ? $"; vehicles lost {_sim.Records.VehiclesLost}" : "")}{(t.StuckMen + t.StuckBugs > 0 ? $"; stood stuck so far: {t.StuckMen} people, {t.StuckBugs} bugs" : "")}; steps take {_sim.Timings()} ms");
+        var t = _sim.Tally; var part = _sim.Tick / (rules ? 100 : 1200); /* v0.3.11 (frame): a picture tick may cover several */ if (part != _part) { _part = part; GameLog.Say(Area.Rules, $"People {t.Men}, down {t.Down}, bugs {t.Bugs} and {t.Inside} in their burrows; died {t.MenLost} people, {t.BugsLost} bugs; {t.Shots} shots, {t.Blasts} blasts{(_sim.AtWar && Records.LostTo(_sim.Records) is { Length: > 0 } lostTo ? $"; people lost to: {lostTo}" : "")}{(_sim.AtWar && _sim.Records.VehiclesLost > 0 ? $"; vehicles lost {_sim.Records.VehiclesLost}" : "")}{(t.StuckMen + t.StuckBugs > 0 ? $"; stood stuck so far: {t.StuckMen} people, {t.StuckBugs} bugs" : "")}; steps take {_sim.Timings()} ms"); }
     }
 
     /// <summary>Every few seconds: what the picture and the sound had to leave out, always; how they do, where the log says everything.</summary>

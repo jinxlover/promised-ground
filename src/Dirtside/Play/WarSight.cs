@@ -62,7 +62,7 @@ public sealed class WarSight : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        if (_war is null) return; _now += input.Dt; Copy(); if (c.Battle.Tick % 100 == 0 || Kinds.Count == 0) Look();
+        if (_war is null) return; _now += input.Dt; Copy(); if (c.Live.Due(c.Battle.Tick, 100) /* v0.3.11 (frame): a picture tick may cover several */ || Kinds.Count == 0) Look();
         // v0.1.2 (rtsui): the Headquarters key (it also opens the ship's panel) and the camera spots (deeds, kept with the war) moved to the commands (CommandsCamera.cs).
     }
 
