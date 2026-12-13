@@ -329,7 +329,7 @@ public sealed class FrameRenderer : IDisposable
 
     /// <summary>
     /// Draws one frame into <see cref="Output"/> (left in TransferSrcOptimal). <paramref name="afterPost"/> records
-    /// into the same command buffer after the grade (the window copies Output to its swapchain image there), and
+    /// after the grade (the window copies Output to its swapchain image there; with <paramref name="sync"/> in commands of its own), and
     /// <paramref name="sync"/> ties the submit to that image.
     /// </summary>
     public void Render(OrbitCamera camera, float time, int frameIndex, PostSettings post,
@@ -538,8 +538,7 @@ public sealed class FrameRenderer : IDisposable
                 over(commands, info);
             if (Overlay.Count > 0)
                 _timer.Mark(commands, "overlay");
-            afterPost?.Invoke(commands);
-        }, sync);
+        }, sync, afterPost); // v0.3.11 (card): with a window's image, in commands of its own: only they wait for it
     }
 
     /// <summary>The look block of the frame constants, from planet.json "look" (today's values by default).</summary>

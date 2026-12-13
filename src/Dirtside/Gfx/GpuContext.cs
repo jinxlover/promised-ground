@@ -26,7 +26,7 @@ public sealed unsafe class GpuContext : IDisposable
     // v0.2 (frames): two frames in flight. Frame N records into slot N % 2 and, before that, waits for the slot's last frame (N - 2).
     /// <summary>Frames the card may be working on while the processor prepares the next.</summary>
     public const int FramesInFlight = 2;
-    private readonly CommandBuffer[] _frameCommands = new CommandBuffer[FramesInFlight], _frameUploads = new CommandBuffer[FramesInFlight];
+    private readonly CommandBuffer[] _frameCommands = new CommandBuffer[FramesInFlight], _frameUploads = new CommandBuffer[FramesInFlight], _frameShows = new CommandBuffer[FramesInFlight];
     private readonly VkFence[] _frameFences = new VkFence[FramesInFlight];
     private readonly bool[] _inFlight = new bool[FramesInFlight];
     private bool _begun;
@@ -308,6 +308,7 @@ public sealed unsafe class GpuContext : IDisposable
         {
             _frameCommands[i] = Device.AllocateCommandBuffer(new VkCommandBufferAllocateInfo { CommandPool = _commandPool, Level = VkCommandBufferLevel.Primary });
             _frameUploads[i] = Device.AllocateCommandBuffer(new VkCommandBufferAllocateInfo { CommandPool = _commandPool, Level = VkCommandBufferLevel.Primary });
+            _frameShows[i] = Device.AllocateCommandBuffer(new VkCommandBufferAllocateInfo { CommandPool = _commandPool, Level = VkCommandBufferLevel.Primary }); // v0.3.11 (card)
             _frameFences[i] = Device.CreateFence(VkFenceCreateFlags.None, null);
         }
         _uploads = new Uploads(this);
@@ -392,8 +393,12 @@ public sealed unsafe class GpuContext : IDisposable
     /// v0.2 (frames): records one frame into the slot's command buffer and hands it to the card without waiting. The buffers the processor
     /// wrote for it (<see cref="UploadBuffer"/>) are copied to the card first, in the same submit, behind a barrier that also keeps this
     /// frame's work from starting before the last frame's is done. <paramref name="sync"/> ties the submit to a swapchain image.
+    /// v0.3.11 (card): <paramref name="show"/> is what touches that image (the finished picture copied into the window, the panels over it), in commands of its own, and
+    /// only they wait for the image. Before, the whole frame waited: a card waits at the start of the commands whatever stage is named, and the frame's first
+    /// copies and clears are that stage anyway. So the card stood idle until the screen gave an image back and only then began the 16 to 30 ms picture, and a
+    /// picture a little over one refresh took two. Now the picture is drawn meanwhile. Without a sync it is recorded after the rest, as before.
     /// </summary>
-    public void SubmitFrame(Action<CommandBuffer> record, PresentSync? sync)
+    public void SubmitFrame(Action<CommandBuffer> record, PresentSync? sync, Action<CommandBuffer>? show = null)
     {
         BeginFrame();
         var began = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -402,7 +407,17 @@ public sealed unsafe class GpuContext : IDisposable
         commands.Begin(VkCommandBufferUsageFlags.OneTimeSubmitBit);
         _recordingFrame = true;
         record(commands);
+        var shows = sync is not null && show is not null;
+        if (!shows) show?.Invoke(commands);
         commands.End();
+        var last = _frameShows[Slot];
+        if (shows)
+        {
+            last.Reset();
+            last.Begin(VkCommandBufferUsageFlags.OneTimeSubmitBit);
+            show!(last);
+            last.End();
+        }
         var uploads = _frameUploads[Slot];
         _uploads.Record(uploads, Slot); UploadedBytes += _uploads.LastBytes;
 
@@ -412,10 +427,12 @@ public sealed unsafe class GpuContext : IDisposable
             // v0.2 (frames, review): the uploads are a batch of their own with no wait, so the copies (Transfer work, and the barrier after
             // them) do not wait for a swapchain image; only the frame's own commands do. One vkQueueSubmit, in order.
             var uploadHandle = uploads.Handle; var commandHandle = commands.Handle; var wait = s.Wait; var stage = s.WaitStage; var signal = s.Signal;
-            var batches = stackalloc VkSubmitInfo[2];
-            batches[0] = new VkSubmitInfo { CommandBufferCount = 1, CommandBuffers = &uploadHandle };
-            batches[1] = new VkSubmitInfo { WaitSemaphoreCount = 1, WaitSemaphores = &wait, WaitDstStageMask = &stage, CommandBufferCount = 1, CommandBuffers = &commandHandle, SignalSemaphoreCount = 1, SignalSemaphores = &signal };
-            Queue.Submit(new Span<VkSubmitInfo>(batches, 2), _frameFences[Slot]);
+            // v0.3.11 (card): the picture itself waits for no image either: only the commands that show it do. The fence still stands for all of them.
+            var batches = stackalloc VkSubmitInfo[3]; var n = 0; var lastHandle = shows ? last.Handle : commandHandle;
+            batches[n++] = new VkSubmitInfo { CommandBufferCount = 1, CommandBuffers = &uploadHandle };
+            if (shows) batches[n++] = new VkSubmitInfo { CommandBufferCount = 1, CommandBuffers = &commandHandle };
+            batches[n++] = new VkSubmitInfo { WaitSemaphoreCount = 1, WaitSemaphores = &wait, WaitDstStageMask = &stage, CommandBufferCount = 1, CommandBuffers = &lastHandle, SignalSemaphoreCount = 1, SignalSemaphores = &signal };
+            Queue.Submit(new Span<VkSubmitInfo>(batches, n), _frameFences[Slot]);
         }
         else
             Queue.Submit([], [], [uploads, commands], [], _frameFences[Slot]);
