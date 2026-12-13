@@ -98,9 +98,15 @@ public static unsafe class TextureLoad
             throw new FileNotFoundException($"Texture file is missing: {fullPath}", fullPath);
 
         // Read in .NET and decode from memory, so paths with any characters work.
-        var bytes = File.ReadAllBytes(fullPath);
+        var bytes = AssetFiles.Read(fullPath); // v0.3.11 (load)
         if (bytes.Length == 0)
             throw new InvalidDataException($"Texture file is empty: {fullPath}");
+
+        var began = System.Diagnostics.Stopwatch.GetTimestamp();
+        var quick = PngFast.Read(bytes); // v0.3.11 (load): the same pixels in half the time; null: not a PNG it knows
+        LoadTimes.Unpacked(bytes.Length, System.Diagnostics.Stopwatch.GetTimestamp() - began);
+        if (quick is not null)
+            return quick;
 
         using var image = Stb.LoadFromMemory(bytes, 4);
         if (image.Data == null || image.Width <= 0 || image.Height <= 0)
@@ -148,28 +154,8 @@ public static unsafe class TextureLoad
         return decoded;
     }
 
-    /// <summary>v0.3.8 (speed, G02): a model's own set (its colour, normal and ARM maps) decoded side by side on the processor's threads, then sent to the card
-    /// with one submit and one wait instead of three. <paramref name="srgb"/> says which of <paramref name="paths"/> are colour maps.
-    /// <paramref name="most"/> above 0: a map wider than this many pixels is halved until it isn't (a quarter of the memory each time).</summary>
-    public static Texture[] FromFiles(GpuContext gpu, IReadOnlyList<string> paths, IReadOnlyList<bool> srgb, int most = 0)
-    {
-        var decoded = DecodeAll(paths);
-        if (most > 0)
-            for (var i = 0; i < decoded.Length; i++)
-                while (decoded[i].Width > most && decoded[i].Width % 2 == 0 && decoded[i].Height % 2 == 0)
-                    decoded[i] = Halved(decoded[i], srgb[i]);
-        try
-        {
-            return UploadMany(gpu, decoded, srgb);
-        }
-        catch (Exception e) when (e is not InvalidDataException)
-        {
-            throw new InvalidOperationException($"Could not upload the textures {string.Join(", ", paths.Select(Path.GetFullPath))}: {e.Message}", e);
-        }
-    }
-
     /// <summary>v0.3.10: the image half as wide and half as high: each pixel the mean of four, colour in linear light, as the card makes the smaller levels.</summary>
-    private static DecodedImage Halved(DecodedImage d, bool srgb)
+    internal static DecodedImage Halved(DecodedImage d, bool srgb)
     {
         var (w, h, row, from) = (d.Width / 2, d.Height / 2, d.Width * 4, d.Rgba);
         var to = new byte[w * h * 4];
@@ -194,6 +180,19 @@ public static unsafe class TextureLoad
         return new DecodedImage(w, h, to);
     }
 
+    /// <summary>Mean linear brightness of the shell in a texture (alpha above half), so a look's colour comes out as it was given (CrowdPass).
+    /// v0.3.11 (load): worked out where the picture is unpacked for the card and remembered by its file; each was unpacked a second time for it, one after another.</summary>
+    public static float Tone(string path) => Tones.TryGetValue(Path.GetFullPath(path), out var known) ? known : Toned(path, Decode(path));
+
+    /// <summary>Remembers the tone of a picture that is unpacked anyway.</summary>
+    internal static float Toned(string path, DecodedImage image)
+    {
+        double sum = 0; long n = 0; static double Linear(byte b) => Math.Pow(b / 255.0, 2.2);
+        for (var y = 0; y < image.Height; y += 8) for (var x = 0; x < image.Width; x += 8) { var o = (y * image.Width + x) * 4; if (image.Rgba[o + 3] < 128) continue; sum += 0.2126 * Linear(image.Rgba[o]) + 0.7152 * Linear(image.Rgba[o + 1]) + 0.0722 * Linear(image.Rgba[o + 2]); n++; }
+        return Tones[Path.GetFullPath(path)] = n == 0 ? 0.2f : Math.Clamp((float)(sum / n), 0.01f, 1);
+    }
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, float> Tones = new(StringComparer.OrdinalIgnoreCase);
+
     /// <param name="clamp">v0.1.1 (the icon sheet): the sampler clamps to the edge instead of repeating, so pictures on a sheet's edge don't wrap to the far side.</param>
     /// <param name="mostLevels">v0.1.1: at most this many mip levels (the icon sheet: 4, so its 16 px gaps are still 2 px at the smallest); 0 or less: the full chain.</param>
     public static Texture Upload(GpuContext gpu, DecodedImage decoded, bool srgb, bool clamp = false, int mostLevels = 0) => UploadMany(gpu, [decoded], [srgb], clamp, mostLevels)[0];
@@ -201,8 +200,16 @@ public static unsafe class TextureLoad
     /// <summary>v0.3.8 (speed, G02): several images, each made as <see cref="Upload"/> makes one, copied and mipmapped in one submit (one wait for the card).</summary>
     public static Texture[] UploadMany(GpuContext gpu, IReadOnlyList<DecodedImage> images, IReadOnlyList<bool> srgb, bool clamp = false, int mostLevels = 0)
     {
+        using var room = new Dirtside.Places.MappedBuffer(gpu, VkBufferUsageFlags.TransferSrcBit);
+        return UploadMany(gpu, images, srgb, room, clamp, mostLevels);
+    }
+
+    /// <summary>v0.3.11 (load): through a buffer of the caller's, which many lots of pictures use one after another, each picture written into it on a thread of its own. (Each had a buffer made
+    /// and thrown away for it, 16 MB of new memory a time, and they were written one by one.)</summary>
+    internal static Texture[] UploadMany(GpuContext gpu, IReadOnlyList<DecodedImage> images, IReadOnlyList<bool> srgb, Dirtside.Places.MappedBuffer room, bool clamp = false, int mostLevels = 0)
+    {
         var made = new List<(VkImage Image, VmaAllocation Allocation, VkFormat Format, int Width, int Height, int Levels)>(images.Count);
-        var staged = new List<(VkBuffer Buffer, VmaAllocation Allocation)>(images.Count);
+        var from = new long[images.Count + 1]; for (var i = 0; i < images.Count; i++) from[i + 1] = from[i] + images[i].Rgba.Length; // RGBA: always a whole number of pixels
         var done = new List<Texture>(images.Count);
         try
         {
@@ -210,11 +217,11 @@ public static unsafe class TextureLoad
             {
                 var (image, allocation, format, levels) = CreateImage(gpu, images[i], srgb[i], mostLevels);
                 made.Add((image, allocation, format, images[i].Width, images[i].Height, levels));
-                staged.Add(Stage(gpu, images[i]));
             }
+            room.Ensure(from[^1]); Write(room, images, from); room.Flush(from[^1]);
             gpu.SubmitAndWait(commands =>
             {
-                for (var i = 0; i < made.Count; i++) RecordUploadAndMips(commands, staged[i].Buffer, made[i].Image, made[i].Width, made[i].Height, made[i].Levels);
+                for (var i = 0; i < made.Count; i++) RecordUploadAndMips(commands, room.Buffer, from[i], made[i].Image, made[i].Width, made[i].Height, made[i].Levels);
             });
             for (var i = 0; i < made.Count; i++) { var m = made[i]; done.Add(Finish(gpu, m.Image, m.Allocation, m.Format, m.Width, m.Height, m.Levels, clamp)); }
             return [.. done];
@@ -225,10 +232,12 @@ public static unsafe class TextureLoad
             for (var i = done.Count; i < made.Count; i++) gpu.Allocator.DestroyImage(made[i].Image, made[i].Allocation);
             throw;
         }
-        finally
-        {
-            foreach (var (buffer, allocation) in staged) gpu.Allocator.DestroyBuffer(buffer, allocation);
-        }
+    }
+
+    private static void Write(Dirtside.Places.MappedBuffer room, IReadOnlyList<DecodedImage> images, long[] from)
+    {
+        void One(int i) => images[i].Rgba.CopyTo(new Span<byte>(room.Data + from[i], images[i].Rgba.Length));
+        if (images.Count == 1) One(0); else Parallel.For(0, images.Count, One);
     }
 
     private static (VkImage Image, VmaAllocation Allocation, VkFormat Format, int Levels) CreateImage(GpuContext gpu, DecodedImage decoded, bool srgb, int mostLevels)
@@ -261,31 +270,6 @@ public static unsafe class TextureLoad
             new VmaAllocationCreateInfo { Usage = VmaMemoryUsage.AutoPreferDevice },
             out VkImage image, out VmaAllocation allocation, out VmaAllocationInfo _), "texture image");
         return (image, allocation, format, levels);
-    }
-
-    /// <summary>The pixels in a buffer the card can copy from (freed by the caller once the copy has run).</summary>
-    private static (VkBuffer Buffer, VmaAllocation Allocation) Stage(GpuContext gpu, DecodedImage decoded)
-    {
-        var size = ByteSize.Of<byte>() * decoded.Rgba.Length;
-        Check(gpu.Allocator.CreateBuffer(
-            new VkBufferCreateInfo { Size = size, Usage = VkBufferUsageFlags.TransferSrcBit },
-            new VmaAllocationCreateInfo
-            {
-                Usage = VmaMemoryUsage.Auto,
-                Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
-            },
-            out var staging, out var stagingAllocation, out var stagingInfo), "texture staging buffer");
-        try
-        {
-            decoded.Rgba.CopyTo(new Span<byte>((void*)stagingInfo.PMappedData, decoded.Rgba.Length));
-            Check(gpu.Allocator.FlushAllocation(stagingAllocation, ByteSize.Zero, size), "staging flush");
-            return (staging, stagingAllocation);
-        }
-        catch
-        {
-            gpu.Allocator.DestroyBuffer(staging, stagingAllocation);
-            throw;
-        }
     }
 
     /// <summary>The view and sampler of an image whose levels are filled (the caller frees the image if this fails).</summary>
@@ -321,7 +305,7 @@ public static unsafe class TextureLoad
         return new Texture(gpu, image, allocation, view, sampler, format, width, height, levels);
     }
 
-    private static void RecordUploadAndMips(CommandBuffer commands, VkBuffer staging, VkImage image, int width, int height, int levels)
+    private static void RecordUploadAndMips(CommandBuffer commands, VkBuffer staging, long from, VkImage image, int width, int height, int levels)
     {
         Barrier(commands, image, Range(0, levels), VkImageLayout.Undefined, VkImageLayout.TransferDstOptimal,
             VkPipelineStageFlags.TopOfPipeBit, VkPipelineStageFlags.TransferBit, VkAccessFlags.None, VkAccessFlags.TransferWriteBit);
@@ -330,6 +314,7 @@ public static unsafe class TextureLoad
         [
             new VkBufferImageCopy
             {
+                BufferOffset = new ByteSize64((ulong)from),
                 ImageSubresource = Range(0, 1).ToLayers(),
                 ImageExtent = new VkExtent3D { Width = width, Height = height, Depth = 1 },
             },

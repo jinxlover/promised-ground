@@ -191,6 +191,8 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
     private readonly FrameLighting _frame;
     private readonly List<Texture> _textures = [];
     private readonly List<Texture> _ownTextures = [];
+    /// <summary>v0.3.11 (load): every set of pictures here by the name the next battle finds it under (<see cref="CardKeep"/>).</summary>
+    private readonly List<(string Name, Texture[] Set)> _held = [];
     /// <summary>Own sets loaded so far: folder (full path, lower case) -> descriptor set index.</summary>
     private readonly Dictionary<string, int> _ownSets = [];
     private int _prepared; // v0.3.8 (speed, G02): frames prepared so far (an own set loaded after the first is a freeze in play)
@@ -236,14 +238,20 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
         {
             var root = Path.Combine(AssetFolder.Find(), "textures");
             // v0.3.8 (speed, G02): every library map decoded side by side on the processor's threads, then each material's three sent in one submit (load time).
-            var paths = MaterialLibrary.SelectMany(material => Maps.Select(map => FindMap(root, FolderFor(material), map))).ToArray();
-            var decoded = TextureLoad.DecodeAll(paths);
-            bool[] colour = [.. Maps.Select(map => map == "Diffuse")];
-            for (var m = 0; m < MaterialLibrary.Length; m++)
+            // v0.3.11 (load): and not at all when the last battle left them on the card (CardKeep).
+            bool[] colour = [.. Maps.Select(map => map == "Diffuse")]; var kept = MaterialLibrary.Select(material => gpu.Kept.Take("library|" + material)).ToArray();
+            try
             {
-                _textures.AddRange(TextureLoad.UploadMany(gpu, decoded.AsSpan(m * Maps.Length, Maps.Length).ToArray(), colour));
-                for (var k = 0; k < Maps.Length; k++) decoded[m * Maps.Length + k] = null!; // let the pixels go once on the card
+                using var ahead = new PicturesAhead(MaterialLibrary.Where((_, m) => kept[m] is null).SelectMany(material => Maps.Select(map => FindMap(root, FolderFor(material), map))));
+                using var room = new Dirtside.Places.MappedBuffer(gpu, VkBufferUsageFlags.TransferSrcBit);
+                for (var m = 0; m < MaterialLibrary.Length; m++)
+                {
+                    var set = kept[m]; kept[m] = null;
+                    if (set is null) { DecodedImage[] three = [ahead.Next(), ahead.Next(), ahead.Next()]; set = TextureLoad.UploadMany(gpu, three, colour, room); foreach (var d in three) PixelRoom.Give(d.Rgba); }
+                    _textures.AddRange(set); _held.Add(("library|" + MaterialLibrary[m], set));
+                }
             }
+            finally { foreach (var left in kept) if (left is not null) foreach (var t in left) t.Dispose(); } // only after a failure: nobody has them
             var snow = Array.IndexOf(MaterialLibrary, "snow") * Maps.Length;
             var earth = Array.IndexOf(MaterialLibrary, "earth") * Maps.Length;
 
@@ -476,23 +484,79 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
         {
             if (_ownSets.Count >= MaxOwnSets)
                 throw new AssetException(model.Path, $"more than {MaxOwnSets} own texture sets are loaded at once");
-            set = MaterialLibrary.Length + _ownSets.Count;
-            // v0.3.8 (speed, G02): the three maps are decoded side by side and sent in one submit (they were decoded one after another, each with its own wait).
-            // Every kind the war can field has its sets loaded here at battle load (CrowdPass's constructor); one loaded after the first frame is a freeze, said in the log.
+            // v0.3.8 (speed, G02): every kind the war can field has its sets loaded at battle load (CrowdPass's constructor, LoadSets); one loaded after the first frame is a freeze, said in the log.
             var began = System.Diagnostics.Stopwatch.GetTimestamp();
-            var small = OwnTextureBytes + FullSet > _gpu.Memory().Has * OwnShare; if (small) _smaller++;
-            var loaded = TextureLoad.FromFiles(_gpu, [Path.Combine(folder, Maps[0] + ".png"), Path.Combine(folder, Maps[1] + ".png"), Path.Combine(folder, Maps[2] + ".png")], [true, false, false], small ? SmallSide : 0);
+            LoadFolders([folder]);
             if (_prepared > 0) GameLog.Say(Area.Graphics, FormattableString.Invariant($"A model's own textures were loaded on first sight, mid-play: {model.Name} {Path.GetFileName(folder)}, {System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds:0} ms"));
-            _ownTextures.AddRange(loaded);
-            // Between frames (draws are given before a frame is recorded), so the set is not in use yet.
-            var snow = Array.IndexOf(MaterialLibrary, "snow") * Maps.Length;
-            var earth = Array.IndexOf(MaterialLibrary, "earth") * Maps.Length;
-            Texture[] sources = [loaded[0], loaded[1], loaded[2], _textures[snow], _textures[snow + 1], _textures[snow + 2], _textures[earth]];
-            for (var b = 0; b < sources.Length; b++)
-                _materials!.WriteSampled(set, b, sources[b].View, sources[b].Sampler, Texture.Layout);
-            _ownSets[key] = set;
+            set = _ownSets[key];
         }
         return (set, push, doubleSided);
+    }
+
+    /// <summary>v0.3.11 (load): the own sets of many models at once, so <see cref="Resolve"/> finds them there: unpacked on every thread while this one sends them to the card, some at a time in one
+    /// submit. In the order given, which also decides which are halved on a small card. What isn't an own set, or has a map missing, is passed over: <see cref="Resolve"/> says what is wrong with it.</summary>
+    public void LoadSets(IEnumerable<(Model Model, int Material)> wanted)
+    {
+        var folders = new List<string>(); var asked = new HashSet<(Model, int)>();
+        foreach (var (model, material) in wanted)
+            if (asked.Add((model, material)) && OwnSetName(model.Materials[material].Name) is { } own && OwnSetFolder(model, own) is var folder && Maps.All(map => File.Exists(Path.Combine(folder, map + ".png")))) folders.Add(folder);
+        LoadFolders(folders);
+    }
+
+    /// <summary>Sets sent to the card in one submit.</summary>
+    private const int SetsAtOnce = 4;
+
+    private void LoadFolders(IEnumerable<string> folders)
+    {
+        var due = new List<(string Key, string Folder, Texture[]? Full, Texture[]? Small)>(); var seen = new HashSet<string>();
+        foreach (var folder in folders)
+        {
+            var key = Path.GetFullPath(folder).ToLowerInvariant(); if (_ownSets.ContainsKey(key) || !seen.Add(key) || _ownSets.Count + due.Count >= MaxOwnSets) continue;
+            due.Add((key, folder, _gpu.Kept.Take("own|" + key), _gpu.Kept.Take("small|" + key)));
+        }
+        if (due.Count == 0) return; var at = 0;
+        bool Fresh((string Key, string Folder, Texture[]? Full, Texture[]? Small) d) => d.Full is null && d.Small is null; // not on the card from the last battle in either size
+        try
+        {
+            using var ahead = new PicturesAhead(due.Where(Fresh).SelectMany(d => Maps.Select(map => Path.Combine(d.Folder, map + ".png"))), (file, image) => { if (Path.GetFileName(file) == Maps[0] + ".png") TextureLoad.Toned(file, image); });
+            using var room = new Dirtside.Places.MappedBuffer(_gpu, VkBufferUsageFlags.TransferSrcBit);
+            var images = new List<DecodedImage>(); var sets = new List<(string Name, string Key)>(); long coming = 0;
+            void Send()
+            {
+                if (sets.Count == 0) return;
+                if (_gpu.Kept.Count > 0 && _gpu.Memory() is var m && m.Held + coming > m.Allowed * 9 / 10) _gpu.Kept.Clear(); // what nobody has asked for yet makes room first
+                var colour = new bool[images.Count]; for (var i = 0; i < colour.Length; i += Maps.Length) colour[i] = true;
+                var made = TextureLoad.UploadMany(_gpu, images, colour, room); foreach (var d in images) PixelRoom.Give(d.Rgba);
+                for (var i = 0; i < sets.Count; i++) { var set = made.AsSpan(i * Maps.Length, Maps.Length).ToArray(); LoadTimes.Set(false, set.Sum(TextureBytes)); Enter(sets[i].Key, sets[i].Name, set); }
+                images.Clear(); sets.Clear(); coming = 0;
+            }
+            for (; at < due.Count; at++)
+            {
+                var d = due[at]; DecodedImage[]? three = Fresh(d) ? [ahead.Next(), ahead.Next(), ahead.Next()] : null;
+                // v0.3.10: past a share of the card's memory a set is loaded at most SmallSide wide, in the order they come.
+                var small = OwnTextureBytes + coming + FullSet > _gpu.Memory().Has * OwnShare; if (small) _smaller++;
+                if (!small && d.Full is { } full) { due[at] = d with { Full = null }; LoadTimes.Set(true, full.Sum(TextureBytes)); Enter(d.Key, "own|" + d.Key, full); continue; }
+                if (small && d.Small is { } less) { due[at] = d with { Small = null }; LoadTimes.Set(true, less.Sum(TextureBytes)); Enter(d.Key, "small|" + d.Key, less); continue; }
+                three ??= TextureLoad.DecodeAll([.. Maps.Select(map => Path.Combine(d.Folder, map + ".png"))]); // it lay there in the other size
+                for (var i = 0; i < three.Length; i++)
+                {
+                    while (small && three[i].Width > SmallSide && three[i].Width % 2 == 0 && three[i].Height % 2 == 0) { var whole = three[i]; three[i] = TextureLoad.Halved(whole, i == 0); PixelRoom.Give(whole.Rgba); }
+                    images.Add(three[i]); coming += three[i].Rgba.Length * 4L / 3;
+                }
+                sets.Add(((small ? "small|" : "own|") + d.Key, d.Key)); if (sets.Count == SetsAtOnce) Send();
+            }
+            Send();
+        }
+        finally { foreach (var (_, _, full, small) in due) foreach (var t in (full ?? []).Concat(small ?? [])) t.Dispose(); } // of the other size, or left over after a failure
+    }
+
+    /// <summary>A set's pictures are on the card: its number, and its descriptors. Between frames (draws are given before a frame is recorded), so the set is not in use yet.</summary>
+    private void Enter(string key, string name, Texture[] set)
+    {
+        var number = MaterialLibrary.Length + _ownSets.Count; _ownTextures.AddRange(set); _held.Add((name, set)); var snow = Array.IndexOf(MaterialLibrary, "snow") * Maps.Length; var earth = Array.IndexOf(MaterialLibrary, "earth") * Maps.Length;
+        Texture[] sources = [set[0], set[1], set[2], _textures[snow], _textures[snow + 1], _textures[snow + 2], _textures[earth]];
+        for (var b = 0; b < sources.Length; b++) _materials!.WriteSampled(number, b, sources[b].View, sources[b].Sampler, Texture.Layout);
+        _ownSets[key] = number;
     }
 
     /// <summary>
@@ -791,12 +855,9 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
         if (!_depthLayout.IsNull()) device.DestroyPipelineLayout(_depthLayout, null);
         if (!_layout.IsNull()) device.DestroyPipelineLayout(_layout, null);
         _materials?.Dispose();
-        foreach (var t in _textures)
-            t.Dispose();
-        _textures.Clear();
-        foreach (var t in _ownTextures)
-            t.Dispose();
-        _ownTextures.Clear();
+        foreach (var (name, set) in _held)
+            _gpu.Kept.Give(name, set); // v0.3.11 (load): the next battle may want them
+        _held.Clear(); _textures.Clear(); _ownTextures.Clear();
         _ownSets.Clear();
     }
 }

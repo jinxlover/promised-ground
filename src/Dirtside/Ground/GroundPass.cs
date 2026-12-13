@@ -94,8 +94,9 @@ public sealed unsafe class GroundPass : IDepthCaster, IDisposable
         {
             Map = new LandMapGpu(gpu, glow: true); Tiles = new GroundTiles(gpu, earth); Trenches = new TrenchWorks(gpu, earth); Liquid = new Dirtside.Liquid.LiquidGpu(gpu, frame, earth);
             var folder = Path.Combine(AssetFolder.Find(), "textures", "ground");
-            foreach (var (a, n) in TextureFiles(folder)) { _textures.Add(TextureLoad.FromFile(gpu, a, srgb: true)); _textures.Add(TextureLoad.FromFile(gpu, n, srgb: false)); }
-            _textures.Add(TextureLoad.FromFile(gpu, Path.Combine(folder, "noise.png"), srgb: false));
+            // v0.3.11 (load): unpacked side by side and sent in one go (they were read, unpacked and waited for one after another): colour, normal, colour, normal ..., then the noise.
+            string[] files = [.. TextureFiles(folder).SelectMany(t => new[] { t.Item1, t.Item2 }), Path.Combine(folder, "noise.png")];
+            _textures.AddRange(TextureLoad.UploadMany(gpu, TextureLoad.DecodeAll(files), [.. files.Select((_, i) => i < files.Length - 1 && i % 2 == 0)]));
             if (_textures[^1].Width != NoiseTexels) throw new InvalidDataException($"textures/ground/noise.png is {_textures[^1].Width} texels wide; the ground shaders are made for {NoiseTexels} (ground_common.glsl NOISE_TEXELS).");
             _nearest = Sync.CreateSampler(gpu, VkFilter.Nearest); _linear = Sync.CreateSampler(gpu, VkFilter.Linear);
             // Ten look-ups a pixel under a low camera: sixteen times anisotropic would cost more than the rest of the ground together.

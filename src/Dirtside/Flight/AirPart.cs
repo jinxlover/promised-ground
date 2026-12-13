@@ -46,6 +46,8 @@ public sealed partial class AirPart : ILivePart
         _pass = new AirPass(c.Gpu, c.Renderer.Lighting, c.Meshes, folder);
         try
         {
+            // v0.3.11 (load): the sidecars are read once only for the names of what they draw, so all of it can be read and unpacked side by side.
+            var names = new List<string>(); foreach (var n in AirModel.Names) AirModel.Read(folder, n, m => { if (!names.Contains(m)) names.Add(m); return 0; }); _pass.Ahead(names);
             _models = new AirModel[AirModel.Names.Length]; for (var i = 0; i < _models.Length; i++) { _models[i] = AirModel.Read(folder, AirModel.Names[i], _pass.Load); c.Working?.Invoke(); }
             _loads = LoadsOf(folder, _pass); _basketEmpty = _pass.Load("round_air_basket_empty"); _tip = _pass.Load("round_air_rocket_tip"); _ship = ShipOf(folder, _pass); /* v0.3.10 (v0310-art-ship) */ _pass.Ready(); _trail = new AirTrail(c.Gpu, c.Renderer.Lighting);
         }

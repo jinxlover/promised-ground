@@ -55,7 +55,7 @@ public static class VolumeFile
     {
         try
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using Stream stream = new FileInfo(path).Length <= AssetFiles.MostVolume ? new MemoryStream(AssetFiles.Read(path), writable: false) : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read); // v0.3.11 (load): a packed one comes ready read
             var header = new byte[HeaderBytes];
             var got = stream.ReadAtLeast(header, HeaderBytes, throwOnEndOfStream: false);
             if (got < HeaderBytes)
@@ -79,7 +79,7 @@ public static class VolumeFile
                 throw new AssetException(path,
                     $"voxel data is {actual} bytes, expected {expected} ({(actual < expected ? "truncated" : "extra bytes")})");
             var data = new byte[expected];
-            stream.ReadExactly(data);
+            AssetFiles.Turn(expected, () => stream.ReadExactly(data)); // v0.3.11 (load)
             return new VolumeSequence(dx, dy, dz, frames, fps, voxel, densityMax, temperatureMax, data);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
