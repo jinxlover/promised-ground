@@ -251,6 +251,7 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
     public void Draw(PlayContext c, IUi ui)
     {
         _hud.Labels = c.Labels; /* v0.3.10 (comments-bubble) */ if (_view == DirectView.None) { DirectHud.Said(ui, _said, _saidFor, c.Labels); return; }
+        if (_view == DirectView.Aim) c.Labels.Hush(_mouse + new Vector2(14, 6), new Vector2(320, 80)); // v0.3.10 (comments-talk): DirectAim's words beside the mouse: no comment on them
         switch (_ride)
         {
             case Ride.Man:

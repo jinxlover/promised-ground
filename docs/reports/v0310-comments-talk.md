@@ -39,6 +39,7 @@ the nearest men. Things that happen: `Thinks`, with a case in `FromThings`. The 
 ## Report lines (shared files)
 - `PlayApp.cs`: one entry in `Watching`. `PlanetLook.Comments.cs`, `planet.json`, `settings.json`: the 16 numbers, at the end of C1's.
 - `Net/AskCache.cs` and `Net/RemoteWar.War.cs`: they now tell when an answer came. Nothing on the wire changed.
+- `DirectPart.cs`: one line: no comment on the words beside the mouse in a gun's aim view.
 - `Labels.cs`, `Overhead.cs`, `View.cs`, `WarView.cs`, `Orders.cs`, `Wire.cs`: not touched. Nothing is saved or sent. The protocol stays 9.
 
 **Checked:** Release build, 0 errors, 18 warnings, as on main. The number check names the same 266 old faults, none about comments, and reads the new numbers. The save check names its one old fault (`s_postsFull`).
