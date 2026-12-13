@@ -144,11 +144,11 @@ public sealed class CallMarks : IPlayPart
         var size = new Vector2(TileSize); var pad = MathF.Max(3, TileSize * 0.08f); var lit = aim.Bar; var measure = ui is Ui u ? u.Measurer : null; var has = ui is Ui hu ? hu.Holds : null;
         // the label over the first column: "Calls (Y)", the key as the player set it ("Calls (Caps Lock)" in W A S D)
         var key = c.Map["calls"]; if (!ReferenceEquals(key, _labelKey)) { _labelKey = key; _label = "Calls (" + KeyMap.Shown(key) + ")"; }
-        var labelSize = MathF.Max(8, InterfaceData.Now.Calls.Label); var first = CellAt(aim, 0); ui.TextAt(new Vector2(first.X + 2, first.Y - labelSize * 1.3f - 2), _label, lit ? Orange : Bone, labelSize);
+        var labelSize = MathF.Max(8, InterfaceData.Now.Calls.Label); var first = CellAt(aim, 0); ui.TextAt(new Vector2(first.X + 2, first.Y - labelSize * 1.3f - 2), _label, lit ? Orange : Bone, labelSize); if (Shown(aim) > 0) c.Labels.Keep(new Vector2(first.X, first.Y - labelSize * 1.3f - 2), new Vector2(CellWide, labelSize * 1.3f + 2)); // v0.3.9: no label over the bar
         for (var k = 0; k < Shown(aim); k++)
         {
             ref readonly var info = ref aim.Infos[k]; var cell = CellAt(aim, k); var at = TileAt(aim, k); var can = info.Why == ""; var held = aim.InHand == k;
-            var frame = held ? lit ? Bone : Orange : lit ? Orange : new Vector4(0, 0, 0, 0.9f); var edge = held || lit ? 2f : 1.5f;
+            var frame = held ? lit ? Bone : Orange : lit ? Orange : new Vector4(0, 0, 0, 0.9f); var edge = held || lit ? 2f : 1.5f; c.Labels.Keep(cell, new Vector2(CellWide, CellTall - TileGap));
             ui.Box(at - new Vector2(edge), size + new Vector2(2 * edge), frame, 3); ui.Box(at, size, Dark, 3);
             ui.Icon(IconOf(k, info.Name), at + new Vector2(pad), TileSize - 2 * pad, can ? null : Grey);
             if (info.Left > 0 && info.Cooldown > 0) { var share = Math.Clamp(info.Left / info.Cooldown, 0, 1); ui.Box(at + new Vector2(0, size.Y * (1 - share)), new Vector2(size.X, size.Y * share), Shade, 0); ui.TextAt(at + new Vector2(size.X / 2, size.Y / 2 - 8), Clock(info.Left), Bone, 14, middle: true); }

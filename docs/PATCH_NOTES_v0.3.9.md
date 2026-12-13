@@ -6,6 +6,8 @@ The main menu now says **v0.3.9**.
 
 **Everyone needs v0.3.9 to play online.** v0.3.8 copies can't meet v0.3.9 copies.
 
+**Wars saved in v0.3.8 or older can't be opened in v0.3.9.**
+
 ## Squads
 - A squad that loses its sergeant joins one near by. With none near, the most senior man takes over. A broken squad runs to a hospital, heals and comes back.
 - Squads fight through bugs that bar their way, then go on. Double right-click to run without stopping.

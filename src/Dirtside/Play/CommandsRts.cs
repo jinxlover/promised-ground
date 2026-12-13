@@ -41,7 +41,7 @@ public sealed partial class Commands
             _barShare[m] = _barHp[k] >= 0 ? _barHp[k] : g.Able / (float)Math.Max(1, g.Full); _barAt[m++] = new Vector2(_footX[k] / _footN[k] - size.X / 2, _footY[k] + gap);
         }
         SpreadBars(_barAt.AsSpan(0, m), _barOrder.AsSpan(0, m), size, gap);
-        for (var i = 0; i < m; i++) { var at = _barAt[i]; var share = _barShare[i]; ui.Box(at - Vector2.One, size + new Vector2(2), new Vector4(0.02f, 0.02f, 0.02f, 0.85f), 1); ui.Box(at, new Vector2(size.X * Math.Clamp(share, 0.03f, 1), size.Y), Palette.Share(share) with { W = 0.95f }, 1); }
+        for (var i = 0; i < m; i++) { var at = _barAt[i]; var share = _barShare[i]; c.Labels.Keep(at - Vector2.One, size + new Vector2(2)); /* v0.3.9: the next squad's tag keeps off it */ ui.Box(at - Vector2.One, size + new Vector2(2), new Vector4(0.02f, 0.02f, 0.02f, 0.85f), 1); ui.Box(at, new Vector2(size.X * Math.Clamp(share, 0.03f, 1), size.Y), Palette.Share(share) with { W = 0.95f }, 1); }
     }
 
     /// <summary>v0.1.4 (note 3): bars (top-left corners, all of one size) moved down, the highest first, until no two lie closer than gap: one bar's height and the gap at a time.

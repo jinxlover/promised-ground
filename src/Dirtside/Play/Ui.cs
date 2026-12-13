@@ -44,7 +44,7 @@ public sealed class Ui(UiPass pass) : IUi
     /// <param name="typed">Letters typed since the last frame.</param>
     public void Begin(PlayInput input, Vector2 window, string typed)
     {
-        pass.Begin(); Scale = ScaleFor(window.X, window.Y); Size = window / Scale; _frame++; _clock += input.Dt; _base.Clear(); _top.Clear(); _names.Clear(); _clip = NoClip; _world = true; _tip = null; _hintWas = _hintNow; _hintNow = new(float.NaN); _typed = typed; _entered = _enterKey = false;
+        pass.Begin(); Scale = ScaleFor(window.X, window.Y); Size = window / Scale; _frame++; _clock += input.Dt; _base.Clear(); _top.Clear(); _names.Clear(); _worded.Clear(); _clip = NoClip; _world = true; _tip = null; _hintWas = _hintNow; _hintNow = new(float.NaN); _typed = typed; _entered = _enterKey = false;
         _keysNow.Clear(); foreach (var k in input.Pressed) _keysNow.Add(k); // every key pressed this frame by name, before anything takes it: the keys page learns function keys (Build 4)
         _rightPressed = input.RightPressed; Shift = input.Shift; // v0.1.2 (ui-build W4): a right click on a tile (repeat, take one back) and Shift+click (five)
         _mouse = input.Mouse; _moved = input.MouseMoved; _pressed = input.LeftPressed; _released = input.LeftReleased; _down = input.LeftDown; _hot = null; foreach (var p in _panes.Values) if (p.Solid && p.Seen == _frame - 1 && Inside(_mouse, p.At, new Vector2(p.W, p.H)) && (_hot is null || p.Z > _hot.Z)) _hot = p;
@@ -540,7 +540,10 @@ public sealed class Ui(UiPass pass) : IUi
         had = Project(at(0), 0.12f, out p); for (var i = 1; i <= n; i++) { var has = Project(at(i), 0.12f, out var q); if (had && has && Near(p) && Near(q)) Stroke(p, q, colour, width); (p, had) = (q, has); }
         bool Near(Vector2 v) => v.X > -200 && v.Y > -200 && v.X < Size.X + 200 && v.Y < Size.Y + 200;
     }
-    public void Word(Vector2 map, float lift, string text, Vector4 colour, float size = 14) { if (Project is null || !Project(map, lift, out var at) || at.X < -300 || at.Y < -50 || at.X > Size.X + 300 || at.Y > Size.Y + 50) return; var w = Measure(text, size); Rect(at - new Vector2(w / 2 + 6, size * 0.6f + 3), new Vector2(w + 12, size * 1.2f + 6), new Vector4(0.003f, 0.003f, 0.0035f, 0.62f * colour.W), 3); TextAt(at, text, colour, size, middle: true); }
+    private readonly List<Vector4> _worded = new(64);
+    /// <summary>v0.3.9 (v039-fix-picture): where this frame's <see cref="Word"/>s stand (left, top, right, bottom): the labels keep off them.</summary>
+    public List<Vector4> Worded => _worded;
+    public void Word(Vector2 map, float lift, string text, Vector4 colour, float size = 14) { if (Project is null || !Project(map, lift, out var at) || at.X < -300 || at.Y < -50 || at.X > Size.X + 300 || at.Y > Size.Y + 50) return; var w = Measure(text, size); _worded.Add(new Vector4(at.X - w / 2 - 6, at.Y - size * 0.6f - 3, at.X + w / 2 + 6, at.Y + size * 0.6f + 3)); Rect(at - new Vector2(w / 2 + 6, size * 0.6f + 3), new Vector2(w + 12, size * 1.2f + 6), new Vector4(0.003f, 0.003f, 0.0035f, 0.62f * colour.W), 3); TextAt(at, text, colour, size, middle: true); }
 
     // ---- Pieces
 

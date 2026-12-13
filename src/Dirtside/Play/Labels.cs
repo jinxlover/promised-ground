@@ -28,9 +28,10 @@ public readonly record struct LabelLine(string Text, Vector4 Ink, float Size = 1
 /// </summary>
 public sealed class Labels
 {
-    /// <summary>How important a label is. Within the same, the nearer to the cursor the more.</summary>
-    public const int Chosen = 400, Trouble = 300, Mission = 200, Plain = 100, Debug = 50;
-    private sealed class One { public string Key = ""; public Vector2 At; public int Weight, Frame = -9, Try; public float Bar, Fade, Wide, High; public Vector4 Edge; public readonly List<LabelLine> Lines = new(4); }
+    /// <summary>How important a label is. Within the same, the nearer to the cursor the more.
+    /// Reading: the developer's Thoughts readout, over all.</summary>
+    public const int Reading = 500, Chosen = 400, Trouble = 300, Mission = 200, Plain = 100, Debug = 50;
+    private sealed class One { public string Key = ""; public Vector2 At; public int Weight, Frame = -9, Try; public float Bar, Fade, Wide, High; public bool Placed; public Vector4 Edge, Box; public readonly List<LabelLine> Lines = new(4); }
     private readonly Dictionary<string, One> _by = []; private readonly List<One> _now = new(256); private readonly List<Vector4> _taken = new(256), _shut = new(32); private int _frame;
     private static readonly Vector4 Plate = UiStyle.Glass with { W = UiStyle.Plate }, Hairline = Ui.Bone with { W = UiStyle.EdgeAlpha }; // the panels' glass, lighter, with their hairline
 
@@ -69,18 +70,27 @@ public sealed class Labels
     /// <summary>The window calls this once a frame, after all parts.</summary>
     public void Draw(Ui ui, Vector2 mouse)
     {
-        ui.Panels(_shut); _taken.Clear(); Asked = _now.Count; Shown = 0; foreach (var o in _now) { o.Wide = 0; o.High = o.Bar >= 0 ? 12 : 5; foreach (var l in o.Lines) { o.Wide = MathF.Max(o.Wide, l.Wide(ui.Measurer, ui.Holds)); o.High += l.Size * 1.2f; } o.Wide += 16; }
+        ui.Panels(_shut); _shut.AddRange(ui.Worded); /* v0.3.9: words written straight on the land (an order's number, a fire's seconds) keep their place too */ _taken.Clear(); Asked = _now.Count; Shown = 0; foreach (var o in _now) { o.Wide = 0; o.High = o.Bar >= 0 ? 12 : 5; foreach (var l in o.Lines) { o.Wide = MathF.Max(o.Wide, l.Wide(ui.Measurer, ui.Holds)); o.High += l.Size * 1.2f; } o.Wide += 16; }
         _now.Sort((a, b) => a.Weight != b.Weight ? b.Weight - a.Weight : Vector2.DistanceSquared(a.At, mouse).CompareTo(Vector2.DistanceSquared(b.At, mouse)) is var d and not 0 ? d : string.CompareOrdinal(a.Key, b.Key));
         foreach (var o in _now)
         {
-            if (o.Lines.Count == 0) continue; var size = new Vector2(o.Wide, o.High); Vector4 box = default; var found = false; for (var n = 0; n < Ways.Length && !found; n++)
+            o.Placed = false; if (o.Lines.Count == 0) continue; var size = new Vector2(o.Wide, o.High); Vector4 box = default; var found = false; for (var n = 0; n < Ways.Length && !found; n++)
             {
                 // Where it stood in the last frame first, so that labels don't jump about.
                 var k = n == 0 ? o.Try : n <= o.Try ? n - 1 : n; var at = o.At + new Vector2(-o.Wide / 2, -o.High) + Ways[k] * (size + new Vector2(Step)); if (at.X < 2 || at.Y < 2 || at.X + size.X > ui.Size.X - 2 || at.Y + size.Y > ui.Size.Y - 2) continue;
                 box = new Vector4(at, at.X + size.X, at.Y + size.Y); if (Over(_shut, box) || Over(_taken, box) || TooFar(o, box)) continue; found = true; o.Try = k;
             }
-            if (!found) { o.Try = 0; continue; } _taken.Add(box); Shown++; var corner = new Vector2(box.X, box.Y); if (o.Try != 0) { var dot = InterfaceData.Now.Rts.LeaderDot; ui.Line2(o.At, new Vector2(Math.Clamp(o.At.X, box.X, box.Z), Math.Clamp(o.At.Y, box.Y, box.W)), Leader with { W = Leader.W * o.Fade }, 1.6f); ui.Box(o.At - new Vector2(dot / 2), new Vector2(dot), Leader with { W = Leader.W * o.Fade }, dot / 2); }
-            ui.Box(corner, size, Plate with { W = Plate.W * o.Fade }, UiStyle.Round); Edge(ui, corner, size, Hairline with { W = Hairline.W * o.Fade }); if (o.Edge.W > 0) ui.Box(corner, new Vector2(3, size.Y), o.Edge with { W = o.Edge.W * o.Fade }); var y = 2f; foreach (var l in o.Lines) { l.Draw(ui, corner + new Vector2(9, y), o.Fade, ui.Measurer, ui.Holds); y += l.Size * 1.2f; }
+            if (!found) { o.Try = 0; continue; } _taken.Add(box); Shown++; o.Placed = true; o.Box = box;
+        }
+        // v0.3.9: every leader line first, then the plates: a line never runs over another label's words.
+        foreach (var o in _now)
+        {
+            if (!o.Placed || o.Try == 0) continue; var box = o.Box; var dot = InterfaceData.Now.Rts.LeaderDot; ui.Line2(o.At, new Vector2(Math.Clamp(o.At.X, box.X, box.Z), Math.Clamp(o.At.Y, box.Y, box.W)), Leader with { W = Leader.W * o.Fade }, 1.6f); ui.Box(o.At - new Vector2(dot / 2), new Vector2(dot), Leader with { W = Leader.W * o.Fade }, dot / 2);
+        }
+        foreach (var o in _now)
+        {
+            if (!o.Placed) continue; var corner = new Vector2(o.Box.X, o.Box.Y); var size = new Vector2(o.Wide, o.High);
+            ui.Box(corner, size, Plate with { W = (o.Weight >= Reading ? UiStyle.Glass.W : Plate.W) * o.Fade }, UiStyle.Round); Edge(ui, corner, size, Hairline with { W = Hairline.W * o.Fade }); if (o.Edge.W > 0) ui.Box(corner, new Vector2(3, size.Y), o.Edge with { W = o.Edge.W * o.Fade }); var y = 2f; foreach (var l in o.Lines) { l.Draw(ui, corner + new Vector2(9, y), o.Fade, ui.Measurer, ui.Holds); y += l.Size * 1.2f; }
             if (o.Bar < 0) continue; var full = size.X - 18; ui.Box(corner + new Vector2(9, size.Y - 7), new Vector2(full, 4), new Vector4(0.12f, 0.11f, 0.10f, o.Fade)); ui.Box(corner + new Vector2(9, size.Y - 7), new Vector2(full * Math.Clamp(o.Bar, 0, 1), 4), Palette.Share(o.Bar) with { W = o.Fade } /* v0.1.2 (app): the colour set */);
         }
         _now.Clear(); _shut.Clear(); if (++_frame % 600 == 0) foreach (var (k, o) in _by) if (_frame - o.Frame > 600) _by.Remove(k);
