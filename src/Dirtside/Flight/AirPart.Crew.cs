@@ -126,6 +126,30 @@ public sealed partial class AirPart
         }
     }
 
+    // ---- In its bay
+
+    private readonly HangarNow[] _hangars = new HangarNow[32];
+
+    /// <summary>What the labourers hang under each one that stands in a bay, and how far they are.</summary>
+    private void Bays(IWar war)
+    {
+        var n = war.CopyHangars(_hangars); for (var k = 0; k < Most; k++)
+        {
+            ref var f = ref _flown[k]; if (f.Number == 0) continue; f.Hanging = CraftLoad.Crew; if (f.V.Kind != CraftKind.Sparrow || f.V.Doing != CraftDoing.Readying) continue;
+            for (var i = 0; i < n * 2; i++) { var bay = (i & 1) == 0 ? _hangars[i >> 1].Left : _hangars[i >> 1].Right; if (bay.Craft != f.Number) continue; if (bay.Job == BayJob.Hang) { f.Hanging = bay.Hangs; f.Part = bay.Part; f.BaySide = (sbyte)((i & 1) == 0 ? -1 : 1); } break; }
+        }
+    }
+
+    /// <summary>The share of the work at which hook i is filled. The men (BattleSim.War.HangarLoads.cs, HandPlace) hang the three by the hangar's middle wall from 0.3 to 0.65 of it, then the three on the other side; on each side the middle one
+    /// first, where they stand.</summary>
+    private static float HungAt(float side, int i, sbyte bay) => (side > 0 == bay > 0 ? 0.3f : 0.65f) + 0.35f * (i >> 1) switch { 1 => 0.3f, 2 => 0.6f, _ => 0.9f };
+
+    /// <summary>One of a Sparrow's loads that hangs on nothing: on its trolley, or in two men's hands. at: its middle, or (under) the lowest of it; yaw: the way its nose points.</summary>
+    public void Loose(CraftLoad load, Vector3 at, float yaw, bool under)
+    {
+        if (_pass is null || (int)load >= _loads.Length || _loads[(int)load].Mesh is not (>= 0 and var mesh)) return; if (under) at.Y += _pass.HalfTall(mesh); if (!_pass.Open(at, _pass.RadiusOf(mesh), false)) return; var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw); _pass.Add(mesh, at, turn, at, turn);
+    }
+
     // ---- The lamp
 
     private static bool Searches(in CraftView v) => v.Kind == CraftKind.Billygoat && v.Doing is CraftDoing.Circling or CraftDoing.Attacking;

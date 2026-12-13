@@ -25,7 +25,7 @@ public sealed partial class AirPart : ILivePart
     private struct Flown
     {
         public int Number; public bool Here, Drawn, Low; public CraftView V; public double AX, AZ, BX, BZ, WasX, WasZ; public float AY, BY, WasY, YawA, YawB, NoseA, NoseB, RollA, RollB, SpeedWas; public Vector3 UpA, UpB; public Quaternion TurnWas;
-        public float Arm, Flap, Brake, Bay, Side, Ramp, Rope, Rolled, Clinker; public int Let, Boxes;
+        public float Arm, Flap, Brake, Bay, Side, Ramp, Rope, Rolled, Clinker; public int Let, Boxes; /* what is being hung under it in its bay, and how far that is (HangarNow) */ public CraftLoad Hanging; public float Part; public sbyte BaySide;
         /// <summary>How far its door guns are swung out (the Lifter Mach 1); where its one door gunner is (the Billygoat: 0 the left gun, 1 the right); seconds its left and its right gun still show fire; how far down its hook is (m).</summary>
         public float GunOut, GunSide, FireLeft, FireRight, Hook; public float DeckA, DeckB;
     }
@@ -73,7 +73,7 @@ public sealed partial class AirPart : ILivePart
             var high = f.BY - c.Sim.Ground(f.BX, f.BZ); f.DeckB = high < 3 ? (Dirtside.Ground.StripGround.Now?.Lift(f.BX, f.BZ) ?? 0) * Math.Clamp(1 - high / 3, 0, 1) : 0; f.BY += f.DeckB; // its wheels stand on the planks, not on the earth under them: eased in over its last 3 m down
         }
         for (var k = 0; k < Most; k++) if (_flown[k].Number != 0 && !_flown[k].Here) _flown[k] = default; // it is a wreck now, or out of sight: its smoke hangs on by itself (AirTrail)
-        LetGo(c); _trail!.Tick(c, Look(c), Most, this); Wrecks(c, war); _begun = true;
+        Bays(war); LetGo(c); _trail!.Tick(c, Look(c), Most, this); Wrecks(c, war); _begun = true;
     }
 
     /// <summary>A slot taken by an aircraft not seen before: everything of the last one goes, its pieces' arrays too. It starts where it was at the tick's beginning, its pieces as they should stand.</summary>

@@ -33,7 +33,6 @@ public sealed partial class PlacesPart
     private readonly StripGround.Strip[] _floorStrips = new StripGround.Strip[MostStrips]; private readonly StripGround.Lot[] _floorLots = new StripGround.Lot[MostHangars]; private readonly uint[] _floorOpen = new uint[MostStrips * StripSides * StripPieces];
     // The sockets, as the art wrote them in the files' heads; these numbers stand when a head has none.
     private readonly Vector3[] _lampsAt = [new(-12.85f, 0.05f, 0), new(12.85f, 0.05f, 0)], _crossingAt = [new(-17.3f, 0, 6), new(17.3f, 0, 6)], _winchAt = [new(-7.3f, 0.12f, -7.6f), new(7.3f, 0.12f, -7.6f)], _bayLampAt = [new(-7.3f, 8.483f, 4.3f), new(7.3f, 8.483f, 4.3f)];
-    private readonly Vector3[] _trolleyAt = [new(-11.9f, 0.12f, 6.4f), new(-11.9f, 0.12f, 3.4f), new(11.9f, 0.12f, 6.4f), new(11.9f, 0.12f, 3.4f)];
 
     private void LoadStrips(LiveContext c)
     {
@@ -43,8 +42,8 @@ public sealed partial class PlacesPart
         _sLamp = Get("strip_lamp"); _sCrossing = Get("strip_crossing"); _sLane = Get("strip_lane"); _sLink = Get("strip_link"); _sLink2 = Get("strip_link_2"); _sApron = Get("strip_apron"); _sApron2 = Get("strip_apron_2");
         _cWhole = Get("strip_cell"); _cHole = Get("strip_cell_hole"); _cTorn = Get("strip_cell_torn"); _cTornEnd = Get("strip_cell_torn_end"); _cGone = Get("strip_cell_gone"); _cMended = Get("strip_cell_mended"); _cMended2 = Get("strip_cell_mended_2") ?? _cMended; _cLifted = Get("strip_cell_lifted"); _cSide = Get("strip_side"); _cSideHole = Get("strip_side_hole");
         _hWhole = Get("hangar"); _hHurt = Get("hangar_hurt") ?? _hWhole; _hBurnt = Get("hangar_burnt"); _hStage1 = Get("hangar_stage_1"); _hStage2 = Get("hangar_stage_2"); _hWinch = Get("hangar_winch"); _hLamp = Get("hangar_lamp");
-        _tBombs = Get("hangar_trolley_bombs"); _tBig = Get("hangar_trolley_bigbomb"); _tCoal = Get("hangar_trolley_coal"); _tBelts = Get("hangar_trolley_belts"); _tRockets = Get("hangar_trolley_rockets");
-        Sockets("strip_a", ("lampsAt", _lampsAt), ("crossingAt", _crossingAt)); Sockets("hangar", ("winchAt", _winchAt), ("lampAt", _bayLampAt), ("trolleyAt", _trolleyAt));
+        _tBombs = Get("hangar_trolley_bombs"); _tBig = Get("hangar_trolley_bigbomb"); _tCoal = Get("hangar_trolley_coal"); _tBelts = Get("hangar_trolley_belts"); _tRockets = Get("hangar_trolley_rockets"); foreach (var k in (ReadOnlySpan<KindDraw?>)[_tBombs, _tBig, _tCoal, _tBelts, _tRockets]) if (k is not null) Twin(k); // they roll: drawn as moving (HangarWork.cs)
+        Sockets("strip_a", ("lampsAt", _lampsAt), ("crossingAt", _crossingAt)); Sockets("hangar", ("winchAt", _winchAt), ("lampAt", _bayLampAt)); HangarSockets();
     }
 
     /// <summary>Reads a file's sockets into the arrays, in the order they are written. A list of another length than expected is left alone.</summary>
@@ -74,7 +73,7 @@ public sealed partial class PlacesPart
     {
         var tick = c.Sim.Tick; if (tick == _stripTick) return; var back = tick < _stripTick; var ticks = back || _stripTick == long.MinValue ? 64 /* the first look (a save or a war already going on): the boards stand as they should at once; the difference would run over a long */ : Math.Min(tick - _stripTick, 64); _stripTick = tick;
         if (back) { Array.Clear(_deckOf); Array.Clear(_decks); Array.Clear(_boards); _deckAt = long.MinValue; } // an older save: start again
-        _stripN = _war!.CopyStrips(_strips); _hangarN = _war.CopyHangars(_hangars); Span<bool> here = stackalloc bool[MostStrips];
+        _stripN = _war!.CopyStrips(_strips); _hangarN = _war.CopyHangars(_hangars); WorkTick(c, d, ticks, back); Span<bool> here = stackalloc bool[MostStrips];
         for (var i = 0; i < _stripN; i++)
         {
             ref readonly var s = ref _strips[i]; var k = Array.IndexOf(_deckOf, s.Number); var home = new Vector2(s.X, s.Z);
@@ -259,10 +258,9 @@ public sealed partial class PlacesPart
         var now = default(HangarNow); for (var i = 0; i < _hangarN; i++) if (_hangars[i].Number == v.Id) now = _hangars[i]; var near = Vector3.Distance(eye, at) < look.Trolleys; var blink = MathF.Sin((float)(c.Sim.Tick + c.Between) / ISimView.TicksPerSecond * MathF.Tau * 0.75f) > 0;
         for (var b = 0; b < 2; b++)
         {
-            var bay = b == 0 ? now.Left : now.Right; Put(c, _hWinch, Thing(_winchAt[b])); Put(c, _hLamp, Thing(_bayLampAt[b], now.Number == 0 ? 0 : bay.State switch { BayState.Ready => 1, BayState.Loading => blink ? 1 : 0, _ => 0 })); if (!near || now.Number == 0 || bay.State is BayState.Empty or BayState.Building) continue;
-            var load = bay.Load switch { CraftLoad.Bombs or CraftLoad.SmallBombs or CraftLoad.FireBombs or CraftLoad.Smoke => _tBombs, CraftLoad.BigBomb => _tBig, CraftLoad.Rockets => _tRockets, _ => _tBelts }; Put(c, load, Thing(_trolleyAt[b * 2])); Put(c, _tCoal, Thing(_trolleyAt[b * 2 + 1]));
+            var bay = b == 0 ? now.Left : now.Right; Put(c, _hLamp, Thing(_bayLampAt[b], now.Number == 0 ? 0 : bay.State switch { BayState.Ready => 1, BayState.Loading => blink ? 1 : 0, _ => 0 }));
         }
-        return true;
+        Works(c, v, at, seed, theirs, now, near); return true; // its winches, trolleys and what is in hand (HangarWork.cs)
     }
 
     /// <summary>Whether a hangar stands on the right of its strip (looking from the home end): its apron's lines curve toward home.</summary>

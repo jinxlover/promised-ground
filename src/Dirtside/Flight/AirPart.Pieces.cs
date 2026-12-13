@@ -81,10 +81,10 @@ public sealed partial class AirPart
     {
         var pass = _pass!; void Hang(int mesh, Vector3 place) => pass.Add(mesh, at + Vector3.Transform(place, turn), turn * Ahead, was + Vector3.Transform(place, turnWas), turnWas * Ahead, 0, 1);
         if (f.V.Kind == CraftKind.Billygoat) { for (var i = f.Let; i < m.Tubes.Length; i++) Hang(_tip, m.Tubes[i] - new Vector3(pass.Nose(_tip), 0, 0)); return; }
-        var load = (int)f.V.Load; if (f.V.Kind != CraftKind.Sparrow || load >= _loads.Length || _loads[load].Mesh < 0) return; var what = _loads[load]; var down = new Vector3(0, what.Hang, 0);
-        if (f.V.Load == CraftLoad.BigBomb) { if (f.Let == 0 && m.Bay is { } bay) Hang(what.Mesh, bay - down); return; }
-        var count = (_c.Sim as IChanging)?.Data.CraftLoads is { } rows && load - 1 < rows.Length ? rows[load - 1].Count : 6; var hooks = m.Racks.Length;
-        if (f.V.Load == CraftLoad.SmallBombs) { var each = Math.Max(1, count / Math.Max(1, hooks)); for (var i = 0; i < hooks; i++) Hang(f.Let >= (i + 1) * each ? _basketEmpty : what.Mesh, m.Racks[i] - down); return; } // a basket stays on its hook when it is empty
+        var hung = f.Hanging != CraftLoad.Crew && f.V.Load != f.Hanging; /* the first pass of it: hook by hook, as the men hang it */ var load = (int)(hung ? f.Hanging : f.V.Load); if (f.V.Kind != CraftKind.Sparrow || load >= _loads.Length || _loads[load].Mesh < 0) return; var what = _loads[load]; var down = new Vector3(0, what.Hang, 0);
+        if (load == (int)CraftLoad.BigBomb) { if (f.Let == 0 && m.Bay is { } bay && (!hung || f.Part > 0.9f)) Hang(what.Mesh, bay - down); return; }
+        var count = (_c.Sim as IChanging)?.Data.CraftLoads is { } rows && load - 1 < rows.Length ? rows[load - 1].Count : 6; var hooks = m.Racks.Length; if (hung) { for (var i = 0; i < hooks; i++) if ((count > hooks - 2 || load == (int)CraftLoad.SmallBombs || i is not (2 or 3)) && f.Part >= HungAt(m.Racks[i].Z, i, f.BaySide)) Hang(what.Mesh, m.Racks[i] - down); return; }
+        if (load == (int)CraftLoad.SmallBombs) { var each = Math.Max(1, count / Math.Max(1, hooks)); for (var i = 0; i < hooks; i++) Hang(f.Let >= (i + 1) * each ? _basketEmpty : what.Mesh, m.Racks[i] - down); return; } // a basket stays on its hook when it is empty
         // Four hang on the outer and the inner hooks, six on all of them. They leave in the hooks' order, the outer pair first.
         var gone = 0; for (var i = 0; i < hooks; i++) if ((count > hooks - 2 || i is not (2 or 3)) && gone++ >= f.Let) Hang(what.Mesh, m.Racks[i] - down);
     }
