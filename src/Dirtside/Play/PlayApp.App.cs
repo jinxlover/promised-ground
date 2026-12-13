@@ -74,14 +74,18 @@ public sealed partial class PlayApp
     /// <summary>v0.3.2 (playtest, item 6): under the speed buttons while slowed, in amber: why ("Slowed: fighting"). The speed that was chosen is underlined dim (HudStrip).</summary>
     private void SlowedLine(PlayContext c, Ui ui)
     {
-        if (!SlowedNow(c) || _menu.Open || _slowWhy == "") return; var r = _strip.Right; ui.TextAt(new Vector2(r.X + UiStyle.Pad, r.W + 4), _slowWhy, Palette.Warn, UiStyle.TextSmall);
+        if (SlowedShows(c)) ui.TextAt(SpeedAt, _slowWhy, Palette.Warn, UiStyle.TextSmall);
     }
     /// <summary>Under the speed buttons, while fast time can't keep up: the speed it really runs at.</summary>
-    private void RealSpeedLine(PlayContext c, Ui ui)
+    private void RealSpeedLine(PlayContext c, Ui ui) { if (RealSpeedShows(c)) ui.TextAt(SpeedAt, _realWords, Ui.Dim, UiStyle.TextSmall); }
+    // v0.3.10 (comments-bubble): whether each line shows is asked twice: before the labels, which leave its place free (PlayApp.Notices.cs), and as it is drawn.
+    private Vector2 SpeedAt => new(_strip.Right.X + UiStyle.Pad, _strip.Right.W + 4);
+    private bool SlowedShows(PlayContext c) => SlowedNow(c) && !_menu.Open && _slowWhy != "";
+    private bool RealSpeedShows(PlayContext c)
     {
-        if (c.Speed <= 1 || _menu.Open || RealSpeed >= c.Speed * Math.Clamp(InterfaceData.Now.App.RealSpeedBelow, 0.1f, 1)) return; var shown = (int)MathF.Round(RealSpeed);
+        if (c.Speed <= 1 || _menu.Open || RealSpeed >= c.Speed * Math.Clamp(InterfaceData.Now.App.RealSpeedBelow, 0.1f, 1)) return false; var shown = (int)MathF.Round(RealSpeed);
         if (shown != _realShown) { _realShown = shown; _realWords = string.Create(CultureInfo.InvariantCulture, $"Real speed {Math.Max(0, shown)}x"); }
-        var r = _strip.Right; ui.TextAt(new Vector2(r.X + UiStyle.Pad, r.W + 4), _realWords, Ui.Dim, UiStyle.TextSmall);
+        return true;
     }
 
     // ---- The log (3-hour run issue 18): once a minute, the supply

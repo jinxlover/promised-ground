@@ -14,11 +14,11 @@ public sealed partial class DirectHud
     public void Sky(IUi ui, in SteerNow now, float fovDeg, bool behind, float hit, float kill, float camYaw, float camPitch)
     {
         var size = ui.Size; var mid = size / 2; var per = PerRadian(size.Y, fovDeg);
-        Marks(ui, mid, hit, kill); ui.Line2(mid - new Vector2(18, 0), mid - new Vector2(6, 0), Bone with { W = 0.8f }, 2); ui.Line2(mid + new Vector2(6, 0), mid + new Vector2(18, 0), Bone with { W = 0.8f }, 2);
+        Labels?.Sight(mid); Marks(ui, mid, hit, kill); ui.Line2(mid - new Vector2(18, 0), mid - new Vector2(6, 0), Bone with { W = 0.8f }, 2); ui.Line2(mid + new Vector2(6, 0), mid + new Vector2(18, 0), Bone with { W = 0.8f }, 2);
         ui.Line2(mid - new Vector2(0, 18), mid - new Vector2(0, 6), Bone with { W = 0.8f }, 2); ui.Line2(mid + new Vector2(0, 6), mid + new Vector2(0, 18), Bone with { W = 0.8f }, 2);
         var off = new Vector2(-MathF.IEEERemainder(now.TurretYaw - camYaw, MathF.Tau), -(now.TurretPitch - camPitch)) * per; var line = Vector2.Clamp(mid + off, new Vector2(8), size - new Vector2(8));
-        ScreenRing(ui, line, 9, now.OnBearing ? Bone : Dim, 2); // where the barrels point now
-        var at = new Vector2(24, size.Y - 112); ui.Box(at, new Vector2(250, 92), Back, 4);
+        Labels?.Hush(line - new Vector2(11), new Vector2(22)); ScreenRing(ui, line, 9, now.OnBearing ? Bone : Dim, 2); // where the barrels point now
+        var at = new Vector2(24, size.Y - 112); Block(ui, at, new Vector2(250, 92));
         if (now.Shells != _skyRounds) { _skyRounds = now.Shells; _skyRoundsWords = string.Create(CultureInfo.InvariantCulture, $"{_skyRounds} rounds"); }
         ui.TextAt(at + new Vector2(12, 8), _skyRoundsWords, now.Shells == 0 ? Red : Bone, 22); ui.TextAt(at + new Vector2(140, 12), now.Word, now.Word is "No shells" ? Red : Bone, 15);
         var fuze = (int)MathF.Round(now.Fuze); if (fuze != _skyFuze) { _skyFuze = fuze; _skyFuzeWords = string.Create(CultureInfo.InvariantCulture, $"Bursts at {fuze} m"); }
