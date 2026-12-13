@@ -12,7 +12,7 @@ public sealed partial class BattleSim
 {
     /// <summary>A rocket in the air: where and which way it left the tube (Y: height in the world), how long ago, and who fired it (a place in the body list, and his Id).
     /// Kind (Build 5): 0 a launcher's rocket (weapons.json launcher.rocket), 1 the Sower's (weapons.json salvo: its own motor, its burst and the fire it leaves).
-    /// v0.3.10 (v0310-strike): 2 an aircraft's (the Sower's motor, its own burst, no fire): Id is then the aircraft's Number, By the man who pointed.</summary>
+    /// v0.3.10 (v0310-strike): 2 an aircraft's (the Sower's motor, its own burst, no fire): Id is then the aircraft's Number, By the man who pointed (-1: nobody).</summary>
     internal struct RocketFlight { public float X, Y, Z, DX, DY, DZ, Age; public int By, Id; public byte Kind; }
 
     /// <summary>The most rockets in the air at once. A hundred launchers and six Sowers rippling together still fit; past it a rocket fizzles in the tube (counted in <see cref="RocketsLost"/>).</summary>
@@ -106,7 +106,7 @@ public sealed partial class BattleSim
         // Ground and walls (what Footing.Top says stands there), every half metre. The first 1.2 m out of the tube are let off, so the lip of his own trench doesn't stop it.
         var first = t0 <= 0; var ground = len + 1; for (var s = first ? 1.2f : 0; s <= len; s += 0.5f) { var p = p0 + way * s; if (MathF.Abs(p.X) >= _g.Half || MathF.Abs(p.Z) >= _g.Half) break; if (_g.Top(p.X, p.Z) > p.Y) { ground = s; break; } }
         // Bodies: any side. A friend shoulder to shoulder with the gunner is let off only in the first tick, as for every round (Meets).
-        var back = first ? 0 : 0.4f; var start = p0 - way * back; var far = MathF.Min(len, ground) + back; var struck = (uint)r.By < (uint)_b.Length ? Meets(r.By, start.X, start.Y, start.Z, way, far, ref far, -1, first ? 3.2f : 0) : -1;
+        var back = first ? 0 : 0.4f; var start = p0 - way * back; var far = MathF.Min(len, ground) + back; var by = r.Kind == 2 ? Math.Max(0, r.By) /* v0.3.10 (v0310-strike): nobody pointed: it meets bodies all the same */ : r.By; var struck = (uint)by < (uint)_b.Length ? Meets(by, start.X, start.Y, start.Z, way, far, ref far, -1, first ? 3.2f : 0) : -1;
         if (struck >= 0) { var p = start + way * far; Burst(in r, p.X, p.Z, MathF.Max(0.1f, p.Y - _g.Walk(p.X, p.Z)), struck, Math.Clamp((far - back) / len, 0, 0.99f)); return true; }
         if (ground <= len) { var p = p0 + way * ground; Burst(in r, p.X, p.Z, MathF.Max(0.1f, p.Y - _g.Walk(p.X, p.Z)), -1, Math.Clamp(ground / len, 0, 0.99f)); return true; }
         return false;

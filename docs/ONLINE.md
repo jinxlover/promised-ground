@@ -603,7 +603,7 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 - `CraftOut` decides what the bugs' eyes see. `NetHost.Aircraft` then must not ask `WatchedAt` again: an aircraft is seen much further than the ground is watched (Rocket bug, below).
 - `CraftView`, for its panel, both maps and the picture: **Task** (u8: 0 none, 1 a strike, 2 a circle over a place, 3 over a squad, 4 a lift, 5 a route, 6 the wounded, 7 kept up); **TaskX, TaskZ, TaskToX,
   TaskToZ, TaskReach, TaskGroup** (the line, circle and radius, route, squad); **Call** (the Serial of the `CallNow` it flies: up to four Sparrows share a line and `CallNow.Craft` names one); **Ropes** (its lift is
-  by rope); **GunYaw, GunPitch**; **Why** (a u8, 0 nothing: why it goes home or waits; the rules keep it as `CraftWhy`, with its words in `CraftWord`). Strike, cover, lift, medics' lifter and asks (kept up) fill them.
+  by rope); **GunYaw, GunPitch**; **Why** (a u8, 0 nothing: why it goes home or waits; the rules keep it as `CraftWhy`, with its words in `CraftWord`; 13 to 24 are strike's: why one never got off, or couldn't line up). Strike, cover, lift, medics' lifter and asks (kept up) fill them.
   **No string in this record:** it is read afresh in every frame, and a string is made new each time it is read. What it does is told by Doing and Task.
 - `CraftDo` is handed to the track whose job it is, and that track refuses what the gate lets by. Hangar, fix its load: a load over 7, or anything but a Sparrow. Asks, keep up: more than `craft.keepMost`.
   Cover and lift: a circle or route it doesn't have. Medics' lifter: medics out with none aboard.

@@ -1,7 +1,7 @@
 # v0310-strike (issue 78)
 
 A Sparrow flies the line the player drew. Plan 20, sections 2.1, 3, 5.1 and 9. Code in `War/`: `Overhead.cs` (the calls, shared with the ship's), `CraftStrike.cs` (the line: who flies it, how, when), `CraftLoads.cs` (the pass and what falls).
-**Finished: built, then read through by a second builder** (what he found: below). **Never run.** First numbers only.
+**Finished: built, read through by a second builder, then reviewed and put right** (both below). **Never run.** First numbers only.
 
 ## What works
 - **One click, one pass each.** `StrikeGiven` is the only place where a Sparrow is told to strike, and only a `Call` comes to it. Nothing flies again by itself. One with a load left goes home with it, and flies the next line if the player draws one while it is in the air.
@@ -11,7 +11,9 @@ A Sparrow flies the line the player drew. Plan 20, sections 2.1, 3, 5.1 and 9. C
   hung. Never smoke, the big bomb or the ship.
 - **Nothing ready with that load:** it is hung (`HangsFor`), and the Sparrow leaves by itself when that is done. The seconds count it.
 - **The tile:** the row shows from the first Sparrow on and stays. How many are ready with each load, the seconds until one is, why none: counted twice a second.
-- **Why not:** "Nobody sees it", "No Sparrow ready", "No shells", "No coal", "No rockets", "No labourers", "Not enough iron", "On fire", "Strip cut", "Strip too short", "Bugs on the strip", "Needs Research", "Too many calls", "Off the map", "Too near the edge" (600 m before the line must be on the map).
+- **Why not:** "Nobody sees it", "No Sparrow ready", "No shells", "No coal", "No rockets", "No labourers", "Not enough iron", "On fire", "Strip cut", "Strip too short", "Ends blocked", "No strip", "Bugs on the strip", "Needs Research", "Too many calls", "Off the map", "Too near the edge" (600 m before the line must be on the map).
+- **What can't be done is refused at the click,** not begun and dropped later: a load is offered as "hanging" only if it can be hung and the Sparrow could leave with it then (`Grounded`: its strip, its labourers, its coal, the load's goods).
+- **Called off after that: the Sparrow says why over the line:** "Strip cut", "Strip in use" (its turn didn't come in 2 minutes), "Bugs on the strip", "No labourers", "No shells", "No coal", "No rockets", "Not enough iron", "On fire", "No load" (its hangar fell, or you fixed another load), "Couldn't line up" (round three times, or too late for the smoke).
 - **From the ship:** load 8 is handed on to the Bombing row: its own 300 s, its own price, its own limit of 4. Lines of Sparrows have a limit of 8 and no wait.
 - **In time:** the man who sees the place watches with his head down until the first Sparrow is about 16 s off, then stands and points (3 s), the canister falls (2.5 s), the smoke stands, and nothing bursts before it has stood 8 s. Killed: the next who sees it. A Sparrow that is too early circles.
 - **Nobody sees it any more** for 18 s, or it can't be pointed out within 60 s: called off, "Nobody could see it".
@@ -32,7 +34,7 @@ A Sparrow flies the line the player drew. Plan 20, sections 2.1, 3, 5.1 and 9. C
 - **A Rocket bug the player knows of:** a click within 60 m of its mark lays the line over it, the crew take rockets. No man has to see it. It walks 80 m after each missile, so **the line goes with it** until the run begins, as our side sees or hears it anew;
   never so that more of ours are in danger. Smoke that stood already and lies 25 m off: pointed out again, with its full 8 s. Its mark gone and nothing there: "Bugs gone".
 - **Darts:** while it breaks away it lets nothing go. Shaken off with a box left: round once more, from another side if the way was the crew's own choice (a plain click); a way the player drew stays. It goes on from the bomb it had come to. Half a belt of cannon is a belt gone.
-- **Come home** on a Sparrow that is still on the ground for a line: it isn't sent.
+- **Come home** on a Sparrow that is still on the ground for a line: it isn't sent. One that rolls already can't stop: it lets the line go at once, takes off and comes round to land.
 - **The bugs' player** sees the line from the smoke on, always as a line of plain bombs.
 
 ## Chosen here
@@ -52,31 +54,38 @@ One implementation each, in your own file. A Cover or a Lift never gets a place 
 | `CoverWhy`, `LiftWhy(ref string why)` | the tile's why not, asked each frame. `needs` of the row is looked at before it |
 | `CoverStays`, `LiftStays`, `KeptStays(int k, CraftWhy why)` | `CraftStays` is strike's: it hands on who wasn't a strike's. Look at the aircraft's Task; it is emptied right after |
 
-- **cover:** `CraftRound(k, muzzle, x, z, by)` is one round of the 30 mm, with its Shot; `CraftRocketAway(k, from, at, by)` one rocket. Take `Rounds` and `Rockets` yourself. `by` is a body's place (0 when nobody pointed), never the aircraft's Number.
+- **cover:** `CraftRound(k, muzzle, x, z, by)` is one round of the 30 mm, with its Shot; `CraftRocketAway(k, from, at, by)` one rocket. Take `Rounds` and `Rockets` yourself. `by` is a body's place, **-1 when nobody pointed**, never the aircraft's Number. With -1 the bugs are stung and it counts as ours, but they learn nobody's place from it.
 - **Rows `cover` and `lift`** go after `strike` at the end of `calls`. A number in a row needs a `who` for it in `settings.json`; a row without numbers needs nothing.
 - **asks:** a request sent is `CallOrder` with the Strike row, its line and its load. Look at `GuessCall(...).Ours` yourself: a strike with ours inside is refused by the window, not by the rules. A Sparrow with Task KeptUp is taken for a line by itself (`CanFly`); it goes home after it, not back to its circle.
 - **bugs and minds:** `HumanCraftCall` gives a `Call` of the Strike row, `Dir` 0. The computer goes on using the ship's run from the Bombing row meanwhile.
 - **picture:** the big bomb is in the ground 2.5 s without being in `CopyRounds`: only a small hole shows. After one of two passes the hooks are drawn empty until it stands at home: the view says the load, not the passes. `Doors` opens for the big bomb.
 - **sound:** Shot What 22 (30 mm, one each round, as the Sky gun's), Blast What 23 to 28, clouds of What 26 as a smoke shell's. `PlaySound` still ends a rocket on What 10 only.
-- **hand:** the words above are what the rules answer. `AirBook.ForNothing` leaves out NoWayIn (round three times for nothing) and StripCut (it never got off): then only "Called off" stands there. A line over a Rocket bug, and a click's line after a dart, can move under the same Serial: draw it from `CallNow` each frame, as now.
+- **hand:** the words above are what the rules answer. `AirBook.ForNothing` knows the new reasons (a change of mine in your file: below). `CraftView.Call` is set from the click on, also while the load is being hung (Task is still None then). A line over a Rocket bug, and a click's line after a dart, can move under the same Serial: draw it from `CallNow` each frame, as now.
 - `CraftWhy.OursThere` is given by nobody here: the rules let the player bomb his own. It is for a request that is sent (asks).
 - **icons:** `call.strike` and the nine `load.` pictures aren't on the sheet of this branch yet.
 
 ## Report lines (files of others)
 - `WarView.cs`, `Orders.cs`, `View.cs`: nothing. `V0310Data.cs`, `craft.json`, `settings.json`: `vsBuildings`, the cannon's kg. `war.json`: the row `strike`, last of `calls`.
 - `SelfCare.cs`: our men don't run from a falling smoke can (one name in a list). `Fight.cs`: a bombed household counts as shelled. `Rockets.cs`: Kind 2, an aircraft's. `Build.cs` (`BlastWalls`): `OnHeart`. `Craft.cs`: come home before it left. `CraftFly.cs`: one line, `StrikeFlies`. `HangarLoads.cs`: `HangsFor` leaves alone who is kept for a line.
+- After the review. `WarView.cs`: twelve values at the end of `CraftWhy` (13 to 24); `Craft.cs`: their words. **Cover and lift, if you add values too: after these.** `Play/AirBook.cs` (hand): those reasons stand over the line; "Strip cut" and
+  "No strip" only from one on the ground, as in the air they say why it isn't down yet. `Sight.cs` (`Hides`): a Shot or Blast whose Body is an aircraft's Number is hidden from the bugs where none of them watches. `Fires.cs`: `LeaveFire(..., ours)`, `Blaze.Ours`.
+  `CraftDown.cs` (`Nobodys`), `Mourner.cs` (`FarKilled`), `Rockets.cs`: rounds no man pointed out. `StripQueue.cs`: `LeavesIn` also takes an aircraft as it will be. `HangarLoads.cs`: `HangsFor` asks `Grounded`.
 - `docs/ONLINE.md` 16, `docs/CONTROLS.md` 1n (one row). Protocol stays 9.
 
 ## Every new array, and the line that clears it
 | What | Kept by | Cleared by |
 |---|---|---|
-| `_strike` (64), a `StrikeSlot` each | aircraft slot | `StrikeClears`, Craft: `= default`, from `FreeCraft` (lost, and before the place is used again). Before that by itself: `StepStrikes` (down, home, its line over, its pass flown), `LeavesLine`, `CraftStays`, `StrikeCalledOff` |
-| `StrikeSlot.Call` | names a line by its Serial, never used again | a line that is gone isn't found (`LineAt`): as above |
+| `_strike` (64), a `StrikeSlot` each | aircraft slot | `StrikeClears`, Craft: `= default`, from `FreeCraft` (lost, and before the place is used again). Before that by itself: `StepStrikes` (down, home, its line over, its pass flown), `LeavesLine`, `GivenUp`, `CraftStays`, `StrikeCalledOff` |
+| `StrikeSlot.Call` | names a line by its Serial, never used again | a line that is gone isn't found (`LineAt`): as above. -1: told home while it rolled; no line has that, so `StepStrikes` sends it home in its first second in the air |
+| `CraftSlot.Call`, `TaskX` to `TaskToZ`, set while its load is hung (`ShowsLine`) | aircraft slot | `GivenUp`, `StaysHere`, `HomeCraft` (`NoTask`), `FreeCraft` |
+| `BaySlot.Want`, set by a click | bay | `GivenUp` when the line is over first; else as before: when it flies |
 | `StrikeSlot.Target1` | names a bug by its Id + 1 | looked up with `SlotOf` at each rocket; dead or gone: chosen anew |
 | `_calls` (16, was 8) and its new fields | a place in the list of calls | `StrikeStage`: `= default` when it is over; `StrikeGiven` writes it whole. `Marker` and `By` are bodies' places, asked again each tick by `StillSignals` as before |
 | `CallSlot.CrewWay`, `Bug` (a Rocket bug's Id, never used again) | a place in the list of calls | with the rest of `_calls`; looked up among the marks each time (`Follows`) |
 | `_callSeen` (16) | the same place | -1 when a man begins to point |
-| `_stripBugs` (a bit a strip) | strip slot | worked out afresh twice a second; `StrikeClears`, Strip |
+| `_stripBugs` (a bit a strip), `_noHands` (a bit a hangar) | strip slot, hangar slot | worked out afresh twice a second; `StrikeClears`, Strip and Hangar |
+| `_unpointed`, `_fromCraft` | one burst | `CraftBurst`, right after it |
+| `Blaze.Ours` | a fire | the whole struct is written when it is lit |
 | `_strikeReady`, `_strikeHangs`, `_strikeNone` | nothing | worked out afresh twice a second |
 | `_sparrowHad` | nothing: the war | never: the tile stays |
 | `Flying.Craft`, `RocketFlight.Id` (Kind 2) | round, rocket: an aircraft's Number, never used again | the whole struct is written at each launch |
@@ -100,11 +109,24 @@ Every file read against the plan, the issue and its comments. Found and put righ
 
 Summed on paper once more with `craft.json`'s numbers: from every side, with 600 m, 900 m and full room, cannon, rockets and bombs, a Sparrow 700 m from the start of its run always finds its way onto the line, in 20 to 32 s.
 
+## The review
+Every finding was looked up in the code; all were real (two named the same fault). Put right:
+1. **Nobody pointed** (a known Rocket bug): its bombs went by body 0, so the Hive learnt where the first man of the list stood, a false reach that is never forgotten, and he got the kills. Now `By` is -1: the household is stung, the "sky" lesson still counts, and nobody is given away or rewarded.
+2. A person playing the bugs was told of each cannon round and rocket of a Sparrow where no bug watched. The same would have held for its fires: they name a man now.
+3. A Sparrow on its apron whose turn never came kept its line for minutes and flew it late. 2 minutes now; and once others have bombed, nobody comes more than 20 s after the smoke is gone.
+4. "Strip cut", "Bugs on the strip", "No labourers", "No coal" were accepted and dropped later. Refused now. The seconds of a Sparrow that must lose a pass first (a strip cut to a short one) said 600 more than it takes.
+5. Dropped on the ground or after three tries: a reason each, over the line.
+6. After a dart the line could turn onto other ground with the old smoke's 8 s long over. They begin again; smoke that stands over 25 m aside is laid again.
+7. Come home on one that rolls was lost.
+
+Found on the way: a line that had begun stayed on the map, and kept our men off it, for as long as a Sparrow that then never came would have taken (`CallSlot.Falls`: the last burst); a bay went on wanting a load whose line was over; a load being hung from the last goods in the store counted as "can't be had".
+Not done as proposed: the reason isn't kept on the line, as nothing reads it there; the window takes it from the aircraft (`CraftView.Why`), which says it from the click on.
+
 ## Left
-Nothing of the issue is knowingly missing.
-- A line called off because its load couldn't be hung in time says only "Called off" (`CraftWhy` has no word for it); its bay says "No shells" or "No labourers".
+Nothing of the issue is knowingly missing. **None of it has been run:** the flight, the timing, a save in mid-pass and online play are unproven.
 - A line has one load. With mixed loads ready and the crew choosing, only those with that load come: the ghost shows how many.
-- Merge with cover and lift: rows of `calls`, the one line each in `CraftFly.cs`, and the three `...Stays` hooks.
+- `CraftView.Why` gives Wait before Why. At great speed the window may look only after the aircraft has begun to wait for the strip: then no reason stands over the line, only "Called off".
+- Merge with cover and lift: rows of `calls`, the one line each in `CraftFly.cs`, the three `...Stays` hooks, the end of `CraftWhy`.
 
 ## For DEV_NOTES
 - A call flown by our own aircraft never goes through the ship's rules: `FliesCall`, and the hooks of `Overhead.cs`.
@@ -115,3 +137,7 @@ Nothing of the issue is knowingly missing.
 - A Rocket bug's mark moves; find it again by its Id (`_rocketMarks[].Id`), never by the place in the list.
 - A new munition that does no harm must be left out of the list at the top of `Dangers` (`SelfCare.cs`), or our men run from it.
 - A row of `calls` or `makes` with a number in it needs its `who` in `settings.json`, or the number check names it.
+- Rounds no man of ours stands behind: `By` -1 (`CraftBurst`). Never 0: body 0 is a man, and the Hive hears from `Stung` where he is.
+- A happening with a Body below nought is an aircraft's (its Number). Any filter by `ManBody` must know that (`Hides`).
+- Why a Sparrow couldn't take a load or leave with it: `Grounded`, one function for the click, the tile and the wait. `LeavesIn` gives `float.MaxValue` for "no way": never clamp it before you have looked.
+- An aircraft in its bay with a Task isn't drawn in again (`GoIn`). To show what it is kept for, set `Call` only.

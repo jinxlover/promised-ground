@@ -698,8 +698,8 @@ Human aircraft. What they are and why: `docs/v0310/20-aircraft-plan.md` 3 to 6. 
 | **Right click** or **Esc** | Puts it away |
 | Left click on the small or the big map | The same, the crew's way in. Refused with "Ours are there" if any of ours is inside. The mouse on the map shows the line first, with the seconds or why not (over the loads, or in the big map's corner) |
 
-The ground shows the line at its true width with an arrow, the man who will point, bugs inside, **ours inside in red rings,** and the seconds, or why not: "Nobody sees it", "No Sparrow ready", "No shells", "Strip cut", "Bugs on the strip". A thin red dashed edge shows how far it is dangerous to ours. A known Rocket bug near turns the line's edge amber. You may still send it.
-Under the tile: "2 ready", "Hanging, 25 s" or "None ready". Each load in the row has the same: a number, seconds, or 0. The load goes back to the crew's choice when Strike is put away. A strike flown for nothing says why over its line for a few seconds: "Bugs gone", "Nobody could see it".
+The ground shows the line at its true width with an arrow, the man who will point, bugs inside, **ours inside in red rings,** and the seconds, or why not: "Nobody sees it", "No Sparrow ready", "No shells", "Strip cut", "Bugs on the strip", "No labourers". A thin red dashed edge shows how far it is dangerous to ours. A known Rocket bug near turns the line's edge amber. You may still send it.
+Under the tile: "2 ready", "Hanging, 25 s" or "None ready". Each load in the row has the same: a number, seconds, or 0. The load goes back to the crew's choice when Strike is put away. A strike flown for nothing says why over its line for a few seconds: "Bugs gone", "Nobody could see it", "Strip cut", "No shells", "Couldn't line up". Come home on a Sparrow that is rolling already: it takes off, lets the line be and comes round to land.
 
 **Cover (Y, 6) and Lift (Y, 7)**
 | Do | What happens |

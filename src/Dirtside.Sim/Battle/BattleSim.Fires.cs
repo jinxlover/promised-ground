@@ -201,13 +201,14 @@ public sealed partial class BattleSim
     /// lying in it are ashed: nothing is left for the carriers (BattleSim.Flame.cs Ash). The picture's fire is the Fire happening. One thread.</summary>
     private void SalvoFire(float x, float z, int by, float at) { var sv = _d.Salvo; if (sv is not null) LeaveFire(x, z, by, at, sv.FireR, sv.FireSeconds, sv.FireHot); }
 
-    /// <summary>v0.3.2 (v032-orbit): SalvoFire's fire with its numbers given (r m, seconds, how hot a second): the Sower's rockets and the shells and bombs from orbit. One thread.</summary>
-    private void LeaveFire(float x, float z, int by, float at, float r, float seconds, float hot)
+    /// <summary>v0.3.2 (v032-orbit): SalvoFire's fire with its numbers given (r m, seconds, how hot a second): the Sower's rockets and the shells and bombs from orbit. One thread.
+    /// v0.3.10 (v0310-strike): ours: our side's though by is nobody (a line no man pointed out): it burns the bugs' works and wakes their nests, and tells them nobody's place.</summary>
+    private void LeaveFire(float x, float z, int by, float at, float r, float seconds, float hot, bool ours = false)
     {
         if (r <= 0 || seconds <= 0) return; var now = _tick * Dt; Air(now);
-        var fire = new Blaze { X = x, Z = z, R = r, Until = now + seconds, Hot = hot, All = true, By = by };
+        var fire = new Blaze { X = x, Z = z, R = r, Until = now + seconds, Hot = hot, All = true, By = by, Ours = ours };
         if (_fireN < _fires.Length) _fires[_fireN++] = fire; else { var soonest = 0; for (var i = 1; i < _fireN; i++) if (_fires[i].Until < _fires[soonest].Until) soonest = i; _fires[soonest] = fire; FiresLost++; }
-        _h.Add(new Happening(HappeningKind.Fire, at, -1, (uint)by < (uint)_b.Length ? _b[by].Id : -1, (ushort)Math.Clamp(seconds, 1, 600), x, z, 0, default, r * 2));
+        _h.Add(new Happening(HappeningKind.Fire, at, -1, (uint)by < (uint)_b.Length ? _b[by].Id : ours ? _b[0].Id /* ours: hidden where no bug watches (Hides) */ : -1, (ushort)Math.Clamp(seconds, 1, 600), x, z, 0, default, r * 2));
     }
 
     /// <summary>Men standing in a fire burn, and want out; so do our wounded lying in it. Build 5: a Sower's fire (All) burns bugs too, and ashes the dead bugs lying in it.</summary>
@@ -234,11 +235,11 @@ public sealed partial class BattleSim
             for (var cx = HashAxis(k.X - r, half); cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
             {
                 var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Bugs || !b.Alive || b.Gone || b.Riding || b.Air > Mo.FlameReach /* v0.3.3 (v033-bomber): a fire on the ground can't reach a flyer */) continue; float dx = b.X - k.X, dz = b.Z - k.Z, reach = r + _d.Kinds[b.Kind].Radius * 0.5f; if (dx * dx + dz * dz > reach * reach) continue;
-                var hot = k.Hot * b.Dice.Range(0.7f, 1.3f); b.Hurt = 1; if (_w is not null && by >= 0) Stung(_houses[b.Group], by);
+                var hot = k.Hot * b.Dice.Range(0.7f, 1.3f); b.Hurt = 1; if (_w is not null && (by >= 0 || k.Ours)) Stung(_houses[b.Group], by);
                 _h.Add(new Happening(HappeningKind.Hit, 0.5f, b.Id, by >= 0 ? _b[by].Id : -1, 255, b.X, b.Z, 0.5f, new Vector3(0, 1, 0), MathF.Min(1, hot / b.Full))); b.Hp -= Mighty(hot, b.Hp);
                 if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByBlast++; FireKill(false); /* v0.1.2 (app): records */ if (_w is not null && by >= 0) Earned(by, b.Kind); Kill(i, new Vector3(0, 1, 0), 0.3f, 0.5f); Ash(i); }
             } }
-        if (_w is null) return; FlameWorks(k.X, k.Z, r, k.Hot * MathF.Max(0, _d.Flamer.VsBuildings), by, 0.5f); /* v0.1.1: the bug works in it burn, once a second (BattleSim.War.BugRules.cs) */ var m = HashSide - 1; int x0 = HashAxis(k.X - r, half), x2 = Math.Min(HashAxis(k.X + r, half), x0 + m), z0 = HashAxis(k.Z - r, half), z1 = Math.Min(HashAxis(k.Z + r, half), z0 + m);
+        if (_w is null) return; FlameWorks(k.X, k.Z, r, k.Hot * MathF.Max(0, _d.Flamer.VsBuildings), by < 0 && k.Ours ? 0 : by, 0.5f); /* v0.1.1: the bug works in it burn, once a second (BattleSim.War.BugRules.cs) */ var m = HashSide - 1; int x0 = HashAxis(k.X - r, half), x2 = Math.Min(HashAxis(k.X + r, half), x0 + m), z0 = HashAxis(k.Z - r, half), z1 = Math.Min(HashAxis(k.Z + r, half), z0 + m);
         for (var cz = z0; cz <= z1; cz++)
             for (var cx = x0; cx <= x2; cx++)
                 for (var j = _lieHead[(cz & m) * HashSide + (cx & m)]; j >= 0;)
@@ -328,5 +329,6 @@ public sealed partial class BattleSim
     }
 }
 
-/// <summary>A fire on the ground left by a Flame bug, or (Build 5) by one of the Sower's rockets: All, it burns bugs as well as men; By, the truck whose rocket lit it.</summary>
-internal struct Blaze { public float X, Z, R, Until, Hot; public bool All; public int By; }
+/// <summary>A fire on the ground left by a Flame bug, or (Build 5) by one of the Sower's rockets: All, it burns bugs as well as men; By, the truck whose rocket lit it.
+/// Ours (v0.3.10, v0310-strike): our side's, whoever By is (LeaveFire).</summary>
+internal struct Blaze { public float X, Z, R, Until, Hot; public bool All; public int By; public bool Ours; }

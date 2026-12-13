@@ -4,7 +4,7 @@ using Told = Dirtside.Sim.Order;
 namespace Dirtside.Sim.Battle;
 
 /// <summary>v0.3.2 (v032-orbit, G01): one call from orbit on its way. On: the slot is used. Stage: <see cref="CallStage"/>. Number: its row in war.json calls; Serial: never reused in a war.
-/// Marker: the body slot of the man pointing it out (-1 none); By: the body whose name its rounds go by (the last man who pointed). X, Z, ToX, ToZ: the stroke (a run's end already at its
+/// Marker: the body slot of the man pointing it out (-1 none); By: the body whose name its rounds go by (the last man who pointed; a Sparrows' line: -1 when nobody did). X, Z, ToX, ToZ: the stroke (a run's end already at its
 /// fixed length). Mark: seconds pointed so far. StageAt: the battle second the stage began. Asked: the battle second it was called (overhead.markMost counts from it). Lands, Until: battle seconds of the first and last landing. Over: the second the lead craft is
 /// over the run's start. ReadyWas: the call's cooldown before this one began (given back when it is called off). Paid*: what it cost, given back when called off.</summary>
 internal struct CallSlot
@@ -18,6 +18,8 @@ internal struct CallSlot
     public CraftLoad Load; public byte Many; public bool Waits, Known, Had, Begun; public float SeeX, SeeZ, DueAt, Unseen, SmokeAt, Of; public CraftWhy Why;
     /// <summary>CrewWay: a plain click, so the way it is flown was the crew's choice, and may be again. Bug: the Id of the Rocket bug whose mark was clicked (0: none).</summary>
     public bool CrewWay; public int Bug;
+    /// <summary>Gone: the battle second its orange smoke is gone. Falls: the battle second the last thing let go over it bursts (0: nothing was).</summary>
+    public float Gone, Falls;
 }
 
 // v0.3.2 (v032-orbit, G01; docs/design/DESIGN.md 14, ARTILLERY.md 5, plan-v032-orbit.md). Calls from the ship in orbit: the player picks a call and draws its shape; the nearest of our men who

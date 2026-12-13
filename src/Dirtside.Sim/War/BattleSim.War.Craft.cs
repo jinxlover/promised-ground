@@ -108,7 +108,9 @@ public sealed partial class BattleSim
     public static string CraftWord(CraftWhy why) => why switch
     {
         CraftWhy.Told => "Called home", CraftWhy.Spent => "Nothing left to drop", CraftWhy.Hit => "Hit, going home", CraftWhy.Unseen => "Nobody could see it", CraftWhy.BugsGone => "Bugs gone", CraftWhy.OursThere => "Ours were there",
-        CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", CraftWhy.NoWayIn => "Too near the edge", CraftWhy.SetDown => "Hit, setting down", _ => ""
+        CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", CraftWhy.NoWayIn => "Too near the edge", CraftWhy.SetDown => "Hit, setting down",
+        CraftWhy.StripShort => StripIsShort, CraftWhy.StripShut => "Ends blocked", CraftWhy.StripBugs => StripBugs, CraftWhy.StripTaken => "Strip in use", CraftWhy.NoHands => WaitHands, CraftWhy.NoShells => WaitShells, CraftWhy.NoCoal => WaitCoal,
+        CraftWhy.NoRockets => WaitRockets, CraftWhy.NoIron => WaitIron, CraftWhy.OnFire => WaitFire, CraftWhy.NoLoad => "No load", CraftWhy.NoLine => "Couldn't line up", /* v0310-strike */ _ => ""
     };
 
     // ---- The men aboard. Where 7, Within the aircraft's Number, Port his seat, Riding; Carrier and his squad's Truck stay -1: an aircraft is nobody's body. Riding and Within keep the other rules off him.

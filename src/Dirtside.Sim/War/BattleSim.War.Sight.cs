@@ -131,7 +131,7 @@ public sealed partial class BattleSim
         {
             HappeningKind.Heave or HappeningKind.Spray or HappeningKind.Gas or HappeningKind.Moulted or HappeningKind.Ground => false,
             HappeningKind.Built or HappeningKind.Wrecked => h.What < _d.Buildings.Length && _d.Buildings[h.What].Whose == Side.Humans,
-            _ => ManBody(h.Body) || ManBody(h.Other),
+            _ => ManBody(h.Body) || ManBody(h.Other) || h.Body <= -FirstCraft, // v0.3.10 (v0310-strike): a shot or a burst of an aircraft's carries its Number, below nought
         };
         switch (h.Kind)
         {

@@ -13,7 +13,7 @@ namespace Dirtside.Sim.Battle;
 //   Smoke          a cloud each.
 //   Rockets        all at the greatest armoured bug beside the line (CraftRocketAway). Also a Billygoat's pods.
 //   Big bomb       one. It buries itself, and goes off craftLoads.seconds later.
-// "By" is a body's place, never an aircraft's: the man who pointed, else body 0. The aircraft's Number goes in Flying.Craft. One thread (StepWar). Nothing is made while the war runs.
+// "By" is a body's place, never an aircraft's: the man who pointed, or -1: nobody did (a Rocket bug known by its trail), and then the bugs learn nobody's place from it (CraftBurst). The aircraft's Number goes in Flying.Craft. One thread (StepWar). Nothing is made while the war runs.
 public sealed partial class BattleSim
 {
     // How a pass is flown: these go with the aircraft and its sight, not with the balance.
@@ -21,6 +21,8 @@ public sealed partial class BattleSim
     private const int RoundsAgain = 3;
     /// <summary>True while a burst of an aircraft's is worked out: against a headquarters it does craft.vsHeart of its harm (BlastWalls).</summary>
     [Save.Made("only while a burst is worked out")] private bool _fromCraft;
+    /// <summary>True while a burst of an aircraft's is worked out that no man of ours pointed out: it stings and is counted as ours, but it points at nobody and is nobody's kill (Nobodys).</summary>
+    [Save.Made("only while a burst is worked out")] private bool _unpointed;
     private float OnHeart(BattleData.BuildingData d) => _fromCraft && d.Does == Purpose.Headquarters ? Math.Clamp(_d.Craft.VsHeart, 0, 1) : 1;
 
     // ---- When and from where
@@ -45,14 +47,17 @@ public sealed partial class BattleSim
         var work = MathF.Max(20, a.Work); if (metres <= 0) return 0; if (speed <= work + 1) return metres / work; float slow = SlowsIn(speed, a), tail = LetAt(load, a) + 40; return metres >= slow + tail ? (metres - slow - tail) / speed + (speed - work) / MathF.Max(0.5f, _d.Craft.Push) + tail / work : metres / ((speed + work) / 2);
     }
 
-    /// <summary>The seconds until Sparrow k is over start, if it is sent now: off the ground, to from, round into the line and along it, or straight in if it comes that way. What is still to be hung isn't counted.</summary>
-    private float GetsTo(int k, Vector2 from, Vector2 start, CraftLoad load)
+    /// <summary>The seconds until Sparrow c is over start, if it is sent now: off the ground, to from, round into the line and along it, or straight in if it comes that way. What is still to be hung isn't counted
+    /// (AsHung: the aircraft as it will be then). float.MaxValue: it has no way off the ground.</summary>
+    private float GetsTo(in CraftSlot c, Vector2 from, Vector2 start, CraftLoad load)
     {
-        ref readonly var c = ref _craft[k]; var a = CraftKindOf(c); var turn = MathF.Max(0.1f, a.Turn); var t = 0f; float x = c.X, z = c.Z, yaw = c.Yaw; var line = MathF.Atan2(start.X - from.X, start.Y - from.Y); var (dx, dz) = MathF.SinCos(line);
-        if (!Aloft(c)) { var roll = 0f; if (c.Doing == CraftDoing.Rolling) { var left = MathF.Max(0, 1 - c.Speed / LiftOff(c, a)); t = RollsFor(c, a) * left; roll = RunOf(c, a) * left; } else { t = MathF.Min(600, LeavesIn(k)); LiftsFrom(c, a, ref x, ref z, ref yaw, ref roll); } t += 3; roll += 200; /* it climbs, straight on */ x += MathF.Sin(yaw) * roll; z += MathF.Cos(yaw) * roll; }
+        var a = CraftKindOf(c); var turn = MathF.Max(0.1f, a.Turn); var t = 0f; float x = c.X, z = c.Z, yaw = c.Yaw; var line = MathF.Atan2(start.X - from.X, start.Y - from.Y); var (dx, dz) = MathF.SinCos(line);
+        if (!Aloft(c)) { var roll = 0f; if (c.Doing == CraftDoing.Rolling) { var left = MathF.Max(0, 1 - c.Speed / LiftOff(c, a)); t = RollsFor(c, a) * left; roll = RunOf(c, a) * left; } else { t = LeavesIn(c); if (t == float.MaxValue) return t; LiftsFrom(c, a, ref x, ref z, ref yaw, ref roll); } t += 3; roll += 200; /* it climbs, straight on */ x += MathF.Sin(yaw) * roll; z += MathF.Cos(yaw) * roll; }
         var to = MathF.Atan2(from.X - x, from.Y - z); var round = MathF.Abs(Angle(yaw, to)) * 0.5f / turn + Dist(x, z, from.X, from.Y) / MathF.Max(20, a.Speed) + MathF.Abs(Angle(to, line)) * 0.5f / turn + TimeIn(Vector2.Distance(from, start), a.Speed, load, a);
         var ahead = (start.X - x) * dx + (start.Y - z) * dz; var aside = MathF.Abs((x - start.X) * dz - (z - start.Y) * dx); var off = MathF.Abs(Angle(yaw, line)); if (ahead > LetAt(load, a) + 150 && aside < ahead * 0.6f && off < 1.6f) round = MathF.Min(round, MathF.Sqrt(ahead * ahead + aside * aside) / 95 + off * 0.5f / turn); return t + round;
     }
+    /// <summary>Sparrow k as it will be when this load hangs under it: so heavy, so long a run.</summary>
+    private CraftSlot AsHung(int k, CraftLoad load) { var c = _craft[k]; var passes = PassesFor(c, load); c.Load = load > CraftLoad.Cannon ? load : CraftLoad.Crew; c.Passes = (byte)passes; return c; }
     /// <summary>Where the run of a Sparrow that still stands would begin now, which way, and how long it is.</summary>
     private void LiftsFrom(in CraftSlot c, BattleData.AircraftData a, ref float x, ref float z, ref float yaw, ref float roll)
     {
@@ -75,7 +80,7 @@ public sealed partial class BattleSim
     private float LineIn(int k, in CallSlot c)
     {
         ref readonly var s = ref _strike[k]; ref readonly var f = ref _craft[k]; var a = CraftKindOf(f); LineWay(c, out var dx, out var dz); var aside = Dist(c.X, c.Z, s.X, s.Z) / MathF.Max(20, a.Work);
-        if (s.Leg >= StrikeLeg.RunsIn) return TimeIn((s.X - f.X) * dx + (s.Z - f.Z) * dz, f.Speed, s.Load, a); var t = GetsTo(k, RunStart(c.X, c.Z, dx, dz, c.Load), new(c.X, c.Z), c.Load) + aside;
+        if (s.Leg >= StrikeLeg.RunsIn) return TimeIn((s.X - f.X) * dx + (s.Z - f.Z) * dz, f.Speed, s.Load, a); var t = MathF.Min(600, GetsTo(s.Leg == StrikeLeg.Hangs ? AsHung(k, s.Load) : f, RunStart(c.X, c.Z, dx, dz, c.Load), new(c.X, c.Z), c.Load)) + aside;
         if (s.Leg == StrikeLeg.Hangs) { t += MathF.Min(600, ReadyIn(k, s.Load)); if (HangarAt(f.Hangar) is var h and >= 0 && f.Goes != CraftGoes.Nowhere) t += WayBack(f, _hangars[h]); } return t;
     }
 
@@ -123,7 +128,7 @@ public sealed partial class BattleSim
     private void RoundAgain(int k)
     {
         ref var c = ref _craft[k]; ref var s = ref _strike[k]; c.Firing = false; c.Doors = 0; if (s.Load == CraftLoad.Cannon && s.Let > 0) { LeavesLine(k); HomeCraft(k, HasOn(c, CraftLoad.Crew) ? CraftWhy.None : CraftWhy.Spent); return; } // half a belt fired is a belt gone
-        if (c.Doing == CraftDoing.Attacking) c.Doing = CraftDoing.Flying; if (++s.Tries > RoundsAgain || LineAt(s.Call) is not (var j and >= 0)) { LeavesLine(k); HomeCraft(k, CraftWhy.NoWayIn); return; }
+        if (c.Doing == CraftDoing.Attacking) c.Doing = CraftDoing.Flying; if (++s.Tries > RoundsAgain || LineAt(s.Call) is not (var j and >= 0)) { LeavesLine(k); HomeCraft(k, CraftWhy.NoLine); return; }
         s.Leg = StrikeLeg.Comes; s.Since = _tick * Dt; ref readonly var line = ref _calls[j]; LineWay(line, out var dx, out var dz); var from = RunStart(line.X, line.Z, dx, dz, line.Load); SendCraft(k, from.X, from.Y);
     }
 
@@ -133,6 +138,8 @@ public sealed partial class BattleSim
         if (_strike[k].Call == 0) return; if (_strike[k].Leg is StrikeLeg.RunsIn or StrikeLeg.Drops) RoundAgain(k);
         if (_strike[k].Leg != StrikeLeg.Comes || LineAt(_strike[k].Call) is not (var j and >= 0)) return; ref var line = ref _calls[j]; if (line.Stage == (byte)CallStage.Off || !LaidAnew(ref line, (line.X + line.ToX) / 2, (line.Z + line.ToZ) / 2)) return;
         if (line.Stage == (byte)CallStage.Marking && !line.Known && WhoPoints(line.X, line.Z, line.ToX, line.ToZ, out var x, out var z) is var i and >= 0) { line.Marker = line.By = i; line.SeeX = x; line.SeeZ = z; } // not pointed out yet: a place on the line as it lies now
+        else if (line.Stage is (byte)CallStage.Falling or (byte)CallStage.Coming && FromLine(line, line.SeeX, line.SeeZ) > 25) PointAnew(ref line); // the smoke stands aside of it now: pointed out again there
+        else if (line.Stage == (byte)CallStage.Coming) { line.SmokeAt = _tick * Dt; line.Of = MathF.Max(_d.Craft.SmokeLeast, LineIn(k, line)); } // other ground lies under it now: the full craft.smokeLeast seconds again, for whoever stands there
     }
 
     /// <summary>One pass of this load is gone.</summary>
@@ -168,13 +175,13 @@ public sealed partial class BattleSim
         while (s.Let < count)
         {
             var m = (s.Let + 0.5f) / count * len; if (along < m - c.Speed * fall) return false; var off = _dice.Range(-scatter, scatter); m += s.Load == CraftLoad.BigBomb ? 0 : _dice.Range(-1, 1) * MathF.Min(2, len / count / 2); float x = Math.Clamp(s.X + dx * m + dz * off, -edge, edge), z = Math.Clamp(s.Z + dz * m - dx * off, -edge, edge);
-            var hook = s.Load == CraftLoad.BigBomb ? 0 : (s.Let % 2 == 0 ? 1 : -1) * (1.4f + s.Let / 2 % 3); CraftDrop(k, (byte)what, kind, new(c.X + dz * hook, c.Y - 1, c.Z - dx * hook), x, z, fall, by, size); s.Let++; Begins(ref line, now + fall); if (s.Load == CraftLoad.BigBomb) line.Until = MathF.Max(line.Until, now + fall + MathF.Max(0, row.Seconds) + 0.2f);
+            var hook = s.Load == CraftLoad.BigBomb ? 0 : (s.Let % 2 == 0 ? 1 : -1) * (1.4f + s.Let / 2 % 3); CraftDrop(k, (byte)what, kind, new(c.X + dz * hook, c.Y - 1, c.Z - dx * hook), x, z, fall, by, size); s.Let++; Begins(ref line, now + fall); if (s.Load == CraftLoad.BigBomb) Begins(ref line, now + fall + MathF.Max(0, row.Seconds) + 0.2f);
         }
         return true;
     }
 
     /// <summary>Something will burst on the line at battle second at: the first of all is when it lands, the last when it is over.</summary>
-    private static void Begins(ref CallSlot c, float at) { if (!c.Begun) { c.Begun = true; c.Lands = at; } c.Until = MathF.Max(c.Until, at); }
+    private static void Begins(ref CallSlot c, float at) { if (!c.Begun) { c.Begun = true; c.Lands = at; } c.Falls = MathF.Max(c.Falls, at); c.Until = MathF.Max(c.Until, at); }
 
     /// <summary>Aircraft k lets something fall from there, to land at x, z in fall seconds.</summary>
     private void CraftDrop(int k, byte what, RoundKind kind, Vector3 from, float x, float z, float fall, int by, float size)
@@ -182,7 +189,7 @@ public sealed partial class BattleSim
         var was = _flyN; Launch(what, x, z, fall, by, MathF.Max(0, size), new RoundFrom(from.X, from.Y, from.Z, _tick * Dt, kind)); if (_flyN > was) _fly[was].Craft = _craft[k].Number;
     }
 
-    /// <summary>One round of an aircraft's 30 mm, from its muzzle to x, z: for a Sparrow's pass and a Billygoat's gun. by: a body's place (who pointed, else 0). Gives the battle second it strikes.</summary>
+    /// <summary>One round of an aircraft's 30 mm, from its muzzle to x, z: for a Sparrow's pass and a Billygoat's gun. by: a body's place (who pointed; -1: nobody). Gives the battle second it strikes.</summary>
     private float CraftRound(int k, Vector3 muzzle, float x, float z, int by)
     {
         var y = _g.Drawn(x, z); var way = new Vector3(x, y, z) - muzzle; var far = MathF.Max(1, way.Length()); var t = MathF.Max(0.05f, far / CannonSpeed); _h.Add(new Happening(HappeningKind.Shot, _dice.Unit() * 0.98f, -_craft[k].Number, -1, CraftShell, muzzle.X, muzzle.Z, muzzle.Y - _g.Drawn(muzzle.X, muzzle.Z), way / far, 30)); Tally.Shots++;
@@ -226,8 +233,8 @@ public sealed partial class BattleSim
     {
         if (!FromCraft(f.What) || f.What == CraftRocket) return; took = true; var row = LoadRow((CraftLoad)(f.What - CraftShell + 1)); if (row is null) return; switch (f.What)
         {
-            case CraftSmokeCan: { var cloud = f; cloud.At = MathF.Max(1, row.Wide); Puff(cloud, at, MathF.Max(1, row.Seconds)); return; }
-            case CraftFireCan: CraftBurst(f.X, f.Z, 0.1f, f.What, f.By, -1, at, 0); LeaveFire(f.X, f.Z, f.By, at, MathF.Max(0.5f, row.Wide / 2), row.Seconds, _d.Flame.Hot); return;
+            case CraftSmokeCan: { var cloud = f; cloud.By = Math.Max(0, f.By); cloud.At = MathF.Max(1, row.Wide); Puff(cloud, at, MathF.Max(1, row.Seconds)); return; }
+            case CraftFireCan: CraftBurst(f.X, f.Z, 0.1f, f.What, f.By, -1, at, 0); LeaveFire(f.X, f.Z, f.By, at, MathF.Max(0.5f, row.Wide / 2), row.Seconds, _d.Flame.Hot, ours: true); return;
             case CraftBigBomb when f.Round != RoundKind.None && row.Seconds > 0: // it has buried itself: a small hole, and then the seconds run
             {
                 GroundCrater(f.X, f.Z, 0.8f, Side.Nobody); _h.Add(new Happening(HappeningKind.Ground, at, -1, -1, (ushort)GroundShape.Crater, f.X, f.Z, 0, default, 0.8f)); var was = _flyN; Launch(CraftBigBomb, f.X, f.Z, row.Seconds, f.By, f.At); if (_flyN > was) _fly[was].Craft = f.Craft; return;
@@ -237,8 +244,8 @@ public sealed partial class BattleSim
         var gr = _d.Ground; var hole = MathF.Min(gr.HoleMost, gr.HolePerRoot * MathF.Cbrt(MathF.Max(0.1f, f.At > 0 ? f.At : row.Kg)) + gr.HoleAdd); GroundScorch(earth, f.X, f.Z, MathF.Max(1, hole * Oh.Scorch), Side.Nobody);
     }
 
-    /// <summary>Blast, for anything an aircraft dropped or fired.</summary>
-    private void CraftBurst(float x, float z, float up, int what, int by, int struck, float at, float size) { _fromCraft = true; Blast(x, z, up, what, by, struck, at, size); _fromCraft = false; }
+    /// <summary>Blast, for anything an aircraft dropped or fired. by below 0: nobody pointed it out (Blast wants a body: it gets 0, and _unpointed).</summary>
+    private void CraftBurst(float x, float z, float up, int what, int by, int struck, float at, float size) { _fromCraft = true; _unpointed = by < 0; Blast(x, z, up, what, Math.Max(0, by), struck, at, size); _fromCraft = _unpointed = false; }
 
     /// <summary>Burst (BattleSim.Rockets.cs), for a rocket of an aircraft's. number: the aircraft's, for the picture.</summary>
     private void CraftRocketBursts(float x, float z, float up, int by, int struck, float at, int number)

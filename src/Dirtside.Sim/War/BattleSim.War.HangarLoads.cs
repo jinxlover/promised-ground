@@ -118,10 +118,10 @@ public sealed partial class BattleSim
     {
         k = -1; var best = float.MaxValue; if (!LoadOpen(load)) return -1; for (var h = 0; h < _hangars.Length; h++)
         {
-            if (HangarOf(h) is not { Stands: true, Doomed: false, Alight: <= 0 } s) continue; for (var b = 0; b < 2; b++)
+            if (HangarOf(h) is not { Stands: true, Doomed: false, Alight: <= 0 }) continue; for (var b = 0; b < 2; b++)
             {
-                ref readonly var y = ref _bays[h * 2 + b]; if (CraftAt(y.Craft) is not (var j and >= 0) || _craft[j].Hp <= 0 || !NeedsRun(CraftKindOf(_craft[j])) || !(InBay(_craft[j], _hangars[h]) || _craft[j].Beside || _craft[j].Goes == CraftGoes.Beside) || _craft[j].Task != CraftTask.None || _strike[j].Call != 0 /* v0310-strike: kept for a line already */ || y.Fixed != CraftLoad.Crew && y.Fixed != load || load > CraftLoad.Cannon && PassesFor(_craft[j], load) <= 0) continue;
-                if (!(Laden(_craft[j]) && _craft[j].Load == load && _craft[j].Passes > 0) && ShortOf(s, JobPrice(load == CraftLoad.Cannon ? BayJob.Belts : BayJob.Hang, _craft[j], load)) != BayWait.None) continue; var t = ReadyIn(j, load) + WayBack(_craft[j], _hangars[h]); if (t < best) { best = t; k = j; }
+                ref readonly var y = ref _bays[h * 2 + b]; if (CraftAt(y.Craft) is not (var j and >= 0) || _craft[j].Hp <= 0 || !NeedsRun(CraftKindOf(_craft[j])) || !(InBay(_craft[j], _hangars[h]) || _craft[j].Beside || _craft[j].Goes == CraftGoes.Beside) || _craft[j].Task != CraftTask.None || _strike[j].Call != 0 /* v0310-strike: kept for a line already */ || y.Fixed != CraftLoad.Crew && y.Fixed != load || Grounded(j, load) != CraftWhy.None /* v0310-strike: it can't be hung, or it couldn't leave with it */) continue;
+                var t = ReadyIn(j, load) + WayBack(_craft[j], _hangars[h]); if (t < best) { best = t; k = j; }
             }
         }
         if (k < 0) return -1; if (begin) { ref var y = ref _bays[BayOf(k)]; if (y.Job is BayJob.Hang or BayJob.TakeOff && y.Hangs != load) JobStops(ref y, HangarOf(BayOf(k) / 2)); y.Want = load; } return best;
