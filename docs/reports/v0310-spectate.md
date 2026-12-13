@@ -98,6 +98,7 @@ The script was followed for thirty minutes of battle, with everything that can b
 | A wave's nest raised in the very second its place became free was still the Hive's own, or wild | Real, seldom. The script let go of it at once. `SceneRaised` clears what the Hive kept of the last nest there |
 | For each aircraft that stands in its hangar the window made the whole list of building kinds twice in every frame (the mouse over the land), and for each labourer near a hangar whenever the ground crew may speak | Real: time and garbage, in every war, more with each aircraft. It reads the list `WarSight` keeps (`CraftHand.Roofed`, `CommentAir.Roofed`) |
 | A labourer killed while he drew his trolley spun half round in one tick as he fell | Real. He falls the way he was turned (`CrowdTrolley`) |
+| One who only went down wounded at his trolley still spun about on the ground | Real: only the dead were kept. Whoever can't turn himself (dead, wounded, hurt, thrown down, getting up) stays as he was turned. Crawling to cover he comes round slowly. Held, dragged, carried or aboard, he lies as the rules have him. A knock back or aside plays the fall that fits the way he is drawn |
 | Strip gone: no more aircraft | Not real: nothing but the player takes a strip down. It is holed and mended |
 | Lists that fill: aircraft, wrecks, rounds, darts, smoke, voices, labels, notes, log, recording | Not real: each is fixed or has an end, and says so when something finds no room |
 
