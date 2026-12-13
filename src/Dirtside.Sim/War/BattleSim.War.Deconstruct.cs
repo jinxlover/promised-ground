@@ -115,7 +115,7 @@ public sealed partial class BattleSim
     private void Mark(Structure s)
     {
         if (s.Ruin || s.Side != Side.Humans || Fixed(s) || Cradled(s) /* v0.3.5 (v035-raid): a young in its cradle is never taken down */ /* v0.3.3 (v033-ages) */) return; LeaveAideLine(s);
-        if (s.Built < 1) { TakeDown(s, 1); return; }
+        if (s.Built < 1 && !StripStarted(s) /* v0310-strip: a strip with something laid (being made longer, or mended) is taken down as what stands */) { TakeDown(s, 1); return; }
         if (!s.Doomed) { s.Doomed = true; s.Undo = 0; s.Version++; }
     }
 

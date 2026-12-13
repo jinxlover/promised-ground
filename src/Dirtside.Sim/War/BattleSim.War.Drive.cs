@@ -325,6 +325,7 @@ public sealed partial class BattleSim
                 want = d.Waited > k.WaitMost ? MathF.Min(want, k.Creep) : 0;
             }
             else { d.Clear += Dt; if (d.Clear > 1) { d.Waited = 0; if (d.Says == DriveSaysWaiting) d.Says = 0; } }
+            if (_stripRed != 0 && b.Side == Side.Humans && AtRedLamp(b.X, b.Z, MathF.Sin(travel), MathF.Cos(travel), k.Long * 0.5f, d.V * d.V / (2 * MathF.Max(0.5f, k.Brake)) + 2)) { want = 0; d.Clear = 0; d.Says = DriveSaysWaiting; } // v0310-strip: it waits at the edge of an airstrip whose lamps are red
             if (back) want = -want;
             if (d.Says is DriveSaysTurning) d.Says = 0; if (back && d.Says == 0) d.Says = DriveSaysReversing; else if (!back && d.Says == DriveSaysReversing) d.Says = 0;
         }
@@ -581,13 +582,14 @@ public sealed partial class BattleSim
             if (best < 0) break;
             {
                 ref var b = ref _b[first + best]; ref var d = ref _drive[best]; var k = DK(b.Kind); var (lx, lz, rx, rz) = Wheels4(b, k); var soft = SoftAt(d.Wet, b.X, b.Z);
-                if (e is not null)
+                var onStrip = OnStrip(b.X, b.Z); // v0310-strip: an airstrip takes no ruts and never becomes a road
+                if (e is not null && !onStrip)
                 {
                     if (!k.Wheels && MathF.Abs(d.YawRate) > 0.25f && MathF.Abs(d.V) < 0.5f) GroundWear(e, b.X, b.Z, k.Long * 0.5f, k.Churn, true, b.Side); // a pivot churns a ring
                     else if (soft > 0.3f) { if (!Trenched(d.RutLX, d.RutLZ, lx, lz)) GroundRut(e, d.RutLX, d.RutLZ, lx, lz, k.RutWidth * 0.5f, b.Side); if (!Trenched(d.RutRX, d.RutRZ, rx, rz)) GroundRut(e, d.RutRX, d.RutRZ, rx, rz, k.RutWidth * 0.5f, b.Side); } // never across a trench: it dips through harmlessly (board q57)
                     else { GroundWear(e, (d.RutLX + lx) * 0.5f, (d.RutLZ + lz) * 0.5f, k.RutWidth, k.RutPress, true, b.Side); GroundWear(e, (d.RutRX + rx) * 0.5f, (d.RutRZ + rz) * 0.5f, k.RutWidth, k.RutPress, true, b.Side); }
                 }
-                if (b.VX * b.VX + b.VZ * b.VZ > 4) w.Ways.Wear(b.X, b.Z, 4); // wheels make roads (as before)
+                if (b.VX * b.VX + b.VZ * b.VZ > 4 && !onStrip) w.Ways.Wear(b.X, b.Z, 4); // wheels make roads (as before)
                 d.RutLX = lx; d.RutLZ = lz; d.RutRX = rx; d.RutRZ = rz;
             }
         }

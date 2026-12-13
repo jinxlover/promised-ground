@@ -15,8 +15,11 @@ internal struct CraftSlot
 }
 
 /// <summary>One strip (v0310-strip). Number: its building's (0: free). Height, ToHeight: the levelled plane at its two ends, metres above sea level. Laid, Broken: a bit for each piece from X, Z on.
-/// Longest: its longest sound run (m), worked out only when a bit changes. Rolls: the Number of the aircraft that has it (0 none). KeepUp: how many Sparrows circle.</summary>
-internal struct StripSlot { public int Number; public float X, Z, ToX, ToZ, Height, ToHeight, Longest; public uint Laid, Broken; public StripState State; public int Rolls; public byte KeepUp; }
+/// Longest: its longest sound run (m), worked out only when a bit changes. Rolls: the Number of the aircraft that has it (0 none). KeepUp: how many Sparrows circle.
+/// v0310-strip: Levelled, Stoned, Paid: a bit for each piece whose ground is levelled, whose stone lies, that was paid for. Piece: how long one piece is (m; kept, as strip.json's may change).
+/// With Rolls only: DueAt, the battle second it begins to roll or touches down; DueFrom, DueTo, the metres of the strip it needs.</summary>
+internal struct StripSlot { public int Number; public float X, Z, ToX, ToZ, Height, ToHeight, Longest; public uint Laid, Broken; public StripState State; public int Rolls; public byte KeepUp;
+    public uint Levelled, Stoned, Paid; public float Piece, DueAt, DueFrom, DueTo; }
 
 /// <summary>One hangar (v0310-hangar). Number, Strip: the buildings' (0: free, none). Its two bays are places 2k and 2k + 1 of the bays' list.</summary>
 internal struct HangarSlot { public int Number, Strip; }

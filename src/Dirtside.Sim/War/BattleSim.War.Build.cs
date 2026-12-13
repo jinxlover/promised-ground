@@ -21,7 +21,7 @@ public sealed partial class BattleSim
                 if (!_aideGives) _lastPlaced = -1; // v0.3.2 (v032-workers, review): a refused placing sends nobody to the one before
                 if (o.Force) { ImproveOrder(o); break; } // v0.1.2 (ui-build W4; B13 gap 47): Improve, the better kind built over one of ours in place (BattleSim.War.BuildUi.cs)
                 if (!_onWallSnapped && OnWallOrder(o, out var onWall)) { _onWallSnapped = true; try { GiveWar(onWall); } finally { _onWallSnapped = false; } break; } // v0.3.4 (v034-walls): a gate (or a tower) is snapped onto our wall by the host (BattleSim.War.Walls.cs)
-                var g = CanBuild(o); if (!g.Can || _d.Buildings[o.What].Whose != Side.Humans) return; /* Build 5 (item 9): placed before it can be paid; it waits for goods (PayWaiting) */ var d = _d.Buildings[o.What];
+                var g = CanBuild(o); if (!g.Can || _d.Buildings[o.What].Whose != Side.Humans) return; if (_d.Buildings[o.What].Does == Purpose.Airstrip) { StripDrawOrder(new Told(OrderKind.StripDraw, -1, o.X, o.Z, o.ToX, o.ToZ, What: -1)); return; } /* v0310-strip: never a plain line */ /* Build 5 (item 9): placed before it can be paid; it waits for goods (PayWaiting) */ var d = _d.Buildings[o.What];
                 var line = Lined(d); var len = line ? LineLength(o) : 0; var price = line ? LineCost(d, len) : d.Cost;
                 if (!Room()) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) return; if (!_aideGives) _lastPlaced = s.Number; s.Long = len; WallPlaced(s); /* v0.3.4 (v034-walls): a wall's inside; the cribs under a gate or tower a gap */ // v0.3.2 (v032-workers, G02): Labour Dir 2 sends the labourers in hand to it
                 if (d.Does == Purpose.Works && s.Recipe >= 0 && (_d.Recipes[s.Recipe].Raises is not null || _d.Recipes[s.Recipe].Makes is Good.Howitzer or Good.Mortar)) s.Recipe = -1; // v0.1.2 (3-hour run issue 6): a new gun works starts on "Nothing to make"
@@ -148,9 +148,9 @@ public sealed partial class BattleSim
         if (_w is null || (uint)o.What >= (uint)_d.Buildings.Length || !float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new BuildGuess(false, "Nothing like that", -1, 0, false); var d = _d.Buildings[o.What]; var line = Lined(d);
         if (!placed && d.OnWall > 0 && d.Whose == Side.Humans && d.CanBuild) return CanGate(o, ignore); // v0.3.4 (v034-walls): a gate onto a wall (a tower may) (BattleSim.War.Walls.cs)
         var pay = CanPay(d.Whose, line ? LineCost(d, LineLength(o)) : d.Cost); BuildGuess No(string why, int by = -1) => new(false, why, -1, d.Seconds, pay, Blocker: by); // Build 5 (join W3): by = the building in the way, outlined by ghosts
-        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No(NeedsResearch);
+        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No(NeedsResearch); if (d.Does == Purpose.Airstrip) return StripBuildGuess(o); /* v0310-strip (BattleSim.War.AirstripPlace.cs) */
         if (!line && NeedsInfluence(d) && !InInfluence(o.X, o.Z)) return new BuildGuess(false, OutsideWords, -1, d.Seconds, pay, Outside: true); // Build 5 (C6): after the lock, before grid and ground; lines skip it
-        if (!Room()) return No("No more buildings fit");
+        if (!Room()) return No("No more buildings fit"); { var on = d.Whose == Side.Humans ? StripUnder(o, d, line) : -1; if (on >= 0) return No(OnStripWords, on); } // v0310-strip: nothing of ours is built on an airstrip
         if (line)
         {
             var a = new Vector2(o.X, o.Z); var b = new Vector2(o.ToX, o.ToZ); var len = Vector2.Distance(a, b); if (len > _d.Builders.Longest) return No($"Too long: at most {_d.Builders.Longest:0} m");
@@ -248,6 +248,7 @@ public sealed partial class BattleSim
             if (s.Long > 0) // Build 5 (item 6): a line grows stretch by stretch (BattleSim.War.Stretches.cs)
             {
                 if (s.Machine > 0) { Pieces(s); var m0 = 0; while (m0 < StretchCount(s) - 1 && StretchDone(s, m0)) m0++; s.Mach![m0] += s.Machine; s.Machine = 0; } // a Plough's work not yet on a stretch
+                if (IsStrip(s)) StripPay(s); // v0310-strip: each piece is paid when it is begun
                 var share = GrowLine(s, out var tm); var ploughed = PloughOn(s); s.Hands = 0; s.Busy = MathF.Min(1, tm + (ploughed ? 1 : 0)); s.Teams = (int)MathF.Ceiling(tm - 0.05f) + (ploughed ? 1 : 0); s.GainNow = share; s.Why = share > 0 || ploughed ? "" : WhyWaits(s, any); // Build 5: a Plough's scoops land at its bites
                 if (share > 0 || s.Built >= 1) Lay(s); if (s.Built >= 1) { s.Busy = 0; s.Teams = 0; s.GainNow = 0; Finish(s); w.CoverVersion++; } continue;
             }
@@ -262,7 +263,7 @@ public sealed partial class BattleSim
     /// the pieces passed laid at once (<see cref="Lay"/>), so the cut grows bucket by bucket; finished, it is finished here. Returns the metres dug. One thread.</summary>
     private float PloughDig(Structure s, int k, float metres)
     {
-        Pieces(s); var n = StretchCount(s); if ((uint)k >= (uint)n || s.Built >= 1) return 0; var add = MathF.Min(StretchLong(s, k) - s.Got![k], MathF.Max(0, metres)); if (add <= 1e-4f) return 0;
+        Pieces(s); var n = StretchCount(s); if ((uint)k >= (uint)n || s.Built >= 1 || IsStrip(s) && metres > 0 && !StripPays(s, k) /* v0310-strip: each piece is paid when it is begun */) return 0; var add = MathF.Min(StretchLong(s, k) - s.Got![k], MathF.Max(0, metres)); if (add <= 1e-4f) return 0;
         s.Got[k] += add; var got = 0f; for (var j = 0; j < n; j++) got += s.Got[j]; s.Built = got >= s.Long - 1e-3f ? 1 : MathF.Min(0.9999f, got / MathF.Max(0.1f, s.Long));
         s.Why = ""; Lay(s); if (s.Built >= 1) { s.Busy = 0; s.Teams = 0; s.GainNow = 0; Finish(s); _w!.CoverVersion++; }
         return add;
@@ -471,7 +472,7 @@ public sealed partial class BattleSim
         }
         else { if (q.Heaped >= _d.Builders.Kit) return false; lx = t.X + MathF.Sin(q.Arc); lz = t.Z + MathF.Cos(q.Arc); }
         if (!GoTo(i, ref b, t.X, t.Z, -1, _d.Kinds[b.Kind].Run * b.Pace, 1.2f)) { Do(ref b, Act.Run); return true; }
-        if ((lx - b.X) * (lx - b.X) + (lz - b.Z) * (lz - b.Z) > 0.01f) b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(lx - b.X, lz - b.Z), 4 * Dt); var digs = DigsAt(t.Other) && site is not { Doomed: true } || HoleToFill(site); /* v0.1.1: a bug hole is filled with shovels */ Do(ref b, digs ? Act.Dig : Act.Work); // Build 4: lines and heaps are dug with a shovel (Act.Dig); the rest is Work
+        if ((lx - b.X) * (lx - b.X) + (lz - b.Z) * (lz - b.Z) > 0.01f) b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(lx - b.X, lz - b.Z), 4 * Dt); var digs = DigsAt(t.Other) && site is not { Doomed: true } || HoleToFill(site) || StripDigs(site, b.X, b.Z) /* v0310-strip: earth and stone */; /* v0.1.1: a bug hole is filled with shovels */ Do(ref b, digs ? Act.Dig : Act.Work); // Build 4: lines and heaps are dug with a shovel (Act.Dig); the rest is Work
         if ((_tick + i) % ISimView.TicksPerSecond == 0)
         {
             // Engineers 1 a man (4 a team); a squad's engineer builders.squadEngineer of a team; a rifleman beside him works.mateShare of that, only while his engineer digs near; a worker builders.handDig of an Engineer.
@@ -554,7 +555,7 @@ public sealed partial class BattleSim
     /// <summary>A price of nothing at all (trench and bank lines): such an order is never waiting.</summary>
     private static bool Free(in Cost c) { for (var g = 1; g < WarState.Goods; g++) if (c[(Good)g] > 0) return false; return true; }
     /// <summary>What an ordered building costs: its row's price, a line by its length.</summary>
-    private Cost PriceOf(Structure s) { var d = KindOf(s); return Lined(d) ? s.Improves >= 0 && PlatingRow(d) ? PlatePrice(d, s.Long) : LineCost(d, s.Long) : d.Cost; } // v0.3.5 (v035-siege, C14): a plating outline costs the plated row's line less the wall's (BattleSim.War.Plating.cs)
+    private Cost PriceOf(Structure s) { var d = KindOf(s); if (d.Does == Purpose.Airstrip) return StripPrice; /* v0310-strip: its next piece (what was paid for it: StripPaidFor) */ return Lined(d) ? s.Improves >= 0 && PlatingRow(d) ? PlatePrice(d, s.Long) : LineCost(d, s.Long) : d.Cost; } // v0.3.5 (v035-siege, C14): a plating outline costs the plated row's line less the wall's (BattleSim.War.Plating.cs)
     /// <summary>Builders' work landed on it since the last count (men, a Plough, on any stretch).</summary>
     private static bool Worked(Structure s)
     {
@@ -567,7 +568,7 @@ public sealed partial class BattleSim
     private void PayWaiting()
     {
         var w = _w!; _waiting ??= new int[WarState.Most]; var n = 0;
-        foreach (var s in w.Buildings) if (s.Waiting && !s.Ruin && s.Side == Side.Humans && s.Built < 1 && n < _waiting.Length) _waiting[n++] = s.Slot;
+        foreach (var s in w.Buildings) if (s.Waiting && !s.Ruin && s.Side == Side.Humans && s.Built < 1 && n < _waiting.Length && !IsStrip(s) /* v0310-strip: StripPay */) _waiting[n++] = s.Slot;
         if (n == 0) return;
         for (var i = 1; i < n; i++) { var v = _waiting[i]; var key = w.Buildings[v].Number; var j = i - 1; while (j >= 0 && w.Buildings[_waiting[j]].Number > key) { _waiting[j + 1] = _waiting[j]; j--; } _waiting[j + 1] = v; } // in the order placed
         for (var g = 1; g < WarState.Goods; g++) _stock[g] = Stored(Side.Humans, (Good)g);

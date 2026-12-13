@@ -16,7 +16,9 @@ public static class AskMore
     public const AskKind GuessCall = (AskKind)24;
     /// <summary>v0.3.9 (protocol 8; contract two; v039-think): what one of the guest's own bodies has in mind: u8 has, then a ThoughtNow.</summary>
     public const AskKind Thought = (AskKind)25;
-    public const byte Last = 25;
+    /// <summary>v0.3.10 (protocol 9; v0310-strip): GuessStrip (an order) answered with a StripGuess (the ship's guest only).</summary>
+    public const AskKind GuessStrip = (AskKind)26;
+    public const byte Last = 26;
 }
 
 /// <summary>The guest's answers, per question. Any thread; its own lock.</summary>
@@ -153,6 +155,7 @@ public sealed class AskHost
                         var n = Math.Clamp(w.CopyLineWay(line, _points), 0, _points.Length); reply.List<Vector2>(_points.AsSpan(0, n)); return true;
                     }
                 case AskMore.GuessCall: { if (!TakeOrder(r, out var o)) return false; reply.One(_war.GuessCall(_far, o)); return true; } // v0.3.2 (contract; v032-orbit)
+                case AskMore.GuessStrip: { if (!TakeOrder(r, out var o)) return false; reply.One(_war.GuessStrip(_far, o)); return true; } // v0310-strip
                 case AskMore.RoundsNear: { if (!Place(r, out var x, out var z)) return false; var reach = r.F32(); if (!float.IsFinite(reach) || reach < 0 || reach > _half * 2) return false; reply.VarI32(w.RoundsNear(x, z, reach)); return true; }
                 default: return false;
             }

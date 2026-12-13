@@ -328,8 +328,9 @@ questions a second (every one is answered by one host message). It answers `InNe
 | 23 RoundsNear | f32 x, z, reach | zigzag varint |
 | 24 GuessCall | order as in frame 6 (kind `Call`) | `CallGuess` (v0.3.2; the ship's guest only, a bug guest gets the default) |
 | 25 Thought | i32 body (seen, of one of the guest's own groups) | u8 has, then `ThoughtNow` if has (v0.3.9) |
+| 26 GuessStrip | order as in frame 6 (kind `StripDraw`) | `StripGuess` (v0.3.10; the ship's guest only, a bug guest gets the default) |
 
-Kinds 15-24 are mp-netwar's and later (`AskMore`); `AskKind` names 0-14.
+Kinds 15-26 are mp-netwar's and later (`AskMore`); `AskKind` names 0-14.
 
 **Orders.** The guest sends its orders first, then its steering (at most `match.steerPerSecond`, the keys held between two Steers
 kept), together at most `match.ordersPerSecond` on average (a bucket of a quarter second's worth). The host takes orders in turn,
@@ -531,3 +532,5 @@ Everything here is empty until the track named fills it. Nobody raises the numbe
   or how many. `AskSend` (the last kind): Group the request's Number, Dir the load. `Call` takes a squad of the ship's in Group when its kind is Cover or Lift (else -1), and the load, or 0 land and 1 ropes, in Dir.
 - **The highest Dir** is 8 for `Call`, `CraftDo` and `AskSend` (`MostDir`); a host drops an order above it without a word.
 - **Ground op 11 Level** (section 11): one for each piece of a strip.
+- **v0310-strip, still protocol 9** (not released yet): ask 26 `GuessStrip` (7.2); `StripNow` grew at its end by Levelled, Stoned, PieceLong, Red and Work0 to Work3 (a byte a piece). A bug guest gets a strip it knows with
+  its pieces and planes only: State 0, Longest 0, Rolls -1, KeepUp 0, Red false, Work 0.

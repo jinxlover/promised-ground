@@ -325,6 +325,9 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     // v0.3.10 (protocol 9; contract)
     public int CopyCraft(Span<CraftView> into) { var n = Math.Min(_vcn, into.Length); _vc.AsSpan(0, n).CopyTo(into); return n; }
     public int CopyStrips(Span<StripNow> into) => Copy(_strips, into);
+    /// <summary>v0310-strip: no answer yet: can't, with no words; the ghost shows the line it drew.</summary>
+    public StripGuess GuessStrip(in Order draw) { var w = _ask.Begin(AskMore.GuessStrip); FrameWriter.OrderBody(w, draw); return Read(_ask.Answer(Clock), static r => r.One<StripGuess>(), NoStripYet); }
+    private static readonly StripGuess NoStripYet = new(false, "", 0, 0, 0, 0, 0, false, false, 0, 0, 0, 0, 0, 0, 0, default, 0, false);
     public int CopyHangars(Span<HangarNow> into) => Copy(_hangars, into);
     public int CopyAsks(Span<AskNow> into) => Copy(_asks, into);
     public int CopyBurntWoods(Span<BurntWood> into) => Copy(_burntWoods, into);

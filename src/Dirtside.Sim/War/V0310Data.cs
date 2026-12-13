@@ -57,10 +57,10 @@ public sealed partial class BattleData
     public sealed record ClinkerData(float Heat = 3, float Burns = 2, float Late = 100, float Fire = 6);
     /// <summary>The strip itself.</summary>
     public sealed record AirstripData(int Most = 8, float Piece = 30, float Wide = 24, float Level = 36, float Light = 420, float Full = 600, float Longest = 900, float Slope = 0.015f,
-        float Cut = 2.5f, float Bank = 6, float Open = 12, float OpenFar = 300, int Iron = 4, int Stone = 8, float Work = 60, float Earth = 5, float MendWork = 20, int MendIron = 1,
-        int MendStone = 2, float Crater = 1, float Gap = 8, float Landing = 20, float Lamp = 12);
+        float Cut = 2.5f, float Bank = 6, float Open = 12, float OpenFar = 300, float OpenWide = 30, int Iron = 4, int Stone = 8, float Work = 60, float LevelWork = 20, float StoneWork = 20, float Earth = 5, float MendWork = 20, int MendIron = 1,
+        int MendStone = 2, float Crater = 1, float Gap = 8, float Landing = 20, float Lamp = 12, int WayCost = 4);
     /// <summary>A hangar beside the strip.</summary>
-    public sealed record HangarData(int Most = 32, float Lane = 14, float Apron = 20, int Shells = 120, int Coal = 80, int Rockets = 24);
+    public sealed record HangarData(int Most = 32, float Lane = 14, float Apron = 20, float Deep = 22, int Shells = 120, int Coal = 80, int Rockets = 24);
     /// <summary>The Rocket bug and its darts.</summary>
     public sealed record SnufferData(int Darts = 4, float Regrow = 90, int Coal = 10, int Food = 15, float Gap = 3, int InAir = 12, int AtOnce = 2, float Slow = 60, float Fast = 220,
         float Push = 2.5f, float Reach = 700, float Least = 60, float Turn = 1.2f, float Damage = 500, float Feels = 900, float FeelsNight = 1200, float Low = 15, float LowFrom = 250,
