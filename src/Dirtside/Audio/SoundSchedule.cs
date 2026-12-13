@@ -36,11 +36,22 @@ public sealed record Cue(SoundDef Def, float Time, Vector3 Position, int Seed, s
     /// <summary>A big blast near the ears: when it is heard the ducking bus pushes the small sounds and the music down.</summary>
     public bool Ducks { get; set; }
 
+    /// <summary>v0.3.10: how fast it moves (m/s, scene time) and the scene time it was at <see cref="Position"/>: between two words from the game the mixer carries it on.
+    /// Nothing of a live sound that stands still is worked out from these.</summary>
+    public Vector3 Velocity { get; set; }
+    public float At { get; set; }
+    /// <summary>v0.3.10: a live loop that begins and ends as it happens (a rocket's burn): its beginning and its end take the time sound needs to the ears, as a
+    /// one-shot does. An engine or a fire that only comes near enough to be kept starts at once.</summary>
+    public bool Arrives { get; set; }
+    /// <summary>v0.3.10: a one-shot that rides on something (<see cref="Mixer.Ride"/>): it is moved as it plays, and never joins another sound.</summary>
+    public bool Rides { get; set; }
+
     /// <summary>Becomes a copy of <paramref name="c"/> (the mixer's pooled cues).</summary>
     public Cue CopyFrom(Cue c)
     {
         (Def, Time, Position, Seed, Label) = (c.Def, c.Time, c.Position, c.Seed, c.Label);
         (GainDb, Pitch, Until, FadeIn, Control, Positional, Pan, Persistent, Ducks) = (c.GainDb, c.Pitch, c.Until, c.FadeIn, c.Control, c.Positional, c.Pan, c.Persistent, c.Ducks);
+        (Velocity, At, Arrives, Rides) = (c.Velocity, c.At, c.Arrives, c.Rides);
         return this;
     }
 

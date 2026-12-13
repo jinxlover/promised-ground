@@ -1,0 +1,159 @@
+{
+ "_": "What the sound model is asked for (tools/audio/model.py). 'from': the recording it starts from (cut.py's way of writing one); 'change': how far it may leave it, 1 is from the words alone.",
+ "billygoat_start": {
+  "words": "Close recording of a heavy twin ducted fan aircraft starting up, turbine whine rising, large ringed fans winding up from slow to fast, outdoors, no music, no voices",
+  "seconds": 12,
+  "tries": 8,
+  "from": [
+   "G36-02@8",
+   "R02-45@.4"
+  ],
+  "change": 0.7
+ },
+ "billygoat_near": {
+  "words": "Close recording of a heavy twin ducted fan aircraft hovering, steady, short fast blades in rings, turbine whine, outdoors, no music, no voices",
+  "seconds": 26,
+  "tries": 16,
+  "from": [
+   "G36-19@3.2",
+   "R03-02@4",
+   "G36-22@12"
+  ],
+  "change": 0.65
+ },
+ "lifter_start": {
+  "words": "Four large ducted fan engines of a heavy transport aircraft winding up one after another, deep turbine whine rising, close, outdoors, no music, no voices",
+  "seconds": 14,
+  "tries": 8,
+  "from": [
+   "G07-04@3.6",
+   "G36-02@8"
+  ],
+  "change": 0.7
+ },
+ "lifter_near": {
+  "words": "Close recording of a huge transport aircraft with four large ducted fans hovering, deep low steady throb, fans beating against each other, turbine whine, outdoors, no music, no voices",
+  "seconds": 26,
+  "tries": 16,
+  "from": [
+   "G36-08@10",
+   "G07-18@7",
+   "G05-13@14"
+  ],
+  "change": 0.65
+ },
+ "rope_out": {
+  "words": "A heavy thick rope thrown out, uncoils and slaps the ground, dry, close, no music, no voices",
+  "seconds": 2.5,
+  "tries": 10
+ },
+ "rope_slide": {
+  "words": "A man sliding fast down a thick rope with leather gloves, rope friction, dry, close, no music, no voices",
+  "seconds": 4,
+  "tries": 12
+ },
+ "aabug_idle": {
+  "words": "A huge insect at rest breathing slowly, gas bubbling wetly under shell plates, close, dry, no music, no voices",
+  "seconds": 26,
+  "tries": 8
+ },
+ "aabug_idle_b": {
+  "words": "A huge insect at rest breathing slowly, gas bubbling wetly under shell plates, close, dry, no music, no voices",
+  "seconds": 26,
+  "tries": 8,
+  "from": [
+   "G39-02@3.4",
+   "G39-25@5"
+  ],
+  "change": 0.7
+ },
+ "aabug_rise": {
+  "words": "Large insect wings winding up fast under a wet membrane, buzz rising in pitch, close, dry, no music, no voices",
+  "seconds": 3.5,
+  "tries": 16
+ },
+ "aabug_rise_b": {
+  "words": "A giant cicada winding up, rattling buzz rising fast in pitch and loudness, taut membrane, close, dry, no music, no voices",
+  "seconds": 3.5,
+  "tries": 8,
+  "from": [
+   "fs/435589@5"
+  ],
+  "change": 0.75
+ },
+ "aamissile_near": {
+  "words": "A fast flying rocket with burning hiss and a high insect whine, steady, close, no music, no voices",
+  "seconds": 16,
+  "tries": 12
+ },
+ "aamissile_near_b": {
+  "words": "A fast flying rocket with burning hiss and a high insect whine, steady, close, no music, no voices",
+  "seconds": 16,
+  "tries": 8,
+  "from": [
+   "fs/435589@0",
+   "R01-30@.7"
+  ],
+  "change": 0.7
+ },
+ "aamissile_far": {
+  "words": "A distant hissing rocket in flight with a thin insect whine, steady, far away, outdoors, no music, no voices",
+  "seconds": 16,
+  "tries": 12
+ },
+ "aamissile_far_b": {
+  "words": "A small rocket flying far away, low hissing roar with a faint insect buzz inside it, steady, distant, outdoors, no music, no voices",
+  "seconds": 16,
+  "tries": 12,
+  "from": [
+   "R01-30@.7",
+   "G43-13@29"
+  ],
+  "change": 0.8
+ },
+ "aamissile_spent": {
+  "words": "A small rocket burning out, sputtering, hiss dying away, then dropping, close, dry, no music, no voices",
+  "seconds": 4,
+  "tries": 14
+ },
+ "aabug_grow": {
+  "words": "Wet flesh stretching and swelling slowly, slime, small shell cracks, close, dry, no music, no voices",
+  "seconds": 5.5,
+  "tries": 14
+ },
+ "fans_fall": {
+  "words": "A damaged ducted fan aircraft falling out of the sky, fans out of step, engine failing, howling, getting closer, no music, no voices",
+  "seconds": 9,
+  "tries": 12
+ },
+ "fans_fall_b": {
+  "words": "A damaged ducted fan aircraft falling out of the sky, fans out of step, engine failing, howling, no music, no voices",
+  "seconds": 9,
+  "tries": 8,
+  "from": [
+   "R02-40@54",
+   "G36-03@120"
+  ],
+  "change": 0.7
+ },
+ "sparrow_hurt": {
+  "words": "A damaged jet engine running rough, coughing, grinding metal, steady, close, no music, no voices",
+  "seconds": 26,
+  "tries": 8,
+  "from": [
+   "R16-52@1",
+   "G40-11@10"
+  ],
+  "change": 0.7
+ },
+ "rocket_fly": {
+  "words": "A solid fuel rocket motor burning steadily in flight, roar and hiss, close, no music, no voices",
+  "seconds": 16,
+  "tries": 12
+ },
+ "fire_bomb_near": {
+  "words": "A fire bomb bursting into a huge rolling fireball, deep whoof, flames, outdoors, close, no music, no voices",
+  "seconds": 7,
+  "tries": 10
+ }
+}
