@@ -7,8 +7,9 @@ namespace Dirtside.Audio;
 public sealed class SoundTake(short[] samples, int rate = SoundBank.Rate)
 {
     private const float Unit = 1f / 32768f;
+    private readonly short[] _s = samples;
     private float _peakAt = -1f;
-    public short[] Samples { get; } = samples;
+    public short[] Samples => _s;
     public int Rate { get; } = rate;
     public int Length => Samples.Length;
     /// <summary>Its own samples for each one of the mixer's (1, or 0.5 at 24 kHz).</summary>
@@ -25,15 +26,44 @@ public sealed class SoundTake(short[] samples, int rate = SoundBank.Rate)
     }
 
     /// <summary>The level at <paramref name="pos"/> samples in (not below 0). Past the end: silence, or round again for a loop.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public float At(double pos, bool loop)
     {
-        var s = Samples;
+        var s = _s;
         var i = (int)pos;
         var t = (float)(pos - i);
+        return (uint)(i - 1) < (uint)(s.Length - 3) && i + 2 < s.Length ? Curve(s[i - 1], s[i], s[i + 1], s[i + 2], t) : Edge(i, t, loop);
+    }
+
+    /// <summary>The next block of it from <paramref name="pos"/> on, which moves along: read at <paramref name="was"/> times its own speed at first, gliding to
+    /// <paramref name="now"/> over a whole mixer block. Past the end: silence, or round again for a loop. Not <paramref name="heard"/>: silence, but it moves on.</summary>
+    public void Read(ref double pos, float was, float now, bool loop, Span<float> into, bool heard)
+    {
+        double at = pos, step = was * (double)Step, glide = (now - was) * (double)Step / Mixer.Block;
+        var n = _s.Length;
+        if (!heard)
+        {
+            into.Clear();
+            at += step * into.Length + glide * into.Length * (into.Length + 1) / 2;
+            pos = loop && at >= n ? at % n : at;
+            return;
+        }
+        for (var f = 0; f < into.Length; f++)
+        {
+            into[f] = At(at, loop);
+            step += glide;
+            at += step;
+            if (loop && at >= n)
+                at -= n;
+        }
+        pos = at;
+    }
+
+    private float Edge(int i, float t, bool loop)
+    {
+        var s = _s;
         float a, b, c, d;
-        if (i >= 1 && i + 2 < s.Length)
-            (a, b, c, d) = (s[i - 1], s[i], s[i + 1], s[i + 2]);
-        else if (loop)
+        if (loop)
         {
             var n = s.Length;
             i %= n;
@@ -41,8 +71,11 @@ public sealed class SoundTake(short[] samples, int rate = SoundBank.Rate)
         }
         else
             (a, b, c, d) = (i >= 1 && i <= s.Length ? s[i - 1] : 0, i < s.Length ? s[i] : 0, i + 1 < s.Length ? s[i + 1] : 0, i + 2 < s.Length ? s[i + 2] : 0);
-        return Unit * (b + 0.5f * t * (c - a + t * (2f * a - 5f * b + 4f * c - d + t * (3f * (b - c) + d - a))));
+        return Curve(a, b, c, d, t);
     }
+
+    private static float Curve(float a, float b, float c, float d, float t) =>
+        Unit * (b + 0.5f * t * (c - a + t * (2f * a - 5f * b + 4f * c - d + t * (3f * (b - c) + d - a))));
 
     /// <summary>Seconds in where it is loudest (the middle of its loudest twentieth of a second): a recorded pass overhead.</summary>
     public float PeakAt

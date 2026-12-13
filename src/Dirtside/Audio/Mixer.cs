@@ -108,6 +108,8 @@ public sealed class Mixer
     private long _ids;
     private readonly List<int> _pending = [];
     private readonly float[] _mix = new float[Block * 2];
+    /// <summary>One voice's block, from its near take and from its far one.</summary>
+    private readonly float[] _near = new float[Block], _far = new float[Block];
     private float[] _loud = new float[64];
     // v0.3.10: each limiter group's own sum and limiter, then the last over them all.
     private readonly float[][] _groups = [new float[Block * 2], new float[Block * 2], new float[Block * 2]];
@@ -179,8 +181,8 @@ public sealed class Mixer
     {
         _bank = bank;
         _data = AudioData.Current;
-        _limiters = [new Limiter(_data.Limiters.Bursts), new Limiter(_data.Limiters.Guns), new Limiter(_data.Limiters.Rest)];
-        _limiter = new Limiter(_data.Limiters.Last);
+        _limiters = [new Limiter(_data.Limiters.Bursts, between: false), new Limiter(_data.Limiters.Guns, between: false), new Limiter(_data.Limiters.Rest, between: false)];
+        _limiter = new Limiter(_data.Limiters.Last, between: true);
         _farGain = Db.ToGain(_data.Ears.FarDb);
         _random = new Random(seed);
         _cues = cues.OrderBy(c => c.Time).ToList();
@@ -895,47 +897,46 @@ public sealed class Mixer
         var step = c.Def.Loop && c.Control is null && live ? v.Spread * c.Pitch * (c.Velocity == default || !positional ? 1f : Spatial.PassingPitch(position, c.Velocity, l.Position)) : v.Pitch * (ctl?.Pitch ?? 1f);
         if (float.IsNaN(v.Step))
             v.Step = step;
-        var glide = (step - v.Step) / Block;
-        var speed = v.Step;
-        v.Step = step;
-        var near = v.Near;
-        var far = v.Far;
-        var loop = c.Def.Loop;
-        var sum = _groups[(int)c.Def.Limit];
-        double nearStep = near.Step, farStep = far?.Step ?? 0;
-        for (var f = 0; f < Block; f++)
+        // The block is read from each take in one go, then set to its level and added: cheap loops, one after another.
+        var from = Math.Min(v.Wait, Block);
+        v.Wait -= from;
+        var n = Block - from;
+        if (n > 0)
         {
-            if (v.Wait > 0)
-            {
-                v.Wait--;
-                continue;
-            }
-            if (!loop && v.Pos >= near.Length && (far is null || v.FarPos >= far.Length))
+            var loop = c.Def.Loop;
+            if (!loop && v.Pos >= v.Near.Length && (v.Far is null || v.FarPos >= v.Far.Length))
                 return false;
-            var k = (f + 1) / (float)Block;
             // The distance filter works on the near take only (v0.3.10): a far take was recorded or made far off, and was dulled a second time here.
-            var y = 0f;
-            var w = v.FarW + (farWeight - v.FarW) * k;
-            if (w < 1f)
-                y = v.Filter.Process(near.At(v.Pos, loop)) * (1f - w);
-            if (w > 0f)
-                y += far!.At(v.FarPos, loop) * w * _farGain;
-            sum[2 * f] += y * (v.GainL + (targetL - v.GainL) * k);
-            sum[2 * f + 1] += y * (v.GainR + (targetR - v.GainR) * k);
-            speed += glide;
-            v.Pos += speed * nearStep;
-            v.FarPos += speed * farStep;
-            if (loop)
+            float w0 = v.FarW, w1 = farWeight, dw = (w1 - w0) / Block;
+            var near = _near.AsSpan(0, n);
+            v.Near.Read(ref v.Pos, v.Step, step, loop, near, w0 < 1f || w1 < 1f);
+            if (w0 < 1f || w1 < 1f)
+                v.Filter.Process(near);
+            if (v.Far is { } far)
             {
-                if (v.Pos >= near.Length) v.Pos -= near.Length;
-                if (far is not null && v.FarPos >= far.Length) v.FarPos -= far.Length;
+                var other = _far.AsSpan(0, n);
+                far.Read(ref v.FarPos, v.Step, step, loop, other, w0 > 0f || w1 > 0f);
+                if (w0 > 0f || w1 > 0f)
+                    for (var f = 0; f < near.Length && f < other.Length; f++)
+                    {
+                        var w = w0 + dw * (from + f + 1);
+                        near[f] = near[f] * (1f - w) + other[f] * w * _farGain;
+                    }
+            }
+            var sum = _groups[(int)c.Def.Limit].AsSpan(2 * from, 2 * n);
+            float l0 = v.GainL, r0 = v.GainR, dl = (targetL - l0) / Block, dr = (targetR - r0) / Block;
+            for (var f = 0; f < near.Length; f++)
+            {
+                var k = from + f + 1;
+                sum[2 * f] += near[f] * (l0 + dl * k);
+                sum[2 * f + 1] += near[f] * (r0 + dr * k);
             }
         }
+        v.Step = step;
         v.GainL = targetL;
         v.GainR = targetR;
         v.FarW = farWeight;
         v.Elapsed += Block / (float)Rate;
         return !v.Stopping && (v.Fade > 0f || v.FadeTo > 0f);
     }
-
 }
