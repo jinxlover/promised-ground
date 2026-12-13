@@ -72,7 +72,7 @@ public sealed partial class PlacesPart
 
     private void StripsTick(LiveContext c, BattleData d)
     {
-        var tick = c.Sim.Tick; if (tick == _stripTick) return; var back = tick < _stripTick; var ticks = back ? 1 : Math.Min(tick - _stripTick, 64); _stripTick = tick;
+        var tick = c.Sim.Tick; if (tick == _stripTick) return; var back = tick < _stripTick; var ticks = back || _stripTick == long.MinValue ? 64 /* the first look (a save or a war already going on): the boards stand as they should at once; the difference would run over a long */ : Math.Min(tick - _stripTick, 64); _stripTick = tick;
         if (back) { Array.Clear(_deckOf); Array.Clear(_decks); Array.Clear(_boards); _deckAt = long.MinValue; } // an older save: start again
         _stripN = _war!.CopyStrips(_strips); _hangarN = _war.CopyHangars(_hangars); Span<bool> here = stackalloc bool[MostStrips];
         for (var i = 0; i < _stripN; i++)
