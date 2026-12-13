@@ -33,8 +33,8 @@ public sealed partial class AirPart
         Toward(ref f.Flap, v.Doing switch { CraftDoing.Landing => 1, CraftDoing.Rolling or CraftDoing.Climbing or CraftDoing.Attacking => 0.5f, _ => 0 }, 0.35f * dt); Toward(ref f.Brake, v.Doing == CraftDoing.Landing && slows ? 1 : 0, 2 * dt);
         Toward(ref f.Bay, f.Works != 0 && f.Hanging == CraftLoad.BigBomb ? 1 : v.Doors, 2 * dt); /* on the ground its bay stands open while the big bomb goes in or comes out */ var open = Guns(ref f, m, dt); Toward(ref f.Side, open ? 1 : v.Doors, dt); var lowers = !f.Low && (v.Hook > 0 || f.Hook > 0.02f || v.Doing == CraftDoing.Ropes && v.Crates > 0); /* v0.3.10: something goes down on the hook: the ramp hangs straight down, out of its way */ Toward(ref f.Ramp, lowers ? 120 / RampDown : v.Doing == CraftDoing.Landed ? v.Doors : 0, (lowers ? 1.1f : 0.7f) * dt); var hangs = v.Ropes && v.Doing == CraftDoing.Ropes; /* Ropes says how they will get down, Doing that they do */ Toward(ref f.Rope, hangs ? 1 : 0, (hangs ? 0.9f : 0.5f) * dt);
         if (f.Clinker > 0) f.Clinker = MathF.Max(0, f.Clinker - dt / 1.5f); // a box fell: its flap drops open and shuts again
-        if (f.Low) f.Rolled = (f.Rolled + v.Speed * MathF.Min(dt, 1) / m.WheelRadius) % MathF.Tau;
-        var runs = v.Doing switch { CraftDoing.Parked => 0f, CraftDoing.Landed => 0.45f, CraftDoing.Readying => 0.6f, _ => 1f }; var turns = Look(_c).FanTurns * 360;
+        if (f.Low) f.Rolled = (f.Rolled + (Backs(v) ? -v.Speed : v.Speed) * MathF.Min(dt, 1) / m.WheelRadius) % MathF.Tau;
+        var runs = !EngineRuns(v) ? 0 : v.Doing == CraftDoing.Landed ? 0.45f : 1; var turns = Look(_c).FanTurns * 360;
         for (var e = 0; e < 4; e++)
         {
             var dead = v.Kind == CraftKind.Billygoat ? (v.EnginesOut & 3) == 3 /* one shaft joins both: either engine turns both fans (plan 20) */ : (v.EnginesOut >> e & 1) != 0; ref var rate = ref _rate[k * 4 + e]; Toward(ref rate, dead ? f.Low ? 0 : 0.12f : runs, dt / 4); ref var s = ref _spin[k * 4 + e]; s = (s + rate * turns * MathF.Min(dt, 1)) % 360; // a dead fan turns slowly in the wind

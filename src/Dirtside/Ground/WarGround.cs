@@ -207,7 +207,7 @@ public sealed class WarGround : ILivePart
         _emptiesMoved = false; _emptiesDrawn = c.TickTime; _emptyAt.Clear(); var fade = Sim.Battle.BattleData.GameLook.Bolts?.EmptiesFade ?? 60;
         for (var i = 0; i < _emptyCount; i++)
         {
-            ref var e = ref _empties[i]; if (c.TickTime - e.At > fade) continue; var y = c.Sim.Ground(e.X, e.Z) + MathF.Max(0, e.Y) + 0.018f; // the cartridge lies on its broad side (spent_cartridge.glb stands upright)
+            ref var e = ref _empties[i]; if (c.TickTime - e.At > fade) continue; var y = c.Sim.Ground(e.X, e.Z) + StripGround.Over(e.X, e.Z) /* v0.3.10: on a strip or a hangar's floor it lies on the planks */ + MathF.Max(0, e.Y) + 0.018f; // the cartridge lies on its broad side (spent_cartridge.glb stands upright)
             _emptyAt.Add(Matrix4x4.CreateRotationX(MathF.PI / 2 + e.Lie * 0.15f) * Matrix4x4.CreateRotationY(e.Yaw) * Matrix4x4.CreateTranslation((float)(e.X - c.OriginX), y, (float)(e.Z - c.OriginZ)));
         }
         c.Meshes.Draw(_emptyModel, CollectionsMarshal.AsSpan(_emptyAt), castsShadow: false); // v0.1.3 (perf, playtest 12): a cartridge is smaller than a shadow texel; its list changing twice a second in a fight no longer redraws every kept shadow
