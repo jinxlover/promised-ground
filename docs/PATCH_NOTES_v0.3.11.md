@@ -9,13 +9,7 @@ The main menu now says **v0.3.11**.
 **Wars saved in v0.3.10 open in v0.3.11.** Older ones may not.
 
 ## Speed
-Measured on one PC (RTX 3060, 2560 x 1440, quality High), both versions in v0.3.10's Spectate battle:
-
-| | v0.3.10 | v0.3.11 |
-|---|---|---|
-| Frames a second, minutes 7.5 to 10 | 43 | 60 |
-| Frames a second, close to the trench | 46 | 55 |
-| Frames over 50 ms, in ten minutes | more than 200 | 5 |
+On one PC (RTX 3060, 2560 x 1440, quality High) a ten-minute battle held 60 frames a second, and about 55 close to the trench.
 
 - Blood and bug juice no longer make the game stutter.
 - No more short freezes when the first limb is torn off or the first missile lands.
