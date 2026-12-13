@@ -21,6 +21,8 @@ public sealed unsafe class LiquidSeen
     private const uint SeenOnly = 255u << 24;
     /// <summary>Tiles round the camera gone through first after every step: the card's own flow (256 m) and some way beyond it.</summary>
     private const int NearReach = 6;
+    /// <summary>The share of a frame's time the tiles round the camera may take while others wait: in fast time every frame brings a step, and the others must still get their turn.</summary>
+    private const double NearShare = 0.6;
 
     /// <summary>A tile as we saw it. Cell: halves of volume, juice share and age (minutes); Ground: bytes soaked, stain, juice share of the stain, seen: both as the card has them.</summary>
     private sealed class Snap
@@ -34,7 +36,7 @@ public sealed unsafe class LiquidSeen
     // The card's window, a place for each tile: which tile's cells the card holds there (by key), and what may be in them: 1 liquid, 2 soil.
     private readonly long[] _held = new long[WindowTiles]; private readonly byte[] _holds = new byte[WindowTiles];
     private static readonly (int X, int Z)[] Near = Nearest(); private enum Stage { Done, Wet, Soil, Rest }
-    private int _steps = -1, _near = Near.Length, _midX, _midZ, _round, _roundSteps = -1, _at; private Stage _stage;
+    private int _steps = -1, _near = Near.Length, _nearSteps = -1, _midX, _midZ, _round, _roundSteps = -1, _at; private Stage _stage;
 
     /// <summary>Tiles kept now.</summary>
     public int Kept => _all.Count;
@@ -77,17 +79,16 @@ public sealed unsafe class LiquidSeen
     // ------------------------------------------------------------------------------------------------ taking what changed
 
     /// <summary>Each frame, while the rules stand still: goes on taking what our side watches now from the rules' copy, for about this many ms. midX, midZ: where the camera looks (map metres).
+    /// The first time (a battle begun or loaded) all of it at once, however long that takes.
     /// watched: a point is watched now (null: everything is, a proving ground). holds: mm of soaked soil (and litres a m2 of stain) that reads as full.</summary>
     public void Look(Sim.Liquid liquid, Func<float, float, bool>? watched, float holds, float midX, float midZ, double ms)
     {
-        if (liquid.Steps != _steps)
-        {
-            _steps = liquid.Steps; _near = 0; _midX = (int)MathF.Floor(midX) >> 5; _midZ = (int)MathF.Floor(midZ) >> 5; // round the camera again, also when the last round isn't through yet
-            if (_stage == Stage.Done) { _stage = Stage.Wet; _at = 0; _round++; _roundSteps = _steps; }
-        }
-        else if (_stage == Stage.Done) return;
-        var began = Stopwatch.GetTimestamp(); var until = began + (long)(ms * Stopwatch.Frequency / 1000);
-        while (_near < Near.Length) { var (x, z) = Near[_near++]; Visit(liquid, _midX + x, _midZ + z, watched, holds, true); if (Stopwatch.GetTimestamp() > until) { Spent(began); return; } }
+        var first = _steps < 0; if (liquid.Steps != _steps) { _steps = liquid.Steps; if (_stage == Stage.Done) { _stage = Stage.Wet; _at = 0; _round++; _roundSteps = _steps; } }
+        // Round the camera again after each step, also when the last round of all isn't through yet; but only once the last time round the camera is, or its outer tiles would never come when steps come fast.
+        if (_near == Near.Length && _nearSteps != _steps) { _near = 0; _nearSteps = _steps; _midX = (int)MathF.Floor(midX) >> 5; _midZ = (int)MathF.Floor(midZ) >> 5; }
+        if (_near == Near.Length && _stage == Stage.Done) return;
+        var began = Stopwatch.GetTimestamp(); var until = first ? long.MaxValue : began + (long)(ms * Stopwatch.Frequency / 1000); var nearUntil = first ? long.MaxValue : began + (long)(ms * NearShare * Stopwatch.Frequency / 1000);
+        while (_near < Near.Length) { var (x, z) = Near[_near++]; Visit(liquid, _midX + x, _midZ + z, watched, holds, true); if (Stopwatch.GetTimestamp() > nearUntil) break; }
         var wet = liquid.Wet; var soils = liquid.Soils; var n = 0;
         while (_stage != Stage.Done)
         {

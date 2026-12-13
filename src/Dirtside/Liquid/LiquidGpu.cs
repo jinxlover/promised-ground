@@ -51,7 +51,7 @@ public sealed unsafe class LiquidGpu : IDisposable
     /// <summary>The descriptor set every liquid pass and the ground read (liquid_common.glsl).</summary>
     public VkDescriptorSetLayout SetLayout => _set.Layout;
     public VkDescriptorSet Set => _set[0];
-    /// <summary>The coarse window's lowest cell (map metres); set by <see cref="LiquidPart"/> when it moves the window.</summary>
+    /// <summary>The coarse window's lowest cell (map metres); set by <see cref="LiquidSeen.Place"/> when it moves the window.</summary>
     public int CoarseX { get; private set; } = int.MinValue / 2; public int CoarseZ { get; private set; } = int.MinValue / 2;
     /// <summary>The fine window's lowest block.</summary>
     public int FineX { get; private set; } = int.MinValue / 4; public int FineZ { get; private set; } = int.MinValue / 4;

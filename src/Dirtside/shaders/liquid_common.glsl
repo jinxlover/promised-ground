@@ -50,7 +50,7 @@ int fineState(ivec2 cell)
     return s.x == b.x && s.y == b.y ? s.z : 0;
 }
 
-// Where a metre cell lies in coarseCells and soilCells (LiquidGpu.CoarseIndex): the tile's place in the window, then its row, then the cell.
+// Where a metre cell lies in coarseCells and soilCells (C# side: LiquidSeen.PlaceOf): the tile's place in the window, then its row, then the cell.
 int coarseIndex(ivec2 c) { return ((c.y & 992) << 10) | ((c.x & 992) << 5) | ((c.y & 31) << 5) | (c.x & 31); }
 // The rules' copy at a cell (map metres, floored): volume, juice share, age; false outside the window.
 bool coarseAt(ivec2 c, out vec3 v)
