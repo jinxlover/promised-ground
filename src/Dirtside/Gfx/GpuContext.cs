@@ -320,6 +320,8 @@ public sealed unsafe class GpuContext : IDisposable
                 : "Vulkan validation: off (turn on with --validate or DIRTSIDE_VALIDATE=1)");
     }
 
+    /// <summary>v0.3.11 (load): model pictures that stay on the card between two battles.</summary>
+    public CardKeep Kept { get; } = new();
     /// <summary>Called right after a frame is handed to the card (<see cref="SubmitFrame"/>): the moment to step the simulation beside it.</summary>
     public Action? WhileWaiting { get; set; }
     /// <summary>Milliseconds spent so far writing commands, and waiting for the card (for a frame slot to come free, or for one-off work).</summary>
@@ -478,6 +480,7 @@ public sealed unsafe class GpuContext : IDisposable
         }
         while (_later.Count > 0) _later.Dequeue().Free();
         _uploads.Dispose();
+        Kept.Clear(); // v0.3.11 (load)
         Device.DestroyFence(_fence, null);
         foreach (var f in _frameFences) if (!f.IsNull()) Device.DestroyFence(f, null);
         Device.DestroyCommandPool(_commandPool, null);

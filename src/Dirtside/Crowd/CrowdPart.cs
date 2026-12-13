@@ -159,6 +159,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// where a Medbug clings, the same point the rules keep it at.</summary>
     private readonly int _medbug = -1, _medbugInfo = -1; private readonly Vector3[] _backAt = [];
     /// <summary>The kinds of soldier drawn as their own kind (the officer, the sergeant, the flamer; the marksman, short gun and launcher wear the rifleman's body with their own first person).</summary>
+    /// <summary>v0.3.11 (load): the soldiers' own bodies by name, for <see cref="CrowdAhead"/>.</summary>
+    internal static IEnumerable<string> RoleNames => RoleKinds.Select(r => r.Kind);
     private static readonly (byte Role, string Kind)[] RoleKinds = [(RoleSergeant, "soldier_sergeant"), (RoleFlamer, "soldier_flame"), (RoleMarksman, "soldier_marksman"), (RoleShortgun, "soldier_shortgun"), (RoleLauncher, "soldier_launcher")];
     /// <summary>Build 5 (item 12): the folding entrenching tool's haft and blade (in the hands of everybody who digs), and the Engineers' kit, a prop kind for each piece (work.json "kit").
     /// By kind: the clip of its own Dig act, or -1; the joint each kit piece rides, -1 when it has none.</summary>
@@ -297,8 +299,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
             var names = _kinds[k].Human ? _kinds[k].Source.Model.Skeleton?.Names ?? [] : []; _kitJoint[k] = [.. w.Kit.Select(p => Array.IndexOf(names, p.Joint))];
             var head = Array.IndexOf(_kinds[k].PartNames, "head"); _headBits[k] = head is >= 0 and < 16 ? 1 << head : 0; _armBits[k] = CrowdPass.HeldParts(_kinds[k]);
         }
-        _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _kinds.Length; k++) if (k < _heap || _kinds[k].IsVehicle) SeatAt(k, 0, out _); LiveRows.Size(LiveFrames(RagdollNumbers(c))); _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say, LiveRows.Frames) { Fill = Fill, Rays = c.Renderer.Rays /* RT */ }; /* v0.3.1 (v031-melee): the live ragdolls' rows (CrowdLive.cs) */ _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
-        RaysAtLoad(); // v0.3.3 (v033-perf 4c)
+        _seatAt = new Vector3[]?[_kinds.Length]; for (var k = 0; k < _kinds.Length; k++) if (k < _heap || _kinds[k].IsVehicle) SeatAt(k, 0, out _); LiveRows.Size(LiveFrames(RagdollNumbers(c))); LoadTimes.Lap("bodies"); /* v0.3.11 (load) */ _pass = new CrowdPass(c.Gpu, c.Renderer.Lighting, c.Meshes, _kinds, c.Quality, Say, LiveRows.Frames) { Fill = Fill, Rays = c.Renderer.Rays /* RT */ }; /* v0.3.1 (v031-melee): the live ragdolls' rows (CrowdLive.cs) */ _update = Update; _place = Place; _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ; Array.Fill(_table, -1);
+        LoadTimes.Lap("bodies to the card"); RaysAtLoad(); LoadTimes.Lap("bodies' rays"); // v0.3.3 (v033-perf 4c)
         _heldView = new HeldView(_pass, _kinds, _fpOf, Driven, () => c.Sim is Dirtside.Sim.Battle.IChanging { Data.Steer.Held: { } h } ? h : HeldNone);
         c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); c.Renderer.Held = _heldView; Current = this;
     }

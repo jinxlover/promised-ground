@@ -84,7 +84,7 @@ public sealed class PaintMasks : IDisposable
         _gpu = gpu; var size = 4; var layers = new byte[Math.Max(1, files.Count)][]; layers[0] = new byte[64];
         if (files.Count > 0)
         {
-            var images = files.Select(f => (f, TextureLoad.Decode(f))).ToArray(); size = images[0].Item2.Width;
+            var pictures = TextureLoad.DecodeAll(files); /* v0.3.11 (load): side by side */ var images = files.Select((f, i) => (f, pictures[i])).ToArray(); size = images[0].Item2.Width;
             for (var i = 0; i < images.Length; i++) { var (f, d) = images[i]; if (d.Width != size || d.Height != size) throw new AssetException(f, $"every paint mask must be {size} x {size}"); layers[i] = d.Rgba; }
         }
         (_image, _memory, View) = LayerTextures.Upload(gpu, layers, size, VkFormat.R8G8B8A8UNorm);

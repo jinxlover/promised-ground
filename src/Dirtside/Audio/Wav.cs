@@ -19,7 +19,7 @@ public static class Wav
     public static PcmSound Read(string path)
     {
         byte[] bytes;
-        try { bytes = File.ReadAllBytes(path); }
+        try { bytes = Dirtside.Assets.AssetFiles.Read(path); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new AssetException(path, $"the sound could not be read: {e.Message}"); }
         try { return Parse(bytes); }
         catch (Exception e) when (e is InvalidDataException or ArgumentException or IndexOutOfRangeException)
