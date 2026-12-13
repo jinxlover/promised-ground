@@ -195,7 +195,7 @@ def budget(name, lod):
 
 def own_max_size(name):
     """Largest map side for a model's own sets."""
-    return 2048 if model_kind(name) == "truck" or name.startswith(("soldier_", "bug_", "worker")) or name in ("sparrow_hull", "billygoat_hull", "lifter_hull") else 1024  # v0.3.10: one set for a whole aircraft, all its pieces on it
+    return 2048 if model_kind(name) == "truck" or name.startswith(("soldier_", "bug_", "worker")) or (name.startswith(("sparrow_", "billygoat_", "lifter_")) and not name.endswith(("_damaged", "_wreck"))) else 1024  # v0.3.10: one set for a whole aircraft, all its pieces on it
 
 
 def own_min_density(name):
