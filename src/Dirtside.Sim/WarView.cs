@@ -631,9 +631,11 @@ public readonly record struct BayNow(BayState State, CraftKind Kind = CraftKind.
 /// Held (v0310-hand): it can't be taken down now: an aircraft is in it, on its way in or out, or being made there.</summary>
 public readonly record struct HangarNow(int Number, int Strip, BayNow Left, BayNow Right, bool Held = false);
 
-/// <summary>v0310-asks: what a sergeant asks for. Squad: his group; Who: the sergeant's first number (BodyView.Born, or his Id when that is 0). X, Z to ToX, ToZ: where he wants it. Since, Until: battle seconds.
-/// Load (v0310-hand, for asks to fill): what he wants dropped, the cannon when bugs are too near for bombs; Crew: the crew choose.</summary>
-public readonly record struct AskNow(int Number, int Squad, int Who, AskWhat What, float X, float Z, float ToX, float ToZ, float Since, float Until, AskState State, CraftLoad Load = CraftLoad.Crew);
+/// <summary>v0310-asks: what a sergeant asks for. Squad: his group (the first of those joined with it); Who: the sergeant's first number (BodyView.Born, or his Id when that is 0). X, Z to ToX, ToZ: the line as he would lay it;
+/// both the same: a place (a Billygoat's circle, where the wounded lie, where he stands) or a click on a known Rocket bug. It moves with the bugs while he asks. Since, Until: battle seconds; Until is the end of the radio line,
+/// the mark stands until Since + craft.asks.marked. What Send would do now, with its line, seconds and why not: GuessCall with an order of kind AskSend, Group: Number, the very order that sends it (Dir: another load, 0 his own). Goes over the wire: append only.</summary>
+public readonly record struct AskNow(int Number, int Squad, int Who, AskWhat What, float X, float Z, float ToX, float ToZ, float Since, float Until, AskState State,
+    /* v0310-asks: what he would have dropped there, the cannon with ours close (Crew: it is no Sparrow he asks for). It may change while he asks */ CraftLoad Load = CraftLoad.Crew);
 
 /// <summary>v0310-bugs: one square of wood that burned down: its place in the grid of ILand.TreeCell (64 m): x / 64 and z / 64, rounded down.</summary>
 public readonly record struct BurntWood(int CellX, int CellZ);

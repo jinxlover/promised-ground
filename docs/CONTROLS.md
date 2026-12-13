@@ -683,7 +683,7 @@ What the orders mean once v0.3.9 is in (`docs/v039-contract.md`). No new key.
 - **F12:** the developer panel, in Spectate too (there without its cheats). Tick Thoughts at its top, then point at a unit to read what it is thinking; it stays on when the panel is closed.
 
 ## 1n. v0.3.10
-Human aircraft. What they are and why: `docs/v0310/20-aircraft-plan.md` 3 to 6. **No new key.** *Built by the track "hand" as each thing is merged: the Airstrip, the Hangar with its panel, Strike, Cover and Lift, an aircraft in hand, a Billygoat's gun by hand and a sergeant's line are in. Cover and Lift are on the bar from the start, grey with why not. Nobody asks yet: the sergeants learn it with the track "asks", Keep up too; "Medics aboard" shows once the rules answer it.*
+Human aircraft. What they are and why: `docs/v0310/20-aircraft-plan.md` 3 to 6. **No new key.** *Built by the track "hand" as each thing is merged: the Airstrip, the Hangar with its panel, Strike, Cover and Lift, an aircraft in hand, a Billygoat's gun by hand, the sergeants who ask, with their line, and Keep up are in. Cover and Lift are on the bar from the start, grey with why not. "Medics aboard" shows once the rules answer it.*
 **No aircraft strikes without your click, every time.** There is no order that keeps striking a place by itself.
 
 **Strike (the second call tile; it was Bombing run until you have your first Sparrow)**
@@ -718,11 +718,12 @@ Guns or vehicles in hand and no squad: "Squads only".
 **A sergeant asks** (his bubble up close, and one radio line over the small map at any zoom: who asks for what, where by the nearest building or from the ship, Look, Send with the seconds)
 | Do | What happens |
 |---|---|
-| Click the line's words, **Look** or the mark on a map, or **Y, 9** (Caps Lock, 9) | The view goes there and his line lies on the ground, with the bugs and ours in it, until the request is over. The mouse on the line shows it too |
-| Click **Send**, or **Y, 0** (Caps Lock, 0) | It flies exactly that line. If ours have walked in, Send is red, "Ours are there", and takes you there instead. Can't be flown now: it says why |
-| Draw your own line | Yours counts, and answers him |
-| Nothing | Fine. The line goes after 25 s, the mark after a minute. Until then **Y** (Caps Lock) brings the line back |
+| Click the line's words, **Look** or the mark on a map, or **Y, 9** (Caps Lock, 9) | The view goes there and his line lies on the ground, with the bugs and ours in it, until the request is over. The mouse on the line shows it too. While he asks it moves with the bugs |
+| Click **Send**, or **Y, 0** (Caps Lock, 0) | It flies exactly that line, once. If ours have walked in, Send is red, "Ours are there", and takes you there instead. Can't be flown now: it says why |
+| Draw your own line (or send a Billygoat, or give a Lifter Mach 1 a supply route there) | Yours counts, and answers him |
+| Nothing | Fine. The line goes after 25 s, the mark after a minute, both sooner when the trouble is over or your own guns fire there. Until then **Y** (Caps Lock) brings the line back. Let three pass and they ask less often, until you answer one |
 
+He asks for bombs (or the cannon, with ours close), smoke, a Billygoat, or a Lifter Mach 1 for his wounded or with ammunition. A Lifter Mach 1 sent this way makes one flight; it isn't a route.
 The line stands above the compass and the calls; the Commander's panel and the online chat make room for it. Not in fast time (16x, 64x), with the big map, the research tree or the menu open, by hand, or with the interface hidden. The big map has the mark, and its key names it.
 
 **Building (Build list, page 4: Aircraft)**
@@ -735,7 +736,9 @@ The line stands above the compass and the calls; the Commander's panel and the o
 | **Engineers in hand, right click on a strip** | "Build this", or "Mend this" where it has holes. Holes are mended without being told too |
 | **Deconstruct** (its panel, or the tool) | Takes the strip down. "Hangar on it": take the hangar down first. Before any ground is levelled: **Cancel**, or Ctrl+Z |
 | **Hangar** (T on the Aircraft page) | Needs the research Flying, as the strip does. Snaps to a long side of the strip, either side, one to a piece of 30 m. Its ghost has the outline of its apron and lane, and "12 s to the home end", or why not: "Put it beside an airstrip", "Lay the airstrip here first", "Too steep", "Ore here", "Hangar in the way" |
-| **Click the strip** | Its panel: the strip as a bar, how many aircraft are ready, then two rows for each hangar beside it: the bay, the aircraft, its load, what is done to it or what it waits for, seconds, health (one line, "Hangar, being built 40%", until it is finished). The mouse on a row rings that hangar; a click takes it in hand. *Later:* **Keep up: 0, 1, 2** Sparrows circling over the ship |
+| **Click the strip** | Its panel: the strip as a bar, how many aircraft are ready, then two rows for each hangar beside it: the bay, the aircraft, its load, what is done to it or what it waits for, seconds, health (one line, "Hangar, being built 40%", until it is finished). The mouse on a row rings that hangar; a click takes it in hand |
+| **Keep up: 0, 1, 2** (the strip's panel, over those rows, once a hangar stands) | So many Sparrows circle over the ship with their loads, 6 minutes each, then the next takes over. They attack nothing: your next line is flown by one of them, at once. 4 coal a minute each, from the hangar's store. Beside it: how many circle now, or "No coal" |
+| Nothing: Bomber bugs come near a strip | Whatever is ready there leaves the ground, circles over the ship, and lands when they are gone |
 | **Click a hangar** | Its panel: the same bar (**Airstrip** takes the strip in hand), its two bays, Make, its labourers (- and +), its store. Deconstruct is grey while an aircraft is in it, on its way in or out, or being made: "Aircraft inside" |
 | A strip or a hangar in hand | The strip's sign on the land: "2 ready". With nothing of it in hand there is none |
 | **Make tiles** on a hangar | Sparrow, Billygoat, Lifter Mach 1. The twelve letters, Shift for five and the right click (keep making, or take the last back) as at any building that makes. Both bays full: it waits, "No empty bay" |

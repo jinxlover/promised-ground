@@ -15,6 +15,9 @@ public sealed partial class StripBook
     /// <summary>How fast an aircraft rolls along its lane (m/s).</summary>
     public static float Taxi(PlayContext c) => MathF.Max(0.5f, c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Craft.Taxi : FirstCraft.Taxi);
 
+    /// <summary>The aircraft's numbers, the same way.</summary>
+    public static CraftData CraftNumbers(PlayContext c) => c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Craft : FirstCraft;
+
     /// <summary>The hangars of ours, each with its two bays: also one only ordered or being built (it has its place by the strip from then on), but no ruin.</summary>
     public ReadOnlySpan<HangarNow> Hangars(IWar war) { Strips(war); return _hangars.AsSpan(0, _h); }
     /// <summary>The hangar that is this building. False: there is none.</summary>

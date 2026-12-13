@@ -7,7 +7,7 @@ namespace Dirtside.Play;
 // v0.3.10 (v0310-hand, issue 90; docs/v0310/20-aircraft-plan.md 4.5 to 4.7): a hangar's own panel. The strip it stands at, as a bar; its two bays, a row each: which aircraft, what is done to it or what it waits for, the
 // seconds until it is ready, its load and its health. A click on a Sparrow's row opens the loads under it: one fixes the bay to that load, Crew's choice leaves it to the ground crew; on any other's, and on a Sparrow that is out, it takes that aircraft in hand (WarPanels.Craft.cs). Then the Make tiles (the same as
 // any maker's: WarPanels.Muster.cs), its labourers (WarPanelsCrew.cs) and its own store. The strip's panel has the same rows for every hangar beside it; a click there takes that hangar in hand.
-// Keep up (two Sparrows circling) joins the strip's panel when the rules take it (issue 84).
+// Keep up stands on the strip's panel, over those rows (WarPanels.Strip.cs).
 // All of it is asked of the rules (IWar.CopyHangars, CopyCraft); the words are kept, none is made in a frame.
 public sealed partial class WarPanels
 {

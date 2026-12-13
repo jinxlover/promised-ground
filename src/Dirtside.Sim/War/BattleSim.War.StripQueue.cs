@@ -165,7 +165,7 @@ public sealed partial class BattleSim
         ref readonly var t = ref _strips[s]; var bombers = BombersNear(t.X, t.Z);
         for (var k = 0; k < _craft.Length; k++)
         {
-            ref var c = ref _craft[k]; if (c.Number == 0 || c.Strip != t.Number || !c.Beside && c.Goes != CraftGoes.Beside) continue; if (c.Goes == CraftGoes.Beside && (bombers || !AllDone(k) || !BesidePlace(c, CraftKindOf(c), s, out var m0, out var o0) || !At(t, c, m0, o0 * ClearOf(c)) /* a lane is laid there now, or the strip grew or was cut: another place */)) { c.Goes = CraftGoes.Nowhere; c.Beside = false; } return;
+            ref var c = ref _craft[k]; if (c.Number == 0 || c.Strip != t.Number || !c.Beside && c.Goes != CraftGoes.Beside) continue; if (bombers && c.Goes == CraftGoes.Beside && RaidLeaves(k)) return; /* v0310-asks: off the ground, rather than into its bay */ if (c.Goes == CraftGoes.Beside && (bombers || !AllDone(k) || !BesidePlace(c, CraftKindOf(c), s, out var m0, out var o0) || !At(t, c, m0, o0 * ClearOf(c)) /* a lane is laid there now, or the strip grew or was cut: another place */)) { c.Goes = CraftGoes.Nowhere; c.Beside = false; } return;
         }
         if (bombers || (_tick / ISimView.TicksPerSecond + s) % 5 != 0) return; var best = -1; var least = float.MaxValue;
         for (var k = 0; k < _craft.Length; k++)
