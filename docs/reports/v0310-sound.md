@@ -118,7 +118,7 @@ A looped Ogg carries a tenth of a second of its other end at each side, because 
 
 ## Fixed after the review
 - **32 takes cut afresh** in 22 sounds, because they were the same recording as another take or as an older sound of ours. The review named 6 pairs; the new check found more: `fire_bomb_near`, `earth_rain`, `rocket_burst_near`, `cannon_air_far`, `chin_gun_near` and `_far`, `billygoat_idle`, `lifter_ramp`, `bomb_fall`, `big_bomb_thud`, `aamissile_pass`, `bomblets_far`. Still 88 sounds and 307 takes.
-- **The smoke load's sound is now `smoke_load_pop`.** Its old name, `smoke_pop`, was already an older sound of ours, which it had overwritten. That file and its row are back as they were. The plan (16, 5) still says `smoke_pop`: the wiring must ask for `smoke_load_pop`.
+- **The smoke load's sound is now `smoke_load_pop`.** Its old name, `smoke_pop`, was already an older sound of ours, which it had overwritten. That file and its row are back as they were. The plan (16, 5) and the wiring say `smoke_load_pop`.
 - `cooldown` now works for interface sounds: `radio_open` and `radio_urgent` asked for again within 2 s play nothing and don't push the battle down again. `max` did nothing on the six radio rows and is gone from them.
 - `aa_burst_far` no longer ends in 1.2 s of silence.
 

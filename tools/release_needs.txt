@@ -2480,3 +2480,16 @@ assets/textures/models/worker/body/Diffuse.png
 assets/textures/models/worker/body/arm.png
 assets/textures/models/worker/body/nor_gl.png
 assets/textures/models/worker/body/paint.png
+# v0.3.10 (the needs list's last look): the hangar bays' icons, the Rocket bug's cards, its marks and its missile's (they go onto the icon sheet, atlas.json)
+assets/ui/cards/bug.snuffer.png
+assets/ui/cards/make.snuffer.png
+assets/ui/icons/bay.building.png
+assets/ui/icons/bay.empty.png
+assets/ui/icons/bay.loading.png
+assets/ui/icons/bay.mending.png
+assets/ui/icons/bay.out.png
+assets/ui/icons/bay.ready.png
+assets/ui/icons/bay.waiting.png
+assets/ui/icons/mark.dart.png
+assets/ui/icons/mark.dart_grow.png
+assets/ui/icons/mark.snuffer.png
