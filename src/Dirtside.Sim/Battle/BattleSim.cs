@@ -204,7 +204,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
             v.Born = b.Born != 0 ? b.Born : b.Id; v.Tip = 0; v.GrowPart = b.GrowPart; v.Grow = (byte)Math.Clamp(b.Grow * 255, 0, 255); /* v0.3.1 (contract): the first Id (v031-regroup); a vehicle's roll is set in DriveView (v031-melee); a part growing back (v031-medbug) */
             v.Marks = b.Marks; v.Helper = HelperId(b.Helper); v.Helper2 = HelperId(b.Helper2); v.Rank = b.Rank; // v0.3.9 (contract two): v039-medics' marks and bearers; v039-temper's rank
             if (b.Role == Role.Driver && _w is not null) DriveView(i, ref v); // v0.1.2 (drive W3): the front wheels' angle or the tracks' difference, and wheel spin (War/BattleSim.War.Drive.cs)
-            v.Rockets = v.Legs = 0; if (b.Shell == SowerShell && b.Role == Role.Driver && _w is not null) SowerView(i, ref v); // Build 5: the Sower's rack and legs (BattleSim.War.Armed.cs)
+            v.Rockets = v.Legs = 0; if (b.Shell == SowerShell && b.Role == Role.Driver && _w is not null) SowerView(i, ref v); else if (b.Role == Role.Snuffer && _w is not null) SnufferView(i, ref v); /* v0.3.10 (v0310-rocket-bug) */ // Build 5: the Sower's rack and legs (BattleSim.War.Armed.cs)
             if (dead == 2) { v.X = deadX[i]; v.Z = deadZ[i]; v.Carrier = -1; v.Velocity = default; v.Lift = 0; } else if (Rises(b)) v.Lift -= Below(b); // Build 5: where it was last seen; coming up out of a hole
             /* v0.1.2 (squads W4): stalls are counted where they happen, on every tick, fast time too (BattleSim.Move.cs Count) */
         }
