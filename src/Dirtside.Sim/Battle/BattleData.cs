@@ -51,10 +51,6 @@ public sealed partial class BattleData
     public sealed record SquadTactics(int Size, float FrontShare, int Outposts, float ReserveShare, int Howitzers, int Mortars, int Crew, float Spacing, float OutpostAhead, float OutpostLeave, int OutpostCrowd, float FireFrom, float HoldFire,
         float ReportDelay, float Hear, int GrenadeCrowd, float GrenadeSafe, float Arc, float LowAmmo, int BoxRounds, int DumpLoads, int Breach, float Pressed, float FallShare, float Quiet, float Retake, int Most = 60,
         float PostGap = 1.8f, float LineGap = 6, float CloseEnough = 3, float CloseCrowd = 3, float StallAfter = 2.5f, int StallTries = 4, float StallTurn = 1, float StallRest = 12, int LookAhead = 10, int TrenchCost = 6, float StallClear = 10, /* v0.3.1 (contract) */ int[]? TeamA = null, int[]? TeamB = null, float RushMost = 20, float BoundCover = 6, float BoundEvery = 4, int MergeBelow = 2, float MergeReach = 40, float TravelGap = 3, float PickChrism = -20, float PickChrismMarksman = -250, /* v0.3.1 (infantry review) */ float FileAt = 15, /* v0.3.3 (contract; v033-bomber): m added to a man's choice of a Mourner, a gunner's, a marksman's */ float PickMourner = 0, float PickMournerGun = -25, float PickMournerMarksman = 10); // v0.1.2 (squads W4): Most: the most men in one squad (a band counts as one); the rest: BattleSim.Move.cs, BattleSim.Bands.cs
-    /// <summary>v0.3.9 (v039-signs), tactics.json "signs". Most: the share of a squad's men pinned or broken from which the word over it says so; UnderFire: the share of "pinned" their mean press
-    /// must pass for "Under fire". Duck: a pause between bursts at least this long is spent ducked; Rise: seconds before his next burst at which he comes up. BlindFrom: the share of "pinned" from
-    /// which he fires over the top blind; BlindAim: how much wider that goes. Lean: m he leans out at a corner. Signal: seconds of the sergeant's signal. Glance, GlanceFor: every so many
-    /// seconds a man looks at his sergeant for so many.</summary>
     /// <summary>v0.3.9 (v039-temper): how much a man's temper does at its ends. Nerve: courage added to the steadiest, taken from the shakiest; Fear: share less, or more, that fear takes; Pause: share
     /// longer a patient man's pause between bursts, or shorter a hasty one's; Aim: share truer, or wider, they shoot.</summary>
     public sealed record TemperData(float Nerve = 8, float Fear = 0.15f, float Pause = 0.12f, float Aim = 0.1f);
@@ -69,6 +65,10 @@ public sealed partial class BattleData
     /// bugs at least and at most so far (m); Nerve: share of ordinary courage the squad needs; Out, Ahead: how far to the side and forward (m); Leash: never further than that; Gap: m between them;
     /// Stay: seconds at most (0: never); Back: they come back when a bug is this near the squad (m).</summary>
     public sealed record FlankingData(float Every = 6, int Men = 6, int Least = 2, float Per = 1.5f, float Near = 25, float Far = 80, float Nerve = 0.6f, float Out = 24, float Ahead = 10, float Leash = 30, float Gap = 3, float Stay = 25, float Back = 15);
+    /// <summary>v0.3.9 (v039-signs), tactics.json "signs". Most: the share of a squad's men pinned or broken from which the word over it says so; UnderFire: the share of "pinned" their mean press
+    /// must pass for "Under fire". Duck: a pause between bursts at least this long is spent ducked; Rise: seconds before his next burst at which he comes up. BlindFrom: the share of "pinned" from
+    /// which he fires over the top blind; BlindAim: how much wider that goes. Lean: m he leans out at a corner. Signal: seconds of the sergeant's signal. Glance, GlanceFor: every so many
+    /// seconds a man looks at his sergeant for so many.</summary>
     public sealed record SignsData(float Most = 0.5f, float UnderFire = 0.25f, float Duck = 0.5f, float Rise = 0.35f, float BlindFrom = 0.6f, float BlindAim = 3, float Lean = 0.7f, float Signal = 1.6f, float Glance = 20, float GlanceFor = 2);
 
     public sealed record PeopleData(float Nerve, float Shaken, float Broken, float Mend, float NerveBack, float LeaderBack, float MateDown, float LeaderDown, float Near, float ShellNear, float PressFade, float Pinned, float Down, float DownBlast,
