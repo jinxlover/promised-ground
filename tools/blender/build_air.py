@@ -8,7 +8,7 @@ Run headless, one job at a time, through the cutoff (everything is painted and b
     ... -- shots sparrow [view ...] [--out DIR] [--size W H] [--samples N] [--gpu]     review pictures (--gpu only through run.py --gpu)
 
 build <craft>: assets/models/<craft>_*.glb with their .body.json, <craft>.vehicle.json (every moving piece, its place, axis and range; seats, muzzles, hooks), and the maps in
-assets/textures/models/<craft>_hull/body/ (2048), <craft>_hull_damaged/body/ and <craft>_wreck/body/ (1024). All the pieces of a craft wear the hull's one set.
+assets/textures/models/<craft>_hull/body/ and <craft>_hull_damaged/body/ (2048) and <craft>_wreck/body/ (1024). All the pieces of a craft wear the hull's one set.
 """
 import json
 import math
@@ -55,6 +55,11 @@ def bounds(name):
     return out
 
 
+def settled(level):
+    import air_break as br
+    return br.settle(level) if not level.name.endswith("_2") else level
+
+
 def build(name, states):
     m = module(name)
     if name == "drops":
@@ -72,11 +77,11 @@ def build(name, states):
     if "hurt" in states:
         common.reset_scene()
         obj, _ = m.body("hurt")
-        counts.update(ak.make(hull + "_damaged", {hull + "_damaged": {"obj": obj, "caps": m.HURT_CAPS, "least": 0.25}}, dict(m.HURT, less={"bone": 0.35, "dark": 0.3, "iron": 0.8}, small=0.12), tex=1024, seed=m.SEED + 1))
+        counts.update(ak.make(hull + "_damaged", {hull + "_damaged": {"obj": obj, "caps": m.HURT_CAPS, "least": 0.25}}, dict(m.HURT, burns=m.HITS, less={"bone": 0.35, "dark": 0.3, "iron": 0.8}, small=0.12), seed=m.SEED + 1))
         body_json(hull + "_damaged", m.NUMBER)
     if "wreck" in states:
         common.reset_scene()
-        counts.update(ak.make(name + "_wreck", {name + "_wreck": {"obj": m.wreck(), "caps": m.WRECK_CAPS, "least": 0.25}}, {"burnt": True, "flow": False, "laid": True}, tex=1024, seed=m.SEED + 2,
+        counts.update(ak.make(name + "_wreck", {name + "_wreck": {"obj": m.wreck(), "caps": m.WRECK_CAPS, "least": 0.25, "after": settled}}, {"burnt": True, "flow": False, "laid": True}, tex=1024, seed=m.SEED + 2,
                               thrown={k: (name + "_wreck", t) for k, t in m.THROWN.items()}))
         body_json(name + "_wreck", None)
         for k in m.THROWN:
@@ -95,8 +100,8 @@ def turned(axis, deg):
     return Matrix.Rotation(math.radians(deg), 4, blender(axis))
 
 
-def stand(name, pose=None, at=(0, 0, 0), yaw=0.0, roll=0.0, pitch=0.0, lod=0, state="", loads=None, glass=True):
-    """The craft in pieces from its sidecar. pose: {moving piece: degrees, or metres for a slide}; loads: {"racks": model, "bay": model}."""
+def stand(name, pose=None, at=(0, 0, 0), yaw=0.0, roll=0.0, pitch=0.0, lod=0, state="", loads=None, glass=True, ropes=0.0):
+    """The craft in pieces from its sidecar. pose: {moving piece: degrees, or metres for a slide}; loads: {"racks": model, "bay": model}; ropes: metres let out."""
     v = json.load(open(os.path.join(common.MODELS, name + ".vehicle.json"), encoding="utf-8"))
     pose = pose or {}
     root = bpy.data.objects.new(name, None)
@@ -127,6 +132,12 @@ def stand(name, pose=None, at=(0, 0, 0), yaw=0.0, roll=0.0, pitch=0.0, lod=0, st
             if p.get("piece"):
                 put(p["piece"], m)
             todo.pop(k)
+    if "cable" in v and pose.get("hook", 0) > 0:
+        put(v["cable"]["piece"], Matrix.Translation(blender(v["cable"]["at"])) @ Matrix.Diagonal((1, 1, pose["hook"] / v["cable"]["long"], 1)))
+    if ropes and "rope" in v:
+        for s in v["ropes"]:
+            put(v["rope"]["piece"], Matrix.Translation(blender(s)) @ Matrix.Diagonal((1, 1, ropes / v["rope"]["long"], 1)))
+            put(v["rope"]["end"], Matrix.Translation(blender(s) - Vector((0, 0, ropes))))
     if "wheels" in v:
         for k in v["wheels"]["at"]:
             put(v["wheels"]["piece"], frames[k] @ Matrix.Translation(blender(v["wheels"]["on_leg"])))

@@ -9,6 +9,7 @@ import math
 import numpy as np
 from mathutils import Matrix, Vector
 
+import air_break as br
 import air_kit as ak
 import air_parts as ap
 from air_kit import Part, eight
@@ -55,7 +56,7 @@ def shell(state, G):
     p = Part("hull_shell", G["hull"])
     p.loft([eight(x, w, zb, zt, cb, ct) for x, w, zb, zt, cb, ct in HULL], "plates")
     cock = Part("c1")
-    cock.loft([[(x, y, z) for y, z in ((-w, zb), (w, zb), (w, 2.5), (-w, 2.5))] for x, w, zb in ((3.42, 0.46, 1.62), (3.05, 0.56, 1.42), (0.92, 0.58, 1.46))], "bone")
+    cock.loft([[(x, y, z) for y, z in ((-w, zb), (w, zb), (w, 2.5), (-w, 2.5))] for x, w, zb in ((3.42, 0.40, 1.62), (3.05, 0.485, 1.42), (1.02, 0.485, 1.46))], "bone")   # well inside the hood's own foot, or the skin shows a notch beside it
     nose = Part("c2")
     nose.box((4.00, 0, 1.12), (1.56, 0.50, 0.94), "bone")
     bay = Part("c3")
@@ -254,6 +255,7 @@ def noseplates(G, s):
 
 def inside(p):
     """What the slits, the open bay and the wells show."""
+    p.box((GUNNER.x, 0, GUNNER.z - 0.03), (0.95, 0.90, 0.05), "iron", "s")                  # the boards under the gunner's seat
     ap.seat(p, PILOT, 1, 0.80)
     ap.seat(p, GUNNER, 1, 0.80)
     for f, hood in ((PILOT, 0.62), (GUNNER, 0.60)):
@@ -267,7 +269,7 @@ def inside(p):
         p.box((f.x - 0.02, 0.38, f.z + 0.36), (0.30, 0.08, 0.12), "iron", "s")
         p.rod((f.x + 0.04, 0.38, f.z + 0.42), (f.x + 0.08, 0.38, f.z + 0.54), 0.012, "orange", "s", 6)
     p.box((3.08, 0, 2.46), (0.10, 0.16, 0.10), "iron", "s")                                  # the gunsight on the coaming
-    p.box((2.02, 0, 2.06), (0.04, 1.0, 0.86), "iron", "s")                                  # the plate between the two
+    p.box((2.02, 0, 2.06), (0.04, 0.99, 0.86), "iron", "s")                                  # the plate between the two
     # the bay's ribs, cradle and lamp
     for x in np.linspace(BAY[0] + 0.16, BAY[1] - 0.16, 6):
         for s in (-1, 1):
@@ -330,6 +332,106 @@ def outside(p, G, state):
             p.box(at + Vector((0, s * 0.225, 0.06)), (0.16, 0.03, 0.24), "iron", "s")
 
 
+def belly(p, G):
+    """The left half of the underside, the side the men see: plates over the flat floor, thicker ones along the lower slopes, plates and covers under the wing, a pad for the jack,
+    drains and rings."""
+    down = (0, 0, -1)
+    p.group(G["belly"])
+
+    def two(x, k):
+        w, zb, zt, cb, ct = hull_at(x)
+        return ((x, 0.035, zb), (x, w - cb - 0.10, zb)) if k == 0 else ((x, w - cb + 0.03, zb + 0.03), (x, w - 0.03, zb + cb - 0.03))
+    for i, (a, b) in enumerate(((3.10, 2.28), (2.24, 1.36), (1.32, 0.46), (-2.92, -3.50), (-3.54, -4.10))):
+        (q0, q1), (q2, q3) = two(a, 0), two(b, 0)
+        if a < 0:
+            q1, q3 = (a, hull_at(a)[0] - hull_at(a)[3] - 0.02, hull_at(a)[1]), (b, hull_at(b)[0] - hull_at(b)[3] - 0.02, hull_at(b)[1])
+        ap.belly_plate(p, [q0, q1, q3, q2], (0.17 if a < 0 else 0, 0, -1), "coat" if i in (1, 3) else "plates", 0.018, 3 if a > 0 else 2)
+    for i, (a, b) in enumerate(((3.38, 2.50), (2.46, 1.54), (1.50, 0.62), (0.58, -0.30), (-0.34, -1.22), (-1.26, -1.98), (-2.02, -2.90), (-2.96, -3.90))):
+        (q0, q1), (q2, q3) = two(a, 1), two(b, 1)
+        ap.belly_plate(p, [q0, q1, q3, q2], (0.1 if a < -1 else 0, 1, -1), "coat" if i in (2, 5) else "plates", 0.016 + 0.006 * (i % 2), 3)
+    for i, (y0, y1) in enumerate(((1.74, 2.60), (2.64, 3.56), (3.60, 4.36))):   # bolted over the spars, between the rail and the flap, and ahead of the rail
+        for x0, x1, zone in ((0.72, 0.40, "plates"), (-0.22, -0.40, "coat" if i == 1 else "plates")):
+            q = []
+            for x, y in ((x0, y0), (x0, y1), (x1, y1), (x1, y0)):
+                lead, c, t, m = wing_at(y)
+                q.append((x, y, m + t * ap.table([(1.0, -0.20), (0.70, -0.32), (0.42, -0.39), (0.24, -0.39), (0.13, -0.35), (0.065, -0.28)], (lead - x) / c)[0]))
+            ap.belly_plate(p, [q[0], q[3], q[2], q[1]], (0.15, 0, -1), zone, 0.012, 0)
+            n = Vector((0.10, 0, -1)).normalized()
+            for e in ((0, 1), (3, 2)):
+                a, b = Vector(q[e[0]]), Vector(q[e[1]])
+                p.bolts(a + n * 0.010, b + n * 0.010, n, 3, "iron", 0.019, 0.013)
+    p.group(0)
+    for y in (2.38, 3.12, 4.62):   # round covers: a hand goes in here to the flap's rods
+        lead, c, t, m = wing_at(y)
+        p.lathe((0.26, y, m - 0.375 * t), (0.04, 0, -1), [(0.085, -0.01, "iron"), (0.085, 0.012, "iron"), (0.070, 0.018, "iron"), (0.030, 0.018, "steel"), (0, 0.018, "steel")], 12)
+    lead, c, t, m = wing_at(1.86)
+    p.box((-0.05, 1.86, m - 0.39 * t - 0.008), (0.22, 0.22, 0.03), "iron", bevel=0.006)      # the jack's pad
+    for x in (2.72, 0.60):
+        ap.drain(p, (x, 0.30, 0.932), down)
+    ap.tie_ring(p, (3.18, 0.30, 0.955), down)
+    ap.tie_ring(p, (-3.98, 0.12, 1.31), (0.17, 0, -1))
+    ap.hatch(p, (1.80, 0.19, 0.932), down, (0.40, 0.24))
+
+
+def broken_engine(G):
+    """The engine as it is found by a wreck, or flying from one: torn off behind its last hoop and holed in its flank, so the casing, the burner cans, the blades and the shaft show."""
+    p = Part("we")
+    engine(p, G)
+    cowl, rest = br.biggest(p.finish())
+    c0 = ENGINE
+    seg = 36
+    rim = [-2.16 + 0.34 * float(v) for v in (ak.fbm(np.array([[math.cos(2 * math.pi * k / seg) * 1.7, math.sin(2 * math.pi * k / seg) * 1.7, 3.0] for k in range(seg)], np.float32), 4, 0.75) - 0.5) * 3.2]
+
+    def way(k):
+        t = 2 * math.pi * k / seg
+        return Vector((0, math.cos(t), math.sin(t)))
+
+    def behind():
+        q = Part("behind")
+        rows = [(0.0, lambda k: -2.16), (0.30, lambda k: rim[k]), (1.7, lambda k: rim[k]), (1.7, lambda k: -6.0), (0.0, lambda k: -6.0)]
+        vs = [[q.bm.verts.new(c0 + Vector((-2.16 if i == 0 else -6.0, 0, 0)))] * seg if r == 0 else [q.bm.verts.new(c0 + Vector((x(k), 0, 0)) + way(k) * r) for k in range(seg)] for i, (r, x) in enumerate(rows)]
+        q.skin(vs, lambda i, k: "iron", "s")
+        return q
+    hollow = Part("hollow")
+    hollow.lathe(c0, "x", [(0, -0.47, "iron"), (0.555, -0.47, "iron"), (0.578, -1.1, "iron"), (0.565, -1.95, "iron"), (0.50, -2.65, "iron"), (0.40, -3.1, "iron"), (0, -3.1, "iron")], 24, "s")
+    cowl = ak.cut(cowl, [hollow, behind()])
+    cowl, _ = br.pierce(cowl, c0 + Vector((-1.36, -0.64, 0.10)), (0, -1, 0.1), 0.40, 5, deep=0.05, inside=False)
+    rest = br.cut_big(rest, behind, lambda v: v.x < -2.10)
+    q = Part("core")
+    q.lathe(c0, "x", [(0, -0.46, "iron"), (0.28, -0.46, "iron"), (0.33, -0.80, "iron"), (0.30, -1.20, "hot"), (0.24, -1.75, "hot"), (0.30, -2.10, "iron"), (0.28, -2.36, "iron"), (0.12, -2.42, "steel"), (0.075, -2.46, "steel"), (0.070, -2.96, "steel"), (0, -2.93, "steel")], 14, "s")
+    for x, n, lean in ((-0.72, 14, 0.06), (-0.98, 14, 0.06), (-2.02, 14, -0.07), (-2.28, 14, -0.07)):
+        for k in range(n):
+            a = 2 * math.pi * k / n + x
+            if x < -2.2 and k in (3, 4, 9):
+                continue   # these are gone
+            d, t = Vector((0, math.cos(a), math.sin(a))), Vector((0, -math.sin(a), math.cos(a)))
+            tip = 0.565 if x > -2.2 else 0.50 - 0.06 * (k % 3)
+            b = c0 + Vector((x, 0, 0))
+            off = Vector((-0.10 if x < -2.2 and k % 4 == 1 else 0, 0, 0))
+            q.slab([b + d * 0.27 + Vector((0.045, 0, 0)), b + d * tip + t * lean + Vector((0.035, 0, 0)) + off, b + d * tip - t * lean * 0.2 + Vector((-0.045, 0, 0)) + off, b + d * 0.27 + Vector((-0.045, 0, 0))], 0.010, "steel", "s", up=(1, 0, 0))
+    for k in range(7):   # the burner cans
+        a = 2 * math.pi * k / 7
+        d = Vector((0, math.cos(a), math.sin(a)))
+        q.rod(c0 + Vector((-1.22, 0, 0)) + d * 0.43, c0 + Vector((-1.80, 0, 0)) + d * 0.40, 0.085, "hot", "s", 8, 0.070)
+        q.span(c0 + Vector((-1.12, 0, 0)) + d * 0.28, c0 + Vector((-1.12, 0, 0)) + d * 0.585, 0.035, "iron", "s")
+    for a, r, z in ((0.6, 0.50, "brass"), (2.3, 0.46, "iron"), (4.4, 0.50, "brass")):   # pipes pulled out with it
+        d, t = Vector((0, math.cos(a), math.sin(a))), Vector((0, -math.sin(a), math.cos(a)))
+        q.tube([c0 + Vector((-1.75, 0, 0)) + d * r, c0 + Vector((-2.2, 0, 0)) + d * r, c0 + Vector((-2.55, 0, 0)) + d * (r - 0.06) + t * 0.10, c0 + Vector((-2.74, 0, 0)) + d * (r + 0.06) + t * 0.22], 0.026, z, "s", 7)
+        q.span(c0 + Vector((-1.85, 0, 0)) + d * 0.26, c0 + Vector((-1.85, 0, 0)) + d * 0.57, 0.03, "iron", "s")
+    import random
+    rng = random.Random(12)
+    k = 0
+    while k < seg:
+        w = rng.choice((1, 2, 2, 3))
+        if rng.random() < 0.8:
+            a, b = [c0 + Vector((rim[j % seg], 0, 0)) + way(j) * ap.table([(-1.1, 0.625), (-1.95, 0.61), (-2.65, 0.56), (-3.15, 0.49)], rim[j % seg])[0] for j in (k, k + w)]
+            if (b - a).length > 0.03:
+                d = way(k + w / 2)
+                br.leaf(q, a, b, Vector((-1, 0, 0)), d * rng.choice((1, 1, -0.5)), rng.uniform(0.10, 0.30), rng, "iron", 0.012)
+        k += w
+    return ak.join([cowl, rest, q], "we")
+
+
 def flap(G, s):
     p = Part("flap", G["wing"])
     up = [(0.0, 0.02), (0.03, 0.23), (0.14, 0.27), (0.55, 0.15), (1.0, 0.025)]
@@ -390,7 +492,7 @@ def groups():
     return {"hull": g(kind="hull", xs=[4.85, 4.05, 3.45, 2.6, 1.8, 0.75, -0.1, -0.95, -2.05, -2.9, -3.75, -4.75, -5.3], zs=[1.62, 1.98], ys=[0.25]),
             "wing": g(kind="wing", ys=[0.95, 1.75, 2.5, 3.2, 3.9, 4.5], xs=[0.72, 0.1, -0.42]), "hood": g(kind="hull", xs=[2.02], zs=[], ys=[]),
             "pod": g(kind="hull", xs=[0.75, -0.2, -0.85, -1.6, -2.4], zs=[], ys=[]), "engine": g(kind="spin", at=ENGINE, n=6, xs=[-0.2, -1.25, -2.45]),
-            "tail": g(kind="hull", xs=[-5.36, -4.85], zs=[2.3, 2.9, 3.4], ys=[0.7, 1.5]), "nose": g(kind="hull", xs=[], zs=[], ys=[])}
+            "tail": g(kind="hull", xs=[-5.36, -4.85], zs=[2.3, 2.9, 3.4], ys=[0.7, 1.5]), "nose": g(kind="hull", xs=[], zs=[], ys=[]), "belly": g(kind="hull", xs=[], zs=[], ys=[])}
 
 
 def flanks(p, G):
@@ -453,28 +555,35 @@ SOOT = [((-3.1, 0, 3.0), (-5.0, 0, 2.95), 0.60, 1.0, 0.9), ((-2.0, 0, 2.5), (-5.
         ((-5.0, 2.05, 2.9), (-6.0, 2.05, 3.0), 0.55, 0.6, 0.35), ((-5.0, -2.05, 2.9), (-6.0, -2.05, 3.0), 0.55, 0.6, 0.35), ((6.0, 0.3, 1.33), (4.3, 0.36, 1.32), 0.16, 0.30, 0.9), ((6.0, -0.3, 1.33), (4.3, -0.36, 1.32), 0.16, 0.30, 0.9),
         ((-4.2, 0, 1.40), (-5.7, 0, 1.60), 0.26, 0.40, 0.95), ((0.36, 0.66, 2.24), (-0.6, 0.72, 2.0), 0.32, 0.4, 0.7), ((0.36, -0.66, 2.24), (-0.6, -0.72, 2.0), 0.32, 0.4, 0.7)]
 
-HOLES = [((1.6, -0.862, 1.75), (0, -1, 0), 0.20), ((-1.9, 0.765, 1.7), (0.1, 1, 0), 0.26), ((0.2, 3.1, 1.80), (0, 0, 1), 0.28), ((-0.25, -2.3, 1.775), (0, 0, 1), 0.20), ((3.6, 0.80, 1.5), (0, 1, 0), 0.16), ((-1.4, 0.45, 3.45), (0, 0.7, 0.7), 0.22), ((-0.1, 3.2, 1.45), (0, 0, -1), 0.30), ((-5.3, -2.20, 2.4), (0, -1, 0), 0.22), ((-3.4, -0.20, 1.20), (0.17, 0, -1), 0.20)]   # place, which way it faces, radius
+# place, which way it faces, radius. None on a pane.
+HOLES = [((1.55, -0.862, 1.72), (0, -1, 0), 0.23), ((-1.60, 0.80, 1.66), (0.1, 1, 0), 0.28), ((0.2, 3.1, 1.80), (0, 0, 1), 0.29), ((-0.25, -2.3, 1.775), (0, 0, 1), 0.21), ((2.42, 0.82, 1.55), (0, 1, 0), 0.20), ((-1.4, 0.45, 3.45), (0, 0.7, 0.7), 0.25),
+         ((-0.42, -3.35, 1.45), (0, 0, -1), 0.16), ((-5.3, -2.20, 2.32), (0, -1, 0), 0.21), ((-3.4, -0.16, 1.20), (0.17, 0, -1), 0.17)]
+HITS = []
 
 
 def body(state="whole"):
     """The hull and all that never moves. state: whole, hurt (torn skin, a missing plate and flap hinge, the left fin's top gone)."""
     G = groups()
-    half = [shell(state, G), canopy(G)] + ([noseplates(G, 1)] if state != "hurt" else [])
-    objs = [ak.half(ak.join(half, "half"))] + ([noseplates(G, 1)] if state == "hurt" else [])
+    hurt = state == "hurt"
+    half = [shell(state, G), canopy(G), noseplates(G, 1)]
+    objs = [ak.join(half, "skin") if hurt else ak.half(ak.join(half, "half"))]
     p = Part("rest")
     engine(p, G)
     tail(p, G)
     inside(p)
     outside(p, G, state)
     flanks(p, G)
-    if state == "hurt":
-        for k, (at, n, r) in enumerate(HOLES):
-            ap.torn(p, at, n, r * 1.35, seed=k)
     objs.append(p)
     r = Part("rail")
     rail(r, 1)
-    objs.append(ak.twin(ak.join(wing(G, 1) + [r], "wing_l")))
-    return ak.join(objs, "sparrow_hull"), G
+    b = Part("belly")
+    belly(b, G)
+    left = ak.join(wing(G, 1) + [r, b], "wing_l")
+    if hurt:
+        out, HITS[:] = br.pierce_all(ak.join(objs + [br.both(left)], "hurt"), HOLES, 60)
+        out.name = "sparrow_hull"
+        return out, G
+    return ak.join(objs + [ak.twin(left)], "sparrow_hull"), G
 
 
 def dirt(co):
@@ -494,9 +603,8 @@ def pieces():
     return out
 
 
-HOW = {"soot": SOOT, "decals": [("coat", grey), ("band", marks), ("accent", stripe)], "leading": 0.35, "dust": 0.9}
-HURT = dict(HOW, soot=SOOT + [((-1.9, 0.8, 1.7), (-4.2, 0.7, 1.9), 0.5, 0.9, 1.0), ((0.2, 3.1, 1.8), (-1.2, 3.1, 1.75), 0.45, 0.6, 1.0), ((-0.1, 3.2, 1.45), (-1.2, 3.2, 1.5), 0.45, 0.6, 1.0), ((1.6, 0.9, 1.75), (-0.4, 0.95, 1.8), 0.45, 0.7, 1.0), ((3.6, 0.82, 1.5), (2.4, 0.86, 1.6), 0.35, 0.5, 0.9),
-                              ((-1.4, 0.5, 3.4), (-3.6, 0.4, 3.3), 0.5, 0.8, 1.0)], worn=0.10, burns=[(at, 2.4 * r) for at, _, r in HOLES])
+HOW = {"soot": SOOT, "decals": [("coat", grey), ("band", marks), ("accent", stripe)], "leading": 0.35, "dust": 0.9, "scrapes": 0.9, "mud": 0.66}
+HURT = dict(HOW, worn=0.06)
 
 
 def wreck():
@@ -508,12 +616,15 @@ def wreck():
     tail(q, G)
     inside(q)
     outside(q, G, "wreck")
-    e = Part("we")
-    engine(e, G)
     r = Part("rr")
     rail(r, 1)
-    f0, q, eng, lw, stub = ak.lay_out([f0, q, e, ak.join(wing(G, 1) + [r], "wl"), ak.join(wing(G, 1, stub=True), "ws")], 1024, {"bone": 0.4, "iron": 0.8})
-    whole = ak.join([f0, ak.mirrored(f0, "w1r"), q, ak.mirrored(lw, "wr"), stub], "wh")
+    b = Part("belly")
+    belly(b, G)
+    f0, q, eng, lw, stub, b = ak.lay_out([f0, q, broken_engine(G), ak.join(wing(G, 1) + [r], "wl"), ak.join(wing(G, 1, stub=True), "ws"), br.cut_big(b.finish(), lambda: br.jag((0, 1.5, 1.4), (0, 1, 0), (0, 0, 1), 4, 2, 0.1, 2), lambda c: c.y > 1.5)], 1024, {"bone": 0.4, "iron": 0.8})
+    right = ak.mirrored(lw, "wr")
+    lw = br.cut_big(lw, lambda: br.jag((0, 2.02, 1.55), (0, -1, 0), (0, 0, 1), 4, 2, 0.30, 5), lambda c: c.y < 1.98)     # the left one snapped off outside its wheel
+    stub = br.cut_big(stub, lambda: br.jag((0, 1.74, 1.55), (0, 1, 0), (0, 0, 1), 4, 2, 0.22, 11), lambda c: c.y > 1.74)
+    whole = br.soften(ak.join([f0, ak.mirrored(f0, "w1r"), q, right, stub, b, ak.mirrored(b, "br")], "wh"))
     ap.crumple(whole, 0.10, 1.3, 3)
     ap.crumple(whole, 0.16, 2.2, 8, lambda c: np.clip((c[:, 0] - 3.6) / 1.5, 0, 1))
     for v in whole.data.vertices:   # the nose pushed back into itself
@@ -522,6 +633,8 @@ def wreck():
     ap.bend(whole, (-2.7, 0, 1.2), (0, 1, 0), -15, (-1, 0, 0), 0.9)
     ap.bend(whole, (-2.7, 0, 1.6), (0, 0, 1), 11, (-1, 0, 0), 0.9)
     ak.move(whole, Matrix.Translation((0, 0, -0.86)) @ Matrix.Rotation(math.radians(5), 4, "X") @ Matrix.Rotation(math.radians(3), 4, "Y"))
+    ak.tag(eng, "bit", 1)
+    ak.tag(br.soften(lw), "bit", 2)
     ap.crumple(eng, 0.05, 1.5, 5)
     ak.move(eng, Matrix.Translation((-0.9, -1.15, 1.02)) @ Matrix.Rotation(math.radians(-16), 4, "Z") @ Matrix.Rotation(math.radians(-74), 4, "X") @ Matrix.Rotation(math.radians(6), 4, "Y") @ Matrix.Translation((0.6, 0, -3.0)))
     ap.crumple(lw, 0.09, 1.2, 12)
@@ -531,16 +644,7 @@ def wreck():
     for v in out.data.vertices:   # what would be under the ground lies on it
         if v.co.z < -0.12:
             v.co.z = -0.12 + (v.co.z + 0.12) * 0.12
-    return out
-
-
-# thrown pieces: cut from the wreck's own faces (the wing lying by it, the engine)
-def is_wing(c):
-    return c.y > 2.6 and c.z < 1.4
-
-
-def is_engine(c):
-    return c.y < -0.95 and c.x < 0.6 and c.x > -4.6 and c.z < 1.9 and c.y > -2.3 and c.z > -0.2
+    return br.settle(out)
 
 
 def places():
@@ -581,8 +685,8 @@ def places():
 
 
 SEED, NUMBER = 51, [0.0, 1.66, 0.40, 0.17]
-HURT_CAPS, WRECK_CAPS = (8000, 4000, 800), (8000, 4000, 800)
-THROWN = {"debris_sparrow_wing": is_wing, "debris_sparrow_engine": is_engine}
+HURT_CAPS, WRECK_CAPS = (20000, 5000, 800), (17000, 5000, 800)
+THROWN = {"debris_sparrow_wing": lambda c, bit: bit == 2, "debris_sparrow_engine": lambda c, bit: bit == 1}   # the wing lying by it, the engine
 FLYING = {"leg_l": 92, "leg_r": 92, "leg_nose": -92}
 
 
@@ -640,6 +744,18 @@ def _wreck(b, sc):
 AIR = dict(FLYING)
 
 
+def _hurt2(b, sc):
+    b.stand("sparrow", state="hurt")
+    b.camera((-8.5, 8.6, 3.9), (-0.9, 1.2, 2.0), 50)
+
+
+def _thrown(b, sc):
+    for k, (n, z) in enumerate((("debris_sparrow_engine", 1.6), ("debris_sparrow_wing", 1.5))):
+        o = b.ak.bring(n)
+        o.matrix_world = Matrix.Translation((0.0, 2.2 - 4.4 * k, z)) @ Matrix.Rotation(math.radians(155 if k == 0 else -20), 4, "Z") @ Matrix.Rotation(math.radians(-20), 4, "Y") @ o.matrix_world
+    b.camera((8.5, 2.5, 4.2), (0, 0, 1.3), 42)
+
+
 def _far(b, sc):
     b.far("sparrow")
 
@@ -650,4 +766,4 @@ def _crew(b, sc):
     b.camera((6.5, 5.0, 3.9), (2.2, 0.0, 2.3), 62)
 
 
-VIEWS = {"hero": _hero, "side": _side, "front": _front, "top": _top, "belly": _belly, "close": _close, "back": _back, "hurt": _hurt, "wreck": _wreck, "far": _far, "crew": _crew}
+VIEWS = {"hero": _hero, "side": _side, "front": _front, "top": _top, "belly": _belly, "close": _close, "back": _back, "hurt": _hurt, "wreck": _wreck, "far": _far, "crew": _crew, "hurt2": _hurt2, "thrown": _thrown}

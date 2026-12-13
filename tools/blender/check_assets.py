@@ -188,6 +188,8 @@ def budget(name, lod):
         return 8000 if lod == "LOD0" else 3000
     if name.startswith("weapon_"):
         return 6000
+    if name.startswith(("debris_sparrow", "debris_billygoat", "debris_lifter")):  # v0.3.10: an engine, a wing, a ring with its fan: as big as a truck, one or two at a time
+        return 4000 if lod == "LOD0" else 1000
     if name.startswith(("cargo_", "debris_")):
         return 2000
     return 3000
@@ -195,7 +197,7 @@ def budget(name, lod):
 
 def own_max_size(name):
     """Largest map side for a model's own sets."""
-    return 2048 if model_kind(name) == "truck" or name.startswith(("soldier_", "bug_", "worker")) or (name.startswith(("sparrow_", "billygoat_", "lifter_")) and not name.endswith(("_damaged", "_wreck"))) else 1024  # v0.3.10: one set for a whole aircraft, all its pieces on it
+    return 2048 if model_kind(name) == "truck" or name.startswith(("soldier_", "bug_", "worker")) or (name.startswith(("sparrow_", "billygoat_", "lifter_")) and not name.endswith("_wreck")) else 1024  # v0.3.10: one set for a whole aircraft, all its pieces on it; a hurt hull is seen as near as a whole one
 
 
 def own_min_density(name):

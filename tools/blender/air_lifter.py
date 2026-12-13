@@ -9,6 +9,7 @@ import math
 import numpy as np
 from mathutils import Matrix, Vector
 
+import air_break as br
 import air_kit as ak
 import air_parts as ap
 from air_kit import Part
@@ -22,7 +23,7 @@ RAMP = Vector((-5.32, 0.0, 0.74))
 ARMS = {"f": Vector((4.10, 1.50, 3.00)), "b": Vector((-4.10, 1.50, 3.00))}
 OUT = 2.30                                             # from the arm's turning point to the hub
 R_OUT, R_IN, HIGH, FAN_Z = 1.70, 1.53, 0.64, 0.07
-POST = Vector((0.90, 1.30, 1.66))
+POST, SWING = Vector((0.56, 0.90, 1.66)), 0.58            # the gun's post inside the door line, and the arm on it that swings the gun out and back in
 ROPES = [(0.30, 1.96, 2.86), (-0.74, 1.96, 2.86)]
 WINCH, HOOK = Vector((4.02, 0.0, 1.34)), Vector((-6.30, 0.0, 2.56))
 PILOT, MATE = Vector((5.45, 0.52, 1.02)), Vector((5.45, -0.52, 1.02))
@@ -42,7 +43,7 @@ def ring_of(x, w, zb, zt, r, c):
     return [(x, y, z) for y, z in half] + [(x, -y, z) for y, z in half[::-1]]
 
 
-def shell(G):
+def shell(G, whole=False, burnt=False):
     p = Part("hull_shell", G["hull"])
     p.loft([ring_of(*row) for row in HULL], "plates")
     cuts = []
@@ -75,7 +76,21 @@ def shell(G):
         c = Part("port")
         c.rod((x, -2, 2.02), (x, 2, 2.02), 0.13, "iron", "z", 12)
         cuts.append(c)
-    return ak.half(ak.edges(ak.cut(p, cuts), 0.014, 34))
+    if burnt:
+        cuts.append(roof_hole())
+    o = ak.edges(ak.cut(p, cuts), 0.014, 34)
+    return o if whole else ak.half(o)
+
+
+ROOF_HOLE = Vector((-1.9, 0.0, 2.9))
+
+
+def roof_hole():
+    """Where the fire went out through the roof of a wreck."""
+    c = Part("burnt")
+    ring = br.outline(1.02, 77, 30)
+    c.loft([[(ROOF_HOLE.x + q * math.cos(t), q * k * math.sin(t), z) for t, q in ring] for z, k in ((3.6, 1.0), (2.99, 1.0), (2.97, 1.05), (2.3, 1.05))], "dark", "s", zones=lambda i, _: "iron" if i == 0 else None)
+    return c
 
 
 def glass():
@@ -158,8 +173,9 @@ def side(G):
     for x in (1.16, -1.16):
         p.tube([(x, 1.44, 1.35), (x, 1.52, 1.40), (x, 1.52, 1.90), (x, 1.44, 1.95)], 0.014, "steel", "d", 6)
     # the gun's post in the door's front corner
-    p.rod((POST.x, POST.y, FLOOR), (POST.x, POST.y, POST.z - 0.14), 0.046, "iron", "z", 12)
-    p.span((POST.x, POST.y, FLOOR + 0.35), (POST.x + 0.17, POST.y - 0.08, FLOOR + 0.02), 0.035, "iron", "s")
+    p.rod((POST.x, POST.y, FLOOR), (POST.x, POST.y, POST.z - 0.235), 0.046, "iron", "z", 12)
+    p.lathe((POST.x, POST.y, FLOOR + 0.008), "z", [(0.13, 0, "iron"), (0.13, 0.022, "iron"), (0.06, 0.05, "iron")], 12)
+    p.span((POST.x, POST.y, FLOOR + 0.35), (POST.x + 0.17, POST.y + 0.16, FLOOR + 0.02), 0.035, "iron", "s")
     # skids
     ap.skid(p, 1.16, -3.95, 3.85, 0.0, 0.25, legs=(3.30, 0.0, -3.40), top=0.66, inner=0.98, curl=0.42)
     # plates bolted over the cheeks, an access door behind the cockpit, steps up to it
@@ -230,6 +246,39 @@ def side(G):
     return p
 
 
+def belly(p, G):
+    """The underside, the side the men see: plates bolted on in two rows with a rubbing strake between them (it slides on these when a skid is gone), the legs' mounting plates, ash and
+    oil hatches, drains, rings to tie it down by, the bunkers' dump doors."""
+    down = (0, 0, -1)
+    p.group(G["belly"])
+    xs = [4.34, 3.62, 2.98, 2.16, 1.26, 0.36, -0.42, -1.30, -2.16, -3.04, -3.76, -4.16]
+    for k, (a, b) in enumerate(zip(xs, xs[1:])):
+        for j, (y0, y1) in enumerate(((0.035, 0.585), (0.675, 1.205))):
+            if (k, j) in ((2, 0), (7, 0)):
+                continue   # the hatches are here
+            z = "coat" if (k * 3 + j * 2) % 5 == 1 else "plates"
+            ap.belly_plate(p, [(a - 0.02, y0, 0.58), (a - 0.02, y1, 0.58), (b + 0.02, y1, 0.58), (b + 0.02, y0, 0.58)], down, z, 0.020 + 0.006 * ((k + j) % 2), 3 if a - b > 0.7 else 2)
+    # thick plates under the nose, where what is thrown up hits first
+    for a, b in ((6.10, 5.14), (5.08, 4.40)):
+        za, zb = hull_at(a)[1], hull_at(b)[1]
+        ap.belly_plate(p, [(a, 0.04, za), (a, hull_at(a)[0] - 0.36, za), (b, hull_at(b)[0] - 0.36, zb), (b, 0.04, zb)], (0.07, 0, -1), "plates", 0.030, 4)
+    p.group(0)
+    for x0, x1 in ((4.30, 0.10), (-0.10, -4.14)):
+        p.box(((x0 + x1) / 2, 0.63, 0.552), (x0 - x1, 0.055, 0.058), "iron", bevel=0.010)
+    for x in (3.30, 0.0, -3.40):   # what the legs are bolted to
+        p.box((x, 0.955, 0.548), (0.40, 0.34, 0.030), "iron", bevel=0.008)
+        for dx in (-0.15, 0.15):
+            p.bolts((x + dx, 0.82, 0.534), (x + dx, 1.10, 0.534), down, 3, "steel", 0.021, 0.018)
+    ap.hatch(p, (2.57, 0.31, 0.578), down, (0.62, 0.44))
+    ap.hatch(p, (-1.73, 0.31, 0.578), down, (0.62, 0.44))
+    for x in (2.05, -0.05, -2.6):
+        ap.drain(p, (x, 0.50, 0.558), down)
+    for x in (3.98, -3.95):
+        ap.tie_ring(p, (x, 0.95, 0.556), down)
+    for x in (3.05, -3.25):   # the bunkers' dump doors: burning coal is let go here
+        ap.hatch(p, (x, 1.50, 0.66), down, (0.86, 0.19))
+
+
 def middle(p):
     """What stands on the middle line or on one side only."""
     for f in (PILOT, MATE):
@@ -263,8 +312,7 @@ def middle(p):
         p.tube([(x + 0.10, -0.06, 3.07), (x + 0.10, -0.06, 3.12), (x + 0.10, 0.06, 3.12), (x + 0.10, 0.06, 3.07)], 0.012, "steel", "d", 6)
     p.rod((-3.0, -0.2, 3.02), (-3.2, -0.2, 3.95), 0.013, "iron", "d", 6)
     # the belly: keel plates, the clinker chute
-    for x0, x1, z in ((4.2, 1.3, "coat"), (1.2, -1.6, "plates"), (-1.7, -4.1, "coat")):
-        p.box(((x0 + x1) / 2, 0, 0.566), (x0 - x1, 1.5, 0.026), z, bevel=0.006)
+    p.box((0.1, 0, 0.560), (8.4, 0.050, 0.044), "iron", bevel=0.008)
     p.box((CLINKER.x - 0.46, 0, 0.60), (0.03, 0.36, 0.05), "iron", "s")
 
 
@@ -339,6 +387,9 @@ def ramp():
         p.box(at(ln / 2, y * 0.5, -0.045), (ln - 0.2, 0.10, 0.04), "iron", bevel=0.008, rot=m)
     for y in (-0.85, -0.28, 0.28, 0.85):
         p.rod(at(0, y - 0.10, 0), at(0, y + 0.10, 0), 0.034, "steel", "s", 10)
+    for s0, s1 in ((0.10, 0.78), (0.82, 1.50), (1.54, 2.20)):   # plates bolted under it: it is dropped on stones
+        for y0, y1 in ((-0.94, -0.57), (-0.43, 0.43), (0.57, 0.94)):
+            ap.belly_plate(p, [at(s0, y0, -0.030), at(s0, y1, -0.030), at(s1, y1, -0.030), at(s1, y0, -0.030)], -n, "coat" if (s0 < 0.2) == (y0 > 0) else "plates", 0.012, 2, edge=0.004)
     p.box(at(ln + 0.03, 0, -0.012), (0.10, 1.96, 0.022), "steel", bevel=0.005, rot=m)
     return p
 
@@ -352,8 +403,35 @@ def winch():
     return p
 
 
+def gun_arm():
+    """The arm on the post in the door: at 0 it points ahead. It carries the gun out past the door's edge and back in behind it."""
+    p = Part("gun_arm")
+    o = POST
+    p.lathe(o + Vector((0, 0, -0.29)), "z", [(0.048, 0, "iron"), (0.072, 0, "iron"), (0.072, 0.13, "iron"), (0.052, 0.15, "steel"), (0, 0.152, "steel")], 14)
+    p.prism([o + Vector(v) for v in ((0.05, -0.040, -0.262), (SWING - 0.04, -0.030, -0.232), (SWING - 0.04, 0.030, -0.232), (0.05, 0.040, -0.262))],
+            [o + Vector(v) for v in ((0.05, -0.040, -0.165), (SWING - 0.04, -0.030, -0.165), (SWING - 0.04, 0.030, -0.165), (0.05, 0.040, -0.165))], "iron", bevel=0.006)
+    p.lathe(o + Vector((SWING, 0, -0.245)), "z", [(0, 0, "iron"), (0.055, 0, "iron"), (0.058, 0.10, "iron"), (0.045, 0.125, "steel"), (0, 0.125, "steel")], 14)
+    p.rod(o + Vector((0.10, 0.05, -0.215)), o + Vector((0.10, 0.12, -0.215)), 0.012, "steel", "s", 6)   # the pin that locks it, in or out
+    p.lathe(o + Vector((0.10, 0.12, -0.215)), "y", [(0, 0, "orange"), (0.022, 0.004, "orange"), (0.022, 0.02, "orange"), (0, 0.026, "orange")], 8, "s")
+    return p
+
+
+CABLE_TOP = HOOK + Vector((0, 0, 0.04))
+
+
+def cable():
+    """Eight metres of wire hanging from the rail's end, six strands twisted: drawn shorter by squeezing it along its length, as the ropes are."""
+    p = Part("cable")
+    rings = []
+    for i in range(49):
+        d = ROPE_LONG * i / 48
+        rings.append([CABLE_TOP + Vector((math.cos(d * 5 + math.pi * j / 3), math.sin(d * 5 + math.pi * j / 3), 0)) * (0.0155 if j % 2 else 0.0125) - Vector((0, 0, d)) for j in range(6)])
+    p.loft(rings, "steel", "s")
+    return p
+
+
 def hook():
-    """The hook on its block, under the rail's end; it hangs on the cable (the rope's file, drawn thin, or a plain line)."""
+    """The hook on its block, under the rail's end; it hangs on the cable."""
     p = Part("hook")
     p.box(HOOK + Vector((0, 0, -0.06)), (0.10, 0.17, 0.20), "iron", bevel=0.02)
     p.rod(HOOK + Vector((0, -0.10, -0.05)), HOOK + Vector((0, 0.10, -0.05)), 0.03, "steel", "s", 10)
@@ -403,7 +481,7 @@ def groups():
     return {"hull": g(kind="hull", xs=[6.5, 5.14, 4.42, 3.3, 2.2, 1.18, 0.0, -1.18, -2.2, -3.2, -4.2, -5.24, -6.1, -6.9], zs=[1.30, 1.80, 2.46], ys=[0.0, 0.80]),
             "hold": g(kind="hull", xs=[3.5, 2.4, 1.2, 0.0, -1.2, -2.4, -3.6, -4.8], zs=[1.72], ys=[0.0, 0.66]), "bunker": g(kind="hull", xs=[2.48, 3.52, -2.62, -3.78], zs=[], ys=[]),
             "engine_f": g(kind="spin", at=(4.10, 1.04, 3.16), n=5, xs=[0.22, -0.75]), "engine_b": g(kind="spin", at=(-4.10, 1.04, 3.16), n=5, xs=[0.22, -0.75]),
-            "tail": g(kind="hull", xs=[-7.16], zs=[2.9, 3.5], ys=[1.1]), "ring": g(kind="ring", at=ARMS["f"] + Vector((0, OUT, 0)), n=12, zs=[-0.10, 0.17])}
+            "tail": g(kind="hull", xs=[-7.16], zs=[2.9, 3.5], ys=[1.1]), "belly": g(kind="hull", xs=[], zs=[], ys=[0.31, 0.94]), "ring": g(kind="ring", at=ARMS["f"] + Vector((0, OUT, 0)), n=12, zs=[-0.10, 0.17])}
 
 
 def medic(p, n):
@@ -447,17 +525,23 @@ def grey(p, n):
 SOOT = [((2.80, 0.62, 3.55), (0.6, 0.70, 3.05), 0.55, 0.85, 0.75), ((-5.40, 0.62, 3.55), (-7.6, 0.7, 3.1), 0.55, 0.85, 0.95), ((3.6, 0.62, 3.2), (2.6, 0.62, 3.2), 0.30, 0.45, 0.9), ((-4.6, 0.62, 3.2), (-5.6, 0.62, 3.2), 0.30, 0.45, 0.9),
         ((-4.4, 0, 0.56), (-5.3, 0, 0.60), 0.30, 0.45, 0.95), ((4.0, 1.56, 1.26), (1.6, 1.60, 1.20), 0.16, 0.20, 0.7), ((-2.0, 1.56, 1.26), (-4.8, 1.60, 1.20), 0.16, 0.20, 0.7), ((-5.4, 1.9, 3.5), (-7.6, 2.0, 3.6), 0.4, 0.7, 0.4)]
 
-HOLES = [((2.6, -1.452, 2.1), (0, -1, 0), 0.26), ((-2.3, 1.452, 1.6), (0, 1, 0), 0.30), ((0.9, -0.3, 3.03), (0, 0, 1), 0.28), ((-4.6, -1.452, 2.2), (0, -1, 0), 0.22), ((1.4, 0.4, 0.55), (0, 0, -1), 0.30), ((-3.7, -1.715, 0.92), (0, -1, 0), 0.20), ((5.6, 1.40, 1.3), (0.1, 1, 0), 0.22), ((-7.0, 2.125, 3.7), (0, 1, 0), 0.24), ((4.3, -1.04, 3.50), (0, 0, 1), 0.20)]   # place, which way it faces, radius
+# place, which way it faces, radius. None where a door slides over it, none on a pane.
+HOLES = [((2.85, -1.452, 2.26), (0, -1, 0), 0.25), ((-4.75, 1.452, 1.72), (0, 1, 0), 0.32), ((0.95, -0.75, 3.03), (0, 0, 1), 0.30), ((-4.5, -1.452, 2.2), (0, -1, 0), 0.24), ((1.7, 0.35, 0.55), (0, 0, -1), 0.30), ((-3.7, -1.715, 0.92), (0, -1, 0), 0.17),
+         ((5.6, 1.40, 1.36), (0.1, 1, 0), 0.27), ((-7.0, 2.125, 3.66), (0, 1, 0), 0.24), ((4.3, -1.04, 3.50), (0, -0.3, 1), 0.21)]
+HITS = []
 
 
 def body(state="whole"):
     G = groups()
     p = Part("mid")
     middle(p)
+    left = side(G)
+    belly(left, G)
     if state == "hurt":
-        for k, (at, n, r) in enumerate(HOLES):
-            ap.torn(p, at, n, r * 1.35, seed=40 + k)
-    return ak.join([shell(G), ak.twin(side(G)), p], "lifter_hull"), G
+        out, HITS[:] = br.pierce_all(ak.join([shell(G, whole=True), br.both(left), p], "hurt"), HOLES, 40)
+        out.name = "lifter_hull"
+        return out, G
+    return ak.join([shell(G), ak.twin(left), p], "lifter_hull"), G
 
 
 def pieces():
@@ -466,27 +550,48 @@ def pieces():
     post = Matrix.Translation(POST)
     out = {"lifter_hull": {"obj": hull, "caps": (30000, 6200, 1000)}, "lifter_glass": {"obj": glass(), "caps": (800, 120)},
            "lifter_arm_l": {"obj": arm(G, "f"), "pivot": f, "caps": (3600, 700, 140), "mirror": "lifter_arm_r"}, "lifter_fan_l": {"obj": fan("f"), "pivot": f + Vector((0, OUT, FAN_Z)), "caps": (1300, 260, 70), "mirror": "lifter_fan_r"},
-           "lifter_door_l": {"obj": door(), "pivot": (0, 1.492, 1.67), "caps": (500, 110, 24), "mirror": "lifter_door_r"}, "lifter_ramp": {"obj": ramp(), "pivot": RAMP, "caps": (900, 180, 30)},
-           "lifter_winch": {"obj": winch(), "pivot": WINCH, "caps": (2200, 170, 40)}, "lifter_hook": {"obj": hook(), "pivot": HOOK, "caps": (500, 140)},
+           "lifter_door_l": {"obj": door(), "pivot": (0, 1.492, 1.67), "caps": (500, 110, 24), "mirror": "lifter_door_r"}, "lifter_ramp": {"obj": ramp(), "pivot": RAMP, "caps": (2000, 260, 30)},
+           "lifter_winch": {"obj": winch(), "pivot": WINCH, "caps": (2200, 170, 40)}, "lifter_hook": {"obj": hook(), "pivot": HOOK, "caps": (500, 140)}, "lifter_cable": {"obj": cable(), "pivot": CABLE_TOP, "caps": (700, 100, 24)},
            "lifter_rope": {"obj": rope(), "pivot": ROPES[0], "caps": (1200, 420, 24)}, "lifter_rope_end": {"obj": rope_end(), "pivot": ROPES[0], "caps": (400, 80)}, "lifter_clinker": {"obj": clinker_flap(), "pivot": CLINKER, "caps": (300, 60)},
-           "lifter_door_gun": {"obj": ak.move(ap.door_gun().finish(), post), "pivot": POST, "caps": (3600, 360, 90)}}
+           "lifter_door_gun": {"obj": ak.move(ap.door_gun().finish(), post), "pivot": POST, "caps": (3600, 360, 90)}, "lifter_gun_arm": {"obj": gun_arm(), "pivot": POST, "caps": (600, 90, 24)}}
     return out
 
 
+ORDER = ["lifter_hull", "lifter_glass", "lifter_arm_l", "lifter_fan_l", "lifter_door_l", "lifter_ramp", "lifter_winch", "lifter_hook", "lifter_cable", "lifter_rope", "lifter_rope_end", "lifter_clinker", "lifter_door_gun", "lifter_gun_arm"]
+
+
+def share(i, c, n, zone):
+    """How much of the picture a face gets: the nose, the sides, the doors, the ramp and the hold's floor most, what nobody sees little."""
+    name = ORDER[i]
+    if name != "lifter_hull":
+        return {"lifter_arm_l": 0.80, "lifter_fan_l": 0.62, "lifter_door_gun": 0.62, "lifter_winch": 0.5, "lifter_glass": 0.6, "lifter_ramp": 1.45 if zone == "bone" else 0.9, "lifter_door_l": 0.6 if zone == "bone" else 1.1}.get(name, 0.8)
+    if -5.45 < c.x < 4.3 and abs(c.y) < WALL + 0.02 and FLOOR - 0.01 < c.z < ROOF + 0.02:
+        return 1.75 if zone == "bone" and n.z > 0.7 else 0.85 if n.z > 0.7 and c.z < FLOOR + 0.1 else 0.42
+    if 4.2 < c.x < 6.85 and abs(c.y) < 1.2 and 0.9 < c.z < 2.85 and zone in ("bone", "iron", "canvas"):
+        return 0.55
+    return 0.72 if c.z > 3.0 else 1.0
+
+
 SEED, NUMBER = 91, [0.0, 1.60, 0.48, 0.21]
-HURT_CAPS, WRECK_CAPS = (12000, 6000, 1000), (12000, 6000, 1100)
-HOW = {"soot": SOOT, "decals": [("coat", grey), ("band", marks), ("accent", stripe), ("white", medic), ("orange", medic_hand)], "leading": 0.30, "dust": 0.7}
-HURT = dict(HOW, soot=SOOT + [((2.6, 1.46, 2.1), (0.2, 1.46, 2.3), 0.5, 0.8, 1.0), ((-2.3, 1.46, 1.6), (-4.8, 1.46, 1.9), 0.55, 0.9, 1.0), ((0.9, 0.3, 3.03), (-1.6, 0.2, 3.03), 0.5, 0.9, 1.0), ((4.2, 1.0, 3.5), (2.6, 0.9, 3.3), 0.4, 0.8, 1.0)], worn=0.10, burns=[(at, 2.4 * r) for at, _, r in HOLES])
+HURT_CAPS, WRECK_CAPS = (26000, 6200, 1000), (24000, 6000, 1100)
+HOW = {"soot": SOOT, "decals": [("coat", grey), ("band", marks), ("accent", stripe), ("white", medic), ("orange", medic_hand)], "leading": 0.30, "dust": 0.7, "scrapes": 1.0, "mud": 0.72, "share": share}
+HURT = dict(HOW, worn=0.06)
 
 
 def wreck():
-    """Flat on its belly, the back broken behind the doors, the front left ring thrown clear, the others hanging, the roof burnt through."""
+    """Flat on its belly, the back broken behind the doors, the front left ring thrown clear, the others hanging, the roof burnt through and hanging in."""
     G = groups()
     p = Part("mid")
     middle(p)
-    left, p, rp, one = ak.lay_out([ak.join([shell(G), side(G)], "wl"), p, ramp(), ak.join([arm(G, "f"), fan("f")], "wa")], 1024, {"bone": 0.4, "iron": 0.85})
-    hull = ak.join([left, ak.mirrored(left, "wr"), p, rp], "w1")
-    hull = ak.keep_faces(hull, lambda i, f: not ((f.calc_center_median() - Vector((-1.9, 0.3, 2.95))).length < 0.95 and f.calc_center_median().z > 2.6))      # the roof burnt through over the hold
+
+    def burnt_out(c):
+        return math.hypot(c.x - ROOF_HOLE.x, c.y) < 0.95 and c.z > 2.6
+    q = side(G)
+    belly(q, G)
+    q, p = br.cut_big(q.finish(), roof_hole, burnt_out), br.cut_big(p.finish(), roof_hole, burnt_out)
+    left, p, rp, one = ak.lay_out([ak.join([shell(G, burnt=True), q], "wl"), p, ramp(), ak.join([arm(G, "f"), fan("f")], "wa")], 1024, {"bone": 0.4, "iron": 0.85})
+    hull = br.soften(ak.join([left, ak.mirrored(left, "wr"), p, rp], "w1"))
+    br.sag(hull, ROOF_HOLE, (2.9, 1.35), 0.42, 2.45)
     ap.crumple(hull, 0.12, 1.0, 4)
     ap.crumple(hull, 0.26, 1.8, 9, lambda c: np.clip((c[:, 0] - 5.2) / 1.6, 0, 1))
     ap.bend(hull, (-1.6, 0, 0.6), (0, 1, 0), -13, (-1, 0, 0), 1.0)
@@ -501,15 +606,21 @@ def wreck():
         ap.crumple(o, 0.12, 1.1, 5 + 7 * len(rings))
         a = ARMS[key]
         c = Vector((a.x, sgn * a.y, 0))
-        rings.append(ak.move(o, Matrix.Translation(c) @ m @ Matrix.Translation(-c)) if key == "b" or sgn < 0 else ak.move(o, m))
+        o = ak.move(o, Matrix.Translation(c) @ m @ Matrix.Translation(-c)) if key == "b" or sgn < 0 else ak.move(o, m)
+        rings.append(ak.tag(o, "bit", 1 + len(rings)))
     out = ak.join([hull] + rings, "lifter_wreck")
     for v in out.data.vertices:
         if v.co.z < -0.12:
             v.co.z = -0.12 + (v.co.z + 0.12) * 0.12
-    return out
+    return br.settle(out)
 
 
-THROWN = {"debris_lifter_ring": lambda c: c.y > 4.1 and c.x > 3.0 and c.z < 1.6, "debris_lifter_tail": lambda c: c.x < -6.5 and c.z > 1.2 and abs(c.y) < 3.2}
+THROWN = {"debris_lifter_ring": lambda c, bit: bit == 1, "debris_lifter_tail": lambda c, bit: bit == 0 and c.x < -6.5 and c.z > 1.2 and abs(c.y) < 3.2}
+
+
+GUN_TURN = (-70, 70)      # on the arm's end, the arm out: how far the gun turns before it meets the hull
+GUN_LIMITS = {"rows": [{"arm": [-35, 10], "turn": [-30, 30], "lift": 0}], "ropes_down": [-70, 10],
+              "_": "The gun's line is clear of our own rings when its turn is inside 'turn' (whatever the lift) or its lift is at or under 'lift' (whatever the turn), at every tilt of the fans' arms in 'arm'. With ropes let down the left gun keeps its turn inside 'ropes_down' (the right gun: the same, signs changed), or it fires through the men on them."}
 
 
 def places():
@@ -535,11 +646,15 @@ def places():
     moving.update({
         "door_l": {"piece": "lifter_door_l", "at": g((0, 1.492, 1.67)), "slide": [-1.0, 0.0, 0.0], "from": 0, "to": 2.18, "_": "slides back (metres); shut at 0"},
         "door_r": {"piece": "lifter_door_r", "at": g((0, -1.492, 1.67)), "slide": [-1.0, 0.0, 0.0], "from": 0, "to": 2.18, "_": "as door_l"},
-        "ramp": turn("lifter_ramp", RAMP, Z, 0, 63, "0 shut; 63 its lip on the ground; 44 level"), "winch": turn("lifter_winch", WINCH, Z, 0, 360, "turns as the cable runs: 0.14 m of radius"),
-        "hook": {"piece": "lifter_hook", "at": g(HOOK), "slide": [0.0, -1.0, 0.0], "from": 0, "to": 8.0, "_": "comes down (metres) on the cable, behind the open ramp"},
+        "ramp": turn("lifter_ramp", RAMP, Z, 0, 120, "0 shut; 44 level; 63 its lip on the ground. 120 only in the air: it hangs down out of the hook's way"), "winch": turn("lifter_winch", WINCH, Z, 0, 360, "turns as the cable runs: 0.14 m of radius"),
+        "hook": {"piece": "lifter_hook", "at": g(HOOK), "slide": [0.0, -1.0, 0.0], "from": 0, "to": 8.0, "_": "comes down (metres) on the cable from the rail's end over the ramp: 1.6 with the ramp at 63; further only in the air with the ramp at 120"},
         "clinker": turn("lifter_clinker", CLINKER, Z, 0, 65, "the flap in the belly drops open"),
-        "door_turn_l": dict(turn(None, POST, Y, 30, 150, "the left door's gun turns: 90 straight out to the left"), rest=90), "door_gun_l": turn("lifter_door_gun", (0, 0, 0), Z, -60, 15, "and lifts", on="door_turn_l", rest=-12),
-        "door_turn_r": dict(turn(None, flip(POST), Y, -150, -30, "the right door's gun: -90 straight out to the right"), rest=-90), "door_gun_r": turn("lifter_door_gun", (0, 0, 0), Z, -60, 15, "the same file", on="door_turn_r", rest=-12)})
+        "door_arm_l": turn("lifter_gun_arm", POST, Y, 180, 90, "the left gun's arm: 180 stowed along the hold behind the door, 90 swung out into the doorway", rest=180),
+        "door_turn_l": turn(None, (SWING, 0, 0), Y, GUN_TURN[0], GUN_TURN[1], "the left gun turns on its arm's end: 0 straight on from the arm (with the arm out, straight out to the left), positive toward the tail", on="door_arm_l", rest=0),
+        "door_gun_l": turn("lifter_door_gun", (0, 0, 0), Z, -60, 15, "and lifts", on="door_turn_l", rest=0),
+        "door_arm_r": turn("lifter_gun_arm", flip(POST), Y, -180, -90, "the right gun's arm, the same file: -180 stowed, -90 swung out", rest=-180),
+        "door_turn_r": turn(None, (SWING, 0, 0), Y, -GUN_TURN[1], -GUN_TURN[0], "the right gun turns: 0 straight on from the arm, negative toward the tail", on="door_arm_r", rest=0),
+        "door_gun_r": turn("lifter_door_gun", (0, 0, 0), Z, -60, 15, "the same file", on="door_turn_r", rest=0)})
     x, y, zs = STRETCH
     order = [(v, s) for v in SEATS for s in (1, -1)]
     return {
@@ -550,6 +665,10 @@ def places():
         "moving": moving,
         "ropes": [g((rx, s * ry, rz)) for s in (1, -1) for rx, ry, rz in ROPES],
         "rope": {"piece": "lifter_rope", "long": ROPE_LONG, "end": "lifter_rope_end", "_": "Four places, two over each door. Draw lifter_rope there with its Y scaled by the length let out over 8 m, and lifter_rope_end unscaled at its foot. Open the doors first. Not drawn when wound in: the drums show it."},
+        "cable": {"piece": "lifter_cable", "at": g(CABLE_TOP), "long": ROPE_LONG, "hook": "hook", "_": "The wire the hook hangs on. Draw lifter_cable here with its Y scaled by the hook's slide over 8 m; not drawn at 0. It stays put: only the hook comes down."},
+        "door_guns": {"stow": {"door_arm_l": 180, "door_turn_l": 0, "door_gun_l": 0, "door_arm_r": -180, "door_turn_r": 0, "door_gun_r": 0}, "out": {"door_arm_l": 90, "door_turn_l": 0, "door_gun_l": -12, "door_arm_r": -90, "door_turn_r": 0, "door_gun_r": -12},
+                      "_": "Two poses for each side. The side doors may only shut with their gun stowed (arm, turn and lift all at 'stow'), and the gun may only swing out when its door is all the way back (2.18): open, swing out, fire; swing in, shut. A gun turns and lifts only with its arm out."},
+        "gun_limits": GUN_LIMITS,
         "door_muzzle": {"on": ["door_gun_l", "door_gun_r"], "at": g((1.12, 0, 0.052))},
         "seats": [{"at": g((v, s * 0.93, FLOOR)), "face": [0.0, 0.0, 1.0 if s > 0 else -1.0], "seat": 0.44} for v, s in order],
         "seats_": "Twelve, from the front: the floor under the bench, left then right, each man looking at the middle. The last eight (aft of the doors) are under the stretcher racks: with stretchers hung, only the first four and two a side at the far ends are used.",
@@ -557,8 +676,8 @@ def places():
         "crates": [g(c) for c in CRATES], "crates_": "Two places on the floor's rollers, the aft one first: the middle of a crate's underside.",
         "hold": {"from": g((-5.3, WALL, FLOOR)), "to": g((4.2, -WALL, ROOF))}, "ramp_foot": g((-7.4, 0, 0)), "door_out": [g((0, 1.9, 0)), g((0, -1.9, 0))],
         "clinker_at": g((CLINKER.x - 0.2, 0, 0.55)),
-        "crew": [{"at": g(PILOT), "face": X, "seat": 0.43, "_": "the pilot: the floor under his seat; seat: the cushion's height over it"}, {"at": g((POST.x - 0.10, 0.62, FLOOR)), "face": [0.0, 0.0, -1.0], "kneels": False, "_": "the left door's gunner, standing bent at the grips"},
-                 {"at": g((POST.x - 0.10, -0.62, FLOOR)), "face": [0.0, 0.0, 1.0], "kneels": False, "_": "the right door's gunner"}, {"at": g(MATE), "face": X, "seat": 0.43, "_": "a second seat beside the pilot, empty with a crew of three"}],
+        "crew": [{"at": g(PILOT), "face": X, "seat": 0.43, "_": "the pilot: the floor under his seat; seat: the cushion's height over it"}, {"at": g((POST.x - 0.06, 0.64, FLOOR)), "face": [0.0, 0.0, -1.0], "kneels": False, "_": "the left door's gunner, standing bent at the grips (his gun swung out)"},
+                 {"at": g((POST.x - 0.06, -0.64, FLOOR)), "face": [0.0, 0.0, 1.0], "kneels": False, "_": "the right door's gunner"}, {"at": g(MATE), "face": X, "seat": 0.43, "_": "a second seat beside the pilot, empty with a crew of three"}],
         "wind": [{"on": f"arm_{'l' if s > 0 else 'r'}{k}", "at": g(hub if s > 0 else flip(hub)), "radius": R_IN} for k in "fb" for s in (1, -1)],
         "exhaust": [g((v - 1.36, s * 0.62, 3.62)) for v in (4.10, -4.10) for s in (1, -1)], "exhaust_dir": [-0.75, 0.66, 0.0], "smoke": {"at": g((-4.4, 0.8, 3.5))},
         "lamps": {"nose_l": g((7.15, 0.64, 1.35)), "nose_r": g((7.15, -0.64, 1.35)), "tail_l": g((-7.72, 2.04, 3.9)), "tail_r": g((-7.72, -2.04, 3.9)), "hold": [g((v, 0, ROOF - 0.12)) for v in (2.4, -1.3, -4.2)]},
@@ -572,11 +691,12 @@ def places():
 
 
 SPIN = {"fan_lf": 11, "fan_rf": 40, "fan_lb": 25, "fan_rb": 5}
-OPEN = dict(SPIN, door_l=2.18, door_r=2.18, ramp=63)
+GUNS_OUT = {"door_arm_l": 90, "door_gun_l": -12, "door_arm_r": -90, "door_gun_r": -12}
+OPEN = dict(SPIN, **GUNS_OUT, door_l=2.18, door_r=2.18, ramp=63)
 
 
 def _hero(b, sc):
-    b.stand("lifter", dict(SPIN, door_l=2.18, door_r=2.18))
+    b.stand("lifter", dict(OPEN, ramp=0))
     b.man((1.6, 4.6, 0), -110)
     b.camera((15.5, 12.0, 3.8), (0.9, 0.5, 1.9), 43)
 
@@ -609,6 +729,35 @@ def _close(b, sc):
     b.camera((4.4, 7.4, 2.3), (0.1, 0.9, 1.75), 42)
 
 
+def _nose(b, sc):
+    b.stand("lifter", dict(SPIN))
+    b.camera((10.6, 4.6, 2.3), (5.6, 0.5, 1.75), 48)
+
+
+def _hold(b, sc):
+    b.stand("lifter", dict(OPEN, ramp=63))
+    b.sun(170)
+    b.camera((-9.6, 1.3, 2.0), (-4.2, 0.0, 1.25), 34)
+
+
+def _hook(b, sc):
+    b.stand("lifter", dict(OPEN, ramp=120, hook=3.2, arm_lf=0), at=(0, 0, 8))
+    b.sun(150)
+    b.camera((-14.5, 6.5, 7.4), (-4.9, 0.0, 8.3), 46)
+
+
+def _hurt2(b, sc):
+    b.stand("lifter", dict(SPIN), state="hurt")
+    b.camera((-11.5, 7.2, 3.2), (-4.6, 1.2, 2.0), 52)
+
+
+def _thrown(b, sc):
+    for k, (n, z) in enumerate((("debris_lifter_tail", 1.0), ("debris_lifter_ring", 1.9))):
+        o = b.ak.bring(n)
+        o.matrix_world = Matrix.Translation((0.0, 2.4 - 4.8 * k, z)) @ Matrix.Rotation(math.radians(50 if k else 150), 4, "Z" if not k else "Y") @ o.matrix_world
+    b.camera((9.5, 2.5, 4.2), (0, 0, 1.1), 42)
+
+
 def _back(b, sc):
     b.stand("lifter", dict(OPEN))
     b.sun(150)
@@ -639,4 +788,4 @@ def _crew(b, sc):
     b.camera((5.6, 8.2, 2.5), (1.6, 0.4, 1.7), 40)
 
 
-VIEWS = {"hero": _hero, "side": _side, "front": _front, "top": _top, "belly": _belly, "close": _close, "back": _back, "hurt": _hurt, "wreck": _wreck, "far": _far, "crew": _crew}
+VIEWS = {"hero": _hero, "side": _side, "front": _front, "top": _top, "belly": _belly, "close": _close, "back": _back, "hurt": _hurt, "wreck": _wreck, "far": _far, "crew": _crew, "nose": _nose, "hold": _hold, "hook": _hook, "hurt2": _hurt2, "thrown": _thrown}

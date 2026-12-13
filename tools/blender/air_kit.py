@@ -63,6 +63,8 @@ AXES = {"x": Vector((1, 0, 0)), "y": Vector((0, 1, 0)), "z": Vector((0, 0, 1))}
 class Part(vk.Piece):
     def __init__(self, name, grp=0):
         super().__init__(name)
+        self.uv = self.bm.loops.layers.uv.new("UVMap")          # only what lays out its own picture (a fan's ring) writes here; the rest is unwrapped later
+        self.rolled = self.bm.faces.layers.int.new("strip")
         self.layer = self.bm.faces.layers.int.new("grp")
         self.now = grp
 
@@ -364,8 +366,9 @@ def swatch_box(zone):
 LESS = {"bone": 0.60, "dark": 0.45, "glass": 0.6, "ember": 2.2}   # what is seen little gets a smaller share of the picture
 
 
-def shrink_islands(obj, less=None):
-    """Islands of the insides are made smaller before the packing; each face keeps its share in the attribute "fine" for the painter."""
+def shrink_islands(obj, less=None, share=None):
+    """Islands of the insides are made smaller before the packing; each face keeps its share in the attribute "fine" for the painter. share(piece, middle, normal, zone): a
+    craft's own say in how much of the picture a face gets (1: as the rest)."""
     less = dict(LESS, **(less or {}))
     mesh = obj.data
     bm = bmesh.new()
@@ -373,6 +376,8 @@ def shrink_islands(obj, less=None):
     bm.faces.ensure_lookup_table()
     uv = bm.loops.layers.uv.active
     fine = bm.faces.layers.float.new("fine")
+    pid = bm.faces.layers.int.get("piece")
+    bm.normal_update()
     names = [m.name.split(".", 1) for m in mesh.materials]
     seen = set()
     for f in bm.faces:
@@ -394,7 +399,8 @@ def shrink_islands(obj, less=None):
                     seen.add(h.index)
                     stack.append(h)
         area = sum(g.calc_area() for g in island)
-        k = sum(g.calc_area() * less.get(names[g.material_index][1], 1.0) for g in island) / area if area > 1e-7 else 1.0
+        k = sum(g.calc_area() * less.get(names[g.material_index][1], 1.0) * (share(g[pid] if pid else 0, g.calc_center_median(), g.normal, names[g.material_index][1]) if share else 1.0)
+                for g in island) / area if area > 1e-7 else 1.0
         if abs(k - 1) > 0.02:
             pts = [lp[uv].uv.copy() for g in island for lp in g.loops]
             c = sum(pts, Vector((0, 0))) / len(pts)
@@ -442,27 +448,89 @@ def small_to_swatch(obj, least=0.07):
     bm.free()
 
 
-def unwrap(obj, tex, less=None):
+def fold_slivers(obj, thin=0.026, tiny=3e-4):
+    """The chamfers are a texel wide: by themselves each would cost a margin round it. They are laid along the edge of the plate they belong to, inside its margin, so the plates
+    get the picture."""
+    mesh = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    uv = bm.loops.layers.uv.active
+    names = [m.name for m in mesh.materials]
+
+    def narrow(f):
+        a = f.calc_area()
+        return names[f.material_index].startswith("z.") and (a < tiny or a / max(e.calc_length() for e in f.edges) < thin)
+    todo = {f for f in bm.faces if narrow(f)}
+    for _ in range(5):
+        done = []
+        for f in todo:
+            best, along = None, 0.5 * max(e.calc_length() for e in f.edges)   # by its long side, never by its end
+            for lp in f.loops:
+                if lp.edge.calc_length() < along:
+                    continue
+                for o in lp.edge.link_loops:
+                    if o.face is not f and o.face not in todo and o.face.material_index == f.material_index and (best is None or lp.edge.calc_length() > best[0].edge.calc_length()):
+                        best = (lp, o)
+            if best is None:
+                continue
+            lp, o = best
+            p, q = o[uv].uv.copy(), o.link_loop_next[uv].uv.copy()
+            a, b = o.vert.co, o.link_loop_next.vert.co
+            long = (b - a).length
+            if long < 1e-7 or (q - p).length < 1e-9:
+                continue
+            k = (q - p).length / long
+            t, side = (q - p) / (q - p).length, None
+            side = Vector((t.y, -t.x))           # out of the plate: its loops run round it the other way
+            mid = sum((x[uv].uv for x in o.face.loops), Vector((0, 0))) / len(o.face.loops)
+            if (mid - p).dot(side) > 0:
+                side = -side
+            d = (b - a) / long
+            new = []
+            for x in f.loops:
+                r = x.vert.co - a
+                s = r.dot(d)
+                new.append((x, p + t * (s * k) + side * ((r - d * s).length * k)))
+            done.append((f, new))
+        if not done:
+            break
+        for f, new in done:
+            for x, v in new:
+                x[uv].uv = v
+            todo.discard(f)
+    bm.to_mesh(mesh)
+    bm.free()
+
+
+def unwrap(obj, tex, less=None, share=None):
     mesh = obj.data
     if not mesh.uv_layers:
         mesh.uv_layers.new(name="UVMap")
     unique = {i for i, m in enumerate(mesh.materials) if m.name.startswith("z.")}
+    laid = np.zeros(len(mesh.polygons), np.int32)   # rings are laid out where they are made
+    if "strip" in mesh.attributes:
+        mesh.attributes["strip"].data.foreach_get("value", laid)
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     for p in mesh.polygons:
-        p.select = p.material_index in unique
+        p.select = p.material_index in unique and not laid[p.index]
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.context.tool_settings.mesh_select_mode = (False, False, True)
     margin = 4 / tex
-    bpy.ops.uv.smart_project(angle_limit=math.radians(40), island_margin=margin, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(52), island_margin=margin, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    fold_slivers(obj)
+    for p in mesh.polygons:
+        p.select = p.material_index in unique
+    bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode="OBJECT")
-    shrink_islands(obj, less)
+    shrink_islands(obj, less, share)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(rotate=True, rotate_method="ANY", margin_method="FRACTION", margin=margin, shape_method="CONCAVE")
+    bpy.ops.uv.pack_islands(rotate=True, rotate_method="AXIS_ALIGNED", margin_method="FRACTION", margin=margin, shape_method="CONCAVE")
     bpy.ops.object.mode_set(mode="OBJECT")
     uv = mesh.uv_layers.active.data
     co = [v.co.copy() for v in mesh.vertices]
@@ -594,7 +662,7 @@ def raster(obj, tex):
         d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
         a2 += abs(d) / 2 / share[tri.polygon_index] ** 2
         a3 += tri.area
-        if abs(d) < 1e-9:
+        if abs(d) < 1e-4:   # a chamfer laid flat along its plate's edge may have no width left
             continue
         x0, y0 = np.floor(pts.min(0)).astype(int) - 1
         x1, y1 = np.ceil(pts.max(0)).astype(int) + 1
@@ -610,7 +678,8 @@ def raster(obj, tex):
             continue
         yy, xx = ys[ok], xs[ok]
         owner[yy, xx] = (deep / e)[ok]
-        p = (l1[ok][:, None] * c3[0] + l2[ok][:, None] * c3[1] + l3[ok][:, None] * c3[2]).astype(np.float32)
+        w = np.clip(np.stack([l1[ok], l2[ok], l3[ok]], -1), -0.5, 1.5)
+        p = ((w / w.sum(-1, keepdims=True)) @ c3).astype(np.float32)
         pi = tri.polygon_index
         out["xyz"][yy, xx] = p
         out["n"][yy, xx] = np.array(mesh.polygons[pi].normal, np.float32)
@@ -670,7 +739,7 @@ def plating(g, p, n):
 def paint(obj, model, how, tex=TEX, seed=5):
     """The maps. how: soot [(from, to, r0, r1, strength)], decals [(zone, test(xyz, n) -> mask)], burnt, leading (wear on faces looking ahead), shade (baked), flow (True: the
     airflow draws the oil back along X; False: it runs down), dust (what the belly wears), glow (the ember cracks in Diffuse's alpha, as round.frag wants),
-    burns [(place, radius)] where the paint is gone."""
+    burns [(place, the way it faces, radius)]: scorched iron round a hole and black drawn back from it, scrapes and mud: how much of each the belly wears."""
     L, mpp = raster(obj, tex)
     H = W = tex
     full = L["zone"] >= 0
@@ -721,10 +790,25 @@ def paint(obj, model, how, tex=TEX, seed=5):
     ragged = np.clip((fbm(p * 11.0 + 3 + seed, 5, 0.65) - 0.28) / 0.44, 0, 1)
     rim = 1 - smooth(edge, 0.002, 0.022 + 0.03 * mid)
     order = np.clip(0.46 + 0.60 * ragged - 0.44 * rim * smooth(big + 0.25 * mid, 0.44, 0.74) - 0.24 * lead - 0.10 * riv - how.get("worn", 0.0), 0.02, 1)
-    for at, r in how.get("burns", []):   # round a hole the paint is burnt off in a ragged patch (on both sides of a twin half)
-        d = np.linalg.norm(np.stack([p[:, 0] - at[0], np.abs(p[:, 1]) - abs(at[1]), p[:, 2] - at[2]], -1), axis=1)
-        gone = smooth(1 - d / r + 0.7 * (ragged - 0.5), 0.15, 0.45)
-        order = order * (1 - gone) + np.minimum(order, 0.15 + 0.07 * mid) * gone
+    down = smooth(-n[:, 2], 0.45, 0.92)
+    scrape = down * how.get("scrapes", 0.0) * smooth(fbm(p * np.array((1.3, 34.0, 34.0), np.float32) + 21, 3), 0.56, 0.68) * smooth(fbm(p * 1.7 + 60 + seed, 3), 0.46, 0.60)   # long scratches of a belly put down on iron and stone
+    order = np.clip(order - 0.42 * scrape, 0.02, 1)
+    scorch, trail = np.zeros(N, np.float32), np.zeros(N, np.float32)
+    if how.get("burns"):
+        soft, streak = fbm(p * 5.0 + 70, 4, 0.6), fbm(p * np.array((1.1, 17.0, 17.0), np.float32) + 33, 3)
+    for at, way, r in how.get("burns", []):   # round a hole the paint is burnt off to blued iron, its edge lost in soot; behind it the wind has drawn the black along the skin
+        at, way = np.array(at, np.float32), np.array(way, np.float32)
+        q = p - at
+        off = q @ way
+        flat = np.linalg.norm(q - off[:, None] * way, axis=1)
+        level = smooth(0.30 - np.abs(off), 0.0, 0.12) * smooth(n @ way, 0.10, 0.45)
+        scorch = np.maximum(scorch, level * smooth(1.30 - flat / (1.55 * r) + 1.5 * (soft - 0.5) + 0.5 * (mid - 0.5), 0.0, 0.62))
+        back, long = -q[:, 0], 1.0 + 6.5 * r
+        lat = np.linalg.norm(np.stack([q[:, 1] * (1 - abs(way[1])), q[:, 2] * (1 - abs(way[2]))], -1), axis=1)
+        t = np.clip(back / long, 0, 1)
+        wide = r * (0.85 + 0.75 * t)
+        body = smooth(1.15 - lat / wide + 0.9 * (streak - 0.5), 0.0, 0.5) * smooth(back, -0.4 * r, 0.3 * r) * (1 - t) ** 0.45 * smooth(n @ way, 0.0, 0.4) * smooth(0.55 - np.abs(off), 0.0, 0.2)
+        trail = np.maximum(trail, body * np.clip(0.80 + 1.6 * (streak - 0.45), 0.25, 1))
     # dirt in the corners and seams; oil and wash drawn back along the airflow
     corner = np.maximum(1 - smooth(inner, 0.0, 0.07), 1 - smooth(shade, 0.25, 0.8))
     q = p * np.array((0.55, 15.0, 15.0) if how.get("flow", True) else (13.0, 13.0, 0.7), np.float32)
@@ -739,7 +823,7 @@ def paint(obj, model, how, tex=TEX, seed=5):
         r = r0 + (r1 - r0) * np.clip(t, 0, 1)
         s = np.clip(1 - lat / r, 0, 1) ** 0.7 * (1 - 0.65 * np.clip(t, 0, 1))
         soot = np.maximum(soot, s * k * (0.6 + 0.6 * mid))
-    soot = np.clip(soot, 0, 1)
+    soot = np.clip(np.maximum(soot, 0.97 * trail), 0, 1)
     tone = (1 + (mid - 0.5) * 0.34 + (big - 0.5) * 0.30 + (fine - 0.5) * 0.14) * (1 - 0.45 * corner) * (1 - 0.35 * oil) * (1 - 0.75 * seam) * (1 - 0.30 * halo) * (1 - 0.86 * soot)
     tone *= 1 + 0.30 * riv * (1 - soot)
     luck = np.random.default_rng(seed + 9).random(int(plate.max()) + 1)[plate]   # some plates are newer, some have faded
@@ -782,13 +866,30 @@ def paint(obj, model, how, tex=TEX, seed=5):
         e = (1 - smooth(edge, 0.0, 0.07)) * mid
         colour[clear] = (albedo * 0.8)[clear] + (rgb(120, 110, 96) * (0.35 * e)[:, None])[clear]
         rough[clear] = (0.05 + 0.10 * mid + 0.5 * e)[clear]
+    cover = painted.astype(np.float32)   # how much of a place is still the scheme's paint
+    grey = np.clip(tone, 0.08, 3.2)
+    lin_rgb = np.where(painted[:, None], 0.2159 * grey[:, None], colour)
+    if how.get("mud") and not burnt:   # what the fans and the wheels throw up dries on the underside, thickest in its corners
+        wet = fbm(p * np.array((1.6, 2.6, 2.6), np.float32) + 81 + seed, 4, 0.62)
+        mud = down * how["mud"] * np.clip(smooth(wet, 0.50, 0.68) * (0.35 + 0.65 * smooth(fine, 0.35, 0.65)) + 0.35 * corner, 0, 1) * (1 - 0.8 * soot) * np.where(clear, 0.3, 1)
+        lin_rgb = lin_rgb * (1 - mud[:, None]) + (rgb(122, 112, 99)[None, :] * (0.7 + 0.6 * mid)[:, None]) * mud[:, None]
+        cover, rough, metal = cover * (1 - mud), rough * (1 - mud) + 0.95 * mud, metal * (1 - mud)
+    if how.get("burns"):
+        heat = smooth(scorch, 0.10, 0.45) * (1 - smooth(scorch, 0.55, 0.95))   # straw and blue where it was hot, black in the middle
+        iron = rgb(41, 38, 36)[None, :] * (0.55 + 0.9 * mid)[:, None]
+        band = np.stack([0.60 + 0.28 * np.sin(6 * scorch + 4 * big), 0.50 + 0.10 * np.sin(6 * scorch + 4 * big + 1.0), 0.52 + 0.20 * np.sin(6 * scorch + 4 * big + 2.8)], -1)
+        iron = iron * (1 - 0.55 * heat[:, None]) + to_lin(band * 0.52) * 0.55 * heat[:, None]
+        flake = smooth(fbm(p * 26.0 + 5, 3), 0.60, 0.70) * heat   # scales of pale ash where the paint blistered
+        iron = iron * (1 - 0.34 * flake[:, None]) + rgb(112, 104, 95) * 0.34 * flake[:, None]
+        lin_rgb = lin_rgb * (1 - scorch[:, None]) + iron * scorch[:, None]
+        cover, rough, metal = cover * (1 - scorch), rough * (1 - scorch) + (0.72 + 0.2 * flake) * scorch, metal * (1 - scorch) + 0.35 * scorch * (1 - flake)
+        h = h + scorch * (fbm(p * 19.0 + 14, 3) - 0.5) * 0.004   # blisters
     ember = zone == of("ember")
     crack = np.where(ember, smooth(np.abs(fbm(p * 11.0, 4) - 0.5), 0.048, 0.0) * smooth(big + 0.5 * mid, 0.55, 0.95), 0)
     if ember.any():
-        colour[ember] = (rgb(44, 38, 35)[None, :] * (0.7 + 0.8 * mid[ember])[:, None]) * (1 - crack[ember])[:, None] + rgb(255, 132, 38) * crack[ember][:, None]
+        lin_rgb[ember] = (rgb(44, 38, 35)[None, :] * (0.7 + 0.8 * mid[ember])[:, None]) * (1 - crack[ember])[:, None] + rgb(255, 132, 38) * crack[ember][:, None]
     diffuse, arm, pnt = np.zeros((H, W, 4), np.float32), np.zeros((H, W, 4), np.float32), np.zeros((H, W, 4), np.float32)
-    grey = to_srgb(0.2159 * np.clip(tone, 0.08, 3.2))
-    diffuse[yy, xx] = np.concatenate([np.where(painted[:, None], grey[:, None], to_srgb(colour)), painted[:, None].astype(np.float32)], -1)
+    diffuse[yy, xx] = np.concatenate([to_srgb(lin_rgb), cover[:, None]], -1)
     arm[yy, xx] = np.stack([np.clip(shade * 1.02, 0.05, 1), rough, metal, np.where(painted, order, 1)], -1)
     if not burnt:
         for z, t in ZONES.items():
@@ -933,6 +1034,9 @@ def thin(obj, name, cap, drop=("d.",), least=0.0):
         apply_mod(out, "DECIMATE", ratio=cap * 0.97 / t)
         for v in out.data.vertices:
             v.co = [min(max(v.co[i], lo[i]), hi[i]) for i in range(3)]
+        uv = np.zeros(len(out.data.loops) * 2, np.float32)
+        out.data.uv_layers.active.data.foreach_get("uv", uv)
+        out.data.uv_layers.active.data.foreach_set("uv", np.clip(np.nan_to_num(uv, nan=0.5), 0.0005, 0.9995))
         out.data.update()
     return out
 
@@ -1036,8 +1140,9 @@ def lay_out(objs, tex, less=None):
 
 def make(owner, pieces, how, tex=TEX, seed=5, thrown=None):
     """pieces: {file: {"obj": object in the craft's own frame (rest pose), "pivot": place of its origin, "caps": (near, middle, far), "dirt": fn}}; owner is the file whose set they all
-    wear. Unwraps them together, bakes, paints, splits and writes every .glb. thrown: {file: (from file, test(face centre))}: pieces cut out of a piece's own faces, their
-    origin in their middle. Returns {file: triangles a level}."""
+    wear. Unwraps them together, bakes, paints, splits and writes every .glb. thrown: {file: (from file, test(face centre, its "bit" number))}: pieces cut out of a piece's own
+    faces, each made one solid thing with a torn edge, its origin in its middle. Returns {file: triangles a level}."""
+    import air_break as br
     names = list(pieces)
     objs = []
     for i, f in enumerate(names):
@@ -1048,7 +1153,7 @@ def make(owner, pieces, how, tex=TEX, seed=5, thrown=None):
     for p in whole.data.polygons:
         p.use_smooth = False
     if not how.get("laid"):
-        unwrap(whole, tex, how.get("less"))
+        unwrap(whole, tex, how.get("less"), how.get("share"))
     how = dict(how)
     tw = np.zeros(len(whole.data.polygons), np.int32)
     if "twin" in whole.data.attributes:
@@ -1071,9 +1176,12 @@ def make(owner, pieces, how, tex=TEX, seed=5, thrown=None):
         for name, (src, test) in (thrown or {}).items():
             if src != f:
                 continue
-            q = keep_faces(copy_of(o, name), lambda _, g: test(g.calc_center_median()))
+            bits = np.zeros(len(o.data.polygons), np.int32)
+            if "bit" in o.data.attributes:
+                o.data.attributes["bit"].data.foreach_get("value", bits)
+            q = br.one_body(br.heal(br.one_body(keep_faces(copy_of(o, name), lambda j, g: test(g.calc_center_median(), bits[j]))), seed))
             lo, hi = [Vector([fn(v.co[k] for v in q.data.vertices) for k in range(3)]) for fn in (min, max)]
-            out[name] = write(q, name, {"pivot": (lo + hi) / 2, "caps": (1950, 450)}, owner)
+            out[name] = write(q, name, {"pivot": (lo + hi) / 2, "caps": (3900, 900), "after": lambda lv: br.one_body(lv, 0.014)}, owner)
             bpy.data.objects.remove(q)
         out[f] = write(o, f, pieces[f], None if f == owner else owner)
         bpy.data.objects.remove(o)
@@ -1083,7 +1191,7 @@ def make(owner, pieces, how, tex=TEX, seed=5, thrown=None):
 
 def write(o, f, spec, owner):
     caps = spec["caps"]
-    for a in ("piece", "grp", "twin", "fine"):
+    for a in ("piece", "grp", "twin", "fine", "bit", "strip"):
         if a in o.data.attributes:
             o.data.attributes.remove(o.data.attributes[a])
     move(o, spec.get("turn", Matrix.Identity(4)) @ Matrix.Translation(-Vector(spec.get("pivot", (0, 0, 0)))))
@@ -1093,6 +1201,8 @@ def write(o, f, spec, owner):
         levels.append(thin(o, f + "_1", caps[1]))
     if len(caps) > 2 and len(levels) > 1 and tris(levels[-1]) > caps[2] * 1.3:
         levels.append(thin(levels[-1], f + "_2", caps[2], drop=("none",), least=spec.get("least", 0.0)))
+    if "after" in spec:   # thinning may have parted what was joined
+        levels = [spec["after"](lv) for lv in levels]
     counts = []
     for lv in levels:
         lv.data.validate()

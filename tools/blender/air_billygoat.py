@@ -3,13 +3,14 @@
 11.0 m long (the chin gun's mouth to the fin), 9.5 m across the fans, 3.4 m tall. Origin on the ground under its weight, which hangs under the fans. A thin eight-sided body,
 the gunner low in front and the pilot above and behind him, slits of thick glass on every side and one to look down through; two big ringed fans on arms that tilt, joined by one
 shaft under a hump of sloped plate; two engines behind it, so either can turn both fans; one 30 mm gun on a ball under the chin with a lamp beside it; a gun in each open door;
-a pod of six rockets on a stub under each shoulder; broad plank skids.
+a box of six rockets standing on each shoulder like a horn, over the gunners' heads; broad plank skids.
 """
 import math
 
 import numpy as np
 from mathutils import Matrix, Vector
 
+import air_break as br
 import air_kit as ak
 import air_parts as ap
 from air_kit import Part, eight
@@ -24,7 +25,7 @@ CHIN = Vector((3.72, 0.0, 0.97))
 LAMP = Vector((3.05, -0.40, 0.90))
 DOOR = (1.28, -0.16, 1.03, 2.28)                    # x from, x to, sill, head
 POST = Vector((0.78, 0.56, 1.80))                   # the door gun's pivot
-POD = Vector((-1.05, 1.03, 1.46))                   # the rocket pod's middle
+POD = Vector((0.25, 0.70, 3.205))                   # the rocket box's middle, on the shoulder: what it fires passes over the cockpit, the door guns and the fans
 PILOT, GUNNER = Vector((1.95, 0.0, 1.20)), Vector((3.02, 0.0, 0.98))
 CLINKER = Vector((-2.95, 0.0, 1.215))
 
@@ -34,10 +35,10 @@ def hull_at(x):
 
 
 def tubes():
-    return [(dy, dz) for dz in (0.160, 0.0, -0.160) for dy in (-0.082, 0.082)]
+    return [(dy, dz) for dz in (0.082, -0.082) for dy in (0.164, 0.0, -0.164)]
 
 
-def shell(G, wrecked=False):
+def shell(G):
     p = Part("hull_shell", G["hull"])
     p.loft([eight(x, w, zb, zt, cb, ct) for x, w, zb, zt, cb, ct in HULL], "plates")
     cuts = []
@@ -132,10 +133,10 @@ def engines(p, G, s):
 
 
 def pod(G, s=1):
-    """Six rockets' tubes in a blunt box on a stub from the hull."""
+    """Six rockets' tubes in a blunt box on a post and two braces, bolted through the sloped plate to the gearbox's own frame."""
     p = Part("pod", G["pod"])
     c = POD
-    out = [(-0.17, -0.20), (-0.17, 0.20), (-0.11, 0.26), (0.11, 0.26), (0.17, 0.20), (0.17, -0.20), (0.11, -0.26), (-0.11, -0.26)]
+    out = [(-0.255, -0.10), (-0.255, 0.10), (-0.19, 0.165), (0.19, 0.165), (0.255, 0.10), (0.255, -0.10), (0.19, -0.165), (-0.19, -0.165)]
     p.loft([[(c.x + x, s * (c.y + y * k), c.z + z * k) for y, z in out] for x, k in ((0.70, 0.94), (0.66, 1.0), (-0.60, 1.0), (-0.70, 0.86))], "plates")
     cuts = []
     for dy, dz in tubes():
@@ -146,15 +147,56 @@ def pod(G, s=1):
     q = Part("stub")
     for dy, dz in tubes():
         q.lathe((c.x + 0.70, s * (c.y + dy), c.z + dz), "x", [(0.066, -0.02, "steel"), (0.066, 0.012, "steel"), (0.075, 0.012, "steel"), (0.075, -0.02, "steel")], 12, "s")
-    q.loft([[(c.x + x * k, s * y, c.z + 0.02 + z * k) for x, z in ((0.42, 0.0), (0.36, 0.05), (-0.36, 0.05), (-0.42, 0.0), (-0.36, -0.05), (0.36, -0.05))] for y, k in ((0.55, 1.3), (0.88, 1.0))], "plates")
-    q.span((c.x, s * 0.62, c.z + 0.62), (c.x, s * (c.y - 0.03), c.z + 0.24), 0.05, "iron", "s")
-    for x in (0.35, -0.35):
-        q.box((c.x + x, s * c.y, c.z), (0.05, 0.356, 0.536), "iron", bevel=0.012)
+    q.loft([[(c.x + x * k - 0.09, s * (c.y + y), z) for x, y in ((0.20, 0.05), (0.15, 0.10), (-0.15, 0.10), (-0.20, 0.05), (-0.20, -0.05), (-0.15, -0.10), (0.15, -0.10), (0.20, -0.05))] for z, k in ((2.84, 1.0), (c.z - 0.15, 1.35))], "iron")
+    for y in (-0.14, 0.14):
+        q.span((0.52, s * (c.y + y), 2.57), (c.x + 0.50, s * (c.y + y), c.z - 0.15), 0.042, "iron", "s")
+        q.span((-0.20, s * (c.y + y), 2.62), (c.x - 0.55, s * (c.y + y), c.z - 0.15), 0.042, "iron", "s")
+    for x in (0.40, -0.40):
+        q.box((c.x + x, s * c.y, c.z), (0.05, 0.526, 0.346), "iron", bevel=0.012)
+        for y in (-0.15, 0.15):
+            q.rod((c.x + x, s * (c.y + y), c.z + 0.17), (c.x + x, s * (c.y + y), c.z + 0.188), 0.018, "steel", "d", 6)
+    q.tube([(c.x - 0.45, s * (c.y - 0.2), c.z - 0.13), (c.x - 0.62, s * (c.y - 0.26), c.z - 0.24), (-0.42, s * (c.y - 0.30), 2.86)], 0.013, "rubber", "s", 6)   # the firing wires
     return ak.join([b, q], "pod")
 
 
 def skids(p, s=1):
     ap.skid(p, s * 0.98, -1.75, 2.15, 0.0, 0.17, legs=(1.75, -1.25), top=1.02, inner=0.56, curl=0.34)
+
+
+def belly(p, G):
+    """The left half of the underside: plates over the flat floor and the lower corners, the legs' mounting plates, a keel strake, hatches, drains, rings. Its gunners' feet are on it,
+    and it is all the men under it ever see."""
+    down = (0, 0, -1)
+    p.group(G["belly"])
+
+    def q(x0, x1, k):
+        """Corners on the skin: k 0 the flat floor, 1 the lower corner."""
+        def two(x):
+            w, zb, zt, cb, ct = hull_at(x)
+            return ((x, 0.035, zb), (x, w - cb - 0.015, zb)) if k == 0 else ((x, w - cb + 0.02, zb + 0.02), (x, w - 0.02, zb + cb - 0.02))
+        (a, b), (c, d) = two(x0), two(x1)
+        return [a, b, d, c]
+    for i, (a, b) in enumerate(zip((2.88, 2.06, 1.22, 0.30, -0.62, -1.50), (2.10, 1.26, 0.34, -0.58, -1.46, -2.50))):
+        if i != 1:
+            ap.belly_plate(p, q(a, b, 0), (-0.1 * (i == 5), 0, -1), "coat" if i in (2, 4) else "plates", 0.020, 3)
+    for i, (a, b) in enumerate(((2.86, 2.02), (1.50, 0.56), (0.52, -0.42), (-0.38, -1.02), (-1.50, -2.50))):
+        ap.belly_plate(p, q(a, b, 1), (0, 1, -1), "coat" if i == 2 else "plates", 0.018, 3)
+    for i, (a, b) in enumerate(((-3.55, -4.10), (-4.14, -4.80))):   # under the boom, where the cinders go by
+        ap.belly_plate(p, [(a, 0.02, hull_at(a)[1]), (a, hull_at(a)[0] - hull_at(a)[3], hull_at(a)[1]), (b, hull_at(b)[0] - hull_at(b)[3], hull_at(b)[1]), (b, 0.02, hull_at(b)[1])], (0.3, 0, -1), "plates", 0.014, 2)
+    p.group(0)
+    for x in (1.75, -1.25):   # the legs' feet
+        w, zb, zt, cb, ct = hull_at(x)
+        c = Vector((x, w - cb / 2, zb + cb / 2))
+        n = Vector((0, 1, -1)).normalized()
+        m = Matrix((Vector((1, 0, 0)), n.cross(Vector((1, 0, 0))), n)).transposed()
+        p.box(c + n * 0.016, (0.36, 0.30, 0.032), "iron", bevel=0.007, rot=m)
+        for dx in (-0.14, 0.14):
+            p.bolts(c + n * 0.032 + Vector((dx, -0.09, -0.09)), c + n * 0.032 + Vector((dx, 0.09, 0.09)), n, 3, "steel", 0.019, 0.016)
+    ap.hatch(p, (1.64, 0.20, 0.884), down, (0.52, 0.27))
+    for x in (2.48, -0.14):
+        ap.drain(p, (x, 0.30, hull_at(x)[1] - 0.020), down)
+    for x in (2.94, -1.94):
+        ap.tie_ring(p, (x, hull_at(x)[0] - hull_at(x)[3] / 2 + 0.01, hull_at(x)[1] + hull_at(x)[3] / 2 - 0.01), (0, 1, -1))
 
 
 def inside(p):
@@ -236,8 +278,8 @@ def outside(p, G):
     p.tube([(-4.9, 0.16, 1.82), (-5.15, 0.12, 1.36), (-5.45, 0.0, 1.28), (-5.15, -0.12, 1.36), (-4.9, -0.16, 1.82)], 0.024, "iron", "s", 8)
     p.rod((-3.2, 0, 2.42), (-3.35, 0, 3.02), 0.011, "iron", "d", 6)
     # belly: plates, the clinker chute's lip
-    p.box((0.9, 0, 0.868), (1.5, 0.74, 0.024), "plates", bevel=0.006)
-    p.box((-0.8, 0, 0.872), (1.5, 0.74, 0.024), "coat", bevel=0.006, rot=Matrix.Rotation(math.radians(0.6), 3, "Y"))
+    p.box((1.15, 0, 0.872), (3.4, 0.050, 0.052), "iron", bevel=0.008)                       # the keel strake
+    p.box((-1.15, 0, 0.880), (1.0, 0.050, 0.052), "iron", bevel=0.008)
     p.box((CLINKER.x - 0.44, 0, 1.30), (0.03, 0.34, 0.06), "iron", "s")
     # what the ball and the lamp hang from
     p.lathe((CHIN.x, 0, CHIN.z + 0.02), "z", [(0.30, -0.07, "iron"), (0.33, -0.06, "iron"), (0.33, 0.0, "iron"), (0.28, 0.06, "iron")], 24)
@@ -324,7 +366,7 @@ def clinker_flap():
 def groups():
     g = ak.group
     return {"hull": g(kind="hull", xs=[3.95, 3.28, 2.75, 1.58, 1.40, -0.28, -1.0, -1.7, -2.35, -3.1, -3.8, -4.6], zs=[1.16, 1.64, 2.30], ys=[0.2]), "hump": g(kind="hull", xs=[0.11], zs=[], ys=[0.52, 0.74]),
-            "engine_l": g(kind="spin", at=(-0.95, 0.50, 2.70), n=5, xs=[-0.55, -1.40]), "pod": g(kind="hull", xs=[], zs=[], ys=[]), "tail": g(kind="hull", xs=[-5.25], zs=[2.75], ys=[0.8]),
+            "engine_l": g(kind="spin", at=(-0.95, 0.50, 2.70), n=5, xs=[-0.55, -1.40]), "pod": g(kind="hull", xs=[0.25], zs=[], ys=[]), "belly": g(kind="hull", xs=[], zs=[], ys=[]), "tail": g(kind="hull", xs=[-5.25], zs=[2.75], ys=[0.8]),
             "ring": g(kind="ring", at=HUB, n=12, zs=[-0.10, 0.17])}
 
 
@@ -354,27 +396,31 @@ def grey(p, n):
 
 
 SOOT = [((-2.95, 0.95, 2.85), (-4.6, 0.75, 2.7), 0.55, 0.9, 0.9), ((-2.95, -0.95, 2.85), (-4.6, -0.75, 2.7), 0.55, 0.9, 0.9), ((-3.0, 0.25, 2.35), (-5.4, 0.1, 2.3), 0.30, 0.5, 0.75), ((-3.0, -0.25, 2.35), (-5.4, -0.1, 2.3), 0.30, 0.5, 0.75),
-        ((-1.75, 0.70, 2.48), (-2.8, 0.80, 2.5), 0.22, 0.35, 0.9), ((-1.75, -0.70, 2.48), (-2.8, -0.80, 2.5), 0.22, 0.35, 0.9), ((-0.3, 1.03, 1.46), (-0.9, 1.03, 1.46), 0.22, 0.34, 0.8), ((-1.7, 1.03, 1.46), (-2.4, 0.7, 1.5), 0.30, 0.5, 0.9),
+        ((-1.75, 0.70, 2.48), (-2.8, 0.80, 2.5), 0.22, 0.35, 0.9), ((-1.75, -0.70, 2.48), (-2.8, -0.80, 2.5), 0.22, 0.35, 0.9), ((0.98, 0.70, 3.2), (0.4, 0.70, 3.2), 0.28, 0.34, 0.7), ((-0.40, 0.70, 3.2), (-2.2, 0.62, 3.0), 0.36, 0.55, 0.9),
         ((-2.95, 0, 1.2), (-4.8, 0, 1.7), 0.26, 0.45, 0.95), ((5.1, 0, 0.7), (4.1, 0, 1.0), 0.2, 0.5, 0.45), ((HUB.x, HUB.y, 2.3), (HUB.x, HUB.y, 2.1), 0.5, 0.5, 0.4)]
 
-HOLES = [((2.4, -0.665, 1.75), (0, -1, 0), 0.20), ((-1.0, 0.685, 1.6), (0, 1, 0), 0.24), ((-2.3, 0.2, 2.55), (0, 0, 1), 0.18), ((0.5, -0.2, 0.85), (0, 0, -1), 0.24), ((-3.8, -0.365, 2.0), (0, -1, 0), 0.20), ((0.5, -0.55, 3.0), (0.5, -0.2, 0.8), 0.20), ((-5.2, 0.092, 3.05), (0, 1, 0), 0.20), ((-1.5, 0.75, 2.85), (0, 0.8, 0.6), 0.18)]   # place, which way it faces, radius
+# place, which way it faces, radius. None on a pane.
+HOLES = [((2.35, -0.665, 1.52), (0, -1, 0), 0.24), ((-1.15, 0.685, 1.50), (0, 1, 0), 0.27), ((-2.35, 0.0, 2.55), (0, 0, 1), 0.17), ((0.62, -0.20, 0.85), (0, 0, -1), 0.17), ((-3.95, -0.345, 1.98), (0, -1, 0), 0.19),
+         ((-5.08, -0.85, 2.16), (0, 0, 1), 0.17), ((-5.2, 0.092, 3.02), (0, 1, 0), 0.20), ((-1.5, 0.75, 2.85), (0, 0.85, 0.5), 0.20)]
+HITS = []
 
 
 def body(state="whole"):
     G = groups()
-    objs = [ak.half(ak.join([shell(G), hump(G)], "half"))]
+    skin = ak.join([shell(G), hump(G)], "half")
     p = Part("rest")
     inside(p)
     outside(p, G)
-    if state == "hurt":
-        for k, (at, n, r) in enumerate(HOLES):
-            ap.torn(p, at, n, r * 1.35, seed=20 + k)
-    objs.append(p)
     e = Part("eng")
     engines(e, G, 1)
     skids(e, 1)
-    objs.append(ak.twin(ak.join([e, pod(G, 1)], "left")))
-    return ak.join(objs, "billygoat_hull"), G
+    belly(e, G)
+    left = ak.join([e, pod(G, 1)], "left")
+    if state == "hurt":
+        out, HITS[:] = br.pierce_all(ak.join([skin, br.both(left), p], "hurt"), HOLES, 20)
+        out.name = "billygoat_hull"
+        return out, G
+    return ak.join([ak.half(skin), p, ak.twin(left)], "billygoat_hull"), G
 
 
 def pieces():
@@ -388,9 +434,9 @@ def pieces():
 
 
 SEED, NUMBER = 71, [0.0, 1.52, 0.34, 0.15]
-HURT_CAPS, WRECK_CAPS = (9000, 4500, 800), (9000, 4500, 800)
-HOW = {"soot": SOOT, "decals": [("coat", grey), ("band", marks), ("accent", stripe)], "leading": 0.30, "dust": 0.7}
-HURT = dict(HOW, soot=SOOT + [((2.4, 0.7, 1.75), (0.4, 0.75, 1.9), 0.45, 0.7, 1.0), ((-3.8, 0.4, 2.0), (-5.4, 0.3, 2.1), 0.4, 0.5, 0.9), ((-1.0, 0.7, 1.6), (-3.2, 0.6, 1.9), 0.5, 0.8, 1.0), ((-2.3, 0.2, 2.6), (-4.4, 0.1, 2.5), 0.4, 0.7, 1.0), ((0.5, 0.5, 3.0), (-1.2, 0.5, 2.9), 0.45, 0.7, 1.0)], worn=0.10, burns=[(at, 2.4 * r) for at, _, r in HOLES])
+HURT_CAPS, WRECK_CAPS = (20000, 5000, 800), (17000, 5000, 800)
+HOW = {"soot": SOOT, "decals": [("coat", grey), ("band", marks), ("accent", stripe)], "leading": 0.30, "dust": 0.7, "scrapes": 0.9, "mud": 0.70}
+HURT = dict(HOW, worn=0.06)
 
 
 def wreck():
@@ -403,10 +449,11 @@ def wreck():
     engines(e, G, 1)
     k = Part("sk")
     skids(k, 1)
+    belly(e, G)
     left, p, g, a1, k = ak.lay_out([ak.join([ak.half(ak.join([shell(G), hump(G)], "h0")), e, pod(G, 1)], "wl"), p, ak.join([turret(), gun()], "wg"), ak.join([arm(G), fan()], "wa"), k], 1024, {"bone": 0.4, "iron": 0.85})
     hull = ak.join([left, ak.mirrored(left, "wr"), p], "w1")
     ak.move(g, Matrix.Translation(CHIN) @ Matrix.Rotation(math.radians(38), 4, "Z") @ Matrix.Rotation(math.radians(14), 4, "Y") @ Matrix.Translation(-CHIN + Vector((0, 0, 0.16))))
-    hull = ak.join([hull, g], "w1")
+    hull = br.soften(ak.join([hull, g], "w1"))
     ap.crumple(hull, 0.09, 1.4, 4)
     ap.crumple(hull, 0.18, 2.0, 9, lambda c: np.clip((c[:, 0] - 2.9) / 1.2, 0, 1) * np.clip((2.2 - c[:, 2]) / 1.2, 0, 1))
     ap.bend(hull, (-2.6, 0, 1.4), (0, 1, 0), -24, (-1, 0, 0), 0.8)
@@ -417,16 +464,24 @@ def wreck():
     ap.crumple(b1, 0.15, 1.2, 14)
     ak.move(a1, Matrix.Translation((0.1, 0.35, -0.95)) @ Matrix.Rotation(math.radians(-17), 4, "X") @ Matrix.Translation((0, 0, 0.0)))
     b1 = ak.keep_faces(b1, lambda i, f: not (f.calc_center_median().x > 0.9 and f.calc_center_median().y < -2.2))        # a quarter of the ring is gone
+    b1 = br.heal(b1, 8)
+    ak.tag(b1, "bit", 2)
     ak.move(b1, Matrix.Translation((3.6, -4.3, 0.42)) @ Matrix.Rotation(math.radians(34), 4, "Z") @ Matrix.Rotation(math.radians(9), 4, "Y") @ Matrix.Translation((-HUB.x, HUB.y, -HUB.z)))
     ak.move(k, Matrix.Translation((-0.4, 1.0, 0.02)) @ Matrix.Rotation(math.radians(-12), 4, "Z") @ Matrix.Rotation(math.radians(-58), 4, "X") @ Matrix.Translation((0, -1.0, 0)))
     out = ak.join([hull, a1, b1, k], "billygoat_wreck")
     for v in out.data.vertices:
         if v.co.z < -0.12:
             v.co.z = -0.12 + (v.co.z + 0.12) * 0.12
-    return out
+    return br.settle(out)
 
 
-THROWN = {"debris_billygoat_ring": lambda c: c.x > 1.7 and c.y < -2.6, "debris_billygoat_tail": lambda c: c.x < -3.4}
+THROWN = {"debris_billygoat_ring": lambda c, bit: bit == 2, "debris_billygoat_tail": lambda c, bit: bit == 0 and c.x < -3.4}
+
+
+# the fans' arms tilted this far: the door guns' line clears our own ring up to this turn, or at this lift and under (worked out from the finished files, with a step to spare)
+CLEAR = [(12, 0, 60, -5), (0, -10, 60, -5), (-10, -20, 60, -10), (-20, -30, 60, -15), (-30, -40, 65, -20), (-40, -50, 65, -25), (-50, -60, 70, -25), (-60, -70, 75, -30), (-70, -80, 80, -30)]
+GUN_LIMITS = {"rows": [{"arm": [b, a], "turn": [30, t], "lift": q} for a, b, t, q in CLEAR],
+              "_": "The fans tilt past the door guns. By the tilt of that side's arm ('arm', from and to): a gun's line is clear of our own ring when its turn (the right gun's without its minus) is inside 'turn', whatever the lift, or when its lift is at or under 'lift', whatever the turn. Shots down at the ground are always clear at -30 and under."}
 
 
 def places():
@@ -450,12 +505,13 @@ def places():
             "fan_l": turn("billygoat_fan_l", hub, Y, 0, 360, "spins, about 900 turns a minute in the air; the raised edge leads, so it turns toward plus", on="arm_l", spins=1), "fan_r": turn("billygoat_fan_r", right @ hub, Y, 0, 360, "spins the other way", on="arm_r", spins=-1),
             "turret": turn("billygoat_turret", CHIN, Y, -110, 110, "the chin gun's ball turns; positive to the left"), "gun": turn("billygoat_gun", GUN, Z, -75, 12, "the gun lifts; negative points down", on="turret", rest=0),
             "lamp_turn": turn(None, LAMP, Y, -110, 110, "the lamp turns"), "lamp": turn("billygoat_lamp", (0, 0, 0), Z, -85, 10, "the lamp lifts", on="lamp_turn", rest=-20),
-            "door_turn_l": turn(None, post, Y, 25, 125, "the left door's gun turns: 90 straight out to the left", rest=90), "door_gun_l": turn("billygoat_door_gun", (0, 0, 0), Z, -60, 15, "and lifts", on="door_turn_l", rest=-12),
-            "door_turn_r": turn(None, right @ post, Y, -125, -25, "the right door's gun: -90 straight out to the right", rest=-90), "door_gun_r": turn("billygoat_door_gun", (0, 0, 0), Z, -60, 15, "the same file", on="door_turn_r", rest=-12),
+            "door_turn_l": turn(None, post, Y, 30, 125, "the left door's gun turns: 90 straight out to the left; see gun_limits when the fans are tilted", rest=90), "door_gun_l": turn("billygoat_door_gun", (0, 0, 0), Z, -60, 15, "and lifts", on="door_turn_l", rest=-12),
+            "door_turn_r": turn(None, right @ post, Y, -125, -30, "the right door's gun: -90 straight out to the right; see gun_limits", rest=-90), "door_gun_r": turn("billygoat_door_gun", (0, 0, 0), Z, -60, 15, "the same file", on="door_turn_r", rest=-12),
             "clinker": turn("billygoat_clinker", CLINKER, Z, 0, 65, "the flap under the tail drops open")},
         "muzzle": {"on": "gun", "at": g((1.44, 0, 0))}, "door_muzzle": {"on": ["door_gun_l", "door_gun_r"], "at": g((1.12, 0, 0.052))}, "lamp_at": {"on": "lamp", "at": g((0.14, 0, -0.195)), "dir": X},
         "rocket_slots": [g((POD.x + 0.62, s * (POD.y + dy), POD.z + dz)) for dy, dz in tubes() for s in (1, -1)],
-        "rocket_slots_": "Twelve, in firing order, left then right: where the rocket's point (round_air_rocket, its +Z turned to +X) shows in its tube's mouth.",
+        "gun_limits": GUN_LIMITS,
+        "rocket_slots_": "Twelve, in the two boxes on the shoulders, in firing order, left then right: where the rocket's point (round_air_rocket, its +Z turned to +X) shows in its tube's mouth.",
         "clinker_at": g((CLINKER.x - 0.2, 0, 1.18)),
         "crew": [{"at": g(PILOT), "face": X, "seat": 0.43, "_": "the pilot: the floor under his seat; seat: the cushion's height over it"}, {"at": g(GUNNER), "face": X, "seat": 0.43, "_": "the chin gun's gunner, in front and below"},
                  {"at": g((POST.x, -0.18, 1.04)), "face": [0.0, 0.0, -1.0], "kneels": True, "_": "a door gunner's feet, at the left gun (its grips are 0.43 behind the pivot)"}, {"at": g((POST.x, 0.18, 1.04)), "face": [0.0, 0.0, 1.0], "kneels": True, "_": "the same man at the right gun"}],
@@ -531,6 +587,23 @@ def _wreck(b, sc):
 AIR = dict(SPIN, arm_l=-45, arm_r=-45)
 
 
+def _hurt2(b, sc):
+    b.stand("billygoat", SPIN, state="hurt")
+    b.camera((-7.5, 6.5, 3.6), (-1.6, 0.4, 1.9), 46)
+
+
+def _thrown(b, sc):
+    for k, (n, z) in enumerate((("debris_billygoat_tail", 1.2), ("debris_billygoat_ring", 1.9))):
+        o = b.ak.bring(n)
+        o.matrix_world = Matrix.Translation((0.0, 2.2 - 4.4 * k, z)) @ Matrix.Rotation(math.radians(50 if k else 150), 4, "Z" if not k else "Y") @ o.matrix_world
+    b.camera((8.5, 2.5, 4.2), (0, 0, 1.1), 42)
+
+
+def _shoulder(b, sc):
+    b.stand("billygoat", dict(SPIN, arm_l=-40, arm_r=-40, door_gun_l=-35), loads=_rockets(b))
+    b.camera((4.9, 3.9, 4.1), (0.2, 0.45, 2.7), 46)
+
+
 def _far(b, sc):
     b.far("billygoat", dict(SPIN))
 
@@ -541,4 +614,4 @@ def _crew(b, sc):
     b.camera((6.6, 4.6, 2.9), (1.9, 0.0, 1.7), 50)
 
 
-VIEWS = {"hero": _hero, "side": _side, "front": _front, "top": _top, "belly": _belly, "close": _close, "back": _back, "hurt": _hurt, "wreck": _wreck, "far": _far, "crew": _crew}
+VIEWS = {"hero": _hero, "side": _side, "front": _front, "top": _top, "belly": _belly, "close": _close, "back": _back, "hurt": _hurt, "wreck": _wreck, "far": _far, "crew": _crew, "hurt2": _hurt2, "thrown": _thrown, "shoulder": _shoulder}

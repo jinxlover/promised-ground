@@ -138,7 +138,7 @@ def door_gun():
     p.box((-0.02, -0.115, -0.04), (0.22, 0.10, 0.17), "canvas", bevel=0.025)
     # a bent shield in two leaves, its slot over the barrel
     for s in (-1, 1):
-        q = [(0.20, s * 0.065, -0.20), (0.13, s * 0.36, -0.16), (0.13, s * 0.36, 0.30), (0.20, s * 0.065, 0.34)]
+        q = [(0.20, s * 0.065, -0.21), (0.13, s * 0.36, -0.17), (0.13, s * 0.36, 0.22), (0.20, s * 0.065, 0.26)]
         p.slab(q, 0.012, "plates", bevel=0.003, up=(1, 0, 0))
         p.bolts((0.196, s * 0.10, -0.15), (0.144, s * 0.32, -0.13), (1, 0, 0), 3, "steel", 0.011, 0.008)
         p.span((0.02, s * 0.075, 0.02), (0.185, s * 0.14, 0.08), 0.02, "iron", "d")
@@ -170,7 +170,27 @@ def ring(p, at, r_out, r_in, high, grp, seg=44, zone="plates", band=None):
     z = [(r_in, -h * 0.72, "iron"), (r_in, h * 0.45, zone), (r_in + t * 0.10, h * 0.78, zone), (r_in + t * 0.32, h * 0.97, zone), (r_in + t * 0.58, h, zone), (r_in + t * 0.84, h * 0.88, zone),
          (r_out, h * 0.60, band or zone), (r_out, h * 0.26, zone), (r_out - t * 0.05, -h * 0.55, zone), (r_in + t * 0.50, -h * 0.97, "iron"), (r_in + t * 0.28, -h, "iron"), (r_in + t * 0.08, -h * 0.94, "iron")]
     p.group(grp)
-    p.lathe(at, "z", z, seg, closed=True)
+    made = p.lathe(at, "z", z, seg, closed=True)
+    # its picture: four strips rolled off the round, the hoops one above the other, so that it packs without holes
+    uv, strip = p.uv, p.rolled
+    run = [0.0]
+    for a, b in zip(z, z[1:] + z[:1]):
+        run.append(run[-1] + math.hypot(a[0] - b[0], a[1] - b[1]))
+    c, a0, quarter = Vector(at), None, seg // 4
+    for j, f in enumerate(made):
+        i, k = divmod(j, seg)
+        f[strip] = 1
+        mid = (k + 0.5) * 2 * math.pi / seg
+        if a0 is None:   # where the lathe's first corner stands
+            q = made[0].calc_center_median() - c
+            a0 = math.atan2(q.y, q.x)
+            way = 1 if (lambda g: g.x * math.sin(-a0) + g.y * math.cos(a0))(made[1].calc_center_median() - c) > 0 else -1
+        for lp in f.loops:
+            q = lp.vert.co - c
+            t = (math.atan2(q.y, q.x) - a0) * way - (mid - math.pi / seg)
+            t = (t + math.pi) % (2 * math.pi) - math.pi + mid
+            near = min((abs(math.hypot(q.x, q.y) - z[m % len(z)][0]) + abs(q.z - z[m % len(z)][1]), m) for m in (i, i + 1))[1]
+            lp[uv].uv = ((t - (k // quarter) * math.pi / 2) * (r_out + r_in) / 2 * way + (k // quarter) * 4.0, run[near])
     p.group(0)
 
 
@@ -244,26 +264,38 @@ def digits(u, v, text, high):
     return out & (np.abs(np.abs(v) - high * 0.25) > high * 0.025)   # the stencil's bridges
 
 
-def torn(p, at, normal, r=0.16, seed=0):
-    """A hole where something went through: a black gap, its skin bent out in leaves of bare iron."""
-    n = Vector(normal).normalized()
-    a = n.orthogonal().normalized()
-    b = n.cross(a)
-    rng = random.Random(seed)
-    seg = 10
-    edge = [(math.cos(2 * math.pi * k / seg), math.sin(2 * math.pi * k / seg), r * rng.uniform(0.65, 1.0)) for k in range(seg)]
-    at = Vector(at)
-    inner = [at + n * 0.006 + (a * c + b * s) * q for c, s, q in edge]
-    p.prism([q - n * 0.004 for q in inner], inner, "dark", "s")
-    for k in range(seg):
-        if rng.random() < 0.12:
-            continue
-        k1 = (k + 1) % seg
-        u, v = inner[k], inner[k1]
-        out = ((u + v) / 2 - at).normalized()
-        tip = (u + v) / 2 + out * r * rng.uniform(0.30, 0.75) + n * r * rng.uniform(0.20, 0.75)
-        lift = n * 0.006
-        p.solid([u, v, tip, u + lift, v + lift, tip + lift], [[0, 2, 1], [3, 4, 5], [0, 1, 4, 3], [1, 2, 5, 4], [2, 0, 3, 5]], "steel", "s")
+def belly_plate(p, q, out, zone="plates", thick=0.022, bolts=3, inset=0.045, edge=0.006):
+    """A plate bolted on under the craft: q its four corners on the skin (two ahead, two behind: a, b, b behind, a behind), out the way it faces. Bolt heads stand along both long sides."""
+    q, n = [Vector(v) for v in q], Vector(out).normalized()
+    p.slab([v + n * thick for v in q], thick + 0.004, zone, bevel=edge, up=n)
+    if bolts:
+        for a, b, c, d in ((q[0], q[3], q[1], q[2]), (q[1], q[2], q[0], q[3])):
+            w = (c - a).normalized() * inset
+            p.bolts(a + w + n * thick, b + (d - b).normalized() * inset + n * thick, n, bolts, "steel" if zone == "iron" else "iron", 0.021, 0.014)
+
+
+def drain(p, at, out):
+    """A drain hole with a lip: water and oil run out of the bilge here."""
+    p.lathe(at, out, [(0.0, 0.003, "dark"), (0.020, 0.003, "dark"), (0.022, 0.012, "steel"), (0.036, 0.010, "steel"), (0.040, 0.0, "steel")], 8, "d")
+
+
+def tie_ring(p, at, out, along=(1, 0, 0)):
+    """A ring to tie the craft down by, on a small plate."""
+    at, n, t = Vector(at), Vector(out).normalized(), Vector(along)
+    p.strip(at - t * 0.07, at + t * 0.07, n, 0.014, 0.09, "iron", "s")
+    p.tube([at - t * 0.035 + n * 0.01, at - t * 0.045 + n * 0.055, at + n * 0.085, at + t * 0.045 + n * 0.055, at + t * 0.035 + n * 0.01], 0.011, "steel", "s", 6)
+
+
+def hatch(p, at, out, size, along=(1, 0, 0)):
+    """A hatch on a hinge with two turn-buttons: coal, ash and oil come out of these."""
+    at, n, t = Vector(at), Vector(out).normalized(), Vector(along).normalized()
+    b = n.cross(t)
+    m = Matrix((t, b, n)).transposed()
+    p.box(at + n * 0.010, (size[0], size[1], 0.024), "iron", bevel=0.006, rot=m)
+    p.box(at + n * 0.026, (size[0] * 0.62, size[1] * 0.55, 0.012), "iron", "s", m)
+    p.rod(at - t * size[0] * 0.36 - b * size[1] * 0.5 + n * 0.018, at + t * size[0] * 0.36 - b * size[1] * 0.5 + n * 0.018, 0.014, "steel", "s", 8)
+    for s in (-0.28, 0.28):
+        p.box(at + t * size[0] * s + b * size[1] * 0.46 + n * 0.028, (0.03, 0.09, 0.014), "steel", "d", m)
 
 
 def crumple(obj, amount, scale=1.6, seed=0, weight=None):

@@ -170,9 +170,13 @@ def icons(k):
         sparrow(p, 56, 64, 0.95); p.disc(100, 26, 16, k.FIRE); p.ring(100, 26, 22, k.YELLOW, 3)
 
     def medics(p):
-        lifter(p, 50, 66, 0.92); p.box(70, 10, 122, 62, k.WHITE, r=3); p.box(86, 38, 106, 56, k.ORANGE, r=3)
-        for x, y in ((86, 22), (91.5, 16), (97, 16), (102.5, 22)): p.box(x, y, x + 4, 42, k.ORANGE, r=2)
-        p.bar(105, 48, 114, 38, 5, k.ORANGE)
+        """The same sign as mark.medic and the doors of the craft: the whole hand orange, no ink inside it."""
+        lifter(p, 46, 70, 0.86); x, y, s = 62, 4, 0.50
+        p.poly([(x, y), (x + 128 * s, y), (x + 128 * s, y + 128 * s), (x, y + 128 * s)], k.WHITE, lit=False)
+        def at(q): return [(x + a * s, y + b * s) for a, b in q]
+        for a, b in (((46, 58), (44, 34)), ((59, 56), (58, 26)), ((72, 56), (73, 28)), ((85, 60), (88, 38))): p.line(at((a, b)), k.ORANGE, 11.5 * s, ink=False)
+        p.line(at(((50, 86), (30, 64))), k.ORANGE, 12.5 * s, ink=False)
+        for c in range(0, 40, 3): p.line(at(((42 + c * 0.12, 60 + c), (90 - c * 0.12, 60 + c))), k.ORANGE, 9 * s, ink=False)
 
     def keep_up(p):
         p.arc(64, 64, 50, 205, 515, k.YELLOW, 8); p.poly([(6, 48), (34, 52), (16, 72)], k.YELLOW); sparrow(p, 64, 66, 0.66, 20)
