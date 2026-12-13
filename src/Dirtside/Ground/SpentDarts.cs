@@ -45,7 +45,7 @@ public sealed class SpentDarts : ILivePart
         for (var i = 0; i < _n; i++)
         {
             ref readonly var l = ref _lie[i]; float y = c.Sim.Ground(l.X, l.Z), ex = c.Sim.Ground(l.X + 0.8, l.Z) - y, ez = c.Sim.Ground(l.X, l.Z + 0.8) - y; var up = Vector3.Normalize(new Vector3(-ex, 0.8f, -ez)); var right = Vector3.Normalize(Vector3.Cross(up, Vector3.UnitZ)); var ahead = Vector3.Cross(right, up);
-            _at.Add(Matrix4x4.CreateRotationY(l.Yaw) * new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, ahead.X, ahead.Y, ahead.Z, 0, 0, 0, 0, 1) * Matrix4x4.CreateTranslation((float)(l.X - c.OriginX), y - 0.02f, (float)(l.Z - c.OriginZ)));
+            _at.Add(Matrix4x4.CreateRotationY(l.Yaw) * new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, ahead.X, ahead.Y, ahead.Z, 0, 0, 0, 0, 1) * Matrix4x4.CreateTranslation((float)(l.X - c.OriginX), y - 0.02f + StripGround.Over(l.X, l.Z) /* on a strip it lies on the planks */, (float)(l.Z - c.OriginZ)));
         }
         c.Meshes.Draw(_model, CollectionsMarshal.AsSpan(_at), castsShadow: false); // it lies flat: a new one needn't redraw the kept shadows
     }

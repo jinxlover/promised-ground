@@ -187,6 +187,7 @@ Numbers: `data/battle/craft.json` (aircraft, `craftLoads`, `strike`, `cover`, `l
 **Men**
 - **A looped clip starts at a random point for each man,** so `ActTime` says nothing about his hands. A one-off follows `ActTime`. A looped act that a sound, spark or crank must keep time with is named in `CrowdPart.cs` beside `Hash(s.Born, 5)` (`TurnWinch`, `PinPlank`).
 - A man drawn in another act or turn than the rules have him: `CrowdPart.StepDrawing` (a copy of his `BodyView`).
+- **A man the picture turns from his `Yaw`** (a drawn trolley, `Slot.Swung`, `Crowd/CrowdTrolley.cs`) may only turn back by himself on his feet: think of dead, wounded, hurt, knocked, getting up, crawling, held and carried. A living man whom a bug drags off has `Carrier` -1 in the view.
 - **A new `Act`** needs three places: the end of `enum Act` (`View.cs`; a body file that names an act the enum lacks refuses to load), its chain in `CrowdKind.cs` for kinds without a clip, and `StowedFor` in `CrowdPart.cs` if his hands are busy.
 - **`worker_hangar.body.json` must list the labourer's clips in the same order:** he changes body in the middle of a clip. Run `build_crew.py` after any change to `worker.body.json`.
 

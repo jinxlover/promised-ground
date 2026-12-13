@@ -68,14 +68,14 @@ public sealed partial class BattleSim
             if (c.Over && Aloft(c)) { c.Over = false; if (h >= 0) c.Strip = _hangars[h].Strip; HomeCraft(k, CraftWhy.None); } // it is off the strip it was stranded at: home to its own
             if (h >= 0 && HangarOf(h) is not { Stands: true, Doomed: false }) { LoseBay(k); h = -1; } if (c.Strip == 0 && !Aloft(c) && NeedsRun(CraftKindOf(c)) && (c.Strip = StripBy(c.X, c.Z)) == 0 && h >= 0) { LoseBay(k); h = -1; } // its strip is gone: it can't leave, so it keeps no bay from another
             if (h < 0 || !CouldCome(c, _hangars[h])) { if (BayFor(c, out var other, out var b)) { GiveBay(k, other, b); h = other; } }
-            if (!Aloft(c) && c.Goes == CraftGoes.Nowhere && c.Aim == CraftAim.Stay && c.Task == CraftTask.None && !LaneTaken(c.Strip)) GoIn(k);
+            if (Aloft(c) || c.Goes != CraftGoes.Nowhere || c.Aim != CraftAim.Stay || c.Task != CraftTask.None) continue; if (_tick >= c.InAgain && !LaneTaken(c.Strip)) GoIn(k); else if (BlocksWhich(c, false) >= 0) GoesAside(k); // it can't go in now: at least off the plate, or out of the lane
         }
     }
 
     /// <summary>The Number of the strip on or beside which x, z lies, 0 none.</summary>
     private int StripBy(float x, float z) { var (mid, half) = HangarLot; for (var s = 0; s < _strips.Length; s++) if (_strips[s].Number != 0) { StripFrom(_strips[s], x, z, out var at, out var aside, out var length); if (at > -10 && at < length + 10 && MathF.Abs(aside) < mid + half) return _strips[s].Number; } return 0; }
 
-    /// <summary>One is on its way out over the lane or onto the plate of that strip: nobody goes in over them till it is off.</summary>
+    /// <summary>One is on its way out over the lane or onto the plate of that strip: nobody goes in over them till it is off. It gives up after craft.before seconds (StepsOut).</summary>
     private bool LaneTaken(int strip) { if (strip > 0) for (var k = 0; k < _craft.Length; k++) if (_craft[k].Number != 0 && _craft[k].Strip == strip && OnItsWayOut(_craft[k].Goes)) return true; return false; }
 
     // ---- Made here
@@ -110,18 +110,17 @@ public sealed partial class BattleSim
     // ---- Its way there
 
     /// <summary>Aircraft k stands on the ground outside: its way in begins, or goes on from wherever it is. With no bay, or a hole in the lane, it at least clears the plate. One that rises straight up and stands
-    /// far from its strip flies home, if it is fit to and its apron is free: one that set down hit stays where it is. A Sparrow whose bay is at another strip flies over. Never one that has a task.</summary>
+    /// far from its strip, or can't get in over the lane, flies home, if it is fit to and its apron is free: one that set down hit stays where it is. A Sparrow whose bay is at another strip flies over. Never one that has a task.</summary>
     private void GoIn(int k)
     {
-        ref var c = ref _craft[k]; var a = CraftKindOf(c); var h = HangarAt(c.Hangar); var s = -1; var n = 0; var side = 0; if (h >= 0) HangarBeside(_hangars[h], out s, out n, out side);
+        ref var c = ref _craft[k]; c.Held = 0; var a = CraftKindOf(c); var h = HangarAt(c.Hangar); var s = -1; var n = 0; var side = 0; if (h >= 0) HangarBeside(_hangars[h], out s, out n, out side);
         if (h >= 0 && s >= 0 && (_strips[s].Number == c.Strip || !NeedsRun(a)))
         {
             ref readonly var t = ref _strips[s]; ref readonly var g = ref _hangars[h]; HangarFrom(g, c.X, c.Z, out var u, out var v); if (MathF.Abs(u) < t.Piece / 2 && v > 0 && v < _d.Hangar.Deep / 2 + _d.Hangar.Apron) { c.Goes = v < _d.Hangar.Deep / 2 ? CraftGoes.Back : CraftGoes.Apron; return; } // on its own apron already, or half way in
-            StripFrom(t, c.X, c.Z, out var at, out var aside, out var length); var near = at > -5 && at < length + 5 && MathF.Abs(aside) < HangarLot.Mid + HangarLot.Half;
-            if (near && LeavesAt(s, side, n, at, aside, out _)) { c.Goes = CraftGoes.Along; return; } if (near) { GoesAside(ref c, s); return; }
-            if (!NeedsRun(a) && c.EnginesOut == 0 && c.Hp >= a.Health * _d.Craft.HurtHome && ApronFree(k, g, c.Bay, out _) && SendCraft(k, g.X, g.Z)) HomeCraft(k, CraftWhy.None); return;
+            StripFrom(t, c.X, c.Z, out var at, out var aside, out var length); var near = NeedsRun(a) ? at > -60 && at < length + 60 && MathF.Abs(aside) < HangarLot.Mid + HangarLot.Half : at > -10 && at < length + 10 && MathF.Abs(aside) < HangarLane.Mid + HangarLane.Half; // a Sparrow may stand past the strip's end (AsidePlace); one that flies doesn't roll past other hangars from an apron that isn't its own
+            if (near && LeavesAt(s, side, n, at, aside, out _)) { c.Goes = CraftGoes.Along; return; } if (!NeedsRun(a) && FitToFly(c, a) && ApronFree(k, g, c.Bay, out _) && SendCraft(k, g.X, g.Z)) { HomeCraft(k, CraftWhy.None); return; } GoesAside(k); return;
         }
-        s = StripAt(c.Strip); if (s < 0) return; GoesAside(ref c, s); if (h >= 0 && c.Goes == CraftGoes.Nowhere && NeedsRun(a)) FliesOver(k, h, s);
+        s = StripAt(c.Strip); GoesAside(k); if (h >= 0 && s >= 0 && c.Goes == CraftGoes.Nowhere && NeedsRun(a)) FliesOver(k, h, s);
     }
 
     /// <summary>Sparrow k stands clear of strip s and its bay is at another, as that was cut when it came home. When that has its run again it flies there with the coal it has left, after everybody else (MayLane),
@@ -133,11 +132,6 @@ public sealed partial class BattleSim
         if (!MayLane(k, s)) return; c.Over = true; c.Called = c.Beside = false; c.OutSince = _tick * Dt; c.Held = 0; c.ThenX = g.X; c.ThenZ = g.Z; c.Why = c.Wait = CraftWhy.None; c.Goes = CraftGoes.OutHold;
     }
 
-    /// <summary>It stands on the plate of strip s, or in a lane that has a hole before it: off it, to the shoulder.</summary>
-    private void GoesAside(ref CraftSlot c, int s)
-    {
-        ref readonly var t = ref _strips[s]; StripFrom(t, c.X, c.Z, out var at, out var aside, out var length); if (at <= -10 || at >= length + 10) return; var off = MathF.Abs(aside); if (off < ClearOf(c) - 0.6f || InLane(t, c, aside)) c.Goes = CraftGoes.Aside;
-    }
     /// <summary>It stands that far aside in the lane of strip t, further out than one on the shoulder.</summary>
     private bool InLane(in StripSlot t, in CraftSlot c, float aside) { var (mid, half) = HangarLane; var off = MathF.Abs(aside); return off > ClearOf(c) + 1.5f && off < mid + half && (aside > 0 ? t.Right : t.Left) != 0; }
     /// <summary>How far from the strip's middle line an aircraft stands clear of its plate (PlateStands).</summary>
@@ -158,23 +152,31 @@ public sealed partial class BattleSim
         var piece = MathF.Max(1, t.Piece); float from = a * piece, to = b * piece, mid = (from + to) / 2; metre = Math.Clamp(at, MathF.Min(from + LinkAt, mid), MathF.Max(to - LinkAt, mid)); return true;
     }
 
-    /// <summary>Each tick of an aircraft on its way over the ground: the next point when it has come to the last. It stops for another one before it.</summary>
+    /// <summary>Each tick of an aircraft on its way over the ground: the next point when it has come to the last. It stops for another one before it. On its way in, or off the plate, it stands still for craft.before seconds in all and no
+    /// longer (GivesUpIn): nobody can take off or come down meanwhile.</summary>
     private void GoesIn(int k)
     {
         ref var c = ref _craft[k]; if (Aloft(c) || Downed(c.Doing) || c.Doing == CraftDoing.Rolling) { StopsHere(ref c); return; }
-        if (c.Aim == CraftAim.Taxi) { if (InItsWay(k, c.AimX, c.AimZ)) { c.Aim = CraftAim.Stay; c.Speed = 0; } return; } if (c.Aim != CraftAim.Stay) return;
+        if (c.Aim == CraftAim.Taxi) { if (InItsWay(k, c.AimX, c.AimZ) || c.Goes is CraftGoes.Lane or CraftGoes.OutLane && (_tick + k) % 5 == 0 && LaneCutAhead(c)) { c.Aim = CraftAim.Stay; c.Speed = 0; } return; } if (c.Aim != CraftAim.Stay) return;
+        if (c.Goes is >= CraftGoes.Along and <= CraftGoes.Apron or CraftGoes.Aside && (c.Held += Dt) >= _d.Craft.Before) { GivesUpIn(k); return; }
         c.Doing = CraftDoing.Taxiing; if (GoesOut(c.Goes)) { StepsOut(k, ref c); return; } if (c.Goes == CraftGoes.Aside) { StepsAside(k, ref c); return; } // between two points it is still on its way
         var h = HangarAt(c.Hangar); if (h < 0 || HangarOf(h) is not { Stands: true } || !HangarBeside(_hangars[h], out var s, out var n, out var side)) { StopsHere(ref c); return; }
-        ref readonly var t = ref _strips[s]; ref readonly var g = ref _hangars[h]; StripFrom(t, c.X, c.Z, out var at, out var aside, out _); var apron = BayPoint(g, c.Bay, ApronOut); Vector2 to;
+        ref readonly var t = ref _strips[s]; ref readonly var g = ref _hangars[h]; StripFrom(t, c.X, c.Z, out var at, out var aside, out var length); var apron = BayPoint(g, c.Bay, ApronOut); Vector2 to;
         switch (c.Goes)
         {
-            case CraftGoes.Along: if (!LeavesAt(s, side, n, at, aside, out var leaves)) { StopsHere(ref c); return; } if (MathF.Abs(at - leaves) < 1) { c.Goes = CraftGoes.Cross; return; } StripPlace(t, leaves, aside, out to.X, out _, out to.Y); break;
+            case CraftGoes.Along:
+            {
+                if (!CrossesAt(k, s, side, n, at, aside, out var leaves)) { StopsHere(ref c); return; } var off = MathF.Abs(aside); var own = aside < 0 ? -1 : 1; var bits = own > 0 ? t.Right : t.Left;
+                if (off >= HangarLane.Mid + HangarLane.Half && (bits >> PieceAt(t, at) & 1) != 0) { LanePlace(s, own, at, out to.X, out _, out to.Y); break; } if (MathF.Abs(at - leaves) < 1) { c.Goes = CraftGoes.Cross; return; } // from an apron that isn't its own: first onto the lane before that
+                if (off < _d.Airstrip.Wide / 2 || InLane(t, c, aside) && LaneSound(s, own, PieceAt(t, at), PieceAt(t, leaves))) { StripPlace(t, leaves, aside, out to.X, out _, out to.Y); break; }
+                var on = Math.Clamp(at, MathF.Min(8, length / 2), MathF.Max(length - 8, length / 2)); if (!StripTaken(s, c.Number, false, _tick * Dt, MathF.Min(at, on) - 8, MathF.Max(at, on) + 8, _tick * Dt + (off + MathF.Abs(at - on)) / MathF.Max(0.5f, _d.Craft.Taxi) + 2)) return; StripPlace(t, on, 0, out to.X, out _, out to.Y); break; // from the shoulder, where others stand beside it: over the plate, and that to itself
+            }
             case CraftGoes.Cross:
-                LanePlace(s, side, at, out to.X, out _, out to.Y); if (Dist(c.X, c.Z, to.X, to.Y) < 0.5f) { c.Goes = CraftGoes.Lane; return; }
+                LanePlace(s, side, at, out to.X, out _, out to.Y); if (Dist(c.X, c.Z, to.X, to.Y) < 0.5f) { c.Goes = CraftGoes.Lane; return; } if (NeverThere(k, to.X, to.Y)) { c.Goes = CraftGoes.Along; return; } // at another metre (CrossesAt)
                 if (aside * side < -_d.Airstrip.Wide / 2 && !StripTaken(s, c.Number, false, _tick * Dt, at - 8, at + 8, _tick * Dt + (MathF.Abs(aside) + ClearOf(c)) / MathF.Max(0.5f, _d.Craft.Taxi) + 2)) return; break; // from the far shoulder it must have the strip to itself
             case CraftGoes.Lane:
             {
-                StripFrom(t, apron.X, apron.Y, out var line, out _, out _); LanePlace(s, side, line, out to.X, out _, out to.Y); if (Dist(c.X, c.Z, to.X, to.Y) >= 0.5f) { if (!LaneSound(s, side, PieceAt(t, at), n)) { GoesAside(ref c, s); return; } break; } // a hole: it waits on the shoulder, where those who leave can pass it, and comes back when it is filled (GoIn)
+                StripFrom(t, apron.X, apron.Y, out var line, out _, out _); LanePlace(s, side, line, out to.X, out _, out to.Y); if (Dist(c.X, c.Z, to.X, to.Y) >= 0.5f) { if (!LaneSound(s, side, PieceAt(t, at), n)) { StopsHere(ref c); GoesAside(k); return; } break; } // a hole: it makes room for those who leave, and comes back when it is filled (GoIn)
                 if (CraftAt(_bays[h * 2 + 1 - c.Bay].Craft) is var j and >= 0 && _craft[j].Goes is CraftGoes.Apron or CraftGoes.Back) return; c.Goes = CraftGoes.Apron; return; // one at a time turns on an apron
             }
             case CraftGoes.Apron: to = apron; if (Dist(c.X, c.Z, to.X, to.Y) < 0.5f) { c.Goes = CraftGoes.Back; return; } break;
@@ -188,32 +190,8 @@ public sealed partial class BattleSim
     private static void StopsHere(ref CraftSlot c) { c.Goes = CraftGoes.Nowhere; if (c.Doing == CraftDoing.Taxiing) c.Doing = CraftDoing.Parked; }
     private static int PieceAt(in StripSlot t, float metre) => Math.Clamp((int)(metre / MathF.Max(1, t.Piece)), 0, StripPieces - 1);
 
-    /// <summary>Off the plate: to the shoulder without a lane, if there is one, as the lane is for those who have a bay; out of a lane with a hole: to the shoulder beside it. A length further on while another stands there,
-    /// and beside a lane never before the place where the others go onto the plate.</summary>
-    private void StepsAside(int k, ref CraftSlot c)
-    {
-        var s = StripAt(c.Strip); if (s < 0) { StopsHere(ref c); return; } ref readonly var t = ref _strips[s]; StripFrom(t, c.X, c.Z, out var at, out var aside, out var length); var lane = InLane(t, c, aside); if (!lane && MathF.Abs(aside) >= ClearOf(c) - 0.6f) { StopsHere(ref c); return; }
-        var side = lane ? MathF.Sign(aside) : t.Right == 0 ? 1 : t.Left == 0 ? -1 : aside < 0 ? -1 : 1; var apart = CraftKindOf(c).Long + 4; var most = MathF.Max(1, length - 1); at = Math.Clamp(at, 1, most); Vector2 to = default;
-        var laned = (side > 0 ? t.Right : t.Left) != 0; StripRun(t, out var run, out _); var link = (t.Open & 2) != 0 ? MathF.Max(LinkAt, run) : run + _d.Airstrip.Full;
-        for (var m = 0; m < 10; m++) { var metre = MathF.Min(at + m * apart, most); if (laned && metre < most && MathF.Abs(metre - link) < apart) continue; StripPlace(t, metre, side * ClearOf(c), out to.X, out _, out to.Y); if (!CraftStands(k, to.X, to.Y, apart) && !WreckAt(to.X, to.Y, 5)) break; }
-        if (!InItsWay(k, to.X, to.Y)) TaxiCraft(k, to.X, to.Y);
-    }
-
     /// <summary>Another aircraft on the ground stands or is about to stand within r metres of x, z.</summary>
     private bool CraftStands(int k, float x, float z, float r) { for (var j = 0; j < _craft.Length; j++) { ref readonly var o = ref _craft[j]; if (j != k && o.Number != 0 && (!Aloft(o) && Dist(o.X, o.Z, x, z) < r || o.Aim == CraftAim.Land && !NeedsRun(CraftKindOf(o)) && Dist(o.AimX, o.AimZ, x, z) < r)) return true; } return false; }
-
-    /// <summary>On its way to x, z another aircraft on the ground is close before it, in its path.</summary>
-    private bool InItsWay(int k, float x, float z)
-    {
-        ref readonly var c = ref _craft[k]; float dx = x - c.X, dz = z - c.Z, far = MathF.Sqrt(dx * dx + dz * dz); if (far < 0.5f) return false; dx /= far; dz /= far;
-        for (var j = 0; j < _craft.Length; j++)
-        {
-            ref readonly var o = ref _craft[j]; if (j == k || o.Number == 0 || Aloft(o)) continue; float ox = o.X - c.X, oz = o.Z - c.Z, ahead = ox * dx + oz * dz, off = MathF.Abs(ox * dz - oz * dx), room = (CraftKindOf(c).Long + CraftKindOf(o).Long) / 2 + 3; if (ahead <= 0 || ahead > MathF.Min(far, 12) + room || off > 5.5f) continue;
-            float n = MathF.Sin(o.Yaw), s = MathF.Cos(o.Yaw); if (j > k && o.Goes != CraftGoes.Nowhere && -ox * n - oz * s > 0 && MathF.Abs(ox * s - oz * n) <= 5.5f) continue; return true; // each in the other's way: the one before in the list goes on
-        }
-        if (_w!.WreckCount > 0) { var list = _w.Wrecks; for (var r = 0; r < list.Length; r++) { if (!list[r].Used) continue; var half = MathF.Max(2, CarcassHalf(r)); float ox = list[r].X - c.X, oz = list[r].Z - c.Z, ahead = ox * dx + oz * dz; if (ahead > 0 && ahead < MathF.Min(far, 12) + CraftKindOf(c).Long / 2 + half + 2 && MathF.Abs(ox * dz - oz * dx) < 5 + half) return true; } } // labourers clear it (YardWrecks)
-        return false;
-    }
 
     /// <summary>FlyCraft, CraftAim.Winch: it turns where it stands until its nose points to AimToX (a yaw), then is drawn backwards to its place, hangar.winch metres a second.</summary>
     private void WinchStep(ref CraftSlot c)
@@ -231,15 +209,21 @@ public sealed partial class BattleSim
     /// <summary>The apron before bay b of hangar g is free for aircraft k to come down on.</summary>
     private bool ApronFree(int k, in HangarSlot g, int b, out Vector2 p) { var room = CraftKindOf(_craft[k]).Long; p = BayPoint(g, b, ApronOut); return !CraftStands(k, p.X, p.Y, room) && !WreckAt(p.X, p.Y, room / 2); }
 
-    /// <summary>Where one that comes straight down lands: on the apron before its own bay; with no bay, on the first apron nobody stands on and nobody lives at, as it would shut those bays; else beside the ship, each
-    /// at a place of its own.</summary>
+    /// <summary>Where one that comes straight down lands: on the apron before its own bay; with no bay, on the first apron nobody stands on and nobody lives at, as it would shut those bays; else beside the ship, the first of five
+    /// places that is free, its own first; else on the nearest open ground there (then it has Land already).</summary>
     partial void CraftPad(int k, ref float x, ref float z, ref bool free)
     {
         ref readonly var c = ref _craft[k]; var room = CraftKindOf(c).Long; var h = HangarAt(c.Hangar); if (h >= 0 && HangarOf(h) is { Stands: true }) { free = ApronFree(k, _hangars[h], c.Bay, out var p); x = p.X; z = p.Y; if (free || c.Held < _d.Craft.Before) return; } // its own stays taken: any other, or beside the ship
         for (h = 0; h < _hangars.Length; h++) { if (HangarOf(h) is not { Stands: true } || _bays[h * 2].State != BayState.Empty || _bays[h * 2 + 1].State != BayState.Empty) continue; var p = HangarPoint(_hangars[h], 0, ApronOut); if (CraftStands(k, p.X, p.Y, room) || WreckAt(p.X, p.Y, room / 2)) continue; x = p.X; z = p.Y; free = true; return; }
-        var ship = _w!.Ship; var yaw = ship.Yaw; var off = (k % 5 - 2) * _d.Hangar.Apart; var deep = KindOf(ship).HalfDeep + room; x = ship.X + MathF.Sin(yaw) * deep + MathF.Cos(yaw) * off; z = ship.Z + MathF.Cos(yaw) * deep - MathF.Sin(yaw) * off; free = !CraftStands(k, x, z, room);
-        if (!free && c.Held >= _d.Craft.Before && (_tick + k) % ISimView.TicksPerSecond == 0 && OpenSpot(x, z, room, out var open) && !CraftStands(k, open.X, open.Y, room)) { x = open.X; z = open.Y; free = true; }
+        var ship = _w!.Ship; var yaw = ship.Yaw; var deep = KindOf(ship).HalfDeep + room; float sx = 0, sz = 0; for (var m = 0; m < 5; m++)
+        {
+            var off = ((k + m) % 5 - 2) * _d.Hangar.Apart; x = ship.X + MathF.Sin(yaw) * deep + MathF.Cos(yaw) * off; z = ship.Z + MathF.Cos(yaw) * deep - MathF.Sin(yaw) * off; if (m == 0) { sx = x; sz = z; } if (PadFree(k, x, z, room)) { free = true; return; }
+        }
+        x = sx; z = sz; free = false; if ((_tick + k) % ISimView.TicksPerSecond == 0 && Dist(c.X, c.Z, x, z) < MathF.Max(60, CraftKindOf(c).Speed * 2) && OpenSpot(x, z, room, out var open, k, rough: c.Held >= _d.Craft.Hold)) LandCraft(k, open.X, open.Y, open.X, open.Y); // all five are taken or built on: the nearest open ground, at once; after craft.hold seconds any dry ground
     }
+
+    /// <summary>A place beside the ship is free: nobody and nothing stands there, no strip lies there, and it is dry.</summary>
+    private bool PadFree(int k, float x, float z, float room) => !CraftStands(k, x, z, room) && !WreckAt(x, z, room / 2) && !BuiltNear(x, z, room * 0.55f) && _g.Water(x, z) <= 0 && !AnyoneNear(x, z, room * 0.4f);
 
     /// <summary>The load the player fixed for a Sparrow's bay (o.Dir; 0: the crew choose). The online gate lets any number up to 8 through: what no Sparrow hangs is refused here.</summary>
     partial void CraftFixLoad(int k, in Told o)

@@ -166,7 +166,7 @@ public sealed partial class Commands
     private void KindAcrossMap(PlayContext c, int group, bool add)
     {
         if (Find(group) is not (>= 0 and var at)) return; var kind = _g[at].Kind; var vehicle = kind == GroupKind.Vehicle ? VehicleOf(c, group) : (byte)0; if (!add) ClearAll(); c.ChosenBuilding = -1; var n = 0;
-        for (var i = 0; i < _n; i++) if (Mine(_g[i]) && _g[i].Kind == kind && _g[i].Able > 0 && (kind != GroupKind.Vehicle || VehicleOf(c, _g[i].Number) == vehicle)) { Whole(_g[i].Number); n++; }
+        for (var i = 0; i < _n; i++) if (Mine(_g[i]) && _g[i].Kind == kind && _g[i].Able > 0 && (kind != GroupKind.Vehicle || VehicleOf(c, _g[i].Number) == vehicle) && (_g[i].Craft <= 0 || _g[i].Number == group) /* v0.3.10: a squad inside an aircraft only when its own sign was clicked */) { Whole(_g[i].Number); n++; }
         _seek = true; Say(n == 1 ? "1 selected" : $"{n} selected"); c.Deeds.Did("select kind");
     }
 

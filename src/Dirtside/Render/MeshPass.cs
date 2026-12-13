@@ -49,6 +49,14 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
     /// <summary>Own sets one MeshPass can hold (descriptor sets are made up front, after the library's).</summary>
     public const int MaxOwnSets = 160; // v0.1.2 (humans W5): the officer's body and the lasers held in first person (92 sets shipped at the humans review; room for the other tracks)
 
+    /// <summary>v0.3.10: the share of the card's memory the own sets may take at full size. What is loaded past it is loaded at <see cref="SmallSide"/> instead, a quarter of the memory: the crowd's sets come first, so men and
+    /// bugs keep theirs longest. All of v0.3.10's (4.1 GB) are full on a card of 11 GB or more; before, a card of 8 GB or less had to hold them all the same.</summary>
+    private const double OwnShare = 0.4;
+    private const int SmallSide = 1024;
+    /// <summary>The bytes of a set of three maps of 2048 x 2048 with their smaller levels.</summary>
+    private const long FullSet = 3L * 2048 * 2048 * 4 * 4 / 3;
+    private int _smaller;
+
     public static bool IsOwn(string material) => material.StartsWith(OwnPrefix, StringComparison.Ordinal);
 
     /// <summary>The set name of an own material ("own.body" -> "body"), or null when the name is not a valid own name
@@ -435,7 +443,7 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
     /// <summary>One line for start-up logs: texture memory of the model materials, library and own sets (the ground's
     /// textures are not counted).</summary>
     public string TextureSummary => FormattableString.Invariant(
-        $"Model texture VRAM: {(LibraryTextureBytes + OwnTextureBytes) / 1048576.0:F0} MB (library {LibraryTextureBytes / 1048576.0:F0} MB, own sets {OwnTextureBytes / 1048576.0:F1} MB in {OwnSetCount} sets)");
+        $"Model texture VRAM: {(LibraryTextureBytes + OwnTextureBytes) / 1048576.0:F0} MB (library {LibraryTextureBytes / 1048576.0:F0} MB, own sets {OwnTextureBytes / 1048576.0:F1} MB in {OwnSetCount} sets{(_smaller > 0 ? $", {_smaller} of them at most {SmallSide} wide for a card of this size" : "")})");
 
     public static long TextureBytes(Texture t)
     {
@@ -465,7 +473,8 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
             // v0.3.8 (speed, G02): the three maps are decoded side by side and sent in one submit (they were decoded one after another, each with its own wait).
             // Every kind the war can field has its sets loaded here at battle load (CrowdPass's constructor); one loaded after the first frame is a freeze, said in the log.
             var began = System.Diagnostics.Stopwatch.GetTimestamp();
-            var loaded = TextureLoad.FromFiles(_gpu, [Path.Combine(folder, Maps[0] + ".png"), Path.Combine(folder, Maps[1] + ".png"), Path.Combine(folder, Maps[2] + ".png")], [true, false, false]);
+            var small = OwnTextureBytes + FullSet > _gpu.Memory().Has * OwnShare; if (small) _smaller++;
+            var loaded = TextureLoad.FromFiles(_gpu, [Path.Combine(folder, Maps[0] + ".png"), Path.Combine(folder, Maps[1] + ".png"), Path.Combine(folder, Maps[2] + ".png")], [true, false, false], small ? SmallSide : 0);
             if (_prepared > 0) GameLog.Say(Area.Graphics, FormattableString.Invariant($"A model's own textures were loaded on first sight, mid-play: {model.Name} {Path.GetFileName(folder)}, {System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds:0} ms"));
             _ownTextures.AddRange(loaded);
             // Between frames (draws are given before a frame is recorded), so the set is not in use yet.

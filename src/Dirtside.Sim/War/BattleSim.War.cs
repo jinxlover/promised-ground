@@ -141,7 +141,9 @@ internal struct Wreck { public bool Used; public int Number; public float X, Z, 
     /// Work: gang-seconds of clearing done (war.json wrecks.clearSeconds clears it).</summary>
     public bool Doomed; public float Work;
     /// <summary>v0.3.4 (contract; v034-hive, B15): Of, a ruin's shadow (Kind Ruin): the fallen building's Number + 1 (0: a plain wreck); First, the iron it held when it was made (it sinks as Biters strip it).</summary>
-    public int Of, First; }
+    public int Of, First;
+    /// <summary>v0.3.10: BugSaw: the bugs have looked at it where it lies (a person who plays them is told of no other; StepBugSight, AddWreck). Fell: the tick it was made, 0 in a war saved before.</summary>
+    public bool BugSaw; public long Fell; }
 
 // The joint between the battle and the war. The battle goes on as it always did; here is what is different on a large map: who comes when, everybody's eyes and long ways, places given
 // to new bodies, and the fixed order in which the war's parts are done. The parts themselves: .Supply.cs, .Build.cs, .Hive.cs, .Steady.cs. Shown in .View.cs.
@@ -408,7 +410,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The ground round everybody is worked out before the first step, not in it. Changes nothing but the time.</summary>
-    internal void Warm() { if (_w is null) return; Parallel.For(0, _b.Length, i => { ref var b = ref _b[i]; if (!b.Gone) _g.Walk(b.X, b.Z); }); Parallel.For(0, Infantry, k => { var q = _squads[k]; if (q.Able > 0) _g.Prepare(new Vector3(q.X, 0, q.Z), 0, 1); }); }
+    internal void Warm() { if (_w is null) return; CareAgain(); /* v0310-fix-lift: what isn't saved, and is asked before its second comes */ Parallel.For(0, _b.Length, i => { ref var b = ref _b[i]; if (!b.Gone) _g.Walk(b.X, b.Z); }); Parallel.For(0, Infantry, k => { var q = _squads[k]; if (q.Able > 0) _g.Prepare(new Vector3(q.X, 0, q.Z), 0, 1); }); }
 
     // ---- In the step
 

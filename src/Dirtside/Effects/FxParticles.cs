@@ -279,6 +279,16 @@ public sealed unsafe class FxParticles : IParticleEffect, IDisposable
         _fireOwner[free] = owner; Store(MaxBlasts + free, start, new Event { At = new Vector4(at, 0), Dir = new Vector4(0, 1, 0, size), More = new Vector4(0, d.Range(1, 900), seconds, 0), Tint = new Vector4(0, 0, 0, whole ? 1 : 0) });
     }
 
+    /// <summary>v0.3.10: the fire that burns here was put out (<see cref="LiveVolumes.PutOut"/>).</summary>
+    public void PutOut(Vector3 at, float seconds, double start)
+    {
+        for (var i = 0; i < MaxFires; i++)
+        {
+            var n = MaxBlasts + i; if (_fireOwner[i] >= 0 || start >= _start[n] + _events[n].More.Z || Vector2.DistanceSquared(new(_events[n].At.X, _events[n].At.Z), new(at.X, at.Z)) >= 4) continue;
+            _events[n].More.Z = MathF.Min(_events[n].More.Z, (float)(start - _start[n]) + seconds); Store(n, _start[n], _events[n]);
+        }
+    }
+
     /// <summary>The picture's zero point moved.</summary>
     public void Shift(Vector3 by)
     {

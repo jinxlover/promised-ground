@@ -35,7 +35,7 @@ public sealed partial class AirPart : ILivePart
     private struct Lying { public int Number; public WreckView V; public double Since; public Vector3 Up; public float Y; public bool Here; }
 
     private readonly LiveContext _c; private readonly AirPass? _pass; private readonly AirTrail? _trail; private readonly AirModel[] _models = []; private readonly Load[] _loads = []; private readonly int _basketEmpty = -1, _tip = -1;
-    private readonly CraftView[] _view = new CraftView[Most]; private readonly Flown[] _flown = new Flown[Most]; private readonly WreckView[] _all = new WreckView[MostWrecks]; private readonly Lying[] _wrecks = new Lying[Most]; private int _wreckN;
+    private readonly CraftView[] _view = new CraftView[Most]; private readonly Flown[] _flown = new Flown[Most]; private readonly WreckView[] _all = new WreckView[MostWrecks]; private readonly Lying[] _wrecks = new Lying[MostWrecks]; private int _wreckN;
     private readonly float[] _angle = new float[Most * AirModel.MostJoints], _angleWas = new float[Most * AirModel.MostJoints], _spin = new float[Most * 4], _rate = new float[Most * 4];
     private readonly Vector3[] _at = new Vector3[AirModel.MostJoints], _was = new Vector3[AirModel.MostJoints]; private readonly Quaternion[] _turn = new Quaternion[AirModel.MostJoints], _turnWas = new Quaternion[AirModel.MostJoints];
     private readonly RoundView[] _rounds = []; private int _lastRound; private long _lastTick = -1; private bool _begun;
@@ -89,6 +89,12 @@ public sealed partial class AirPart : ILivePart
     private static float TallOf(LiveContext c, CraftKind kind) => Row(c, kind) is { } a ? a.Tall : 3.8f;
     private static BattleData.AircraftData? Row(LiveContext c, CraftKind kind) => (c.Sim as IChanging)?.Data.Aircraft is { } all && (int)kind < all.Length ? all[(int)kind] : null;
     private static bool Wheeled(CraftDoing d) => d is CraftDoing.Parked or CraftDoing.Readying or CraftDoing.Taxiing or CraftDoing.Rolling or CraftDoing.Landing or CraftDoing.Landed;
+
+    /// <summary>The winch draws it backwards into its bay, its engine out (BattleSim.War.HangarBays.cs, WinchStep): it moves against its nose, though its Speed is above 0 then too.</summary>
+    public static bool Backs(in CraftView v) => v.Doing == CraftDoing.Taxiing && (v.ToX - v.X) * MathF.Sin(v.Yaw) + (v.ToZ - v.Z) * MathF.Cos(v.Yaw) < -0.001f;
+    /// <summary>Whether its engine runs. The one place that says so, for its fans, its dust, the grass under it, its fire and its sound (Play/PlayAirSound.cs). In its bay it is out, also while the labourers coal, load or mend it
+    /// (Readying) and while the winch draws it in.</summary>
+    public static bool EngineRuns(in CraftView v) => v.Doing is not (CraftDoing.Parked or CraftDoing.Readying or CraftDoing.Burning) && !Backs(v);
 
     /// <summary>Which way the ground faces under an aircraft's wheels.</summary>
     private static Vector3 UpAt(LiveContext c, double x, double z) { const float r = 3; return Vector3.Normalize(new Vector3((c.Sim.Ground(x - r, z) - c.Sim.Ground(x + r, z)) / (2 * r), 1, (c.Sim.Ground(x, z - r) - c.Sim.Ground(x, z + r)) / (2 * r))); }

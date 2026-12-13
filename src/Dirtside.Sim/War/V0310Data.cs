@@ -33,7 +33,7 @@ public sealed partial class BattleData
     /// <summary>One kind of aircraft. Weights in tonnes, speeds in m/s, lengths and heights in m. Lift, Roll: 0, it goes straight up.</summary>
     public sealed record AircraftData(string Name, string Shown, float Full = 0, float Light = 0, float Home = 0, float Lift = 0, float LiftLight = 0, float Roll = 0,
         float RollLight = 0, float Speed = 0, float Work = 0, float High = 0, float Low = 0, float Turn = 0, float Health = 0, int Crew = 0, int Coal = 0, int Boxes = 0,
-        float Tall = 4, float Long = 12, int Engines = 1); // v0310-craft: its size, for where its middle is and what bursts beside it
+        float Tall = 4, float Long = 12, int Engines = 1, float Wide = 10); // v0310-craft: its size, for where its middle is, what bursts beside it, and who can pass it on the ground
     /// <summary>One load. The last four: the price of one pass hung.</summary>
     public sealed record CraftLoadData(string Name, string Shown, int Passes = 0, int Count = 0, float Damage = 0, float Pen = 0, float Kg = 0, float Wide = 0, float Seconds = 0,
         float Danger = 0, int Up = 0, int Shells = 0, int Coal = 0, int Rockets = 0, int Iron = 0, /* v0310-hangar: the research it needs beside Flying; how often the ground crew hang it, against the others (0: only when told) */ string? Needs = null, int Mix = 0, /* v0310-strike: its harm to buildings, times */ float VsBuildings = 1);

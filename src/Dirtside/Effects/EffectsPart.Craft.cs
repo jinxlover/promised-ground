@@ -34,7 +34,7 @@ public sealed partial class EffectsPart
         var t = (float)(c.Time - _joltAt); c.Camera.Sway = new Vector2(MathF.Sin(t * 61) * 0.6f, MathF.Cos(t * 83)) * much; // two beats that don't fit together, so it never swings
     }
 
-    /// <summary>Once a tick: each aircraft lower than look.craft windLow metres over the ground, its fans turning, near the middle of the view, blows a ring outward from under itself: stronger the lower it is.
+    /// <summary>Once a tick: each aircraft lower than look.craft windLow metres over the ground, its engine running, near the middle of the view, blows a ring outward from under itself: stronger the lower it is.
     /// One budget for them all (windPuffs a tick). Puffs only, as the vehicles' dust is; nothing is made.</summary>
     private void CraftWind(LiveContext c, IWar? war)
     {
@@ -42,7 +42,7 @@ public sealed partial class EffectsPart
         var n = war.CopyCraft(_lowCraft); var seen = look.WindSeen * look.WindSeen; var focus = _c.Camera.Focus; var earth = c.Renderer.Ground?.Earth; var dust = Dust(c); double fx = focus.X + c.OriginX, fz = focus.Z + c.OriginZ;
         for (var i = 0; i < n && left > 0; i++)
         {
-            ref readonly var v = ref _lowCraft[i]; if (v.Doing == CraftDoing.Parked) continue; double dx = v.ToX - fx, dz = v.ToZ - fz; if (dx * dx + dz * dz > seen) continue;
+            ref readonly var v = ref _lowCraft[i]; if (!Flight.AirPart.EngineRuns(v)) continue; double dx = v.ToX - fx, dz = v.ToZ - fz; if (dx * dx + dz * dz > seen) continue;
             var high = MathF.Max(0, v.ToY - c.Sim.Ground(v.ToX, v.ToZ)); var force = 1 - high / look.WindLow; if (force <= 0) continue; float wet = 0, water = 0; if (earth is not null) { earth.Land.Sample(v.ToX, v.ToZ, out var land); wet = land.Wet; water = land.Water; }
             var spray = water > 0.25f; var much = force * force * (spray ? 0.8f : 1 - 0.8f * Math.Clamp(wet, 0, 1)) * 5 * span; var puffs = Math.Min(left, (int)much + (_d.Range(0, 1) < much - MathF.Floor(much) ? 1 : 0)); left -= puffs;
             for (var p = 0; p < puffs; p++)

@@ -35,7 +35,7 @@ public sealed class CraftHand
     /// <summary>It stands under its hangar's roof: there the hangar answers the mouse, and its row in the panel stands for it.</summary>
     public static bool Roofed(PlayContext c, IWar war, in CraftView a)
     {
-        return a.Doing is CraftDoing.Parked or CraftDoing.Readying && Bay(c, war, a.Number, out var h, out _) && war.Building(h.Number, out var b) && (uint)b.Kind < (uint)war.BuildingKinds.Count && Footprint.Holds(b, war.BuildingKinds[b.Kind], new Vector2(a.ToX, a.ToZ), 0.5f);
+        return a.Doing is CraftDoing.Parked or CraftDoing.Readying && Bay(c, war, a.Number, out var h, out _) && war.Building(h.Number, out var b) && c.Sight?.Kinds is { } kinds /* kept there: asked each frame, and the war makes the whole list anew each time */ && (uint)b.Kind < (uint)kinds.Count && Footprint.Holds(b, kinds[b.Kind], new Vector2(a.ToX, a.ToZ), 0.5f);
     }
 
     /// <summary>How long it is (m): the battle's own number, else the first one (an online guest holds no battle data).</summary>

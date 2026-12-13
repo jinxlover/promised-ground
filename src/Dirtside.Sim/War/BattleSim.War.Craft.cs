@@ -84,7 +84,7 @@ public sealed partial class BattleSim
         ref var c = ref _craft[k]; var a = CraftKindOf(c); var ship = _w!.Ship; float x = ship.X, z = ship.Z;
         if (!NeedsRun(a))
         {
-            if (c.Aim == CraftAim.Land) return; var by = Find(c.Hangar) is { Stands: true } h ? h : ship; var off = KindOf(by).HalfDeep + a.Long; x = by.X + MathF.Sin(by.Yaw) * off; z = by.Z + MathF.Cos(by.Yaw) * off; var free = true; CraftPad(k, ref x, ref z, ref free); // the hangar track says which spot
+            if (c.Aim == CraftAim.Land) return; var by = Find(c.Hangar) is { Stands: true } h ? h : ship; var off = KindOf(by).HalfDeep + a.Long; x = by.X + MathF.Sin(by.Yaw) * off; z = by.Z + MathF.Cos(by.Yaw) * off; var free = true; CraftPad(k, ref x, ref z, ref free); if (c.Aim == CraftAim.Land) return; // the hangar track says which spot, or sent it down already
             c.Wait = free ? CraftWhy.None : CraftWhy.StripBusy; if (free && Dist(c.X, c.Z, x, z) < MathF.Max(60, a.Speed * 2)) { LandCraft(k, x, z, x, z); return; } if (!free) StillUp(ref c); // v0310-hangar
             if (c.Aim is not (CraftAim.Go or CraftAim.Hover) || Dist(c.AimX, c.AimZ, x, z) > 5) SendCraft(k, x, z); return;
         }
@@ -111,7 +111,7 @@ public sealed partial class BattleSim
         CraftWhy.TooFar => "Too far", CraftWhy.BugsNearThem => "Bugs near them", CraftWhy.RocketNearThem => "Rocket bug near them", CraftWhy.OurFireThere => "Our fire there", // v0310-medics-lifter
         CraftWhy.Told => "Called home", CraftWhy.Spent => "Nothing left to drop", CraftWhy.Hit => "Hit, going home", CraftWhy.Unseen => "Nobody could see it", CraftWhy.BugsGone => "Bugs gone", CraftWhy.OursThere => "Ours were there",
         CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", CraftWhy.NoWayIn => "Too near the edge", CraftWhy.SetDown => "Hit, setting down",
-        CraftWhy.StripShort => StripIsShort, CraftWhy.StripShut => "Ends blocked", CraftWhy.StripBugs => StripBugs, CraftWhy.StripTaken => "Strip in use", CraftWhy.NoHands => WaitHands, CraftWhy.NoShells => WaitShells, CraftWhy.NoCoal => WaitCoal,
+        CraftWhy.StripShort => StripIsShort, CraftWhy.StripShut => "Ends blocked", CraftWhy.StripBugs => StripBugs, CraftWhy.StripTaken => "Strip in use", CraftWhy.StripPeople => StripPeopleWords, CraftWhy.NoHands => WaitHands, CraftWhy.NoShells => WaitShells, CraftWhy.NoCoal => WaitCoal,
         CraftWhy.NoRockets => WaitRockets, CraftWhy.NoIron => WaitIron, CraftWhy.OnFire => WaitFire, CraftWhy.NoLoad => "No load", CraftWhy.NoLine => "Couldn't line up", /* v0310-strike */ CraftWhy.Reload => "Reloading", CraftWhy.SquadGone => "Squad gone" /* v0310-cover */, _ => ""
     };
 

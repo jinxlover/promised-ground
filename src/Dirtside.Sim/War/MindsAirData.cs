@@ -7,11 +7,11 @@ public sealed partial class BattleData
     public HiveAirData HiveAir = new();
 
     /// <summary>What it remembers. Remember: seconds a bombing counts; Within: metres in which two are one place.
-    /// Rocket bugs: Saves: seconds after a bombing in which its ordinary nests leave the price of one in the store, once for each it may grow.
+    /// Rocket bugs: Saves: seconds in which its ordinary nests leave the price of one in the store, once for each it may grow: from a bombing, or from when the next may be grown if that is later.
     /// Where it goes: StripWorth, HangarWorth: what they are worth to its attacks; BombedWorth: more while a bombing counts; Again: seconds after it has been at a strip before that is worth anything again; Stay: seconds an
     /// attack holds a strip before it goes on; AimNear: metres of it round the aim; RaidPull: a hangar or a strip counts as so much nearer to a flight of Bomber bugs (share of the distance, squared).
     /// Parked: how many of ours an aircraft on the ground counts for when it is seen.
-    /// Planks: PlankEvery: seconds between two nests sent for planks; PlankFar: metres from the strip they wait; PlankStay: seconds they do; PlankWalk: seconds on their way at most; PlankBiters: Biters such a nest has at least;
+    /// Planks: PlankEvery: seconds between two nests sent for planks; PlankFar: metres from the strip they wait; PlankStay: seconds they do; PlankWalk: seconds on their way at most, or half as long again as the way takes, if that is longer; PlankOrder: seconds until a messenger has brought them the order at most; PlankBiters: Biters such a nest has at least;
     /// PlankClear: no man of ours known this near the planks (m).
     /// A push that was bombed: Near: metres round its aim and its gathering place; WaitDark: seconds it waits for the night at most; Dark: how dark it must be (share); Woods: metres round a gathering place in which it looks for
     /// trees by day.
@@ -21,7 +21,7 @@ public sealed partial class BattleData
     /// bug over its own.</summary>
     public sealed record HiveAirData(float Remember = 900, float Within = 200, float Saves = 300, float StripWorth = 5, float HangarWorth = 6, float BombedWorth = 2, float Again = 1200, float Stay = 90, float AimNear = 60, float RaidPull = 0.5f,
         int Parked = 2, float PlankEvery = 600, float PlankFar = 220, float PlankStay = 240, float PlankWalk = 900, int PlankBiters = 3, float PlankClear = 150, float Near = 900, float WaitDark = 480, float Dark = 0.6f, float Woods = 300,
-        float Trail = 600, float Follow = 1500, float TrailFast = 10, float Bite = 1, float BiteFar = 25, float BiteHome = 10, float HoleNear = 40, float HoleStay = 4, float LineNear = 20, float SmokeEvery = 15);
+        float Trail = 600, float Follow = 1500, float TrailFast = 10, float Bite = 1, float BiteFar = 25, float BiteHome = 10, float HoleNear = 40, float HoleStay = 4, float LineNear = 20, float SmokeEvery = 15, float PlankOrder = 1800);
 
     /// <summary>The computer's humans and their aircraft (BattleSim.War.HumanAir.cs). Keep...: what stays in the stores before anything is spent on aircraft. SquadsFirst: rifle squads that stand before that.
     /// The strip: Places: spots looked at each thought; Out, OutStep: metres from the ship its home end may lie, and between the rings; HiveSide: how much worse a place is that points at the bugs (share); LookAgain: seconds before it

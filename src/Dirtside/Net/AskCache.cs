@@ -24,7 +24,7 @@ public static class AskMore
 /// <summary>The guest's answers, per question. Any thread; its own lock.</summary>
 public sealed class AskCache
 {
-    private sealed class Entry { public byte[] Key = []; public int KeyLength; public byte[] Answer = []; public int AnswerLength; public bool Has; public double Asked = -1e9, Answered, Used; public uint Seq; }
+    private sealed class Entry { public byte[] Key = []; public int KeyLength; public byte[] Answer = []; public int AnswerLength; public bool Has; public double Asked = -1e9, Answered, Used; public uint Seq, SeqWas; } // SeqWas: the question before it, still without an answer: on a slow link that one is what comes
     private readonly object _gate = new(); private readonly IPipe _pipe; private readonly Side _side; private readonly double _keep; private readonly int _perSecond;
     private readonly PackW _key = new(512), _msg = new(1024); private readonly PackR _r = new();
     private readonly Dictionary<ulong, List<Entry>> _byKey = []; private readonly Dictionary<uint, Entry> _bySeq = []; private uint _seq; private int _count; private double _second; private int _sent; private readonly double _stripEvery; private double _stripAt = -1e9; // v0310-strip: GuessStrip is asked more seldom (match.stripsPerSecond)
@@ -56,7 +56,7 @@ public sealed class AskCache
             e.Used = now;
             if ((!e.Has || now - e.Answered > _keep) && now - e.Asked > Math.Max(_keep, 0.1) && (key[0] != (byte)AskMore.GuessStrip || now - _stripAt >= _stripEvery) && Budget(now) && _pipe.State == PipeState.Open)
             {
-                if (e.Seq != 0) _bySeq.Remove(e.Seq); e.Seq = ++_seq == 0 ? ++_seq : _seq; _bySeq[e.Seq] = e; e.Asked = now; if (key[0] == (byte)AskMore.GuessStrip) _stripAt = now;
+                if (e.SeqWas != 0) _bySeq.Remove(e.SeqWas); e.SeqWas = e.Seq; e.Seq = ++_seq == 0 ? ++_seq : _seq; _bySeq[e.Seq] = e; e.Asked = now; if (key[0] == (byte)AskMore.GuessStrip) _stripAt = now;
                 FrameWriter.Head(_msg, FrameKind.Ask); _msg.U32(e.Seq); _msg.U8((byte)_side); _msg.Bytes(key); if (_pipe.Send(_msg.Written)) _sent++;
             }
             Came = e.Has ? e.Answered : -1e9; if (!e.Has) return null; _r.Reset(e.Answer, 0, e.AnswerLength); return _r;
@@ -71,7 +71,7 @@ public sealed class AskCache
         lock (_gate)
         {
             if (!_bySeq.Remove(seq, out var e) || e.Key[0] != kind) return; if (e.Answer.Length < answer.Length) e.Answer = new byte[Math.Max(16, answer.Length)];
-            answer.CopyTo(e.Answer); e.AnswerLength = answer.Length; e.Has = true; e.Answered = now; e.Seq = 0; Version++;
+            answer.CopyTo(e.Answer); e.AnswerLength = answer.Length; e.Has = true; e.Answered = now; Version++; if (seq == e.Seq) { if (e.SeqWas != 0) _bySeq.Remove(e.SeqWas); e.Seq = 0; } e.SeqWas = 0;
         }
     }
 

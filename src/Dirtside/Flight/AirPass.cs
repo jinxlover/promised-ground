@@ -23,7 +23,8 @@ internal struct AirPush { public Matrix4x4 ViewProj; public Vector4 Material, Ti
 /// </summary>
 internal sealed unsafe class AirPass : IMovingPass, IOpaquePass, IRayCaster, IDisposable
 {
-    public const int MostPieces = 4096, MostCraft = 384;
+    /// <summary>64 aircraft, 256 wrecks (as the rules keep them) with the two pieces that flew off each, and the loads that lie about in the hangars near the eye.</summary>
+    public const int MostPieces = 5376, MostCraft = 1280;
     private const int Levels = 3, Row = 8;
 
     [StructLayout(LayoutKind.Sequential)] private struct Gpu { public Vector4 Place; public Quaternion Turn; public Vector4 Before; public Quaternion TurnBefore; }

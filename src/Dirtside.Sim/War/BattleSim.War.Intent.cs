@@ -99,7 +99,7 @@ public sealed partial class BattleSim
     /// <summary>The state of the squad, or of every member of its band (so it lasts when another becomes the head).</summary>
     private void SetLine(Squad q, byte state) { if (q.Band < 0) { LineOf(q, state); return; } for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) LineOf(_squads[k], state); }
     private static void LineOf(Squad q, byte state) { q.LineState = state; if (state == 2) q.Because = Why.SpotLost; else if (state == 3) q.Because = Why.CalmAgain; } // v039-think: why
-    private void TellLine(Squad q, in Told o) { if (q.Band >= 0) GiveToBand(q, o); else GiveSquad(q, o); }
+    private void TellLine(Squad q, in Told o) => DefendOrder(q, o); // v0310-fix-lift: its own order too: not for those of the band who wait for a Lift or fly
 
     partial void BackToLine()
     {

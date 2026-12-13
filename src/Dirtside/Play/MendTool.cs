@@ -29,7 +29,8 @@ public sealed class MendTool
         var at = input.OverPanel ? null : c.Ground(input.Mouse); _here = at ?? (_from is not null ? _here : null);
         if (input.LeftPressed && at is { } a) { input.LeftPressed = false; _from = a; }
         if (_here is { } h) Guess(c, _from ?? h, h);
-        if (_from is { } f && (input.LeftReleased || !input.LeftDown))
+        if (input.LeftGone) _from = null; // v0.3.10: taken away, not let go
+        if (_from is { } f && input.LeftReleased)
         {
             input.LeftReleased = false; (from, to) = Square(f, _here ?? f); then = input.Shift; _from = null; if (input.LeftDown) input.LeftDown = false; return Step.Given;
         }

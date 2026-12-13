@@ -23,7 +23,7 @@ internal struct StrikeSlot { public int Call; public StrikeLeg Leg; public Craft
 // One thread (StepWar). Nothing is made while the war runs.
 public sealed partial class BattleSim
 {
-    private const string NoSparrow = "No Sparrow ready", TooNearEdge = "Too near the edge", StripBugs = "Bugs on the strip", StripIsShort = "Strip too short";
+    private const string NoSparrow = "No Sparrow ready", TooNearEdge = "Too near the edge", StripBugs = "Bugs on the strip", StripPeopleWords = "People on the strip", StripIsShort = "Strip too short";
     /// <summary>The least run a Sparrow has before a line (m): the map must leave it that much.</summary>
     private float RunLeast => _d.Strike.RunIn;
     /// <summary>The seconds after the smoke is gone in which one may still come over a line that others have bombed already; later it goes home.</summary>
@@ -40,7 +40,19 @@ public sealed partial class BattleSim
 
     partial void StrikeClears(KeptBy what, int at, int from)
     {
+        if (what == KeptBy.Body) { if ((uint)at < (uint)FirstBug) PointerMoves(at, from); return; }
         if (what == KeptBy.Craft && (uint)at < (uint)_strike.Length) _strike[at] = default; else if (what == KeptBy.Strip && (uint)at < 32) _stripBugs &= ~(1u << at); else if (what == KeptBy.Hangar && (uint)at < 32) _noHands &= ~(1u << at);
+    }
+
+    /// <summary>Lines, what falls, rockets and fires keep the place of the man who pointed them out. He has another place now (from, or below 0: his place is freed or somebody else's): they go with him, or nobody pointed. What isn't
+    /// an aircraft's keeps the place when it is freed: its Blast wants a body (Stung looks whether he is gone).</summary>
+    private void PointerMoves(int at, int from)
+    {
+        var moved = from >= 0; var was = moved ? from : at; var now = moved ? at : -1;
+        for (var j = 0; j < _calls.Length; j++) { ref var c = ref _calls[j]; if (!c.On || !moved && !OurLine(c)) continue; if (c.By == was) c.By = now; if (c.Marker == was) c.Marker = now; }
+        for (var n = 0; n < _flyN; n++) if (_fly[n].By == was && (moved || FromCraft(_fly[n].What))) _fly[n].By = now;
+        for (var n = 0; n < _rocketN; n++) if (_rockets[n].By == was && _rockets[n].Kind == 2 /* a man's own rocket ends in the picture by the Id it was fired under, which his old place keeps */) _rockets[n].By = now;
+        for (var n = 0; n < _fireN; n++) if (_fires[n].By == was && _fires[n].All && (moved || _fires[n].Ours)) _fires[n].By = now;
     }
 
     /// <summary>The place in _calls of the line with this Serial, or -1.</summary>
@@ -57,7 +69,7 @@ public sealed partial class BattleSim
     {
         ref readonly var c = ref _craft[k]; if (c.Number == 0 || c.Kind != CraftKind.Sparrow || _strike[k].Call != 0 || Downed(c.Doing) || c.EnginesOut != 0 || c.Hp < CraftKindOf(c).Health * _d.Craft.HurtHome || !HasOn(c, load)) return false;
         if (Aloft(c)) return c.Breaks == 0 && (c.Task == CraftTask.KeptUp || c.Home && c.Task == CraftTask.None && c.Why is not (CraftWhy.Hit or CraftWhy.RocketBug)) && !(c.Aim == CraftAim.Land && c.Leg == 2) && c.Held < _d.Craft.Hold / 2;
-        var keeps = LeavesToKeep(c); /* v0310-asks: on its way out only to be kept up */ if (c.Task != CraftTask.None && !keeps || !c.Coal || StripAt(c.Strip) is not (var s and >= 0) || (_stripBugs >> s & 1) != 0) return false;
+        var keeps = LeavesToKeep(c); /* v0310-asks: on its way out only to be kept up */ if (c.Task != CraftTask.None && !keeps || !c.Coal || StripAt(c.Strip) is not (var s and >= 0) || (_stripBugs >> s & 1) != 0 || PeopleStay(s)) return false;
         if (c.Goes != CraftGoes.Beside && !(c.Beside && GoesOut(c.Goes)) && !keeps) { var h = HangarAt(c.Hangar); if (h < 0 || !InBay(c, _hangars[h]) || HangarOf(h) is not { Stands: true, Doomed: false, Alight: <= 0 } || _bays[h * 2 + c.Bay].State is not (BayState.Ready or BayState.Waiting)) return false; }
         return LeavesIn(k) < float.MaxValue;
     }
@@ -70,7 +82,7 @@ public sealed partial class BattleSim
         for (var s = 0; s < _strips.Length && any > 0; s++) // bugs on a plate that somebody could leave from
         {
             if (_strips[s].Number == 0) continue; var number = 0; for (var k = 0; k < any && number == 0; k++) { ref readonly var c = ref _craft[k]; if (c.Number != 0 && c.Kind == CraftKind.Sparrow && !Aloft(c) && c.Strip == _strips[s].Number) number = c.Number; } if (number == 0) continue;
-            StripRun(_strips[s], out var a, out var b); if (b - a > 1 && PlateHolds(s, number, a, MathF.Min(b, a + _d.Airstrip.Full)) == StripSays.Bugs) _stripBugs |= 1u << s;
+            StripRun(_strips[s], out var a, out var b); var says = b - a > 1 ? PlateHolds(s, number, a, MathF.Min(b, a + _d.Airstrip.Full)) : StripSays.Fine; if (says == StripSays.Bugs) _stripBugs |= 1u << s; StripStays(s, number, says);
         }
         if (any > 0) // hangars nobody works at
         {
@@ -87,11 +99,11 @@ public sealed partial class BattleSim
         if ((_strikeReady & 255) != 0) { _strikeNone = ""; return; } _strikeHangs |= (uint)soonest; _strikeNone = soonest < 255 || other ? "" : WhyNone(any); // the crew never choose smoke or the big bomb, but the player can
     }
 
-    /// <summary>Why nothing could leave strip s now (None: it can): the plate is cut, too short, shut at its ends, or bugs are on it.</summary>
+    /// <summary>Why nothing could leave strip s now (None: it can): the plate is cut, too short, shut at its ends, bugs are on it, or people who don't go when its lamps are red.</summary>
     private CraftWhy StripWhy(int s)
     {
         ref readonly var t = ref _strips[s]; StripRun(t, out var a, out var b); if (b - a < _d.Airstrip.Light - 0.5f) return (StripHoles(t) & t.Laid | t.Bare) != 0 ? CraftWhy.StripCut : CraftWhy.StripShort; // as StripAsk says it
-        return (t.Open & 3) == 0 ? CraftWhy.StripShut : (_stripBugs >> s & 1) != 0 ? CraftWhy.StripBugs : CraftWhy.None;
+        return (t.Open & 3) == 0 ? CraftWhy.StripShut : (_stripBugs >> s & 1) != 0 ? CraftWhy.StripBugs : PeopleStay(s) ? CraftWhy.StripPeople : CraftWhy.None;
     }
 
     /// <summary>Why Sparrow k, in its bay or beside the strip, could not be given this load now, or could not leave with it then (None: it could). What an order would begin and never end is refused for it, and a line

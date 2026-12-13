@@ -34,30 +34,34 @@ public sealed partial class BattleSim
         c.EnginesOut |= 1; if (Laden(c)) { c.Load = CraftLoad.Crew; c.Passes = 0; /* v0310-hangar */ } if (NeedsRun(a) || part >= d.SetDown) return;
         if (a.Engines > 2) c.EnginesOut |= 2; if (c.Aim == CraftAim.Land || _tick < c.LookAgain) return;
         c.LookAgain = (int)_tick + Math.Max(1, (int)(d.SetDownAgain * ISimView.TicksPerSecond)); // found or not: one look, however often it is hit
-        if (OpenSpot(c.X, c.Z, a.Long, out var at)) { LandCraft(k, at.X, at.Y, at.X, at.Y); c.Wait = CraftWhy.SetDown; }
+        if (OpenSpot(c.X, c.Z, a.Long, out var at, k)) { LandCraft(k, at.X, at.Y, at.X, at.Y); c.Wait = CraftWhy.SetDown; }
     }
 
-    /// <summary>The nearest place it can set down on: no building, and none of ours or of theirs standing there. False: none within reach (it goes on home).</summary>
-    private bool OpenSpot(float x, float z, float size, out Vector2 at)
+    /// <summary>The nearest place it can set down on: level and dry, with no building, wall or trench, strip, lane or apron, tree, wreck, other aircraft (k: itself), and none of ours or of theirs there. rough: trees and a slope will do (one that has
+    /// hung in the air for long). False: none within reach (it goes on home).</summary>
+    private bool OpenSpot(float x, float z, float size, out Vector2 at, int k = -1, bool rough = false)
     {
         var edge = _g.Half - 20; var reach = MathF.Max(0, _d.Craft.SetDownReach); var step = MathF.Max(4, reach / 10); for (var r = 0f; r <= reach; r += step)
         {
-            var n = r == 0 ? 1 : 8; for (var j = 0; j < n; j++)
+            var n = r == 0 ? 1 : Math.Clamp((int)(r * MathF.Tau / (step * 1.5f)), 8, 24); for (var j = 0; j < n; j++)
             {
-                var way = j * MathF.Tau / 8 + r; float px = x + MathF.Sin(way) * r, pz = z + MathF.Cos(way) * r; if (MathF.Abs(px) > edge || MathF.Abs(pz) > edge || BuiltNear(px, pz, size * 0.6f) || AnyoneNear(px, pz, size * 0.5f)) continue;
+                var way = j * MathF.Tau / n + r; float px = x + MathF.Sin(way) * r, pz = z + MathF.Cos(way) * r; if (MathF.Abs(px) > edge || MathF.Abs(pz) > edge || BuiltNear(px, pz, size * 0.6f) || CraftStands(k, px, pz, size + 2) || WreckAt(px, pz, size * 0.5f) || AnyoneNear(px, pz, size * 0.5f) || (rough ? _g.Water(px, pz) > 0 : !LevelDry(px, pz, size * 0.5f) || TreeWithin(px, pz, size * 0.5f))) continue;
                 at = new(px, pz); return true;
             }
         }
         at = default; return false;
     }
-    private bool BuiltNear(float x, float z, float reach)
+    /// <summary>Something built, its whole length, or an airstrip with its lanes and aprons, lies within reach metres (a square).</summary>
+    private bool BuiltNear(float x, float z, float reach) => StripNear(x, z, reach) || BuiltOn(x, z, 0, reach, reach);
+    /// <summary>A square of ground r metres to each side of x, z is as level as a Lifter Mach 1 needs it to land, dry, and nothing is dug there.</summary>
+    private bool LevelDry(float x, float z, float r)
     {
-        var list = _w!.Buildings; for (var n = 0; n < list.Count; n++) { var s = list[n]; if (s.Ruin && !s.Lies) continue; var d = KindOf(s); if (Dist(s.X, s.Z, x, z) < MathF.Max(d.HalfWide, d.HalfDeep) + reach) return true; } return false;
+        if (!_g.Fits(new Block("", x, z, 0, r, r, HullHeight), MathF.Max(0.01f, _d.Lifting.Steep), out _)) return false; for (var i = -2; i <= 2; i++) for (var j = -2; j <= 2; j++) if (_g.Dug(x + i * r / 2, z + j * r / 2)) return false; return true;
     }
     private bool AnyoneNear(float x, float z, float reach)
     {
         var half = _g.Half; int x1 = HashAxis(x + reach, half); for (var cz = HashAxis(z - reach, half); cz <= HashAxis(z + reach, half); cz++)
-            for (var cx = HashAxis(x - reach, half); cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++) { ref readonly var b = ref _b[_hashAt[e].I]; if (b.Alive && !b.Gone && Dist(b.X, b.Z, x, z) < reach) return true; } }
+            for (var cx = HashAxis(x - reach, half); cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++) { ref readonly var b = ref _b[_hashAt[e].I]; if (b.Alive && !b.Gone && b.Where != WhereIs.Aircraft && Dist(b.X, b.Z, x, z) < reach) return true; } }
         return false;
     }
 
@@ -88,7 +92,7 @@ public sealed partial class BattleSim
         for (var j = 0; j < _cook.Length; j++)
         {
             ref var q = ref _cook[j]; if (q.What == 0 || _tick < q.At) continue; var now = q; q = default; // emptied first: what it brings down may lay another here
-            _nobodys = true; Blast(now.X, now.Z, 0.5f, now.What, by: 0, struck: -1, at: 0, size: now.Kg); _nobodys = false;
+            var first = _h.Count; _nobodys = true; Blast(now.X, now.Z, 0.5f, now.What, by: 0, struck: -1, at: 0, size: now.Kg); _nobodys = false; NamesCraft(first, now.What, 0); /* not body 0's */
         }
     }
 
@@ -144,7 +148,7 @@ public sealed partial class BattleSim
     {
         ref readonly var c = ref _craft[k]; var d = _d.Craft; float x = c.X, z = c.Z; var kind = (WreckKind)((int)WreckKind.Sparrow + Math.Clamp((int)c.Kind, 0, 2)); var a = CraftKindOf(c); var yaw = c.Yaw; var load = c.Load;
         for (var n = 0; n < 20 && _g.Stuck(x, z); n++) { x = c.X - MathF.Sin(yaw) * (n + 1) * 2; z = c.Z - MathF.Cos(yaw) * (n + 1) * 2; } // never inside a building's walls: back the way it came
-        FreeCraft(k); AddWreck(x, z, yaw, kind, IronBackOf(kind), lies); LeaveFire(x, z, -1, 0.5f, a.Long * 0.35f, d.WreckBurns, d.WreckHot); Cooks(x, z, load);
+        var known = CraftKnown(k); /* v0.3.10: the bugs watched it come down: they know where it lies */ FreeCraft(k); AddWreck(x, z, yaw, kind, IronBackOf(kind), lies, known); LeaveFire(x, z, -1, 0.5f, a.Long * 0.35f, d.WreckBurns, d.WreckHot); Cooks(x, z, load);
     }
 
     private void Cooks(float x, float z, CraftLoad load)

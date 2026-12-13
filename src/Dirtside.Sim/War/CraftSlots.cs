@@ -36,12 +36,14 @@ internal struct CraftSlot
     /// Billygoat's gun and pods hold. Who fires takes from these, and sets Load to Crew with the last pass.</summary>
     public byte Passes, Belts; public bool Coal; public int Rounds, Rockets;
     /// <summary>v0310-hangar: Held: the seconds it has waited its turn to come down. On its way out (Goes): Called, for something the player ordered; Beside, only to wait beside the strip; OutSince, the battle second it
-    /// was sent; RunX, RunZ, where its run begins, RunBack: toward the home end.</summary>
+    /// was sent; RunX, RunZ, where its run begins, or where it waits beside the strip (Beside, ToBeside), RunBack: toward the home end.</summary>
     public float Held, OutSince, RunX, RunZ; public bool Called, Beside, RunBack;
     /// <summary>v0310-hangar: it leaves a strip that isn't its own only to fly to the one its bay is at (FliesOver); its next second in the air ends this.</summary>
     public bool Over;
     /// <summary>v0310-lift. Flown: metres flown since it was coaled. GunAt: the battle second its door guns fire next; GunLeft, GunRight: the bug each fires at, its Id + 1 (0 none).</summary>
     public float Flown, GunAt; public int GunLeft, GunRight;
+    /// <summary>v0310-hangar: the tick from which it may try its way to its bay again: it couldn't get on and made room for the others (GivesUpIn), or stands as well as it can (StepsAside).</summary>
+    public int InAgain;
 }
 
 /// <summary>One strip (v0310-strip). Number: its building's (0: free). Height, ToHeight: the levelled plane at its two ends, metres above sea level. Laid, Broken: a bit for each piece from X, Z on.

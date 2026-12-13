@@ -27,6 +27,7 @@ public sealed class SettingsCounts
                 // A burst or a splash is reported first, then whom it hit. A hit by somebody names him. A death follows the hit that caused it.
                 case HappeningKind.Blast: burst = h.What switch { 0 => Cause.Howitzers, 1 => Cause.Mortars, 2 => Cause.Grenades, 3 => Cause.Rockets, 9 => Cause.BugGrenades, _ => Cause.Bursting }; if (h.What == 0) Shells++; else if (h.What == 1) Bombs++; else if (h.What == 9) BugHe++; break;
                 case HappeningKind.Gas: Gas++; break;
+                case HappeningKind.Fire when h.Other == Happening.PutOut: break; // v0.3.10
                 case HappeningKind.Fire when h.Body < 0: burst = Cause.Flame; break; // a Flame bug's fire (a bug that burns as it dies names itself)
                 case HappeningKind.Spray when h.Body < 0: burst = Cause.Glue; break;
                 case HappeningKind.Hit: hurt = h.Body; by = h.Other; break;

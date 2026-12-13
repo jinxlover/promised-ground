@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dirtside.Audio;
+using Dirtside.Flight;
 using Dirtside.Scene;
 using Dirtside.Sim;
 
@@ -28,14 +29,14 @@ public sealed class PlayAirSound
     private const float Least = 0.0008f;
 
     /// <summary>One aircraft as the ears keep it. Number 0: a free place. At, Speed: where it is at the tick's end and how fast (m/s). High: over the ground. Far: from the ears. Spin, Aims: how fast it and its gun
-    /// turn (radians a second). Lit: its engine runs, since LitAt; RunsAt: the last moment it was seen to. Db: its engine's level now. PassAt: when its pass is heard nearest. The rest: when that sound may come again.</summary>
+    /// turn (radians a second). Push: how fast it gains speed (m/s a second, over some ticks: online every second tick repeats the last). Lit: its engine runs, since LitAt; RunsAt: the last moment it was seen to. Db: its engine's level now. PassAt: when its pass is heard nearest. The rest: when that sound may come again.</summary>
     private struct Plane
     {
-        public int Number; public bool Here, Lit; public CraftView V; public Vector3 At, Speed; public float High, Far, Spin, Aims, Db;
+        public int Number; public bool Here, Lit; public CraftView V; public Vector3 At, Speed; public float High, Far, Spin, Aims, Push, Db;
         public double LitAt, RunsAt, GunAt, HitAt, ClimbAt, WinchAt, DropAt, PassAt, PassNext;
     }
-    /// <summary>A recording that goes along with something: an aircraft (Of: its Number) or a missile (below nought: its Serial). Ends: when it is over by itself. Stops: when it is to be cut, once that is known.</summary>
-    private struct Going { public bool On, Pass, Gun; public LoopHandle H; public int Of; public double Ends, Stops; public float Db; public Vector3 At; }
+    /// <summary>A recording that goes along with something: an aircraft (Of: its Number) or a missile (below nought: its Serial). Heard: of a pass, when it is heard nearest. Ends: when it is over by itself. Stops: when it is to be cut, once that is known.</summary>
+    private struct Going { public bool On, Pass, Gun; public LoopHandle H; public int Of; public double Heard, Ends, Stops; public float Db; public Vector3 At; }
     /// <summary>A Rocket bug's missile. Serial 0: a free place. Left: when its newest leg began. Climb: how far its whine has climbed. Falls: how many legs in a row it only fell.</summary>
     private struct Dart { public int Serial, Falls; public bool Here, Passed, Spent; public Vector3 At, Speed; public float Left, Climb; }
     /// <summary>A Rocket bug the viewer sees. Id -1: a free place.</summary>
@@ -148,7 +149,7 @@ public sealed class PlayAirSound
     {
         if (!gun && (_quick || _wide || Held(at)) || heard == 0 && TooFaint(def, at, 0)) return false; var k = Room(at, gun); if (k < 0) return false; var c = _ride;
         c.Def = def; c.Time = (float)time; c.Position = at; c.Velocity = speed; c.At = (float)_now + Dt; c.Seed = _seed++ & 0xFFFFFF; var h = _out.Ride(c); if (!h.Valid) return false; Sent++; if (_going[k].On) _out.StopLoop(_going[k].H); // the burst that gives way
-        var ends = Math.Max(time + Vector3.Distance(at, _ears.Position) / Spatial.SpeedOfSound, heard) + (Long(def) + 0.5) * _rate; _going[k] = new Going { On = true, Pass = heard != 0, Gun = gun, H = h, Of = of, Ends = ends, Stops = double.PositiveInfinity, At = at }; return true;
+        var ends = Math.Max(time + Vector3.Distance(at, _ears.Position) / Spatial.SpeedOfSound, heard) + (Long(def) + 0.5) * _rate; _going[k] = new Going { On = true, Pass = heard != 0, Gun = gun, H = h, Of = of, Heard = heard, Ends = ends, Stops = double.PositiveInfinity, At = at }; return true;
     }
     /// <summary>A place for one more. None is free: the furthest burst of a gun gives way, to a nearer one or to anything that is no gun.</summary>
     private int Room(Vector3 at, bool gun)
@@ -157,12 +158,14 @@ public sealed class PlayAirSound
     }
     private float Long(SoundDef def) { var s = 0f; for (var i = _bank.Variants(def.Group) - 1; i >= 0; i--) s = MathF.Max(s, _bank.Get(def.Group, i).Seconds); return s; }
 
-    /// <summary>Each recording that goes along is told where its aircraft is now. One whose aircraft is gone is cut when the last of it has got here, so that a fall runs into its crash.</summary>
+    /// <summary>Each recording that goes along is told where its aircraft is now. A pass the mixer ended by itself before its moment (it turned, came far too late, or louder ones took its place) is over for its aircraft too: the
+    /// steady engine comes up again, and it makes no other for a while. One whose aircraft is gone is cut when the last of it has got here, so that a fall runs into its crash.</summary>
     private void Along()
     {
         for (var i = 0; i < MostRides; i++)
         {
             ref var g = ref _going[i]; if (!g.On) continue; if (_now >= g.Ends) { g = default; continue; } if (_now >= g.Stops) { _out.StopLoop(g.H); g = default; continue; } if (!double.IsPositiveInfinity(g.Stops)) continue;
+            if (g.Pass && _now < g.Heard && !_out.Sounding(g.H)) { if (PlaneOf(g.Of) is var ended and >= 0) { _p[ended].PassAt = Never; _p[ended].PassNext = _now + _k.PassAgain * _rate; } g = default; continue; }
             if (g.Of > 0 && PlaneOf(g.Of) is var k and >= 0) { g.At = _p[k].At; _out.MoveLoop(g.H, g.At, 0, 1, _p[k].Speed, (float)_now + Dt); }
             else if (g.Of < 0 && DartOf(-g.Of) is var d and >= 0) { g.At = _darts[d].At; _out.MoveLoop(g.H, g.At, 0, 1, _darts[d].Speed, _darts[d].Left); }
             else g.Stops = _now + Vector3.Distance(g.At, _ears.Position) / Spatial.SpeedOfSound;
@@ -199,21 +202,20 @@ public sealed class PlayAirSound
             }
             ref var p = ref _p[k]; var was = p.V; p.Here = true; p.V = v; p.At = new Vector3(v.ToX, v.ToY, v.ToZ); p.Speed = (p.At - new Vector3(v.X, v.Y, v.Z)) / Dt; if (!(p.Speed.LengthSquared() < 300 * 300)) p.Speed = default; // it was put somewhere else
             p.High = MathF.Max(0, v.ToY - _sim!.Ground(v.ToX, v.ToZ)); p.Far = Vector3.Distance(p.At, _ears.Position); p.Spin = MathF.Abs(MathF.IEEERemainder(v.Yaw - was.Yaw, MathF.Tau)) / span; p.Aims = MathF.Abs(MathF.IEEERemainder(v.GunYaw - was.GunYaw, MathF.Tau)) / span;
-            if (first) p.Lit = Runs(p); else Changed(ref p, was); Passing(ref p);
+            if (first) p.Lit = Runs(p); else { p.Push += ((v.Speed - was.Speed) / span - p.Push) * MathF.Min(1, 0.2f * _ticks); Changed(ref p, was); } Passing(ref p);
         }
         for (var k = 0; k < Most; k++) if (_p[k].Number != 0 && !_p[k].Here) { Gone(_p[k]); _p[k] = default; }
     }
 
-    /// <summary>It is drawn backwards by the winch, its engine out.</summary>
-    private static bool Backs(in Plane p) => p.V.Doing == CraftDoing.Taxiing && p.Speed.X * MathF.Sin(p.V.Yaw) + p.Speed.Z * MathF.Cos(p.V.Yaw) < -0.05f;
-    private static bool Runs(in Plane p) => p.V.Doing is not (CraftDoing.Parked or CraftDoing.Readying or CraftDoing.Falling or CraftDoing.Burning) && !Backs(p);
+    /// <summary>Its engine runs, as the picture has it (<see cref="AirPart.EngineRuns"/>); one that falls has a sound of its own.</summary>
+    private static bool Runs(in Plane p) => p.V.Doing != CraftDoing.Falling && AirPart.EngineRuns(p.V);
 
     /// <summary>What is heard once because it has just begun, ended or happened.</summary>
     private void Changed(ref Plane p, in CraftView was)
     {
         var v = p.V; var kind = Kind(v); var sparrow = v.Kind == CraftKind.Sparrow;
         if (v.Doing == CraftDoing.Falling) { if (was.Doing == CraftDoing.Falling) return; Cut(p.Number); p.Lit = false; p.PassAt = Never; Goes(p, _fall[kind]); return; }
-        var back = Backs(p); if (Runs(p)) { p.RunsAt = _now; if (!p.Lit) { p.Lit = true; p.LitAt = _now; p.Db = _k.StartDb; Goes(p, _start[kind]); } }
+        var back = AirPart.Backs(v); if (Runs(p)) { p.RunsAt = _now; if (!p.Lit) { p.Lit = true; p.LitAt = _now; p.Db = _k.StartDb; Goes(p, _start[kind]); } }
         else if (p.Lit && (back || v.Doing == CraftDoing.Readying || _now - p.RunsAt >= _k.StandsOff)) { p.Lit = false; Goes(p, _stop[kind]); }
         if (back && _now >= p.WinchAt) { p.WinchAt = _now + _k.WinchEvery * _rate; Play(_winch, p.At, _now); }
         if (sparrow && v.Doing == CraftDoing.Rolling && was.Doing != CraftDoing.Rolling) Goes(p, _takeoff);
@@ -238,15 +240,20 @@ public sealed class PlayAirSound
         _settling[_settleNext] = new Spot { X = p.At.X, Z = p.At.Z, At = _now + _k.SettleMost, Until = _now + _k.SettleFor }; _settleNext = (_settleNext + 1) % _settling.Length;
     }
 
-    /// <summary>A pass made ready while it flies straight at its nearest point to the ears, and taken back when it turns first.</summary>
+    /// <summary>A pass made ready while it flies straight at its nearest point to the ears, and taken back when it turns first. One on fans brakes all the way to where it hangs or comes down, so nobody can say when it will be
+    /// nearest: none is begun while it does, and one that is on its way is taken back if it will stop before that point.</summary>
     private void Passing(ref Plane p)
     {
         var v = p.V; if (p.Spin > _k.PassTurn * 2 && _now < p.PassAt) { Cut(p.Number, passes: true); p.PassAt = Never; p.PassNext = _now + 1; }
-        if (_quick || _wide || _jumped || !p.Lit || _now < p.PassNext || p.Spin > _k.PassTurn || v.Doing is not (CraftDoing.Flying or CraftDoing.Attacking or CraftDoing.Circling or CraftDoing.Landing)) return; var speed = p.Speed.Length(); if (speed < _k.PassLeast) return;
+        var slows = v.Kind != CraftKind.Sparrow && (v.Doing == CraftDoing.Landing || p.Push < -0.5f); if (slows && _now < p.PassAt && Stops(p)) { Cut(p.Number, passes: true); p.PassAt = Never; p.PassNext = _now + _k.PassAgain * _rate; }
+        if (slows || _quick || _wide || _jumped || !p.Lit || _now < p.PassNext || p.Spin > _k.PassTurn || v.Doing is not (CraftDoing.Flying or CraftDoing.Attacking or CraftDoing.Circling or CraftDoing.Landing)) return; var speed = p.Speed.Length(); if (speed < _k.PassLeast) return;
         var r = p.At - _ears.Position; var after = -Vector3.Dot(r, p.Speed) / (speed * speed); var near = (r + p.Speed * after).Length(); if (after <= 0 || near > (v.Kind == CraftKind.Sparrow ? _k.PassWithin : _k.PassFansWithin)) return;
         var heard = Dt + after + near / Spatial.SpeedOfSound; if (heard > _k.PassLead * _rate || heard < 0.8f) return; // not yet; or too near already to make ready
         var def = (p.High <= _k.PassLow && near <= _k.PassCross ? _lowPass : _highPass)[Kind(v)]; if (Ride(def, p.Number, p.At, p.Speed, _now, heard: _now + heard)) { p.PassAt = _now + heard; p.PassNext = p.PassAt + _k.PassAgain * _rate; } else p.PassNext = _now + 1;
     }
+
+    /// <summary>Braking as it does now it stands still before it is past its nearest point to the ears.</summary>
+    private bool Stops(in Plane p) { var speed = p.Speed.Length(); return speed < 1 || speed * speed < -2 * MathF.Min(p.Push, -0.5f) * -Vector3.Dot(p.At - _ears.Position, p.Speed) / speed; }
 
     // ---- Engines and all that goes on
 

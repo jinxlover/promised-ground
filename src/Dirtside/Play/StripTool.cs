@@ -39,8 +39,8 @@ public sealed class StripTool
     {
         _now += input.Dt; var a = StripBook.Numbers(c); Piece = a.Piece; if (c.War is not { } war || c.BugsPlayed) { Close(); return Step.Closed; }
         if (input.Take("Escape") || input.RightPressed && !input.OverPanel) { input.RightPressed = input.RightReleased = input.RightDown = false; if (_from is null) { Close(); return Step.Closed; } Forget(); return Step.Open; }
-        if (_held && (c.MapOpen || input.Lost)) { if (_fresh) Forget(); else _held = _dragged = false; } // the big map opened, or another program came in front, with the button down: nothing is ordered; a line begun by a click before stays
-        input.RightReleased = input.RightDown = false; var up = input.LeftReleased || !input.LeftDown; var at = input.OverPanel ? null : c.Ground(input.Mouse); _at = at ?? (_from is not null ? _at : null);
+        if (_held && (c.MapOpen || c.ResearchOpen || c.Direct != DirectView.None || input.LeftGone)) { if (_fresh) Forget(); else _held = _dragged = false; } // the big map or the research tree opened, a man was taken in hand, or the button was taken away (F10, Alt, another program): nothing is ordered; a line begun by a click before stays
+        input.RightReleased = input.RightDown = false; var up = input.LeftReleased; var at = input.OverPanel ? null : c.Ground(input.Mouse); _at = at ?? (_from is not null ? _at : null);
         if (_due) return Answer(c, war, input);
         if (_from is null) Ends(c, war, input);
         if (input.LeftPressed && !input.OverPanel)

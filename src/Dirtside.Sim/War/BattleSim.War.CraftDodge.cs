@@ -28,7 +28,7 @@ public sealed partial class BattleSim
             if (c.Breaks == 0 || _tick < c.Breaks) return; c.Breaks = 0; if (c.Boxes <= 0) HomeCraft(k, CraftWhy.RocketBug); else if (!c.Home) CraftShookOff(k); return;
         }
         if (c.Boxes > 0 && near > Ck.Late && near <= Ck.Throws && !ClinkerOut(c.Number)) ThrowClinker(ref c);
-        if (!CanBreak(c)) return; if (c.Breaks == 0) c.BreakYaw = BreakWay(c, _darts[dart]); c.Breaks = (int)_tick + Math.Max(1, (int)(Ck.Breaks * ISimView.TicksPerSecond));
+        if (!CanBreak(c) || SceneHolds(c.Number) /* v0310-spectate */) return; if (c.Breaks == 0) c.BreakYaw = BreakWay(c, _darts[dart]); c.Breaks = (int)_tick + Math.Max(1, (int)(Ck.Breaks * ISimView.TicksPerSecond));
     }
 
     /// <summary>It can leave what it is doing: not while it climbs away or lands, and not with men on its ropes.</summary>
@@ -58,8 +58,8 @@ public sealed partial class BattleSim
 
     private void ThrowClinker(ref CraftSlot c)
     {
-        var edge = _g.Half - 5; var after = MathF.Max(0.2f, MathF.Sqrt(2 * MathF.Max(0.1f, c.Y - _g.Drawn(c.X, c.Z)) / global::Dirtside.Sim.Planet.Gravity)); var part = 0.4f * after / Dt; // the air stops it soon: it falls well behind
-        float x = Math.Clamp(c.X + (c.X - c.WasX) * part, -edge, edge), z = Math.Clamp(c.Z + (c.Z - c.WasZ) * part, -edge, edge);
+        var edge = _g.Half - 5; var after = MathF.Max(0.2f, MathF.Sqrt(2 * MathF.Max(0.1f, c.Y - _g.Drawn(c.X, c.Z)) / global::Dirtside.Sim.Planet.Gravity)); var on = c.Speed * 0.4f * after; // the air stops it soon: it falls well behind. By its own speed: WasX is X until it has flown this tick
+        float x = Math.Clamp(c.X + MathF.Sin(c.Yaw) * on, -edge, edge), z = Math.Clamp(c.Z + MathF.Cos(c.Yaw) * on, -edge, edge);
         var was = _flyN; Launch(HotClinker, x, z, after, 0, 0, new RoundFrom(c.X, c.Y, c.Z, _tick * Dt, RoundKind.Clinker)); if (_flyN == was) return; _fly[was].Craft = c.Number; c.Boxes--;
     }
 
