@@ -52,7 +52,7 @@ public sealed partial class WarPanels
     {
         _bayHover = false; var kind = Math.Min((int)y.Kind, CraftNames.Length - 1); var made = y.State == BayState.Building; var there = y.Craft >= 0; CraftView air = default; if (there) foreach (ref readonly var a in AirBook.Of(c).Craft(_war!)) if (a.Number == y.Craft) { air = a; break; }
         var name = there || made ? CraftNames[kind] : "Empty bay"; var (words, ink) = BayWords(c, y, air); var seconds = y.Seconds > 0.5f && y.State is BayState.Building or BayState.Loading or BayState.Mending && float.IsFinite(y.Seconds) ? CostCard.Seconds(MathF.Min(y.Seconds, 5999)) : "";
-        ui.Call(id); if (ui is not Ui u) { var hit = ui.Button(name, 200); ui.Text(words, ink, 13); return hit && acts; }
+        if (ui is not Ui u) { ui.Call(id); var hit = ui.Button(name, 200); ui.Text(words, ink, 13); return hit && acts; }
         var look = InterfaceData.Now.Hangar; var spot = u.Reserve(MathF.Max(120, u.Room), MathF.Max(40, look.Row)); var (at, size) = (spot.At, spot.Size); u.Call(id, at, size); var (hover, held, clicked) = u.Area(id, at, size); _bayHover = hover; hover &= acts;
         u.Box(at, size, held && hover ? Ui.Orange with { W = 0.55f } : new Vector4(1, 1, 1, hover ? UiStyle.HoverTo : UiStyle.HoverFrom), UiStyle.Round); if (open) u.Box(at + new Vector2(0, size.Y - UiStyle.Underline), new Vector2(size.X, UiStyle.Underline), Ui.Orange, 0);
         for (var i = 0; i <= bay; i++) u.Box(at + new Vector2(5 + i * 6, 8), new Vector2(3, size.Y - 18), Ui.Bone with { W = 0.55f }, 0); // one bar or two, as painted on its roof
