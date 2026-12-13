@@ -19,6 +19,9 @@ public sealed partial class AirPart
         return [none, none, L("round_air_bomb"), L("round_air_basket"), L("round_air_firebomb"), L("round_air_smoke"), L("round_air_rocket"), L("round_air_bigbomb")];
     }
 
+    /// <summary>The ramp with its lip on the ground (degrees); in the air it goes on to the end of its range (lifter.vehicle.json, ramp).</summary>
+    private const float RampDown = 63;
+
     private static void Toward(ref float v, float to, float step) => v = v < to ? MathF.Min(to, v + step) : MathF.Max(to, v - step);
 
     /// <summary>The pieces of one aircraft, <paramref name="dt"/> seconds on: from what it is doing to each joint's degrees (or metres).</summary>
@@ -28,7 +31,7 @@ public sealed partial class AirPart
         // The fans blow down to hover and are tilted ahead by how fast it flies; a little back to brake.
         Toward(ref f.Arm, slows ? -0.15f : Math.Clamp(v.Speed / MathF.Max(1, Row(_c, v.Kind)?.Speed ?? 40), 0, 1), 0.7f * dt);
         Toward(ref f.Flap, v.Doing switch { CraftDoing.Landing => 1, CraftDoing.Rolling or CraftDoing.Climbing or CraftDoing.Attacking => 0.5f, _ => 0 }, 0.35f * dt); Toward(ref f.Brake, v.Doing == CraftDoing.Landing && slows ? 1 : 0, 2 * dt);
-        Toward(ref f.Bay, v.Doors, 2 * dt); var open = Guns(ref f, m, dt); Toward(ref f.Side, open ? 1 : v.Doors, dt); Toward(ref f.Ramp, v.Doing == CraftDoing.Landed ? v.Doors : 0, 0.7f * dt); var hangs = v.Ropes && v.Doing == CraftDoing.Ropes; /* Ropes says how they will get down, Doing that they do */ Toward(ref f.Rope, hangs ? 1 : 0, (hangs ? 0.9f : 0.5f) * dt);
+        Toward(ref f.Bay, v.Doors, 2 * dt); var open = Guns(ref f, m, dt); Toward(ref f.Side, open ? 1 : v.Doors, dt); var lowers = !f.Low && (v.Hook > 0 || f.Hook > 0.02f || v.Doing == CraftDoing.Ropes && v.Crates > 0); /* v0.3.10: something goes down on the hook: the ramp hangs straight down, out of its way */ Toward(ref f.Ramp, lowers ? 120 / RampDown : v.Doing == CraftDoing.Landed ? v.Doors : 0, (lowers ? 1.1f : 0.7f) * dt); var hangs = v.Ropes && v.Doing == CraftDoing.Ropes; /* Ropes says how they will get down, Doing that they do */ Toward(ref f.Rope, hangs ? 1 : 0, (hangs ? 0.9f : 0.5f) * dt);
         if (f.Clinker > 0) f.Clinker = MathF.Max(0, f.Clinker - dt / 1.5f); // a box fell: its flap drops open and shuts again
         if (f.Low) f.Rolled = (f.Rolled + v.Speed * MathF.Min(dt, 1) / m.WheelRadius) % MathF.Tau;
         var runs = v.Doing switch { CraftDoing.Parked => 0f, CraftDoing.Landed => 0.45f, CraftDoing.Readying => 0.6f, _ => 1f }; var turns = Look(_c).FanTurns * 360;
@@ -42,7 +45,7 @@ public sealed partial class AirPart
             ref readonly var o = ref m.Joints[j]; a[j] = o.Move switch
             {
                 AirMove.Arm => f.Arm >= 0 ? o.From * f.Arm : o.To * MathF.Min(1, -f.Arm / 0.15f), AirMove.Fan => _spin[k * 4 + Math.Min(3, o.Engine)] * o.Spins, AirMove.Flap => o.To * f.Flap, AirMove.Brake => o.To * f.Brake, AirMove.Bay => o.To * f.Bay,
-                AirMove.SideDoor => o.To * f.Side, AirMove.Clinker => o.To * MathF.Min(1, 3 * f.Clinker), AirMove.Leg => o.To * (1 - Math.Clamp(v.Wheels, 0, 1)), AirMove.Wheel => -f.Rolled * deg, AirMove.Ramp => o.To * f.Ramp,
+                AirMove.SideDoor => o.To * f.Side, AirMove.Clinker => o.To * MathF.Min(1, 3 * f.Clinker), AirMove.Leg => o.To * (1 - Math.Clamp(v.Wheels, 0, 1)), AirMove.Wheel => -f.Rolled * deg, AirMove.Ramp => MathF.Min(o.To, RampDown * f.Ramp),
                 AirMove.Turret => Math.Clamp(v.GunYaw * deg, o.From, o.To), AirMove.Gun => Math.Clamp(v.GunPitch * deg, o.From, o.To), AirMove.LampTurn or AirMove.Lamp or AirMove.DoorArm or AirMove.DoorTurn or AirMove.DoorGun or AirMove.Hook or AirMove.Winch => Hand(f, m, o, a[j], dt), _ => o.Rest,
             };
         }

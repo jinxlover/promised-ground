@@ -183,7 +183,7 @@ public sealed partial class PlacesPart
     /// <summary>Each frame, before the places: every strip.</summary>
     private void Strips(LiveContext c, Vector3 eye, float dark)
     {
-        foreach (var k in _stripKinds) k.Shape = 17; if (_war is null || (c.Sim as IChanging)?.Data is not { } d) return; if (!_stripLoaded) LoadStrips(c); StripsTick(c, d); var look = d.Look.Strip; var bugs = BugUi.Playing(c.Sim);
+        foreach (var k in _stripKinds) k.Shape = 17; if (_war is null || (c.Sim as IChanging)?.Data is not { } d) return; CraftCrates(c); CraftLamp(c, dark); /* CraftHold.cs */ if (!_stripLoaded) LoadStrips(c); StripsTick(c, d); var look = d.Look.Strip; var bugs = BugUi.Playing(c.Sim);
         if (_stripN > 0 && _sWhole[0] is null && !_stripSaid) { _stripSaid = true; GameLog.Say(Area.Graphics, "The airstrip's models are missing: no strip is drawn"); }
         for (var i = 0; i < _stripN; i++)
         {

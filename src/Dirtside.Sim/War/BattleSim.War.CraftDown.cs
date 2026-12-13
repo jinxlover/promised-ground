@@ -126,16 +126,16 @@ public sealed partial class BattleSim
     private void GetOut(int k)
     {
         ref readonly var c = ref _craft[k]; var a = CraftKindOf(c); var number = c.Number; var n = 0; _rec.VehiclesLost++; Lost();
-        for (var g = 0; g < Infantry; g++)
+        for (var g = 0; g < _squads.Length /* v0310-lift: a wounded labourer too */; g++)
         {
-            var q = _squads[g]; if (q.InCraft != number) continue; var any = false;
+            var q = _squads[g]; var theirs = q.InCraft == number; var any = false; /* v0310-lift: a wounded man it carries is of a squad that is elsewhere */
             for (var i = q.First; i < q.First + q.Count; i++)
             {
                 ref var b = ref _b[i]; if (b.Where != WhereIs.Aircraft || b.Within != number || b.Act == Act.Dead) continue; float x = c.X, z = c.Z;
                 for (var t = 0; t < 12; t++) { var way = n++ * 2.4f; var off = a.Long * 0.5f + 2 + t * 0.5f; x = c.X + MathF.Sin(way) * off; z = c.Z + MathF.Cos(way) * off; if (!_g.Stuck(x, z)) break; }
                 AlightCraft(i, x, z); b.Hp = MathF.Max(1, b.Hp - b.Full * Math.Clamp(_d.Craft.OutHurt, 0, 0.95f)); b.Hurt = 1; any = true;
             }
-            if (any) Send(q, Order.Hold, c.X - MathF.Sin(c.Yaw) * (a.Long + 8), c.Z - MathF.Cos(c.Yaw) * (a.Long + 8)); // behind it, clear of the fire: not back to where they stood before they boarded
+            if (any && theirs) Send(q, Order.Hold, c.X - MathF.Sin(c.Yaw) * (a.Long + 8), c.Z - MathF.Cos(c.Yaw) * (a.Long + 8)); // behind it, clear of the fire: not back to where they stood before they boarded
         }
     }
 

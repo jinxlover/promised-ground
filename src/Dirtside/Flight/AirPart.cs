@@ -27,7 +27,7 @@ public sealed partial class AirPart : ILivePart
         public int Number; public bool Here, Drawn, Low; public CraftView V; public double AX, AZ, BX, BZ, WasX, WasZ; public float AY, BY, WasY, YawA, YawB, NoseA, NoseB, RollA, RollB, SpeedWas; public Vector3 UpA, UpB; public Quaternion TurnWas;
         public float Arm, Flap, Brake, Bay, Side, Ramp, Rope, Rolled, Clinker; public int Let, Boxes; /* what is being hung under it in its bay, and how far that is (HangarNow) */ public CraftLoad Hanging; public float Part; public sbyte BaySide;
         /// <summary>How far its door guns are swung out (the Lifter Mach 1); where its one door gunner is (the Billygoat: 0 the left gun, 1 the right); seconds its left and its right gun still show fire; how far down its hook is (m).</summary>
-        public float GunOut, GunSide, FireLeft, FireRight, Hook; public float DeckA, DeckB;
+        public float GunOut, GunSide, FireLeft, FireRight, Hook; /* it goes up now: empty */ public bool HookUp; public float DeckA, DeckB;
     }
     /// <summary>A wreck: since when (a moment of battle; negative infinity: it lay there when the picture began), and the ground under it.</summary>
     private struct Lying { public int Number; public WreckView V; public double Since; public Vector3 Up; public float Y; public bool Here; }
@@ -67,7 +67,7 @@ public sealed partial class AirPart : ILivePart
         {
             ref readonly var v = ref _view[i]; var k = -1; for (var s = 0; s < Most; s++) { if (_flown[s].Number == v.Number) { k = s; break; } if (k < 0 && _flown[s].Number == 0) k = s; } if (k < 0) continue;
             if (_flown[k].Number != v.Number) New(k, v); ref var f = ref _flown[k];
-            f.Here = true; f.SpeedWas = f.V.Speed; if (f.V.Load != v.Load || v.Doing is CraftDoing.Parked or CraftDoing.Readying or CraftDoing.Landed) f.Let = 0; if (v.Boxes < f.Boxes) f.Clinker = 1; f.Boxes = v.Boxes; f.V = v;
+            f.Here = true; f.SpeedWas = f.V.Speed; if (f.V.Load != v.Load || v.Doing is CraftDoing.Parked or CraftDoing.Readying or CraftDoing.Landed) f.Let = 0; if (v.Boxes < f.Boxes) f.Clinker = 1; f.Boxes = v.Boxes; if (v.Hook != f.V.Hook) f.HookUp = v.Hook < f.V.Hook; f.V = v;
             f.AX = f.BX; f.AY = f.BY; f.AZ = f.BZ; f.YawA = f.YawB; f.NoseA = f.NoseB; f.RollA = f.RollB; f.UpA = f.UpB; f.DeckA = f.DeckB; f.BX = v.ToX; f.BY = v.ToY - TallOf(c, v.Kind) / 2; f.BZ = v.ToZ; f.YawB = v.Yaw; f.NoseB = v.Nose; f.RollB = v.Roll;
             f.Low = Wheeled(v.Doing) && f.BY - c.Sim.Ground(f.BX, f.BZ) < 0.3f; f.UpB = f.Low ? UpAt(c, f.BX, f.BZ) : Vector3.UnitY;
             var high = f.BY - c.Sim.Ground(f.BX, f.BZ); f.DeckB = high < 3 ? (Dirtside.Ground.StripGround.Now?.Lift(f.BX, f.BZ) ?? 0) * Math.Clamp(1 - high / 3, 0, 1) : 0; f.BY += f.DeckB; // its wheels stand on the planks, not on the earth under them: eased in over its last 3 m down
