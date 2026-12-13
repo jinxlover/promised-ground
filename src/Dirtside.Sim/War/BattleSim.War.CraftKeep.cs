@@ -3,8 +3,9 @@ using Told = Dirtside.Sim.Order;
 namespace Dirtside.Sim.Battle;
 
 /// <summary>An aircraft kept up (v0310-asks), by its place in the list of aircraft. All of it nought: it isn't. Strip: the Number of the strip it is kept up for (0 none). Raid: it left the ground because of Bomber bugs. Up: it
-/// has been in the air for it, since the battle second Since. Coal: what is left of the coal it took along for it. Again: the battle second from which it may be told again, after it couldn't leave.</summary>
-internal struct KeptSlot { public int Strip; public bool Raid, Up; public float Coal, Since, Again; }
+/// has been in the air for it, since the battle second Since. Coal: what is left of the coal it took along for it. Again: the battle second from which it may be told again, after it couldn't leave. Told: the player
+/// called it home while it ran to take off; it turns round as soon as it flies.</summary>
+internal struct KeptSlot { public int Strip; public bool Raid, Up; public float Coal, Since, Again; public bool Told; }
 
 // v0.3.10 (v0310-asks, issue 84; docs/v0310/20-aircraft-plan.md 5.1 and 5.3): aircraft that circle over the ship.
 // - Keep up (CraftDo, craft.keepMost at most for each strip): so many Sparrows circle over the ship with what they carry, craft.keepFor seconds each. The next goes up before the one before comes down. Each takes the coal for
@@ -39,11 +40,18 @@ public sealed partial class BattleSim
     /// <summary>It was told to leave, and can't: it isn't kept up. It is told again in a while.</summary>
     partial void KeptStays(int k, CraftWhy why) { ref var v = ref _kept[k]; if (v.Strip == 0 && !v.Raid) return; v.Strip = 0; v.Raid = v.Up = false; v.Again = _tick * Dt + _d.Craft.Before; }
 
+    /// <summary>CraftDo, come home: one kept up that runs to take off can't stop. Nobody has it from now on, so the next one may go up, and StepKept turns it home when it flies. False: it doesn't run, or isn't kept up.</summary>
+    private bool KeptCalledOff(int k)
+    {
+        ref var c = ref _craft[k]; if (c.Doing != CraftDoing.Rolling || c.Task != CraftTask.KeptUp) return false; ref var v = ref _kept[k]; v.Strip = 0; v.Raid = v.Up = false; v.Told = true; NoTask(ref c); return true;
+    }
+
     private void StepKept()
     {
         var now = _tick * Dt; for (var k = 0; k < _kept.Length; k++)
         {
-            ref var v = ref _kept[k]; if (v.Strip == 0 && !v.Raid && v.Coal <= 0) continue; ref var c = ref _craft[k]; if (c.Number == 0 || Downed(c.Doing)) { v = default; continue; }
+            ref var v = ref _kept[k]; if (v.Strip == 0 && !v.Raid && !v.Told && v.Coal <= 0) continue; ref var c = ref _craft[k]; if (c.Number == 0 || Downed(c.Doing)) { v = default; continue; }
+            if (v.Told) { if (c.Doing == CraftDoing.Rolling) continue; v.Told = false; HomeCraft(k, CraftWhy.Told); } // called home on its run: it flies now
             if (v.Strip == 0 && !v.Raid) { if ((_tick + k) % ISimView.TicksPerSecond == 0) CoalBack(k, ref v); continue; } if (c.Task != CraftTask.KeptUp || Aloft(c) && c.Home) { v.Strip = 0; v.Raid = v.Up = false; continue; } // a line has it, or it goes home
             if (!Aloft(c)) continue; if (!v.Up) { v.Up = true; v.Since = now; } v.Coal = MathF.Max(0, v.Coal - MathF.Max(0, _d.Craft.KeepCoal) / 60 * Dt); if (NeedsRun(CraftKindOf(c)) || c.Aim is not (CraftAim.Go or CraftAim.Hover)) continue;
             var ship = _w!.Ship; if (Dist(c.X, c.Z, ship.X, ship.Z) < KeptRound(CraftKindOf(c)) * 2) CircleCraft(k, ship.X, ship.Z); // those on fans would all hang over one spot

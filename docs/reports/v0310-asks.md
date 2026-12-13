@@ -61,6 +61,8 @@ He waves as he asks (act Signal, 1.6 s), unless something is upon him: that is i
 - **Nobody can see it** at 16x and 64x, with the big map or a menu open, or with the interface hidden: the rules don't know of those. Requests nobody sees count as let pass, so they only get rarer. Left so on purpose.
 - **Keep up:** `CraftDo` 2 with the strip's Number in `Group`, how many in `Dir`; `StripNow.KeepUp` is what was asked for, lit on the panel. How many circle is counted there from Task KeptUp, "No coal" from `CraftWhy.NoCoal` on a Sparrow at home. Task KeptUp on others than Sparrows, or with Keep up 0: out of a raid.
 - **Come home** on one that still rolls out only to be kept up did nothing: it goes back into its bay now (`BattleSim.War.Craft.cs`, one line). Keep up itself stays as it was set, so another one goes, or the same again after a minute.
+  On its run it can't stop: the order is kept (`KeptSlot.Told`), the next one may go up at once, and it turns for home as soon as it flies.
+- **An aircraft's panel** doesn't show "No coal" as its last flight: that is never why one ended. The strip's panel says it.
 
 ## For bugs and minds (85)
 - The computer's humans: `_ask.State == AskState.Asking`, then `HumanDecide` an `AskSend` with the Number in Group. `GuessAsk` says whether it can. Keep up: `CraftDo` 2.
@@ -81,7 +83,7 @@ He waves as he asks (act Signal, 1.6 s), unless something is upon him: that is i
 | `_askAgain` (by squad, 7 each) | squad slot | `AskClears`, Squad |
 | `_askLook` (one) | alone, names a squad | `AskClears`, Squad; `AskLooks`: found, nothing found, or the trouble or the man is gone; no aircraft left |
 | `_ask`, its new fields | alone; names a squad (`Squad1`, `Own1`) and a man by his Born | `TakeAsk` writes it whole; `Fresh0310` when `Squad1`'s place is used again; `AskClears`, Squad, when `Own1`'s is: Over |
-| `_kept` (64), a `KeptSlot` each | aircraft slot | `AskClears`, Craft: `= default` (lost, and before the place is used again). By itself: `StepKept` (down; another Task; on its way home), `KeptStays`, `CraftKeepUp` |
+| `_kept` (64), a `KeptSlot` each | aircraft slot | `AskClears`, Craft: `= default` (lost, and before the place is used again). By itself: `StepKept` (down; another Task; on its way home), `KeptStays`, `CraftKeepUp`; `Told` by `StepKept` when its run is over |
 | `KeptSlot.Strip` | names a strip by its building's Number, never used again | `KeepEnds`: the strip is gone, it goes home |
 | `StripSlot.KeepUp` | strip slot | `FreeStrip` |
 | `_onceTrip` (48) | a trip's place, holds the trip's Number, never used again | `OnceTrips`: another Number there, ended, or in the air; `RouteGiven` |
