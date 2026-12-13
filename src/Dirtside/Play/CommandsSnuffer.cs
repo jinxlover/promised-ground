@@ -43,7 +43,8 @@ public sealed partial class Commands
         p = default; var v = Vector4.Transform(c.Live.Place(a.X, a.Z, a.Y - c.Battle.Ground(a.X, a.Z)), _eye); if (v.W < 0.3f) return false; p = (new Vector2(v.X, v.Y) / v.W / _share + Vector2.One) / 2 * _ui; return true;
     }
 
-    /// <summary>The right click: every household in hand with a Rocket bug is told; nobody walks. How many were.</summary>
+    /// <summary>The right click: every household in hand with a Rocket bug is told; nobody walks. How many were. Not through Give: that ends the household's patrol and drops
+    /// its waiting orders. Online, c.Battle is the guest's RemoteWar, whose Give sends the order to the host.</summary>
     private int GiveCraft(PlayContext c, Vector2 at)
     {
         var n = 0; for (var i = 0; i < _nestNowN; i++) if (_nestNow[i].Snuffers > 0 && _chosen.Contains(_nestNow[i].Group)) { c.Battle.Give(new Order(OrderKind.Attack, _nestNow[i].Group, at.X, at.Y, What: _rWhat)); BugRefused(c); n++; } return n;

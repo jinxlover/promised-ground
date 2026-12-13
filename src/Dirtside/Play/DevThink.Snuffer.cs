@@ -6,6 +6,7 @@ namespace Dirtside.Play;
 // v0.3.10 (v0310-bugs-touched, issue 112): F12 Thoughts for a Rocket bug: what it is at, its missiles, and what it would fire at.
 public sealed partial class DevPart
 {
+    /// <summary>From Words only: without a battle of this PC's own (_sim null) the panel's Update and Draw have returned long before.</summary>
     private void SnufferWords(int body)
     {
         if (!_sim!.CopySnufferThought(body, out var t)) return; var said = CultureInfo.InvariantCulture; void Add(string words) => _mindLines.Add(new LabelLine(words, Bone));
