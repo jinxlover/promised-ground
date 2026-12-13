@@ -593,7 +593,8 @@ public readonly record struct CraftView(int Number, CraftKind Kind, float X, flo
     CraftTask Task = CraftTask.None, float TaskX = 0, float TaskZ = 0, float TaskToX = 0, float TaskToZ = 0, float TaskReach = 0, int TaskGroup = -1, int Call = 0, bool Ropes = false, float GunYaw = 0, float GunPitch = 0,
     CraftWhy Why = CraftWhy.None,
     float DoorYaw = 0, float DoorPitch = 0, // v0310-cover: where a Billygoat's manned door gun points, as GunYaw and GunPitch: to the left the left one, to the right the right one, 0 neither. Not for the bugs
-    byte Crates = 0, float Hook = 0); // v0310-lift: ammunition crates aboard a Lifter Mach 1; how far down its hook is (m), the next crate on it. Neither is shown to the bugs' side
+    byte Crates = 0, float Hook = 0, // v0310-lift: ammunition crates aboard a Lifter Mach 1; how far down its hook is (m), the next crate on it. Neither is shown to the bugs' side
+    ushort Rounds = 0, byte Rockets = 0, byte Passes = 0, byte Belts = 0); // v0310-hand: what a Billygoat's gun and pods hold; for how many passes a Sparrow has its Load, and shells for its cannon. Not for the bugs' side
 
 /// <summary>v0310-strip: one strip. Number: its building's. X, Z (the home end) to ToX, ToZ, facing Yaw; Height, ToHeight: the levelled ground at the two ends (metres above sea level). Laid, Broken: a
 /// bit for each piece from the home end; Longest: its longest sound run (m). Rolls: the Number of the aircraft that has it now (-1 none); KeepUp: how many Sparrows are kept circling.
@@ -628,8 +629,9 @@ public readonly record struct BayNow(BayState State, CraftKind Kind = CraftKind.
 /// Held (v0310-hand): it can't be taken down now: an aircraft is in it, on its way in or out, or being made there.</summary>
 public readonly record struct HangarNow(int Number, int Strip, BayNow Left, BayNow Right, bool Held = false);
 
-/// <summary>v0310-asks: what a sergeant asks for. Squad: his group; Who: the sergeant's first number (BodyView.Born, or his Id when that is 0). X, Z to ToX, ToZ: where he wants it. Since, Until: battle seconds.</summary>
-public readonly record struct AskNow(int Number, int Squad, int Who, AskWhat What, float X, float Z, float ToX, float ToZ, float Since, float Until, AskState State);
+/// <summary>v0310-asks: what a sergeant asks for. Squad: his group; Who: the sergeant's first number (BodyView.Born, or his Id when that is 0). X, Z to ToX, ToZ: where he wants it. Since, Until: battle seconds.
+/// Load (v0310-hand, for asks to fill): what he wants dropped, the cannon when bugs are too near for bombs; Crew: the crew choose.</summary>
+public readonly record struct AskNow(int Number, int Squad, int Who, AskWhat What, float X, float Z, float ToX, float ToZ, float Since, float Until, AskState State, CraftLoad Load = CraftLoad.Crew);
 
 /// <summary>v0310-bugs: one square of wood that burned down: its place in the grid of ILand.TreeCell (64 m): x / 64 and z / 64, rounded down.</summary>
 public readonly record struct BurntWood(int CellX, int CellZ);

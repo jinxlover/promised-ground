@@ -164,7 +164,7 @@ public sealed partial class BattleSim
             into[n++] = new CraftView(c.Number, c.Kind, c.WasX, c.WasY, c.WasZ, c.X, c.Y, c.Z, c.Speed, c.Yaw, c.Nose, c.Roll, c.Doing, health, c.EnginesOut, c.Wheels, c.Doors, c.Firing, GunYaw: c.GunYaw, GunPitch: c.GunPitch);
             if (!BugEyes) into[n - 1] = into[n - 1] with { Load = c.Load, Boxes = c.Boxes, Medics = c.Medics - 1, Wounded = wounded, Task = c.Task, TaskX = c.TaskX, TaskZ = c.TaskZ, TaskToX = c.TaskToX, TaskToZ = c.TaskToZ, TaskReach = c.TaskReach, TaskGroup = c.TaskSquad1 - 1, Call = c.Call, Ropes = c.Ropes, Why = c.Wait != CraftWhy.None ? c.Wait : c.Why }; /* issue 102: the bugs are told nothing of what it carries or was told */
             if (!BugEyes) CoverShown(k, ref into[n - 1]); // v0310-cover
-            if (!BugEyes) into[n - 1] = into[n - 1] with { Crates = LiftCrates(c.Number, out var hook, out var lying), Hook = hook, Wounded = Math.Max(wounded, lying) }; // v0310-lift
+            if (!BugEyes) into[n - 1] = into[n - 1] with { Crates = LiftCrates(c.Number, out var hook, out var lying), Hook = hook, Wounded = Math.Max(wounded, lying), Rounds = (ushort)Math.Clamp(c.Rounds, 0, ushort.MaxValue), Rockets = (byte)Math.Clamp(c.Rockets, 0, 255), Passes = c.Load == CraftLoad.Crew ? (byte)0 : c.Passes, Belts = c.Belts /* v0310-hand */ }; // v0310-lift
         }
     }
 

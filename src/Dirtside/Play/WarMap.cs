@@ -46,7 +46,7 @@ public sealed partial class WarMap : IPlayPart
         if (c.ResearchOpen && !_open) return; // v0.1.8 (ui, item 13): the small map is hidden under the open research tree
         _look = c.At; _viewWide = c.Camera.ViewWidthMetres; Lay(s);
         if (input.LeftPressed) { _leftHere = _open || In(input.Mouse, _at, _size); _pressed = default; } else if (!input.LeftDown && !input.LeftReleased) _leftHere = false; // v0.3.10 (v0310-hand): whose the left button is until it comes up
-        if (Rtsui(c, input)) return; if (!input.LeftDown) _looking = false; if (!input.MiddleDown) _pan = false; var over = !input.OverPanel && In(input.Mouse, _at, _size); if (input.LeftReleased && _open && over && _pressed.X > 0 && Vector2.Distance(_pressed, input.Mouse) < 7) { c.Go(OnMap(input.Mouse), MathF.Min(c.Camera.ViewWidthMetres, 900)); _open = false; _pressed = default; input.LeftReleased = false; input.LeftDown = false; input.OverPanel = true; return; }
+        if (AskClick(c, input)) return; /* v0.3.10 (v0310-hand, WarMap.Asks.cs) */ if (Rtsui(c, input)) return; if (!input.LeftDown) _looking = false; if (!input.MiddleDown) _pan = false; var over = !input.OverPanel && In(input.Mouse, _at, _size); if (input.LeftReleased && _open && over && _pressed.X > 0 && Vector2.Distance(_pressed, input.Mouse) < 7) { c.Go(OnMap(input.Mouse), MathF.Min(c.Camera.ViewWidthMetres, 900)); _open = false; _pressed = default; input.LeftReleased = false; input.LeftDown = false; input.OverPanel = true; return; }
         if (!over && !_looking && !_pan && !(_open && !input.OverPanel)) return;
         if (_open)
         {
