@@ -193,7 +193,7 @@ The server passes every frame to the other seat unchanged, except as the table s
 | 4 | Frame | host to guest | i64 tick (the newest tick in it), u8 ticks (`match.ticksPerFrame`), u8 full (1: a full frame), i64 base (the tick of the acknowledged frame it differs from; -1 full), then the sections in 7.1. Always Brotli. |
 | 5 | Ack | guest to host | i64 tick (the newest frame it holds), f32 cameraX, f32 cameraZ, f32 cameraWide (metres). At least twice a second. |
 | 6 | Order | guest to host | u32 seq, u8 kind, i32 group, f32 x, f32 z, f32 toX, f32 toZ, i32 what, u8 shape, u8 then, u8 dir, u8 force, i32 man (the `Order` record's fields in order). v0.3.1: kind up to `Chrism` (the bugs' "Add a Medbug", refused for the ship's side); force on a nest's Move or Attack is a charge. v0.3.2: kind up to `Summon`. The ship's: `Labour` (group = a block of body slots, slot >> 5, 0..2047; man = a 32-bit mask of the slots in it, not a body; dir 0 what = a building of ours or -1, dir 1 what = a wreck, dir 2 the last outline, dir 3 walk to x, z, what = how many of those sent came before this block), `Crew` (group = our building, what 0..64), `FallFlag` (group = our building, what 0 or 1), `FireHold` and `FireWalk` (group = our battery or squad, what -1..64), `Shell` (group = our squad, what 0..3), `Call` (group -1, man -1, what = a call in war.json `calls`); `Mend` with dir 1 is a box (x, z to toX, toZ; what = k + 1000 x n). The bugs': `Summon` and a nest's `Patrol` (own nest, man -1). Each side's are refused for the other. v0.3.3: kind up to `Grow`. The bugs': `Lych` (own nest, man -1, what 0..`bugPlayer.lychsAtOnce`: grow Lychs), `Pit` (own nest, man -1, x, z on the map: a Lych lies in wait there), `Grow` (group -1, man -1, what = a bugs' building kind whose purpose is Growth: the Hive's next work); `Make` at a place of the Hive carries the nest kind in toX (0 mixed, 1 fire, 2 a Verger household with what = the make `verger`, 3 a flight of Mourners with what = the make `flight`); an order to a flight's group is checked by the host's rules (only Move, Attack, Hold, Stop, Back, Patrol take). The ship refuses `Lych`, `Pit`, `Grow`. v0.3.5 and v0.3.9 (kind up to `Tend`): sections 13 and 15. v0.3.10 (kind up to `AskSend`; the highest `dir` depends on the kind): section 16. |
-| 7 | Steer | guest to host | u32 seq, i32 body, f32 moveX, f32 moveY, f32 yaw, f32 pitch, u16 keys, f32 aimX, f32 aimZ, u8 view. Once a frame while driving. |
+| 7 | Steer | guest to host | u32 seq, i32 body, f32 moveX, f32 moveY, f32 yaw, f32 pitch, u16 keys, f32 aimX, f32 aimZ, u8 view; v0.3.10: i32 craft (the aircraft whose gun is in hand, by its Number, 0 none; `body` is then -1). Once a frame while driving. |
 | 8 | Ask | guest to host | u32 seq, u8 side (the asker's; the host refuses one that isn't the guest's), u8 kind (`AskKind`), args (7.2). |
 | 9 | AskReply | host to guest | u32 seq, u8 kind, answer (7.2). |
 | 10 | Answer | host to guest | u32 seq (the order's), u8 passed, str bugWhy, str fetchWhy, str detachWhy, u16 n + n x i32 made, u16 n + n x i32 joined, u8 has + str joinRefused. |
@@ -328,7 +328,7 @@ questions a second (every one is answered by one host message). `GuessStrip` rea
 | 21 HoldsFire | i32 body (seen) | u8 |
 | 22 LineWay | `LineNow` (both ends known buildings) | list `Vector2` |
 | 23 RoundsNear | f32 x, z, reach | zigzag varint |
-| 24 GuessCall | order as in frame 6 (kind `Call`) | `CallGuess` (v0.3.2; the ship's guest only, a bug guest gets the default) |
+| 24 GuessCall | order as in frame 6 (kind `Call`; v0.3.10: or `AskSend`, what Send would do with the request that stands, its Number in `group`) | `CallGuess` (v0.3.2; the ship's guest only, a bug guest gets the default) |
 | 25 Thought | i32 body (seen, of one of the guest's own groups) | u8 has, then `ThoughtNow` if has (v0.3.9) |
 | 26 GuessStrip | order as in frame 6 (kind `StripDraw`) | `StripGuess` (v0.3.10; the ship's guest only, a bug guest gets the default) |
 
@@ -567,7 +567,7 @@ A section and not a panel, because panels go at most `match.panelsPerSecond` tim
 |---|---|---|---|
 | 42 Strips | `StripNow`: Number; X, Z (the home end), ToX, ToZ; Yaw; Height, ToHeight (the plane's two ends); Laid, Broken (u32: a bit for each piece from the home end); Longest (m, its longest sound run); State (0 Levelling, 1 Laying, 2 Light, 3 Full, 4 Broken); Rolls (the aircraft on it, -1 none); KeepUp; Levelled, Stoned (u32: ground levelled, stone in; planks carried off: Stoned and not Laid); PieceLong (m); Red (its crossing lamps are red); Work0 to Work3 (u64: a byte a piece, how far it is: `StripNow.Piece`); Right, Left, RightHoles, LeftHoles (u32: the lanes beside it, and holes in them); Says (`StripSays`: the last answer an aircraft got, for 2 s: 0 Fine, 1 NoStrip, 2 Short, 3 Cut, 4 Blocked, 5 Bugs, 6 People, 7 Taken, 8 Wreck); RedPieces (u32: the pieces whose lamp is red) | all | only what his bugs saw: X, Z to ToX, ToZ from the first to the last piece they know (bit 0 is that first one), each piece as last seen. State, Longest, Red, Work, Says, RedPieces 0, Rolls -1. One that was taken down unseen stays until they look again. Its building (2 Buildings) has the same place and share |
 | 43 Hangars | `HangarNow`: Number; Strip (-1 none); Left, Right, each a `BayNow`: State (0 Empty, 1 Building, 2 Ready, 3 Out, 4 Loading, 5 Mending, 6 Waiting), Kind (also of one being built), Craft (-1 none), Load, Seconds (until it is ready), Why, Fixed (the load the player fixed, 0 the crew choose), Job (`BayJob`: 0 None, 1 Mend, 2 Coal, 3 Box, 4 Belts, 5 Hang, 6 TakeOff, 7 Rounds), Part (how far that is, 0..1), Hangs (the load Hang hangs or TakeOff takes off, else 0). One that waits beside the strip is Ready, with its Why. Then Held: it can't be taken down now (an aircraft is in it, on its way in or out, or being made) | all | empty |
-| 44 Asks | `AskNow`, one or none: Number; Squad; Who (the sergeant's `Born`, or his Id when that is 0); What (0 Bombs, 1 Smoke, 2 Billygoat, 3 Wounded, 4 Rounds); X, Z, ToX, ToZ; Since, Until (battle seconds); State (0 None, 1 Asking, 2 Sent, 3 Answered, 4 Over) | the one | empty |
+| 44 Asks | `AskNow`, one or none: Number; Squad; Who (the sergeant's `Born`, or his Id when that is 0); What (0 Bombs, 1 Smoke, 2 Billygoat, 3 Wounded, 4 Rounds); X, Z, ToX, ToZ; Since, Until (battle seconds); State (0 None, 1 Asking, 2 Sent, 3 Answered, 4 Over); Load (what he wants dropped, 0 the crew choose) | the one | empty |
 | 45 BurntWoods | `BurntWood`: CellX, CellZ (place / 64 m, rounded down), at most 1,024 | all, no fog | the same: everyone sees the smoke |
 
 A hangar's store and what it has in hand to make go in 7 Stores, as any building's.
@@ -586,7 +586,11 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
 - **A `Call` of kind Cover** is never in the calls' list (no `CallNow`, no smoke, no man who points). Its radius is the distance from x, z to toX, toZ, held to 40 to 90 m; under 10 m: 60 m. `CraftDo` move its circle the same; refused for an
   aircraft without one, and over a place from then on. `CraftDo` come home ends the circle wherever the aircraft is. `CallGuess`: Seconds until it is there, Enemies and Ours inside, Mark the circle (round the squad when `group` is one), Danger 0.
 - `Steer.Craft` (the aircraft whose gun is in hand, by its Number, 0 none; `body` is then -1) and, at the end of `SteerNow`, `Craft` with Mode 4: TurretYaw, TurretPitch the gun as it lies in the world, EyeX, EyeY, EyeZ over it, LandX, LandZ where a
-  round would land, Rounds, Rockets, Reach, Word. `SteerNow` goes as a packer record, so a guest reads it already; **frame 7 doesn't carry `Craft` yet** (hand, 16.2).
+  round would land, Rounds, Rockets, Reach, Word. `SteerNow` goes as a packer record; frame 7 carries `Craft` as its last field (`FrameWriter.Steer`, `FrameReader.Steer`). The guest's window asks with T, goes on asking each frame
+  until a `SteerNow` names that aircraft or says why not (2 s, then "No answer"), and only then changes its view. Letting go: `body` -1 and `craft` 0.
+- `EnterGuess.Craft` (ask 4, at its end; hand): the answer is about the aircraft with this Number, 0: not about one. The window says "Medics aboard", and sends the order, only when it names the Lifter Mach 1 under the mouse. Nobody fills it
+  yet: medics' lifter (16.2).
+- `CraftView`, at its very end (hand): Rounds (u16), Rockets (u8): what a Billygoat's gun and pods hold; Passes (u8): for how many passes a Sparrow still has its Load; Belts (u8): for how many its cannon has shells. All 0 for the bugs.
 - A Smoke or Gas happening with Other -2 (`BattleSim.Blown`): no new cloud; the one that stands there ends in What seconds (an aircraft's wind). Either side gets it only where it watches (`Hides`), and none starts where none is drawn.
 - A Shot or a Bolt with a Body below 0 comes from an aircraft (its Number below nought). The bugs' eyes get it only where they watch (`Hides`).
 
@@ -595,7 +599,7 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
   group -1: a supply route. `dir` over 1 is refused. `CallGuess`: Mark the place the rules found, the nearest good one to where was asked (a Block of the landing square, or a Disc of the ropes' hole); Seconds until the last is down;
   Enemies the bugs seen that would keep it from coming down; Trips how many flights, 0 for a route. Given while every lifter is busy it waits for one.
   Why not, beside the places' own: "No room to fetch them" (no landing square near the men), "Every Lifter Mach 1 has a route" (a route more than there are lifters). A route's Mark near one that is there already is that one's.
-- `CraftView`: Task 4 a lift: TaskX, TaskZ where it fetches them, TaskToX, TaskToZ where it brings them. Task 5 a route: its bay, and its far end; shown while it waits in its bay too. TaskGroup the first squad it fetches.
+- `CraftView`: Task 4 a lift: TaskX, TaskZ where it fetches them, TaskToX, TaskToZ where it brings them. Task 5 a route: its bay, and its far end (where it lands, near the place told; the place told itself between trips, and at once when the route was moved while the trip still ends at the old place); shown while it waits in its bay too. TaskGroup the first squad it fetches.
   **Ropes: its men go down by rope; the ropes hang out while Doing is Ropes** (9). Doors 0..1 side doors and ramp. Firing: its door guns. After cover's two angles, at the record's end: Crates (aboard) and Hook (m it is down, the next crate on it): not for the bugs.
 - `CraftWhy`, at its end: BugsThere (27), NoRoom (28), NobodyCame (29), NoGoods (30), NoMedics (31).
 - A man on a rope or in the door, on the ramp and in his seat has `Where` 7 and a `Lift` and a place of his own; his acts: Walk, Run, Ride, AtPost, RopeOut, RopeSlide, OnStretcher. On the ground again he plays RopeLand (`Where` 0).
@@ -671,12 +675,17 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
   order becomes a plain walk.
 - **Fault to avoid:** whoever asks `EnterAt` takes "no truck" to mean a building and reads it unasked. An aircraft needs its own answer and its own branch in `Enter` (the order), `EnterPosts` (the ghosts), `CanEnter` (ask 4, so a guest
   gets the words too) and `EnterTarget`. For a Medic team only; any other squad gets its refusal.
+- **Every answer about an aircraft carries its Number in `EnterGuess.Craft`** (hand, 16.1), also a refusal ("Use Lift"): until it does, the window shows nothing of going aboard and a right click there stays a plain walk. The order is one
+  `Move` with `what` 2 for one Medic team, x, z the aircraft's own place at that moment (ToX, ToZ of its `CraftView`), also when it is in the air. "Medics out" shows on its panel as soon as `CraftView.Medics` names a team.
 - `Act` for a stretcher at the ramp. Fills Medics, Wounded and Task 6.
 
 **asks (84)**
-- `AskNow` and `AskSlot`: the load he asks for (the cannon when bugs are too near for bombs), which Send's line and width are drawn with. **It is sent only if `CopyAsks` gives it on:** that stands in `Battle/BattleSim.V0310.cs`, which
-  tracks otherwise leave alone. Adding that one argument there is allowed; say so in the report.
-- Until is the radio line's end; the mark's is Since + `asks.marked`.
+- **The window is ready for it** (hand): the line over the small map, Look and Send, the mark on both maps, his line on the land, Y then 9 and 0. All of it shows while a request's State is Asking, and goes the moment it is anything else.
+- `AskSlot.Load` is there and sent on as `AskNow.Load`: fill it with what he asks for (the cannon when bugs are too near for bombs; Crew: bombs of the crew's choice). What Smoke needs no Load.
+- Until is the radio line's end; the mark's is Since + `asks.marked`. The request must go on standing (Asking) until the mark's end, or Send is gone with the line.
+- **Send must fly what the player was shown.** The window asks `GuessCall` with the `AskSend` itself; `AskCall` (`War/BattleSim.War.AskLine.cs`) makes the call of it: bombs and smoke a Strike along his line, a Billygoat a Cover over the middle of
+  it, wounded and ammunition a Lift with nobody in hand (a supply route). `AskSendOrder` should give that same call; if it must be another one (a single trip, not a route), change `AskCall`, and both follow.
+- It comes at most once for a click, but a guest's may come late or twice: a request that isn't Asking any more flies nothing, nor one with ours inside.
 - **Keep up is this track's:** it answers `CraftDo` 2, and fills `StripNow.KeepUp` and Task 7.
 
 **picture (89)**
@@ -688,10 +697,12 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 **hand (90)**
 - *Done: calls carry the load, or land or ropes, and the squad; the drag's end is kept for Strike and Cover; `what` is the tile's `CallInfo.Number`; Strike has its line and arrow. One place makes every call's order: `CallAim.Orders` (`Play/CallAim.Air.cs`).*
 - A click on a map is given only once the host has answered for that very place (2 s at most), and never with ours inside a strike. On the land the click goes out unanswered, as before: the host weighs it.
-- **An aircraft's gun by hand:** Steer (frame 7) needs a field of its own for the aircraft, written and read by hand in `FrameWriter.Steer` and `FrameReader.Steer`: not `body`, whose Ids can be the same number, and `body` -1 lets go at
-  once (`SteerHands`). *The rules' side is done (v0310-cover): `Steer.Craft`, `SteerNow.Craft` and Mode 4. Left: the two lines of frame 7.* Only the ship's guest, only an aircraft in the list; when it lands or is lost the rules let go.
+- *Done: an aircraft's gun by hand. Frame 7 carries `Steer.Craft` (16.1).* Only the ship's guest, only an aircraft in the list; when it lands or is lost the rules let go.
+- *Done: a sergeant's request, the window's half (44 Asks, `AskSend`, ask 24).*
 
-**bugs and minds (85), Spectate (93):** nothing more on the wire.
+**bugs and minds (85):** in the code; nothing on the wire. What the Hive knows of hangars, strips and aircraft, and what the computer's humans mean to do, is never sent.
+
+**Spectate (93):** nothing more on the wire.
 
 ### 16.3 Rules worth keeping
 

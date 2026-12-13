@@ -100,8 +100,8 @@ public static class FrameReader
     }
     public static SteerFrame Steer(PackR r)
     {
-        var seq = r.U32(); var body = r.I32(); float mx = r.F32(), my = r.F32(), yaw = r.F32(), pitch = r.F32(); var keys = (SteerKeys)r.U16(); float ax = r.F32(), az = r.F32(); var view = r.U8();
-        return new SteerFrame(seq, new Steer(body, new Vector2(mx, my), yaw, pitch, keys, ax, az, view));
+        var seq = r.U32(); var body = r.I32(); float mx = r.F32(), my = r.F32(), yaw = r.F32(), pitch = r.F32(); var keys = (SteerKeys)r.U16(); float ax = r.F32(), az = r.F32(); var view = r.U8(); var craft = r.I32(); // v0.3.10 (v0310-hand)
+        return new SteerFrame(seq, new Steer(body, new Vector2(mx, my), yaw, pitch, keys, ax, az, view, craft));
     }
     public static AnswerFrame Answer(PackR r)
     {

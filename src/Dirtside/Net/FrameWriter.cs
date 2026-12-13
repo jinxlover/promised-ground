@@ -171,7 +171,7 @@ public static class FrameWriter
     public static void OrderBody(PackW w, in Order o) { w.U8((byte)o.Kind); w.I32(o.Group); w.F32(o.X); w.F32(o.Z); w.F32(o.ToX); w.F32(o.ToZ); w.I32(o.What); w.U8((byte)o.Shape); w.Bool(o.Then); w.U8(o.Dir); w.Bool(o.Force); w.I32(o.Man); }
     public static void Steer(PackW w, in SteerFrame s)
     {
-        Head(w, FrameKind.Steer); var t = s.Steer; w.U32(s.Seq); w.I32(t.Body); w.F32(t.Move.X); w.F32(t.Move.Y); w.F32(t.Yaw); w.F32(t.Pitch); w.U16((ushort)t.Keys); w.F32(t.AimX); w.F32(t.AimZ); w.U8(t.View);
+        Head(w, FrameKind.Steer); var t = s.Steer; w.U32(s.Seq); w.I32(t.Body); w.F32(t.Move.X); w.F32(t.Move.Y); w.F32(t.Yaw); w.F32(t.Pitch); w.U16((ushort)t.Keys); w.F32(t.AimX); w.F32(t.AimZ); w.U8(t.View); w.I32(t.Craft); // v0.3.10 (v0310-hand): the aircraft whose gun is in hand, its Number, 0 none
     }
     public static void Answer(PackW w, in AnswerFrame a)
     {

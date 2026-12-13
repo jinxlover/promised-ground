@@ -18,7 +18,7 @@ public sealed partial class BattleSim
 
     partial void StepWoods()
     {
-        if (_tick % ISimView.TicksPerSecond != 7 || _fireN == 0 || _w is not { } w || Woodland is not { } land) return; var now = _tick * Dt;
+        if (_w is not null && !Frozen(Side.Bugs)) StepHiveAir(); /* v0310-minds: what the bugs do about our aircraft (BattleSim.War.HiveAir.cs) */ if (_tick % ISimView.TicksPerSecond != 7 || _fireN == 0 || _w is not { } w || Woodland is not { } land) return; var now = _tick * Dt;
         for (var n = 0; n < _fireN; n++)
         {
             ref readonly var f = ref _fires[n]; if (f.Until <= now) continue; var c = WoodSquare(f.X, f.Z); var at = -1; var old = 0;

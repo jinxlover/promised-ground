@@ -34,6 +34,7 @@ public sealed partial class BattleSim
         // v0.3.4 (contract): each track's own thought, in its own file (BattleSim.V034.cs names them); one decision each at most, through HumanDecide like the rest
         HumanStores(n); HumanGarrison(n); HumanRuins(n); HumanPosts(n); HumanSky(n);
         HumanPlates(n); // v0.3.5 (contract; v035-siege, C14): it plates its walls (BattleSim.V035.cs)
+        HumanAir(); // v0.3.10 (v0310-minds): its airstrip, hangars and aircraft, last of all (BattleSim.War.HumanAir.cs)
     }
 
     /// <summary>v0.3.5 (contract; v035-shipai, C02): what the computer player can pay for now: the store less what its own waiting outlines and its building orders still waiting in its
@@ -176,7 +177,7 @@ public sealed partial class BattleSim
         for (var i = 0; i < n.Works.Length; i++)
         {
             var k = n.Works[i]; if (k < 0) continue; var d = _d.Buildings[k]; if (!Unlocked(d.Needs) || !InputsDug(d.Does) || Ours(k, out var pending) >= n.WorksMany[i] || pending > 0) continue;
-            if (IsHangar(d)) { if (HumanHangar(KeyWorks, k, d)) return; continue; } /* v0310-hangar: only beside a strip (BattleSim.War.HangarMind.cs); none keeps nothing waiting */ if (!HumanAfford(d.Cost)) return; HumanPlaceNear(KeyWorks, k); return;
+            if (IsHangar(d)) continue; /* v0310-minds: HumanAir's, after all that keeps it alive (BattleSim.War.HumanAir.cs) */ if (!HumanAfford(d.Cost)) return; HumanPlaceNear(KeyWorks, k); return;
         }
     }
 
