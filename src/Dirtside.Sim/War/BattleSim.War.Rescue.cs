@@ -233,7 +233,7 @@ public sealed partial class BattleSim
     partial void TendOrder(in Told o)
     {
         if ((uint)o.Group >= (uint)Infantry || _squads[o.Group] is not { Trade: Trade.Medics, Able: > 0 } q || (uint)o.Group >= (uint)_tendTo.Length) return; var v = SlotOf(o.Man); if (v < 0 || v >= FirstBug) return;
-        ref readonly var s = ref _b[v]; if (s.Side != Side.Humans || !BleedsOut(s) && !WaitsForMedic(s) || InBay(v)) return; _tendTo[q.I] = s.Id + 1; if ((uint)v < (uint)_careAsk.Length) _careAsk[v] = 0;
+        ref readonly var s = ref _b[v]; if (s.Side != Side.Humans || !BleedsOut(s) && !WaitsForMedic(s) || InBay(v)) return; _tendTo[q.I] = s.Id + 1; q.HasLast = false; q.LineState = 0; /* sent to a man: an older move is over, so after falling back they don't walk off to it */ if ((uint)v < (uint)_careAsk.Length) _careAsk[v] = 0;
         var edge = _g.Half - 6; float x = Math.Clamp(s.X, -edge, edge), z = Math.Clamp(s.Z, -edge, edge); GiveHands(q, new Told(OrderKind.Move, q.I, x, z), x, z);
     }
 
@@ -340,9 +340,9 @@ public sealed partial class BattleSim
 
     // ---- the picture
 
-    /// <summary>How high the bed is: between the bearers' feet, so it stays level over a dip. BedLift: the same, above the ground under the man on it.</summary>
+    /// <summary>How high the bed is: between the bearers' feet, so it stays level over a dip. BedLift: the same, above the drawn ground under the man on it (an open trench too, so he doesn't dip into it).</summary>
     private float BedOf(in Body a, in Body k) => (_g.Walk(a.X, a.Z) + _g.Walk(k.X, k.Z)) / 2 + _d.Medics.Bed;
-    private float BedLift(in Body b) => (uint)b.Carrier < (uint)FirstBug && b.Helper2 - 1 is >= 0 and var k && k < FirstBug ? MathF.Max(0, BedOf(_b[b.Carrier], _b[k]) - _g.Walk(b.X, b.Z)) : _d.Medics.Bed;
+    private float BedLift(in Body b) => (uint)b.Carrier < (uint)FirstBug && b.Helper2 - 1 is >= 0 and var k && k < FirstBug ? MathF.Max(0, BedOf(_b[b.Carrier], _b[k]) - _g.Drawn(b.X, b.Z)) : _d.Medics.Bed;
 
     partial void StretchersOut(Span<StretcherView> into, ref int n)
     {
