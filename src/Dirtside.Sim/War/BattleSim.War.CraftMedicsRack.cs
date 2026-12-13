@@ -84,11 +84,11 @@ public sealed partial class BattleSim
     private int RackedMan(int number) { var best = -1; for (var i = 0; i < FirstBug && i < _tripMan.Length; i++) { ref readonly var b = ref _b[i]; if (b.Where == WhereIs.Aircraft && b.Within == number && b.Act != Act.Dead && b.Port >= RackSeat && _tripMan[i].Does == TripDoes.Sits && (best < 0 || b.Port > _b[best].Port)) best = i; } return best; }
 
     /// <summary>WoundedIn, for the medics' own lifter: medic i in front and his mate have man v at the foot of the ramp. They go up with him and put him on a rack, if one is free and nobody is in the way. False: not yet, they wait there.
-    /// alone: he has no mate, or no rack is left: the stretcher is put on the floor's rollers, as with any lifter.</summary>
+    /// alone: he has no mate, no rack is left, or they aren't of its team any more: the stretcher is put on the floor's rollers, as with any lifter.</summary>
     private bool RacksIn(int i, int v, int k, int t, out bool alone)
     {
         alone = false; ref var p = ref _trips[t]; ref readonly var c = ref _craft[k]; if (p.Op != RackOp.None || Settling(c.Number)) return false; var j = _bearer[v]; Span<bool> has = stackalloc bool[4]; has.Clear(); for (var o = 0; o < FirstBug; o++) if (_b[o].Where == WhereIs.Aircraft && _b[o].Within == c.Number && _b[o].Port is >= RackSeat and < RackSeat + 4) has[_b[o].Port - RackSeat] = true;
-        var rack = -1; for (var n = 0; n < Math.Min(4, _d.Lifting.Stretchers) && rack < 0; n++) if (!has[n]) rack = n; if (rack < 0 || j < 0 || !Fit(i) || !Fit(j)) { alone = true; return false; } if (_b[v].Helper2 != j + 1) return false; /* his mate is just coming up */
+        var rack = -1; for (var n = 0; n < Math.Min(4, _d.Lifting.Stretchers) && rack < 0; n++) if (!has[n]) rack = n; if (rack < 0 || j < 0 || !Fit(i) || !Fit(j) || p.Team1 == 0 || _b[i].Group != p.Team1 - 1 || _b[j].Group != p.Team1 - 1 /* they don't live in it, so they don't go in */) { alone = true; return false; } if (_b[v].Helper2 != j + 1) return false; /* his mate is just coming up */
         var q = _squads[_b[v].Group]; var was = q.InCraft; Put(i); Tally.Rescued--; /* he is counted when he is in a bed */ if (!BoardCraft(v, k, RackSeat + rack)) return true; if (q.I != p.Team1 - 1) q.InCraft = was; _craft[k].Medics = p.Team1; BoardCraft(i, k, FreeSeat(c.Number)); BoardCraft(j, k, FreeSeat(c.Number)); InFrame(c, _b[i].X, _b[i].Z, out var f, out var r); InFrame(c, _b[j].X, _b[j].Z, out var f2, out var r2); var turn = MathF.Atan2(r - r2, f - f2); Begins(v, OnIt); Begins(i, AtNose); Begins(j, AtTail);
         p.Op = RackOp.In; p.OpMan = _b[v].Id + 1; p.OpFront = _b[i].Id + 1; p.OpBack = _b[j].Id + 1; return true;
         bool Fit(int n) { ref readonly var b = ref _b[n]; return b.Able && !b.Broken && !b.Asleep && b.Killer == 0 && !b.Riding && b.Within < 0 && n != _steerI; }
@@ -114,7 +114,7 @@ public sealed partial class BattleSim
             case RackOp.To:
                 var nf = PathToRack(_b[f].Port, _tripMan[f].Way, w); if (_tripMan[f].T * InPace < PathLong(w[..nf])) return; var na = PathToRack(_b[a].Port, _tripMan[a].Way, w); if (_tripMan[a].T * InPace < PathLong(w[..na])) return; Off(f, AtNose, rack); Off(a, AtTail, rack); Off(v, OnIt, rack); p.Op = RackOp.Out; return;
             default:
-                if (_tripMan[v].T < RackOutLong(rack)) return; foreach (var i in (ReadOnlySpan<int>)[v, f, a]) { GetsOff(i, c); _tripMan[i] = default; } p.Op = RackOp.None; p.OpAt = now; // on the ground: from here they are two bearers as any
+                if (_tripMan[v].T < RackOutLong(rack)) return; foreach (var i in (ReadOnlySpan<int>)[v, f, a]) { GetsOff(i, c); _tripMan[i] = default; } _medMen[f].Out = _medMen[a].Out = true; p.Op = RackOp.None; p.OpAt = now; // on the ground: from here they are two bearers as any
                 var to = p.Ward > 0 && Find(p.Ward) is { } s ? s.Slot : ShipBay; Take(f, v, MedBear, to); Take(a, v, MedBack, -1); _task[f] = _task[a] = new Task { Duty = Duty.Help, Other = v, Why = Why.Bleeding, X = _b[v].X, Z = _b[v].Z, Node = -1 }; ref var m = ref _b[v]; m.Carrier = f; _b[f].Carries = v; m.Helper = f + 1; m.Helper2 = a + 1; m.InTrench = false; Do(ref m, Act.OnStretcher); return;
         }
         bool Here(int i, in CraftSlot at) => (uint)i < (uint)_tripMan.Length && _b[i].Where == WhereIs.Aircraft && _b[i].Within == at.Number && _b[i].Act != Act.Dead;

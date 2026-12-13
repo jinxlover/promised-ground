@@ -609,13 +609,14 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
 **A lifter with a Medic team** (v0310-medics-lifter; the ship's guest only, but for the men on the ground).
 - Aboard: `Move` with `what` 2 at the aircraft's own place, of a Medic team; also while it flies (the place it has at that moment). Ask 4 CanEnter answers for it: `EnterGuess.Craft` (at the record's end) is the aircraft's Number in every answer
   about one, refusals too, and 0 in all others. Can: they go aboard. Why not: "Use Lift" (any other squad, on one that stands), "Has a Medic team", "They are aboard", "Get them out first", "Nobody left to go in".
-- Off: `CraftDo` medics out, or any order to the team. `CraftView.Medics` is the team while one of it is aboard or it works round its aircraft; a team on its way there isn't named yet. `CraftDo` medics out without a team: nothing.
+- Off: `CraftDo` medics out, or any order to the team: done at once while none of it is aboard or at work round the aircraft, else the next time that stands at home. `CraftView.Medics` is the team while one of it is aboard or it works round its aircraft; a team on its way there isn't named yet. `CraftDo` medics out without a team: nothing.
 - `CraftView` on its own flight: Task 6. TaskX, TaskZ where the wounded lie; TaskToX, TaskToZ where it is going now: there, then to the beds. TaskReach: how many are still to be brought in (no circle), 0 once it has left them.
   Wounded: how many are aboard. No new field.
 - `CraftWhy`, at its end: TooFar (32), BugsNearThem (33), RocketNearThem (34), OurFireThere (35): why it goes home, waits over them, or (in its bay, with a team) leaves wounded men alone for now.
 - `Act` BearWait, StretcherOnLow, StretcherOnHigh, StretcherOffLow, StretcherOffHigh and StretcherHeld are sent now: two of the team and the man on the stretcher, at a rack. All three have `Where` 7 from the foot of the ramp on.
   Their stretcher is in the stretchers' list, with Front and Back the one toward the nose and the one toward the tail.
-- A `Tend` order to a team that is aboard: its aircraft takes that man next.
+- A `Tend` order to a team that is aboard or at work round its aircraft: that goes for the man next, however light his wound.
+- `CraftDo` come home with wounded aboard: it brings them to their beds first (Task 6 goes on, `Why` is Told), and goes home then. Once its team is gone it is an ordinary lifter again.
 
 **Values in bytes already sent.**
 - `Where` 7: aboard an aircraft. `Within` is then its Number, `Lift` the aircraft's height over the ground. Body kind 22 `bug_snuffer` (the Rocket bug), with its own role, sent like any body.

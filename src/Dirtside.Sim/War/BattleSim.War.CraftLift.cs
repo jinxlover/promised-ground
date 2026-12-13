@@ -23,8 +23,8 @@ internal struct TripSlot
     public CraftWhy Turns; public int Crates, Cartridges, Shells, Rockets; public float NextAt, Hook, NextX, NextZ;
     /// <summary>v0310-medics-lifter. Team1: the Medic team whose trip it is, its squad + 1 (0: nobody of it is left). Ward: the hospital it takes the wounded to, its Number (0: the ship). Calls: the team is called back in, since CallsAt.
     /// Placed: they were given their place behind the ramp. OpAt: when something was last done by the beds. Op: what two of them do with a stretcher inside, and with whom: the one toward the nose, the one toward the tail, the man on it
-    /// (their Ids + 1).</summary>
-    public int Team1, Ward, OpFront, OpBack, OpMan; public bool Calls, Placed; public float CallsAt, OpAt; public RackOp Op;
+    /// (their Ids + 1). Spare: a route that waits in its bay, and at its last look (AtHome) had nothing for its lifter to do: the medics may have it meanwhile.</summary>
+    public int Team1, Ward, OpFront, OpBack, OpMan; public bool Calls, Placed, Spare; public float CallsAt, OpAt; public RackOp Op;
 }
 
 // v0.3.10 (v0310-lift, issue 82; docs/v0310/20-aircraft-plan.md 2.3 and 5.5): a Lifter Mach 1 fetches the squads it is told to and brings them where the player clicked. The owner: "Lands them and ropes, you can choose."
@@ -42,7 +42,7 @@ public sealed partial class BattleSim
 
     private int TripAt(int number) { if (number > 0) for (var t = 0; t < _trips.Length; t++) if (_trips[t].Number == number) return t; return -1; }
     private int TripOfCraft(int craft) { if (craft > 0) for (var t = 0; t < _trips.Length; t++) if (_trips[t].Number != 0 && _trips[t].Craft == craft) return t; return -1; }
-    private static void TripGoes(ref TripSlot p, TripStage stage, float now) { p.Stage = stage; p.Since = now; p.Held = p.Opened = 0; p.Second = false; p.Way0 = p.Way1 = p.Way2 = p.Way3 = 0; }
+    private static void TripGoes(ref TripSlot p, TripStage stage, float now) { p.Stage = stage; p.Since = now; p.Held = p.Opened = 0; p.Second = p.Spare = false; p.Way0 = p.Way1 = p.Way2 = p.Way3 = 0; }
 
     // ---- Asked and given. Strike's hooks in BattleSim.War.Overhead.cs, which is strike's file: a Lift never has a place among the ship's calls
 

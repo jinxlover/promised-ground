@@ -43,7 +43,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>None of its wounded lies there any more, and nobody of its team was left there.</summary>
-    private bool NobodyThere(in TripSlot p) => StillOut(p.Number) == 0 && !(p.Team1 > 0 && _team[p.Team1 - 1].Left && TeamAshore(p.Team1 - 1, p.FromX, p.FromZ, _d.MedicLift.Group * 2) > 0);
+    private bool NobodyThere(in TripSlot p) => StillOut(p.Number) == 0 && !(p.Team1 > 0 && AnyOut(p.Team1 - 1) && TeamAshore(p.Team1 - 1, p.FromX, p.FromZ, _d.MedicLift.Group * 2) > 0);
 
     /// <summary>Over the wounded: may it come down? Its own limits first (no bug that ours see near them), then those every lifter has (MayLand).</summary>
     private void OverThem(int t, int k)
@@ -53,11 +53,12 @@ public sealed partial class BattleSim
         MedTask(ref c, p); if (p.Held <= _d.Lifting.Wait && kept != CraftWhy.RocketNearThem) return; Bans(p.FromX, p.FromZ, kept); HomeCraft(k, kept);
     }
 
-    /// <summary>It has turned for home: hit, a Rocket bug, called, no place. With wounded aboard a hit or a Rocket bug doesn't stop it on its way to their beds, unless home is nearer or it must set down.</summary>
+    /// <summary>It has turned for home: hit, a Rocket bug, called, no place. With wounded aboard a hit or a Rocket bug doesn't stop it on its way to their beds, unless home is nearer or it must set down. Called home it
+    /// brings them in first, and goes home then (Ends).</summary>
     private void RescueTurns(int t, int k, float now)
     {
         ref var p = ref _trips[t]; ref var c = ref _craft[k]; var why = c.Why; AboardCraft(c.Number, out var down); LetsGoOf(p.Number); if (why == CraftWhy.Told && !p.Ends) { p.Ends = true; Bans(p.FromX, p.FromZ, why); }
-        if (down > 0 && p.Stage == TripStage.Brings && c.Aim != CraftAim.Land && why is CraftWhy.Hit or CraftWhy.RocketBug) { var home = HomeOf(c); if (why == CraftWhy.RocketBug && BedFor(t, k) || Dist(c.X, c.Z, p.ToX, p.ToZ) <= Dist(c.X, c.Z, home.X, home.Y)) { Sets(k, p.ToX, p.ToZ); MedTask(ref c, p); return; } }
+        if (down > 0 && p.Stage == TripStage.Brings && c.Aim != CraftAim.Land && why is CraftWhy.Told or CraftWhy.Hit or CraftWhy.RocketBug) { var home = HomeOf(c); if (why == CraftWhy.Told || why == CraftWhy.RocketBug && BedFor(t, k) || Dist(c.X, c.Z, p.ToX, p.ToZ) <= Dist(c.X, c.Z, home.X, home.Y)) { Sets(k, p.ToX, p.ToZ); if (why == CraftWhy.Told) c.Why = why; /* its panel says that it was called */ MedTask(ref c, p); return; } }
         RescueGoes(ref p, ref c, TripStage.Back, now); if (down == 0) NoTask(ref c);
     }
 
@@ -73,7 +74,7 @@ public sealed partial class BattleSim
     private void RescueOver(int t, int k, CraftWhy why, float now)
     {
         ref var p = ref _trips[t]; ref var c = ref _craft[k]; LetsGoOf(p.Number); var ends = p.Ends; p = default; NoTask(ref c); if (GoesOut(c.Goes)) { StaysHere(k, ends ? CraftWhy.Told : CraftWhy.None); return; } if (AtHomeBay(c)) return;
-        if (!ends && !c.Home && LifterFit(c) && SeeksWounded(k, now)) return; if (!Aloft(c) && HangarAt(c.Hangar) is var h and >= 0 && Dist(c.X, c.Z, _hangars[h].X, _hangars[h].Z) < _d.Hangar.Deep + _d.Hangar.Apron) return; LeavesFor(k, ends ? CraftWhy.Told : why);
+        if (!ends && !c.Home && LifterFit(c) && !RouteWants(now) /* the player's route before its own work */ && SeeksWounded(k, now)) return; if (!Aloft(c) && HangarAt(c.Hangar) is var h and >= 0 && Dist(c.X, c.Z, _hangars[h].X, _hangars[h].Z) < _d.Hangar.Deep + _d.Hangar.Apron) return; LeavesFor(k, ends ? CraftWhy.Told : why);
     }
     /// <summary>The player's Lift comes first: one that flies to the wounded with nobody but its team aboard may turn to that instead (FreeLifter, LifterGoes).</summary>
     private bool MayBreakOff(in TripSlot p) => p.Kind == TripKind.Medics && p.Stage is TripStage.Comes or TripStage.Lands && p.Team1 > 0;
@@ -96,7 +97,7 @@ public sealed partial class BattleSim
             if (!p.Calls) { if (team >= 0 && StillOut(p.Number) > 0) TeamOut(ref p, c, team, now); return; } if (team >= 0 && p.Op == RackOp.None && TeamIn(ref p, k, team, now)) return;
             var coming = TeamAshore(team, c.X, c.Z, d.Group * 2); if (coming > 0 && (now - p.CallsAt < d.Waits || p.Turns == CraftWhy.None && now - p.Opened < d.Doors) || p.Op != RackOp.None || moving) return; p.Second = true; p.Runs = StillOut(p.Number); LetsGoOf(p.Number); return;
         }
-        if (moving || p.Op != RackOp.None || !DoorsShut(ref c)) return; var turns = p.Turns; LeftBehind(team, c); AboardCraft(c.Number, out var down); if (turns != CraftWhy.None || down == 0 && (p.Runs > 0 || team >= 0 && _team[team].Left)) Bans(p.FromX, p.FromZ, turns == CraftWhy.Hit ? CraftWhy.BugsNearThem : turns); // chased off; or it stood there for nothing: not at once again
+        if (moving || p.Op != RackOp.None || !DoorsShut(ref c)) return; var turns = p.Turns; AboardCraft(c.Number, out var down); if (turns != CraftWhy.None || down == 0 && (p.Runs > 0 || TeamAshore(team, c.X, c.Z, d.Group * 2) > 0 /* left there: medics on foot, until it fetches them (NextLonely) */)) Bans(p.FromX, p.FromZ, turns == CraftWhy.Hit ? CraftWhy.BugsNearThem : turns); // chased off; or it stood there for nothing: not at once again
         if (down > 0) { var bed = BedFor(t, k); SendCraft(k, bed ? p.ToX : c.X, bed ? p.ToZ : c.Z); RescueGoes(ref p, ref c, TripStage.Brings, now); if (!bed) HomeCraft(k, CraftWhy.NoRoom); return; } // nowhere to land near a bed: to its hangar with them (RescueTurns)
         if (!LifterFit(c)) { SendCraft(k, c.X, c.Z); HomeCraft(k, CraftWhy.Hit); return; } RescueOver(t, k, turns, now);
     }
@@ -109,11 +110,9 @@ public sealed partial class BattleSim
     {
         ref readonly var p = ref _trips[t]; if (p.Team1 == 0) return; var q = _squads[p.Team1 - 1]; var ramp = RampDoor(k); var near = _d.Lifting.BearerNear; for (var i = q.First; i < q.First + q.Count && i < _medicFor.Length; i++)
         {
-            if (_b[i].Where == WhereIs.Aircraft || _medicFor[i] is not (var v and >= 0)) continue; var front = _medicJob[i] == MedBack ? _carer[v] : i; if (_medicJob[i] != MedBind && front >= 0 && _b[front].Carries == v && Dist(_b[front].X, _b[front].Z, ramp.X, ramp.Y) < near && (front == i || _b[v].Helper2 == i + 1)) continue; DropCare(i);
+            if (!RoundIt(_b[i], _craft[k]) || _medicFor[i] is not (var v and >= 0)) continue; var front = _medicJob[i] == MedBack ? _carer[v] : i; if (_medicJob[i] != MedBind && front >= 0 && _b[front].Carries == v && Dist(_b[front].X, _b[front].Z, ramp.X, ramp.Y) < near && (front == i || _b[v].Helper2 == i + 1)) continue; DropCare(i);
         }
     }
-    /// <summary>It goes: whoever of the team isn't aboard is a Medic team on foot there, until it is fetched (NextLonely).</summary>
-    private void LeftBehind(int team, in CraftSlot c) { if (team >= 0) _team[team].Left = TeamAshore(team, c.X, c.Z, _d.MedicLift.Group * 2) > 0; }
 
     /// <summary>Once a second, in its seats: each of the team binds one of those aboard who still bleeds. Nobody is healed there.</summary>
     private void BindsAboard(in CraftSlot c)
@@ -165,7 +164,7 @@ public sealed partial class BattleSim
             if (p.Op == RackOp.None && !moving && down > 0 && here) { var racked = RackedMan(c.Number); if (hands >= 2 && racked >= 0 ? RackOut(t, k, racked) : now >= p.Way1 && RollsNext(c)) { p.OpAt = now; p.Way1 = now + _d.Lifting.RackEach; return; } }
             var ashore = TeamAshore(team, c.X, c.Z, d.Group * 2); if (p.Op != RackOp.None || moving || !(down == 0 && ashore == 0 && (lying == 0 || hands == 0) || !here && (ashore == 0 || now - MathF.Max(p.CallsAt, p.OpAt) > d.Waits) || now - p.OpAt > d.Stays)) return; p.Second = true; LetsGoOf(p.Number); return;
         }
-        if (moving || p.Op != RackOp.None || !DoorsShut(ref c)) return; LeftBehind(team, c); AboardCraft(c.Number, out var left); if (left == 0) { RescueOver(t, k, CraftWhy.None, now); return; }
+        if (moving || p.Op != RackOp.None || !DoorsShut(ref c)) return; AboardCraft(c.Number, out var left); if (left == 0) { RescueOver(t, k, CraftWhy.None, now); return; }
         Bans(p.ToX, p.ToZ, p.Turns == CraftWhy.None ? CraftWhy.NoRoom : p.Turns); var bed = BedFor(t, k); SendCraft(k, bed ? p.ToX : c.X, bed ? p.ToZ : c.Z); RescueGoes(ref p, ref c, TripStage.Brings, now); if (!bed) HomeCraft(k, CraftWhy.NoRoom); // no bed here after all: to the next
     }
 }

@@ -101,15 +101,15 @@ public sealed partial class BattleSim
         ref var p = ref _trips[t]; ref var c = ref _craft[k]; if (Aloft(c)) { if (!c.Home) HomeCraft(k, CraftWhy.None); return; } if ((_tick + t) % 20 != 0) return; var h = HangarAt(c.Hangar);
         if (h < 0) { while (p.Crates > 0) { var at = OnField(c, RampEnd - CrateBack, (p.Crates & 1) == 0 ? -CrateAside : CrateAside); CrateDown(ref p, at.X, at.Y, c.Yaw); } RouteLetsGo(t); return; } // its hangar fell: its crates stand beside it, and any other lifter may take the route
         if (!InBay(c, _hangars[h])) { if (c.Goes == CraftGoes.Nowhere) NoTask(ref c); return; } /* the hangar draws it in (BaysGiven) */ if (c.Task == CraftTask.None) { p.FromX = c.X; p.FromZ = c.Z; TripTask(ref c, p); if (p.Crates > 0) CratesBack(ref p, Find(c.Hangar)); } /* what it brought home unused */ if (p.Ends) return;
-        c.Wait = CraftWhy.None; if (!c.Coal || !Whole(c) || HangarOf(h) is not { Alight: <= 0 } s || now < p.NextAt) return; var d = _d.Lifting; var most = Math.Max(0, d.Crates); var hurt = !p.Ropes && WoundedThere(p.X, p.Z) >= Math.Max(1, d.RouteWounded); var lacks = most > 0 && PlaceLacks(p.X, p.Z); var carries = hurt && MedicThere(p.X, p.Z); if (!lacks && !carries) { StaysIn(ref p, ref c, hurt ? CraftWhy.NoMedics : CraftWhy.None); return; }
+        c.Wait = CraftWhy.None; p.Spare = now < p.NextAt || !Whole(c); /* v0310-medics-lifter: it doesn't fly now */ if (!c.Coal || !Whole(c) || HangarOf(h) is not { Alight: <= 0 } s || now < p.NextAt) return; var d = _d.Lifting; var most = Math.Max(0, d.Crates); var hurt = !p.Ropes && WoundedThere(p.X, p.Z) >= Math.Max(1, d.RouteWounded); var lacks = most > 0 && PlaceLacks(p.X, p.Z); var carries = hurt && MedicThere(p.X, p.Z); if (!lacks && !carries) { StaysIn(ref p, ref c, hurt ? CraftWhy.NoMedics : CraftWhy.None); return; }
         if (RingAt(p.X, p.Z) >= 0) { StaysIn(ref p, ref c, CraftWhy.RocketBug); return; } if (Inside(new LandMark(new Vector2(p.X, p.Z), new Vector2(0, 1), d.BugsNear * 2, d.BugsNear * 2, 0, MarkShape.Disc), 0, Side.Bugs) >= Math.Max(1, d.Bugs)) { StaysIn(ref p, ref c, CraftWhy.BugsThere); return; }
         if (p.Opened > 0) { if (now - p.Opened < d.CrateTime) return; p.Opened = 0; } // the last one is in
-        if (lacks && p.Crates < most) { if (FillCrate(ref p)) { p.Opened = now; return; } if (p.Crates == 0 && !carries) { c.Wait = CraftWhy.NoGoods; return; } }
+        if (lacks && p.Crates < most) { if (FillCrate(ref p)) { p.Opened = now; return; } if (p.Crates == 0 && !carries) { c.Wait = CraftWhy.NoGoods; p.Spare = true; return; } }
         if (!ToPlace(t)) { StaysIn(ref p, ref c, CraftWhy.NoRoom); p.NextAt = now + d.RouteAgain; return; } if (!SendsOut(k, p.ToX, p.ToZ, true)) return; TripGoes(ref p, TripStage.Goes, now); TripTask(ref c, p);
     }
 
     /// <summary>It doesn't fly now, and why: what is in its crates goes back to the stores until it does.</summary>
-    private void StaysIn(ref TripSlot p, ref CraftSlot c, CraftWhy why) { c.Wait = why; p.Opened = 0; if (p.Crates > 0) CratesBack(ref p, Find(c.Hangar)); }
+    private void StaysIn(ref TripSlot p, ref CraftSlot c, CraftWhy why) { c.Wait = why; p.Opened = 0; p.Spare = true; if (p.Crates > 0) CratesBack(ref p, Find(c.Hangar)); }
 
     /// <summary>One crate more: filled as an ammunition drop is (war.json calls, the supply row), as far as our stores go. False: they have nothing to put in.</summary>
     private bool FillCrate(ref TripSlot p)
@@ -199,7 +199,7 @@ public sealed partial class BattleSim
     private bool WoundedIn(int i, int k)
     {
         if (!RampOpen(k, false)) return false; ref var c = ref _craft[k]; var v = _b[i].Carries; if ((uint)v >= (uint)_tripMan.Length) return false; if ((uint)_b[v].Group >= (uint)_squads.Length) return true; if (TripOfCraft(c.Number) is var own and >= 0 && _trips[own].Kind == TripKind.Medics) { if (RacksIn(i, v, k, own, out var alone)) return true; if (!alone) return false; } /* v0310-medics-lifter: two carry him up themselves */ Span<bool> has = stackalloc bool[4]; has.Clear(); for (var j = 0; j < FirstBug; j++) if (_b[j].Where == WhereIs.Aircraft && _b[j].Within == c.Number && _b[j].Port is >= RackSeat and < RackSeat + 4) has[_b[j].Port - RackSeat] = true;
-        var seat = -1; for (var n = 0; n < Math.Min(4, _d.Lifting.Stretchers) && seat < 0; n++) if (!has[n]) seat = RackSeat + n; if (seat < 0) seat = FreeSeat(c.Number); if (seat < 0) return false; Put(i); var q = _squads[_b[v].Group]; var was = q.InCraft;
+        var seat = -1; for (var n = 0; n < Math.Min(4, _d.Lifting.Stretchers) && seat < 0; n++) if (!has[n]) seat = RackSeat + n; if (seat < 0) seat = FreeSeat(c.Number); if (seat < 0) return false; Put(i); Tally.Rescued--; /* v0310-medics-lifter: he is counted when he is in a bed */ var q = _squads[_b[v].Group]; var was = q.InCraft;
         if (!BoardCraft(v, k, seat)) return false; q.InCraft = was; _tripMan[v] = seat >= RackSeat ? new TripMan { Does = TripDoes.RollsIn, F = RampEnd - RollBack, U = RollHigh } : new TripMan { Does = TripDoes.GoesIn, FromF = RampEnd - RollBack, F = RampEnd - RollBack }; /* the racks are full: he is got up the ramp to a seat */ return true; // only he is taken: his squad stays where it is
     }
 

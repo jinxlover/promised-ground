@@ -751,6 +751,7 @@ The line stands above the compass and the calls; the Commander's panel and the o
 | **Medic team in hand, right click on a Lifter Mach 1**, its sign, or the hangar it stands in | "Medics aboard". They walk to its bay and get in. From then on that one goes for the wounded by itself: those nobody on foot will bring in soon. One team to an aircraft. Any other squad: "Use Lift" |
 | **That team in hand, right click on a wounded man** | Their Lifter Mach 1 goes for him next. One with a light wound is bound where he lies |
 | **Medics out** on its panel, or any order to the team | They get down the next time it stands at home |
+| **Come home** with wounded aboard | It brings them to their beds first |
 | **T** with the mouse on a Billygoat, or with one in hand | Its gun by hand; the crew go on flying. The mouse aims, hold left: fire, right: sight. The cross stands where its rounds land, the dot is where the gun is turning to. T again: from behind. T again or Esc: back. It ends by itself when it lands or is shot down. A Sparrow, a Lifter Mach 1: "No gun to take". **Online,** T on anybody, a man or a vehicle too, waits for the host's answer, 2 s at most; Esc ends the wait |
 
 Aircraft can't be boxed, and take no group number ("No numbers for aircraft"; the number keeps what is on it). Order keys: "Not for aircraft".
