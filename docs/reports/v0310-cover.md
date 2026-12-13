@@ -40,7 +40,7 @@ Strike (fc4cf1ea, pull request 123) is in this branch since 13 December; `CraftC
 - **hand:** frame 7 must carry `Steer.Craft` (two lines, `docs/ONLINE.md` 16.2). T on a Billygoat: send `Steer` with `Body` -1 and `Craft` its Number; let go with both empty. `SteerNow.Body` stays -1 while it is in hand: look at `Craft`. Words: "Ready", "Turning", "No rounds", "Dodging",
   "Ours are there", "Out of its reach"; refused: "No gun to take" (a Sparrow, a Lifter Mach 1), "Not in the air"; ended: "Landed", "Shot down".
 - **hand, its panel:** Task and Why say it all: circle and no Why: there or on its way; Why "Reloading" or "Hit, going home" with the circle still shown: it comes back; "Rocket bug" in its bay: it waits.
-- **picture:** the manned door gun's angles are in `CraftView.DoorYaw`, `DoorPitch` (`door_turn_l`, `door_gun_l` when positive, `_r` when negative; `AirModel.MoveOf` leaves all four at rest). The lamp points where the chin gun does (`lamp_turn`, `lamp`); at night (`IWar.Night` over half), with a circle and not on its way home, it shines and needs its light on the ground, 20 m.
+- **picture:** the manned door gun's angles are in `CraftView.DoorYaw`, `DoorPitch` (`door_turn_l`, `door_gun_l` when positive, `_r` when negative; `AirModel.MoveOf` leaves all four at rest). The lamp points where the chin gun does (`lamp_turn`, `lamp`); at night (`IWar.Night` from `craft.json` `cover.dark`, half), with a circle and not on its way home, it shines and needs its light on the ground, 20 m.
 - **minds:** the computer's Cover is an ordinary `Call` with the row's number, `Group` or place. Its squad stays with its commander; only a person's call takes a squad back.
 - **sound:** the chin gun is a Shot of What 22, the door gun the squads' machine gun (What 1), a rocket Shot 11, all with Body the aircraft's Number below nought, as strike's.
 
@@ -49,7 +49,9 @@ Strike (fc4cf1ea, pull request 123) is in this branch since 13 December; `CraftC
 - Rockets only for the four armoured kinds, so they aren't spent on swarms.
 - The crew leave flying bugs alone: the chin gun's rounds land on the ground.
 - Coming out of its bay it must be whole and have coal; a hit one is mended first.
-- `cover.wind` can be set from 10 (was 0), so that it can't be switched off.
+- `cover.wind` can be set from 10 (was 0), so that it can't be switched off; `cover.pause` from 0.1, `cover.loose` from 0.05. No range of cover's own lines reaches nought.
+- **What was in the code is in `craft.json` `cover` now, the same numbers:** when it begins its rounds, the least round, the map's edge, the turn back for a new circle (half its time), how near the gun must lie, the waits, how it searches, the pair of rockets and the nose's dip, the wind's height and spread, how dark it is when the lamp takes over, and what the crew pick first (`pick...`, `pods...`: metres added to or taken off a bug's way).
+- **Left in the code:** the model's places and how far its guns turn (`billygoat.vehicle.json`), the guns' pose at rest and the eye over the chin gun, the hull's share that `BlastCraft` uses too, a metre of rounding (`PastIt`), once-a-second beats, and guards.
 
 ## Report lines (files of others)
 | File | What |
@@ -65,11 +67,11 @@ Strike (fc4cf1ea, pull request 123) is in this branch since 13 December; `CraftC
 | `EffectsPart.cs`, `LiveVolumes.cs` | A cloud blown away only makes the one that stands there end sooner (`BlownAway`); it never starts one |
 | `Sight.cs` | A crew's circle is watched by `CrewEyes`. `Hides`: a cloud blown away is told to nobody who doesn't watch the place; what our own aircraft fire is never hidden from us. `Hides`: a Shot or Bolt of nobody's body is hidden from the bugs where they don't watch. Without it the bug player would be told where an unseen aircraft fires |
 | `PlaySound.cs`, `CommentPart.Happens.cs` | A cloud blown away is no new burst (Happening's Other -2) |
-| `V0310Data.cs`, `craft.json`, `settings.json`, `war.json` | 16 more numbers in `craft.cover`, each with its line; the row `cover` and its word |
+| `V0310Data.cs`, `craft.json`, `settings.json`, `war.json` | 54 more numbers in `craft.cover` (16, then 38 that stood in the code), each with its line; the row `cover` and its word |
 | `docs/ONLINE.md` 16 | What is sent; cover's line gone from 16.2. Protocol stays 9 |
 
 ## Checked
-Release build: 0 errors, 18 warnings, as main. Number check: the same 266 old faults. Save check: the one old fault (`s_postsFull`). Nothing is allocated in a tick, by reading. **Not run:** tests and the game, so nothing here was seen: not the flight round a squad, the nose's dip, the pace of its fire, nor whether a circle of 60 m feels right.
+Release build: 0 errors, 18 warnings, as main. Number check: the same 266 old faults, also after the code's numbers went into `craft.json`. Save check: the one old fault (`s_postsFull`). Nothing is allocated in a tick, by reading. **Not run:** tests and the game, so nothing here was seen: not the flight round a squad, the nose's dip, the pace of its fire, nor whether a circle of 60 m feels right.
 **Cost a tick:** without a Billygoat in the air, 64 places looked at. One over its circle: two guns' aim; twice a second each bug in its circle is asked for ours near it, trees and smoke; up to 8 rounds a second follow their line to the ground.
 
 ## The review, put right

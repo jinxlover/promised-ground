@@ -11,6 +11,9 @@ public sealed partial class BattleSim
 {
     private const string HandNoGun = "No gun to take", HandOnGround = "Not in the air", HandShotDown = "Shot down", HandLanded = "Landed", HandNoRounds = "No rounds", HandOurs = "Ours are there", HandOffArc = "Out of its reach", HandBreaks = "Dodging", HandTurning = "Turning", HandReady = "Ready";
 
+    /// <summary>The eye: over the gun's ball and behind it (m), so that the model's nose and barrel stand below the sight. It goes with the model (billygoat.vehicle.json, turret).</summary>
+    private const float ChinEyeUp = 0.55f, ChinEyeBack = 0.5f;
+
     /// <summary>The Number of the aircraft whose gun the player holds (0 none), and the one the window last asked for: asked again for one that ended, nothing happens.</summary>
     [Save.Made("the player's hands: held state, not an order; a loaded war starts with nobody driven")] private int _steerCraft, _steerCraftAsked;
     [Save.Made("the player's hands: held state")] private string _steerCraftWord = HandReady;
@@ -37,7 +40,7 @@ public sealed partial class BattleSim
     private void HandGun(int k, ref CraftSlot c, ref CoverSlot v, Vector3 ahead, Vector3 left, Vector3 up, int by)
     {
         var pivot = new Vector3(c.X, c.Y, c.Z) + ahead * ChinAhead + up * ChinUp; var (sy, cy) = MathF.SinCos(_steer.Yaw); var (sp, cp) = MathF.SinCos(_steer.Pitch); var laid = ChinLays(ref c, new Vector3(sy * cp, sp, cy * cp), ahead, left, up, out var dir); v.Burst = 0; v.Pause = 0;
-        _steerCraftEye = pivot + up * 0.55f - ahead * 0.5f; _steerCraftWay = dir; var muzzle = pivot + dir * ChinLong; var free = ChinLands(muzzle, dir, by, out var far); _steerCraftLand = muzzle + dir * far; var out1 = far >= Cv.Reach * 1.15f;
+        _steerCraftEye = pivot + up * ChinEyeUp - ahead * ChinEyeBack; _steerCraftWay = dir; var muzzle = pivot + dir * ChinLong; var free = ChinLands(muzzle, dir, by, out var far); _steerCraftLand = muzzle + dir * far; var out1 = far >= ChinMost;
         _steerCraftWord = c.Rounds <= 0 ? HandNoRounds : c.Breaks > 0 ? HandBreaks : !laid ? HandTurning : out1 ? HandOffArc : !free ? HandOurs : HandReady; if ((_steerHeld & SteerKeys.Fire) != 0 && free && c.Rounds > 0 && c.Breaks == 0 && v.Cool <= 0) ChinFires(k, ref c, ref v, pivot, dir, by);
     }
 
