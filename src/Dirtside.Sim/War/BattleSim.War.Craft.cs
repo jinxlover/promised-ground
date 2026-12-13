@@ -162,7 +162,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < _craft.Length && n < into.Length; k++)
         {
             ref readonly var c = ref _craft[k]; if (c.Number == 0 || BugEyes && !WatchedAt(c.X, c.Z) && !CraftKnown(k) /* v0.3.10 (v0310-rocket-bug) */) continue; var wounded = 0; if (c.Medics > 0 && !BugEyes) AboardCraft(c.Number, out wounded); var health = Math.Clamp(c.Hp / MathF.Max(1, CraftKindOf(c).Health), 0, 1);
-            into[n++] = new CraftView(c.Number, c.Kind, c.WasX, c.WasY, c.WasZ, c.X, c.Y, c.Z, c.Speed, c.Yaw, c.Nose, c.Roll, c.Doing, health, c.EnginesOut, c.Wheels, c.Doors, c.Firing, GunYaw: c.GunYaw, GunPitch: c.GunPitch);
+            into[n++] = new CraftView(c.Number, c.Kind, c.WasX, c.WasY, c.WasZ, c.X, c.Y, c.Z, c.Speed, c.Yaw, c.Nose, c.Roll, c.Doing, health, c.EnginesOut, c.Wheels, c.Doors, c.Firing, GunYaw: c.GunYaw, GunPitch: c.GunPitch, Packed: BugEyes ? (ushort)0 : CratesPacked(c.Number) /* v0310-picture */);
             if (!BugEyes) into[n - 1] = into[n - 1] with { Load = c.Load, Boxes = c.Boxes, Medics = c.Medics - 1, Wounded = wounded, Task = c.Task, TaskX = c.TaskX, TaskZ = c.TaskZ, TaskToX = c.TaskToX, TaskToZ = c.TaskToZ, TaskReach = c.TaskReach, TaskGroup = c.TaskSquad1 - 1, Call = c.Call, Ropes = c.Ropes, Why = c.Wait != CraftWhy.None ? c.Wait : c.Why }; /* issue 102: the bugs are told nothing of what it carries or was told */
             if (!BugEyes) MedicShown(k, ref into[n - 1]); // v0310-medics-lifter
             if (!BugEyes) CoverShown(k, ref into[n - 1]); // v0310-cover

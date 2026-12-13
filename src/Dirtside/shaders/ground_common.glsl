@@ -90,4 +90,17 @@ float gustAt(vec2 wrapped)
     float gust = textureLod(NOISE, (wrapped - frame.wind.zw * 5.8) / 64.0, 0.0).g;
     return gust * gust * 1.5;
 }
+// v0.3.10 (v0310-picture): the air our aircraft's fans throw down, outward over the ground from under each: which way and how hard at this place (picture metres, x and z), in running rings.
+// own: 0..1, so that no two blades beat together. Nothing is asked where no such aircraft is near the view.
+vec2 craftWash(vec2 at, float own)
+{
+    vec2 sum = vec2(0.0);
+    for (int i = 0; i < 4; i++)
+    {
+        vec4 w = frame.craftWind[i]; if (w.w <= 0.0) break;
+        vec2 d = at - w.xy; float off = length(d), r = off * w.z; if (r >= 1.0) continue;
+        sum += d / max(off, 0.4) * w.w * (1.0 - r * r) * (0.75 + 0.25 * sin(frame.camera.w * 15.0 - off * 1.7 + own * 2.0));
+    }
+    return sum;
+}
 #endif

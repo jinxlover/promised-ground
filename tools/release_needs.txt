@@ -2236,9 +2236,15 @@ assets/places/strip_b.place
 assets/places/strip_broken.place
 assets/places/strip_c.place
 assets/places/strip_cell.place
+assets/places/strip_cell_bars.place
+assets/places/strip_cell_bars_2.place
 assets/places/strip_cell_gone.place
 assets/places/strip_cell_hole.place
+assets/places/strip_cell_lane.place
 assets/places/strip_cell_lifted.place
+assets/places/strip_cell_line.place
+assets/places/strip_cell_line_a.place
+assets/places/strip_cell_line_b.place
 assets/places/strip_cell_mended.place
 assets/places/strip_cell_mended_2.place
 assets/places/strip_cell_torn.place
@@ -2249,6 +2255,7 @@ assets/places/strip_earth.place
 assets/places/strip_end.place
 assets/places/strip_lamp.place
 assets/places/strip_lane.place
+assets/places/strip_lane_side.place
 assets/places/strip_laying.place
 assets/places/strip_lifted.place
 assets/places/strip_link.place
@@ -2256,6 +2263,7 @@ assets/places/strip_link_2.place
 assets/places/strip_mended.place
 assets/places/strip_side.place
 assets/places/strip_side_hole.place
+assets/places/strip_sill.place
 assets/places/strip_stone.place
 assets/textures/places/25_plank.c.png
 assets/textures/places/25_plank.d.png

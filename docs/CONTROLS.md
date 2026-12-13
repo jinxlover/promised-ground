@@ -761,6 +761,7 @@ Aircraft can't be boxed, and take no group number ("No numbers for aircraft"; th
 
 **Playing the bugs:** Make tile **Snuffer** on the Great Comb's page ("Needs a Hearth", 3 at most). Right click sends it; it settles, feels and fires by itself. Right click on an aircraft in sight: that one first. Its ring shows while it is in hand.
 With its household in hand its missiles' reach shows as a dashed ring, on the land and on both maps; an aircraft under the mouse gets an orange ring and "That one first".
+Each aircraft your bugs see or feel: a red point on both maps, and an arrow at the window's edge while it is out of the view. A household under a line has an orange edge on its sign.
 **Playing the men:** a known Rocket bug stands on both maps with its picture and a dashed ring, fainter as it gets older, gone after three minutes. Only heard, its ring has fewer dashes and the big map says "near here".
 **F12, Thoughts:** on a Rocket bug also its stage, its missiles, and what it would fire at. On an aircraft (in Spectate too): what it was told and how far it is with it, its way, why it goes home or waits, its bay, what it goes for, what it has left.
 **F12, Cheats, Aircraft:** "Airstrip, hangars and aircraft here", then a click near the base: a finished strip that way round where it fits, two hangars, two Sparrows, a Billygoat and a Lifter Mach 1 ready in them, and the research for them and their loads.

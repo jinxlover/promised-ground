@@ -100,7 +100,7 @@ public sealed partial class EffectsPart : ILivePart, IFrameLights
                 case HappeningKind.Blast when h.What == DartWhat: DartSplash(c, h, at); break; // v0.3.10 (v0310-bugs-seen): wet salt and steam, no fire
                 case HappeningKind.Blast: Blast(c, h, at, bodies); break;
                 case HappeningKind.Shot when h.What is RocketShot or SalvoShot: Rocket(c, h, at); break;
-                case HappeningKind.Shot when h.What == SkyShotWhat: SkyShot(c, h, at); break; // v0.3.4 (v034-sky): a Sky gun's 30 mm round leaving (its tracer is the round's own, RoundsPart)
+                case HappeningKind.Shot when h.What is SkyShotWhat or CannonWhat /* v0.3.10 (v0310-picture): an aircraft's 30 mm: its shell is drawn flying too */: SkyShot(c, h, at); break; // v0.3.4 (v034-sky): a Sky gun's 30 mm round leaving (its tracer is the round's own, RoundsPart)
                 case HappeningKind.Shot when h.What == DartWhat: DartShot(c, h, at, bodies); break; // v0.3.10 (v0310-bugs-seen): a Rocket bug's dart leaves (EffectsPart.Darts.cs)
                 case HappeningKind.Cannon: Cannon(c, h, at); break;
                 case HappeningKind.Shot when n + 1 < all.Length && all[n + 1].Kind == HappeningKind.Cannon && all[n + 1].Body == h.Body: break; // the Ox's round: its Cannon draws the one muzzle flash (join, wave 3)
@@ -378,7 +378,7 @@ public sealed partial class EffectsPart : ILivePart, IFrameLights
         if (hit >= 0) { ref readonly var b = ref bodies[hit]; var info = c.Sim.Kinds[b.Kind]; struck = Judge(true, b.Side, info.Radius, b.Look < info.Looks.Count ? info.Looks[b.Look] : "", 0, h.Lift); }
         else struck = Judge(false, Side.Nobody, 0, "", BuildingAt(c, h.X, h.Z), h.Lift);
         var surface = struck switch { Struck.Hard => FxParticles.OnHard, Struck.Air => FxParticles.InAir, _ => FxParticles.OnGround }; var earth = struck == Struck.Hard ? Grit : Earth;
-        var puffs = !_volumes.Blast(place, h.Size, h.From, h.Lift, at, ref _d, earth); var lean = new Vector3(way.X, 0, way.Z) * 0.8f + new Vector3(_d.Range(-0.25f, 0.25f), 0, _d.Range(-0.25f, 0.25f));
+        Jolts(h, place, at); var puffs = !Clouded(h, at) /* v0.3.10 (v0310-picture) */ || !_volumes.Blast(place, h.Size, h.From, h.Lift, at, ref _d, earth); var lean = new Vector3(way.X, 0, way.Z) * 0.8f + new Vector3(_d.Range(-0.25f, 0.25f), 0, _d.Range(-0.25f, 0.25f));
         _particles.Blast(place, k * 1.12f, lean, earth * _d.Range(0.8f, 1.2f), at, ref _d, puffs, _ground, surface);
         Splinters(struck, place, k, at);
         AddFlash(place + new Vector3(0, 0.6f + k, 0), 2.5f + 4f * k, 0.08f, at);
@@ -506,7 +506,7 @@ public sealed partial class EffectsPart : ILivePart, IFrameLights
         for (var i = 0; i < MaxFlashes; i++) _flashes[i].Place += by;
     }
 
-    public void Frame(LiveContext c) { Follow(c); _volumes.Now = _particles.Now = c.Time; _bolts.Now = c.Time; _fog.Now = c.Time; _volumes.Wind = _particles.Wind = _fog.Wind = Wind; _volumes.Frames = c.Renderer.Look.Frames ?? LiveVolumes.DefaultFrames; } // v0.1.7 (item 6): the wind turns; v0.3.3 (v033-perf 3a): smoke light grids a frame
+    public void Frame(LiveContext c) { Follow(c); Sways(c); /* v0.3.10 (v0310-picture) */ _volumes.Now = _particles.Now = c.Time; _bolts.Now = c.Time; _fog.Now = c.Time; _volumes.Wind = _particles.Wind = _fog.Wind = Wind; _volumes.Frames = c.Renderer.Look.Frames ?? LiveVolumes.DefaultFrames; } // v0.1.7 (item 6): the wind turns; v0.3.3 (v033-perf 3a): smoke light grids a frame
 
     /// <summary>Muzzle light for the few best-seen guns (Build 4: rockets' motors first, two at most, and the flashes of bursts and launches among the guns); explosions and
     /// fires come after and take the rest.</summary>
