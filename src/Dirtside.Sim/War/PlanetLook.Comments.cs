@@ -20,7 +20,11 @@ public sealed partial class BattleData
     /// LeadFrom, LeadTo: when the new man in charge speaks.
     /// v0.3.10 (comments-talk), what a line's conditions mean: BugsNear, BugsSeen, FarBugs (m), ManyBugs; SmallHit, BadlyHurt (shares of his health); LowRounds, LowShells (shares of a full
     /// load); MenNear, BodiesNear (m); OneOrder: orders to several squads this close together are one order; Lasts: how long something must last before he speaks of it; RoomClear: inside so
-    /// long and no bug seen; Dusk, Dark: shares of full night; AlmostBuilt: share of a building.</summary>
+    /// long and no bug seen; Dusk, Dark: shares of full night; AlmostBuilt: share of a building.
+    /// v0.3.10 (comments-air), aircraft: StrikeNear: how far from the edge of a strike men speak of it before it lands (m); StrikeSoon: so long before it lands "here it comes"; StrikeAfter, StrikeSeen: so long after its last
+    /// burst, and how near (m), they speak of what it did. CraftSeen: how near its line a Sparrow in its run is seen coming (m). CrewSlow: an aircraft's crew speak only below this speed (m/s); CrewHit: the share of its health
+    /// one hit must take; CraftBugs: bugs this near a lifter with open doors (m). FallNear: men this near where an aircraft comes down (m); WreckNear, WreckAfter: how near its wreck (m), and how long after it struck. YardNear: how
+    /// near an aircraft its ground crew, or the men a lifter takes in, must be (m). RocketSeen: how far from our men a Rocket bug our side sees is called out (m).</summary>
     public sealed record CommentsLook(
         [property: JsonRequired] float Near, [property: JsonRequired] float Far, [property: JsonRequired] float StartShare, [property: JsonRequired] float AfterZoom,
         [property: JsonRequired] int Most, [property: JsonRequired] int MostDirect, [property: JsonRequired] float Gap, [property: JsonRequired] float GapUrgent,
@@ -44,7 +48,11 @@ public sealed partial class BattleData
         [property: JsonRequired] float BugsNear, [property: JsonRequired] float BugsSeen, [property: JsonRequired] float FarBugs, [property: JsonRequired] int ManyBugs,
         [property: JsonRequired] float SmallHit, [property: JsonRequired] float BadlyHurt, [property: JsonRequired] float LowRounds, [property: JsonRequired] float LowShells,
         [property: JsonRequired] float MenNear, [property: JsonRequired] float BodiesNear, [property: JsonRequired] float OneOrder, [property: JsonRequired] float Lasts,
-        [property: JsonRequired] float RoomClear, [property: JsonRequired] float Dusk, [property: JsonRequired] float Dark, [property: JsonRequired] float AlmostBuilt)
+        [property: JsonRequired] float RoomClear, [property: JsonRequired] float Dusk, [property: JsonRequired] float Dark, [property: JsonRequired] float AlmostBuilt,
+        // v0.3.10 (comments-air): aircraft (Play/CommentAir.cs)
+        [property: JsonRequired] float StrikeNear, [property: JsonRequired] float StrikeSoon, [property: JsonRequired] float StrikeAfter, [property: JsonRequired] float StrikeSeen, [property: JsonRequired] float CraftSeen,
+        [property: JsonRequired] float CrewSlow, [property: JsonRequired] float CrewHit, [property: JsonRequired] float CraftBugs, [property: JsonRequired] float FallNear, [property: JsonRequired] float WreckNear,
+        [property: JsonRequired] float WreckAfter, [property: JsonRequired] float YardNear, [property: JsonRequired] float RocketSeen)
     {
         /// <summary>Of <see cref="InWindow"/>, how many are kept for importance 1: never all of them, or everything else would be silent.</summary>
         [JsonIgnore] public int Kept => Math.Min(KeepFirst, InWindow - 1);
@@ -71,7 +79,10 @@ public sealed partial class BattleData
             & Check("wrecked", Wrecked, 5, 150) & Check("answerNear", AnswerNear, 2, 60) & Check("roundFrom", RoundFrom, 2, 10) & Check("roundTo", RoundTo, 0, 1.5f) & Check("leadFrom", LeadFrom, 0, 3) & Check("leadTo", LeadTo, 3, 10)
             & Check("bugsNear", BugsNear, 5, 60) & Check("bugsSeen", BugsSeen, 30, 250) & Check("farBugs", FarBugs, 20, 200) & Check("manyBugs", ManyBugs, 3, 100) & Check("smallHit", SmallHit, 0.02f, 0.5f) & Check("badlyHurt", BadlyHurt, 0.05f, 0.9f)
             & Check("lowRounds", LowRounds, 0.05f, 0.9f) & Check("lowShells", LowShells, 0.05f, 0.9f) & Check("menNear", MenNear, 1, 15) & Check("bodiesNear", BodiesNear, 5, 100) & Check("oneOrder", OneOrder, 0.5f, 10) & Check("lasts", Lasts, 0.25f, 5)
-            & Check("roomClear", RoomClear, 1, 10) & Check("dusk", Dusk, 0.2f, 0.7f) & Check("dark", Dark, 0.75f, 1) & Check("almostBuilt", AlmostBuilt, 0.5f, 0.98f);
+            & Check("roomClear", RoomClear, 1, 10) & Check("dusk", Dusk, 0.2f, 0.7f) & Check("dark", Dark, 0.75f, 1) & Check("almostBuilt", AlmostBuilt, 0.5f, 0.98f)
+            & Check("strikeNear", StrikeNear, 10, 120) & Check("strikeSoon", StrikeSoon, 2, 15) & Check("strikeAfter", StrikeAfter, 0, 15) & Check("strikeSeen", StrikeSeen, 20, 250) & Check("craftSeen", CraftSeen, 50, 1500)
+            & Check("crewSlow", CrewSlow, 5, 60) & Check("crewHit", CrewHit, 0.01f, 0.5f) & Check("craftBugs", CraftBugs, 10, 200) & Check("fallNear", FallNear, 5, 100) & Check("wreckNear", WreckNear, 10, 120)
+            & Check("wreckAfter", WreckAfter, 0, 10) & Check("yardNear", YardNear, 10, 100) & Check("rocketSeen", RocketSeen, 40, 250);
 
         private static bool Check(string name, float v, float least, float most) => v >= least && v <= most ? true : throw new InvalidDataException($"planet.json look.comments.{name}: {v} is out of range");
     }

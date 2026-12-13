@@ -32,7 +32,7 @@ public sealed partial class CommentPart
 
     public void OnTick(PlayContext c)
     {
-        if (!_on || c.War is not { } war || c.Sight is not { } sight) return; var k = Numbers(c); var far = (_direct ? k.DirectMetres : c.Camera.ViewWidthMetres * 1.2f) + 60; var far2 = far * far; int hit = -1, by = -1, shell = -1; float plugX = float.NaN, plugZ = float.NaN;
+        if (!_on || c.War is not { } war || c.Sight is not { } sight) return; var k = Numbers(c); var far = (_direct ? k.DirectMetres : c.Camera.ViewWidthMetres * 1.2f) + 60; var far2 = far * far; int hit = -1, by = -1, shell = -1; float plugX = float.NaN, plugZ = float.NaN; AirStep();
         foreach (ref readonly var h in c.Battle.Happenings)
         {
             AirTick(c, h); if (h.Kind is not (HappeningKind.Hit or HappeningKind.Death or HappeningKind.Blast or HappeningKind.Shot or HappeningKind.Fire or HappeningKind.Gas or HappeningKind.Spray or HappeningKind.Heave or HappeningKind.Wrecked)) continue;

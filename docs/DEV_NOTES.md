@@ -36,6 +36,12 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - **`recipes` are set with `Switch` (one for the building); `makes` are queued and repeated with `Make`.** An order's `what` is a place in one list or the other, and whatever asks a price by name (`RecipeIron`) must look in the right one.
 - **A call's place on the bar is not its row:** `CopyCallInfos` leaves hidden rows out. Send `CallInfo.Number`.
 - **A mark on the land drawn while a panel is open is cut off at that panel's edge** (`Ui._clip`): draw it before the first panel, or after `EndPanel`.
+- **What our men say about aircraft is in `Play/CommentAir.cs`,** and it only reads: `CraftView.Doing`, `Why` and `Task`, the calls, the bays, the wrecks, `AskNow`. A new value of those enums, or another meaning of an old one, needs a look there. A craft is its Number
+  below nought wherever a man would be his `Born`.
+- **A burst's dead name nobody:** a Hit with Other -1 right after the Blast is the burst's, and the Death of that same body after it, all in one step. A Shot or a Bolt between ends it. Forget it at the next step, and look where he died: a man who burns somewhere else is written down the same way.
+  Fire kills later, without a Blast. A rocket's Blast has its aircraft's Number below nought in Body; a shell's or a bomb's has only who pointed.
+- **A wreck comes to an online guest later than its aircraft goes** (panels 3 times a second, aircraft every frame). Look for the wreck when you need it, not in the moment the aircraft is missing.
+- **In the view through an aircraft's gun `c.DirectBody` is -1** and `c.At` is where the commander last looked. The aircraft's own place: `c.Battle.Steering().Craft`, then `CraftHand.Find`.
 - **The computer ship's research list is an order, and the next one blocks all after it** (`humanAi.research`, `HumanResearch`). A row taken out of `hidden` is learned from then on: list it only when the computer can use what it opens.
 - **Offline only:** the F12 panel. Never send thoughts online.
 - **New files the game opens** must be listed in `tools/release_needs.txt`, or the publish script can't notice they are missing. `assets/volumes` is not in git: the share has it.
