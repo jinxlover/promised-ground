@@ -20,7 +20,8 @@ public sealed partial class CommentPart : IPlayPart
         public Talk Talk; public TalkClass Class; public int Importance, Who, Man, Squad, Bug, Big, Thing, Instead, AnswerTo, Building; public bool Answer, Hasty; public Talker Is; public UInt128 True, Must; public float X, Z, Score, Began; public Vector2 Head;
         public TalkWay Way; public CommentLine? Line; public string Text;
     }
-    private struct Live { public int Who, Squad, Importance, AnswerTo, Place; public float Since; }
+    /// <summary>One who speaks. Since: from when; Left: from when his words fade (0: they don't); then he counts for nothing any more and is only told on until they are gone.</summary>
+    private struct Live { public int Who, Squad, Importance, Place; public float Since, Left; }
     private struct Said { public int Who, Squad; public Talk Talk; public bool Light; public float At; }
 
     private const int MostCues = 32; private const float Never = -1e9f, Cut = 1; // a bubble is never cut short in its first second
@@ -86,7 +87,7 @@ public sealed partial class CommentPart : IPlayPart
             var l = _live[i]; var there = false; Vector2 head = default;
             if (l.Who < 0) AirHead(c, project, l.Who, ref head, ref there);
             else if (CommentWatch.BodyOf(bodies, l.Who, ref l.Place) is >= 0 and var at) { ref readonly var b = ref bodies[at]; there = b.Act != Act.Dead && _watch.Shown(c, b) && (!_direct || Vector2.Distance(new((float)b.X, (float)b.Z), _at) < k.DirectMetres) && CommentWatch.HeadOf(c, project, b, out head); }
-            if (there && c.Labels.Tell(l.Who, head)) _live[n++] = l;
+            if (!there || l.Left > 0 && _now - l.Left > k.FadeOut) continue; if (!c.Labels.Tell(l.Who, head) && l.Left <= 0) l.Left = _now; _live[n++] = l;
         }
         Array.Clear(_live, n, _liveN - n); _liveN = n;
     }
@@ -166,13 +167,13 @@ public sealed partial class CommentPart : IPlayPart
         q.Instead = Labels.Nobody; if (!(q.Answer ? Allows(q.Importance, q.Class, k) : Allows(q.Talk, k))) return false; var ask = q.Class == TalkClass.Ask;
         if (!ask && _now - (q.Man >= 0 ? _manSaid[q.Man] : LastSaid(q.Who, int.MinValue, Talk.None)) < ManWait(q.Class, k)) return false;
         if (!ask && !q.Answer && (q.Importance != 1 && _now - ((uint)q.Squad < CommentWatch.MostSquads ? _squadSaid[q.Squad] : LastSaid(int.MinValue, q.Squad, Talk.None)) < k.SquadRest || _now - LastSaid(int.MinValue, q.Squad, q.Talk) < SquadWait(q.Class, k))) return false;
-        int his = -1, mates = 0, least = -1; for (var i = 0; i < _liveN; i++)
+        int his = -1, mates = 0, least = -1, all = 0; for (var i = 0; i < _liveN; i++)
         {
-            ref var l = ref _live[i]; if (l.Who == q.Who) return false; if (l.Squad == q.Squad) { mates++; his = i; }
+            ref var l = ref _live[i]; if (l.Who == q.Who) return false; if (l.Left > 0) continue; all++; if (l.Squad == q.Squad) { mates++; his = i; }
             if (Gives(l, ask, q.Class) && (least < 0 || l.Importance > _live[least].Importance || l.Importance == _live[least].Importance && l.Since < _live[least].Since)) least = i;
         }
         if (mates > 0 && !(q.Answer && mates == 1 && _live[his].Who == q.AnswerTo)) { if (mates > 1 || !Gives(_live[his], ask, q.Class)) return false; q.Instead = _live[his].Who; return true; } // one to a squad
-        if (_liveN < _most) return true; if (least < 0) return false; q.Instead = _live[least].Who; return true;
+        if (all < _most) return true; if (least < 0) return false; q.Instead = _live[least].Who; return true;
     }
     /// <summary>Whether this one's words give way to more important ones: quiet talk and importance 6 to urgent ones, any light one to a squad asking for aircraft, and never in their first second.</summary>
     private bool Gives(in Live l, bool ask, TalkClass to) => _now - l.Since >= Cut && (ask ? l.Importance >= 4 : to == TalkClass.Urgent && l.Importance >= 6);
@@ -187,8 +188,8 @@ public sealed partial class CommentPart : IPlayPart
     /// <summary>He found room: his bubble shows. The only place where anything is counted as said.</summary>
     private void Say(in Cue q, BattleData.CommentsLook k)
     {
-        for (var i = 0; i < _liveN; i++) if (_live[i].Who == q.Instead) { _live[i] = _live[--_liveN]; _live[_liveN] = default; break; }
-        if (_liveN < _live.Length) _live[_liveN++] = new Live { Who = q.Who, Squad = q.Squad, Importance = q.Importance, AnswerTo = q.AnswerTo, Place = q.Man >= 0 && q.Man < _watch.N ? _watch.Men[q.Man].Place : -1, Since = _now };
+        for (var i = 0; i < _liveN; i++) if (_live[i].Who == q.Instead) _live[i].Left = _now;
+        if (_liveN < _live.Length) _live[_liveN++] = new Live { Who = q.Who, Squad = q.Squad, Importance = q.Importance, Place = q.Man >= 0 && q.Man < _watch.N ? _watch.Men[q.Man].Place : -1, Since = _now };
         _said[_saidN++ % _said.Length] = new Said { Who = q.Who, Squad = q.Squad, Talk = q.Answer ? Talk.Answer : q.Talk, Light = Light(q.Class), At = _now }; if (_saidN >= 2 * _said.Length) _saidN -= _said.Length; // it stays full
         _lastAt = _now; var line = q.Line!; _lineAt[line.Id] = _now; _lastLine[(int)line.Talk] = line.Id; if (!q.Answer) { _talkAt[(int)q.Talk] = _now; if (q.Class == TalkClass.Quiet) _quietAt = _now; Spend(q, k); }
         _asked = !q.Answer && line.Answers.Length > 0 && q.Man >= 0 ? line : null; _asker = q.Who; _askerSquad = q.Squad; _askedImportance = q.Importance; _askedClass = q.Class; _answerAt = _now + float.Lerp(k.AnswerFrom, k.AnswerTo, _dice.NextSingle()); AirSaid(q);
@@ -219,7 +220,7 @@ public sealed partial class CommentPart : IPlayPart
         foreach (var l in lines)
         {
             if (!l.Fits(q.Is) || l.Slot && grief && !l.AfterDeath || q.Class != TalkClass.Ask && _now - _lineAt[l.Id] < (l.Rare ? k.RareWords : k.SameWords) * (_lastLine[(int)l.Talk] == l.Id ? 2 : 1) || l.HasBug && q.Big < 0) continue;
-            UInt128 asks = 0; var holds = true; foreach (var w in l.When) { asks |= Bit(w); if (!(holds = (q.True & Bit(w)) != 0 || Holds(c, w, ref q, k))) break; } if (!holds || (asks & q.Must) != q.Must) continue;
+            UInt128 asks = 0; var holds = true; foreach (var w in l.When) { asks |= Bit(w); if (!(holds = (q.True & Bit(w)) != 0 && w != TalkWhen.Dark /* and no lamp on him */ || Holds(c, w, ref q, k))) break; } if (!holds || (asks & q.Must) != q.Must) continue;
             var his = (l.Who & (Talker.Sergeant | Talker.Medic)) != 0; if (his && !own) { own = true; best = last = null; all = 0; } else if (own && !his) continue;
             if (q.Hasty && best is not null) { if (l.Words > best.Words) continue; if (l.Words < best.Words) { best = null; all = 0; } }
             if (_lastLine[(int)l.Talk] == l.Id) { last = l; continue; } var weight = l.Who == Talker.Anyone ? 1f : 2f; all += weight; if (_dice.NextSingle() * all < weight) best = l;

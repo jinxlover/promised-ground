@@ -46,7 +46,7 @@ public sealed partial class CommentPart
                     var m = _watch.ById(h.Body); hit = h.Body; by = h.Other >= 0 ? h.Other : shell; if (m < 0) break; _hitAt = _fightAt = _now; ref var man = ref _watch.Men[m]; _watch.Squads[man.Squad].Fought = true;
                     Thinks(Talk.Hit, man.Born, man.Squad, x, z, h.Size <= k.SmallHit ? Bit(TalkWhen.SmallHit) : 0, k, other: h.Other); break;
                 }
-                case HappeningKind.Death: Died(h, hit == h.Body ? by : -1, x, z, k); break;
+                case HappeningKind.Death: Died(h, hit == h.Body && !war.Hides(h) ? by : -1, x, z, k); break; // a bug that died where nobody looks: nobody knows
                 case HappeningKind.Fire: if (!war.Hides(h)) Thinks(Talk.BurnOrGas, 0, -1, x, z, Bit(TalkWhen.Fire), k, near: h.Size / 2); break;
                 case HappeningKind.Gas: if (!war.Hides(h)) Thinks(Talk.BurnOrGas, 0, -2, x, z, Bit(TalkWhen.Gas), k, near: h.Size); break;
                 case HappeningKind.Spray: if (!war.Hides(h)) Thinks(Talk.BurnOrGas, 0, -3, x, z, 0, k, near: h.Size); break;
@@ -95,7 +95,7 @@ public sealed partial class CommentPart
     {
         if (m.Cares && !w.Cares && m.Role == RoleMedic)
         {
-            var p = _watch.Patient(m); if (p >= 0) Thinks(Talk.MedicArrives, m.Born, m.Squad, m.X, m.Z, (m.Act == Act.DragMan ? Bit(TalkWhen.Dragging) : Bit(TalkWhen.Treating)) | (_watch.Men[p].PartsLost != 0 ? Bit(TalkWhen.LimbGone) : 0), k);
+            var p = _watch.Patient(m); if (p >= 0) Thinks(Talk.MedicArrives, m.Born, m.Squad, m.X, m.Z, (m.Act == Act.DragMan ? Bit(TalkWhen.Dragging) : Bit(TalkWhen.Treating)) | ((_watch.Men[p].PartsLost & 0b11110) != 0 /* an arm or a leg; bit 0 is his rifle */ ? Bit(TalkWhen.LimbGone) : 0), k);
         }
         if (w.Act is Act.SetDown or Act.CrateLower) Thinks(Talk.Hauling, m.Born, m.Squad, m.X, m.Z, Bit(TalkWhen.JustSetDown), k, lasts: StillTrue);
         if (w.Act == Act.Dig && _watch.Squads[m.Squad].Diggers == 0 && Group(c, m.Squad) is not { Doing: "Digging in" }) Thinks(Talk.Digging, m.Born, m.Squad, m.X, m.Z, Bit(TalkWhen.JustDone), k, lasts: StillTrue);

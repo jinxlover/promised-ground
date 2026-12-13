@@ -9,7 +9,7 @@ namespace Dirtside.Play;
 public sealed partial class CommentPart
 {
     private enum Whom : byte { Anyone, Mates, MatesNotMedic }
-    private readonly RoundView[] _rounds = new RoundView[256]; private readonly LightView[] _lights = new LightView[128];
+    private readonly RoundView[] _rounds = new RoundView[1024]; private readonly LightView[] _lights = new LightView[128];
 
     private Cue About(Talk talk, BattleData.CommentsLook k) { var t = _lines.Of(talk); return new Cue { Talk = talk, Class = t.Class, Importance = t.Importance, Man = -1, Bug = -1, Big = -1, Building = -1, Instead = Labels.Nobody, AnswerTo = Labels.Nobody, Text = "" }; }
 
