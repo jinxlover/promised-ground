@@ -2280,6 +2280,20 @@ assets/ui/icons/strip.airstrip.png
 assets/ui/icons/strip.cut.png
 assets/ui/icons/strip.hangar.png
 assets/ui/icons/strip.mend.png
+# v0.3.10 (v0310-art-crew): the flyers and the hangar crew
+assets/models/soldier_flyer.body.json
+assets/models/soldier_flyer.glb
+assets/models/worker_hangar.body.json
+assets/models/worker_hangar.glb
+assets/models/worker_hangar.gore.glb
+assets/textures/models/soldier_flyer/body/Diffuse.png
+assets/textures/models/soldier_flyer/body/arm.png
+assets/textures/models/soldier_flyer/body/nor_gl.png
+assets/textures/models/soldier_flyer/body/paint.png
+assets/textures/models/worker_hangar/body/Diffuse.png
+assets/textures/models/worker_hangar/body/arm.png
+assets/textures/models/worker_hangar/body/nor_gl.png
+assets/textures/models/worker_hangar/body/paint.png
 # v0.3.10 (the ship's bombing craft made again; tools/blender/air_ship.py): drawn by Flight/AirPart.Ship.cs.
 assets/models/flight_craft.body.json
 assets/models/flight_craft.vehicle.json

@@ -607,6 +607,18 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
 - `CraftDo` move its route: toX, toZ the far end (x, z if those are 0); refused for an aircraft without one. `CraftDo` come home: in the air it turns with whoever is aboard; on the ground they get out; a route is over wherever its aircraft is, also when it was on its way home already.
 - `Why` StripBusy ("Waiting to land") also while another lifter has the only landing place; RocketBug or NoRoom on one in its bay: a Lift waits or was given up for that.
 
+**A lifter with a Medic team** (v0310-medics-lifter; the ship's guest only, but for the men on the ground).
+- Aboard: `Move` with `what` 2 at the aircraft's own place, of a Medic team; also while it flies (the place it has at that moment). Ask 4 CanEnter answers for it: `EnterGuess.Craft` (at the record's end) is the aircraft's Number in every answer
+  about one, refusals too, and 0 in all others. Can: they go aboard. Why not: "Use Lift" (any other squad, on one that stands), "Has a Medic team", "They are aboard", "Get them out first", "Nobody left to go in".
+- Off: `CraftDo` medics out, or any order to the team: done at once while none of it is aboard or at work round the aircraft, else the next time that stands at home. `CraftView.Medics` is the team while one of it is aboard or it works round its aircraft; a team on its way there isn't named yet. `CraftDo` medics out without a team: nothing.
+- `CraftView` on its own flight: Task 6. TaskX, TaskZ where the wounded lie; TaskToX, TaskToZ where it is going now: there, then to the beds. TaskReach: how many are still to be brought in (no circle), 0 once it has left them.
+  Wounded: how many are aboard. No new field.
+- `CraftWhy`, at its end: TooFar (32), BugsNearThem (33), RocketNearThem (34), OurFireThere (35): why it goes home, waits over them, or (in its bay, with a team) leaves wounded men alone for now.
+- `Act` BearWait, StretcherOnLow, StretcherOnHigh, StretcherOffLow, StretcherOffHigh and StretcherHeld are sent now: two of the team and the man on the stretcher, at a rack. All three have `Where` 7 from the foot of the ramp on.
+  Their stretcher is in the stretchers' list, with Front and Back the one toward the nose and the one toward the tail.
+- A `Tend` order to a team that is aboard or at work round its aircraft: that goes for the man next, however light his wound.
+- `CraftDo` come home with wounded aboard: it brings them to their beds first (Task 6 goes on, `Why` is Told), and goes home then. Once its team is gone it is an ordinary lifter again.
+
 **A sergeant's request, and Sparrows kept up** (v0310-asks; the ship's guest only).
 - `AskNow`: the rules move its line while he asks, as the bugs move; Load may change with it. X, Z and ToX, ToZ the same: a place, or a click on a known Rocket bug (the strike's line is then in the answer below). Until is the radio line's end (25 s); the
   mark's is Since + `craft.asks.marked` (60 s), and until then it can be sent. Asking becomes Sent (it was sent), Answered (a strike, a circle or a supply route of the player's own comes there, or a lifter with medics) or Over.
@@ -679,14 +691,7 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 
 **lift (82):** nothing more on the wire. (16.1.)
 
-**medics' lifter (83)**
-- Going aboard is found in one place, `EnterAt` (`War/BattleSim.War.Garrison.cs`), which knows bunkers, buildings with rooms and trucks: teach **it** the Lifter Mach 1. Teach only `CanEnter` and the pointer says "Medics aboard" while the
-  order becomes a plain walk.
-- **Fault to avoid:** whoever asks `EnterAt` takes "no truck" to mean a building and reads it unasked. An aircraft needs its own answer and its own branch in `Enter` (the order), `EnterPosts` (the ghosts), `CanEnter` (ask 4, so a guest
-  gets the words too) and `EnterTarget`. For a Medic team only; any other squad gets its refusal.
-- **Every answer about an aircraft carries its Number in `EnterGuess.Craft`** (hand, 16.1), also a refusal ("Use Lift"): until it does, the window shows nothing of going aboard and a right click there stays a plain walk. The order is one
-  `Move` with `what` 2 for one Medic team, x, z the aircraft's own place at that moment (ToX, ToZ of its `CraftView`), also when it is in the air. "Medics out" shows on its panel as soon as `CraftView.Medics` names a team.
-- `Act` for a stretcher at the ramp. Fills Medics, Wounded and Task 6.
+**medics' lifter (83):** nothing more on the wire. (16.1.)
 
 **asks (84): in the code**, both halves: the rules, and the window's line, marks and Keep up (hand). Nothing more on the wire. (16.1.)
 

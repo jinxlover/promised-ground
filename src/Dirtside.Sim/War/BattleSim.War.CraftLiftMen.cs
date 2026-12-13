@@ -4,11 +4,13 @@ namespace Dirtside.Sim.Battle;
 
 /// <summary>v0310-lift: what a man aboard a Lifter Mach 1 does. Sits: in his seat, or lying in a rack. GoesIn: up the ramp to his seat. ToDoor: from his seat to the door he ropes from. RopeOut, RopeDown: onto the rope and down it.
 /// WalksOut: out of his seat and out. RollsIn, RollsOut: on a stretcher, over the floor's rollers. Kept in saves: append only.</summary>
-internal enum TripDoes : byte { Sits, GoesIn, ToDoor, RopeOut, RopeDown, WalksOut, RollsIn, RollsOut }
+/// <remarks>v0310-medics-lifter, for the team of a medics' lifter: ToSeat, ToRamp: from a rack to his seat, or out by the ramp; ToRack: from his seat to a rack's end. RackIn, RackOut: one of the three of a stretcher that is carried up and put
+/// on its rack, or taken off it and carried down (TripMan.Way says which of them). From ToSeat on: MedicMoves, BattleSim.War.CraftMedicsRack.cs.</remarks>
+internal enum TripDoes : byte { Sits, GoesIn, ToDoor, RopeOut, RopeDown, WalksOut, RollsIn, RollsOut, ToSeat, ToRamp, ToRack, RackIn, RackOut }
 
 /// <summary>v0310-lift, by man. T: seconds he has been at it. F, R, U: where he is in the aircraft's frame (metres forward of its middle, to its right, up from its skids). FromF, FromR: where he stood when he began. Way: his
 /// rope, or the way he goes out by. There: he was brought where his squad goes.</summary>
-internal struct TripMan { public TripDoes Does; public float T, F, R, U, FromF, FromR; public byte Way; public bool There; }
+internal struct TripMan { public TripDoes Does; public float T, F, R, U, FromF, FromR; public byte Way; public bool There; /* v0310-medics-lifter: how the stretcher lay when they came to the ramp with it (radians from the aircraft's nose) */ public float Turn; }
 
 // v0.3.10 (v0310-lift, issue 82): the men aboard a Lifter Mach 1, between the ground, their seats and the ropes. A man aboard (WhereIs.Aircraft) is moved here, on his own thread, writing only himself (TripRides, from
 // FliesAlong); when he begins the next thing, and when he is in or out, is decided on one thread (the trips: BattleSim.War.CraftLift.cs). A man on the ground who is being fetched queues behind the ramp (TripWalks).
@@ -27,7 +29,7 @@ public sealed partial class BattleSim
     /// <summary>Where a lifter comes down now, or stands: our men keep off it.</summary>
     [Save.Made("gathered again each tick")] private readonly Vector2[] _padAt = new Vector2[8]; [Save.Made("how many")] private int _padN;
 
-    private void TripSize() { if (_tripMan.Length != FirstBug) _tripMan = new TripMan[FirstBug]; if (_tripOf.Length != _squads.Length) _tripOf = new int[_squads.Length]; if (_tripSays.Length != _squads.Length) _tripSays = new byte[_squads.Length]; }
+    private void TripSize() { if (_tripMan.Length != FirstBug) Array.Resize(ref _tripMan, FirstBug); if (_tripOf.Length != _squads.Length) Array.Resize(ref _tripOf, _squads.Length); if (_tripSays.Length != _squads.Length) Array.Resize(ref _tripSays, _squads.Length); } // what is in them stays
 
     // ---- The aircraft's places, in its own frame: X forward, Y up from its skids, Z to its right
 
@@ -74,7 +76,7 @@ public sealed partial class BattleSim
     }
     /// <summary>0, 1: the ramp's left and right file; 2, 3: the left and the right door.</summary>
     private static int WayOut(int seat) => (seat < 6 ? 2 : 0) + (seat & 1);
-    private static int PathRack(int rack, Span<Vector3> p) { var to = RackAt(rack); p[0] = new(RampEnd - RollBack, RollHigh, 0); p[1] = new(RampTop, Deck + 0.1f, 0); p[2] = new(to.X, Deck + 0.12f, 0); p[3] = new(to.X, to.Y, to.Z * 0.6f); p[4] = to; return 5; }
+    private static int PathRack(int rack, Span<Vector3> p) { if (rack < 0) /* one who sits: to his seat, not to a rack */ { var s = SeatAt(rack + RackSeat); p[0] = new(RampEnd - RollBack, RollHigh, 0); p[1] = new(RampTop, Deck + 0.1f, 0); p[2] = new(s.X, Deck + 0.12f, 0); p[3] = new(s.X, Deck + 0.12f, s.Z * 0.6f); p[4] = new(s.X, Deck + 0.12f, s.Z); return 5; } var to = RackAt(rack); p[0] = new(RampEnd - RollBack, RollHigh, 0); p[1] = new(RampTop, Deck + 0.1f, 0); p[2] = new(to.X, Deck + 0.12f, 0); p[3] = new(to.X, to.Y, to.Z * 0.6f); p[4] = to; return 5; }
     private static int PathDoor(int seat, int rope, Span<Vector3> p) { var (f, r) = RopeAt(rope); var from = SeatAt(seat); p[0] = from; p[1] = new(from.X, Deck, MathF.Sign(r) * 0.3f); p[2] = new(f, Deck, MathF.Sign(r) * 0.6f); p[3] = new(f, Deck, MathF.Sign(r) * SillAside); return 4; }
 
     private static float PathLong(ReadOnlySpan<Vector3> p) { var l = 0f; for (var k = 1; k < p.Length; k++) l += Vector3.Distance(p[k - 1], p[k]); return l; }
@@ -100,10 +102,11 @@ public sealed partial class BattleSim
             case TripDoes.ToDoor: { var n = PathDoor(b.Port, m.Way, p); var l = PathLong(p[..n]); at = PathAt(p[..n], m.T * InPace, out way); act = m.T * InPace < l ? Act.Walk : Act.AtPost; b.Job = BodyJob.Roping; break; }
             case TripDoes.RopeOut: { var (f, r) = RopeAt(m.Way); at = new(f, Deck, MathF.Sign(r) * (SillAside + RopeAhead * Math.Clamp((m.T - RopeHands) / RopeHands, 0, 1))); way = new(0, r); act = Act.RopeOut; b.Job = BodyJob.Roping; break; }
             case TripDoes.RopeDown: { var (f, r) = RopeAt(m.Way); at = new(f, Deck - RopeHangs - m.T * MathF.Max(0.5f, _d.Lifting.RopePace), MathF.Sign(r) * (SillAside + RopeAhead)); way = new(0, r); act = Act.RopeSlide; b.Job = BodyJob.Roping; break; }
+            case >= TripDoes.ToSeat: act = MedicMoves(b, m, out at, out way); if (m.Does is TripDoes.RackIn or TripDoes.RackOut) b.Job = BodyJob.CarryingStretcher; break; // v0310-medics-lifter
             default:
                 if (b.Port >= RackSeat) { at = RackAt(b.Port - RackSeat); act = Act.OnStretcher; } else { at = SeatAt(b.Port); way = new(0, b.Port >= LifterSeats ? 0 : -at.Z); if (way.Y == 0) way.X = 1; } break;
         }
-        m.F = at.X; m.U = at.Y; m.R = at.Z; var to = OnField(c, at.X, at.Z); float n0 = MathF.Sin(c.Yaw), s0 = MathF.Cos(c.Yaw); var yaw = lies ? c.Yaw : MathF.Atan2(n0 * way.X - s0 * way.Y, s0 * way.X + n0 * way.Y);
+        m.F = at.X; m.U = at.Y; m.R = at.Z; var to = OnField(c, at.X, at.Z); float n0 = MathF.Sin(c.Yaw), s0 = MathF.Cos(c.Yaw); var yaw = lies && m.Does < TripDoes.ToSeat ? c.Yaw : MathF.Atan2(n0 * way.X - s0 * way.Y, s0 * way.X + n0 * way.Y);
         var far = Dist(to.X, to.Y, b.X, b.Z) / Dt; if (far < 60) { b.VX = (to.X - b.X) / Dt; b.VZ = (to.Y - b.Z) / Dt; } else { b.VX = (c.X - c.WasX) / Dt; b.VZ = (c.Z - c.WasZ) / Dt; } b.X = b.LastX = to.X; b.Z = b.LastZ = to.Y;
         b.Yaw = b.AimYaw = m.Does is TripDoes.Sits ? yaw : Turn(b.Yaw, yaw, 8 * Dt); b.Press = 0; b.Up = false; b.SinceMoved = b.Held = 0; if (lies && act == Act.Ride) { Do(ref b, Act.Ride); return true; } Do(ref b, act); return true;
     }
@@ -112,18 +115,18 @@ public sealed partial class BattleSim
     private float AboardHigh(int i, in Body b)
     {
         var k = CraftAt(b.Within); if (k < 0 || _craft[k].Kind != CraftKind.LifterMach1 || (uint)i >= (uint)_tripMan.Length) return AboardLift(b); ref readonly var c = ref _craft[k]; ref readonly var m = ref _tripMan[i];
-        var u = b.Act == Act.OnStretcher ? m.U - RackPoles + _d.Medics.Bed : m.U; return MathF.Max(0, HullHigh(c, m.F, m.R, u) - _g.Drawn(b.X, b.Z));
+        var lying = b.Act is Act.OnStretcher or Act.StretcherHeld; if (OffTheRamp(m, lying) is var off and >= 0) return off; /* v0310-medics-lifter */ var u = lying ? m.U - RackPoles + _d.Medics.Bed : m.U; return MathF.Max(0, HullHigh(c, m.F, m.R, u) - _g.Drawn(b.X, b.Z));
     }
 
     /// <summary>Man, for one on his feet on the ground: is his squad being fetched, or does he stand where a lifter comes down? True: he is at it.</summary>
-    private bool TripWalks(int i, ref Body b, Squad q, ref Task t) => (uint)i < (uint)_tripMan.Length && i != _steerI && (Fetched(i, ref b, q, ref t) || _padN > 0 && KeepsClear(ref b, i, q, ref t));
+    private bool TripWalks(int i, ref Body b, Squad q, ref Task t) => (uint)i < (uint)_tripMan.Length && i != _steerI && (Fetched(i, ref b, q, ref t) || TeamComes(i, ref b, q) /* v0310-medics-lifter */ || _padN > 0 && KeepsClear(ref b, i, q, ref t));
 
     /// <summary>StepTrips, once a tick: the places where a lifter is about to come down, comes down, or stands.</summary>
     private void PadsNow()
     {
         _padN = 0; for (var t = 0; t < _trips.Length && _padN < _padAt.Length; t++)
         {
-            ref readonly var p = ref _trips[t]; if (p.Number == 0 || CraftAt(p.Craft) is not (var k and >= 0)) continue; ref readonly var c = ref _craft[k]; if (!IsLifter(c)) continue; var at = p.Stage is TripStage.Lands or TripStage.Boards ? new Vector2(p.FromX, p.FromZ) : new Vector2(p.ToX, p.ToZ);
+            ref readonly var p = ref _trips[t]; if (p.Number == 0 || p.Kind == TripKind.Team /* v0310-medics-lifter: it stands in its bay */ || CraftAt(p.Craft) is not (var k and >= 0)) continue; ref readonly var c = ref _craft[k]; if (!IsLifter(c)) continue; var at = p.Stage is TripStage.Lands or TripStage.Boards ? new Vector2(p.FromX, p.FromZ) : new Vector2(p.ToX, p.ToZ);
             if (p.Stage is TripStage.Lands or TripStage.Boards or TripStage.Puts or TripStage.Brings or TripStage.Unloads || p.Stage == TripStage.Goes && !p.Ropes) { if (Dist(c.X, c.Z, at.X, at.Y) < (Aloft(c) ? _d.Lifting.Over : StandsAt)) _padAt[_padN++] = at; }
         }
     }
@@ -133,7 +136,7 @@ public sealed partial class BattleSim
     /// free where the last one's men have just got out.</summary>
     private bool KeepsClear(ref Body b, int i, Squad q, ref Task t)
     {
-        if (q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || q.Enter >= 0 || b.InTrench || t.Duty is Duty.Fetch or Duty.Help or Duty.Build) return false; var clear = _d.Lifting.Square / 2 + _d.Lifting.Clear; float sx = 0, sz = 0; var many = 0; var inside = -1; var post = -1;
+        if (q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || q.Enter >= 0 || b.InTrench || t.Duty is Duty.Fetch or Duty.Help or Duty.Build || AtItsLifter(q) /* v0310-medics-lifter */) return false; var clear = _d.Lifting.Square / 2 + _d.Lifting.Clear; float sx = 0, sz = 0; var many = 0; var inside = -1; var post = -1;
         for (var n = 0; n < _padN; n++) { var at = _padAt[n]; var d = Dist(b.X, b.Z, at.X, at.Y); if (d < clear) inside = n; if (d < clear + ClearMore) { var w = 1 / MathF.Max(1, d * d); sx += (b.X - at.X) * w; sz += (b.Z - at.Y) * w; many++; } if (Dist(t.X, t.Z, at.X, at.Y) < clear) post = n; }
         if (inside >= 0)
         {
@@ -150,10 +153,16 @@ public sealed partial class BattleSim
         if (p.Stage == TripStage.Boards && CraftAt(p.Craft) is var k and >= 0)
         {
             ref readonly var c = ref _craft[k]; var place = 0; for (var o = 0; o < Infantry; o++) { if (_tripOf[o] != p.Number) continue; var sq = _squads[o]; for (var j = sq.First; j < sq.First + sq.Count && !(o == q.I && j >= i); j++) if (CanBoard(j, _b[j])) place++; if (o == q.I) break; }
-            var at = OnField(c, RampEnd - QueueBack - place / 2 * _d.Lifting.Queue, (place & 1) == 0 ? -RampAside : RampAside); InFrame(c, b.X, b.Z, out var f, out var r); var goes = f > RampEnd - HullSlack; if (goes) { var side = r < 0 ? -HullAside : HullAside; at = MathF.Abs(r) < HullNear ? OnField(c, MathF.Min(f, HullNose), side) : OnField(c, RampEnd - HullTail, side); } /* round its hull, never through it */ b.Job = BodyJob.Boarding; if (GoTo(i, ref b, at.X, at.Y, -1, run, goes ? 0.8f : 0.4f)) { Move(i, ref b, 0, 0, false); b.Yaw = Turn(b.Yaw, c.Yaw, 4 * Dt); Do(ref b, Act.Idle); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return true;
+            Queues(i, ref b, c, place, run); return true;
         }
         if (p.Runs > 0) Waits(ref t, p, _d.Lifting); return false;
         static bool Waits(ref Task t, in TripSlot p, BattleData.LiftingData d) { const float turn = 1.5f; /* radians: not all of them in one line */ var a = t.X * 0.7f + t.Z; /* any number of his own */ var wide = MathF.Max(0.1f, d.LeftWide); var r = d.LeftWait + MathF.Abs(a) % wide; var way = MathF.Atan2(t.X - p.FromX, t.Z - p.FromZ); if (t.Duty == Duty.Hold && Dist(t.X, t.Z, p.FromX, p.FromZ) < d.LeftWait + wide + 1) return false; t.X = p.FromX + MathF.Sin(way + a % turn) * r; t.Z = p.FromZ + MathF.Cos(way + a % turn) * r; t.Duty = Duty.Hold; t.Node = -1; t.Other = -1; t.Way = 0; return false; }
+    }
+
+    /// <summary>To his place in the queue behind the ramp of a lifter that stands open, two abreast; from before it round its hull, never through it.</summary>
+    private void Queues(int i, ref Body b, in CraftSlot c, int place, float run)
+    {
+        var at = OnField(c, RampEnd - QueueBack - place / 2 * _d.Lifting.Queue, (place & 1) == 0 ? -RampAside : RampAside); InFrame(c, b.X, b.Z, out var f, out var r); var goes = f > RampEnd - HullSlack; if (goes) { var side = r < 0 ? -HullAside : HullAside; at = MathF.Abs(r) < HullNear ? OnField(c, MathF.Min(f, HullNose), side) : OnField(c, RampEnd - HullTail, side); } /* round its hull, never through it */ b.Job = BodyJob.Boarding; if (GoTo(i, ref b, at.X, at.Y, -1, run, goes ? 0.8f : 0.4f)) { Move(i, ref b, 0, 0, false); b.Yaw = Turn(b.Yaw, c.Yaw, 4 * Dt); Do(ref b, Act.Idle); } else Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run);
     }
 
     /// <summary>He could go aboard now: on his feet, steady, on the ground, held by nothing, not told by hand.</summary>
@@ -218,7 +227,7 @@ public sealed partial class BattleSim
         static bool SameSide(int seat, int rope) => (seat & 1) == 0 == rope < 2;
     }
     /// <summary>For the medics' lifter (83): one of the Medic team that lives aboard it: no trip lets him out, and he keeps his seat.</summary>
-    private bool FliesHer(in Body b) => CraftAt(b.Within) is var k and >= 0 && _craft[k].Medics > 0 && b.Group == _craft[k].Medics - 1;
+    private bool FliesHer(in Body b) => !b.Down && !b.Asleep /* wounded, he is brought in like any other */ && CraftAt(b.Within) is var k and >= 0 && _craft[k].Medics > 0 && b.Group == _craft[k].Medics - 1;
 
     partial void LiftClears(KeptBy what, int at, int from)
     {
