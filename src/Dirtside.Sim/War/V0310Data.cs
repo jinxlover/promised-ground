@@ -59,7 +59,19 @@ public sealed partial class BattleData
         float Orbit = 0.5f, float Enough = 0.5f, float Look = 0.5f, float Rate = 8, int Burst = 12, float Pause = 1.5f, float GunTurn = 90, float Loose = 0.35f,
         /* v0310-cover: rockets: nearest (m), s between two pairs, how near a burst may come to ours (m). The door gun: reach (m), rounds of it that take one of the chin gun's, s to change sides.
            The lamp: the ground it lights (m). The wind: s after which a cloud under it is gone */
-        float RocketLeast = 60, float RocketPause = 4, float RocketClear = 10, float DoorReach = 150, int DoorShare = 10, float DoorSwap = 3, float Lamp = 20, float Blows = 6);
+        float RocketLeast = 60, float RocketPause = 4, float RocketClear = 10, float DoorReach = 150, int DoorShare = 10, float DoorSwap = 3, float Lamp = 20, float Blows = 6,
+        /* v0310-cover, out of the code. Its rounds: a shorter drag is a click (m); no tighter round (m); so near to them it begins them (m); off the map's edge beside a ring (m); the share of its time up to which it turns round for
+           a new circle; how dark it is when its crew go by the lamp; whose its hits are: our men so near the circle (m); shown as firing (s) */
+        float Drag = 10, float RoundLeast = 15, float Joins = 60, float Edge = 30, float TurnBack = 0.5f, float Dark = 0.5f, float MenNear = 60, float Shows = 0.5f,
+        /* the guns: the wait when ours are in the way (s); laid (degrees); how far on past their reach rounds fly (times); with no bug there: how fast it wanders (radians a second) over how much of the circle; the door gun turns
+           (degrees a second); the push it has lost at the end of its way (share) */
+        float Held = 0.5f, float Laid = 1.5f, float Farther = 1.15f, float Search = 0.35f, float SearchWide = 0.7f, float DoorLaid = 2, float DoorTurn = 120, float DoorFarther = 1.4f, float DoorWeakens = 0.3f,
+        /* rockets: between the two of a pair (s), too near (m), laid to the side and in height, how far and how fast its nose dips (radians); when it has stopped (m/s, m); how long it hangs still, and waits after that in vain (s).
+           The wind: from below (m), metres over the ground for each m/s */
+        float RocketPair = 0.35f, float RocketNear = 5, float RocketLaid = 0.05f, float RocketDip = 0.12f, float DipDown = 0.5f, float DipUp = 0.3f, float DipRate = 1.5f, float Stopped = 0.6f, float StoppedNear = 0.3f, float Faces = 20, float GaveUp = 10, float WindHigh = 45, float WindSpread = 0.28f,
+        /* what the crew pick: the nearest to the middle of the circle first; these are added or taken off, in metres: the way from the aircraft (share), a Rocket bug, other armour, the one they fire at, a turn of the gun (a
+           radian), the other door; for rockets: a Rocket bug, the one it has turned to */
+        float PickFar = 0.2f, float PickRocket = 60, float PickBig = 20, float PickSame = 15, float PickTurn = 8, float PickSwap = 25, float PodsRocket = 400, float PodsSame = 60);
     /// <summary>A Lifter Mach 1 on a trip.</summary>
     public sealed record LiftingData(int Seats = 12, int Stretchers = 4, int Sitting = 6, int Crates = 2, float Ground = 20, float Square = 16, float Hole = 6, float RopeUp = 8,
         float RopeTime = 12, int Ropes = 4, int Bugs = 10, float BugsNear = 60, float Wait = 60, float RouteShare = 0.5f, int RouteWounded = 1);

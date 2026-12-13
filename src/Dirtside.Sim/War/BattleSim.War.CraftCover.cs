@@ -39,6 +39,8 @@ public sealed partial class BattleSim
 
     private readonly CoverSlot[] _cover = new CoverSlot[MostCraft];
     private BattleData.CoverData Cv => _d.Cover;
+    /// <summary>A metre past a line that is asked for again later, so that rounding never puts it on the wrong side. No size of anything.</summary>
+    private const float PastIt = 1;
 
     /// <summary>THE RULE, and the only place it stands: a Billygoat that went home (to reload, hit, or driven off by a Rocket bug) goes back to its circle by itself until the player stops it. If one click is to be one visit:
     /// false, and nothing else changes.</summary>
@@ -83,8 +85,8 @@ public sealed partial class BattleSim
     {
         x = o.X; z = o.Z; why = ""; squad = -1; if (o.Group >= 0) { squad = o.Group < Infantry ? StillThere(o.Group) : -1; if (squad < 0) { why = CoverNoSquad; return false; } x = _squads[squad].X; z = _squads[squad].Z; SquadMiddle(_squads[squad], ref x, ref z); } var edge = _g.Half - 2; if (float.IsFinite(x + z) && MathF.Abs(x) <= edge && MathF.Abs(z) <= edge) return true; why = CallOffMap; return false;
     }
-    /// <summary>The circle's radius is how far the order was dragged, held to craft.cover's limits; under 10 m: the first size.</summary>
-    private float CoverRound(in Told o) { var d = Dist(o.X, o.Z, o.ToX, o.ToZ); var least = MathF.Max(5, MathF.Min(Cv.CircleLeast, Cv.CircleMost)); return Math.Clamp(d < 10 || !float.IsFinite(d) ? Cv.Circle : d, least, MathF.Max(least, Cv.CircleMost)); }
+    /// <summary>The circle's radius is how far the order was dragged, held to craft.cover's limits; under cover.drag metres: the first size.</summary>
+    private float CoverRound(in Told o) { var d = Dist(o.X, o.Z, o.ToX, o.ToZ); var least = MathF.Max(5, MathF.Min(Cv.CircleLeast, Cv.CircleMost)); return Math.Clamp(d < Cv.Drag || !float.IsFinite(d) ? Cv.Circle : d, least, MathF.Max(least, Cv.CircleMost)); }
     /// <summary>Somebody of it is there: on his feet (also in a bunker, on a truck, in an aircraft), or, with up false, lying where he fell: not being carried, not in a bed, on a truck or in an aircraft.</summary>
     private bool SquadThere(Squad q, bool up)
     {
@@ -126,7 +128,7 @@ public sealed partial class BattleSim
     private int EnoughRounds => Math.Max(1, (int)(Cv.Rounds * Math.Clamp(Cv.Enough, 0.01f, 1)));
 
     /// <summary>On its way home it can turn round for a new circle at once: not hit, rounds and clinker left, its time not over, and not coming down already.</summary>
-    private bool CanTurnBack(int k) { ref readonly var c = ref _craft[k]; return c.Home && Aloft(c) && c.EnginesOut == 0 && c.Breaks == 0 && c.Aim != CraftAim.Land && c.Rounds >= EnoughRounds && c.Boxes > 0 && _cover[k].Over < Cv.Over / 2 && c.Hp >= CraftKindOf(c).Health * _d.Craft.HurtHome; }
+    private bool CanTurnBack(int k) { ref readonly var c = ref _craft[k]; return c.Home && Aloft(c) && c.EnginesOut == 0 && c.Breaks == 0 && c.Aim != CraftAim.Land && c.Rounds >= EnoughRounds && c.Boxes > 0 && _cover[k].Over < Cv.Over * Cv.TurnBack && c.Hp >= CraftKindOf(c).Health * _d.Craft.HurtHome; }
 
     private static void TurnsBack(ref CraftSlot c) { c.Home = false; c.Why = c.Wait = CraftWhy.None; c.Held = 0; c.Aim = CraftAim.Stay; }
 
@@ -195,7 +197,7 @@ public sealed partial class BattleSim
     {
         CoverTask(ref c, v); if (c.Aim == CraftAim.Land || c.Doing == CraftDoing.Climbing || c.Breaks > 0) { v.Faces = 0; return; } if (v.Near) v.Over += Dt;
         if (v.Over >= Cv.Over || c.Rounds <= 0) { v.Faces = 0; HomeCraft(k, CraftWhy.Reload); return; } if (!CoverStand(v, out var at, out var round)) { v.Faces = 0; HomeCraft(k, CraftWhy.RocketBug); return; }
-        if (v.Faces > 0) return; /* it hangs still, nose to an armoured bug (CoverGuns) */ if (Dist(c.X, c.Z, at.X, at.Y) > round + 60) { if (c.Aim != CraftAim.Go) SendCraft(k, at.X, at.Y); else { c.AimX = at.X; c.AimZ = at.Y; } return; }
+        if (v.Faces > 0) return; /* it hangs still, nose to an armoured bug (CoverGuns) */ if (Dist(c.X, c.Z, at.X, at.Y) > round + Cv.Joins) { if (c.Aim != CraftAim.Go) SendCraft(k, at.X, at.Y); else { c.AimX = at.X; c.AimZ = at.Y; } return; }
         if (c.Aim != CraftAim.Circle) CircleCraft(k, at.X, at.Y, round, CraftKindOf(c).High); else { c.AimX = at.X; c.AimZ = at.Y; c.Round = round; }
     }
 
@@ -205,13 +207,13 @@ public sealed partial class BattleSim
     private int RingId(float x, float z) => RingAt(x, z) is var m and >= 0 ? _rocketMarks[m].Id : 0;
 
     /// <summary>How far from a known ring the middle of its rounds must lie: the rounds themselves outside it, and no nearer than the way there keeps (RingAhead leaves out a ring with the goal within its margin, and would fly through it).</summary>
-    private float Beside(float round) => MathF.Max(round, Ck.Margin) + 1;
+    private float Beside(float round) => MathF.Max(round, Ck.Margin) + PastIt;
 
     /// <summary>Where it flies its rounds, and how wide: the middle of its circle; with a known ring over that, beside the ring, if the middle is within its gun's reach from all round there. False: it isn't, it can't go.</summary>
     private bool CoverStand(in CoverSlot v, out Vector2 at, out float round)
     {
-        round = MathF.Max(15, v.Round * Math.Clamp(Cv.Orbit, 0.1f, 1)); at = new(v.X, v.Z); var m = RingAt(at.X, at.Y, Beside(round)); if (m < 0 || _rocketMarks[m].Id == v.Dares) return true; var bug = new Vector2(_rocketMarks[m].X, _rocketMarks[m].Z); var way = at - bug; var d = way.Length();
-        if (d < 1) { way = new Vector2(_w!.Ship.X, _w.Ship.Z) - bug; d = MathF.Max(1, way.Length()); } var stand = bug + way / d * (Sn.Reach + Beside(round) + 2); var edge = _g.Half - 30;
+        round = MathF.Max(MathF.Max(1, Cv.RoundLeast), v.Round * Math.Clamp(Cv.Orbit, 0.1f, 1)); at = new(v.X, v.Z); var m = RingAt(at.X, at.Y, Beside(round)); if (m < 0 || _rocketMarks[m].Id == v.Dares) return true; var bug = new Vector2(_rocketMarks[m].X, _rocketMarks[m].Z); var way = at - bug; var d = way.Length();
+        if (d < 1) { way = new Vector2(_w!.Ship.X, _w.Ship.Z) - bug; d = MathF.Max(1, way.Length()); } var stand = bug + way / d * (Sn.Reach + Beside(round) + 2 * PastIt); var edge = _g.Half - Cv.Edge;
         if (Vector2.Distance(stand, at) + round > Cv.Reach || MathF.Abs(stand.X) > edge || MathF.Abs(stand.Y) > edge || RingAt(stand.X, stand.Y, Beside(round)) >= 0) return false; at = stand; return true;
     }
 }
