@@ -209,13 +209,13 @@ public sealed partial class PlayApp : IKeysHost
             GameLog.Say(Area.Game, $"Settings: {System.Text.Json.JsonSerializer.Serialize(Settings)}"); GameLog.Say(Area.Game, $"Battle: {Setup}"); _want = Setup; _first = Setup with { Replay = null }; var watch = _clock; watch.Restart(); var last = 0.0; _script?.Attach(this, _window);
             while (!_window.ShouldClose)
             {
-                Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = _frameBegan = now; if (_gaveAt > 0) { _tail += (Math.Clamp(now - _gaveAt - _aside, 0, 0.034) - _tail) * 0.1; _gaveAt = 0; } /* v0.3.11 (frame): up to this very reading, the window's messages with it */ _realDt = Math.Clamp(real, 0, 0.5f); _dt = _script is null or { Long: true } or { RealTime: true } ? Even(Math.Clamp(real, 0, 0.1f)) : 1 / 60f; _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
+                Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = _frameBegan = now; if (_gaveAt > 0) { _tail += (Math.Clamp(now - _gaveAt - _aside, 0, 0.034) - _tail) * 0.1; _gaveAt = 0; } /* v0.3.11 (frame): up to this very reading, the window's messages with it */ var byClock = _script is null or { Long: true } or { RealTime: true }; _dt = byClock ? Even(Math.Clamp(real, 0, 0.1f)) : 1 / 60f; _realDt = byClock ? _dt + (float)Over(real) : Math.Clamp(real, 0, 0.5f); /* v0.3.11 (seams): online by the same even steps, or the step ahead is asked for by another than the frame takes */ _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
                 if (_script is not null) Wait(); // v0.1.3 (perf): a script reads the battle; never while fast time steps it beside the card
                 if (_c is not null && _script is not null && !_script.Before()) break; var size = _script?.Size ?? _window.FramebufferSize;
                 if (size.X <= 0 || size.Y <= 0 || _script is null && _window.IsIconified)
                 {
                     // Nobody can see it: everything waits. v0.3: but an online war goes on (its keeper steps it meanwhile, PlayApp.Online.cs), and its link is heard.
-                    lock (_warLock) { Wait(); FrameOnline(); if (_c is { } c) _sound?.Frame(_time, 0, true, c.Camera, 1.6f); } if (_swapchain.IsUsable) _swapchain.Rebuild(0, 0); _script?.Skipped(); if (_script is null) Glfw.WaitEventsTimeout(0.1); last = watch.Elapsed.TotalSeconds; continue;
+                    lock (_warLock) { Wait(); FrameOnline(); if (_c is { } c) _sound?.Frame(_time, 0, true, c.Camera, 1.6f); } if (_swapchain.IsUsable) _swapchain.Rebuild(0, 0); _script?.Skipped(); if (_script is null) Glfw.WaitEventsTimeout(0.1); last = watch.Elapsed.TotalSeconds; (_usual, _owed) = _evenWas; _lastFrame = 0; /* v0.3.11 (seams): no frame was drawn, so it says nothing of how long one lasts */ continue;
                 }
                 if ((!_swapchain.IsUsable || _swapchain.Width != size.X || _swapchain.Height != size.Y) && !_swapchain.Rebuild(size.X, size.Y)) { Glfw.WaitEventsTimeout(0.05); continue; }
                 lock (_warLock) { Work(); Worked(); } var idle = watch.Elapsed.TotalSeconds; if (_script is not null) { Wait(); _script.After(); } /* v0.3.6 (contract, D02): the script reads the war only after the step ahead is done */ if (_script is null) Limit(watch); _aside = watch.Elapsed.TotalSeconds - idle; /* v0.3.11 (frame): the limit's wait, or a script's for the rules */
@@ -333,7 +333,7 @@ public sealed partial class PlayApp : IKeysHost
     private void Remake(PlayContext c)
     {
         var watch = Stopwatch.StartNew(); _gpu.Settle(); _picture!.Dispose(); _picture = null; _picture = Paint(_sim!, ((IEarthed)_sim!).Earth, c.Camera, "Making the picture again"); var (w, h) = (_picture.Width, _picture.Height); _picture.SetOrigin(_camera!.OriginX, _camera.OriginZ); c.Live = _picture.Live;
-        _told = _sim!.Tick; c.Live.TickTime = Math.Max(0, _told - 1) * Tick; _time = Math.Max(_time, _told * Tick - 1e-4); if (_told > 0) _picture.Tick(); c.Sight?.Again();
+        _told = _sim!.Tick; c.Live.TickTime = Math.Max(0, _told - 1) * Tick; _time = Math.Max(_time, _told * Tick - 1e-4); if (_told > 0) _picture.Tick(); c.Sight?.Again(); _lastFrame = 0; // v0.3.11 (seams): no slow frame of the battle's
         Console.WriteLine(FormattableString.Invariant($"Picture made again: {w}x{h} {Settings.Quality} in {watch.Elapsed.TotalSeconds:F1} s"));
     }
 
@@ -350,25 +350,35 @@ public sealed partial class PlayApp : IKeysHost
     private double ThisFrame()
     {
         if (_script is not (null or { Long: true } or { RealTime: true })) return _dt; var now = _clock.Elapsed.TotalSeconds; _gaveAt = now; var all = now - _frameBegan + _tail;
-        if (_script is null && Settings.FrameLimit > 0) all = Math.Max(all, _frameAt + 1.0 / Settings.FrameLimit - _frameBegan); return Step(Math.Clamp(all, 0, 0.1), out _);
+        if (_script is null && Settings.FrameLimit > 0) all = Math.Max(all, _frameAt + 1.0 / Settings.FrameLimit - _frameBegan); return Step(Math.Clamp(all, 0, 0.1), out _, out _) + (_link is null ? 0 : Over(all));
     }
     /// <summary>v0.3.11 (evenness): what a frame usually lasts, and the time that has passed but the picture hasn't gone on by yet (seconds).</summary>
-    private double _usual = 1 / 60.0, _owed;
+    private double _usual = 1 / 60.0, _owed; private (double Usual, double Owed) _evenWas = (1 / 60.0, 0);
     /// <summary>v0.3.11 (evenness): by how much the picture goes on this frame. The screen shows its pictures at even times, but the loop comes round unevenly (it waits for the card and the
     /// screen by turns: 12 ms, then 22, at a steady 60 pictures a second), and going on by the loop's own time moved everything too far in one picture and too little in the next. So it goes
     /// on by what a frame usually lasts, and a tenth of what is owed on top: no time is lost, and a long frame is made up over the next ones instead of in one jump.</summary>
-    private float Even(double real) { var step = Step(real, out var usual); _usual = usual; _owed = Math.Clamp(_owed + real - step, -0.05, 0.1); return (float)step; }
+    private float Even(double real) { _evenWas = (_usual, _owed); var step = Step(real, out var usual, out var owed); (_usual, _owed) = (usual, owed); return (float)step; }
     /// <summary>What <see cref="Even"/> would give for a frame that lasted so long; nothing is changed.</summary>
-    private double Step(double real, out double usual) { usual = _usual + (real - _usual) * 0.04; return Math.Clamp(usual + (_owed + real - usual) * 0.1, usual * 0.5, Math.Max(usual * 1.5, real * 0.5)); }
+    /// <remarks>v0.3.11 (seams): at most 0.1 s is owed and 0.05 s given too early, and what would go past either goes into this very step: it was dropped, so the clock lost or won about a fifth
+    /// of a second each time the frame rate changed much (60 to 10 a second and back, the end of loading), and 1.5 s in a thousand at 12 a second.</remarks>
+    private double Step(double real, out double usual, out double owed)
+    {
+        usual = _usual + (real - _usual) * 0.04; var all = _owed + real; var step = Math.Clamp(usual + (all - usual) * 0.1, usual * 0.5, Math.Max(usual * 1.5, real * 0.5)); step = Math.Max(Math.Min(step, Math.Min(0.1, all + 0.05)), all - 0.1); owed = all - step; return step;
+    }
+    /// <summary>v0.3.11 (seams): what a frame lasted beyond the 0.1 s an even step knows. Only an online war makes it up (to 0.5 s), as its clock is the other player's too.</summary>
+    private static double Over(double real) => Math.Clamp(real - 0.1, 0, 0.4);
     /// <summary>v0.3.11 (frame): the rules have stepped a tick the picture's clock hasn't quite reached (or a batch). It is shown now and the clock moved up to it. It waited for
     /// the next frame, and all that asks the rules each frame (signs, marks, labels, the hand's own camera) stood a tick ahead of the crowd for one frame. What the clock gained is given back over the next frames, a fifth of each at most.</summary>
     private void Ahead(ref double to, double least) { if (to >= least) return; _lead = Math.Min(Tick, _lead + least - to); to = least; }
     private double _lead;
+    /// <summary>v0.3.11 (seams): how far the picture's clock goes on for a frame of dt seconds at the chosen speed, less what it gives back of <see cref="_lead"/>. The frame and the step ahead ask the same.</summary>
+    private double On(double dt) => dt * _effective - Back(dt);
+    private double Back(double dt) => _lead > 0 && _effective < 2 ? Math.Min(_lead, dt * _effective * 0.2) : 0;
     /// <summary>The card has its work and we would only wait: the next tick, if the next frame will want it. v0.1.3 (perf, playtest 10): in fast time, the next frame's
     /// whole batch of ticks, as many as fit beside the card's drawing (<see cref="AheadMs"/>); the next frame shows them to the picture, the sound and the parts once.</summary>
     private void StepAhead()
     {
-        _mainMs = Stopwatch.GetElapsedTime(_workAt).TotalMilliseconds; if (_ahead is not null || _effective <= 0 || _sim!.Tick != _told) return; var dt = ThisFrame(); var need = (_link is not null ? Need(_due + Math.Min(dt, 0.5)) : Need(_time + Math.Min(dt, 0.1) * _effective)) - _told; if (need <= 0 || _host is { MayStep: false }) return; // v0.3: an online war follows its own clock (_due); the host's war only while it may step
+        _mainMs = Stopwatch.GetElapsedTime(_workAt).TotalMilliseconds; if (_ahead is not null || _effective <= 0 || _sim!.Tick != _told) return; var dt = ThisFrame(); var need = (_link is not null ? Need(_due + Math.Min(dt, 0.5)) : Need(_time + On(Math.Min(dt, 0.1)))) - _told; if (need <= 0 || _host is { MayStep: false }) return; // v0.3: an online war follows its own clock (_due); the host's war only while it may step
         if (_effective >= Fast && _sim is IWar { AtWar: true } && _tape?.From is null) { _fastAsk = (int)Math.Min(need, 400); Steer(); _ahead = Task.Run(_fastStep); return; } // v0.3.7 (pace, F03): all the frame wants; the clock ends it
         if (Paced || need > 1 && _sim is IWar { AtWar: true } && _tape?.From is null && _link is null /* v0.3.11 (frame): a long frame at 1x needs two ticks or more: one batch, shown once, as at 2x. Shown one by one, every part of the picture did its tick twice and made the next frame long too */) { _pacedAsk = (int)Math.Min(need, 64); if (Paced) Steer(); else if (Real is { } r) { r.PictureWaits = false; r.StopAt = Stopwatch.GetTimestamp() + (long)(Budget * Stopwatch.Frequency / 1000); } /* what a frame may spend on the rules: past it the speed gives way, as below */ _ahead = Task.Run(_pacedStep); return; } // v0.3.3 (v033-perf 4a): 2x and 4x, the next frame's ticks in one go
         _ahead = Task.Run(_step);
@@ -507,7 +517,7 @@ public sealed partial class PlayApp : IKeysHost
     private void Advance(PlayContext c)
     {
         if (_link is not null) { AdvanceOnline(c); return; } // v0.3: an online war has its own clock (PlayApp.Online.cs)
-        var to = _time + _dt * _effective; if (_lead > 0 && _effective > 0 && _effective < 2) { var back = Math.Min(_lead, _dt * _effective * 0.2); _lead -= back; to -= back; } /* v0.3.11 (frame) */ if (_effective == 0 && _watch.Steps > 0 && !_menu.Open) { _watch.Steps--; to = (_told + 1) * Tick - 1e-5; } var began = Stopwatch.GetTimestamp(); var stepped = false;
+        var to = _time + On(_dt); _lead -= Back(_dt); /* v0.3.11 (frame) */ if (_effective == 0 && _watch.Steps > 0 && !_menu.Open) { _watch.Steps--; to = (_told + 1) * Tick - 1e-5; } var began = Stopwatch.GetTimestamp(); var stepped = false;
         if (_effective >= Fast && _sim is IWar { AtWar: true } war && _tape?.From is null) { Run(c, war, to); return; }
         if (Paced) { PacedFrame(c, to); return; } // v0.3.3 (v033-perf 4a)
         if (_fastDone > 0 && _sim!.Tick != _told) { TakeBatch(c, out _); _time = Math.Max(_time, _told * Tick - 1e-5); to = Math.Max(to, _time); }
@@ -581,7 +591,7 @@ public sealed partial class PlayApp : IKeysHost
     }
     private void Warm()
     {
-        if (_told % 10 == 0) for (var i = 0; i < _heat.Length; i++) _heat[i] *= 0.9f; // half gone in three seconds
+        if (_picture!.Live.Due(_told, 10)) for (var i = 0; i < _heat.Length; i++) _heat[i] *= 0.9f; // half gone in three seconds; v0.3.11 (seams): a picture tick may cover several
         foreach (ref readonly var h in _sim!.Happenings) if (h.Kind is HappeningKind.Death or HappeningKind.Hit || h.Kind == HappeningKind.Shot && h.Size < 60) { int x = (int)(h.X / Cell + Side / 2), z = (int)(h.Z / Cell + Side / 2); if (x is >= 0 and < Side && z is >= 0 and < Side) _heat[z * Side + x]++; }
     }
 

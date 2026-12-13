@@ -230,6 +230,11 @@ Numbers: `data/battle/craft.json` (aircraft, `craftLoads`, `strike`, `cover`, `l
 - `IWar.BuildingKinds`, `Makes` and `Recipes` make the whole list anew each time: in anything per frame or aircraft read `c.Sight.Kinds` or `Recipes`.
 - Lists kept by tick don't change in a pause, but orders are carried out in one: after an order call the book's `Stale()`, and judge "refused" by ticks passed as well as seconds.
 
+**The picture's clock** (`PlayApp.Even`, `Step`, `On`, `StepAhead`)
+- The picture goes on by even steps, not by the loop's own uneven ones. `_dt` is that step; nothing is lost over time, at most 0.1 s is owed. Whoever needs the true length of one frame reads the clock itself.
+- **The frame and the step ahead must ask the same sum:** whatever changes how far a frame goes on belongs in `Step` or `On`, never only in `Advance`. Asked by two sums, a steady 60 a second stepped one tick in seven in the frame itself (reckoned, online).
+- A frame that drew nothing (hidden window, a picture made again) says nothing of how long one lasts: put `_usual`, `_owed` back and set `_lastFrame` to 0.
+
 **Calls**
 - **A call is known by its row** (`CallAim.Row`, `CallInfo.Number`), never its place on the bar: hidden rows are left out. Make its order with `CallAim.Orders`, ask with `CallAim.Ask`.
 - `CallInfo.Left` shades the whole tile and `_callReady` refuses the whole row: a wait for one choice inside a row travels another way.
