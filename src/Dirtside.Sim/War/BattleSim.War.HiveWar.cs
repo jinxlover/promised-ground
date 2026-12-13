@@ -295,7 +295,7 @@ public sealed partial class BattleSim
     {
         var m = _hive; var w = _w!; foreach (var h in _houses)
         {
-            if (h.Used == 0 || h.Able == 0 || m.Doing[h.I] != HiveMind.Scouting) continue; if ((_tick - m.Since[h.I]) * Dt > 9000 || (h.X - h.GoX) * (h.X - h.GoX) + (h.Z - h.GoZ) * (h.Z - h.GoZ) < 150 * 150) GoHome(h, true);
+            if (h.Used == 0 || h.Able == 0 || m.Doing[h.I] != HiveMind.Scouting) continue; if ((_tick - m.Since[h.I]) * Dt > 9000 || (h.X - h.GoX) * (h.X - h.GoX) + (h.Z - h.GoZ) * (h.Z - h.GoZ) < 150 * 150 && !OrderOut(h.I) && m.RouteN[h.I] == 0 /* v0.3.10: not while its order is still with a messenger (it stands at home), nor at the first hole of its way */) GoHome(h, true);
         }
         if (m.Now is not null || _tick < m.NextScout || _tick < m.RestUntil) return; m.NextScout = _tick + (int)(_d.Hive.Scout * ISimView.TicksPerSecond);
         // Beyond the newest sighting, away from home; or, knowing nothing, out in a new direction each time.

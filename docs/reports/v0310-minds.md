@@ -104,6 +104,20 @@ Release build, whole, after the review's fixes: 0 errors, the 18 old warnings. N
 **Garbage:** by reading, none a tick; two lists by household are made once; words when something is decided.
 **Cost:** with no aircraft, a look through 64 places a tick. Each awake bug asks how far the aircraft on the ground are. The computer's strip reads some 4,000 heights a thought while it looks for a place, at most about 2.5 minutes, then rests.
 
+## After the whole-release review
+All seven faults it found here are mended. **Not run.**
+1. **The nest sent for planks** was given up before its order reached it, and the order then landed all the same. Its time on the way counts from when the order reaches it (`PlanksGo`), and is never shorter than half as long again as
+   the way takes. An order that is lost with its messenger, or takes longer than `plankOrder` (new, 1,800 s), ends it. An order given on the spot now voids what is still in the mail for that nest (`DropMail`, from `FlushHand`).
+   Found with it: a scouting nest of a colony was called home before its order had come, and left only because the late letter still landed. Now it waits for the letter, and comes home when it has looked.
+2. **Saving for a Rocket bug** holds ordinary nests back only while one could be grown but for the goods (`SnufferMay`, shared with `SnufferGrow`), and only over goods a nest takes.
+3. The computer's humans end Keep up when they have too few rifle squads.
+4. A Tunnel bug chosen for a tunnel doesn't hide in a hole while its order is on the way.
+5. Aircraft up because of Bomber bugs go home, too, when a Rocket bug's ring reaches the ship.
+6. Nests hide from a marked line whatever it carries, smoke too.
+7. A dead nest's letters go when its place is used again (`MindClears`).
+
+Lines in others' files: `Snuffer.cs`, `CraftKeep.cs`, `HiveMail.cs`, `HiveHand.cs`, `HiveDig.cs`, `HiveWar.cs` (one each). No new array: `PlankParty` has two more fields, emptied with it.
+
 ## Left
 - **Spectate (93):** the battle there is a script on both sides, so neither mind plays. Biting and smoke work in it; hiding doesn't come up, as its nests are always attacking.
 - **Waits for hand:** `canCall` false out of the Cover and Lift rows in `war.json`. Until then the computer calls neither.

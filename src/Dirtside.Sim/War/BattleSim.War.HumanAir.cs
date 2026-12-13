@@ -43,8 +43,8 @@ public sealed partial class BattleSim
     /// <summary>HumanPlan, last of all: one decision for each need at most.</summary>
     private void HumanAir()
     {
-        if (StripKind < 0 || !_d.Buildings[StripKind].CanBuild || !Unlocked(_d.Buildings[StripKind].Needs)) return; AirNames(); HumanCoversOver(); HumanRouteOver(); if (RifleSquads() < Hr.SquadsFirst) return;
-        if (!HumanHasStrip()) { HumanStrip(); return; } HumanHangars(); HumanCraftMade(); HumanKeepsUp(); HumanMedicsFly();
+        if (StripKind < 0 || !_d.Buildings[StripKind].CanBuild || !Unlocked(_d.Buildings[StripKind].Needs)) return; AirNames(); HumanCoversOver(); HumanRouteOver(); var lives = RifleSquads() >= Hr.SquadsFirst; HumanKeepsUp(lives); if (!lives) return;
+        if (!HumanHasStrip()) { HumanStrip(); return; } HumanHangars(); HumanCraftMade(); HumanMedicsFly();
     }
 
     /// <summary>BuildersFree: a strip is twenty pieces and would hold every team it has until all of it lies. While another outline of its own waits for a team (HumanBuilders asks only then), one team on the strip is enough.</summary>
@@ -104,13 +104,13 @@ public sealed partial class BattleSim
         for (var h = 0; h < _hangars.Length; h++) if (HangarOf(h) is { Stands: true, Doomed: false, Queue.Count: 0 } s && WhyNot(pick, s) == "") { m.CraftNext = HumanAfter(Hr.MakeEvery); HumanDecide(KeyCraft, new Told(OrderKind.Make, s.Number, What: pick)); return; }
     }
 
-    /// <summary>One Sparrow kept up over a strip it can leave from while there is coal to spare; none when there is too little (asks: CraftKeepUp).</summary>
-    private void HumanKeepsUp()
+    /// <summary>One Sparrow kept up over a strip it can leave from while there is coal to spare; none when there is too little, or when it has lost its first squads (lives false): then nothing burns coal up there (asks: CraftKeepUp).</summary>
+    private void HumanKeepsUp(bool lives)
     {
         var m = _humans; if (HumanWaits(m.KeepNext)) return; m.KeepNext = HumanAfter(Hr.KeepUpLook); var coal = Stored(Side.Humans, Good.Coal); var sparrows = 0; for (var k = 0; k < _craft.Length; k++) if (_craft[k].Number != 0 && _craft[k].Kind == CraftKind.Sparrow) sparrows++;
         for (var s = 0; s < _strips.Length; s++)
         {
-            ref readonly var t = ref _strips[s]; if (t.Number == 0) continue; var want = t.KeepUp > 0 ? coal * 2 >= Hr.KeepUpCoal : coal >= Hr.KeepUpCoal; want &= sparrows > 1 && t.State is StripState.Light or StripState.Full; // the last one is kept for a strike
+            ref readonly var t = ref _strips[s]; if (t.Number == 0) continue; var want = t.KeepUp > 0 ? coal * 2 >= Hr.KeepUpCoal : coal >= Hr.KeepUpCoal; want &= lives && sparrows > 1 && t.State is StripState.Light or StripState.Full; // the last one is kept for a strike
             if (want == t.KeepUp > 0) continue; HumanDecide(KeyKeepUp, new Told(OrderKind.CraftDo, t.Number, What: (int)CraftJob.KeepUp, Dir: (byte)(want ? 1 : 0))); return;
         }
     }

@@ -38,7 +38,7 @@ public sealed partial class BattleSim
         while (seat.Next(_tick, out var p))
         {
             if ((uint)p.Group >= (uint)_houses.Length) continue; var h = _houses[p.Group]; if (h.Used == 0 || h.Able == 0 && !Hides(h.I) /* v0.3.10 (v0310-minds) */ || Wild(h) || _hive.PlaceOf.Length <= h.I || _hive.PlaceOf[h.I] < 0) continue;
-            if (!PersonBugs && !p.Here && _hive.Mail.Length > 0 && NeedsMail(h)) { Post(h, p.Order); continue; } GiveNest(h, p.Order); // v0.1.2 (bugs W1): out of its circle the Hive's order waits for a Psybug
+            if (!PersonBugs && !p.Here && _hive.Mail.Length > 0 && NeedsMail(h)) { Post(h, p.Order); continue; } if (!PersonBugs) DropMail(h.I, false); /* v0.3.10: what was sent it before this is out of date: it would undo this order minutes later */ GiveNest(h, p.Order); // v0.1.2 (bugs W1): out of its circle the Hive's order waits for a Psybug
         }
     }
 
