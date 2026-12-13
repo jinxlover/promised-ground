@@ -30,7 +30,7 @@ def counts(comps):
 def occlusion(B, comps, fine, atlas, work, draft):
     ex = {}; names = []
     for c in comps:
-        if not c.body: continue
+        if not c.body or c.lods[0] is None: continue                          # v0.3.10: a piece only the far levels have (snuffer.py far_*) shades nothing
         src = fine[c.share or c.name]; st = 1 if draft else 2; st *= 2 if c.share else 1; nv, nu = src[0].shape[:2]; iv, iu = np.unique(np.r_[np.arange(0, nv, st), nv - 1]), np.unique(np.r_[np.arange(0, nu, st), nu - 1])
         U, V = island_grid(atlas[c.share or c.name]); ex[c.name] = (c.surf(U[np.ix_(iv, iu)], V[np.ix_(iv, iu)])[0] if c.share else src[0][np.ix_(iv, iu)]).astype(F); names.append([c.name, c.kind, bool(c.share), c.part or "", int(outward(c))])
     np.savez(os.path.join(work, "ao_in.npz"), **ex); json.dump(dict(names=names, S=B.S), open(os.path.join(work, "ao_in.json"), "w"))

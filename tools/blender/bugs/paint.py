@@ -11,6 +11,7 @@ def C(*v): return np.array(v, F)
 SLATE, UMBER, SOOT, BONE, BONE2, EARTH, DUST = C(.058, .053, .055), C(.082, .054, .037), C(.017, .015, .015), C(.43, .34, .235), C(.20, .140, .090), C(.078, .050, .030), C(.165, .115, .072)
 WINE, DEEP, PINK, FAT, VIOLET = C(.160, .012, .022), C(.030, .003, .008), C(.36, .070, .070), C(.50, .27, .17), C(.10, .016, .07)
 HORN, HORN2 = C(.088, .058, .044), C(.034, .023, .020)
+def A3(*v): return np.array(v, F)
 def lerp(a, b, t): return a + (b - a) * t[..., None]
 def st(P, x, y, z, s): return np.stack([P[..., 0] * x, P[..., 1] * y, P[..., 2] * z], -1).astype(F) / F(s)
 def flow(at, along, round_, seed, s): return np.stack([at["fv"] * along / s, at["fu"] * round_ / s, np.full_like(at["fv"], seed * 7.7)], -1).astype(F)
@@ -35,7 +36,7 @@ def sooted(c, r, how, q, at):
 SOFT = C(.66, .50, .56)
 def seen(*v): return np.minimum(C(*v) / SOFT, .97)
 SALT, VERD, VERD2 = seen(.50, .49, .46), seen(.105, .200, .150), seen(.040, .075, .058)
-AMBER, AMBER2, STRAW, STRAW2 = seen(.235, .082, .010), seen(.026, .0075, .002), seen(.235, .185, .075), seen(.062, .044, .017)
+AMBER, AMBER2, STRAW, STRAW2 = seen(.150, .060, .016), seen(.0060, .0026, .0015), seen(.40, .365, .260), seen(.085, .068, .036)      # thin edge, deep middle: brown resin, and pale greyish straw
 WAX, WAX2, WAX3 = C(.56, .47, .345), C(.36, .255, .165), C(.16, .095, .062)
 def verdigris(c, r, mask, at, deep, n, n2):
     """Copper in the shell showing green where it weathers: in the seams and grooves (deep 0..1), attribute "verd": how much. The mask goes with it, so the game leaves it green."""
@@ -115,7 +116,7 @@ def relief(kind, P, at, S):
         if "salt" in at: h = h + salt_crust(m, q, at, n)
         return h * S, m
     if kind == "salt":                                         # v0.3.10: a patch of wet salt paste with spores in it, drying: crusts, curled plates, small pits
-        n = fbm(q * 5, 4, 111); n2 = fbm(q * 26, 4, 112); f1, f2 = cells(q * 11 + n[..., None] * .5, 113); m.update(n=n, n2=n2, seam=ss(.09, .01, f2), cell=f1); return (.022 * n + .010 * n2 - .005 * m["seam"] * ss(-.1, .3, n)) * S, m
+        n = fbm(q * 5, 4, 111); n2 = fbm(q * 26, 4, 112); f1, f2 = cells(q * 11 + n[..., None] * .5, 113); m.update(n=n, n2=n2, seam=ss(.09, .01, f2), cell=f1); return (.022 * n + .010 * n2 - .005 * m["seam"] * ss(-.1, .3, n)) * S * at.get("calm", 1), m
     if kind == "turf":                                         # v0.3.3 (v033-hill): the Hill bug's living mat (GAME_BIBLE 8.42): soft knobbly fungus, short curled fronds, caps, sods of earth
         n = fbm(q * 6, 4, 81); n2 = fbm(q * 24, 3, 82); c1, _ = cells(q * 14, 83); tuft = ss(.35, .05, c1); m.update(n=n, n2=n2, tuft=tuft)
         return (.016 * n + .005 * n2 + .009 * tuft * (1 - np.clip(np.asarray(at.get("cap", 0)), 0, 1))) * S, m
@@ -191,10 +192,14 @@ def colour(kind, P, at, m, S, cv, ao):
                 sv = np.broadcast_to(np.asarray(at["salve"], F), one.shape); deep = ss(-.4, .6, fbm(q * 6, 3, 98)); salve = lerp(SALVE * .45 * one[..., None], SALVE * one[..., None], deep) * (1 + .18 * fbm(q * 20, 3, 99))[..., None]
                 inside = lerp(inside, salve, sv)
             if "amber" in at:                                  # v0.3.10: the Snuffer's two liquids in clear skins (amber 1 dark, 0 pale straw), with a level: full below it, thin and bright above (attribute "level", -1 bottom .. 1 top)
-                am = np.clip(np.asarray(at["amber"]) * one, 0, 1); lv = np.asarray(at.get("level", 0)) + .10 * fbm(q * 4, 2, 98); full = ss(.34, .26, lv); deep = ss(-1., .3, lv + .25 * fbm(q * 7, 3, 99))
-                dark = lerp(AMBER2 * one[..., None], AMBER * .80 * one[..., None], deep); pale_ = lerp(STRAW2 * one[..., None], STRAW * .85 * one[..., None], deep); liquid = lerp(pale_, dark, am); skin = lerp(STRAW * one[..., None], AMBER * 1.25 * one[..., None], am)
-                inside = lerp(lerp(liquid, skin, np.full_like(full, .42)), liquid, full) * (1 + .35 * fbm(q * 11, 3, 114))[..., None]; inside = lerp(inside, np.minimum(skin * 2.1, .97), np.exp(-((lv - .30) / .030) ** 2) * .75); inside = lerp(inside, np.minimum(skin * 1.7, .97), ss(.14, .03, cells(q * 24, 117)[0]) * ss(.0, .25, lv) * .6)   # the level's bright line, a few bubbles under the top
-                gut = ss(.955, .995, ridged(q * 6, 2, 95)); inside = lerp(inside, C(.20, .05, .045) * one[..., None], gut * .45); c = inside * (1 - .45 * occ)[..., None]; return c, np.full_like(r, .13) + .25 * gut, mask * 0
+                am = np.clip(np.asarray(at["amber"]) * one, 0, 1); core = np.clip(np.asarray(at.get("core", .5)) * one + .16 * fbm(q * 9, 3, 99), 0, 1); wr = fbm(q * 30, 3, 114)
+                thin = lerp(STRAW * one[..., None], AMBER * one[..., None], am); deep = lerp(STRAW2 * one[..., None], AMBER2 * one[..., None], am); inside = lerp(thin, deep, ss(.08, .70, core)) * (1 + .30 * wr)[..., None]
+                swirl = ss(.2, .7, ridged(q * A3(7, 7, 13) + wr[..., None] * .4, 2, 98)); inside = lerp(inside, thin, swirl * .22)      # slow streaks in it
+                if "level" in at:                              # hanging: full below the level; above it only a slack skin, dull, with what ran down it; dregs at the bottom
+                    lv = np.asarray(at["level"]) + .05 * fbm(q * 5, 2, 98); full = ss(.335, .265, lv); film = thin * .35 + seen(.062, .052, .038) * one[..., None]; film = lerp(film, seen(.030, .019, .013) * one[..., None], ss(.30, .90, core) * .80); film = lerp(film, thin, ss(.1, .6, fbm(q * 13, 3, 97)) * .5); inside = lerp(film, inside, full)
+                    dregs = ss(-.15, -.65, lv + .25 * fbm(q * 8, 3, 96)); inside = lerp(inside, C(.030, .017, .012) * one[..., None], dregs * .75); inside = lerp(inside, np.minimum(thin * 1.5, .9), np.exp(-((lv - .30) / .028) ** 2) * .85); inside = lerp(inside, np.minimum(thin * 1.3, .9), ss(.12, .04, cells(q * 40, 117)[0]) * ss(.0, .25, lv) * ss(.33, .28, lv) * .5)
+                vein = ss(.86, .965, ridged(q * 8 + wr[..., None] * .25, 2, 95)) * (.35 + .65 * np.asarray(at.get("neck", .4))); inside = lerp(inside, C(.085, .016, .020) * one[..., None], vein * .75); inside = lerp(inside, WINE * one[..., None], ss(.72, 1., np.asarray(at.get("neck", 0)) * one + .2 * wr) * .85)   # fine red vessels, thicker where it hangs on
+                c = inside * (1 - .55 * occ)[..., None]; return c, np.clip(.27 + .16 * wr + .22 * vein, .12, .6), mask * 0
             veins = ss(.93, .99, ridged(q * 9, 2, 95)); inside = lerp(inside, VIOLET * .8 * one[..., None], veins * .6); c = lerp(c, inside, k * .9); r = mix(r, .16, k); mask = mix(mask, .35, k)
         return c, r, mask
     if kind == "joint":
@@ -217,7 +222,7 @@ def colour(kind, P, at, m, S, cv, ao):
         return lerp(c, WAX3 * .4 * one[..., None], np.clip(occ * .45, 0, 1)), np.clip(r, .05, 1), np.zeros_like(one)
     if kind == "salt":
         n, n2 = m["n"], m["n2"]; c = lerp(C(.42, .40, .37) * one[..., None], C(.66, .65, .61) * one[..., None], ss(-.35, .3, n + .5 * n2)); c = lerp(c, C(.20, .165, .15) * one[..., None], m["seam"] * .22 * ss(-.1, .3, n) + pit_ * .5); spore = ss(.16, .05, cells(q * 44, 115)[0]) * ss(-.1, .3, noise(q * 6, 116)); c = lerp(c, C(.12, .075, .13) * one[..., None], spore * .85)
-        thin = np.clip(np.asarray(at.get("thin", 0)) * one + .5 * n2 * (np.asarray(at.get("thin", 0)) > .02), 0, 1); c = lerp(c, C(.11, .10, .095) * one[..., None], thin * .85); return c, mix(.78, .42, ss(.1, .5, n) * (1 - thin)), np.zeros_like(one)
+        thin = np.clip(np.asarray(at.get("thin", 0)) * one + .5 * n2 * (np.asarray(at.get("thin", 0)) > .02), 0, 1); wet = np.clip(np.asarray(at.get("wet", 0)) * one + .4 * n * (np.asarray(at.get("wet", 0)) > .02), 0, 1); c = lerp(c, c * C(.80, .79, .76), wet); c = lerp(c, C(.25, .225, .205) * one[..., None], thin * .80); return c, mix(mix(.80, .30, wet), .92, thin), np.zeros_like(one)
     if kind == "eye":
         d = at.get("pole", at["t"]); c = lerp(C(.006, .004, .005) * one[..., None], C(.05, .012, .010) * one[..., None], ss(.35, .9, np.abs(noise(q * 60, 3)))); return c, .07 * one, np.zeros_like(one)
 

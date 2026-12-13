@@ -3,7 +3,7 @@ other models for size. Reads only the shipped files. Uses look.py's reading and 
 
     python tools/run.py --gpu --max 10 -- E:/Blender/4.2/blender.exe -b --factory-startup --python tools/blender/bugs/look_snuffer.py -- bug_snuffer --gpu --set rest,up --out DIR
 --set, several with commas: rest, up (four views of the walking and the hunting pose), face, back, dart (the four dart models), size (beside a soldier, a Basket bug and a Truck
-bug), far (60 m and the map's height, beside the other bugs), clip (--clip NAME [--n 8] [--view side|iso|front|back]), hero (close, low sun), lods
+bug), far (60 m and the map's height, beside the other bugs), limb (working limbs, feelers, bladders close), spent (the burst dart), clip (--clip NAME [--n 8] [--view side|iso|front|back]), hero (close, low sun), lods
 """
 import os, sys
 src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "look.py"), encoding="utf-8").read(); exec(compile(src[:src.index("os.makedirs(OUT")], "look.py", "exec"))
@@ -94,16 +94,26 @@ for st in SETS:
             for j in range(12 if i == 0 else 60): n_, an = cast[j % 12] if i == 0 else cast[0 if j in (7, 22, 41) else 1 if j in (13, 34, 52) else int(rng.integers(2, 12))]; c_, r_ = (j % 4, j // 4) if i == 0 else (j % 10, j // 10); stand(n_, ((r_ - (1 if i == 0 else 2.5)) * (13 if i == 0 else 26) + rng.uniform(-1, 1) * (1.5 if i == 0 else 8), (c_ - (1.5 if i == 0 else 4.5)) * (13 if i == 0 else 26) + rng.uniform(-1, 1) * (1.5 if i == 0 else 8)), 180 + rng.uniform(-25, 25), an, lod=lod if n_ != name else lod)
             shoot(sc, (0, 0, 0), (-.64, 0, .77), 200 * k_, w_, T(i), res, ortho=False); f.append(T(i))
         grid(f, 1, os.path.join(OUT, f"snuffer{tag}_far.png"))
-    if st == "lods":
+    if st == "lods":                                              # the three levels from the front three-quarter and from the side; then close on the working limb and the bladders of each
         f = []
-        for k_ in range(3): sc = new_scene(**DAY); stand(name, anim=("aim", 0), lod=f"LOD{k_}"); shoot(sc, (-.6, 0, 2.3), (.72, .62, .42), 30, 7.6, T(k_), (RES, RES)); f.append(T(k_))
+        for d, t_, w_ in (((.72, -.62, .30), (-.1, 0, 1.15), 5.6), ((0, -1, .06), (.2, 0, 1.15), 5.6), ((.8, -.9, .10), (1.35, -.55, .70), 2.2), ((-.8, -.55, .45), (-1.5, 0, 1.6), 3.0)):
+            for k_ in range(3): sc = new_scene(**DAY); stand(name, anim=("walk", .2), lod=f"LOD{k_}"); shoot(sc, t_, d, 30, w_, T(len(f)), (RES, int(RES * .72))); f.append(T(len(f)))
         grid(f, 3, os.path.join(OUT, f"snuffer{tag}_lods.png"))
+    if st == "limb":                                              # what is looked at close by: the working limbs, the feelers, the bladders, in soft and in low light
+        f = []
+        for i, (d, t_, w_, an_, low_) in enumerate((((.9, .7, .25), (1.75, .65, .35), 1.5, ("aim", 0), 0), ((.35, 1, .10), (1.75, .7, .40), 1.3, None, 0), ((.9, .55, .35), (2.05, .25, 1.25), 1.0, None, 1), ((-.9, .35, .40), (-1.65, .2, 1.72), 1.5, None, 0), ((-.75, -.55, .55), (-1.65, -.4, 1.72), .95, ("aim", 0), 1), ((-.4, 1, .25), (-1.5, .7, 1.75), 1.1, ("aim", 0), 1))):
+            sc = new_scene(**(FIELD if low_ else DAY)); stand(name, anim=an_); shoot(sc, t_, d, 20, w_, T(i), (RES, int(RES * .72))); f.append(T(i))
+        grid(f, 2, os.path.join(OUT, f"snuffer{tag}_limb.png"))
+    if st == "spent":
+        sc = new_scene(**dict(DAY, size=2, ground=(.115, .10, .09))); still("round_dart_spent", (0, 0)); still("round_dart_spent", (0, -6), lod="LOD1"); f = []
+        for i, (d, t_, w_) in enumerate((((.3, -1, .8), (.1, 0, .05), 2.9), ((1, -.5, .35), (.2, 0, .1), 1.7), ((0, 0, 1), (.1, 0, 0), 2.9), ((.3, -1, .8), (.1, -6, .05), 2.9))): shoot(sc, t_, d, 20, w_, T(i), (RES, int(RES * .72)), up=d[2] == 1 and d[0] == 0); f.append(T(i))
+        grid(f, 2, os.path.join(OUT, f"snuffer{tag}_spent.png"))
     if st == "hero":
         sc = new_scene(bg=.38, sun=5.2, sky=(.60, .42, .40), ground=(.13, .12, .115), size=5, rot=(66, 0, 150)); stand(name, (0, 0), 0, ("aim", 0), darts=(1, 1, 1, .8)); stand("soldier_rifle", (-.6, 2.35), 30)
         shoot(sc, (-.1, .35, 2.2), (.95, .55, .12), 10.5, 6.6, os.path.join(OUT, f"snuffer{tag}_hero.png"), (1500, 1300), ortho=False); print("PICTURE hero")
     if st == "clip":
         for cn in opt("--clip").split("+"):
-            n_ = int(opt("--n", 8)); f = []; sc = new_scene(**DAY); d = dict(side=(.12, 1, .12), iso=(.72, .62, .42), front=(1, .1, .1), back=(-.75, .6, .5))[opt("--view", "iso")]; full = cn in ("rise", "aim", "reload", "stand_down", "work", "die", "die_b") or cn.startswith("launch"); dz = [float(x) for x in opt("--darts", "1,1,1,1").split(",")]
+            n_ = int(opt("--n", 8)); f = []; sc = new_scene(**DAY); d = dict(side=(.12, 1, .12), iso=(.72, .62, .42), front=(1, .1, .1), back=(-.75, .6, .5))[opt("--view", "iso")]; full = cn in ("rise", "aim", "reload", "stand_down", "work", "die", "die_b", "die_c") or cn.startswith("launch"); dz = [float(x) for x in opt("--darts", "1,1,1,1").split(",")]
             names, fps, loops, root, q = clip(os.path.join(ROOT, "assets", "anim", f"{name}_{cn}.wlanim"))
             for i, fr in enumerate(np.linspace(0, len(root) - (2 if loops else 1), n_).astype(int)):
                 dd = list(dz)
