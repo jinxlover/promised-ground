@@ -204,7 +204,7 @@ public sealed partial class BattleSim : ICheatable
 
     private void GiveHouse(Household h, in Told o)
     {
-        Charged(h, o); /* v0.3.1 (v031-medbug, plan 06 B.2): a double right-click on a Move or Attack is a charge; every other order ends it (War/BattleSim.War.Chrism.cs) */ Muster(h); if (h.Able == 0) return; var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); if (h.Target < 0 && _w is null) h.Target = NearLookout(h.X, h.Z, 0); if (o.Kind is OrderKind.Hold or OrderKind.Stop) { x = h.X; z = h.Z; } /* v0.2.1: Stop is Hold for bugs */
+        HideEnds(h.I); /* v0.3.10 (v0310-minds): one that hides from our aircraft comes up for it (War/BattleSim.War.HiveAir.cs) */ Charged(h, o); /* v0.3.1 (v031-medbug, plan 06 B.2): a double right-click on a Move or Attack is a charge; every other order ends it (War/BattleSim.War.Chrism.cs) */ Muster(h); if (h.Able == 0) return; var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); if (h.Target < 0 && _w is null) h.Target = NearLookout(h.X, h.Z, 0); if (o.Kind is OrderKind.Hold or OrderKind.Stop) { x = h.X; z = h.Z; } /* v0.2.1: Stop is Hold for bugs */
         switch (o.Kind)
         {
             case OrderKind.Move or OrderKind.Hold or OrderKind.Stop: h.Player = true; h.GoX = h.MassX = x; h.GoZ = h.MassZ = z; NewGoal(h, _g.CellAt(x, z)); Set(h, Plan.Mass, null, 0, 0); Log(h.I, true, Side.Bugs, Choice.Mass, Why.Ordered, x, z, -1); break;

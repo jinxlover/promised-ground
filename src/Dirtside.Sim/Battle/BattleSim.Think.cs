@@ -34,7 +34,7 @@ public sealed partial class BattleSim
     private static Why WhyDoing(byte doing) => doing switch
     {
         HiveMind.Attacking => Why.InAttack, HiveMind.Defending => Why.HomeThreatened, HiveMind.Founding => Why.Founding, HiveMind.Scouting => Why.KnowTooLittle, HiveMind.Watching => Why.Watching,
-        HiveMind.Looking => Why.Looking, HiveMind.Regrouping => Why.TooFewLeft, HiveMind.Patrolling => Why.OnPatrol, HiveMind.Answering => Why.Summoned, _ => Why.NothingToDo
+        HiveMind.Looking => Why.Looking, HiveMind.Regrouping => Why.TooFewLeft, HiveMind.Patrolling => Why.OnPatrol, HiveMind.Answering => Why.Summoned, HiveMind.Robbing => Why.ForPlanks, _ => Why.NothingToDo
     };
 
     /// <summary>What to call a body: "rifleman", "Blade bug", "howitzer tank".</summary>
