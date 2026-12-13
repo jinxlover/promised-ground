@@ -45,9 +45,15 @@ vec4 noiseAt(vec2 p, float size) { return textureGrad(NOISE, p / size, gradX / s
 // slot's height, the colour map's alpha), so thin water lies in the pits and the tops stay matte until it is soaked through.
 float wetFilm(float height, float wet) { return smoothstep(0.0, 0.3, wet * 1.6 - 0.55 - height); }
 
+// v0.3.11 (issue 143): the least roughness ground can have by the metres a pixel spans: 0.2 at 2 cm, 0.8 from 9 cm on. A far pixel holds clods, pits and thin water
+// together, facing every way, so it can't shine as one wet sheet. It was held at 0.6 at most, and ground keeps its whole shine up to 0.68 (planet.json
+// look.light.sheenFrom, sheenTo): by a low moon or sun trodden and wet ground came out up to ten times as bright as the plants beside it, though it is no paler.
+// Standing water keeps its own roughness. Seen along the ground a pixel is long and narrow: its area counts, so in first person wet mud still shines near by.
+float farMatte() { float across = length(gradX), down = length(gradY); return min(0.8, max(sqrt(across * down), 0.5 * max(across, down)) * 9.0); }
+
 // v0.3.8 (G17): the film's roughness, look.soil.wetGloss, but never finer than the pixel can hold: far off the pits and tops fall in one pixel and a glossy film
 // would sparkle under the moving jitter.
-float wetGlossHere() { return max(frame.lookSoil.y, min(0.6, max(length(gradX), length(gradY)) * 6.0)); }
+float wetGlossHere() { return max(frame.lookSoil.y, farMatte()); }
 
 // Soaked ground. v0.3.8 (G17): it darkens the way porous soil does: water fills the pores, so pale and rough (porous) soil darkens most and dark soil hardly
 // (it has little light to lose); a little richer in colour; look.soil.wetDark scales it (1 as made). Roughness: damp soil is matte, and only where the water
@@ -59,5 +65,5 @@ void wetten(inout Stuff s, float wet)
     float soaked = clamp(wet * frame.lookSoil.z, 0.0, 2.0);
     s.albedo *= max(1.0 - soaked * (1.0 - most), 0.05);
     float grey = dot(s.albedo, vec3(0.3, 0.6, 0.1)); s.albedo = max(mix(vec3(grey), s.albedo, 1.0 + 0.25 * min(soaked, 1.0)), vec3(0.0));
-    s.rough = mix(max(s.rough, 0.62), wetGlossHere(), wetFilm(s.height, wet));
+    s.rough = max(mix(max(s.rough, 0.62), wetGlossHere(), wetFilm(s.height, wet)), farMatte()); // v0.3.11: farMatte, for the trenches too
 }

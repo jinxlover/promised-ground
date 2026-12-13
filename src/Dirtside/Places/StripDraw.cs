@@ -230,7 +230,7 @@ public sealed partial class PlacesPart
         {
             if ((s.Stoned >> p & 1) != 0) Put(c, _sLaying, OnPlane(at, yaw, 0, rise, hash, full: stage == 2 ? done : 0)); else Put(c, stage == 1 && done > 0 ? _sStone : _sEarth, OnPlane(at, yaw, 0, rise, hash)); return;
         }
-        ref readonly var k = ref _decks[slot * StripSides * StripPieces + p]; var red = (s.RedPieces >> p & 1) != 0; var lamp = red ? Math.Clamp(dark * 3, 0, 1) : 0; // plan 20: by night only the part an aircraft needs is lit
+        ref readonly var k = ref _decks[slot * StripSides * StripPieces + p]; var red = (s.RedPieces >> p & 1) != 0; var lamp = Math.Clamp(dark * 3, 0, 1) * (red ? 1 : k.Broken ? 0 : look.LampLow); var lights = lamp > 0 ? look.LampLight : 0; // plan 20: by night the part an aircraft needs is lit; v0.3.11 (issue 143): the rest burns low, so the strip is found in the dark. lights: on the planks (place.frag)
         var end = bugs ? 0 : p == 0 ? 1 : p == n - 1 ? 2 : 0; // a bug player doesn't know where it ends
         if (k.Broken || k.Patched != 0)
         {
@@ -241,8 +241,8 @@ public sealed partial class PlacesPart
             }
             else Put(c, !k.Broken ? _sMended : k.Holes != 0 ? _sBroken : _sLifted, OnPlane(at, yaw, 0, rise, hash, lamp));
         }
-        else if (end != 0) Put(c, _sEnd, end == 1 ? OnPlane(at, yaw, 0, rise, hash, lamp) : OnPlane(at, yaw + MathF.PI, MathF.PI, rise, hash, lamp));
-        else Put(c, _sWhole[hash & 3], OnPlane(at, yaw, 0, rise, hash, lamp));
+        else if (end != 0) Put(c, _sEnd, (end == 1 ? OnPlane(at, yaw, 0, rise, hash, lamp) : OnPlane(at, yaw + MathF.PI, MathF.PI, rise, hash, lamp)) with { Tint = new Vector4(lights, 0, 0, 0) });
+        else Put(c, _sWhole[hash & 3], OnPlane(at, yaw, 0, rise, hash, lamp) with { Tint = new Vector4(lights, 0, 0, 0) });
         if (p == 0 && !bugs) { if ((s.Right & 1) != 0) Put(c, _sLink, OnPlane(at, yaw, 0, rise, hash)); if ((s.Left & 1) != 0) Put(c, _sLink2, OnPlane(at, yaw, 0, rise, hash)); }
         var board = _boards[slot * StripPieces + p]; var (cx, cz) = Rises(rise, 0); foreach (var q in _crossingAt) Put(c, _sCrossing, OnPlane(Local(at, yaw, cx, cz, q), yaw, 0, rise, hash, red ? 1 : 0, board, red: true));
     }
