@@ -112,6 +112,7 @@ public sealed partial class EffectsPart : ILivePart, IFrameLights
                     var size = h.Size > 0 ? h.Size : 2.6f; var seconds = h.What > 0 ? h.What : 25; var place = c.Place(h.X, h.Z, h.Lift);
                     _particles.Fire(place, size * 0.5f, seconds, !_volumes.Fire(place, size, seconds, at, h.Body, ref _d), at, h.Body, ref _d); break;
                 }
+                case HappeningKind.Smoke or HappeningKind.Gas when h.Other == Happening.BlownAway: _volumes.BlownAway(c.Place(h.X, h.Z), h.What, h.Kind == HappeningKind.Gas, at); break; // v0.3.10 (v0310-cover): an aircraft's wind: the cloud that stands there ends sooner, never a new one
                 case HappeningKind.Smoke:
                 {
                     var black = h.Lift < 0; _volumes.Smoke(c.Place(h.X, h.Z, MathF.Abs(h.Lift)), h.Size > 0 ? h.Size : 6, h.What > 0 ? h.What : 20, black, at, h.Body, ref _d, haze: black || h.Body >= 0); break; // v0.1.6 (item 7): white screen smoke (smoke grenades and shells: no body, Other = the thrower) leaves no lingering puff; a furnace's work smoke (Body = the worker) still does
