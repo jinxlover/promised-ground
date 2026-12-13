@@ -92,32 +92,10 @@ public sealed partial class RoundsPart : ILivePart
             if (k.Kind is RoundKind.FlightBomb or RoundKind.Stone || Dropped(k.Kind)) continue; var streak = pod ? new Vector4(podLight, look.TrailBugs) : k.Kind == RoundKind.Marker ? new Vector4(marker, look.TrailOurs * 1.5f) : k.Kind is RoundKind.OrbitShell or RoundKind.DropCrate or RoundKind.KitCrate or RoundKind.Plug /* v0.3.5 (v035-orders) */ ? new Vector4(orbit, look.TrailOurs) : new Vector4(tracer, look.TrailOurs);
             _trails.Add(from, to, flight, t - _pass.Length(model) / MathF.Max(1, way.Length()), streak);
         }
-        _keptN = keep; DrawDarts(c, now, before, look); /* v0.3.10 (v0310-bugs-seen) */ if (war is not null) { Craft(c, war, now, before); Sections(c, now, before); /* v0.3.3 (v033-ages) */ } Drawn = _pass.Count;
+        _keptN = keep; DrawDarts(c, now, before, look); /* v0.3.10 (v0310-bugs-seen) */ if (war is not null) { Sections(c, now, before); /* v0.3.3 (v033-ages) */ } Drawn = _pass.Count;
     }
 
-    // ---- v0.3.2 (v032-orbit, G01): the bombing craft of each bombing run on its way, drawn from the call alone (CallNow: the run's line, the second the lead craft is over its start,
-    // its speed and height; the rest from war.json overhead). They come down from orbit along the line from flightIn before its start, level off at flightHeight before the first bomb
-    // leaves, fly the line, and climb out to flightOut after its end. The rules never move them (nothing ticks for them); the bombs leave from where the craft are (BattleSim.War.Overhead.cs).
-    private readonly CallNow[] _calls = new CallNow[16];
-
-    private void Craft(LiveContext c, IWar war, double now, double before)
-    {
-        var n = war.CopyCalls(_calls); if (n == 0) return; var o = (c.Sim as IChanging)?.Data.Overhead ?? new BattleData.OverheadData(); var model = FxRounds.Craft;
-        for (var i = 0; i < n; i++)
-        {
-            ref readonly var call = ref _calls[i]; if (call.Kind != CallKind.Bombing || call.Stage is not (CallStage.Coming or CallStage.Landing) || call.Over <= 0) continue;
-            float dx = call.ToX - call.X, dz = call.ToZ - call.Z, len = MathF.Max(1, MathF.Sqrt(dx * dx + dz * dz)); var along = new Vector2(dx / len, dz / len); var across = new Vector2(along.Y, -along.X);
-            var craft = Math.Max(1, o.FlightCraft); var speed = MathF.Max(10, call.Speed); var high = MathF.Max(5, call.Height); var fall = MathF.Sqrt(2 * high / global::Dirtside.Sim.Planet.Gravity);
-            for (var k = 0; k < craft; k++)
-            {
-                var m = k - (craft - 1) * 0.5f; var side = m * o.FlightGap; var behind = MathF.Abs(m) * o.FlightGap * 0.8f;
-                var s = (float)(now - call.Over) * speed - behind; var sWas = (float)(before - call.Over) * speed - behind; if (s < -o.FlightIn || s > len + o.FlightOut) continue;
-                var at = CraftAt(c, call, along, across, side, s, len, high, fall * speed, o); var was = CraftAt(c, call, along, across, side, sWas, len, high, fall * speed, o);
-                var ahead = CraftAt(c, call, along, across, side, s + 2, len, high, fall * speed, o) - at; var turn = Turn(ahead, 0); var turnWas = turn;
-                _pass.Add(model, at, turn, was, turnWas, Vector4.Zero, Vector4.Zero);
-            }
-        }
-    }
+    // v0.3.10 (v0310-art-ship): the ship's bombing craft are drawn with our aircraft now (Flight/AirPart.Ship.cs): painted, three levels, doors that move.
 
     // ---- v0.3.3 (v033-ages, H02): a section of the ship falling from orbit on its engines, drawn from the war's AgeNow alone (SectionFall: where, its turn, the light and fire).
     // Upright, turned to its yaw, braking all the way; its engine bells glow hot (the model's Diffuse alpha) in the orbit colour. No trail.
@@ -128,17 +106,8 @@ public sealed partial class RoundsPart : ILivePart
         _pass.Add(model, at, turn, was, turnWas, Vector4.Zero, new Vector4(Colour(look.OrbitTrail, new Vector3(0.95f, 0.90f, 0.80f)), MathF.Max(1, look.Tracer)));
     }
 
-    /// <summary>Where a craft is s metres along its run (negative: before the start), side metres across: coming down to its height before the first bomb leaves, climbing out after the end.</summary>
-    private static Vector3 CraftAt(LiveContext c, in CallNow call, Vector2 along, Vector2 across, float side, float s, float len, float high, float lead, BattleData.OverheadData o)
-    {
-        var p = new Vector2(call.X, call.Z) + along * s + across * side; var level = -lead - 40; var dive = MathF.Max(0, o.FlightDive);
-        var up = s < level ? dive * Math.Clamp((level - s) / MathF.Max(1, o.FlightIn + level), 0, 1) : s > len + 40 ? dive * Math.Clamp((s - len - 40) / MathF.Max(1, o.FlightOut - 40), 0, 1) : 0;
-        var half = c.Sim.HalfSize; var ground = c.Sim.Ground(Math.Clamp(p.X, -half, half), Math.Clamp(p.Y, -half, half));
-        return new Vector3((float)(p.X - c.OriginX), MathF.Max(ground + 20, c.Sim.Ground(call.X, call.Z) + high) + up, (float)(p.Y - c.OriginZ));
-    }
-
     /// <summary>The turn that points the model's nose (+Z) along <paramref name="way"/>, its top kept up, then spun <paramref name="roll"/> radians about its own axis.</summary>
-    private static Quaternion Turn(Vector3 way, float roll)
+    internal static Quaternion Turn(Vector3 way, float roll)
     {
         var f = way.LengthSquared() > 1e-8f ? Vector3.Normalize(way) : -Vector3.UnitY; var r = Vector3.Cross(Vector3.UnitY, f);
         r = r.LengthSquared() > 1e-6f ? Vector3.Normalize(r) : Vector3.UnitX; var u = Vector3.Cross(f, r);
@@ -168,7 +137,7 @@ public sealed unsafe partial class FxRounds : IMovingPass, IOpaquePass, Dirtside
 {
     /// <summary>The models, by <see cref="ModelOf"/>.</summary>
     public static readonly string[] Models = ["round_shell", "round_shell_smoke", "round_bomb", "round_bomb_smoke", "round_pod",
-        "round_orbit_shell", "round_flight_bomb", "round_marker", "round_drop_crate", "round_kit_crate", "flight_craft", "held_stone", // v0.3.2 (v032-orbit): the calls' rounds and the bombing craft; v0.3.3 (v033-bomber): a Mourner's stone (index 11, RoundKind.Stone in Model below)
+        "round_orbit_shell", "round_flight_bomb", "round_marker", "round_drop_crate", "round_kit_crate", "held_stone", // v0.3.2 (v032-orbit): the calls' rounds; v0.3.3 (v033-bomber): a Mourner's stone (index 10, RoundKind.Stone in ModelOf below)
         "fall_section_quarters", "fall_section_foundry", "fall_section_mast", // v0.3.3 (v033-ages): the ship's sections falling on their engines (tools/blender/war/build_sections.py)
         "round_orbit_plug", /* v0.3.10 (v0310-bugs-seen): a Rocket bug's dart */ "round_dart",
         "round_air_bomb", "round_air_bomblet", "round_air_firebomb", "round_air_smoke", "round_air_bigbomb", "round_clinker"]; /* v0.3.10 (v0310-picture): what our aircraft drop (FxRounds.Craft.cs) */ // v0.3.5 (v035-orders, C12): the Plug's bore charge (tools/blender/war/build_orbit.py)
@@ -181,10 +150,8 @@ public sealed unsafe partial class FxRounds : IMovingPass, IOpaquePass, Dirtside
     private static readonly int PlugModel = Array.IndexOf(Models, "round_orbit_plug"); // v0.3.5 (v035-orders)
     private static readonly int FallQuarters = Array.IndexOf(Models, "fall_section_quarters"), FallFoundry = Array.IndexOf(Models, "fall_section_foundry"), FallMast = Array.IndexOf(Models, "fall_section_mast"); // by name: the list may grow
     public static int ModelOf(RoundKind kind) => kind switch { RoundKind.Shell => 0, RoundKind.ShellSmoke => 1, RoundKind.Bomb => 2, RoundKind.BombSmoke => 3, RoundKind.OrbitShell => 5, RoundKind.FlightBomb => 6,
-        RoundKind.Marker => 7, RoundKind.DropCrate => 8, RoundKind.KitCrate => 9, RoundKind.Stone => 11 /* v0.3.3 (v033-bomber) */, RoundKind.Plug => PlugModel /* v0.3.5 (v035-orders) */,
+        RoundKind.Marker => 7, RoundKind.DropCrate => 8, RoundKind.KitCrate => 9, RoundKind.Stone => 10 /* v0.3.3 (v033-bomber) */, RoundKind.Plug => PlugModel /* v0.3.5 (v035-orders) */,
         RoundKind.SmallBomb => Bomblet, RoundKind.FireCan => FireBomb, RoundKind.SmokeCan => SmokeBomb, RoundKind.BigBomb => BigBomb, RoundKind.Clinker => ClinkerLump /* v0.3.10 (v0310-picture) */, _ => 4 };
-    /// <summary>v0.3.2 (v032-orbit): the bombing craft's model.</summary>
-    public const int Craft = 10;
     /// <summary>A round whose model is smaller than this many pixels in radius is drawn at its far level.</summary>
     public const float NearPixels = 7f;
 

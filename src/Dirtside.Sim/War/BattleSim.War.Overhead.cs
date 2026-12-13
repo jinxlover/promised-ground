@@ -294,7 +294,7 @@ public sealed partial class BattleSim
                         var along = len * (j + 0.5f) / each; float sx = (_dice.Unit() * 2 - 1) * spread, sz = (_dice.Unit() * 2 - 1) * spread;
                         float x = Math.Clamp(c.X + ax * along + rx * across + sx, -edge, edge), z = Math.Clamp(c.Z + az * along + rz * across + sz, -edge, edge); var t = c.Lands + (along + behind) / speed;
                         float fx = c.X + ax * (along - speed * fall) + rx * across, fz = c.Z + az * (along - speed * fall) + rz * across; fx = Math.Clamp(fx, -edge, edge); fz = Math.Clamp(fz, -edge, edge);
-                        Launch(FlightBomb, x, z, t - now, by, MathF.Max(0.2f, r.Kg), new RoundFrom(fx, _g.Drawn(x, z) + high, fz, t - fall, RoundKind.FlightBomb)); c.Until = MathF.Max(c.Until, t);
+                        Launch(FlightBomb, x, z, t - now, by, MathF.Max(0.2f, r.Kg), new RoundFrom(fx, MathF.Max(_g.Drawn(fx, fz) + 20, _g.Drawn(c.X, c.Z) + high) /* v0.3.10 (v0310-art-ship): the height the craft is drawn at there (AirPart.Ship.cs), so that it leaves the bay on a slope too */, fz, t - fall, RoundKind.FlightBomb)); c.Until = MathF.Max(c.Until, t);
                     }
                 }
                 c.Over = c.Lands; break;

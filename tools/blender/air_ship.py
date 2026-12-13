@@ -252,21 +252,21 @@ def inside(p):
     top = 0.30
     for x in np.linspace(BAY[0] + 0.18, BAY[1] - 0.18, 6):
         for s in (-1, 1):
-            p.box((x, s * 0.505, -0.33), (0.055, 0.055, 1.20), "iron", "s")
+            p.box((x, s * 0.505, -0.31), (0.055, 0.055, 1.17), "iron", "s")
         p.box((x, 0, top - 0.03), (0.055, 1.0, 0.06), "iron", "s")
     for s in (-1, 1):
-        p.box((-0.49, s * 0.24, 0.215), (2.30, 0.085, 0.07), "iron", bevel=0.008)
+        p.box((-0.49, s * 0.24, 0.222), (2.30, 0.085, 0.08), "iron", bevel=0.008)
         for hx, hy, _ in HOOKS:
             if hy * s < 0:
                 continue
-            p.box((hx, hy, 0.155), (0.30, 0.075, 0.06), "steel", "s")
+            p.box((hx, hy, 0.160), (0.30, 0.075, 0.06), "steel", "s")
             for dx in (-0.11, 0.11):   # the two claws that hold its hoops, and the stays each side
                 p.box((hx + dx, hy, 0.122), (0.03, 0.05, 0.03), "steel", "s")
                 for e in (-1, 1):
                     p.span((hx + dx, hy + e * 0.035, 0.175), (hx + dx, hy + e * 0.118, 0.085), 0.018, "iron", "d")
-        p.tube([(BAY[0] + 0.05, s * 0.44, 0.20), (-0.6, s * 0.44, 0.20), (BAY[1] - 0.05, s * 0.44, 0.20)], 0.020, "iron", "s", 6)
-        p.rod((BAY[0] + 0.07, s * 0.40, -0.10), (BAY[0] + 0.07, s * 0.43, -0.66), 0.035, "iron", "s", 8)       # the ram that swings its door
-        p.rod((BAY[0] + 0.07, s * 0.43, -0.66), (BAY[0] + 0.07, s * 0.46, -0.90), 0.020, "steel", "s", 8)
+        p.tube([(BAY[0] + 0.05, s * 0.44, 0.227), (-0.6, s * 0.44, 0.227), (BAY[1] - 0.05, s * 0.44, 0.227)], 0.020, "iron", "s", 6)
+        p.rod((BAY[0] + 0.025, s * 0.40, -0.10), (BAY[0] + 0.025, s * 0.43, -0.66), 0.035, "iron", "s", 8)       # the ram that swings its door
+        p.rod((BAY[0] + 0.025, s * 0.43, -0.66), (BAY[0] + 0.025, s * 0.46, -0.90), 0.020, "steel", "s", 8)
     p.lathe((-0.49, 0, 0.25), (0, 0, -1), [(0.075, 0, "iron"), (0.075, 0.05, "iron"), (0.058, 0.055, "glass"), (0, 0.04, "glass")], 12, "s")
 
 
@@ -342,8 +342,8 @@ def glass(p):
     p.slab([(3.225, -0.278, 0.810), (3.225, 0.278, 0.810), (3.185, 0.278, 0.910), (3.185, -0.278, 0.910)], 0.03, "glass", up=(1, 0, 0.3))
     for s in (-1, 1):
         p.slab([(2.905, s * 0.468, 0.757), (2.575, s * 0.468, 0.757), (2.575, s * 0.463, 0.843), (2.905, s * 0.463, 0.843)], 0.02, "glass", up=(0, s, 0.1))
-    p.box((3.165, 0, 1.000), (0.16, 0.62, 0.028), "iron", bevel=0.006, rot=Matrix.Rotation(math.radians(40), 3, "Y"))
-    p.hinge((3.095, 0, 1.045), "y", 0.56, 0.018)
+    p.box((3.168, 0, 0.970), (0.155, 0.62, 0.028), "iron", bevel=0.006, rot=Matrix.Rotation(math.radians(40.5), 3, "Y"))
+    p.hinge((3.105, 0, 1.015), "y", 0.56, 0.018)
     p.rod((2.30, 0.20, 0.98), (2.30, 0.20, 1.05), 0.06, "iron", "s", 12)
 
 
@@ -353,7 +353,7 @@ def door():
     x0, x1, w = BAY
     z, mid = FLOOR - SKIN, (x0 + x1) / 2
     for a, b in ((x0 + 0.012, mid - 0.008), (mid + 0.008, x1 - 0.012)):
-        p.box(((a + b) / 2, (0.012 + w - 0.004) / 2, z + 0.020), (b - a, w - 0.016, 0.040), "iron", bevel=0.008)
+        p.box(((a + b) / 2, (0.012 + w - 0.004) / 2, z + 0.022), (b - a, w - 0.016, 0.044), "iron", bevel=0.008)
     p.box((mid, w / 2, z + 0.050), (x1 - x0 - 0.08, w - 0.07, 0.022), "bone", bevel=0.004)
     for x in np.linspace(x0 + 0.18, x1 - 0.18, 6):
         p.box((x, w / 2 - 0.01, z + 0.078), (0.045, w - 0.11, 0.036), "iron", "s")
@@ -393,7 +393,7 @@ def soot():
     for s in (-1, 1):
         out += [((-0.6, s * 1.35, -0.62), (-3.3, s * 2.9, -0.95), 0.66, 0.62, 1.15), ((-1.8, s * 1.4, -0.62), (-4.0, s * 1.6, -0.75), 0.66, 0.62, 1.1), ((-3.9, s * 0.5, 0.0), (-4.8, s * 0.5, 0.0), 0.70, 0.75, 0.95),
                 ((2.38, s * 1.17, 0.10), (1.5, s * 1.31, 0.12), 0.20, 0.30, 0.75), ((-2.75, s * 1.1, 0.62), (-3.5, s * 1.0, 0.62), 0.22, 0.30, 0.7), ((-2.6, s * 0.5, 1.54), (-3.9, s * 0.45, 1.55), 0.22, 0.34, 0.7)]
-    return out + [((-3.55, 0, 1.42), (-4.8, 0, 1.45), 0.62, 0.85, 1.0), ((-0.1, 0, 1.40), (-1.3, 0, 1.40), 0.62, 0.72, 1.0), ((4.6, 0, -0.15), (3.7, 0, -0.05), 1.25, 1.45, 1.25)]
+    return out + [((-3.55, 0, 1.42), (-4.8, 0, 1.45), 0.62, 0.85, 1.0), ((-0.1, 0, 1.40), (-1.3, 0, 1.40), 0.62, 0.72, 1.0), ((4.6, 0, -0.15), (3.7, 0, -0.05), 1.25, 1.45, 1.25), ((3.72, 0, -0.15), (4.6, 0, -0.2), 1.25, 1.2, 1.25)]
 
 
 SEED, TEX = 61, 2048
@@ -539,10 +539,20 @@ def _run(b, sc):
     b.camera(h * d * math.cos(math.radians(46)) + Vector((0, 0, 68 + d * math.sin(math.radians(46)))), (-3, 0, 68), 52)
 
 
+def _drop(b, sc):
+    """Letting go, by the rules' own sums (RoundPath, 120 m of line at 90 m/s: a bomb each third of a second): each falls straight down out of the bay, as fast ahead as the craft."""
+    stand((0, 0, 25), bombs=1, yaw=90)
+    for k in range(3):
+        t = 0.28 + k / 3.0
+        ak.bring("round_flight_bomb", 0).matrix_world = Matrix.Translation((0, -0.475, 25 - 0.5 * 8.83 * t * t)) @ Matrix.Rotation(math.radians(180) - math.atan2(8.83 * t, 90), 4, "X") @ Matrix.Rotation(math.radians(180), 4, "Y") @ Matrix.Rotation(0, 4, "Z")
+    b.sun(35)
+    b.camera((15, 3.0, 20.5), (0, -0.2, 24.0), 48)
+
+
 def _paint(b, sc):
     """Another army's colours through the same masks."""
     stand((0, 0, 1.9), doors=0, scheme={"plates": "4A5560", "coat": "39424B", "panel": "D8D2C2", "accent": "B03A2E", "band": "D9C27A"})
     b.camera((11.5, 8.0, 4.4), (0.0, 0.0, 2.35), 46)
 
 
-VIEWS = {"hero": _hero, "side": _side, "front": _front, "top": _top, "belly": _belly, "under": _under, "bay": _bay, "close": _close, "back": _back, "levels": _levels, "family": _family, "run": _run, "paint": _paint}
+VIEWS = {"hero": _hero, "side": _side, "front": _front, "top": _top, "belly": _belly, "under": _under, "bay": _bay, "close": _close, "back": _back, "levels": _levels, "family": _family, "run": _run, "drop": _drop, "paint": _paint}

@@ -1,4 +1,4 @@
-"""v0.3.2 (v032-orbit, G01): what falls from the ship in orbit, and the bombing craft (GAME_BIBLE 8.35), drawn by Effects/FxRounds.cs on the rules' own paths.
+"""v0.3.2 (v032-orbit, G01): what falls from the ship in orbit (GAME_BIBLE 8.35; its bombing craft is air_ship.py's since v0.3.10), drawn by Effects/FxRounds.cs on the rules' own paths.
 
     E:/Blender/4.2/blender.exe -b --factory-startup --python tools/blender/war/build_orbit.py -- build
     E:/Blender/4.2/blender.exe -b --factory-startup --python tools/blender/war/build_orbit.py -- render [--out DIR]
@@ -13,13 +13,11 @@ build   assets/models/<name>.glb (LOD0, LOD1) and each one's own set assets/text
           round_kit_crate     the weapon drop falling base first
           round_orbit_plug    v0.3.5 (v035-orders, C12; GAME_BIBLE 8.51): the Plug's bore charge, 1.6 m and a quarter metre across: a hardened steel point cut with three spiral
                               flutes, a steel collar behind it, a plain black iron body with two hoops and one orange band at its waist, three short fins on a tail cone
-          flight_craft        the bombing craft (working name "Flail"): the ship's blunt eight-sided hull made small (9 m), short swept fins, the engine pod on its back,
-                              the belly bay open with its doors down and its insides worn bone, the belly heat-black, an orange block on the tail
-render  review stills of all six on a grey ground (default E:/Dirtside-data/v032-prep/orbit-renders).
+render  review stills of all of them on a grey ground (default E:/Dirtside-data/v032-prep/orbit-renders).
 
 Frame (game, as the picture draws it): metres, the nose (the end that leads its flight) along +Z, Y up, origin at the middle, true size. A drop leads with its base, so its base is +Z.
 Vertex colour (FxRounds' convention, shaders/round.frag): r 0, g 0 (nothing tinted), b cavity, a 1. The Diffuse alpha is the glow: 255 none, lower glows in the look's colour.
-The turned rounds use build_rounds.py's lathe and painter; the drops and the craft are built of plain pieces mapped into a painted sheet of the ship's materials (one cell each).
+The turned rounds use build_rounds.py's lathe and painter; the drops are built of plain pieces mapped into a painted sheet of the ship's materials (one cell each).
 Look (ART.md 3, GAME_BIBLE 8.5, 8.6): the ship's family, black iron, soot, a worn bone inside, one orange plate or block, rivets and hoops; heat-blackened where it met the air.
 Never long, narrow and lidded: the drops are squat (the owner rejected drop coffins).
 """
@@ -301,43 +299,8 @@ def kit_crate_model(far):
     return p
 
 
-# ------------------------------------------------------------------------------------------------ the bombing craft
 
-def hull_ring(z, w, h, y):
-    """One eight-sided section of the hull at z: half-width w, half-height h, its middle at height y."""
-    return [Vector(q) for q in ((w, y + h * 0.42, z), (w * 0.5, y + h, z), (-w * 0.5, y + h, z), (-w, y + h * 0.42, z), (-w, y - h * 0.42, z), (-w * 0.5, y - h, z), (w * 0.5, y - h, z), (w, y - h * 0.42, z))]
-
-
-HULL = [(-4.5, 0.95, 0.70, 0.0), (-4.1, 1.15, 0.85, 0.0), (-3.0, 1.35, 0.95, 0.0), (-1.5, 1.42, 0.98, 0.0), (0.0, 1.40, 0.95, 0.0), (1.5, 1.25, 0.86, -0.02), (2.8, 1.0, 0.72, -0.05),
-        (3.7, 0.74, 0.55, -0.08), (4.2, 0.48, 0.38, -0.1), (4.5, 0.22, 0.2, -0.12)]
-
-
-def craft_model(far):
-    p = Pieces(); rows = HULL[::3] + [HULL[-1]] if far else HULL; rings = [hull_ring(*r) for r in rows]
-    for a, b in zip(rings, rings[1:]):
-        for k in range(8):
-            q = [a[k], a[(k + 1) % 8], b[(k + 1) % 8], b[k]]; under = (a[k].y + a[(k + 1) % 8].y) / 2 < -0.1
-            mid = (a[k] + a[(k + 1) % 8]) / 2; way = mid - Vector((0, 0, mid.z)); p.out(q, "hot" if under else "iron", way)
-    p.out(rings[0], "soot", (0, 0, -1)); p.out(rings[-1], "soot", (0, 0, 1))                                                   # the engine plate at the back, the nose cap
-    for s in (-1, 1):                                                                                                      # short swept fins, a little down
-        root = [(s * 1.3, -0.2, -0.6), (s * 1.3, -0.2, -3.2), (s * 3.0, -0.45, -3.9), (s * 3.0, -0.45, -2.9)]
-        top = [(x, y + 0.12, z) for x, y, z in root]; bot = [(x, y - 0.0, z) for x, y, z in root]
-        p.out(top, "plate", (0, 1, 0)); p.out(bot, "hot", (0, -1, 0))
-        for i in range(4): j = (i + 1) % 4; p.out([bot[i], bot[j], top[j], top[i]], "iron", Vector(root[i]) + Vector(root[j]) - Vector((0, 0, -4.2)))
-    p.cyl((0, 1.45, -4.3), (0, 1.45, -0.9), 0.46, "plate", 6 if far else 12)                                              # the engine pod on its back
-    p.cyl((0, 1.45, -4.5), (0, 1.45, -4.3), 0.36, "soot", 6 if far else 12, r2=0.46)                                     # its blackened nozzle
-    for z in (-3.6, -1.6): p.box((0, 1.05, z), (0.22, 0.5, 0.5), "iron")                                                 # pylons
-    p.box((0, 2.15, -4.0), (0.12, 1.0, 0.9), "plate"); p.box((0, 2.5, -4.15), (0.16, 0.22, 0.34), "orange")              # the tail fin and its orange block
-    p.box((0, -0.93, -0.6), (1.1, 0.06, 2.6), "bone", cavity=0.55, sides="y")                                           # the open bay, worn bone inside
-    if not far:
-        p.box((0, -0.88, -0.6), (0.12, 0.08, 2.4), "steel", cavity=0.6)                                                  # the bomb rail
-        for s in (-1, 1): p.box((0, 0, 0), (0.06, 0.9, 2.6), "plate", m=Matrix.Translation((s * 0.62, -1.3, -0.6)) @ Matrix.Rotation(math.radians(s * 18), 4, "Z"))   # the doors, hanging open
-        for z in (-3.0, -1.0, 1.0): p.box((0, 0.98, z), (1.9, 0.04, 0.05), "steel")                                    # hoops over its back
-        p.box((0, 0, 0), (0.7, 0.14, 0.5), "glass", m=Matrix.Translation((0, 0.5, 3.45)) @ Matrix.Rotation(math.radians(-14), 4, "X"))                     # the pilot's slit, small and armoured
-    return p
-
-
-BUILT = {"round_drop_crate": drop_crate_model, "round_kit_crate": kit_crate_model, "flight_craft": craft_model}
+BUILT = {"round_drop_crate": drop_crate_model, "round_kit_crate": kit_crate_model}
 
 
 # ------------------------------------------------------------------------------------------------ build and render
@@ -364,7 +327,7 @@ def render(out):
     sun = bpy.data.lights.new("sun", "SUN"); sun.energy = 3.5; so = bpy.data.objects.new("sun", sun); so.rotation_euler = (math.radians(50), 0, math.radians(30)); sc.collection.objects.link(so)
     bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, 0)); ground = bpy.context.active_object; gm = bpy.data.materials.new("g"); gm.use_nodes = True
     gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.25, 0.24, 0.22, 1); ground.data.materials.append(gm)
-    spots = {"round_orbit_plug": (-1.2, 3.0, 0.4), "round_orbit_shell": (-1.2, 2.2, 0.4), "round_flight_bomb": (-1.2, 1.4, 0.3), "round_marker": (-1.2, 0.8, 0.3), "round_drop_crate": (0.6, 1.6, 0.8), "round_kit_crate": (2.4, 1.6, 1.0), "flight_craft": (0.0, -4.0, 2.0)}
+    spots = {"round_orbit_plug": (-1.2, 3.0, 0.4), "round_orbit_shell": (-1.2, 2.2, 0.4), "round_flight_bomb": (-1.2, 1.4, 0.3), "round_marker": (-1.2, 0.8, 0.3), "round_drop_crate": (0.6, 1.6, 0.8), "round_kit_crate": (2.4, 1.6, 1.0)}
     for model, (x, y, z) in spots.items():
         before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(common.MODELS, model + ".glb"))
         for o in set(bpy.data.objects) - before:
@@ -374,7 +337,7 @@ def render(out):
             o.matrix_world = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(90), 4, "Z") @ o.matrix_world
     cam = bpy.data.cameras.new("c"); co = bpy.data.objects.new("c", cam); sc.collection.objects.link(co); sc.camera = co
     target = bpy.data.objects.new("t", None); sc.collection.objects.link(target); tt = co.constraints.new("TRACK_TO"); tt.target = target; tt.track_axis = "TRACK_NEGATIVE_Z"; tt.up_axis = "UP_Y"
-    for name, at, look, lens in (("orbit_all", (9.0, -9.0, 7.0), (0.5, -0.5, 1.0), 40), ("orbit_small", (2.2, -1.2, 2.2), (0.3, 1.5, 0.6), 45), ("orbit_craft", (-7.0, -11.0, 3.0), (0.0, -4.0, 2.0), 45)):
+    for name, at, look, lens in (("orbit_all", (9.0, -9.0, 7.0), (0.5, -0.5, 1.0), 40), ("orbit_small", (2.2, -1.2, 2.2), (0.3, 1.5, 0.6), 45)):
         co.location = at; target.location = look; cam.lens = lens; sc.render.filepath = os.path.join(out, name + ".png"); bpy.ops.render.render(write_still=True)
     print("[orbit] renders in", out)
 

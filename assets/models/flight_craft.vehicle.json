@@ -79,18 +79,18 @@
  },
  "triangles": {
   "flight_craft": [
-   10809,
+   10786,
    3491,
    560
   ],
   "flight_craft_door_l": [
-   237,
-   163,
+   236,
+   170,
    23
   ],
   "flight_craft_door_r": [
-   237,
-   163,
+   236,
+   170,
    23
   ]
  }
