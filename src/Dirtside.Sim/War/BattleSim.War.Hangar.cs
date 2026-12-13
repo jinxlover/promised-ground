@@ -146,8 +146,10 @@ public sealed partial class BattleSim
 
     // ---- Its crew and its store
 
+    /// <summary>How far out, along the middle wall's line, the first of them wait.</summary>
+    private const float NoseStand = 11.4f;
     /// <summary>Where its n-th labourer waits for work: before the end of the wall between the bays, out of every aircraft's way.</summary>
-    private static Vector2 HangarStand(Structure s, int n) { float c = MathF.Cos(s.Yaw), q = MathF.Sin(s.Yaw), u = (n % 4 - 1.5f) * 0.7f, v = 11.4f + n / 4 * 0.8f; return new(s.X + u * c + v * q, s.Z - u * q + v * c); }
+    private static Vector2 HangarStand(Structure s, int n) { float c = MathF.Cos(s.Yaw), q = MathF.Sin(s.Yaw), u = (n % 4 - 1.5f) * 0.7f, v = NoseStand + n / 4 * 0.8f; return new(s.X + u * c + v * q, s.Z - u * q + v * c); }
 
     /// <summary>Its room for a good (strip.json hangar): shells, coal, and rockets once they can be made.</summary>
     private int HangarRoom(Good g) => Math.Max(0, g switch { Good.Shells => _d.Hangar.Shells, Good.Coal => _d.Hangar.Coal, Good.Rockets => RocketsOpen() ? _d.Hangar.Rockets : 0, _ => 0 });

@@ -81,7 +81,7 @@ public sealed partial class BattleSim
         var number = _craft[k].Number; if (number != 0)
         {
             foreach (var q in _squads) if (q.InCraft == number) q.InCraft = 0; for (var j = 0; j < _darts.Length; j++) if (_darts[j].Target == number) _darts[j].Target = 0;
-            for (var j = 0; j < _bays.Length; j++) if (_bays[j].Craft == number) _bays[j] = default; for (var j = 0; j < _strips.Length; j++) if (_strips[j].Rolls == number) _strips[j].Rolls = 0;
+            for (var j = 0; j < _bays.Length; j++) if (_bays[j].Craft == number) BayLeft(ref _bays[j]); for (var j = 0; j < _strips.Length; j++) if (_strips[j].Rolls == number) _strips[j].Rolls = 0;
             for (var i = 0; i < FirstBug; i++) { ref var b = ref _b[i]; if (b.Where != WhereIs.Aircraft || b.Within != number) continue; b.Where = 0; b.Within = -1; b.Port = -1; b.Riding = false; }
         }
         _craft[k] = default; Clears(KeptBy.Craft, k);
