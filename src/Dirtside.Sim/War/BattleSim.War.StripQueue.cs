@@ -158,7 +158,7 @@ public sealed partial class BattleSim
         ref readonly var t = ref _strips[s]; var bombers = BombersNear(t.X, t.Z);
         for (var k = 0; k < _craft.Length; k++)
         {
-            ref var c = ref _craft[k]; if (c.Number == 0 || c.Strip != t.Number || !c.Beside && c.Goes != CraftGoes.Beside) continue; if (c.Goes == CraftGoes.Beside && (bombers || !AllDone(k) || !BesidePlace(c, CraftKindOf(c), s, out _, out _))) { c.Goes = CraftGoes.Nowhere; c.Beside = false; } return;
+            ref var c = ref _craft[k]; if (c.Number == 0 || c.Strip != t.Number || !c.Beside && c.Goes != CraftGoes.Beside) continue; if (c.Goes == CraftGoes.Beside && (bombers || !AllDone(k) || !BesidePlace(c, CraftKindOf(c), s, out var m0, out var o0) || !At(t, c, m0, o0 * ClearOf(c)) /* a lane is laid there now, or the strip grew or was cut: another place */)) { c.Goes = CraftGoes.Nowhere; c.Beside = false; } return;
         }
         if (bombers || (_tick / ISimView.TicksPerSecond + s) % 5 != 0) return; var best = -1; var least = float.MaxValue;
         for (var k = 0; k < _craft.Length; k++)
@@ -168,6 +168,7 @@ public sealed partial class BattleSim
             StripPlace(t, metre, off * ClearOf(c), out var x, out _, out var z); if (CraftStands(k, x, z, a.Long) || MathF.Abs(at - enter) >= least) continue; least = MathF.Abs(at - enter); best = k;
         }
         if (best < 0) return; ref var b = ref _craft[best]; b.Beside = true; b.Called = false; b.OutSince = _tick * Dt; LeavesBay(best, HangarAt(b.Hangar));
+        static bool At(in StripSlot t, in CraftSlot c, float metre, float off) { StripPlace(t, metre, off, out var x, out _, out var z); return Dist(c.X, c.Z, x, z) < 3; }
     }
 
     /// <summary>A Bomber bug in the air within 1,500 m of x, z that our side sees.</summary>
