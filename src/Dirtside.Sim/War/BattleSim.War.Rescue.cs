@@ -25,11 +25,13 @@ public sealed partial class BattleSim
     private int[] _tendTo = [];
     /// <summary>By wounded man: who has his job (the binder or the front bearer) and who has the stretcher's back end; -1 nobody.</summary>
     [Save.Made("made again each second from _medicFor")] private int[] _carer = [], _bearer = [];
+    /// <summary>Every medic on his feet this second, by place in the list, so an open job looks through them and not through all our men.</summary>
+    [Save.Made("made again each second in StepCare")] private int[] _medics = []; [Save.Made("made again each second in StepCare")] private int _medicsN;
 
     private void CareSize(int n)
     {
         if (_medicJob.Length != n) { _medicJob = new byte[n]; _medicMan = new int[n]; _careAsk = new int[n]; _inBay = new bool[n]; }
-        if (_carer.Length != n) { _carer = new int[n]; _bearer = new int[n]; } if (_tendTo.Length != _squads.Length) _tendTo = new int[_squads.Length];
+        if (_carer.Length != n) { _carer = new int[n]; _bearer = new int[n]; _medics = new int[n]; } if (_tendTo.Length != _squads.Length) _tendTo = new int[_squads.Length];
     }
 
     private static bool BleedsOut(in Body b) => b.Down && !b.Stable && !b.Asleep && b.Alive && !b.Gone && b.Within < 0 && !b.Riding && b.Killer == 0;
@@ -43,11 +45,12 @@ public sealed partial class BattleSim
     /// <summary>Each medic's job: is it still good, is he there, does he lift, is he at the door. Then the open jobs call. beds: free beds not yet promised to anybody.</summary>
     private void StepCare(int n, int beds)
     {
-        var m = _d.Medics; Array.Fill(_carer, -1); Array.Fill(_bearer, -1);
+        var m = _d.Medics; Array.Fill(_carer, -1); Array.Fill(_bearer, -1); _medicsN = 0;
         for (var i = 0; i < n; i++)
         {
             ref var b = ref _b[i]; if (b.Side != Side.Humans) continue; if (b.Carrier < 0) b.Helper = b.Helper2 = 0;
             if (b.Act == Act.Dead) { if (b.Marks != 0) b.Marks &= BodyMarks.Bandaged; if (_medicFor[i] is >= 0 and var of) { if (_medicJob[i] == MedBind && of < _rescueBan.Length) _rescueBan[of] = (int)_tick; DropCare(i); } continue; } // a dead medic's job is open again
+            if (b.Role == Role.Medic && b.Able) _medics[_medicsN++] = i;
             if (b.Role == Role.Medic && b.Able) _medicCalm[i] = Closest(b.X, b.Z, m.Danger, Side.Bugs, true) >= 0 ? 0 : _medicCalm[i] + 1; else _medicCalm[i] = 0;
             if (!Keeps(i, ref b)) DropCare(i);
         }
@@ -99,7 +102,7 @@ public sealed partial class BattleSim
         }
         s.Helper = i + 1; if (j < 0) s.Helper2 = 0; else if (s.Helper2 != j + 1) { if (Within2(_b[j], s.X, s.Z, 2.5f)) s.Helper2 = j + 1; else s.Helper2 = 0; } else if (!Within2(_b[j], b.X, b.Z, gap + 2.5f)) s.Helper2 = 0; // he fell behind, or a bug has him
         var (x, z) = CareDoor(to); if (!Within2(b, x, z, 3.5f)) return true;
-        if (to == ShipBay) { Put(i); LayInBay(v, ref s, x, z); } else if (Admit(_w!.Buildings[to], v)) { b.Carries = -1; b.Load = 0; } // no bed after all: laid down at the door, fetched again
+        if (to == ShipBay) { Put(i); LayInBay(v, ref s); } else if (Admit(_w!.Buildings[to], v)) { b.Carries = -1; b.Load = 0; } // no bed after all: laid down at the door, fetched again
         if (j >= 0) DropCare(j); DropCare(i); return true;
     }
     private static bool Within2(in Body b, float x, float z, float r) => (b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z) < r * r;
@@ -111,7 +114,15 @@ public sealed partial class BattleSim
         if (beds && WardFor(now, x, z) is { } ward) return ward.Slot; var ship = _w!.Ship; if (ship.Ruin) return -1; var (sx, sz) = CareDoor(ShipBay);
         return now == ShipBay || team || (sx - x) * (sx - x) + (sz - z) * (sz - z) < _d.Medics.ShipReach * _d.Medics.ShipReach ? ShipBay : -1;
     }
-    private (float X, float Z) CareDoor(int to) { var w = _w!; if (to >= 0 && to < w.Buildings.Count) return DoorOf(w.Buildings[to]); return (w.Ship.X - 30, w.Ship.Z + 12); } // the ship: beside where its new squads stand
+    private (float X, float Z) CareDoor(int to) { var w = _w!; if (to >= 0 && to < w.Buildings.Count) return DoorOf(w.Buildings[to]); return BaySpot(0, 0); }
+
+    /// <summary>A spot in the ship's bay: medics.bayOut m out from the ship towards its meeting point and medics.bayAside m to one side, so clear of the squads that gather there; then so many
+    /// metres along the row and rows further out. Only the way to the meeting point counts, not how far it is: the player may set it anywhere. Kept inside the map.</summary>
+    private (float X, float Z) BaySpot(float along, float outward)
+    {
+        var s = _w!.Ship; var m = _d.Medics; float ux = s.RallyX - s.X, uz = s.RallyZ - s.Z, l = MathF.Sqrt(ux * ux + uz * uz); if (!(l > 1)) { ux = 0; uz = 1; } else { ux /= l; uz /= l; } // NaN or on the ship: straight out
+        var edge = _g.Half - 6; float o = m.BayOut + outward, a = m.BayAside + along; return (Math.Clamp(s.X + ux * o - uz * a, -edge, edge), Math.Clamp(s.Z + uz * o + ux * a, -edge, edge));
+    }
 
     // ---- the calls
 
@@ -134,9 +145,9 @@ public sealed partial class BattleSim
     {
         if (CountNear(s.X, s.Z, _d.SelfCare?.RescueSafe ?? 10, Side.Bugs) > 0 || InDanger(s.X, s.Z)) return; var banned = (uint)v < (uint)_rescueBan.Length && _tick - _rescueBan[v] < _d.People.RescueRetry * ISimView.TicksPerSecond;
         var best = -1; var bd = float.MaxValue;
-        for (var i = 0; i < _medicFor.Length; i++)
+        for (var k = 0; k < _medicsN; k++)
         {
-            ref readonly var b = ref _b[i]; if (b.Role != Role.Medic || i == v || !FreeMedic(i, b, true)) continue; var d = CareWay(b, v, s, m.CallReach); if (d >= bd) continue; var q = _squads[b.Group];
+            var i = _medics[k]; ref readonly var b = ref _b[i]; if (i == v || !FreeMedic(i, b, true)) continue; var d = CareWay(b, v, s, m.CallReach); if (d >= bd) continue; var q = _squads[b.Group];
             if (!s.InTrench && q.Near > q.Able || banned && !(_cloudN > 0 && Smoked(b.X, b.Z, s.X, s.Z)) || SprayCovers(q, new Vector2((b.X + s.X) / 2, (b.Z + s.Z) / 2))) continue; bd = d; best = i; // M-g: a rescuer fell there lately (unless smoke is down); a Glue or Flame bug reaches the way
         }
         if (best < 0) return; Take(best, v, MedBind, -1); ref var t = ref _task[best]; t = new Task { Duty = Duty.Help, Other = v, Why = Why.Bleeding, X = s.X, Z = s.Z, Node = s.InTrench ? s.Node : -1 };
@@ -147,9 +158,9 @@ public sealed partial class BattleSim
     private void CallBearer(int v, ref Body s, BattleData.MedicsData m, ref int beds)
     {
         if (InDanger(s.X, s.Z)) return; var first = _carer[v] < 0; var best = -1; var bd = float.MaxValue; var to = -1;
-        for (var i = 0; i < _medicFor.Length; i++)
+        for (var k = 0; k < _medicsN; k++)
         {
-            ref readonly var b = ref _b[i]; if (b.Role != Role.Medic || i == v || _medicCalm[i] < m.Calm || !FreeMedic(i, b, false)) continue; var d = CareWay(b, v, s, m.Reach); if (d >= bd) continue;
+            var i = _medics[k]; ref readonly var b = ref _b[i]; if (i == v || _medicCalm[i] < m.Calm || !FreeMedic(i, b, false)) continue; var d = CareWay(b, v, s, m.Reach); if (d >= bd) continue;
             if (first) { var at = CareTo(-1, _squads[b.Group].Trade == Trade.Medics, s.X, s.Z, beds > 0); if (at == -1) continue; to = at; } bd = d; best = i;
         }
         if (best < 0) return; if (first && to >= 0) beds--; Take(best, v, first ? MedBear : MedBack, first ? to : -1); _task[best] = new Task { Duty = Duty.Help, Other = v, Why = Why.Bleeding, X = s.X, Z = s.Z, Node = -1 };
@@ -163,7 +174,11 @@ public sealed partial class BattleSim
 
     // ---- the ship's bay (no hospital with a bed: "the nearest hospital, else the ship")
 
-    private void LayInBay(int v, ref Body s, float x, float z) { _inBay[v] = true; LayAt(ref s, x + (v % 5 - 2) * 1.6f, z + 4 + v / 5 % 5 * 2.2f); s.Work = 0; s.Helper = s.Helper2 = 0; } // counted as rescued by Put already
+    private void LayInBay(int v, ref Body s)
+    {
+        var m = _d.Medics; var wide = Math.Max(1, m.BayWide); var (x, z) = BaySpot((v % wide - (wide - 1) * 0.5f) * m.BayGap, (1 + v / wide % wide) * m.BayRow); if (_g.Stuck(x, z)) (x, z) = BaySpot(0, 0); // a building stands there: by the bay's edge
+        _inBay[v] = true; LayAt(ref s, x, z); s.Work = 0; s.Helper = s.Helper2 = 0; // counted as rescued by Put already
+    }
 
     /// <summary>Once a second: those in the bay wake or heal, slower than in a hospital. The ship lost: they lie outside again.</summary>
     private void BaySecond(int n, BattleData.MedicsData m)
