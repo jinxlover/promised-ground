@@ -176,7 +176,7 @@ public enum OrderKind : byte
     /// <summary>v0310-craft: What = a <see cref="CraftJob"/>; Group = the Number of an aircraft of ours (<see cref="CraftJob.KeepUp"/>: of a strip); Dir = the load (<see cref="CraftLoad"/>) or how
     /// many to keep up; X, Z, ToX, ToZ: the circle's middle, or the two ends of a route.</summary>
     CraftDo,
-    /// <summary>v0310-asks: what a sergeant asked for is sent. Group = the request's Number (<see cref="AskNow.Number"/>), Dir = the load (0: the crew choose).</summary>
+    /// <summary>v0310-asks: what a sergeant asked for is sent. Group = the request's Number (<see cref="AskNow.Number"/>), Dir = another load than he asks for (0: his).</summary>
     AskSend,
 }
 

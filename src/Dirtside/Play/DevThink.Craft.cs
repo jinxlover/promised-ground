@@ -10,7 +10,7 @@ namespace Dirtside.Play;
 // lies under the mouse is looked for here, as an aircraft is no body (PlayContext.Pick).
 public sealed partial class DevPart
 {
-    private readonly CraftView[] _planes = new CraftView[64]; private bool _pointing; private int _planeWas;
+    private readonly CraftView[] _planes = new CraftView[64]; private bool _pointing; private int _planeWas; private CraftThought _planeMind;
 
     /// <summary>The aircraft whose hull is under the mouse, before anybody else there: those aboard are bodies too. True: its readout stands in the place of a body's.</summary>
     private bool ThinkCraft(PlayContext c, Ui ui, Ui.Projection project)
@@ -21,9 +21,12 @@ public sealed partial class DevPart
             ref readonly var a = ref _planes[i]; var mid = CraftHand.Drawn(a, c.Live.Blend); var half = new Vector2(MathF.Sin(a.Yaw), MathF.Cos(a.Yaw)) * CraftHand.Long(c, a.Kind) * 0.45f; var lift = mid.Y - c.Battle.Ground(mid.X, mid.Z); var on = new Vector2(mid.X, mid.Z);
             if (!project(on, lift, out var p) || !project(on + half, lift, out var nose) || !project(on - half, lift, out var tail)) continue; var way = nose - tail; var l = way.LengthSquared(); var d = Vector2.Distance(_cursor, l < 1e-4f ? p : tail + way * Math.Clamp(Vector2.Dot(_cursor - tail, way) / l, 0, 1)); if (d >= best) continue; best = d; at = i; spot = p;
         }
-        if (at < 0 || !_sim.CopyCraftThought(_planes[at].Number, out var t)) { _planeWas = 0; return false; }
-        if (t.Number != _planeWas || Environment.TickCount64 - _mindAt > 250) { _planeWas = t.Number; _mindWas = -1; _mindAt = Environment.TickCount64; CraftWords(t, _planes[at].Number); }
-        Reading = true; var r = MathF.Max(15, 0.6f * CraftHand.Long(c, t.Kind) * metre); var last = spot + new Vector2(r, 0); for (var k = 1; k <= 24; k++) { var a = k * MathF.Tau / 24; var q = spot + r * new Vector2(MathF.Cos(a), MathF.Sin(a)); ui.Line2(last, q, Orange, 2); last = q; }
+        if (at < 0) { _planeWas = 0; return false; } var number = _planes[at].Number;
+        if (number != _planeWas || Environment.TickCount64 - _mindAt > 250) // its words are made by the rules: asked four times a second, not every frame
+        {
+            if (!_sim.CopyCraftThought(number, out _planeMind)) { _planeWas = 0; return false; } _planeWas = number; _mindWas = -1; _mindAt = Environment.TickCount64; CraftWords(_planeMind, number);
+        }
+        Reading = true; var r = MathF.Max(15, 0.6f * CraftHand.Long(c, _planes[at].Kind) * metre); var last = spot + new Vector2(r, 0); for (var k = 1; k <= 24; k++) { var a = k * MathF.Tau / 24; var q = spot + r * new Vector2(MathF.Cos(a), MathF.Sin(a)); ui.Line2(last, q, Orange, 2); last = q; }
         c.Labels.Keep(spot - new Vector2(r), new Vector2(2 * r)); c.Labels.Say("thoughts", new Vector2(Math.Clamp(spot.X, 8, MathF.Max(8, ui.Size.X - 8)), Math.Clamp(spot.Y - r - 2, UiStyle.PanelsY, MathF.Max(UiStyle.PanelsY, ui.Size.Y - 8))), Labels.Reading, CollectionsMarshal.AsSpan(_mindLines)); return true;
     }
 

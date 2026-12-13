@@ -686,3 +686,317 @@ The Lych (the Pit bug) is our own model and clips (tools/blender/bugs/lych.py, h
 
 The Mourner (Bomber bug), its gore, its twelve clips and its stone are our own work (tools/blender/bugs/mourner.py, tools/blender/bugs/stone.py), with the field book card
 rendered from that model; nothing was downloaded.
+
+## v0.3.10 sounds (aircraft, their loads, the strip, the Rocket bug, wrecks, the radio)
+
+Cut by tools/audio/cut.py from tools/audio/takes_v0310.json. Film-studio tapes: the USC School of Cinematic Arts' Gold, Red and Sunset Editorial libraries, digitised from tapes provided by Craig Smith of USC, marked CC0 1.0 on archive.org. Freesound: CC0 1.0 on each one's own page (its free preview was used). Model: made on our own PC with Stable Audio 3 Medium (Stability AI Community License); not CC0. The same list for programs, with the seconds each was cut at and the words given to the model: assets/audio/sources_v0310.json.
+
+| File | Sound | From | Licence | Where |
+|---|---|---|---|---|
+| sparrow_start__0.ogg | sparrow start | G09-19-Jet Engine Starts and Stops | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_start__1.ogg | sparrow start | G09-17-Jet Starts and Leaves | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_start__2.ogg | sparrow start | G09-02_F-80 Jet Start and Fast Idle | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_idle__0.ogg | sparrow idle | G08-26-Jet Idles | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_idle__1.ogg | sparrow idle | G10-01-Jet Starts then Stops. | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_takeoff__0.ogg | sparrow takeoff | G08-10_F-86 Jets Take Off | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_takeoff__1.ogg | sparrow takeoff | Eurofighter afterburner woomph by surrey_film | CC0 1.0 | https://freesound.org/people/surrey_film/sounds/162242/ |
+| sparrow_takeoff__2.ogg | sparrow takeoff | G08-10_F-86 Jets Take Off | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_near__0.ogg | sparrow near | G09-18-Constant Jet Noise | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_near__1.ogg | sparrow near | G10-02-Constant Jet Noise | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_far__0.ogg | sparrow far | G08-24-Jet High Overhead | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_far__1.ogg | sparrow far | G11-26_B-52 Jet Fly By | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_pass_low__0.ogg | sparrow pass low | G09-14_F-86 Fast Fly By | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_pass_low__1.ogg | sparrow pass low | G08-13_F-86 Fast Fly Bys | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_pass_low__2.ogg | sparrow pass low | G08-13_F-86 Fast Fly Bys | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_pass_low__3.ogg | sparrow pass low | G08-15_F-86 Jet Fast Fly By | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_pass_low__4.ogg | sparrow pass low | G09-16_F-86 Fast Fly By | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_pass_low__5.ogg | sparrow pass low | G08-13_F-86 Fast Fly Bys | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_pass_high__0.ogg | sparrow pass high | G08-04-F100 Jet Passes | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_pass_high__1.ogg | sparrow pass high | G08-12_F-86 Jet Fly Bys | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_pass_high__2.ogg | sparrow pass high | G08-12_F-86 Jet Fly Bys | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_pass_high__3.ogg | sparrow pass high | G08-05_F-100 Fly By | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_climb__0.ogg | sparrow climb | G09-21-Jet Up and Away | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_climb__1.ogg | sparrow climb | G09-21-Jet Up and Away | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_climb__2.ogg | sparrow climb | G08-14_F-86 Jets Fly By | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_climb__3.ogg | sparrow climb | G10-12-Large Jet Take Off | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_land__0.ogg | sparrow land | G08-30_B-47 Approach and Land; R02-24-Airplane Tire Skid | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets; https://archive.org/details/Red_Library_Aircraft_Misc |
+| sparrow_land__1.ogg | sparrow land | G09-11_F-100 Jet Lands Twice; R02-24-Airplane Tire Skid | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets; https://archive.org/details/Red_Library_Aircraft_Misc |
+| sparrow_land__2.ogg | sparrow land | G09-12-Two Jets Land; R02-24-Airplane Tire Skid | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets; https://archive.org/details/Red_Library_Aircraft_Misc |
+| sparrow_stop__0.ogg | sparrow stop | G10-01-Jet Starts then Stops. | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_stop__1.ogg | sparrow stop | G09-19-Jet Engine Starts and Stops | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_stop__2.ogg | sparrow stop | G10-01-Jet Starts then Stops. | CC0 1.0 | https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets |
+| sparrow_hurt__0.ogg | sparrow hurt | G40-11-Car Engine Sputtering | CC0 1.0 | https://archive.org/details/GOLD_TAPE_40_Motors |
+| sparrow_hurt__1.ogg | sparrow hurt | R16-56-Loud Sputtering Engine with Squeaks | CC0 1.0 | https://archive.org/details/Red_Library_Trucks |
+| cannon_air_near__0.wav | cannon air near | R11-49-Machine Gun with Reverb | CC0 1.0 | https://archive.org/details/Red_Library_Guns_Machine |
+| cannon_air_near__1.wav | cannon air near | R12-10-Large Machine Gun | CC0 1.0 | https://archive.org/details/Red_Library_Guns_Machine |
+| cannon_air_near__2.wav | cannon air near | R12-16-Military Machine Gun | CC0 1.0 | https://archive.org/details/Red_Library_Guns_Machine |
+| cannon_air_near__3.wav | cannon air near | R12-01-Large Machine Gun | CC0 1.0 | https://archive.org/details/Red_Library_Guns_Machine |
+| cannon_air_near__4.wav | cannon air near | R12-10-Large Machine Gun | CC0 1.0 | https://archive.org/details/Red_Library_Guns_Machine |
+| cannon_air_far__0.wav | cannon air far | GUNAuto_Machine gun fire; not close; dull_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_GUNS |
+| cannon_air_far__1.wav | cannon air far | GUNAuto_distant sound of a Bren machine gun_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_GUNS |
+| cannon_air_far__2.wav | cannon air far | GUNAuto_distant sound of a Bren machine gun_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_GUNS |
+| cannon_air_far__3.wav | cannon air far | GUNAuto_Machine gun fire; not close; dull_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_GUNS |
+| cannon_strikes__0.wav | cannon strikes | BLLTImpt_Artillery bullets hitting nearby & overhead_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_BULLETS |
+| cannon_strikes__1.wav | cannon strikes | BLLTImpt_Artillery bullets hitting nearby & overhead_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_BULLETS |
+| cannon_strikes__2.wav | cannon strikes | BLLTImpt_Artillery bullets hitting nearby & overhead_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_BULLETS |
+| cannon_strikes__3.wav | cannon strikes | BLLTImpt_50 cal Browning machine gun bullet impacts_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_BULLETS |
+| cannon_strikes__4.wav | cannon strikes | BLLTImpt_50 cal Browning machine gun bullet impacts_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_BULLETS |
+| cannon_strikes__5.wav | cannon strikes | BLLTImpt_50 cal Browning machine gun bullet impacts_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_BULLETS |
+| bomb_release__0.wav | bomb release | R16-31-Metal Clank and Ring | CC0 1.0 | https://archive.org/details/Red_Library_Metal |
+| bomb_release__1.wav | bomb release | GUNMech_Cock and fire empty rifle; many takes_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_GUNS |
+| bomb_release__2.wav | bomb release | R19-46-Wood Hitting Metal Clang | CC0 1.0 | https://archive.org/details/Red_Library_Metal |
+| bomb_release__3.wav | bomb release | METLImpt_Metal hits against metal; foley_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_METAL |
+| bomb_fall__0.wav | bomb fall | G33-12-Shrill Explosion | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War |
+| bomb_fall__1.wav | bomb fall | R09-51-Long Whistle and Hit | CC0 1.0 | https://archive.org/details/Red_Library_Explosions |
+| bomb_fall__2.wav | bomb fall | R12-27-Falling Bombs Whistle | CC0 1.0 | https://archive.org/details/Red_Library_Weapons_Misc |
+| bomb_fall__3.wav | bomb fall | G33-14-Shell whine and Explosion | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War |
+| bomb_fall__4.wav | bomb fall | R12-27-Falling Bombs Whistle | CC0 1.0 | https://archive.org/details/Red_Library_Weapons_Misc |
+| bomb_burst_near__0.wav | bomb burst near | R30-06-Big Crisp Explosions | CC0 1.0 | https://archive.org/details/Red_Library_Explosions |
+| bomb_burst_near__1.wav | bomb burst near | R30-06-Big Crisp Explosions | CC0 1.0 | https://archive.org/details/Red_Library_Explosions |
+| bomb_burst_near__2.wav | bomb burst near | R28-38-Eleven Large Explosions | CC0 1.0 | https://archive.org/details/Red_Library_Explosions |
+| bomb_burst_near__3.wav | bomb burst near | R30-07-Big Explosions Some Debris | CC0 1.0 | https://archive.org/details/Red_Library_Explosions |
+| bomb_burst_near__4.wav | bomb burst near | R30-06-Big Crisp Explosions | CC0 1.0 | https://archive.org/details/Red_Library_Explosions |
+| bomb_burst_near__5.wav | bomb burst near | EXPLReal_Single heavy explosions 1_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_EXPLOSIONS |
+| bomb_burst_far__0.ogg | bomb burst far | G33-32-Distant Bomb Explosion | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War |
+| bomb_burst_far__1.ogg | bomb burst far | G33-32-Distant Bomb Explosion | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War |
+| bomb_burst_far__2.ogg | bomb burst far | G33-32-Distant Bomb Explosion | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War |
+| bomb_burst_far__3.ogg | bomb burst far | G33-32-Distant Bomb Explosion | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War |
+| bomblets_near__0.wav | bomblets near | G33-03-Grenades Exploding; G33-15-Five Loud Bursts; G35-09-Booming Blasts; R28-38-Eleven Large Explosions; R29-59-Three Large Explosions or Shells; R30-07-Big Explosions Some Debris; EXPLMisc_Black powder explosion; slow; 3 versions_CHS_USC; EXPLReal_Hand grenade; 3 explosions_CHS_USC | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War; https://archive.org/details/GOLD_TAPE_35_Gun_Shots; https://archive.org/details/Red_Library_Explosions; https://archive.org/details/SSE_Library_EXPLOSIONS |
+| bomblets_near__1.wav | bomblets near | G33-03-Grenades Exploding; G33-15-Five Loud Bursts; G35-09-Booming Blasts; R28-38-Eleven Large Explosions; R29-59-Three Large Explosions or Shells; R30-07-Big Explosions Some Debris; EXPLMisc_Black powder explosion; slow; 3 versions_CHS_USC; EXPLReal_Grenade explodes_CHS_USC; EXPLReal_Hand grenade; 3 explosions_CHS_USC | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War; https://archive.org/details/GOLD_TAPE_35_Gun_Shots; https://archive.org/details/Red_Library_Explosions; https://archive.org/details/SSE_Library_EXPLOSIONS |
+| bomblets_near__2.wav | bomblets near | G33-03-Grenades Exploding; G33-15-Five Loud Bursts; G35-09-Booming Blasts; R28-38-Eleven Large Explosions; R29-59-Three Large Explosions or Shells; R30-07-Big Explosions Some Debris; EXPLMisc_Black powder explosion; slow; 3 versions_CHS_USC; EXPLReal_Hand grenade; 3 explosions_CHS_USC | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War; https://archive.org/details/GOLD_TAPE_35_Gun_Shots; https://archive.org/details/Red_Library_Explosions; https://archive.org/details/SSE_Library_EXPLOSIONS |
+| bomblets_near__3.wav | bomblets near | G33-03-Grenades Exploding; G33-15-Five Loud Bursts; G35-09-Booming Blasts; R28-38-Eleven Large Explosions; R29-59-Three Large Explosions or Shells; R30-07-Big Explosions Some Debris; EXPLMisc_Black powder explosion; slow; 3 versions_CHS_USC; EXPLReal_Grenade explodes_CHS_USC; EXPLReal_Hand grenade; 3 explosions_CHS_USC | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War; https://archive.org/details/GOLD_TAPE_35_Gun_Shots; https://archive.org/details/Red_Library_Explosions; https://archive.org/details/SSE_Library_EXPLOSIONS |
+| bomblets_near__4.wav | bomblets near | G33-03-Grenades Exploding; G33-15-Five Loud Bursts; G35-09-Booming Blasts; R28-38-Eleven Large Explosions; R29-59-Three Large Explosions or Shells; R30-07-Big Explosions Some Debris; EXPLMisc_Black powder explosion; slow; 3 versions_CHS_USC; EXPLReal_Grenade explodes_CHS_USC; EXPLReal_Hand grenade; 3 explosions_CHS_USC | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War; https://archive.org/details/GOLD_TAPE_35_Gun_Shots; https://archive.org/details/Red_Library_Explosions; https://archive.org/details/SSE_Library_EXPLOSIONS |
+| bomblets_far__0.wav | bomblets far | G43-14-25 Distant Explosions; GUNCano_Distant cannon fire_CS_USC | CC0 1.0 | https://archive.org/details/GOLD_TAPE_43_Seismic_Effects; https://archive.org/details/SSE_Library_GUNS |
+| bomblets_far__1.wav | bomblets far | G43-14-25 Distant Explosions; GUNCano_Distant cannon fire_CS_USC | CC0 1.0 | https://archive.org/details/GOLD_TAPE_43_Seismic_Effects; https://archive.org/details/SSE_Library_GUNS |
+| bomblets_far__2.wav | bomblets far | G43-14-25 Distant Explosions; GUNCano_Distant cannon fire_CS_USC | CC0 1.0 | https://archive.org/details/GOLD_TAPE_43_Seismic_Effects; https://archive.org/details/SSE_Library_GUNS |
+| fire_bomb_near__0.wav | fire bomb near | R28-08-Torch or Molotov Cocktail | CC0 1.0 | https://archive.org/details/Red_Library_Fire |
+| fire_bomb_near__1.wav | fire bomb near | FIREBrst_Flame thrower_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_FIRE |
+| fire_bomb_near__2.wav | fire bomb near | R28-08-Torch or Molotov Cocktail | CC0 1.0 | https://archive.org/details/Red_Library_Fire |
+| fire_bomb_near__3.wav | fire bomb near | R28-08-Torch or Molotov Cocktail | CC0 1.0 | https://archive.org/details/Red_Library_Fire |
+| fire_bomb_near__4.wav | fire bomb near | FIREGas_Igniting gas jets; trike and gas flame_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_FIRE |
+| fire_bomb_far__0.wav | fire bomb far | G33-20-Loud Burst and Roar | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War |
+| fire_bomb_far__1.wav | fire bomb far | G33-31-Distorted Explosion | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War |
+| fire_bomb_far__2.wav | fire bomb far | G33-31-Distorted Explosion | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War |
+| fire_strip__0.ogg | fire strip | EXPLReal_Napalm bomb burning after hitting tank; flames_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_EXPLOSIONS |
+| fire_strip__1.ogg | fire strip | R27-25-Large Fire Burning | CC0 1.0 | https://archive.org/details/Red_Library_Fire |
+| smoke_load_pop__0.wav | smoke load pop | AIRBrst_Carbon dioxide fire extinguisher_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_AIR |
+| smoke_load_pop__1.wav | smoke load pop | AIRBrst_Carbon dioxide fire extinguisher_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_AIR |
+| smoke_load_pop__2.wav | smoke load pop | AIRBrst_Steam or fire extinguisher blasts_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_AIR |
+| smoke_load_pop__3.wav | smoke load pop | AIRBrst_Steam or fire extinguisher blasts_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_AIR |
+| clinker_drop__0.wav | clinker drop | G26-10-Iron Pipes Dropping; R28-07-Big Blasts of Air | CC0 1.0 | https://archive.org/details/GOLD_TAPE_26_Crashes; https://archive.org/details/Red_Library_Air_Industry |
+| clinker_drop__1.wav | clinker drop | G26-10-Iron Pipes Dropping; R28-37-Big Blasts of Air | CC0 1.0 | https://archive.org/details/GOLD_TAPE_26_Crashes; https://archive.org/details/Red_Library_Air_Industry |
+| clinker_drop__2.wav | clinker drop | R15-22-Metal Clanging and Squeaking; R28-07-Big Blasts of Air | CC0 1.0 | https://archive.org/details/Red_Library_Metal; https://archive.org/details/Red_Library_Air_Industry |
+| clinker_drop__3.wav | clinker drop | METLImpt_Metal hits against metal; foley_CS_USC; G39-15-Steam Catapult | CC0 1.0 | https://archive.org/details/SSE_Library_METAL; https://archive.org/details/GOLD_TAPE_39_Miscellaneous |
+| smoke_run__0.ogg | smoke run | AIRHiss_Acetylene torch; light; then steady hiss_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_AIR |
+| smoke_run__1.ogg | smoke run | R30-16-Gas Flame Hisses and Sputters | CC0 1.0 | https://archive.org/details/Red_Library_Air_Industry |
+| rocket_leave__0.wav | rocket leave | AERORckt_Small rocket launch_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_AIRCRAFT |
+| rocket_leave__1.wav | rocket leave | GUNArtl_Bazooka shooting_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_GUNS |
+| rocket_leave__2.wav | rocket leave | M142 HIMARS Rocket Launch 8 by qubodup | CC0 1.0 | https://freesound.org/people/qubodup/sounds/854476/ |
+| rocket_leave__3.wav | rocket leave | GUNArtl_Bazooka shot_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_GUNS |
+| rocket_leave__4.wav | rocket leave | Missile Blast 1 by magnuswaker | CC0 1.0 | https://freesound.org/people/magnuswaker/sounds/528258/ |
+| rocket_fly__0.ogg | rocket fly | AERORckt_Multiple rocket takeoffs; amazing distortion;_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_AIRCRAFT |
+| rocket_fly__1.ogg | rocket fly | made with Stable Audio 3 Medium | Stability AI Community License | https://huggingface.co/stabilityai/stable-audio-3-medium |
+| rocket_fly__2.ogg | rocket fly | made with Stable Audio 3 Medium | Stability AI Community License | https://huggingface.co/stabilityai/stable-audio-3-medium |
+| rocket_burst_near__0.wav | rocket burst near | EXPLReal_Heavy sharp explosion with reverb_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_EXPLOSIONS |
+| rocket_burst_near__1.wav | rocket burst near | G33-16-Explosion with Metallic Debris | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War |
+| rocket_burst_near__2.wav | rocket burst near | G33-21-Medium Explosion with Debris | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War |
+| rocket_burst_near__3.wav | rocket burst near | R11-53-Explosive Blast | CC0 1.0 | https://archive.org/details/Red_Library_Explosions |
+| rocket_burst_near__4.wav | rocket burst near | R28-38-Eleven Large Explosions | CC0 1.0 | https://archive.org/details/Red_Library_Explosions |
+| rocket_burst_far__0.wav | rocket burst far | G43-14-25 Distant Explosions | CC0 1.0 | https://archive.org/details/GOLD_TAPE_43_Seismic_Effects |
+| rocket_burst_far__1.wav | rocket burst far | G43-14-25 Distant Explosions | CC0 1.0 | https://archive.org/details/GOLD_TAPE_43_Seismic_Effects |
+| rocket_burst_far__2.wav | rocket burst far | EXPLReal_Medium distant explosions; cluster_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_EXPLOSIONS |
+| big_bomb_thud__0.wav | big bomb thud | R28-56-Sand Bags Dropped onto Wood Floor | CC0 1.0 | https://archive.org/details/Red_Library_Impacts |
+| big_bomb_thud__1.wav | big bomb thud | G24-02-Body Fall on Dirt | CC0 1.0 | https://archive.org/details/GOLD_TAPE_24_Body_Falls |
+| big_bomb_thud__2.wav | big bomb thud | R28-56-Sand Bags Dropped onto Wood Floor | CC0 1.0 | https://archive.org/details/Red_Library_Impacts |
+| big_bomb_near__0.ogg | big bomb near | R09-52-Huge Explosion with Long Decay | CC0 1.0 | https://archive.org/details/Red_Library_Explosions |
+| big_bomb_near__1.ogg | big bomb near | R30-07-Big Explosions Some Debris | CC0 1.0 | https://archive.org/details/Red_Library_Explosions |
+| big_bomb_near__2.ogg | big bomb near | EXPLReal_Large explosion with debris_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_EXPLOSIONS |
+| big_bomb_near__3.ogg | big bomb near | R12-02-Large Explosions | CC0 1.0 | https://archive.org/details/Red_Library_Guns_Artillery |
+| big_bomb_far__0.ogg | big bomb far | G43-14-25 Distant Explosions | CC0 1.0 | https://archive.org/details/GOLD_TAPE_43_Seismic_Effects |
+| big_bomb_far__1.ogg | big bomb far | G33-32-Distant Bomb Explosion | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War |
+| big_bomb_far__2.ogg | big bomb far | G33-32-Distant Bomb Explosion | CC0 1.0 | https://archive.org/details/GOLD_TAPE_33_Explosions_and_War |
+| earth_rain__0.wav | earth rain | Heavy explosion in forest debris tree falling.flac by wyskoj | CC0 1.0 | https://freesound.org/people/wyskoj/sounds/530163/ |
+| earth_rain__1.wav | earth rain | R09-48-Huge Explosion with Wood and Sand Debris | CC0 1.0 | https://archive.org/details/Red_Library_Explosions |
+| earth_rain__2.wav | earth rain | G43-05-Small Rockslide | CC0 1.0 | https://archive.org/details/GOLD_TAPE_43_Seismic_Effects |
+| earth_rain__3.wav | earth rain | G43-06-Rocks Fall in Heavy Slide | CC0 1.0 | https://archive.org/details/GOLD_TAPE_43_Seismic_Effects |
+| billygoat_start__0.ogg | billygoat start | made with Stable Audio 3 Medium; G36-02-Helicopter Start and Lift-Off | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| billygoat_start__1.ogg | billygoat start | made with Stable Audio 3 Medium; G36-02-Helicopter Start and Lift-Off | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| billygoat_start__2.ogg | billygoat start | made with Stable Audio 3 Medium; R02-45-Helicopter Starting, Running | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/Red_Library_Aircraft_Misc |
+| billygoat_idle__0.ogg | billygoat idle | G36-05-Helicopter Constant Idle | CC0 1.0 | https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| billygoat_idle__1.ogg | billygoat idle | G36-06-Helicopter Idles-2 Speeds | CC0 1.0 | https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| billygoat_near__0.ogg | billygoat near | made with Stable Audio 3 Medium; R03-02-Helicopter Flying in Place | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/Red_Library_Aircraft_Misc |
+| billygoat_near__1.ogg | billygoat near | made with Stable Audio 3 Medium; G36-19-Helicopter Constant Hover | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| billygoat_near__2.ogg | billygoat near | made with Stable Audio 3 Medium; G36-22-Helicopter Constant Hovering | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| billygoat_far__0.ogg | billygoat far | G36-11-Helicopter In Hovering | CC0 1.0 | https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| billygoat_far__1.ogg | billygoat far | G36-09-Helicopter Steady Overhead and Away | CC0 1.0 | https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| billygoat_pass__0.ogg | billygoat pass | G36-12-Helicopter Flies By | CC0 1.0 | https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| billygoat_pass__1.ogg | billygoat pass | AEROHeli_Helicopter fly by_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_AIRCRAFT |
+| billygoat_pass__2.ogg | billygoat pass | Vehicle_Helicopter_Flyby_Close_Stereo.wav by Nox_Sound | CC0 1.0 | https://freesound.org/people/Nox_Sound/sounds/546806/ |
+| billygoat_pass__3.ogg | billygoat pass | G36-07-Helicopter Flies In and Out and In | CC0 1.0 | https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| billygoat_stop__0.ogg | billygoat stop | R03-07-Jet Helicopter In and Stop | CC0 1.0 | https://archive.org/details/Red_Library_Aircraft_Misc |
+| billygoat_stop__1.ogg | billygoat stop | G36-18-Helicopter Lands and Stops | CC0 1.0 | https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| billygoat_stop__2.ogg | billygoat stop | G36-17-Helicopter Lands and Stops | CC0 1.0 | https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| chin_gun_near__0.wav | chin gun near | R30-20-Classic Slow Machine Gun | CC0 1.0 | https://archive.org/details/Red_Library_Guns_Machine |
+| chin_gun_near__1.wav | chin gun near | R12-04-Browning Machine Gun | CC0 1.0 | https://archive.org/details/Red_Library_Guns_Machine |
+| chin_gun_near__2.wav | chin gun near | R12-10-Large Machine Gun | CC0 1.0 | https://archive.org/details/Red_Library_Guns_Machine |
+| chin_gun_near__3.wav | chin gun near | R12-22-Classic Machine Gun | CC0 1.0 | https://archive.org/details/Red_Library_Guns_Machine |
+| chin_gun_near__4.wav | chin gun near | R30-31-Old Machine Gun Without Ambience | CC0 1.0 | https://archive.org/details/Red_Library_Guns_Machine |
+| chin_gun_far__0.wav | chin gun far | GUNAuto_Machine gun bursts with echo_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_GUNS |
+| chin_gun_far__1.wav | chin gun far | GUNAuto_Machine gun bursts with echo_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_GUNS |
+| chin_gun_far__2.wav | chin gun far | GUNAuto_Machine gun bursts with echo_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_GUNS |
+| chin_gun_turn__0.ogg | chin gun turn | SFX Electric ACtuator Under Load 1.mp3 by mpuffenbarger | CC0 1.0 | https://freesound.org/people/mpuffenbarger/sounds/683806/ |
+| chin_gun_turn__1.ogg | chin gun turn | R29-06-Mechanical Machine Constant High-Speed Running | CC0 1.0 | https://archive.org/details/Red_Library_Machines_2 |
+| fan_wash__0.ogg | fan wash | G56-31-Light Outdoor Wind | CC0 1.0 | https://archive.org/details/GOLD_TAPE_55_56_Weather-Wind |
+| fan_wash__1.ogg | fan wash | G55-13-Steady Wind | CC0 1.0 | https://archive.org/details/GOLD_TAPE_55_56_Weather-Wind |
+| lifter_start__0.ogg | lifter start | made with Stable Audio 3 Medium; G07-04_C-45 4 Engine Prop Starts and Away | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/GOLD_TAPE_07_Aircraft-4_Engine_Props |
+| lifter_start__1.ogg | lifter start | made with Stable Audio 3 Medium; G07-04_C-45 4 Engine Prop Starts and Away | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/GOLD_TAPE_07_Aircraft-4_Engine_Props |
+| lifter_start__2.ogg | lifter start | made with Stable Audio 3 Medium; G07-04_C-45 4 Engine Prop Starts and Away | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/GOLD_TAPE_07_Aircraft-4_Engine_Props |
+| lifter_near__0.ogg | lifter near | made with Stable Audio 3 Medium; G05-13_2 Engine Prop Steady Engine Noise | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props |
+| lifter_near__1.ogg | lifter near | made with Stable Audio 3 Medium; G05-13_2 Engine Prop Steady Engine Noise | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props |
+| lifter_near__2.ogg | lifter near | made with Stable Audio 3 Medium; G36-08-Helicopter Steady Engine-Int of Ext | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| lifter_far__0.ogg | lifter far | G06-13_2 Engine Prop Steady Engine | CC0 1.0 | https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props |
+| lifter_far__1.ogg | lifter far | G05-12_2 Engine Prop Flies By | CC0 1.0 | https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props |
+| lifter_pass__0.ogg | lifter pass | G36-14-Helicopter In and Away Twice | CC0 1.0 | https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| lifter_pass__1.ogg | lifter pass | G06-10_2 Engine Prop Fly Away | CC0 1.0 | https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props |
+| lifter_pass__2.ogg | lifter pass | G05-16_2 Engine Prop Flies By | CC0 1.0 | https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props |
+| lifter_pass__3.ogg | lifter pass | G06-02_2 Engine Prop Overhead | CC0 1.0 | https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props |
+| lifter_stop__0.ogg | lifter stop | G06-15a_C-47 2 Engine Prop Rev and Stop | CC0 1.0 | https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props |
+| lifter_stop__1.ogg | lifter stop | G07-14_B-29 4 Engine Prop Away and Stop | CC0 1.0 | https://archive.org/details/GOLD_TAPE_07_Aircraft-4_Engine_Props |
+| lifter_touch__0.wav | lifter touch | METLMvmt_Moving large metal objects around in building;_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_METAL |
+| lifter_touch__1.wav | lifter touch | METLImpt_Man falling on car hood; foley_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_METAL |
+| lifter_touch__2.wav | lifter touch | METLImpt_Man falling on car hood; foley_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_METAL |
+| lifter_touch__3.wav | lifter touch | METLImpt_Man falling on car hood; foley_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_METAL |
+| lifter_ramp__0.wav | lifter ramp | DOORSlid_Sliding boxcar door; could be any sliding_CHS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_DOORS |
+| lifter_ramp__1.wav | lifter ramp | G31-45-Very Heavy Metal Sliding Door | CC0 1.0 | https://archive.org/details/GOLD_TAPE_31_Doors |
+| lifter_ramp__2.wav | lifter ramp | gate big rusty metal door garage open heavy creak rattle.flac by kyles | CC0 1.0 | https://freesound.org/people/kyles/sounds/637583/ |
+| lifter_door__0.wav | lifter door | MACHElev_Elevator door open & close_CHS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_MACHINES |
+| lifter_door__1.wav | lifter door | R09-05-Sliding Door | CC0 1.0 | https://archive.org/details/Red_Library_Doors |
+| lifter_door__2.wav | lifter door | DOORMetl_Elevator doors or large metal cabinet; latches_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_DOORS |
+| rope_out__0.wav | rope out | G39-19-Parachute Swish Snap | CC0 1.0 | https://archive.org/details/GOLD_TAPE_39_Miscellaneous |
+| rope_out__1.wav | rope out | R24-10-Whip Cracks | CC0 1.0 | https://archive.org/details/Red_Library_Weapons_Misc |
+| rope_out__2.wav | rope out | G39-19-Parachute Swish Snap | CC0 1.0 | https://archive.org/details/GOLD_TAPE_39_Miscellaneous |
+| rope_out__3.wav | rope out | G39-19-Parachute Swish Snap | CC0 1.0 | https://archive.org/details/GOLD_TAPE_39_Miscellaneous |
+| rope_slide__0.wav | rope slide | R18-13-Heavy Clothing Movement in Room | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_2 |
+| rope_slide__1.wav | rope slide | R10-12-Heavy Leather and Wood Foley | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_1 |
+| rope_slide__2.wav | rope slide | R18-33-Drag Wood Box on Wood Floor | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_2 |
+| rope_slide__3.wav | rope slide | made with Stable Audio 3 Medium | Stability AI Community License | https://huggingface.co/stabilityai/stable-audio-3-medium |
+| rope_slide__4.wav | rope slide | made with Stable Audio 3 Medium | Stability AI Community License | https://huggingface.co/stabilityai/stable-audio-3-medium |
+| rope_land__0.wav | rope land | R19-19-Slow Footsteps Deep Dirt | CC0 1.0 | https://archive.org/details/Red_Library_Footsteps_4 |
+| rope_land__1.wav | rope land | R10-09-Heavy Boots on Wooden Floor | CC0 1.0 | https://archive.org/details/Red_Library_Footsteps_1 |
+| rope_land__2.wav | rope land | R10-09-Heavy Boots on Wooden Floor | CC0 1.0 | https://archive.org/details/Red_Library_Footsteps_1 |
+| rope_land__3.wav | rope land | R10-09-Heavy Boots on Wooden Floor | CC0 1.0 | https://archive.org/details/Red_Library_Footsteps_1 |
+| rope_land__4.wav | rope land | R10-09-Heavy Boots on Wooden Floor | CC0 1.0 | https://archive.org/details/Red_Library_Footsteps_1 |
+| rope_land__5.wav | rope land | R10-09-Heavy Boots on Wooden Floor | CC0 1.0 | https://archive.org/details/Red_Library_Footsteps_1 |
+| cargo_set__0.wav | cargo set | R26-06-Large Wood Object Put onto Wood Floor | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_3 |
+| cargo_set__1.wav | cargo set | R28-55-Thumps on Large Hollow Wooden Surface | CC0 1.0 | https://archive.org/details/Red_Library_Impacts |
+| cargo_set__2.wav | cargo set | R26-06-Large Wood Object Put onto Wood Floor | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_3 |
+| cargo_set__3.wav | cargo set | R26-06-Large Wood Object Put onto Wood Floor | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_3 |
+| hangar_winch__0.ogg | hangar winch | G27-01-Ratchet Crank | CC0 1.0 | https://archive.org/details/GOLD_TAPE_27_Creaks |
+| hangar_winch__1.ogg | hangar winch | R22-39-Big Ratchet in Large Room | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_3 |
+| hangar_winch__2.ogg | hangar winch | G27-06-Plastic Chain Pulley | CC0 1.0 | https://archive.org/details/GOLD_TAPE_27_Creaks |
+| strip_lay__0.wav | strip lay | METLCrsh_Heavy metal objets crashing on stone floor;_CS_USC; R28-41-Hammer Metal Stakes or Nails | CC0 1.0 | https://archive.org/details/SSE_Library_METAL; https://archive.org/details/Red_Library_Tools |
+| strip_lay__1.wav | strip lay | G26-10-Iron Pipes Dropping; R28-41-Hammer Metal Stakes or Nails | CC0 1.0 | https://archive.org/details/GOLD_TAPE_26_Crashes; https://archive.org/details/Red_Library_Tools |
+| strip_lay__2.wav | strip lay | METLImpt_Misc metal hitting metal; good tone; bad_CS_USC; R28-41-Hammer Metal Stakes or Nails | CC0 1.0 | https://archive.org/details/SSE_Library_METAL; https://archive.org/details/Red_Library_Tools |
+| hangar_work__0.ogg | hangar work | MACHCnst_Power riveting on steel building_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_MACHINES |
+| hangar_work__1.ogg | hangar work | R26-19-Foley Chains | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_4 |
+| load_bomb__0.wav | load bomb | ratchet pulley winch pull metal plastic junk slide rattle.flac by kyles | CC0 1.0 | https://freesound.org/people/kyles/sounds/454148/ |
+| load_bomb__1.wav | load bomb | R18-01-Large Ratchet Turn and Spin | CC0 1.0 | https://archive.org/details/Red_Library_Tools |
+| load_bomb__2.wav | load bomb | R16-33-Chains Dragging | CC0 1.0 | https://archive.org/details/Red_Library_Metal |
+| load_bomb__3.wav | load bomb | R26-19-Foley Chains | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_4 |
+| load_belt__0.wav | load belt | R27-41-Metal Gear Rattles on Army | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_5 |
+| load_belt__1.wav | load belt | R12-26-Guns Cocking | CC0 1.0 | https://archive.org/details/Red_Library_Guns_Misc |
+| load_belt__2.wav | load belt | BLLTShel_Loading cartridges into a rifle_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_BULLETS |
+| strip_roll__0.ogg | strip roll | R18-28-Hospital Gurney Near to Far | CC0 1.0 | https://archive.org/details/Red_Library_Carts |
+| strip_roll__1.ogg | strip roll | R29-11-Large Cart or Ore Car Roll By | CC0 1.0 | https://archive.org/details/Red_Library_Carts |
+| aabug_idle__0.ogg | aabug idle | made with Stable Audio 3 Medium | Stability AI Community License | https://huggingface.co/stabilityai/stable-audio-3-medium |
+| aabug_idle__1.ogg | aabug idle | made with Stable Audio 3 Medium; G39-25-Oil Boil | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/GOLD_TAPE_39_Miscellaneous |
+| aabug_dig__0.wav | aabug dig | R09-55-Struggle in Dirt | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_1 |
+| aabug_dig__1.wav | aabug dig | R09-79-Fall on Gravel | CC0 1.0 | https://archive.org/details/Red_Library_Fights |
+| aabug_dig__2.wav | aabug dig | R23-18-Movement on Dirt | CC0 1.0 | https://archive.org/details/Red_Library_Foley_Props_3 |
+| aabug_rise__0.wav | aabug rise | made with Stable Audio 3 Medium | Stability AI Community License | https://huggingface.co/stabilityai/stable-audio-3-medium |
+| aabug_rise__1.wav | aabug rise | made with Stable Audio 3 Medium | Stability AI Community License | https://huggingface.co/stabilityai/stable-audio-3-medium |
+| aabug_rise__2.wav | aabug rise | made with Stable Audio 3 Medium | Stability AI Community License | https://huggingface.co/stabilityai/stable-audio-3-medium |
+| aabug_rise__3.wav | aabug rise | made with Stable Audio 3 Medium | Stability AI Community License | https://huggingface.co/stabilityai/stable-audio-3-medium |
+| aabug_launch__0.wav | aabug launch | R28-35-Big Blasts of Air; blood squirt gob splash sponge.flac by kyles | CC0 1.0 | https://archive.org/details/Red_Library_Air_Industry; https://freesound.org/people/kyles/sounds/453769/ |
+| aabug_launch__1.wav | aabug launch | AIRBrst_Carbon dioxide fire extinguisher_CS_USC; blood squirt gob splash sponge.flac by kyles | CC0 1.0 | https://archive.org/details/SSE_Library_AIR; https://freesound.org/people/kyles/sounds/453769/ |
+| aabug_launch__2.wav | aabug launch | AIRBrst_Steam or fire extinguisher blasts_CS_USC; blood squirt gob splash sponge.flac by kyles | CC0 1.0 | https://archive.org/details/SSE_Library_AIR; https://freesound.org/people/kyles/sounds/453769/ |
+| aabug_launch__3.wav | aabug launch | R28-35-Big Blasts of Air; blood squirt gob splash sponge.flac by kyles | CC0 1.0 | https://archive.org/details/Red_Library_Air_Industry; https://freesound.org/people/kyles/sounds/453769/ |
+| aabug_launch__4.wav | aabug launch | R30-10-Fire Extinguisher Blasts into Metal Bin; blood squirt gob splash sponge.flac by kyles | CC0 1.0 | https://archive.org/details/Red_Library_Machines_2; https://freesound.org/people/kyles/sounds/453769/ |
+| aamissile_near__0.ogg | aamissile near | made with Stable Audio 3 Medium; R01-30-Buzzing Sound | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/Red_Library_Animals_Misc |
+| aamissile_near__1.ogg | aamissile near | made with Stable Audio 3 Medium; R01-30-Buzzing Sound | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/Red_Library_Animals_Misc |
+| aamissile_near__2.ogg | aamissile near | made with Stable Audio 3 Medium; R01-30-Buzzing Sound | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/Red_Library_Animals_Misc |
+| aamissile_far__0.ogg | aamissile far | made with Stable Audio 3 Medium; R01-30-Buzzing Sound | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/Red_Library_Animals_Misc |
+| aamissile_far__1.ogg | aamissile far | made with Stable Audio 3 Medium; R01-30-Buzzing Sound | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/Red_Library_Animals_Misc |
+| aamissile_pass__0.wav | aamissile pass | R19-38-Rocket Fly By | CC0 1.0 | https://archive.org/details/Red_Library_Aircraft_Misc |
+| aamissile_pass__1.wav | aamissile pass | FRWKComr_Many fireworks rockets whiz by_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_FIREWORKS |
+| aamissile_pass__2.wav | aamissile pass | FRWKComr_Many fireworks rockets whiz by_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_FIREWORKS |
+| aamissile_pass__3.wav | aamissile pass | R18-04-Artillery Shells Fly Overhead | CC0 1.0 | https://archive.org/details/Red_Library_Guns_Artillery |
+| aamissile_spent__0.wav | aamissile spent | made with Stable Audio 3 Medium | Stability AI Community License | https://huggingface.co/stabilityai/stable-audio-3-medium |
+| aamissile_spent__1.wav | aamissile spent | made with Stable Audio 3 Medium | Stability AI Community License | https://huggingface.co/stabilityai/stable-audio-3-medium |
+| aamissile_spent__2.wav | aamissile spent | made with Stable Audio 3 Medium | Stability AI Community License | https://huggingface.co/stabilityai/stable-audio-3-medium |
+| aabug_grow__0.wav | aabug grow | G39-14-Rubber Plunger | CC0 1.0 | https://archive.org/details/GOLD_TAPE_39_Miscellaneous |
+| aabug_grow__1.wav | aabug grow | G39-14-Rubber Plunger | CC0 1.0 | https://archive.org/details/GOLD_TAPE_39_Miscellaneous |
+| aabug_grow__2.wav | aabug grow | G39-14-Rubber Plunger | CC0 1.0 | https://archive.org/details/GOLD_TAPE_39_Miscellaneous |
+| aabug_death__0.wav | aabug death | blood squirt gob splash sponge.flac by kyles; AIRBrst_Steam or fire extinguisher blasts_CS_USC | CC0 1.0 | https://freesound.org/people/kyles/sounds/453769/; https://archive.org/details/SSE_Library_AIR |
+| aabug_death__1.wav | aabug death | Bone Crunch Fast.wav by BrassKnucklesFilms; short-gas-leak.wav by Astounded | CC0 1.0 | https://freesound.org/people/BrassKnucklesFilms/sounds/192146/; https://freesound.org/people/Astounded/sounds/477846/ |
+| aabug_death__2.wav | aabug death | G39-14-Rubber Plunger; AIRBrst_Steam or fire extinguisher blasts_CS_USC | CC0 1.0 | https://archive.org/details/GOLD_TAPE_39_Miscellaneous; https://archive.org/details/SSE_Library_AIR |
+| aa_burst_near__0.wav | aa burst near | R20-34-Steam Engine Explodes | CC0 1.0 | https://archive.org/details/Red_Library_Explosions |
+| aa_burst_near__1.wav | aa burst near | R30-10-Fire Extinguisher Blasts into Metal Bin; Heavy, wet impact.wav by puppetmaster685719 | CC0 1.0 | https://archive.org/details/Red_Library_Machines_2; https://freesound.org/people/puppetmaster685719/sounds/626405/ |
+| aa_burst_near__2.wav | aa burst near | AIRBrst_Carbon dioxide fire extinguisher; long blast_CS_USC; METLCrsh_Large hard metal crash; optical_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_AIR; https://archive.org/details/SSE_Library_METAL |
+| aa_burst_near__3.wav | aa burst near | R30-10-Fire Extinguisher Blasts into Metal Bin; Heavy, wet impact.wav by puppetmaster685719 | CC0 1.0 | https://archive.org/details/Red_Library_Machines_2; https://freesound.org/people/puppetmaster685719/sounds/626405/ |
+| aa_burst_near__4.wav | aa burst near | G43-13-Rocket Steam; METLImpt_Car crash metal sweetener_CS_USC | CC0 1.0 | https://archive.org/details/GOLD_TAPE_43_Seismic_Effects; https://archive.org/details/SSE_Library_METAL |
+| aa_burst_far__0.wav | aa burst far | G43-14-25 Distant Explosions; R28-07-Big Blasts of Air | CC0 1.0 | https://archive.org/details/GOLD_TAPE_43_Seismic_Effects; https://archive.org/details/Red_Library_Air_Industry |
+| aa_burst_far__1.wav | aa burst far | G43-14-25 Distant Explosions; R28-37-Big Blasts of Air | CC0 1.0 | https://archive.org/details/GOLD_TAPE_43_Seismic_Effects; https://archive.org/details/Red_Library_Air_Industry |
+| aa_burst_far__2.wav | aa burst far | G43-14-25 Distant Explosions; AIRBrst_Steam or fire extinguisher blasts_CS_USC | CC0 1.0 | https://archive.org/details/GOLD_TAPE_43_Seismic_Effects; https://archive.org/details/SSE_Library_AIR |
+| craft_hit__0.wav | craft hit | METLCrsh_Large hard metal crash; optical_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_METAL |
+| craft_hit__1.wav | craft hit | METLImpt_Car crash metal sweetener_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_METAL |
+| craft_hit__2.wav | craft hit | METLImpt_Metal foley for car crash; much crunching_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_METAL |
+| craft_hit__3.wav | craft hit | METLImpt_Metal foley for car crash; much crunching_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_METAL |
+| craft_hit__4.wav | craft hit | METLImpt_Metal foley for car crash; much crunching_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_METAL |
+| craft_burn__0.ogg | craft burn | R24-12-Fire Burning | CC0 1.0 | https://archive.org/details/Red_Library_Fire |
+| craft_burn__1.ogg | craft burn | R30-09-Fires Burns Wood and Metal Crackling | CC0 1.0 | https://archive.org/details/Red_Library_Fire |
+| sparrow_fall__0.ogg | sparrow fall | G04-12-Fighter Engine Pop and Dive | CC0 1.0 | https://archive.org/details/GOLD_TAPE_04_Aircraft-WWII_Fighters |
+| sparrow_fall__1.ogg | sparrow fall | G02-19-Biplane Dive and Crash | CC0 1.0 | https://archive.org/details/GOLD_TAPE_01_02_Aircraft-Biplanes |
+| sparrow_fall__2.wav | sparrow fall | G04-16-WWII Fighter Dives | CC0 1.0 | https://archive.org/details/GOLD_TAPE_04_Aircraft-WWII_Fighters |
+| sparrow_fall__3.ogg | sparrow fall | G02-14-Biplanes in Dogfight | CC0 1.0 | https://archive.org/details/GOLD_TAPE_01_02_Aircraft-Biplanes |
+| fans_fall__0.ogg | fans fall | made with Stable Audio 3 Medium; R02-40-Prop Sputtering Engine | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/Red_Library_Aircraft_Props |
+| fans_fall__1.ogg | fans fall | made with Stable Audio 3 Medium; G36-03-Small Helicopter Up and Away | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| fans_fall__2.ogg | fans fall | made with Stable Audio 3 Medium; G36-03-Small Helicopter Up and Away | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| fans_fall__3.ogg | fans fall | made with Stable Audio 3 Medium; G36-03-Small Helicopter Up and Away | Stability AI Community License; CC0 1.0 | https://huggingface.co/stabilityai/stable-audio-3-medium; https://archive.org/details/GOLD_TAPE_36_Helicopters |
+| craft_crash_near__0.wav | craft crash near | METLImpt_Car Crashes; four versions_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_METAL |
+| craft_crash_near__1.wav | craft crash near | DESTRCrsh_Big auto car crash with glass_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_DESTRUCTION |
+| craft_crash_near__2.ogg | craft crash near | METLCrsh_Car crash; no motor sound; metallic_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_METAL |
+| craft_crash_near__3.wav | craft crash near | DESTRCrsh_Two car crash with engine noise_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_DESTRUCTION |
+| craft_crash_near__4.wav | craft crash near | R29-32-Large Quick Interior Crash | CC0 1.0 | https://archive.org/details/Red_Library_Crashes |
+| craft_crash_near__5.wav | craft crash near | METLImpt_Car Crashes; four versions_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_METAL |
+| craft_crash_far__0.wav | craft crash far | R29-28-Large Metal Vehicle Crashes | CC0 1.0 | https://archive.org/details/Red_Library_Crashes |
+| craft_crash_far__1.ogg | craft crash far | DESTRCrsh_Lincoln Mercury car hits a pile of parked_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_DESTRUCTION |
+| craft_crash_far__2.wav | craft crash far | R29-28-Large Metal Vehicle Crashes | CC0 1.0 | https://archive.org/details/Red_Library_Crashes |
+| wreck_burn__0.ogg | wreck burn | R09-66-Close Up Burning Fire | CC0 1.0 | https://archive.org/details/Red_Library_Fire |
+| wreck_burn__1.ogg | wreck burn | R09-68-Slightly Muffled Fire | CC0 1.0 | https://archive.org/details/Red_Library_Fire |
+| wreck_settle__0.wav | wreck settle | METLMvmt-GIRDERS_Steel girders wrench and tear; creaking metal_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_METAL |
+| wreck_settle__1.wav | wreck settle | R16-30-Large Metal Squeak | CC0 1.0 | https://archive.org/details/Red_Library_Metal |
+| wreck_settle__2.wav | wreck settle | DOORPrisn_Jail door squeak; could be other large door_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_DOORS |
+| wreck_settle__3.wav | wreck settle | METLMvmt-GIRDERS_Steel girders wrench and tear; creaking metal_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_METAL |
+| radio_open__0.wav | radio open | R20-19-Lift and Hang Up Telephone Receiver; Radio Static by Tesseract31246 | CC0 1.0 | https://archive.org/details/Red_Library_Communications; https://freesound.org/people/Tesseract31246/sounds/766954/ |
+| radio_open__1.wav | radio open | R20-19-Lift and Hang Up Telephone Receiver; Radio Static by Tesseract31246 | CC0 1.0 | https://archive.org/details/Red_Library_Communications; https://freesound.org/people/Tesseract31246/sounds/766954/ |
+| radio_open__2.wav | radio open | R20-19-Lift and Hang Up Telephone Receiver; COMTelm_Intersteller radio interference_CS_USC | CC0 1.0 | https://archive.org/details/Red_Library_Communications; https://archive.org/details/SSE_Library_COMMUNICATIONS |
+| radio_open__3.wav | radio open | R20-19-Lift and Hang Up Telephone Receiver; Radio Static by Tesseract31246 | CC0 1.0 | https://archive.org/details/Red_Library_Communications; https://freesound.org/people/Tesseract31246/sounds/766954/ |
+| radio_open__4.wav | radio open | R20-19-Lift and Hang Up Telephone Receiver; COMTelm_Muffled Intersteller radio interference_CS_USC | CC0 1.0 | https://archive.org/details/Red_Library_Communications; https://archive.org/details/SSE_Library_COMMUNICATIONS |
+| radio_close__0.wav | radio close | Radio Sign Off / Squelch by JovianSounds | CC0 1.0 | https://freesound.org/people/JovianSounds/sounds/524205/ |
+| radio_close__1.wav | radio close | COMTelm_Intersteller radio interference_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_COMMUNICATIONS |
+| radio_close__2.wav | radio close | COMTelm_Muffled Intersteller radio interference_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_COMMUNICATIONS |
+| radio_close__3.wav | radio close | COMTelm_Intersteller radio interference_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_COMMUNICATIONS |
+| radio_close__4.wav | radio close | COMTelm_Intersteller radio interference_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_COMMUNICATIONS |
+| radio_bed__0.wav | radio bed | Radio Static by Tesseract31246 | CC0 1.0 | https://freesound.org/people/Tesseract31246/sounds/766954/ |
+| radio_bed__1.wav | radio bed | COMTelm_Intersteller radio interference_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_COMMUNICATIONS |
+| radio_bed__2.wav | radio bed | Radio Static by Tesseract31246 | CC0 1.0 | https://freesound.org/people/Tesseract31246/sounds/766954/ |
+| radio_urgent__0.wav | radio urgent | Walkie-talkie end of transmission by LukaCafuka | CC0 1.0 | https://freesound.org/people/LukaCafuka/sounds/760245/ |
+| radio_urgent__1.wav | radio urgent | MECHLock_Lock opens; could be door; gun or other small_CS_USC; Radio Static by Tesseract31246 | CC0 1.0 | https://archive.org/details/SSE_Library_MECHANICAL; https://freesound.org/people/Tesseract31246/sounds/766954/ |
+| radio_urgent__2.wav | radio urgent | MECHLock_Lock opens; could be door; gun or other small_CS_USC; COMTelm_Intersteller radio interference_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_MECHANICAL; https://archive.org/details/SSE_Library_COMMUNICATIONS |
+| radio_yes__0.wav | radio yes | MECHLock_Lock opens; could be door; gun or other small_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_MECHANICAL |
+| radio_yes__1.wav | radio yes | MECHLock_Lock opens; could be door; gun or other small_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_MECHANICAL |
+| radio_yes__2.wav | radio yes | R20-19-Lift and Hang Up Telephone Receiver; Radio Static by Tesseract31246 | CC0 1.0 | https://archive.org/details/Red_Library_Communications; https://freesound.org/people/Tesseract31246/sounds/766954/ |
+| radio_no__0.wav | radio no | COMTelm_Muffled Intersteller radio interference_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_COMMUNICATIONS |
+| radio_no__1.wav | radio no | COMTelm_Intersteller radio interference_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_COMMUNICATIONS |
+| radio_no__2.wav | radio no | COMTelm_Intersteller radio interference_CS_USC | CC0 1.0 | https://archive.org/details/SSE_Library_COMMUNICATIONS |

@@ -92,11 +92,18 @@ public struct OnePole2
     public void SetCutoff(float hz, float sampleRate) =>
         _a = hz >= sampleRate * 0.45f ? 1f : 1f - MathF.Exp(-2f * MathF.PI * hz / sampleRate);
 
-    public float Process(float x)
+    /// <summary>Filters a block in place.</summary>
+    public void Process(Span<float> s)
     {
-        _y1 += _a * (x - _y1);
-        _y2 += _a * (_y1 - _y2);
-        return _y2;
+        float a = _a, y1 = _y1, y2 = _y2;
+        for (var i = 0; i < s.Length; i++)
+        {
+            y1 += a * (s[i] - y1);
+            y2 += a * (y1 - y2);
+            s[i] = y2;
+        }
+        // Below anything that can be heard: exactly nothing, so a silent voice never drags the processor through the smallest numbers there are.
+        (_y1, _y2) = (MathF.Abs(y1) < 1e-15f ? 0f : y1, MathF.Abs(y2) < 1e-15f ? 0f : y2);
     }
 }
 
