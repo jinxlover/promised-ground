@@ -48,7 +48,7 @@ public sealed partial class DevPart
     private static string ActWords(Act a) => a switch
     {
         Act.Idle => "standing still", Act.Walk => "walking", Act.Run => "running", Act.Crawl => "crawling", Act.TakeCover => "in cover", Act.Aim or Act.WindowAim => "aiming", Act.Fire => "firing", Act.Reload => "reloading", Act.Throw => "throwing",
-        Act.Strike => "striking", Act.Work => "working", Act.Lift => "lifting", Act.Carry or Act.CrateCarry or Act.TeamCarry => "carrying", Act.Dig => "digging", Act.Fly => "flying", Act.Emerge => "coming up", Act.Flinch => "flinching", Act.Wounded => "down, wounded",
+        Act.Strike => "striking", Act.Work => "working", Act.Lift => "lifting", Act.Carry or Act.CrateCarry or Act.TeamCarry => "carrying", Act.Dig => "digging", Act.PinPlank => "pinning planks", Act.Fly => "flying", Act.Emerge => "coming up", Act.Flinch => "flinching", Act.Wounded => "down, wounded",
         Act.Ride => "riding", Act.Burrow => "burrowing", Act.Climb => "climbing", Act.Charge => "charging", _ => BattleSim.Spaced(a.ToString())
     };
 

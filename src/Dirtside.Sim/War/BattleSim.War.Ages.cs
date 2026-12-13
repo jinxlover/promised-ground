@@ -100,7 +100,7 @@ public sealed partial class BattleSim
     private bool SpotFree(BattleData.BuildingData d, float x, float z, float yaw)
     {
         var r = MathF.Max(d.HalfWide, d.HalfDeep); if (MathF.Abs(x) > _g.Half - r - 10 || MathF.Abs(z) > _g.Half - r - 10) return false;
-        if (!_g.Fits(Box(d, x, z, yaw), _d.Builders.Steep * 2, out _)) return false; if (FootOnOre(d, x, z, yaw)) return false;
+        if (!_g.Fits(Box(d, x, z, yaw), _d.Builders.Steep * 2, out _)) return false; if (FootOnOre(d, x, z, yaw)) return false; if (StripUnder(x, z, yaw, d.HalfWide, d.HalfDeep) >= 0) return false; // v0310-strip: never onto an airstrip
         foreach (var s in _w!.Buildings)
         {
             if (s.Ruin || s.Long > 0) continue; var k = KindOf(s); if (Lined(k)) continue;

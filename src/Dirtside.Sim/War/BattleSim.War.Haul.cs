@@ -111,7 +111,7 @@ public sealed partial class BattleSim
             Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); b.Job = BodyJob.Idle; return;
         }
         if (b.Role == Role.Hand && t.Duty == Duty.Carry && CarriesBy(i, ref b, fx)) return;
-        if (b.Role == Role.Hand && t.Duty == Duty.Build && Building(i, ref b, q, ref t, fx)) { b.Job = BodyJob.Digging; b.JobOf = 0; return; } // a labourer on a trench or bank line, Deconstruct or a wreck (BattleSim.War.Build.cs)
+        if (b.Role == Role.Hand && t.Duty == Duty.Build && Building(i, ref b, q, ref t, fx)) { if (b.Job != BodyJob.LayingStrip /* v0310-strip */) b.Job = BodyJob.Digging; b.JobOf = 0; return; } // a labourer on a trench or bank line, Deconstruct or a wreck (BattleSim.War.Build.cs)
         var u = i - FirstWorker; var crew = (uint)u < (uint)_haul.WorksAt.Length && _haul.WorksAt[u] >= 0;
         if (b.Role == Role.Hand && t.Duty == Duty.Go)
         {

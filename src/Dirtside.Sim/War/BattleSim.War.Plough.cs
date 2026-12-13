@@ -257,7 +257,7 @@ public sealed partial class BattleSim
         var p = _d.Plough; var d = KindOf(s); ref var b = ref _b[i]; var at = new Vector2(b.X + MathF.Sin(r.AimX) * r.TurnTo, b.Z + MathF.Cos(r.AimX) * r.TurnTo); r.Shells = 0;
         if (s.Long > 0 && s.Built < 1 && OwnStretch(q, s) is var k and >= 0)
         {
-            var f = StretchFront(s, k, out var way); var per = MathF.Max(0.1f, d.Seconds);
+            var f = StretchFront(s, k, out var way); var per = LinePer(s, k); // v0310-strip: a strip's pieces by their earth
             if (d.Does == Purpose.Trench)
             {
                 var got = PloughDig(s, k, scoop * p.LineTeams / per); if (got > 0) { var mid = f + way * got / 2; var heap = LinePoint(s, mid, SpoilSide(s) * SpoilOut()); r.Shells = 1; r.LastX = heap.X; r.LastZ = heap.Y; r.Left = s.Number; r.Cool = mid; }

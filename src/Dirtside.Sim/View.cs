@@ -83,6 +83,8 @@ public enum BodyJob : byte
     Bombing,
     // ---- v0.3.9 (contract two), appended (data/interface.json jobs, by the name with a small first letter). v039-medics: the first four; v039-temper: going round a flank.
     Bandaging, CarryingStretcher, CrawlingToCover, CallingMedic, Flanking,
+    // ---- v0.3.10, appended. v0310-strip: levelling, stoning and planking an airstrip, or mending it.
+    LayingStrip,
 }
 
 /// <summary>v0.3.9 (contract two): what can be seen on a man besides his act. v039-medics sets them all: a leg wound not yet healed; a bandage on; he calls for a medic; a medic drags him

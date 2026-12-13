@@ -191,7 +191,7 @@ public sealed partial class BattleSim
         var n = StretchCount(s); for (var j = 0; j < n; j++) if (!StretchDone(s, j) && s.Claims[j] == -1 && HandsOnStretch(s.Number, j) < gang) return j;
         ref var b = ref _b[FirstWorker + u]; var k = FreeStretch(s, b.X, b.Z);
         if (k >= 0) { s.Claims[k] = -1; var (a, e) = StretchSpan(s, k); if (s.Got![k] <= 0) { if (Vector2.DistanceSquared(LinePoint(s, e, 0), new(b.X, b.Z)) < Vector2.DistanceSquared(LinePoint(s, a, 0), new(b.X, b.Z))) s.FromEnd |= 1UL << k; else s.FromEnd &= ~(1UL << k); } return k; }
-        var best = -1; var bd = float.MaxValue; for (var j = 0; j < n; j++) { if (StretchDone(s, j)) continue; var d = Vector2.DistanceSquared(LinePoint(s, StretchFront(s, j, out _), 0), new(b.X, b.Z)); if (d < bd) { bd = d; best = j; } }
+        var best = -1; var bd = float.MaxValue; for (var j = 0; j < n; j++) { if (StretchDone(s, j) || StripNotNow(s, j) /* v0310-strip */) continue; var d = Vector2.DistanceSquared(LinePoint(s, StretchFront(s, j, out _), 0), new(b.X, b.Z)); if (d < bd) { bd = d; best = j; } }
         return best;
     }
 

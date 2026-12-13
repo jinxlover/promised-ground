@@ -89,26 +89,19 @@ public sealed partial class BattleSim
             if (c.Aim is not (CraftAim.Go or CraftAim.Hover) || Dist(c.AimX, c.AimZ, x, z) > 5) SendCraft(k, x, z); return;
         }
         if (c.Aim == CraftAim.Land && c.Leg == 2) return; // it has touched
-        var need = LandRoll(c, a); var s = StripAt(c.Strip); if (s < 0 || SoundRun(_strips[s], out _, out _) < need) s = AnyStrip(need) is >= 0 and var other ? other : s;
+        var need = LandRoll(c, a); var s = StripAt(c.Strip); if (s < 0 || _strips[s].Open == 0 || SoundRun(_strips[s], out _, out _) < need) s = AnyStrip(need) is >= 0 and var other ? other : s;
         if (s < 0) c.Wait = CraftWhy.NoStrip;
         else
         {
-            x = _strips[s].X; z = _strips[s].Z; if (SoundRun(_strips[s], out var from, out var to) < need) c.Wait = CraftWhy.StripCut;
-            else
-            {
-                var ways = true; if (!CanComeIn(a, to, from)) { (from, to) = (to, from); ways = CanComeIn(a, to, from); } // toward the home end; the other way if the map's edge is too near
-                if (ways && c.Aim == CraftAim.Land && c.Strip == _strips[s].Number && _strips[s].Rolls == c.Number && Dist(c.AimToX, c.AimToZ, from.X, from.Y) < 1 && Dist(c.AimX, c.AimZ, to.X, to.Y) < 1) return; // on its way down, and nothing has changed under it
-                var may = ways && (_strips[s].Rolls == 0 || _strips[s].Rolls == c.Number); if (may) CraftMayLand(k, s, ref may); if (may) { LetStripGo(c); _strips[s].Rolls = c.Number; c.Strip = _strips[s].Number; c.Wait = CraftWhy.None; LandCraft(k, to.X, to.Y, from.X, from.Y); return; }
-                c.Wait = ways ? CraftWhy.StripBusy : CraftWhy.NoWayIn;
-            }
+            x = _strips[s].X; z = _strips[s].Z; if (SoundRun(_strips[s], out _, out _) < need) c.Wait = CraftWhy.StripCut; else if (StripLands(k, s, need)) return; // v0310-strip: when, over which metres, the lamps, who is on the plate (BattleSim.War.AirstripAsk.cs)
         }
         LetStripGo(c); if (c.Aim != CraftAim.Circle || Dist(c.AimX, c.AimZ, x, z) > 5) CircleCraft(k, x, z);
     }
 
-    /// <summary>Another strip it can come down on: the one with the longest sound run, at least so long; -1 none.</summary>
-    private int AnyStrip(float least) { var best = -1; var most = least; for (var s = 0; s < _strips.Length; s++) if (_strips[s].Number != 0 && SoundRun(_strips[s], out _, out _) is var run && run >= most) { most = run; best = s; } return best; }
+    /// <summary>Another strip it can come down on: the one with the longest sound run, at least so long, with an open end; -1 none.</summary>
+    private int AnyStrip(float least) { var best = -1; var most = least; for (var s = 0; s < _strips.Length; s++) if (_strips[s].Number != 0 && _strips[s].Open != 0 && SoundRun(_strips[s], out _, out _) is var run && run >= most) { most = run; best = s; } return best; }
     /// <summary>The strip it held for its run or its landing is free for the next.</summary>
-    private void LetStripGo(in CraftSlot c) { for (var s = 0; s < _strips.Length; s++) if (_strips[s].Rolls != 0 && _strips[s].Rolls == c.Number) _strips[s].Rolls = 0; }
+    private void LetStripGo(in CraftSlot c) { for (var s = 0; s < _strips.Length; s++) StripLeft(s, c.Number); }
 
     /// <summary>The player's words for a reason ("": none).</summary>
     public static string CraftWord(CraftWhy why) => why switch

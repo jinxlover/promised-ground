@@ -1,5 +1,5 @@
 {
   "_": "v0.3.10 (contract): the airstrip (airstrip; hive.json's strip is another thing: Biters taking wrecks apart) and its hangars. What a hangar costs to build is war.json's. First numbers, plan 20 section 9.",
-  "airstrip": {"most": 8, "piece": 30, "wide": 24, "level": 36, "light": 420, "full": 600, "longest": 900, "slope": 0.015, "cut": 2.5, "bank": 6, "open": 12, "openFar": 300, "iron": 4, "stone": 8, "work": 60, "earth": 5, "mendWork": 20, "mendIron": 1, "mendStone": 2, "crater": 1, "gap": 8, "landing": 20, "lamp": 12},
-  "hangar": {"most": 32, "lane": 14, "apron": 20, "shells": 120, "coal": 80, "rockets": 24}
+  "airstrip": {"most": 8, "piece": 30, "wide": 24, "level": 36, "light": 420, "full": 600, "longest": 900, "slope": 0.015, "cut": 2.5, "bank": 6, "open": 12, "openFar": 300, "openWide": 30, "iron": 4, "stone": 8, "work": 60, "levelWork": 20, "stoneWork": 20, "earth": 5, "mendWork": 20, "mendIron": 1, "mendStone": 2, "crater": 1, "gap": 8, "landing": 20, "lamp": 12, "wayCost": 4},
+  "hangar": {"most": 32, "lane": 14, "apron": 20, "deep": 22, "shells": 120, "coal": 80, "rockets": 24}
 }
