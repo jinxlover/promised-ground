@@ -275,10 +275,10 @@ def cull_hidden(obj):
     bm.from_mesh(obj.data)
     bm.normal_update()
     tree = BVHTree.FromBMesh(bm)
-    gone = []
+    gone, keep = [], bm.faces.layers.int.get("skin")
     for f in bm.faces:
         n = f.normal
-        if n.length < 0.5:
+        if n.length < 0.5 or keep and f[keep]:   # "skin": what is under plates that the far level leaves out
             continue
         a = n.orthogonal().normalized()
         b = n.cross(a)
@@ -739,7 +739,8 @@ def plating(g, p, n):
 def paint(obj, model, how, tex=TEX, seed=5):
     """The maps. how: soot [(from, to, r0, r1, strength)], decals [(zone, test(xyz, n) -> mask)], burnt, leading (wear on faces looking ahead), shade (baked), flow (True: the
     airflow draws the oil back along X; False: it runs down), dust (what the belly wears), glow (the ember cracks in Diffuse's alpha, as round.frag wants),
-    burns [(place, the way it faces, radius)]: scorched iron round a hole and black drawn back from it, scrapes and mud: how much of each the belly wears."""
+    burns [(place, the way it faces, radius)]: scorched iron round a hole and black drawn back from it, scrapes and mud: how much of each the belly wears,
+    char: how far soot hides rust and the colours of heat too (the ship's craft: black from its fall, the colours left at the black's edge)."""
     L, mpp = raster(obj, tex)
     H = W = tex
     full = L["zone"] >= 0
@@ -835,10 +836,11 @@ def paint(obj, model, how, tex=TEX, seed=5):
     tone *= 1 + 0.55 * dust
     rough = np.clip(rough + np.where(plate > 0, (luck - 0.5) * 0.18, 0) - 0.12 * scratch + (mid - 0.5) * 0.34 - 0.20 * oil * (1 - soot) + 0.42 * soot + 0.18 * corner + 0.2 * dust, 0.06, 1)
     colour = albedo * np.clip(tone, 0.06, 2.2)[:, None]
+    char = how.get("char", 0.0) * soot
     hot = zone == of("hot")
     if hot.any():   # iron that has been red: straw, violet and blue bands under the soot
         t = (fbm(p * 3.1, 3) * 1.5 + p[:, 0] * 0.9)[hot]
-        colour[hot] *= np.clip(np.stack([0.75 + 0.5 * np.sin(t * 6.0), 0.75 + 0.3 * np.sin(t * 6.0 + 1.2), 0.8 + 0.5 * np.sin(t * 6.0 + 2.6)], -1), 0.4, 1.4)
+        colour[hot] *= 1 + (np.clip(np.stack([0.75 + 0.5 * np.sin(t * 6.0), 0.75 + 0.3 * np.sin(t * 6.0 + 1.2), 0.8 + 0.5 * np.sin(t * 6.0 + 2.6)], -1), 0.4, 1.4) - 1) * (1 - char[hot])[:, None]
     thick = np.isin(zone, [of(q) for q in ("bone", "white", "orange", "olive", "black")])
     if thick.any():   # paint that no scheme changes: scuffed to iron at the edges and where boots and crates go
         worn = np.clip((0.55 * fbm(p * 8.0 + 3 + seed, 4, 0.5) + 0.45 * fbm(p * 2.2 + 44 + seed, 2) - 0.28) / 0.44, 0, 1)   # rubbed through slowly, not chipped: soft edges
@@ -847,7 +849,7 @@ def paint(obj, model, how, tex=TEX, seed=5):
         rough, metal = rough * (1 - s) + 0.42 * s, metal * (1 - s) + 0.7 * s
     raw = metalish & ~coats   # bare metal: bright at the edges, rust in the corners
     colour = np.where(raw[:, None], colour * (1 + 1.1 * rim * smooth(ragged, 0.3, 0.6))[:, None], colour)
-    rust = np.where(raw & (zone != of("steel")) & (zone != of("brass")), smooth(fbm(p * 5 + 50, 4), 0.56, 0.72) * 0.5, 0)
+    rust = np.where(raw & (zone != of("steel")) & (zone != of("brass")), smooth(fbm(p * 5 + 50, 4), 0.56, 0.72) * 0.5 * (1 - char), 0)
     colour = colour * (1 - rust[:, None]) + rgb(96, 62, 42) * rust[:, None]
     metal, rough = metal * (1 - 0.8 * rust) * (1 - 0.7 * soot), np.clip(rough + 0.3 * rust, 0, 1)
     if burnt:   # no paint is left: black crust, rust where it burnt hottest, pale ash lying on what looks up
@@ -995,11 +997,15 @@ def shade_smooth(obj, angle=38.0):
     apply_mod(obj, "WEIGHTED_NORMAL", mode="FACE_AREA", keep_sharp=True, weight=100, thresh=0.01)
 
 
-def thin(obj, name, cap, drop=("d.",), least=0.0):
-    """A lighter level: the small things (kind d, and solids of less skin than least, m2) left out, then thinned, held inside the first one's bounds."""
+def thin(obj, name, cap, drop=("d.",), least=0.0, far=False):
+    """A lighter level: the small things (kind d, and solids of less skin than least, m2) left out, then thinned, held inside the first one's bounds. far: what was tagged
+    "near" is left out too (bolted-on plates, hoops: thinned they would tear, and the skin under them, tagged "skin", shows instead)."""
     out = copy_of(obj, name)
     bm = bmesh.new()
     bm.from_mesh(out.data)
+    near = bm.faces.layers.int.get("near")
+    if far and near:
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[near]], context="FACES")
     if least:
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
         bm.faces.ensure_lookup_table()
@@ -1202,7 +1208,7 @@ def write(o, f, spec, owner):
     if len(caps) > 1 and tris(levels[0]) > caps[1]:
         levels.append(thin(o, f + "_1", caps[1]))
     if len(caps) > 2 and len(levels) > 1 and tris(levels[-1]) > caps[2] * 1.3:
-        levels.append(thin(levels[-1], f + "_2", caps[2], drop=("none",), least=spec.get("least", 0.0)))
+        levels.append(thin(levels[-1], f + "_2", caps[2], drop=("none",), least=spec.get("least", 0.0), far=True))
     if "after" in spec:   # thinning may have parted what was joined
         levels = [spec["after"](lv) for lv in levels]
     counts = []

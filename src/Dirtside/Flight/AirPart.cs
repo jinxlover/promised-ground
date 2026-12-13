@@ -45,7 +45,7 @@ public sealed partial class AirPart : ILivePart
         try
         {
             _models = new AirModel[AirModel.Names.Length]; for (var i = 0; i < _models.Length; i++) { _models[i] = AirModel.Read(folder, AirModel.Names[i], _pass.Load); c.Working?.Invoke(); }
-            _loads = LoadsOf(folder, _pass); _basketEmpty = _pass.Load("round_air_basket_empty"); _tip = _pass.Load("round_air_rocket_tip"); _pass.Ready(); _trail = new AirTrail(c.Gpu, c.Renderer.Lighting);
+            _loads = LoadsOf(folder, _pass); _basketEmpty = _pass.Load("round_air_basket_empty"); _tip = _pass.Load("round_air_rocket_tip"); _ship = ShipOf(folder, _pass); /* v0.3.10 (v0310-art-ship) */ _pass.Ready(); _trail = new AirTrail(c.Gpu, c.Renderer.Lighting);
         }
         catch { _pass.Dispose(); _trail?.Dispose(); throw; }
         _rounds = new RoundView[Math.Clamp(((c.Sim as IChanging)?.Data.Look.Rounds ?? BattleData.GameLook.Rounds ?? new BattleData.RoundsLook()).Most, 16, 8192)]; _smoke = [.. _models.Select(m => m.Smoke)];
@@ -110,7 +110,7 @@ public sealed partial class AirPart : ILivePart
             var at = new Vector3((float)(x - c.OriginX), y, (float)(z - c.OriginZ)); var was = new Vector3((float)(f.WasX - c.OriginX), f.WasY, (float)(f.WasZ - c.OriginZ)); var turnWas = f.TurnWas; (f.WasX, f.WasY, f.WasZ, f.TurnWas, f.Drawn) = (x, y, z, turn, true);
             Carries(f, t, x - lift.X, y - lift.Y, z - lift.Z, at, turn); Draw(f, k, m, at, turn, was, turnWas); _trail!.Head(f.Number, at + Vector3.Transform(Hurt(f.V) ? m.Smoke : m.Exhaust, turn));
         }
-        DrawWrecks(c); _trail!.Frame(c, look);
+        DrawWrecks(c); Ships(c); /* v0.3.10 (v0310-art-ship) */ _trail!.Frame(c, look);
     }
 
     private AirModel ModelOf(CraftKind kind) => _models[Math.Clamp((int)kind, 0, _models.Length - 1)];
