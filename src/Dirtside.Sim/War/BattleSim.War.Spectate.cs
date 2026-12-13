@@ -27,7 +27,7 @@ public sealed partial class BattleSim
     {
         public readonly SpectatePlan Plan = plan; public Vector2 Mid, Ahead, Across; public float Long; public int Wave; public long NextBarrage, NextShells; public bool Advanced;
         /// <summary>v0.3.11 (v0311-spectate): the fortress's places (BattleSim.War.SpectateFort.cs), the one looked at first next time and when; the Ox tanks' sallies so far, how far out this one goes, and the second of the next order.</summary>
-        public FortSpot[] Fort = []; public int FortLook, Sally; public long NextFort; public float SallyFar, NextSally; public float[] OxDue = []; /* by tunnel: the first hole of the one a nest was sent through (SceneTunnels) */ public int[] Through = [];
+        public FortSpot[] Fort = []; public int FortLook, Sally; public long NextFort; public float SallyFar, NextSally; public float[] OxDue = []; /* by squad: the tick its team may be led out again (SceneOut) */ public long[] TeamDue = []; /* by tunnel: the first hole of the one a nest was sent through (SceneTunnels) */ public int[] Through = [];
         public readonly List<int> Ox = [], Howitzers = []; public bool Speaking; public IDoor? Inner;
         /// <summary>v0.1.6 (item 10a): the waves' nests (house numbers; -1 gone) and what each is sent at: Aim 0 its spot on the line, 1 a man (Ref: his body), 2 a building (Ref: its number), 3 the ship.</summary>
         public int[] Nest = [], Ref = []; public byte[] Aim = []; public int Nests; public long NextPress;

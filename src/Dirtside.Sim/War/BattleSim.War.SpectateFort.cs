@@ -100,7 +100,7 @@ public sealed partial class BattleSim
     /// <summary>Every fort.every seconds: one part that fell is cleared or ordered again. Not while bugs are near: those who build would only die.</summary>
     private void SceneFortKept(SpectateStage st)
     {
-        SceneBreach(st); var f = st.Plan.Fort; var wait = Ticks(f.Wait); var told = false;
+        SceneBreach(st); SceneOut(st); var f = st.Plan.Fort; var wait = Ticks(f.Wait); var told = false;
         for (var n = 0; n < st.Fort.Length; n++)
         {
             var k = (st.FortLook + n) % st.Fort.Length; ref var s = ref st.Fort[k]; if (s.Kind < 0) continue; var b = s.Number > 0 ? Find(s.Number) : null;
@@ -124,6 +124,17 @@ public sealed partial class BattleSim
                 var q = _squads[k]; if (q.Trade != Trade.Engineers || q.Used == 0 || q.Able == 0 || q.Carried) continue; if (q.Site == s.Number) { on++; continue; } var d = Dist(q.X, q.Z, bk.X[hole], bk.Z[hole]); if (d < bd) { bd = d; best = k; }
             }
             if (on < 2 && best >= 0) { Say(new Told(OrderKind.Mend, best, bk.X[hole], bk.Z[hole], What: s.Number)); return; }
+        }
+    }
+
+    /// <summary>Engineers on their way to work before the wall who stand behind it, held up by the men on its step: led through the nearest gate, as a player would. One team at a look, each again after fort.wait seconds at the soonest; not through a gate with bugs at it.</summary>
+    private void SceneOut(SpectateStage st)
+    {
+        var gates = st.Plan.Tanks.OxAt; var p = st.Plan.Advance; if (gates.Length == 0) return; if (st.TeamDue.Length == 0) st.TeamDue = new long[Infantry]; for (var k = 0; k < Infantry; k++)
+        {
+            var q = _squads[k]; if (_tick < st.TeamDue[k] || q.Trade != Trade.Engineers || q.Used == 0 || q.Able == 0 || q.Hand != 0 || q.Order != Order.Reinforce || Site(q) is not { } s) continue; var at = new Vector2(q.X, q.Z) - st.Mid; float ahead = Vector2.Dot(at, st.Ahead), across = Vector2.Dot(at, st.Across);
+            if (ahead is > 0 or < -9 || Vector2.Dot(new Vector2(s.X, s.Z) - st.Mid, st.Ahead) < 8) continue; var gate = gates[0][0]; foreach (var g in gates) if (MathF.Abs(g[0] - across) < MathF.Abs(gate - across)) gate = g[0]; var mid = FortAt(st, gate, 0); if (CountNear(mid.X, mid.Y, p.Clear, Side.Bugs) > 0) continue;
+            st.TeamDue[k] = _tick + Ticks(st.Plan.Fort.Wait); var inside = FortAt(st, gate, -p.Gate); var outside = FortAt(st, gate, p.Gate); Say(new Told(OrderKind.Move, k, inside.X, inside.Y)); Say(new Told(OrderKind.Move, k, outside.X, outside.Y, Then: true)); Say(new Told(OrderKind.Mend, k, s.X, s.Z, What: s.Number, Then: true)); return;
         }
     }
 

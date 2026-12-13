@@ -6,9 +6,8 @@ namespace Dirtside.Sim.Battle;
 
 /// <summary>
 /// v0.1.5 (spectate): the one battle the main menu's "Spectate battle" plays, nobody playing it. Everything about it is in data/spectate.json (it travels inside the rules as
-/// "spectate.json"), so it stays the same from build to build and effects can be compared. A war on a small planet of a fixed seed: one long dug trench line held by squads, a
-/// second line behind it, howitzer and mortar pits further back, Ox tanks just behind the line and howitzer tanks behind them, and waves of bug nests put down in front of it and
-/// sent at it. It starts at dusk, so the fight runs into the night. The battle's own script (<see cref="BattleSim"/>, War/BattleSim.War.Spectate.cs) sends the waves, the barrages,
+/// "spectate.json"), so it stays the same from build to build and effects can be compared. A war on a small planet of a fixed seed. v0.3.11 (v0311-spectate): our men hold a fortress of Age 4 (SpectateFort.cs): a wall with gates and towers, short trenches, bunkers, mines and
+/// traps before it, guns, stores and a muster hall behind it, Ox tanks that drive out and come back, and waves of bug nests put down in front of it and sent at it, with Hill bugs, Bomber bugs, Tunnel bugs and a Rocket bug among them. It starts at dusk, so the fight runs into the night. The battle's own script (<see cref="BattleSim"/>, War/BattleSim.War.Spectate.cs) sends the waves, the barrages,
 /// the Ox tanks' advance and the tanks' shells; nothing from outside can give an order or cheat (<see cref="BattleSim.Spectated"/>).
 /// </summary>
 public sealed partial record SpectatePlan // v0.3.10 (v0310-spectate): its aircraft and how it goes on are in SpectateAir.cs

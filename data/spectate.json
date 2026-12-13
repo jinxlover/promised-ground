@@ -5,7 +5,7 @@
   "trenches": [
     { "_": "dug from the start. back: metres behind the wall (below nought: in front of it); across: its middle to the side. The two outworks: short trenches before the wall on both sides, so that whoever comes at the middle is shot at from three sides", "back": -36, "across": -172, "long": 84, "squads": 6, "kits": [ "kit_gun", "kit_burner", "kit_gun" ] },
     { "back": -36, "across": 172, "long": 84, "squads": 6, "kits": [ "kit_gun", "kit_burner", "kit_gun" ] },
-    { "_": "the line behind the wall, to hold a breach from", "back": 62, "long": 180, "squads": 3, "kits": [ "kit_gun" ] }
+    { "_": "the line behind the wall, to hold a breach from", "back": 62, "long": 180, "squads": 2, "kits": [ "kit_gun" ] }
   ],
   "guns": { "_": "pits in rows behind the wall, back metres, gap metres apart; full of shells", "howitzers": 12, "howitzersBack": 170, "mortars": 12, "mortarsBack": 88, "gap": 16 },
   "tanks": { "_": "howitzer tanks in a row behind the wall, gap metres apart; oxAt: where each Ox stands behind its gate: [across as the gate, back, across when it has driven out] (war.json battleTank.most and gunTank.most are the most there can be)", "ox": 6, "oxBack": 18, "howitzerTanks": 4, "howitzerTanksBack": 122, "gap": 65,
@@ -20,9 +20,9 @@
       { "_": "the Ox tanks' ways out", "build": "gate", "at": [ [ 0, 0 ], [ -100, 0 ], [ 100, 0 ] ] },
       { "_": "they see and shoot over everything before the wall", "build": "gun_tower", "at": [ [ -73.5, 0 ], [ 73.5, 0 ], [ -147, 0 ], [ 147, 0 ], [ -218, 0 ], [ 218, 0 ] ], "squads": 1, "kits": [ "kit_marksman" ] },
       { "_": "two before the middle gate, one closing each end of the wall", "build": "plated_bunker", "at": [ [ -46, 26 ], [ 46, 26 ], [ -238, 6 ], [ 238, 6 ] ], "squads": 1, "kits": [ "kit_burner" ] },
-      { "_": "at the ends of the outworks, and behind the gates for whoever breaks through", "build": "gun_nest", "at": [ [ -122, 34 ], [ 122, 34 ], [ -14, -40 ], [ -84, -34 ], [ 84, -34 ] ] },
+      { "_": "at the ends of the outworks, behind the gates and at both ends of the wall for whoever breaks through or comes round, and before the hangars", "build": "gun_nest", "at": [ [ -122, 34 ], [ 122, 34 ], [ -14, -40 ], [ -84, -34 ], [ 84, -34 ], [ -234, -18 ], [ 234, -18 ], [ -60, -402 ], [ -160, -404 ], [ 60, -420 ] ] },
       { "_": "they light the killing ground; the rest is left dark", "build": "spotlight", "at": [ [ -50, -7 ], [ 50, -7 ], [ -160, -7 ], [ 160, -7 ] ] },
-      { "_": "two for the wall, two for the guns", "build": "sky_gun", "at": [ [ -60, -46 ], [ 62, -46 ], [ -120, -140 ], [ 120, -140 ] ] },
+      { "_": "two for the wall, two for the guns", "build": "sky_gun", "at": [ [ -66, -22 ], [ 66, -22 ], [ -120, -140 ], [ 120, -140 ] ] },
       { "_": "wire before the outworks, and further out", "build": "barbed_wire", "at": [ [ -172, 56 ], [ 172, 56 ], [ -178, 84 ], [ 178, 84 ] ], "long": 96 },
       { "_": "traps that leave a lane before each gate", "build": "tank_traps", "at": [ [ -50, 60 ], [ 50, 60 ] ], "long": 60 },
       { "_": "mines furthest out, between the lanes", "build": "land_mines", "at": [ [ -50, 84 ], [ 50, 84 ], [ -170, 112 ], [ 170, 112 ] ], "long": 72 },
@@ -31,7 +31,8 @@
       { "build": "goods_yard", "at": [ [ -150, -74 ] ] },
       { "_": "away from the guns: it blows up when it falls", "build": "magazine", "at": [ [ 150, -96 ] ] },
       { "build": "hospital", "at": [ [ -128, -104 ] ] },
-      { "_": "new squads come from here", "build": "muster_hall", "at": [ [ 0, -146 ] ] }
+      { "_": "new squads come from here", "build": "muster_hall", "at": [ [ 0, -146 ] ] },
+      { "_": "the part of the ship that came down with Age 3: it hears Bomber bugs in the dark, and tells the Sky guns", "build": "section_mast", "at": [ [ 40, -700 ] ], "keep": false }
     ]
   },
   "waves": [
@@ -103,10 +104,10 @@
       { "_": "the bugs' special nests. nest: hill (a Hill bug and size bugs, at the wall), flight (Bomber bugs, at our guns), tunnel (a Tunnel bug that is from from to to metres before the wall comes up back metres behind it); never more than most at once", "at": 12, "nest": "tunnel", "from": 45, "to": 400, "back": 34, "every": 200, "patience": 60 },
       { "at": 40, "nest": "flight", "ahead": 400, "across": 180, "most": 3, "every": 300, "patience": 100 },
       { "at": 46, "nest": "flight", "ahead": 400, "across": -160, "most": 3, "every": 300, "patience": 100 },
-      { "at": 58, "nest": "hill", "ahead": 190, "across": -200, "size": 60, "most": 2, "every": 620, "patience": 240 },
-      { "at": 62, "nest": "hill", "ahead": 195, "across": -150, "size": 60, "most": 2, "every": 620, "patience": 240 },
-      { "at": 368, "nest": "hill", "ahead": 190, "across": 200, "size": 60, "most": 2, "every": 620, "patience": 240 },
-      { "at": 372, "nest": "hill", "ahead": 195, "across": 60, "size": 60, "most": 2, "every": 620, "patience": 240 },
+      { "at": 58, "nest": "hill", "ahead": 155, "across": -200, "size": 60, "most": 2, "every": 620, "patience": 240 },
+      { "at": 62, "nest": "hill", "ahead": 165, "across": -150, "size": 60, "most": 2, "every": 620, "patience": 240 },
+      { "at": 368, "nest": "hill", "ahead": 155, "across": 200, "size": 60, "most": 2, "every": 620, "patience": 240 },
+      { "at": 372, "nest": "hill", "ahead": 165, "across": 60, "size": 60, "most": 2, "every": 620, "patience": 240 },
       { "_": "the Rocket bug, and Sparrows with rockets sent at it once it is known", "at": 330, "air": "rocketBug", "every": 480, "patience": 240 },
       { "at": 375, "call": "strike", "loads": [ "rockets" ], "rocketBug": true, "every": 480, "patience": 200 },
       { "_": "from here on for as long as somebody watches", "at": 320, "call": "strike", "loads": [ "bombs", "cannon", "smallBombs", "fireBombs", "bigBomb", "cannon", "smoke", "rockets" ], "from": 60, "to": 250, "every": 100, "patience": 60 },
@@ -115,7 +116,7 @@
   },
   "goesOn": {
     "_": "v0.3.10 (v0310-spectate): the battle after its last wave, for as long as somebody watches. every: seconds between waves; livingMost (v0.3.11): no wave and no nest of the script's is put down that would bring all the living, theirs and ours, over so many; each has a nest of size bugs for every menPerNest of our riflemen on their feet, least to nests of them, fire of them fire nests, put down out metres ahead, wide across; none while more than bugsMost of the waves' bugs live, but after waitMost seconds it comes unless more than bugsTop do. from: from that second on, with fewer than menLeast riflemen left the bugs draw off to draw metres ahead (three rows, drawRow metres apart), until menBack stand there again (shortest to lull seconds, and not again within fights seconds); meanwhile a squad comes out of the ship every relief seconds for the empty posts. stores: every so many seconds the ship's stores are filled, a hangar's when it holds less than hangarLow of its room, the ship's health is kept over shipLeast, and it makes labourers and Engineers when fewer than hands and teams are left. tanks: seconds between lost tanks being replaced; without a gun works one comes out tankOut metres before the ship. pits: seconds between looks at the gun pits: with fewer than mortars or howitzers of them one is built again, in one of pitRows rows, and our ruins more than clearBack metres behind the line are marked for labourers to clear",
-    "every": 80, "nests": 8, "least": 2, "menPerNest": 45, "size": 125, "fire": 2, "out": 380, "wide": 480, "bugsMost": 1400, "waitMost": 200, "bugsTop": 2800, "livingMost": 3300,
+    "every": 80, "nests": 8, "least": 2, "menPerNest": 45, "size": 125, "fire": 2, "out": 380, "wide": 480, "bugsMost": 1400, "waitMost": 200, "bugsTop": 2800, "livingMost": 3100,
     "from": 150, "menLeast": 290, "menBack": 350, "draw": 650, "drawRow": 60, "shortest": 40, "lull": 130, "fights": 240, "relief": 12,
     "stores": 20, "hangarLow": 0.35, "shipLeast": 0.9, "hands": 40, "teams": 6, "tanks": 75, "pits": 60, "mortars": 8, "howitzers": 6, "clearBack": 60, "tankOut": 55, "pitRows": 3
   },
