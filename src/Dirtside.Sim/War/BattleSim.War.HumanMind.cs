@@ -130,8 +130,8 @@ public sealed partial class BattleSim
         if (_humanNames is { } t && ReferenceEquals(t.Of, _d)) return t; var h = _d.HumanAi; var w = _w!; var ship = KindOf(w.Ship).Name; var log = !_humans.Began; _humans.Began = true;
         t = new HumanNameTable { Of = _d };
         void Drop(string list, string name) { if (log) Think($"The ship's computer: no {name} in war.json ({list})", w.Ship.X, w.Ship.Z); }
-        int Building(string list, string name) { var k = BuildingKind(name); if (k >= 0 && _d.Buildings[k].Whose == Side.Humans && _d.Buildings[k].CanBuild) return k; Drop(list, name); return -1; }
-        int MakeAt(string list, string name, bool research) { for (var i = 0; i < _d.Makes.Length; i++) if (_d.Makes[i].Name == name && _d.Makes[i].At == ship && (_d.Makes[i].Made == Made.Research) == research) return i; Drop(list, name); return -1; }
+        int Building(string list, string name) { var k = BuildingKind(name); if (k >= 0 && _d.Buildings[k].Whose == Side.Humans && _d.Buildings[k].CanBuild) return k; if (k >= 0 && IsHangar(_d.Buildings[k])) return -1; /* v0310-hangar: not to be built yet */ Drop(list, name); return -1; }
+        int MakeAt(string list, string name, bool research) { for (var i = 0; i < _d.Makes.Length; i++) if (_d.Makes[i].Name == name && _d.Makes[i].At == ship && (_d.Makes[i].Made == Made.Research) == research) return _d.Makes[i].Hidden ? -1 /* v0310-hangar */ : i; Drop(list, name); return -1; }
         (int[], int[]) Picks(string list, BattleData.HumanAiPick[]? picks, Func<string, string, int> find) { var p = picks ?? []; var a = new int[p.Length]; var b = new int[p.Length]; for (var i = 0; i < p.Length; i++) { a[i] = find(list, p[i].Name); b[i] = Math.Max(0, p[i].Many); } return (a, b); }
         t.Homes = Picks("homes", h.Homes, Building).Item1;
         (t.Works, t.WorksMany) = Picks("works", h.Works, Building); (t.Guns, t.GunsMany) = Picks("guns", h.Guns, Building); (t.Defences, t.DefencesMany) = Picks("defences", h.Defences, Building);

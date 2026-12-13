@@ -37,6 +37,10 @@ public sealed class InterfaceData
     public RingsLook Rings { get; init; } = new();
     // v0.3.10 (comments-bubble): what the men say (Labels.Speech.cs).
     public SpeechLook Speech { get; init; } = new();
+    // v0.3.10 (v0310-hand): the airstrip in hand, on the land, on the maps and in its panel (StripTool.cs).
+    public AirstripLook Airstrip { get; init; } = new();
+    /// <summary>v0.3.10 (v0310-hand): the hangar in hand and in its panel (WarBar.Hangar.cs, WarPanels.Hangar.cs).</summary>
+    public HangarLook Hangar { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -193,7 +197,14 @@ public sealed class RtsLook
 public sealed class CallsLook { public float Tile { get; init; } = 52; public float Gap { get; init; } = 6;
     /// <summary>v0.3.3 (contract; v033-panel, P2, P3): Cell: a call's column (the tile centred in it); Name, Price: the sizes of its name and price under the tile; Label: the "Calls (Y)" label's size;
     /// LitSeconds: seconds the lit bar waits for a pick before it goes out (0: never by time).</summary>
-    public float Cell { get; init; } = 86; public float Name { get; init; } = 11; public float Price { get; init; } = 11; public float Label { get; init; } = 12; public float LitSeconds { get; init; } = 6; }
+    public float Cell { get; init; } = 86; public float Name { get; init; } = 11; public float Price { get; init; } = 11; public float Label { get; init; } = 12; public float LitSeconds { get; init; } = 6;
+    /// <summary>v0.3.10 (v0310-hand): Row, RowWide: one line of the row beside the tiles (the loads; land and ropes); Standing: alpha of what aircraft were told, on the ground and the maps; NoteSeconds: how long the reason stands
+    /// over a line that was flown for nothing.</summary>
+    public float Row { get; init; } = 24; public float RowWide { get; init; } = 160; public float Standing { get; init; } = 0.45f; public float NoteSeconds { get; init; } = 5; }
+
+/// <summary>v0.3.10 (v0310-hand): a hangar. Row, Craft, Mark, Health: a bay's row in the panel, the aircraft's picture, the sign of what is going on, the line of its health (points high); Lot: alpha of the outline of the apron and
+/// lane a hangar in hand will have.</summary>
+public sealed class HangarLook { public float Row { get; init; } = 50; public float Craft { get; init; } = 38; public float Mark { get; init; } = 17; public float Health { get; init; } = 3; public float Lot { get; init; } = 0.45f; }
 
 /// <summary>v0.3.3 (contract; v033-playtest, P1 + H11): the New Game page's ready-made war shapes, in order (data/interface.json newGame.presets).</summary>
 public sealed class NewGameLook { public NewGamePreset[] Presets { get; init; } = []; }
@@ -230,4 +241,13 @@ public sealed class SpeechLook
 {
     public float Least { get; init; } = 60; public float Pad { get; init; } = 11; public float Tall { get; init; } = 1.55f; public float Tail { get; init; } = 0.3f; public float Aside { get; init; } = 0.5f;
     public float TailWide { get; init; } = 8; public float TailLine { get; init; } = 2; public float Under { get; init; } = 0.33f; public float Clear { get; init; } = 3; public float[] Sight { get; init; } = [240, 160];
+}
+
+/// <summary>v0.3.10 (v0310-hand): the airstrip on the window. Turn: degrees a drawn strip turns by. Asks: questions about where it may lie, a second. Grab: metres round an end in which a press takes hold of it. Plank,
+/// PlankGap, PlankThick: the ghost's planks (m). Planned: alpha of the outline of what is ordered and not begun. Chosen: of the one in hand. Ends: of the clear air wanted before an end. Line: points wide. Bar: the
+/// panel's bar, points high. Map, BigMap: least width of a strip on the small and the big map (points).</summary>
+public sealed class AirstripLook
+{
+    public float Turn { get; init; } = 1; public float Asks { get; init; } = 8; public float Grab { get; init; } = 14; public float Plank { get; init; } = 2.5f; public float PlankGap { get; init; } = 0.3f; public float PlankThick { get; init; } = 0.14f;
+    public float Planned { get; init; } = 0.4f; public float Chosen { get; init; } = 0.85f; public float Ends { get; init; } = 0.4f; public float Line { get; init; } = 2; public float Bar { get; init; } = 26; public float Map { get; init; } = 2.4f; public float BigMap { get; init; } = 4;
 }

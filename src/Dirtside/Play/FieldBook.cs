@@ -55,10 +55,10 @@ public sealed class FieldBook
     public static Entry[] Make(BattleData d, IReadOnlyDictionary<string, BookWords> words)
     {
         var l = new List<Entry>(); string Line(string name, string own) => words.TryGetValue(name, out var w) && w.Does != "" ? w.Does : own;
-        foreach (var m in d.Makes) if (m.Made is Made.Squad or Made.Engineers or Made.MedicTeam or Made.Labourers or Made.Transport or Made.Officer or Made.Plough or Made.ClearingSquad)
+        foreach (var m in d.Makes) if (m.Made is Made.Squad or Made.Engineers or Made.MedicTeam or Made.Labourers or Made.Transport or Made.Officer or Made.Plough or Made.ClearingSquad or Made.Craft /* v0.3.10 (v0310-hand) */)
             l.Add(new Entry(Shelf.Units, m.Name, m.Icon is { Length: > 0 } icon ? icon : CostCard.MakePicture(m.Name), m.Shown, Line(m.Name, m.Means), m.Cost, m.Seconds, 0, -1));
         foreach (var r in d.Recipes) if (r.Raises is { Length: > 0 }) l.Add(new Entry(Shelf.Units, r.Name, CostCard.RecipePicture(r.Name, Good.None), r.Shown, Line(r.Name, ""), r.Cost, r.Seconds, 0, -1));
-        foreach (var b in d.Buildings) if (b.Whose == Side.Humans && (b.CanBuild || b.Does == Purpose.Headquarters || b.Beds > 0 && !b.CanBuild /* v0.3.3 (v033-ages): the ship's sections, so their beds can be read; v0.3.4 (v034-garrison, B23): whatever they do now */)) l.Add(new Entry(Shelf.Buildings, b.Name, CostCard.BuildingPicture(b.Name), b.Shown, Line(b.Name, b.Means), b.Cost, b.Seconds, b.Crew, -1));
+        foreach (var b in d.Buildings) if (b.Whose == Side.Humans && (b.CanBuild || b.Does == Purpose.Headquarters || b.Beds > 0 && !b.CanBuild /* v0.3.3 (v033-ages): the ship's sections, so their beds can be read; v0.3.4 (v034-garrison, B23): whatever they do now */)) l.Add(new Entry(Shelf.Buildings, b.Name, CostCard.BuildingPicture(b.Name), b.Shown, Line(b.Name, b.Means), b.Does == Purpose.Airstrip ? new Cost(d.Airstrip.Iron, 0, 0, 0, Stone: d.Airstrip.Stone) /* v0.3.10 (v0310-hand): a piece */ : b.Cost, b.Does == Purpose.Airstrip ? d.Airstrip.Work : b.Seconds, b.Crew, -1));
         for (var k = 0; k < d.Kinds.Length; k++)
         {
             var b = d.Kinds[k]; if (b.Side != "bugs") continue; var w = words.GetValueOrDefault(b.Name); var short_ = b.Name.StartsWith("bug_", StringComparison.Ordinal) ? b.Name[4..] : b.Name;

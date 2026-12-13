@@ -23,7 +23,7 @@ public sealed partial class BattleSim
     private readonly CraftCook[] _cook = new CraftCook[CookMost];
     /// <summary>True while a burst or a crash belongs to nobody: it wakes a nest, but points at no man of ours and earns nobody anything (as a mine's or a Magazine's).</summary>
     [Save.Made("only while a crash or a load going up is worked out")] private bool _nobodys;
-    private bool Nobodys(int what) => what is MineBlast or MagazineBlast || _nobodys;
+    private bool Nobodys(int what) => what is MineBlast or MagazineBlast || _nobodys || _unpointed /* v0310-strike */;
 
     // ---- Hurt
 
@@ -31,7 +31,7 @@ public sealed partial class BattleSim
     partial void CraftHurt(int k)
     {
         ref var c = ref _craft[k]; var a = CraftKindOf(c); var d = _d.Craft; var part = c.Hp / MathF.Max(1, a.Health); if (part >= d.HurtHome) return;
-        c.EnginesOut |= 1; if (Laden(c)) c.Load = CraftLoad.Crew; if (NeedsRun(a) || part >= d.SetDown) return;
+        c.EnginesOut |= 1; if (Laden(c)) { c.Load = CraftLoad.Crew; c.Passes = 0; /* v0310-hangar */ } if (NeedsRun(a) || part >= d.SetDown) return;
         if (a.Engines > 2) c.EnginesOut |= 2; if (c.Aim == CraftAim.Land || _tick < c.LookAgain) return;
         c.LookAgain = (int)_tick + Math.Max(1, (int)(d.SetDownAgain * ISimView.TicksPerSecond)); // found or not: one look, however often it is hit
         if (OpenSpot(c.X, c.Z, a.Long, out var at)) { LandCraft(k, at.X, at.Y, at.X, at.Y); c.Wait = CraftWhy.SetDown; }

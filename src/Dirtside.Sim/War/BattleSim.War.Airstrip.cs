@@ -215,7 +215,7 @@ public sealed partial class BattleSim
     private StripSays PlateStands(in StripSlot t, int craft, float from, float to)
     {
         var wide = _d.Airstrip.Wide / 2; var list = _w!.Wrecks; if (_w.WreckCount > 0) for (var r = 0; r < list.Length; r++) if (list[r].Used && On(t, list[r].X, list[r].Z, MathF.Max(2, CarcassHalf(r)))) return StripSays.Wreck;
-        for (var j = 0; j < _craft.Length; j++) { ref readonly var c = ref _craft[j]; if (c.Number != 0 && c.Number != craft && c.Speed < 0.5f && !Aloft(c) && On(t, c.X, c.Z, CraftKindOf(c).Long / 2)) return StripSays.Taken; } return StripSays.Fine;
+        for (var j = 0; j < _craft.Length; j++) { ref readonly var c = ref _craft[j]; if (c.Number != 0 && c.Number != craft && (c.Speed < 0.5f || c.Goes != CraftGoes.Nowhere /* v0310-hangar: or is on its way off it */) && !Aloft(c) && On(t, c.X, c.Z, CraftKindOf(c).Long / 2)) return StripSays.Taken; } return StripSays.Fine;
         bool On(in StripSlot t, float x, float z, float r) { StripFrom(t, x, z, out var at, out var aside, out _); return at > from - r && at < to + r && MathF.Abs(aside) < wide + r; }
     }
 
@@ -266,12 +266,12 @@ public sealed partial class BattleSim
         if (b.Side != Side.Humans || b.InTrench || b.Press > (_d.SelfCare?.Crouch ?? 0.2f) || Steered(i) || (uint)b.Group < (uint)_squads.Length && _squads[b.Group].Near > 0) return false; return AtRedLamp(b.X, b.Z, ux, uz, 0, 1.5f);
     }
 
-    /// <summary>x, z lies on levelled ground of a strip of ours, plate, shoulder or lane: no road is worn there, no rut pressed and no earth heaped. Any thread.</summary>
+    /// <summary>x, z lies on levelled ground of a strip of ours, plate, shoulder, lane or hangar: no road is worn there, no rut pressed and no earth heaped. Any thread.</summary>
     internal bool OnStrip(float x, float z)
     {
         var half = _d.Airstrip.Level / 2; var lane = half + _d.Hangar.Lane; for (var k = 0; k < _strips.Length; k++)
         {
-            ref readonly var t = ref _strips[k]; if (t.Levelled == 0 || t.Number == 0) continue; StripFrom(t, x, z, out var at, out var aside, out var length); var off = MathF.Abs(aside); if (at < 0 || at >= length || off > lane) continue;
+            ref readonly var t = ref _strips[k]; if (t.Levelled == 0 || t.Number == 0) continue; StripFrom(t, x, z, out var at, out var aside, out var length); var off = MathF.Abs(aside); if (at < 0 || at >= length) continue; if (off > lane) { if (off <= lane + _d.Hangar.Apron + _d.Hangar.Deep && (t.Right | t.Left) != 0) { LotsTouched(t.Number, x, z, 0, out var lots, out var others); if ((lots | others) != 0) return true; } continue; } /* v0310-hangar: aprons and floors too */
             if (((off <= half ? t.Levelled : aside > 0 ? t.Right : t.Left) >> Math.Clamp((int)(at / MathF.Max(1, t.Piece)), 0, StripPieces - 1) & 1) != 0) return true;
         }
         return false;
@@ -300,7 +300,7 @@ public sealed partial class BattleSim
             ref readonly var t = ref _strips[k]; if (t.Number == 0 || Find(t.Number) is not { } s || Unfound(s) && !ShowAllNow) continue; var yaw = MathF.Atan2(t.ToX - t.X, t.ToZ - t.Z);
             if (BugEyes) { if (StripAsSeen(t, ShowAllNow ? StripBits(t) : t.Seen, out var known)) into[n++] = known; continue; }
             into[n++] = new StripNow(t.Number, t.X, t.Z, t.ToX, t.ToZ, yaw, t.Height, t.ToHeight, t.Laid, t.Broken, t.Longest, t.State, t.Rolls != 0 ? t.Rolls : -1, t.KeepUp, t.Levelled, t.Stoned, t.Piece, (_stripRed >> k & 1) != 0,
-                StripDone(s, t, 0), StripDone(s, t, 8), StripDone(s, t, 16), StripDone(s, t, 24), t.Right, t.Left, t.RightHoles, t.LeftHoles, now - t.SaysAt < 2 ? t.Says : StripSays.Fine, StripReds(t, now));
+                StripDone(s, t, 0), StripDone(s, t, 8), StripDone(s, t, 16), StripDone(s, t, 24), t.Right, t.Left, t.RightHoles, t.LeftHoles, now - t.SaysAt < 2 ? t.Says : StripSays.Fine, StripReds(t, now), StripHeld(s) /* v0310-hand */);
         }
         if (BugEyes && !ShowAllNow) for (var j = 0; j < _stripGone.Length && n < into.Length; j++) if (_stripGone[j].Number != 0 && StripAsSeen(_stripGone[j], _stripGone[j].Seen, out var gone)) into[n++] = gone;
     }

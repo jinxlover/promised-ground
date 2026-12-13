@@ -14,7 +14,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     /// <summary>Where smoke comes out just now, for whoever wants to draw better smoke than <see cref="PlaceSmokePass"/> (world metres, picture space).</summary>
     public readonly record struct SmokeAsk(Vector3 At, float Radius, float Strength, float Soot, int Place);
 
-    private sealed class KindDraw { public PlaceModel? Model; public int Index, Ghost = -1; public PlaceInstance[] Items = new PlaceInstance[16]; public int Count; public bool StillChanged; public float Idle; }
+    private sealed class KindDraw { public PlaceModel? Model; public int Index, Ghost = -1; public PlaceInstance[] Items = new PlaceInstance[16]; public int Count; public bool StillChanged; public float Idle; public ulong Shape, ShapeWas; /* v0.3.10 (v0310-picture): what is drawn of it, strips and hangars only (StripDraw.cs) */ }
     private struct Held { public int Id, Version, Seen, Age; public ushort Kind; public float Busy, Full, OldBusy, OldFull, WantBusy, WantFull, Phase, OldPhase, DrawnPhase, Seed, Y; public bool New; public GrownLook.Growth Grow; }
 
     private static readonly (string Word, Vector3 Colour)[] Looks = [("coal", new(0.20f, 0.20f, 0.23f)), ("copper", new(0.75f, 0.85f, 0.70f)), ("iron", new(0.95f, 0.46f, 0.28f)), ("stone", new(1.6f, 1.55f, 1.45f)), ("slag", new(0.5f, 0.45f, 0.42f)), ("sulph", new(1.9f, 1.6f, 0.5f)), ("salt", new(2.4f, 2.4f, 2.4f)), ("clay", new(1.3f, 0.8f, 0.5f)), ("sand", new(1.9f, 1.6f, 1.2f))];
@@ -220,7 +220,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         foreach (var (lot, _, built, seed, wait) in _queued) batch.AddLot(lot, c.OriginX, c.OriginZ, wait ? waiting : queued, built, seed);
         foreach (var q in _queuedModels) Model(c, q.Kind, q.X, q.Z, q.Yaw, q.Waiting ? waiting : queued, q.Built, q.Seed);
         // What the hand holds (WarBar writes it): green where it may go, red where not, amber where it would wait for goods.
-        var good = GhostLook.Of(look.Good); var refused = GhostLook.Of(look.Refused);
+        var good = GhostLook.Of(look.Good); var refused = GhostLook.Of(look.Refused); StripGhost.Draw(batch, c.OriginX, c.OriginZ, good, refused, waiting); // v0.3.10 (v0310-hand): the airstrip in hand, on its finished ground
         for (var i = 0; i < GhostHand.Count; i++)
         {
             ref readonly var h = ref GhostHand.Items[i]; if ((uint)h.Kind >= (uint)_buildings.Length || _buildings[h.Kind].Side == Side.Bugs && _buildings[h.Kind].Does != Purpose.Ridge) continue; /* v0.3.4 (v034-walls): the bug player's Ridge in hand */ var k = _buildings[h.Kind]; var tint = h.State switch { GhostHand.Look.Refused => refused, GhostHand.Look.Waiting => waiting, _ => good };
@@ -260,7 +260,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         if (_war is null) return; var n = _war.CopyBuildings(_all); var step = 10f; var least = 6f; var fox = 2f; if (c.Sim is Dirtside.Sim.Battle.IChanging { Data: { } d2 }) { step = MathF.Max(1, d2.Builders.LineStep); least = d2.Builders.StretchLeast; fox = MathF.Max(0.5f, d2.DigIn.Foxhole); }
         for (var i = 0; i < n; i++)
         {
-            ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != Side.Humans || mine != Side.Humans || (uint)b.Kind >= (uint)_buildings.Length) continue; var k = _buildings[b.Kind]; if (!k.Does.IsLine() || k.Does == Purpose.Airstrip /* v0.3.10 (v0310-picture): piece by piece, StripGhosts */) continue;
+            ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != Side.Humans || mine != Side.Humans || (uint)b.Kind >= (uint)_buildings.Length) continue; var k = _buildings[b.Kind]; if (!k.Does.IsLine() || k.Does == Purpose.Airstrip && _sWhole[0] is { Model: not null } /* v0.3.10 (v0310-picture): piece by piece, StripGhosts; its outline is StripTool.Marks. Without the pieces' models this ghost stays, so what is ordered always shows */) continue;
             if (k.Does == Purpose.Trench && b.Built > 0 && b.Long <= fox + 0.01f) continue; // v0.1.8 (round 2, item 10): a foxhole being dug shows as its own hole going down (BattleSim Deepen); its ghost stood beside it, outlined
             var dir = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var a = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var stretches = Dirtside.Sim.Battle.LineStretches.Count(b.Long, step, least);
             if (stretches <= 0) { Uncut(k, b, a, dir, 0, b.Long); continue; }
@@ -295,7 +295,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     private void Ruin(LiveContext c, KindDraw k, PlaceModel m, in Held h, in PlaceView v)
     {
         if (v.Closed == HoleClosed.Filled && v.Kind < _filledOf.Count && _filledOf[v.Kind] is { Model: { } fm } shut) { Filled(c, shut, fm, h, v); return; } // owed-rules: our Engineers filled it
-        var own = v.Charred && v.Kind == _hangarKind && _hBurnt is { Model: not null } /* v0.3.10 (v0310-picture): a hangar that fell burning */ ? _hBurnt : (v.Id & 1) == 1 && v.Kind < _twoRuinOf.Count && _twoRuinOf[v.Kind] is { Model: not null } tr ? tr : v.Kind < _ruinOf.Count ? _ruinOf[v.Kind] : null; var draw = own?.Model is not null ? own : k; /* v0.1.2 (warrenart): a second Warren's own ruin */ var look = PlaceFiles.Ruin(v.RuinAge, own?.Model is not null, draw.Model!.Max.Y); if (look.Gone) return; if (draw == _hBurnt && _hBurnt is not null) _stripShape = Dice.Mix(_stripShape ^ (uint)v.Id ^ (ulong)(v.RuinAge * 64) << 32); /* v0.3.10: its kept shadow sinks with it */
+        var own = v.Charred && v.Kind == _hangarKind && _hBurnt is { Model: not null } /* v0.3.10 (v0310-picture): a hangar that fell burning */ ? _hBurnt : (v.Id & 1) == 1 && v.Kind < _twoRuinOf.Count && _twoRuinOf[v.Kind] is { Model: not null } tr ? tr : v.Kind < _ruinOf.Count ? _ruinOf[v.Kind] : null; var draw = own?.Model is not null ? own : k; /* v0.1.2 (warrenart): a second Warren's own ruin */ var look = PlaceFiles.Ruin(v.RuinAge, own?.Model is not null, draw.Model!.Max.Y); if (look.Gone) return; if (draw == _hBurnt && _hBurnt is not null) draw.Shape = Dice.Mix(draw.Shape ^ (uint)v.Id ^ (ulong)(look.Health * 128) << 32); /* v0.3.10: its kept shadow sinks with it, in the same 64 steps as every ruin's (OnTick): its sinking goes with its crumbling */
         var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y - look.Sink, (float)(v.Z - c.OriginZ));
         if (draw.Model.Grown || m.Grown) { Add(draw, GrownLook.Fallen(at, v.Yaw, v.RuinAge, own?.Model is not null, h.Seed, size)); return; } // v0.1.1 (bugwire W1): a bug work's ruin loses its growth in reverse, no rubble
         Add(draw, new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(1, look.Health, 0, 0), Move = new Vector4(0, 0, h.Seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, 0), Cut = new Vector4(0, 0, 0, v.Side == Side.Humans ? v.Charred ? 2 : 0 : 1) }); // v0.3.5 (v035-siege, C13): cut.w 2, ours fallen burning: charred (place.frag)

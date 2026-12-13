@@ -101,7 +101,7 @@ public sealed partial class BattleSim
             for (var c = 0; c < _fireN && !any; c++)
             {
                 ref readonly var f = ref _fires[c]; if (f.Until <= now || OwnBlaze(f)) continue; var reach = big + f.R; if (MathF.Abs(s.X - f.X) > reach || MathF.Abs(s.Z - f.Z) > reach) continue;
-                any = Burnable(s) && Edge(s, f.X, f.Z, out _) <= f.R;
+                any = Burnable(s) && Edge(s, f.X, f.Z, out _) <= f.R && FireTakes(s, f.X, f.Z, f.R) /* v0310-hangar: earth walls; only its store burns */;
             }
             if (any) Catch(s);
         }

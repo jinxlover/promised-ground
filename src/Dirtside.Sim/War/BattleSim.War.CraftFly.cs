@@ -12,8 +12,8 @@ public sealed partial class BattleSim
     private static bool Aloft(in CraftSlot c) => c.Doing is CraftDoing.Climbing or CraftDoing.Flying or CraftDoing.Circling or CraftDoing.Attacking or CraftDoing.Hovering or CraftDoing.Ropes or CraftDoing.Landing or CraftDoing.Falling;
     /// <summary>It carries something under its wings: it needs the longer run.</summary>
     private static bool Laden(in CraftSlot c) => c.Load > CraftLoad.Cannon && c.Load <= CraftLoad.BigBomb;
-    private static float LiftOff(in CraftSlot c, BattleData.AircraftData a) => MathF.Max(5, Laden(c) ? a.Lift : a.LiftLight);
-    private static float RunOf(in CraftSlot c, BattleData.AircraftData a) => MathF.Max(20, Laden(c) ? a.Roll : a.RollLight);
+    private static float LiftOff(in CraftSlot c, BattleData.AircraftData a) => MathF.Max(5, Heavy(c) /* v0310-hangar: more than one pass */ ? a.Lift : a.LiftLight);
+    private static float RunOf(in CraftSlot c, BattleData.AircraftData a) => MathF.Max(20, Heavy(c) ? a.Roll : a.RollLight);
     /// <summary>The run it needs to stop after touching down (craft.landRoll times its run up).</summary>
     private float LandRoll(in CraftSlot c, BattleData.AircraftData a) => RunOf(c, a) * _d.Craft.LandRoll;
     /// <summary>This speed with the engines it has left.</summary>
@@ -55,16 +55,19 @@ public sealed partial class BattleSim
     private void LandCraft(int k, float x, float z, float toX, float toZ) { ref var c = ref _craft[k]; if (c.Number == 0 || !Aloft(c)) return; AimCraft(ref c, CraftAim.Land, x, z, toX, toZ); }
 
     private static void AimCraft(ref CraftSlot c, CraftAim aim, float x, float z, float toX = 0, float toZ = 0) { c.Aim = aim; c.AimX = x; c.AimZ = z; c.AimToX = toX; c.AimToZ = toZ; c.Leg = 0; }
-    private static void OffGround(ref CraftSlot c) { c.Doing = CraftDoing.Climbing; c.Speed = c.Rise = c.Doors = c.Top = 0; c.Breaks = 0; c.Why = c.Wait = CraftWhy.None; c.Home = false; }
+    private static void OffGround(ref CraftSlot c) { c.Doing = CraftDoing.Climbing; c.Speed = c.Rise = c.Doors = c.Top = 0; c.Breaks = 0; c.Why = c.Wait = CraftWhy.None; c.Home = false; c.Coal = c.Called = c.Beside = false; c.Held = 0; /* v0310-hangar: the flight takes its coal */ }
 
     // ---- The step
 
     private void FlyCraft(int k)
     {
-        ref var c = ref _craft[k]; var a = CraftKindOf(c); var wings = NeedsRun(a); if (BreaksAway(k, ref c, a)) return; /* v0310-rocket-bug */ switch (c.Aim)
+        ref var c = ref _craft[k]; var a = CraftKindOf(c); var wings = NeedsRun(a); if (BreaksAway(k, ref c, a)) return; /* v0310-rocket-bug */
+        if (StrikeFlies(k, ref c, a)) return; // v0310-strike: its run to a line, its pass, and away
+        switch (c.Aim)
         {
             case CraftAim.Stay: if (Aloft(c)) CircleCraft(k, c.X, c.Z); return;
             case CraftAim.Taxi: TaxiStep(ref c); return;
+            case CraftAim.Winch: WinchStep(ref c); return; // v0310-hangar: backwards into its bay
             case CraftAim.Roll: RunStep(k, ref c, a); return;
             case CraftAim.Land: if (wings) ComesIn(k, ref c, a); else ComesDown(k, ref c, a); return;
         }
@@ -208,5 +211,5 @@ public sealed partial class BattleSim
     }
 
     /// <summary>It stands on the ground again. Why it came home stays to be read until it flies again.</summary>
-    private void Stopped(int k, ref CraftSlot c) { c.Aim = CraftAim.Stay; c.Doing = CraftDoing.Landed; c.Speed = 0; c.Home = false; c.Wait = CraftWhy.None; OnGround(ref c); LetStripGo(c); CraftCame(k); }
+    private void Stopped(int k, ref CraftSlot c) { c.Aim = CraftAim.Stay; c.Doing = CraftDoing.Landed; c.Speed = 0; c.Home = false; c.Wait = CraftWhy.None; c.Held = 0; /* v0310-hangar */ OnGround(ref c); LetStripGo(c); CraftCame(k); }
 }

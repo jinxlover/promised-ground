@@ -175,6 +175,27 @@
    "depth": 0.002,
    "detail": null,
    "detailStrength": 0
+  },
+  {
+   "name": "plank",
+   "tile": 6.0,
+   "depth": 0.0407,
+   "detail": "cast",
+   "detailStrength": 0.5
+  },
+  {
+   "name": "plankwhite",
+   "tile": 6.0,
+   "depth": 0.0407,
+   "detail": "paint",
+   "detailStrength": 0.5
+  },
+  {
+   "name": "ballast",
+   "tile": 3.0,
+   "depth": 0.02694,
+   "detail": "pores",
+   "detailStrength": 0.6
   }
  ]
 }

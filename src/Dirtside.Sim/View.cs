@@ -85,6 +85,8 @@ public enum BodyJob : byte
     Bandaging, CarryingStretcher, CrawlingToCover, CallingMedic, Flanking,
     // ---- v0.3.10, appended. v0310-strip: levelling, stoning and planking an airstrip, or mending it.
     LayingStrip,
+    // v0310-hangar: loading, coaling and winching an aircraft in its hangar.
+    LoadingAircraft,
 }
 
 /// <summary>v0.3.9 (contract two): what can be seen on a man besides his act. v039-medics sets them all: a leg wound not yet healed; a bandage on; he calls for a medic; a medic drags him
@@ -284,7 +286,11 @@ public enum GroundShape : byte
 
 /// <summary>Something that happened in one tick: what effects and sound are made from.</summary>
 public readonly record struct Happening(HappeningKind Kind, float At, int Body, int Other, ushort What, double X, double Z, float Lift,
-    Vector3 From, float Size);
+    Vector3 From, float Size)
+{
+    /// <summary>Other of a Smoke or Gas (v0310-cover): an aircraft's fans blew that cloud away. Nothing new has burst.</summary>
+    public const int BlownAway = -2;
+}
 
 /// <summary>What a kind of body or place is called and how big it is; models and clips are found by <see cref="Name"/>.</summary>
 public sealed record KindInfo(string Name, Side Side, bool IsPlace, float Radius, float Height, IReadOnlyList<string> Looks, IReadOnlyList<string> Parts)

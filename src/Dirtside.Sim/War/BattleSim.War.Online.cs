@@ -110,7 +110,7 @@ public sealed partial class BattleSim
         if (o.Man != -1 && o.Kind is not (OrderKind.Give or OrderKind.Tow or OrderKind.Labour) && !OwnBody(side, o.Man)) return false; /* v0.3.2 (contract): Labour's Man is a mask of body slots */ // one man of the group takes it alone; Give: Man is the other side of the hand-over (KitPlace); Tow: a transport
         switch (o.Kind)
         {
-            case OrderKind.Build: return (uint)o.What < (uint)_d.Buildings.Length && _d.Buildings[o.What].Whose == Side.Humans && (o.Group == -1 || OwnGroup(side, o.Group));
+            case OrderKind.Build: return (uint)o.What < (uint)_d.Buildings.Length && _d.Buildings[o.What].Whose == Side.Humans && _d.Buildings[o.What].Does != Purpose.Airstrip /* v0.3.10 (v0310-hand): a strip only by StripDraw, which is counted */ && (o.Group == -1 || OwnGroup(side, o.Group));
             case OrderKind.Remove or OrderKind.Unmake or OrderKind.Rally or OrderKind.Takes or OrderKind.Turn or OrderKind.Point or OrderKind.Sweep: return OwnBuilding(side, o.Group);
             case OrderKind.Make: return OwnBuilding(side, o.Group) && o.What >= 0 && o.What < Math.Max(_d.Makes.Length, _d.Kits.Length);
             case OrderKind.Switch: return OwnBuilding(side, o.Group) && o.What >= -1 && o.What < _d.Recipes.Length;
@@ -165,7 +165,7 @@ public sealed partial class BattleSim
     /// <summary>What that side's driven body can do now: the ship's player's hand, or nobody (the bugs can't drive a body).</summary>
     public SteerNow SteeringOf(Side side) => side == Side.Humans && (side == PlayerSide || _online is { } seat && seat.Far == side) ? Steering() : SteerNow.Nobody;
     /// <summary>In an online war, the hand is let go unless the person here plays that side (the side whose bodies can be driven).</summary>
-    private void LetGoUnless(Side side) { if (_steerI >= 0 && PlayerSide != side) LetGo(""); }
+    private void LetGoUnless(Side side) { if ((_steerI >= 0 || _steerCraft != 0) && PlayerSide != side) LetGo(""); }
 
     // ---- Leaving and coming back
 
@@ -181,7 +181,7 @@ public sealed partial class BattleSim
             return;
         }
         if (_farHadAide.Length != _squads.Length) _farHadAide = new bool[_squads.Length]; for (var k = 0; k < _squads.Length; k++) _farHadAide[k] = _squads[k].Aide > 0;
-        if (_steerI >= 0) LetGo(""); _humans.Seat.Clear(); // the ship's computer player starts with nothing waiting; it hands the squads to the AI commander as it thinks
+        if (_steerI >= 0 || _steerCraft != 0) LetGo(""); _humans.Seat.Clear(); // the ship's computer player starts with nothing waiting; it hands the squads to the AI commander as it thinks
     }
 
     /// <summary>They are back: the computer gives the side back to them. The Hive: every nest goes on with the swarm's last order until the person gives it one, and nothing the
@@ -227,7 +227,7 @@ public sealed partial class BattleSim
 
     public BuildGuess CanBuild(Side side, in Told build)
     {
-        if (_w is null || (uint)build.What >= (uint)_d.Buildings.Length || _d.Buildings[build.What].Whose != side) return new BuildGuess(false, "Nothing like that", -1, 0, false);
+        if (_w is null || (uint)build.What >= (uint)_d.Buildings.Length || _d.Buildings[build.What].Whose != side || _d.Buildings[build.What].Does == Purpose.Airstrip /* v0.3.10 (v0310-hand): asked by GuessStrip, which is counted */) return new BuildGuess(false, "Nothing like that", -1, 0, false);
         var was = Through(side);
         try
         {

@@ -24,7 +24,7 @@ public sealed partial class PlacesPart
     /// those once mended. Broken, Lifted: as it was when last looked at; Lifted: it was broken without a hole (planks carried off).</summary>
     private struct DeckNow { public uint Holes, Open, Big, Patched; public bool Broken, Lifted; }
 
-    private bool _stripLoaded, _stripSaid; private readonly List<KindDraw> _stripKinds = []; private int _hangarKind = -1; private long _stripTick = long.MinValue, _deckAt = long.MinValue; private ulong _stripShape, _stripShapeWas, _stripMark;
+    private bool _stripLoaded, _stripSaid; private readonly List<KindDraw> _stripKinds = []; private int _hangarKind = -1; private long _stripTick = long.MinValue, _deckAt = long.MinValue; private ulong _stripMark;
     private readonly KindDraw?[] _sWhole = new KindDraw?[4]; private KindDraw? _sEnd, _sEarth, _sStone, _sLaying, _sBroken, _sLifted, _sMended, _sLamp, _sCrossing, _sLane, _sLink, _sLink2, _sApron, _sApron2;
     private KindDraw? _cWhole, _cHole, _cTorn, _cTornEnd, _cGone, _cMended, _cMended2, _cLifted, _cSide, _cSideHole; private KindDraw? _hWhole, _hHurt, _hBurnt, _hStage1, _hStage2, _hWinch, _hLamp, _tBombs, _tBig, _tCoal, _tBelts, _tRockets;
     private readonly StripNow[] _strips = new StripNow[MostStrips]; private int _stripN; private readonly int[] _stripSlot = new int[MostStrips];
@@ -165,11 +165,12 @@ public sealed partial class PlacesPart
 
     private static (float X, float Z) Rises(float rise, float turned) { var (s, c) = MathF.SinCos(turned); return (-rise * s, rise * c); }
 
-    /// <summary>Adds one model of a strip or hangar, and notes it in the shape: when that differs from the last frame's, the kept shadows are drawn again.</summary>
-    private void Put(LiveContext c, KindDraw? k, in PlaceInstance item)
+    /// <summary>Adds one model of a strip or hangar, and notes it in its own kind's shape: when that differs from the last frame's, the kept shadows are drawn again (StripsSettle).
+    /// rises: how far up it stands, in the rules' twentieths (a building of any kind redraws its shadow at those: OnTick); lamps, phases and what lies on moving parts have no kept shadow.</summary>
+    private static void Put(LiveContext c, KindDraw? k, in PlaceInstance item, int rises = 20)
     {
-        if (k is null) return; Add(k, item);
-        _stripShape = Dice.Mix(_stripShape ^ (uint)k.Index ^ (ulong)(uint)(int)Math.Round((item.Place.X + c.OriginX) * 8) << 32); _stripShape = Dice.Mix(_stripShape ^ (uint)(int)Math.Round((item.Place.Z + c.OriginZ) * 8) ^ (ulong)(uint)(int)(item.Place.W * 64) << 32); _stripShape = Dice.Mix(_stripShape ^ (uint)(int)(item.Place.Y * 32) ^ (ulong)(uint)(int)(item.State.X * 64) << 32);
+        if (k?.Model is null) return; Add(k, item); var h = k.Shape;
+        h = Dice.Mix(h ^ (uint)(int)Math.Round((item.Place.X + c.OriginX) * 8) ^ (ulong)(uint)(int)Math.Round((item.Place.Z + c.OriginZ) * 8) << 32); k.Shape = Dice.Mix(h ^ (uint)(int)MathF.Round(item.Place.Y * 32) ^ (ulong)(uint)((int)MathF.Round(item.Place.W * 64) * 32 + rises) << 32);
     }
 
     /// <summary>A model on a strip's plane. turned: its yaw from the strip's. lamp: how bright its lamps are; red: they burn red.</summary>
@@ -183,7 +184,7 @@ public sealed partial class PlacesPart
     /// <summary>Each frame, before the places: every strip.</summary>
     private void Strips(LiveContext c, Vector3 eye, float dark)
     {
-        _stripShape = 17; if (_war is null || (c.Sim as IChanging)?.Data is not { } d) return; if (!_stripLoaded) LoadStrips(c); StripsTick(c, d); var look = d.Look.Strip; var bugs = BugUi.Playing(c.Sim);
+        foreach (var k in _stripKinds) k.Shape = 17; if (_war is null || (c.Sim as IChanging)?.Data is not { } d) return; if (!_stripLoaded) LoadStrips(c); StripsTick(c, d); var look = d.Look.Strip; var bugs = BugUi.Playing(c.Sim);
         if (_stripN > 0 && _sWhole[0] is null && !_stripSaid) { _stripSaid = true; GameLog.Say(Area.Graphics, "The airstrip's models are missing: no strip is drawn"); }
         for (var i = 0; i < _stripN; i++)
         {
@@ -250,7 +251,7 @@ public sealed partial class PlacesPart
         var look = d.Look.Strip; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ)); var built = v.Built >= 1; var hurt = built && v.Health < look.Hurt; var theirs = v.Side == Side.Humans ? 0 : 1;
         // Stage one rises over the first half of the work. Stage two holds all of stage one, so it starts at stage one's height.
         var (model, rises) = built ? (hurt ? _hHurt : _hWhole, 1f) : v.Built < 0.5f ? (_hStage1, v.Built * 2) : (_hStage2, 0.4f + 0.6f * (v.Built * 2 - 1)); var busy = float.Lerp(h.OldBusy, h.Busy, c.Between); var works = built && v.Health > 0.25f ? 1f : 0f;
-        Put(c, model ?? _hWhole, new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(rises, MathF.Max(v.Health, 0.5f) /* the hurt model is the damage: not broken up by the shader too */, busy, float.Lerp(h.OldFull, h.Full, c.Between)), Move = new Vector4(0, 0, h.Seed, 0), Tint = Vector4.Zero, Light = new Vector4((0.5f + 0.5f * busy) * works, 0, 1, 0), Cut = new Vector4(0, 0, 0, theirs) });
+        Put(c, model ?? _hWhole, new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(rises, MathF.Max(v.Health, 0.5f) /* the hurt model is the damage: not broken up by the shader too */, busy, float.Lerp(h.OldFull, h.Full, c.Between)), Move = new Vector4(0, 0, h.Seed, 0), Tint = Vector4.Zero, Light = new Vector4((0.5f + 0.5f * busy) * works, 0, 1, 0), Cut = new Vector4(0, 0, 0, theirs) }, (int)(Math.Clamp(v.Built, 0, 1) * 20));
         var (yaw, seed) = (v.Yaw, h.Seed); PlaceInstance Thing(Vector3 p, float light = 0, float full = 1) => new() { Place = new Vector4(Local(at, yaw, 0, 0, p), yaw), State = new Vector4(1, 1, 0, full), Move = new Vector4(0, 0, seed, 0), Tint = Vector4.Zero, Light = new Vector4(light, 0, 1, 0), Cut = new Vector4(0, 0, 0, theirs) };
         if (v.Built >= 0.5f) Put(c, OnRight(v) ? _sApron2 : _sApron, Thing(new Vector3(0, 0, (d.Hangar.Deep + d.Hangar.Apron) / 2))); if (!built) return true;
         if (v.Health is > 0.02f and < 0.5f) Ask(Local(at, v.Yaw, 0, 0, (whole.Min + whole.Max) * 0.5f), 0.9f, 0.9f - v.Health, h.Seed + 0.77f, 1f, v.Id);
@@ -274,8 +275,8 @@ public sealed partial class PlacesPart
         return right;
     }
 
-    /// <summary>After the places: if a strip or hangar looks different from the last frame, the shadows kept of them are wrong.</summary>
-    private void StripsSettle() { if (_stripShape == _stripShapeWas) return; _stripShapeWas = _stripShape; foreach (var k in _stripKinds) k.StillChanged = true; }
+    /// <summary>After the places: each kind of which something else is drawn than in the last frame. Its kept shadow is wrong.</summary>
+    private void StripsSettle() { foreach (var k in _stripKinds) if (k.Shape != k.ShapeWas) { k.ShapeWas = k.Shape; k.StillChanged = true; } }
 
     /// <summary>The pieces ordered and not yet levelled, as ghosts of the finished strip (the person who plays the humans only).</summary>
     private void StripGhosts(LiveContext c, GhostBatch batch, Vector4 tint)

@@ -119,6 +119,9 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, Dirtside.Rende
         17 => new(0.062f, 0.061f, 0.055f),
         15 => new(0.05f, 0.06f, 0.07f),
         16 => new(0.03f, 0.03f, 0.03f),
+        25 => new(0.063f, 0.060f, 0.056f), // v0.3.10 (art-field): the airstrip's planks, their white paint, its rolled stone
+        26 => new(0.356f, 0.340f, 0.300f),
+        27 => new(0.154f, 0.145f, 0.132f),
         _ => RayColour,
     };
 

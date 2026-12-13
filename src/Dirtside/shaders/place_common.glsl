@@ -67,6 +67,7 @@ vec3 movePart(vec3 p, uint part, float stepAt, float phase, float busy, float fu
         int i = int(stepAt * 9.0); float c = (float((i * 4) % 9) + 0.5) / 9.0;
         return stepAt < full ? p + k * (fract(c + phase * rate / amp) - c) * amp : q.pivot.xyz - vec3(0, 0.5, 0);
     }
+    if (stepAt > 0.0 && stepAt >= full) return q.pivot.xyz - vec3(0, 0.5, 0); // v0.3.10 (art-field): what lies on an opening part (a bomb on its hoist) goes with Full, as on a pile
     return p + k * amp * busy; // 8: opens with Busy
 }
 

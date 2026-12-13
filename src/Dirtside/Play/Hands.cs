@@ -34,8 +34,9 @@ public sealed class Hands
     public Vector2 At => _mouse;
     public void Wheel(float by) => _wheel += by;
     public void Type(string letters) => _typed += letters;
+    private bool _left;
     /// <summary>Another program is in front: nothing stays held down.</summary>
-    public void Focus(bool focused) { Focused = focused; if (focused) return; _held.Clear(); for (var i = 0; i < 3; i++) Button(i, false); if (_caught) { Catch(false); _lost = true; } }
+    public void Focus(bool focused) { Focused = focused; if (focused) return; _left = true; _held.Clear(); for (var i = 0; i < 3; i++) Button(i, false); if (_caught) { Catch(false); _lost = true; } }
 
     /// <summary>Build 4, direct control: once a frame, whether the look wants the cursor caught. It is let go when the game loses the focus, and caught again only after a click in
     /// the window; the menu and leaving direct control let it go at once.</summary>
@@ -56,7 +57,7 @@ public sealed class Hands
     public PlayInput Take(float dt, float scale, out string typed)
     {
         var i = _input; i.Dt = dt; i.Mouse = _mouse / scale; i.MouseMoved = _settle > 0 ? Vector2.Zero : (_mouse - _was) / scale; if (_settle > 0) _settle--; _was = _mouse; i.Wheel = _wheel; _wheel = 0; typed = _typed; _typed = ""; i.OverPanel = false; i.Shift = _held.Contains("Shift"); i.Ctrl = _held.Contains("Ctrl"); i.Alt = _held.Contains("Alt");
-        (i.LeftDown, i.LeftPressed, i.LeftReleased) = (_down[0], _press[0], _release[0]); (i.RightDown, i.RightPressed, i.RightReleased) = (_down[1], _press[1], _release[1]); i.MiddleDown = _down[2]; i.Clicked = _press[0] || _press[1]; Array.Clear(_press); Array.Clear(_release);
+        (i.LeftDown, i.LeftPressed, i.LeftReleased) = (_down[0], _press[0], _release[0]); (i.RightDown, i.RightPressed, i.RightReleased) = (_down[1], _press[1], _release[1]); i.MiddleDown = _down[2]; i.Clicked = _press[0] || _press[1]; i.Lost = _left; _left = false; Array.Clear(_press); Array.Clear(_release);
         i.Pressed.Clear(); i.Pressed.AddRange(_pressed); _pressed.Clear(); i.Held.Clear(); foreach (var k in _held) i.Held.Add(k); return i;
     }
 }

@@ -106,6 +106,8 @@ public enum Purpose : byte
     // ---- v0.3.10
     /// <summary>v0310-strip: an airstrip, drawn by OrderKind.StripDraw (never Build): a line of 30 m pieces on one levelled plane (<see cref="StripNow"/>, <see cref="StripGuess"/>).</summary>
     Airstrip,
+    /// <summary>v0310-hangar: a shed for two aircraft. Placed with Build: it snaps to the long side of an airstrip, one to a piece (<see cref="BuildGuess.Snapped"/>), and its line makes the aircraft (<see cref="HangarNow"/>).</summary>
+    Hangar,
 }
 
 /// <summary>What kinds of building are lines and which are dug, so tools and rules ask one place instead of naming Bank and Trench.</summary>
@@ -162,7 +164,9 @@ public enum Made : byte { Squad, Engineers, Labourers, Transport, Research, Nest
     /// <summary>v0.1.2 (C0; economy makes it, rooms uses it): the Clearing squad of eight (a sergeant, five short guns, two riflemen with grenade baskets).</summary>
     ClearingSquad,
     /// <summary>v0.3.9 (contract two; v039-medics, N5): a Medic team. No row of war.json makes it until that track adds one.</summary>
-    MedicTeam }
+    MedicTeam,
+    /// <summary>v0310-hangar: an aircraft, put together in an empty bay of a hangar. Its row in war.json makes has the name of its row in craft.json.</summary>
+    Craft }
 
 /// <summary>One thing a headquarters can make: people, trucks, research. Number: what <see cref="OrderKind.Make"/> calls it. Why: "" or why it can't be ordered now.
 /// Needs (Build 4): the names of what must be researched first, all of them (empty: nothing). Icon: the picture's name for the research tree's card ("" none yet).</summary>
@@ -460,10 +464,13 @@ public enum CallStage : byte { Marking, Falling, Coming, Landing, Off }
 /// <summary>v032-orbit: one call from orbit as the ship's player sees it: its number (OrderKind.Call's What), war.json name, the shown name and its words, kind, price, cooldown (s), seconds
 /// until it is ready again (0: ready), why it can't be called now ("": it can), and the seconds of smoke before it lands.</summary>
 public readonly record struct CallInfo(int Number, string Name, string Shown, string Means, CallKind Kind, Cost Cost, float Cooldown, float Left, string Why, float Delay,
-    ulong Ready = 0) // v0.3.10 (contract; v0310-strike): how many Sparrows are ready with each load, a byte each
+    ulong Ready = 0, // v0.3.10 (contract; v0310-strike): how many Sparrows are ready with each load, a byte each
+    ulong Hanging = 0) // v0.3.10 (v0310-hand, for v0310-strike to fill): seconds until a Sparrow has each load hung, a byte each: 0 not told, 255 none can
 {
     /// <summary>v0.3.10: how many Sparrows hang this load and are ready (Crew: any load).</summary>
     public int ReadyWith(CraftLoad load) => load <= CraftLoad.BigBomb ? (int)(Ready >> (int)load * 8 & 255) : 0;
+    /// <summary>v0.3.10: the seconds until the next Sparrow has this load hung: 0 not told, 255 none can have it (its research, no Sparrow at home, no goods).</summary>
+    public int HangsIn(CraftLoad load) => load <= CraftLoad.BigBomb ? (int)(Hanging >> (int)load * 8 & 255) : 0;
 }
 /// <summary>v032-orbit: one call on its way. Serial: never reused in one war. X, Z to ToX, ToZ: its stroke. Lands: seconds to the first landing, out of Of (the smoke's delay); Until: seconds
 /// to the last. Marker: the body Id of the man who points it out, or -1. Over: the battle second the lead craft is over the run's start (bombing); Speed, Height: the craft's (m/s, m).
@@ -471,8 +478,8 @@ public readonly record struct CallInfo(int Number, string Name, string Shown, st
 public readonly record struct CallNow(int Serial, int Number, CallKind Kind, CallStage Stage, float X, float Z, float ToX, float ToZ, float Lands, float Of, float Until, int Marker, double Over, float Speed, float Height, LandMark Mark,
     CraftLoad Load = CraftLoad.Crew, int Craft = -1); // v0.3.10 (contract): what it drops, and the Number of the aircraft that flies it (-1: the ship's own, or none yet)
 /// <summary>v032-orbit: what a Call would do if given now: whether it can, why not, the man who would point it out (body Id, -1 none), the seconds until it lands, bugs seen and ours inside,
-/// where it lands and the danger reach round it (m).</summary>
-public readonly record struct CallGuess(bool Can, string Why, int Marker, float Seconds, int Enemies, int Ours, LandMark Mark = default, float Danger = 0);
+/// where it lands and the danger reach round it (m). v0.3.10 (v0310-hand; strike and lift fill them): Load, what would be dropped (the crew's choice told); Sparrows, how many come; Trips, how often a Lifter Mach 1 flies (0 not told).</summary>
+public readonly record struct CallGuess(bool Can, string Why, int Marker, float Seconds, int Enemies, int Ours, LandMark Mark = default, float Danger = 0, CraftLoad Load = CraftLoad.Crew, int Sparrows = 0, int Trips = 0);
 /// <summary>v032-orbit: one kind of kit left in a weapon drop: the kit's number (<see cref="KitInfo.Number"/>) and how many sets.</summary>
 public readonly record struct KitLeftNow(int Kit, int Left);
 /// <summary>v032-field (G16): one flare in the sky: where (Y metres above the ground), the share of its burning left (1 new .. 0 out), and whether it is still rising.</summary>
@@ -555,12 +562,16 @@ public enum CraftDoing : byte { Parked, Readying, Taxiing, Rolling, Climbing, Fl
 /// KeptUp: a Sparrow that circles until it is called. Goes into saves and over the wire: append only.</summary>
 public enum CraftTask : byte { None, Strike, CircleAt, CircleOver, Lift, Route, Wounded, KeptUp }
 /// <summary>Why an aircraft goes home, or waits before it lands (BattleSim.CraftWord has the words). Goes into saves and over the wire: append only.</summary>
-public enum CraftWhy : byte { None, Told, Spent, Hit, Unseen, BugsGone, OursThere, RocketBug, StripCut, StripBusy, NoStrip, NoWayIn, SetDown }
+public enum CraftWhy : byte { None, Told, Spent, Hit, Unseen, BugsGone, OursThere, RocketBug, StripCut, StripBusy, NoStrip, NoWayIn, SetDown,
+    StripShort, StripShut, StripBugs, StripTaken, NoHands, NoShells, NoCoal, NoRockets, NoIron, OnFire, NoLoad, NoLine /* v0310-strike */,
+    /* v0310-cover: a Billygoat goes home to be filled, and comes back */ Reload, /* v0310-cover: nobody is left of the squad it covered */ SquadGone }
 public enum StripState : byte { Levelling, Laying, Light, Full, Broken }
 /// <summary>v0310-strip: what a strip last answered an aircraft. Fine: it may. NoStrip: there is none. Short: not enough of it is laid ("Strip too short"); Cut: holes or lost planks ("Strip cut"). Blocked:
 /// something tall before both ends ("Block in the way"). Bugs, People: on the plate ("Bugs on the strip"). Taken: another aircraft has it. Wreck: one lies on the plate ("Wreck on the strip"); labourers clear it by themselves.</summary>
 public enum StripSays : byte { Fine, NoStrip, Short, Cut, Blocked, Bugs, People, Taken, Wreck }
 public enum BayState : byte { Empty, Building, Ready, Out, Loading, Mending, Waiting }
+/// <summary>v0310-hangar: what is done to an aircraft in its bay: mended, coal tipped in, a box of clinker filled, the cannon's belts for one pass, one pass of its load hung, one taken off, a Billygoat's gun and pods filled.</summary>
+public enum BayJob : byte { None, Mend, Coal, Box, Belts, Hang, TakeOff, Rounds }
 public enum AskWhat : byte { Bombs, Smoke, Billygoat, Wounded, Rounds }
 public enum AskState : byte { None, Asking, Sent, Answered, Over }
 
@@ -572,7 +583,8 @@ public enum AskState : byte { None, Asking, Sent, Answered, Over }
 public readonly record struct CraftView(int Number, CraftKind Kind, float X, float Y, float Z, float ToX, float ToY, float ToZ, float Speed, float Yaw, float Nose, float Roll, CraftDoing Doing, float Health,
     byte EnginesOut = 0, float Wheels = 1, float Doors = 0, bool Firing = false, CraftLoad Load = CraftLoad.Crew, int Boxes = 0, int Medics = -1, int Wounded = 0,
     CraftTask Task = CraftTask.None, float TaskX = 0, float TaskZ = 0, float TaskToX = 0, float TaskToZ = 0, float TaskReach = 0, int TaskGroup = -1, int Call = 0, bool Ropes = false, float GunYaw = 0, float GunPitch = 0,
-    CraftWhy Why = CraftWhy.None);
+    CraftWhy Why = CraftWhy.None,
+    float DoorYaw = 0, float DoorPitch = 0); // v0310-cover: where a Billygoat's manned door gun points, as GunYaw and GunPitch: to the left the left one, to the right the right one, 0 neither. Not for the bugs
 
 /// <summary>v0310-strip: one strip. Number: its building's. X, Z (the home end) to ToX, ToZ, facing Yaw; Height, ToHeight: the levelled ground at the two ends (metres above sea level). Laid, Broken: a
 /// bit for each piece from the home end; Longest: its longest sound run (m). Rolls: the Number of the aircraft that has it now (-1 none); KeepUp: how many Sparrows are kept circling.
@@ -582,7 +594,7 @@ public readonly record struct CraftView(int Number, CraftKind Kind, float X, flo
 /// crossing lamp is red. Through the bugs' eyes X, Z to ToX, ToZ is only the part they have seen, its first piece bit 0, and nothing about state, work, lamps or who rolls.</summary>
 public readonly record struct StripNow(int Number, float X, float Z, float ToX, float ToZ, float Yaw, float Height, float ToHeight, uint Laid, uint Broken, float Longest, StripState State, int Rolls = -1, byte KeepUp = 0,
     uint Levelled = 0, uint Stoned = 0, float PieceLong = 30, bool Red = false, ulong Work0 = 0, ulong Work1 = 0, ulong Work2 = 0, ulong Work3 = 0,
-    uint Right = 0, uint Left = 0, uint RightHoles = 0, uint LeftHoles = 0, StripSays Says = StripSays.Fine, uint RedPieces = 0)
+    uint Right = 0, uint Left = 0, uint RightHoles = 0, uint LeftHoles = 0, StripSays Says = StripSays.Fine, uint RedPieces = 0, /* v0310-hand: it can't be taken down now: a hangar stands beside it, or an aircraft stands at it or comes home to it */ bool Held = false)
 {
     /// <summary>Piece k from the home end: the stage it is at (0 levelling, 1 stone, 2 planks, 3 laid) and how far that stage is (0..1). With its Broken bit set: stage 0, how far its mending is.</summary>
     public (int Stage, float Done) Piece(int k)
@@ -599,10 +611,13 @@ public readonly record struct StripNow(int Number, float X, float Z, float ToX, 
 public readonly record struct StripGuess(bool Can, string Why, int Pieces, uint New, uint Good, uint Right, uint Left, bool HomeOpen, bool FarOpen, float X, float Z, float ToX, float ToZ, float Height, float ToHeight, float Long,
     Cost Price, float Seconds, bool CanPay, int Blocker = -1, bool Outside = false, bool Waiting = false);
 
-/// <summary>v0310-hangar: one bay: which kind lives in it and its Number (-1 none), its load, the seconds until it is ready, and why it waits ("": it doesn't).</summary>
-public readonly record struct BayNow(BayState State, CraftKind Kind = CraftKind.Sparrow, int Craft = -1, CraftLoad Load = CraftLoad.Crew, float Seconds = 0, string Why = "");
-/// <summary>v0310-hangar: a hangar (its building's Number), the strip it stands at (-1 none) and its two bays.</summary>
-public readonly record struct HangarNow(int Number, int Strip, BayNow Left, BayNow Right);
+/// <summary>v0310-hangar: one bay: which kind lives in it and its Number (-1 none), its load, the seconds until it is ready, and why it waits ("": it doesn't).
+/// Fixed: the load the player fixed for it (Crew: the crew choose). While one is built there Kind says which, and Craft is -1. Job: what is done to it now, and Part, how far that is (0..1).</summary>
+public readonly record struct BayNow(BayState State, CraftKind Kind = CraftKind.Sparrow, int Craft = -1, CraftLoad Load = CraftLoad.Crew, float Seconds = 0, string Why = "",
+    CraftLoad Fixed = CraftLoad.Crew, BayJob Job = BayJob.None, float Part = 0, /* v0310-hand: the load Hang hangs and TakeOff takes off (Crew: no such work) */ CraftLoad Hangs = CraftLoad.Crew);
+/// <summary>v0310-hangar: a hangar (its building's Number), the strip it stands at (-1 none) and its two bays (Left: the one with one bar on its roof, at -X of its model).
+/// Held (v0310-hand): it can't be taken down now: an aircraft is in it, on its way in or out, or being made there.</summary>
+public readonly record struct HangarNow(int Number, int Strip, BayNow Left, BayNow Right, bool Held = false);
 
 /// <summary>v0310-asks: what a sergeant asks for. Squad: his group; Who: the sergeant's first number (BodyView.Born, or his Id when that is 0). X, Z to ToX, ToZ: where he wants it. Since, Until: battle seconds.</summary>
 public readonly record struct AskNow(int Number, int Squad, int Who, AskWhat What, float X, float Z, float ToX, float ToZ, float Since, float Until, AskState State);
