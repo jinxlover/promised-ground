@@ -110,7 +110,7 @@ public sealed partial class WarMarks : IPlayPart, IMarks
     internal Vector2 SignOf(int group) { for (var m = 0; m < _marksN; m++) for (var i = _marks[m].First; i >= 0; i = _next[i]) if (_things[i].Group == group) return new Vector2(_marks[m].X, _marks[m].Z); return new Vector2(float.NaN); }
     private static bool Has(IReadOnlyCollection<int> c, int g) => c is SortedSet<int> s ? s.Contains(g) : c.Contains(g);
 
-    public void Update(PlayContext c, PlayInput input) { c.Camera.Steady = c.Armed || c.Planning >= 0 || CallAim.Of(c).InHand >= 0; /* v0.3.10 (v0310-picture): no bomb shakes the view under his hand */ _mouse = input.OverPanel ? new Vector2(-999) : input.Mouse; }
+    public void Update(PlayContext c, PlayInput input) { c.Camera.Steady = c.Armed || c.Planning >= 0 || CallAim.Of(c).InHand >= 0 || BugHands.ArmedNow != BugHands.Hand.None || c.Direct != DirectView.None || input.LeftDown || input.RightDown; /* v0.3.10 (v0310-picture): no bomb shakes the view under his hand: an order, a building or a call in it, a gun he aims himself, a line or a box he drags */ _mouse = input.OverPanel ? new Vector2(-999) : input.Mouse; }
 
     /// <summary>Signs lie over each other where the view is wide: the last drawn is on top, so it is found first.</summary>
     private int At(Vector2 p) { for (var m = _marksN - 1; m >= 0; m--) { ref var q = ref _marks[m]; if (q.Sign == Sign.Fight || Show(q.Sign) < 0.5f) continue; var d = p - q.At; var h = Half(q); if (MathF.Abs(d.X) <= h.X + 3 && MathF.Abs(d.Y) <= h.Y + 3) return m; } return -1; }

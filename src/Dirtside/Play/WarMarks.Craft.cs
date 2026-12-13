@@ -12,8 +12,8 @@ public sealed partial class WarMarks
     private static readonly string[] CraftIcons = ["craft.sparrow", "craft.billygoat", "craft.lifter"];
     private CraftView[] _craft = []; private int _craftN;
 
-    /// <summary>The Number of the aircraft in hand, 0 none: its sign shows also when it flies for nobody, with a bone rim. Set by whoever holds it.</summary>
-    public int CraftInHand { get; set; }
+    /// <summary>The Number of the aircraft in hand this frame, 0 none (CraftHand, the commands' own): its sign shows also when it flies for nobody or stands on the ground, with a bone rim.</summary>
+    private int _craftInHand;
 
     /// <summary>The Number of our aircraft whose sign stands under a place on the window, 0 none.</summary>
     public int CraftUnder(Vector2 at) => At(at) is >= 0 and var m && _marks[m] is { Sign: Sign.Craft } q && (uint)(q.Craft - 1) < (uint)_craftN ? _craft[q.Craft - 1].Number : 0;
@@ -22,10 +22,10 @@ public sealed partial class WarMarks
 
     private void Aircraft(PlayContext c, IWar war)
     {
-        _craftN = 0; if (c.BugsPlayed || c.Me != Side.Humans || Show(Sign.Craft) <= 0) return; var all = AirBook.Of(c).Craft(war); if (_craft.Length < all.Length) _craft = new CraftView[64]; var t = c.Live.Blend;
+        _craftN = 0; if (c.BugsPlayed || c.Me != Side.Humans || Show(Sign.Craft) <= 0) return; _craftInHand = CraftHand.Of(c).Chosen; var all = AirBook.Of(c).Craft(war); if (_craft.Length < all.Length) _craft = new CraftView[64]; var t = c.Live.Blend;
         foreach (ref readonly var a in all)
         {
-            if (_craftN == _craft.Length || !InAir(a) && a.Number != CraftInHand) continue; _craft[_craftN++] = a; float x = float.Lerp(a.X, a.ToX, t), z = float.Lerp(a.Z, a.ToZ, t);
+            if (_craftN == _craft.Length || !InAir(a) && a.Number != _craftInHand) continue; _craft[_craftN++] = a; float x = float.Lerp(a.X, a.ToX, t), z = float.Lerp(a.Z, a.ToZ, t);
             Add(new Thing { Sign = Sign.Craft, Craft = _craftN, Ours = true, Now = true, High = MathF.Max(1, float.Lerp(a.Y, a.ToY, t) - c.Battle.Ground(x, z)), X = x, Z = z, Group = -1, Building = -1, Many = 1, Share = a.Health, Text = "" });
         }
     }
@@ -33,7 +33,7 @@ public sealed partial class WarMarks
     /// <summary>Which way on the window it goes; nothing for one that hangs or stands.</summary>
     private void Heads(ref Mark q, Ui.Projection project)
     {
-        q.Way = default; if ((uint)(q.Craft - 1) >= (uint)_craftN) return; ref readonly var a = ref _craft[q.Craft - 1]; q.Chosen = a.Number == CraftInHand && a.Number != 0; if (a.Speed < 3 || !project(new Vector2(q.X + MathF.Sin(a.Yaw) * 20, q.Z + MathF.Cos(a.Yaw) * 20), q.High, out var on)) return; var d = on - q.At; if (d.LengthSquared() > 0.01f) q.Way = Vector2.Normalize(d);
+        q.Way = default; if ((uint)(q.Craft - 1) >= (uint)_craftN) return; ref readonly var a = ref _craft[q.Craft - 1]; q.Chosen = a.Number == _craftInHand && a.Number != 0; if (a.Speed < 3 || !project(new Vector2(q.X + MathF.Sin(a.Yaw) * 20, q.Z + MathF.Cos(a.Yaw) * 20), q.High, out var on)) return; var d = on - q.At; if (d.LengthSquared() > 0.01f) q.Way = Vector2.Normalize(d);
     }
 
     private void CraftSign(IUi ui, in Mark q, Vector2 p, Vector2 h, float a)
