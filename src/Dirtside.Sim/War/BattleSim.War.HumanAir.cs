@@ -47,6 +47,12 @@ public sealed partial class BattleSim
         if (!HumanHasStrip()) { HumanStrip(); return; } HumanHangars(); HumanCraftMade(); HumanKeepsUp(); HumanMedicsFly();
     }
 
+    /// <summary>BuildersFree: a strip is twenty pieces and would hold every team it has until all of it lies. While another outline of its own waits for a team (HumanBuilders asks only then), one team on the strip is enough.</summary>
+    private bool HumanStripSpares(Squad q, Structure s)
+    {
+        if (!IsStrip(s)) return false; for (var k = 0; k < Infantry; k++) { var o = _squads[k]; if (o != q && o.Used > 0 && o.Able > 0 && o.Trade == Trade.Engineers && o.Aide == 0 && o.Band < 0 && o.Site == s.Number) return true; } return false;
+    }
+
     private bool HumanHasStrip() { for (var k = 0; k < _strips.Length; k++) if (_strips[k].Number != 0) return true; return false; }
 
     // ---- The strip
@@ -109,11 +115,11 @@ public sealed partial class BattleSim
         }
     }
 
-    /// <summary>One Medic team in one Lifter Mach 1, as soon as there is one that has no route: they go aboard as into a truck (medics' lifter). From then on it fetches wounded by itself.</summary>
+    /// <summary>One Medic team in one Lifter Mach 1, once it has two of them (plan 20, 5.7): the one without a route. They go aboard as into a truck (medics' lifter). From then on it fetches wounded by itself.</summary>
     private void HumanMedicsFly()
     {
         var m = _humans; if (HumanWaits(m.MedicNext)) return; var lifter = -1; for (var k = 0; k < _craft.Length; k++) { ref readonly var c = ref _craft[k]; if (!IsLifter(c)) continue; if (c.Medics != 0) return; if (c.Task == CraftTask.None && Whole(c) && HangarAt(c.Hangar) is var h and >= 0 && InBay(c, _hangars[h])) lifter = k; }
-        if (lifter < 0 || Lifters() < 2 && HumanOutpost(out _)) return; var team = -1; var bd = float.MaxValue; for (var k = 0; k < Infantry; k++)
+        if (lifter < 0 || Lifters() < 2) return; var team = -1; var bd = float.MaxValue; for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; if (q.Trade != Trade.Medics || q.Used == 0 || q.Able == 0 || q.Band >= 0) continue; if (q.Carried || q.Enter >= 0) { team = k; bd = 0; continue; } var d = Dist(q.X, q.Z, _craft[lifter].X, _craft[lifter].Z); if (d < bd) { bd = d; team = k; }
         }

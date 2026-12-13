@@ -382,7 +382,7 @@ public sealed partial class BattleSim
         for (var n = 0; n < m.RouteN.Length; n++)
         {
             if (m.RouteN[n] == 0) continue; var h = _houses[n]; if (h.Used == 0 || Wild(h)) { EndRoute(n, false); continue; } var leg = m.Route[n * HiveMind.RouteMost + m.RouteK[n]]; var k = leg / 2;
-            if (m.Tunnels[k].State != TunnelOpen) { EndRoute(n, true); continue; } var (hx, hz) = HoleXZ(leg); var at = k * m.Inside; var left = 0;
+            if (m.Tunnels[k].State != TunnelOpen) { if (h.Able > 0 || !Held(n)) EndRoute(n, true); /* v0.3.10 (v0310-minds): all of it still inside: its order waits until the first is up */ continue; } var (hx, hz) = HoleXZ(leg); var at = k * m.Inside; var left = 0;
             for (var i = h.First; i < h.First + h.Used; i++)
             {
                 ref var b = ref _b[i]; if (!b.Able || b.Riding) continue; var e = Errand(i); if (e is ErrandRun or ErrandDig or ErrandWait) continue; var d = (b.X - hx) * (b.X - hx) + (b.Z - hz) * (b.Z - hz);
@@ -401,8 +401,8 @@ public sealed partial class BattleSim
     private void NextLeg(int n)
     {
         var m = _hive; var h = _houses[n]; Free(n, ErrandWait); Free(n, ErrandIn); m.RouteK[n]++; m.RouteAt[n] = _tick;
-        if (m.RouteK[n] < m.RouteN[n]) { var (x, z) = HoleXZ(m.Route[n * HiveMind.RouteMost + m.RouteK[n]]); if (h.Able > 0) GiveHouse(h, new Told(m.RouteTo[n].Kind == OrderKind.Attack ? OrderKind.Attack : OrderKind.Move, 0, x, z)); return; }
-        var o = m.RouteTo[n]; m.RouteN[n] = 0; if (h.Able > 0) GiveHouse(h, o);
+        if (m.RouteK[n] < m.RouteN[n]) { var (x, z) = HoleXZ(m.Route[n * HiveMind.RouteMost + m.RouteK[n]]); GiveHouse(h, new Told(m.RouteTo[n].Kind == OrderKind.Attack ? OrderKind.Attack : OrderKind.Move, 0, x, z)); return; }
+        var o = m.RouteTo[n]; m.RouteN[n] = 0; GiveHouse(h, o); // v0.3.10 (v0310-minds): GiveHouse counts them itself: the last count may be from before they came up
     }
 
     /// <summary>A nest's way through ends (cut, or a new order). Its order is given straight (give), or dropped (it died, it went wild).</summary>

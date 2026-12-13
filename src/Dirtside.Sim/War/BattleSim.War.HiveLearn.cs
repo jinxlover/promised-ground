@@ -150,13 +150,13 @@ public sealed partial class BattleSim
         while (got < want && a.Soak.Count < a.Nests.Count - 1)
         {
             var pick = -1; var least = float.MaxValue; foreach (var i in a.Nests) { if (a.Soak.Contains(i)) continue; var h = _houses[i]; if (h.Able == 0) continue; var kept = false; HillKeeps(i, ref kept); if (kept) continue; /* v0.3.3 (v033-hill): the Verger keeps its line */ var share = (Count(h, Role.Taper) + Count(h, Role.Censer)) / (float)Math.Max(1, h.Able); if (share < least) { least = share; pick = i; } }
-            if (pick < 0) break; a.Soak.Add(pick); got += _houses[pick].Fighters;
+            if (pick < 0) break; a.Soak.Add(pick); got += FightersIn(_houses[pick]);
         }
         if (a.Soak.Count == 0) return false; a.SoakStart = got; a.MainStart = Math.Max(1, left - got); a.Wave = 1; return true;
     }
 
-    private int SoakLeft(HiveAttack a) { var n = 0; foreach (var i in a.Soak) n += _houses[i].Able > 0 ? _houses[i].Fighters : 0; return n; }
-    private int MainLeft(HiveAttack a) { var n = 0; foreach (var i in a.Nests) if (!a.Soak.Contains(i)) n += _houses[i].Able > 0 ? _houses[i].Fighters : 0; return n; }
+    private int SoakLeft(HiveAttack a) { var n = 0; foreach (var i in a.Soak) n += FightersIn(_houses[i]); return n; }
+    private int MainLeft(HiveAttack a) { var n = 0; foreach (var i in a.Nests) if (!a.Soak.Contains(i)) n += FightersIn(_houses[i]); return n; }
 
     /// <summary>While the main body waits: where a soak bug came nearest the aim. One distance check per soak bug, each think.</summary>
     private void FindGap(HiveAttack a)

@@ -17,7 +17,7 @@ public sealed partial class BattleData
     /// trees by day.
     /// Follow them home: Trail: seconds the way an aircraft left counts; Follow: metres on along it the scouts go; TrailFast: metres a second it must have flown.
     /// On the ground: Bite: times a bug's blow that counts on an aircraft; BiteFar: metres from which one in an attack goes for it; BiteHome: any other.
-    /// Under a line or a Billygoat: HoleNear: metres to an open hole; HoleStay: seconds they stay down after it has passed; LineNear: metres beside a marked line that count as under it; SmokeEvery: seconds between two throws of one Glue
+    /// Under a line or a Billygoat: HoleNear: metres to an open hole; HoleStay: seconds they stay down after it has passed, and before they may go down again when an order brought them up; LineNear: metres beside a marked line that count as under it; SmokeEvery: seconds between two throws of one Glue
     /// bug over its own.</summary>
     public sealed record HiveAirData(float Remember = 900, float Within = 200, float Saves = 300, float StripWorth = 5, float HangarWorth = 6, float BombedWorth = 2, float Again = 1200, float Stay = 90, float AimNear = 60, float RaidPull = 0.5f,
         int Parked = 2, float PlankEvery = 600, float PlankFar = 220, float PlankStay = 240, float PlankWalk = 900, int PlankBiters = 3, float PlankClear = 150, float Near = 900, float WaitDark = 480, float Dark = 0.6f, float Woods = 300,

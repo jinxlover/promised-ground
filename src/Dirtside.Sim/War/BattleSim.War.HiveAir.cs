@@ -9,8 +9,8 @@ internal struct AirHit { public int At, Lost; public float X, Z; }
 internal struct CraftTrack { public bool On; public float X, Z, DX, DZ; }
 /// <summary>A strip an attack has been at, by its Number (never used again), and the tick + 1 it left.</summary>
 internal struct StripVisit { public int Number, At; }
-/// <summary>The household that went for planks. Nest1: its place + 1 (0: none is out). Id: its first body's. Sent, Came: ticks + 1 (0: not yet). X, Z: where it waits.</summary>
-internal struct PlankParty { public int Nest1, Id, Sent, Came, Next; public float X, Z; }
+/// <summary>The household that went for planks. Nest1: its place + 1 (0: none is out). Sent, Came: ticks + 1 (0: not yet). X, Z: where it waits.</summary>
+internal struct PlankParty { public int Nest1, Sent, Came, Next; public float X, Z; }
 /// <summary>The attack the Hive runs now, as far as our aircraft matter to it. Attack: its number + 1. Waits: the tick + 1 from which it waits for the dark. Target, Came: the strip it is at, and since when (tick + 1).</summary>
 internal struct AirPush { public int Attack, Waits, Target, Came; }
 /// <summary>A place the bugs had better not be seen at now: a marked line (Long, Wide, its way DX, DZ) or the ground round a Billygoat (Long 0).</summary>
@@ -34,7 +34,7 @@ public sealed partial class BattleSim
     private float _trailX, _trailZ, _trailYaw; private int _trailAt;
     /// <summary>The tick + 1 from which it saves up for a Rocket bug (0: not yet).</summary>
     private int _airSaves;
-    /// <summary>By household: the hole it hides in (a pair's place * 2 + its end, + 1; 0: none), and the tick until which it stays down.</summary>
+    /// <summary>By household: the hole it hides in (a pair's place * 2 + its end, + 1; 0: none), and the tick until which it stays down; with no hole: until which it doesn't hide again, because an order brought it up.</summary>
     private int[] _hideHole = [], _hideUntil = [];
     [Save.Made("made again once a second")] private readonly AirDanger[] _airDanger = new AirDanger[24];
     [Save.Made("made again once a second")] private int _airDangerN, _airGoats, _hiding;
@@ -190,8 +190,8 @@ public sealed partial class BattleSim
         var m = _hive; var now = (int)_tick + 1; ref var p = ref _planks;
         if (p.Nest1 > 0)
         {
-            var h = _houses[p.Nest1 - 1]; if (h.Used == 0 || h.Able == 0 || _b[h.First].Id != p.Id || m.Doing[h.I] != HiveMind.Robbing) { p.Nest1 = 0; p.Next = now + AirTicks(Ha.PlankEvery); return; }
-            if (p.Came == 0 && Dist(h.X, h.Z, p.X, p.Z) < Ha.AimNear) p.Came = now; var over = p.Came > 0 ? !AirLately(p.Came, Ha.PlankStay) : !AirLately(p.Sent, Ha.PlankWalk); if (!over && !(h.StungAt > 0 && _tick - h.StungAt < 2 * ISimView.TicksPerSecond)) return;
+            var h = _houses[p.Nest1 - 1]; if (h.Used == 0 || h.Able == 0 && !Held(h.I) || m.Doing[h.I] != HiveMind.Robbing) { p.Nest1 = 0; p.Next = now + AirTicks(Ha.PlankEvery); return; } // dead, or the Hive or a fight has given it other work
+            if (h.Able == 0) return; /* all of it underground, on its way or hiding: once it is up */ if (p.Came == 0 && Dist(h.X, h.Z, p.X, p.Z) < Ha.AimNear) p.Came = now; var over = p.Came > 0 ? !AirLately(p.Came, Ha.PlankStay) : !AirLately(p.Sent, Ha.PlankWalk); if (!over && !(h.StungAt > 0 && _tick - h.StungAt < 2 * ISimView.TicksPerSecond)) return;
             GoHome(h, true); p.Nest1 = 0; p.Next = now + AirTicks(Ha.PlankEvery); return;
         }
         if (now < p.Next) return; p.Next = now + AirTicks(Ha.PlankEvery) / 10; float x = 0, z = 0; var found = false; foreach (var k in m.Mind.Buildings) if (!k.Gone && _d.Buildings[k.Kind].Does == Purpose.Airstrip && MenNear(k.X, k.Z, Ha.PlankClear, Stale, out _, out _) == 0) { x = k.X; z = k.Z; found = true; break; } if (!found) return;
@@ -199,7 +199,7 @@ public sealed partial class BattleSim
         {
             if (!Free(h) || h.Plan == Plan.Attack || KeptOut(h) || Held(h.I)) continue; var biters = 0; for (var i = h.First; i < h.First + h.Used; i++) if (_b[i].Role == Role.Biter && _b[i].Able) biters++; var d = Dist(h.X, h.Z, x, z); if (biters < Math.Max(1, Ha.PlankBiters) || d >= pd) continue; pd = d; pick = h;
         }
-        if (pick is null) return; var off = MathF.Min(Ha.PlankFar, pd); p = new PlankParty { Nest1 = pick.I + 1, Id = _b[pick.First].Id, Sent = now, X = x + (pick.X - x) / MathF.Max(1, pd) * off, Z = z + (pick.Z - z) / MathF.Max(1, pd) * off };
+        if (pick is null) return; var off = MathF.Min(Ha.PlankFar, pd); p = new PlankParty { Nest1 = pick.I + 1, Sent = now, X = x + (pick.X - x) / MathF.Max(1, pd) * off, Z = z + (pick.Z - z) / MathF.Max(1, pd) * off };
         SetDoing(pick.I, HiveMind.Robbing); Decide(pick, new Told(OrderKind.Move, 0, p.X, p.Z)); Think("A nest goes for the planks of their airstrip", x, z);
     }
 
@@ -221,7 +221,7 @@ public sealed partial class BattleSim
         for (var n = 0; n < _airDangerN; n++) { ref readonly var d = ref _airDanger[n]; float ox = x - d.X, oz = z - d.Z; if (d.Goat ? ox * ox + oz * oz < d.Wide * d.Wide : !goats && MathF.Abs(ox * d.DX + oz * d.DZ) < d.Long && MathF.Abs(ox * d.DZ - oz * d.DX) < d.Wide) return true; } return false;
     }
 
-    /// <summary>Once a second: nests that stand and wait beside an open hole go down it while one of those is over them, and come up again air.holeStay seconds after it has passed.</summary>
+    /// <summary>Once a second: nests that stand and wait beside an open hole go down it while one of those is over them, and come up again air.holeStay seconds after it has passed. An order ends it at once (HideEnds).</summary>
     private void HideNests()
     {
         var m = _hive; if (m.InBody.Length == 0) return; if (_hideHole.Length != _houses.Length) { _hideHole = new int[_houses.Length]; _hideUntil = new int[_houses.Length]; } _hiding = 0;
@@ -229,9 +229,10 @@ public sealed partial class BattleSim
         {
             var n = h.I; if (_hideHole[n] > 0)
             {
-                var (hx, hz) = HoleXZ(_hideHole[n] - 1); if (UnderAir(hx, hz, false) || UnderAir(h.X, h.Z, false)) { _hideUntil[n] = (int)_tick + AirTicks(Ha.HoleStay) + ISimView.TicksPerSecond; StaysDown(n); } else if (_tick >= _hideUntil[n]) { _hideHole[n] = 0; if (m.RouteN[n] == 0) Free(n, ErrandIn); continue; } _hiding++; continue;
+                if (h.Able == 0 && InTunnel(n) == 0) { _hideHole[n] = 0; continue; } /* dead */ if (h.Able > 0 && (h.Forced || h.Plan is not (Plan.Mass or Plan.Rest))) { HideEnds(n); continue; }
+                var (hx, hz) = HoleXZ(_hideHole[n] - 1); if (UnderAir(hx, hz, false) || UnderAir(h.X, h.Z, false)) { _hideUntil[n] = (int)_tick + AirTicks(Ha.HoleStay) + ISimView.TicksPerSecond; StaysDown(n); } else if (_tick >= _hideUntil[n]) { _hideHole[n] = 0; Free(n, ErrandIn); continue; } _hiding++; continue;
             }
-            if (_airDangerN == 0 || h.Used == 0 || h.Able == 0 || h.Forced || h.Plan is not (Plan.Mass or Plan.Rest) || Wild(h) || KeptOut(h) || m.Deep[n] || m.RouteN[n] != 0 || InTunnel(n) > 0 || Dist(h.X, h.Z, h.GoX, h.GoZ) > Ha.HoleNear || !UnderAir(h.X, h.Z, false)) continue;
+            if (_airDangerN == 0 || _tick < _hideUntil[n] || h.Used == 0 || h.Able == 0 || RegroupOf(n) >= 0 || h.Forced || h.Plan is not (Plan.Mass or Plan.Rest) || Wild(h) || KeptOut(h) || m.Deep[n] || m.RouteN[n] != 0 || InTunnel(n) > 0 || Dist(h.X, h.Z, h.GoX, h.GoZ) > Ha.HoleNear || !UnderAir(h.X, h.Z, false)) continue;
             var best = -1; var bd = Ha.HoleNear; for (var k = 0; k < m.Tunnels.Length; k++)
             {
                 ref readonly var t = ref m.Tunnels[k]; if (t.State != TunnelOpen || m.InN[k] >= m.Inside) continue; for (var e = 0; e < 2; e++) { var (x, z) = HoleXZ(k * 2 + e); var d = Dist(h.X, h.Z, x, z); if (d < bd) { bd = d; best = k * 2 + e; } }
@@ -242,20 +243,41 @@ public sealed partial class BattleSim
 
     /// <summary>LegHole: the hole a hiding nest goes down. Any thread.</summary>
     private bool HideHole(int nest, out float x, out float z) { x = z = 0; if ((uint)nest >= (uint)_hideHole.Length || _hideHole[nest] <= 0) return false; (x, z) = HoleXZ(_hideHole[nest] - 1); return true; }
+    /// <summary>It hides in a hole now, some of it or all. Such a nest takes orders, also while all of it is below: HideEnds brings it up for them. Any thread.</summary>
+    private bool Hides(int nest) => (uint)nest < (uint)_hideHole.Length && _hideHole[nest] > 0;
+
+    /// <summary>GiveHouse: whatever a hiding nest is told (by the person, the Hive, its place, a sting) ends the hiding. Who still runs for the hole turns back; of those below one climbs out now, so there is somebody to take the
+    /// order, and the rest follow one after another. Told to stay where it is, it may go down again air.holeStay seconds later. One thread.</summary>
+    private void HideEnds(int n)
+    {
+        if (!Hides(n)) return; var m = _hive; var leg = _hideHole[n] - 1; var k = leg / 2; _hideHole[n] = 0; _hideUntil[n] = (int)_tick + AirTicks(Ha.HoleStay); Free(n, ErrandIn); if (InTunnel(n) == 0 || m.Tunnels[k].State != TunnelOpen) return;
+        var at = k * m.Inside; var gap = PourGap; var due = (int)_tick; var last = due; for (var j = 0; j < m.InN[k]; j++) { if (m.InOut[at + j] != leg % 2) continue; if (_b[m.InBody[at + j]].Group == n) { m.InDue[at + j] = due; due += gap; } last = Math.Max(last, m.InDue[at + j]); }
+        m.InLast[leg] = last; Pour(ref m.Tunnels[k], k);
+    }
+    /// <summary>Ticks between two that come out of a hole (tunnel.pour a second).</summary>
+    private int PourGap => Math.Max(1, (int)MathF.Round(ISimView.TicksPerSecond / MathF.Max(0.05f, Td.Pour)));
+
+    /// <summary>It is alive inside a hole or a tunnel now. Any thread.</summary>
+    private bool Below(int body) => Errand(body) == ErrandInside && _b[body].Gone && _b[body].Act != Act.Dead;
+    /// <summary>A nest's fighters, with those inside a hole or a tunnel: they are away, not lost (the books of an attack).</summary>
+    private int FightersIn(Household h)
+    {
+        if (!Held(h.I)) return h.Able > 0 ? h.Fighters : 0; var n = 0; for (var i = h.First; i < h.First + h.Used; i++) if (_b[i].Role is not (Role.Porter or Role.Chrism) && (_b[i].Able || Below(i))) n++; return n;
+    }
 
     /// <summary>Every other tick: those of a hiding nest near the hole walk to it, and those in its mouth go under. They are due out of the same hole (Pour brings them up, one after another). A hole that is blown in while they
-    /// are down treats them as anybody inside (Cut). An order that sends the nest through a tunnel ends the hiding.</summary>
+    /// are down treats them as anybody inside (Cut). A basket on its back goes down and comes up with it.</summary>
     private void HidesIn()
     {
-        var m = _hive; var mouth = MathF.Max(0.5f, Td.Hole) + 1.5f; var gap = Math.Max(1, (int)MathF.Round(ISimView.TicksPerSecond / MathF.Max(0.05f, Td.Pour)));
+        var m = _hive; var mouth = MathF.Max(0.5f, Td.Hole) + 1.5f; var gap = PourGap;
         for (var n = 0; n < _hideHole.Length; n++)
         {
-            if (_hideHole[n] <= 0) continue; var leg = _hideHole[n] - 1; var k = leg / 2; var h = _houses[n]; if (m.RouteN[n] != 0) { _hideHole[n] = 0; continue; } if (h.Used == 0 || Wild(h) || m.Tunnels[k].State != TunnelOpen) { _hideHole[n] = 0; Free(n, ErrandIn); continue; }
+            if (_hideHole[n] <= 0) continue; var leg = _hideHole[n] - 1; var k = leg / 2; var h = _houses[n]; if (h.Used == 0 || Wild(h) || m.Tunnels[k].State != TunnelOpen) { _hideHole[n] = 0; Free(n, ErrandIn); continue; }
             var (hx, hz) = HoleXZ(leg); var at = k * m.Inside; for (var i = h.First; i < h.First + h.Used; i++)
             {
                 ref var b = ref _b[i]; if (!b.Able || b.Riding || b.Where != 0) continue; var e = Errand(i); if (e is not (ErrandNone or ErrandIn)) continue; var d = Dist(b.X, b.Z, hx, hz);
                 if (e == ErrandNone) { if (d < Ha.HoleNear && b.Climb <= 0 && b.Threat < 0 && b.Carries < 0) _errand[i] = ErrandIn; continue; } if (d > mouth || m.InN[k] >= m.Inside) continue;
-                b.Load = 0; b.Many = 0; b.InTrench = false; b.Threat = -1; b.VX = b.VZ = 0; b.Gone = true; b.Under = -1; b.Climb = 0; _errand[i] = ErrandInside; var due = Math.Max(_hideUntil[n], m.InLast[leg] + gap); m.InLast[leg] = due;
+                b.InTrench = false; b.Threat = -1; b.VX = b.VZ = 0; b.Gone = true; b.Under = -1; b.Climb = 0; _errand[i] = ErrandInside; var due = Math.Max(_hideUntil[n], m.InLast[leg] + gap); m.InLast[leg] = due;
                 m.InBody[at + m.InN[k]] = i; m.InDue[at + m.InN[k]] = due; m.InOut[at + m.InN[k]] = (byte)(leg % 2); m.InN[k]++; Inside(i, 1);
             }
         }
@@ -263,7 +285,7 @@ public sealed partial class BattleSim
     /// <summary>It isn't over yet: those of this nest who are down come up later.</summary>
     private void StaysDown(int n)
     {
-        var m = _hive; var leg = _hideHole[n] - 1; var k = leg / 2; var at = k * m.Inside; var gap = Math.Max(1, (int)MathF.Round(ISimView.TicksPerSecond / MathF.Max(0.05f, Td.Pour))); var due = _hideUntil[n];
+        var m = _hive; var leg = _hideHole[n] - 1; var k = leg / 2; var at = k * m.Inside; var gap = PourGap; var due = _hideUntil[n];
         for (var j = 0; j < m.InN[k]; j++) if (m.InOut[at + j] == leg % 2 && _b[m.InBody[at + j]].Group == n) { m.InDue[at + j] = due; due += gap; } m.InLast[leg] = Math.Max(m.InLast[leg], due);
     }
 

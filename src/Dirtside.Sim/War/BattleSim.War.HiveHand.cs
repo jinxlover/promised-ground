@@ -37,7 +37,7 @@ public sealed partial class BattleSim
         var seat = _hive.Seat; if (seat.Count == 0) return; if (On(CheatKind.CommandBugs) && !PersonBugs) { seat.Clear(); return; } SeatFromData(seat); // v0.2.1: in a war played as the bugs the swarm's own reflexes still land, each straight (no messenger)
         while (seat.Next(_tick, out var p))
         {
-            if ((uint)p.Group >= (uint)_houses.Length) continue; var h = _houses[p.Group]; if (h.Used == 0 || h.Able == 0 || Wild(h) || _hive.PlaceOf.Length <= h.I || _hive.PlaceOf[h.I] < 0) continue;
+            if ((uint)p.Group >= (uint)_houses.Length) continue; var h = _houses[p.Group]; if (h.Used == 0 || h.Able == 0 && !Hides(h.I) /* v0.3.10 (v0310-minds) */ || Wild(h) || _hive.PlaceOf.Length <= h.I || _hive.PlaceOf[h.I] < 0) continue;
             if (!PersonBugs && !p.Here && _hive.Mail.Length > 0 && NeedsMail(h)) { Post(h, p.Order); continue; } GiveNest(h, p.Order); // v0.1.2 (bugs W1): out of its circle the Hive's order waits for a Psybug
         }
     }
