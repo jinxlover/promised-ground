@@ -111,26 +111,26 @@ public sealed partial class BattleSim
     /// <summary>How far from the strip's middle line an aircraft stands clear of its plate (PlateStands).</summary>
     private float ClearOf(in CraftSlot c) => _d.Airstrip.Wide / 2 + CraftKindOf(c).Long / 2 + 1;
 
-    /// <summary>The metre at which an aircraft at metre at leaves the strip for the lane on that side, to come to piece n: the link at the home end while it is on the plate and that is whole up to there, else straight
+    /// <summary>The metre at which an aircraft at metre at leaves the strip for the lane on that side, to come to piece n: the link at the home end when it stands on the plate near that and the plate is whole, else straight
     /// across, or at the end of the lane. False: the lane has a hole or isn't there.</summary>
     private bool LeavesAt(int s, int side, int n, float at, float aside, out float metre)
     {
         const float Link = 7.5f; ref readonly var t = ref _strips[s]; var piece = MathF.Max(1, t.Piece); var lane = side > 0 ? t.Right : t.Left; var long1 = BitOperations.TrailingZeroCount(~lane) * piece; metre = 0; if (long1 < piece) return false;
-        if (MathF.Abs(aside) < _d.Airstrip.Wide / 2 && at > Link && StripSound(s, Link, at) && LaneSound(s, side, 0, n)) { metre = Link; return true; }
+        if (MathF.Abs(aside) < _d.Airstrip.Wide / 2 && at > Link && at < piece * 1.5f && StripSound(s, Link, at) && LaneSound(s, side, 0, n)) { metre = Link; return true; }
         metre = Math.Clamp(at, Link, long1 - Link); return LaneSound(s, side, Math.Clamp((int)(metre / piece), 0, StripPieces - 1), n);
     }
 
     /// <summary>Each tick of an aircraft on its way over the ground: the next point when it has come to the last. It stops for another one before it.</summary>
     private void GoesIn(int k)
     {
-        ref var c = ref _craft[k]; if (Aloft(c) || Downed(c.Doing) || c.Doing == CraftDoing.Rolling) { c.Goes = CraftGoes.Nowhere; return; }
+        ref var c = ref _craft[k]; if (Aloft(c) || Downed(c.Doing) || c.Doing == CraftDoing.Rolling) { StopsHere(ref c); return; }
         if (c.Aim == CraftAim.Taxi) { if (InItsWay(k, c.AimX, c.AimZ)) { c.Aim = CraftAim.Stay; c.Speed = 0; } return; } if (c.Aim != CraftAim.Stay) return;
-        if (c.Goes == CraftGoes.Aside) { StepsAside(k, ref c); return; }
-        var h = HangarAt(c.Hangar); if (h < 0 || HangarOf(h) is not { Stands: true } || !HangarBeside(_hangars[h], out var s, out var n, out var side)) { c.Goes = CraftGoes.Nowhere; return; }
+        c.Doing = CraftDoing.Taxiing; if (c.Goes == CraftGoes.Aside) { StepsAside(k, ref c); return; } // between two points it is still on its way
+        var h = HangarAt(c.Hangar); if (h < 0 || HangarOf(h) is not { Stands: true } || !HangarBeside(_hangars[h], out var s, out var n, out var side)) { StopsHere(ref c); return; }
         ref readonly var t = ref _strips[s]; ref readonly var g = ref _hangars[h]; StripFrom(t, c.X, c.Z, out var at, out var aside, out _); var apron = BayPoint(g, c.Bay, ApronOut); Vector2 to;
         switch (c.Goes)
         {
-            case CraftGoes.Along: if (!LeavesAt(s, side, n, at, aside, out var leaves)) { c.Goes = CraftGoes.Nowhere; return; } if (MathF.Abs(at - leaves) < 1) { c.Goes = CraftGoes.Cross; return; } StripPlace(t, leaves, aside, out to.X, out _, out to.Y); break;
+            case CraftGoes.Along: if (!LeavesAt(s, side, n, at, aside, out var leaves)) { StopsHere(ref c); return; } if (MathF.Abs(at - leaves) < 1) { c.Goes = CraftGoes.Cross; return; } StripPlace(t, leaves, aside, out to.X, out _, out to.Y); break;
             case CraftGoes.Cross:
                 LanePlace(s, side, at, out to.X, out _, out to.Y); if (Dist(c.X, c.Z, to.X, to.Y) < 0.5f) { c.Goes = CraftGoes.Lane; return; }
                 if (aside * side < -_d.Airstrip.Wide / 2 && !StripTaken(s, c.Number, false, _tick * Dt, at - 8, at + 8, _tick * Dt + (MathF.Abs(aside) + ClearOf(c)) / MathF.Max(0.5f, _d.Craft.Taxi) + 2)) return; break; // from the far shoulder it must have the strip to itself
@@ -141,17 +141,19 @@ public sealed partial class BattleSim
             }
             case CraftGoes.Apron: to = apron; if (Dist(c.X, c.Z, to.X, to.Y) < 0.5f) { c.Goes = CraftGoes.Back; return; } break;
             default:
-                to = BayPoint(g, c.Bay, ParkAt(c.Kind)); if (Dist(c.X, c.Z, to.X, to.Y) < 0.3f && MathF.Abs(Angle(c.Yaw, g.Yaw)) < 0.05f) { c.Goes = CraftGoes.Nowhere; c.Doing = CraftDoing.Parked; return; }
+                to = BayPoint(g, c.Bay, ParkAt(c.Kind)); if (Dist(c.X, c.Z, to.X, to.Y) < 0.3f && MathF.Abs(Angle(c.Yaw, g.Yaw)) < 0.05f) { StopsHere(ref c); return; }
                 AimCraft(ref c, CraftAim.Winch, to.X, to.Y, g.Yaw); c.Doing = CraftDoing.Taxiing; return;
         }
         if (!InItsWay(k, to.X, to.Y)) TaxiCraft(k, to.X, to.Y);
     }
+    /// <summary>It is not on its way any more: it stands where it is.</summary>
+    private static void StopsHere(ref CraftSlot c) { c.Goes = CraftGoes.Nowhere; if (c.Doing == CraftDoing.Taxiing) c.Doing = CraftDoing.Parked; }
     private static int PieceAt(in StripSlot t, float metre) => Math.Clamp((int)(metre / MathF.Max(1, t.Piece)), 0, StripPieces - 1);
 
     /// <summary>Off the plate: to the shoulder without a lane, if there is one, as the lane is for those who have a bay; a length further on while another stands there.</summary>
     private void StepsAside(int k, ref CraftSlot c)
     {
-        var s = StripAt(c.Strip); if (s < 0) { c.Goes = CraftGoes.Nowhere; return; } ref readonly var t = ref _strips[s]; StripFrom(t, c.X, c.Z, out var at, out var aside, out var length); if (MathF.Abs(aside) >= ClearOf(c) - 0.6f) { c.Goes = CraftGoes.Nowhere; return; }
+        var s = StripAt(c.Strip); if (s < 0) { StopsHere(ref c); return; } ref readonly var t = ref _strips[s]; StripFrom(t, c.X, c.Z, out var at, out var aside, out var length); if (MathF.Abs(aside) >= ClearOf(c) - 0.6f) { StopsHere(ref c); return; }
         var side = t.Right == 0 ? 1 : t.Left == 0 ? -1 : aside < 0 ? -1 : 1; var apart = CraftKindOf(c).Long + 4; at = Math.Clamp(at, 1, MathF.Max(1, length - 1)); Vector2 to = default;
         for (var m = 0; m < 8; m++) { StripPlace(t, MathF.Min(at + m * apart, MathF.Max(1, length - 1)), side * ClearOf(c), out to.X, out _, out to.Y); if (!CraftStands(k, to.X, to.Y, apart)) break; } TaxiCraft(k, to.X, to.Y);
     }
@@ -165,8 +167,8 @@ public sealed partial class BattleSim
         ref readonly var c = ref _craft[k]; float dx = x - c.X, dz = z - c.Z, far = MathF.Sqrt(dx * dx + dz * dz); if (far < 0.5f) return false; dx /= far; dz /= far;
         for (var j = 0; j < _craft.Length; j++)
         {
-            ref readonly var o = ref _craft[j]; if (j == k || o.Number == 0 || Aloft(o)) continue; float ox = o.X - c.X, oz = o.Z - c.Z, ahead = ox * dx + oz * dz, off = MathF.Abs(ox * dz - oz * dx), room = (CraftKindOf(c).Long + CraftKindOf(o).Long) / 2 + 3; if (ahead <= 0 || ahead > MathF.Min(far, 12) + room || off > 6) continue;
-            float n = MathF.Sin(o.Yaw), s = MathF.Cos(o.Yaw); if (j > k && o.Goes != CraftGoes.Nowhere && -ox * n - oz * s > 0 && MathF.Abs(ox * s - oz * n) <= 6) continue; return true; // each in the other's way: the one before in the list goes on
+            ref readonly var o = ref _craft[j]; if (j == k || o.Number == 0 || Aloft(o)) continue; float ox = o.X - c.X, oz = o.Z - c.Z, ahead = ox * dx + oz * dz, off = MathF.Abs(ox * dz - oz * dx), room = (CraftKindOf(c).Long + CraftKindOf(o).Long) / 2 + 3; if (ahead <= 0 || ahead > MathF.Min(far, 12) + room || off > 5.5f) continue;
+            float n = MathF.Sin(o.Yaw), s = MathF.Cos(o.Yaw); if (j > k && o.Goes != CraftGoes.Nowhere && -ox * n - oz * s > 0 && MathF.Abs(ox * s - oz * n) <= 5.5f) continue; return true; // each in the other's way: the one before in the list goes on
         }
         return false;
     }

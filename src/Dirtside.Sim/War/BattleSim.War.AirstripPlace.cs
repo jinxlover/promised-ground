@@ -173,14 +173,17 @@ public sealed partial class BattleSim
     private uint HangarPlaces(in StripPlan p, int side, int but)
     {
         var places = 0u; var (lane, laneHalf) = HangarLane; var (lot, lotHalf) = HangarLot;
-        for (var n = 0; n < p.N; n++) { if (LieWhy(p, n, side * lane, laneHalf, but, out _, out _) != 0) break; if (LieWhy(p, n, side * lot, lotHalf, but, out _, out _) == 0) places |= 1u << n; } return places;
+        for (var n = 0; n < p.N; n++) { if (!LaneThere(p, n, side) && LieWhy(p, n, side * lane, laneHalf, but, out _, out _) != 0) break; if (LieWhy(p, n, side * lot, lotHalf, but, out _, out _) == 0) places |= 1u << n; } return places;
     }
+
+    /// <summary>The lane beside piece n of a strip as planned is laid already (v0310-hangar). Its pieces count from the new home end.</summary>
+    private bool LaneThere(in StripPlan p, int n, int side) { if (p.Slot < 0) return false; if (p.AtHome) n -= p.N - p.Old; return (uint)n < StripPieces && ((side > 0 ? _strips[p.Slot].Right : _strips[p.Slot].Left) >> n & 1) != 0; }
 
     /// <summary>Why no hangar fits beside piece n of the strip in slot k, on that side (1 right, -1 left); "": one does. earth: what its apron and floor and the lane still missing up to it move (m3).</summary>
     private string HangarWhy(int k, int n, int side, out float earth, out int by)
     {
         earth = 0; by = -1; var p = StripPlanOf(k); if ((uint)n >= (uint)p.N) return StripTooShort; var but = _strips[k].Number; var (lane, laneHalf) = HangarLane; var (lot, lotHalf) = HangarLot; float of, more = 0;
-        for (var j = 0; j <= n; j++) { if ((((side > 0 ? _strips[k].Right : _strips[k].Left) >> j) & 1) != 0) continue; /* v0310-hangar: laid already */ var why = LieWhy(p, j, side * lane, laneHalf, but, out of, out by); if (why != 0) return LieWords[why]; more += of; } var last = LieWhy(p, n, side * lot, lotHalf, but, out earth, out by); earth += more; return LieWords[last];
+        for (var j = 0; j <= n; j++) { if (LaneThere(p, j, side)) continue; var why = LieWhy(p, j, side * lane, laneHalf, but, out of, out by); if (why != 0) return LieWords[why]; more += of; } var last = LieWhy(p, n, side * lot, lotHalf, but, out earth, out by); earth += more; return LieWords[last];
     }
 
     /// <summary>Where that hangar stands: the middle of its floor, facing the strip. Any thread.</summary>
