@@ -240,8 +240,8 @@ Any of these can turn up anywhere on the planet. *Tier* says how rare and how fa
 | **2 Tank shell** | 2 Heavy steel, 6 Powder, 2 Casing | Press | 80 | 6 |  |
 | **3 Lift fuel** | 4 Light gas, 1 Resin fuel | Mixer | 80 | 4 |  |
 | **2 Air alloy** | 2 Nickel, 2 Rare metal, 1 Light gas | Furnace | 120 | 4 |  |
-| **1 Dray** | 2 Heavy engine, 8 Air alloy, 4 Motor, 1 Radio, 4 Rubber | Assembler | 960 | 7 |  |
-| **1 Billhook** | 2 Heavy engine, 8 Air alloy, 2 Motor, 1 Sight, 2 Machine gun | Assembler | 800 | 6 |  |
+| **1 Lifter Mach 1** | 2 Heavy engine, 8 Air alloy, 4 Motor, 1 Radio, 4 Rubber | Assembler | 960 | 7 |  |
+| **1 Billygoat** | 2 Heavy engine, 8 Air alloy, 2 Motor, 1 Sight, 2 Machine gun | Assembler | 800 | 6 |  |
 | **1 Ward** | 4 Cold cell, 2 Crystal, 1 Ledger board, 1 Heavy steel | Assembler | 240 | 8 |  |
 | **2 Tender shell** | 2 Heavy steel, 12 Powder, 1 Ledger board | Assembler | 240 | 8 | fired from orbit by calls |
 | **1 Lift charge** | 10 Lift fuel, 1 Crate, 1 Ledger board | Assembler | 160 | 8 | sends one load to the Tender |
@@ -318,7 +318,7 @@ Whole machines, working all day, with no credit for by-products. Power and fuel 
 
 ### A full planet: 1,500 people, six garrisons, all research, orbit, air
 
-- **Goal:** 3000 Bread, 150 Dressing, 25 Bedding, 1600 Belt, 320 Arm, 128 Machine frame, 2400 Brick, 320 Trench set, 1000 Field study, 1000 Works study, 1000 Line study, 1000 Wire study, 1000 Heavy study, 180 Service rounds, 360 Mortar bomb, 360 Grenade, 1200 Field ration, 300 Field shell, 200 Rail, 6 Ox, 300 Tank shell, 1 Dray, 1 Billhook, 60 Tender shell, 20 Lift charge, 30 Trench suit, 12 Coffin, 200 Injector, 10 Hauling drone, 6 Gun turret
+- **Goal:** 3000 Bread, 150 Dressing, 25 Bedding, 1600 Belt, 320 Arm, 128 Machine frame, 2400 Brick, 320 Trench set, 1000 Field study, 1000 Works study, 1000 Line study, 1000 Wire study, 1000 Heavy study, 180 Service rounds, 360 Mortar bomb, 360 Grenade, 1200 Field ration, 300 Field shell, 200 Rail, 6 Ox, 300 Tank shell, 1 Lifter Mach 1, 1 Billygoat, 60 Tender shell, 20 Lift charge, 30 Trench suit, 12 Coffin, 200 Injector, 10 Hauling drone, 6 Gun turret
 - **Raw a day:** 22265 Water, 18684 Iron ore, 14586 Crude, 7994 Stone, 7889 Barrow earth, 5930 Heavy ore, 5921 Copper ore, 5410 Timber, 5089 Grain, 1755 Flax
 - **Extractors:** 249 in all (32 Grain, 14 Water, 17 Flax, 17 Timber, 47 Iron ore, 20 Stone, 15 Copper ore, 20 Barrow earth, 37 Crude, 30 Heavy ore)
 - **Machines:** 1023 in all (194 Washer, 178 Assembler, 170 Furnace, 100 Still, 97 Press, 64 Mixer, 49 Kiln, 45 Grower, 29 Oven, 25 Saw, 22 Mill, 22 Crusher, 16 Loom, 12 Evaporator)

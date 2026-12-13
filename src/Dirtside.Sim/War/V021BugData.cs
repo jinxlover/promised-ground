@@ -17,5 +17,6 @@ public sealed partial class BattleData
     public sealed record BugPlayerData(int NestPsybugs, int PsybugsMost, PriceData Psybug, float JoinReach, float GrowReach, int PointsBug, int PointsHuman, int QueueMost, float PlaceReach, float HiveMouths, float FieldPick, int PsybugsAtOnce, /* v0.3.1 (contract) */ PriceData? Chrism = null, int ChrismsMost = 10, int ChrismsAtOnce = 5,
         /* v0.3.3 (contract; v033-pit): a Lych's price (null: no Lychs for the person, and no places kept for them), the most a nest may have, how many one click grows */ PriceData? Lych = null, int LychsMost = 3, int LychsAtOnce = 1,
         /* v0.3.4 (contract; v034-hive, B22): the share of a grown work's price Take back gives; the gardens one place may hold */ float TakeBack = 0.75f, int GardensMost = 4,
-        /* v0.3.9 (contract; v039-hive): seconds without a sting before a nest goes back to its order */ float AnswerCalm = 15);
+        /* v0.3.9 (contract; v039-hive): seconds without a sting before a nest goes back to its order */ float AnswerCalm = 15,
+        /* v0.3.10 (v0310-rocket-bug): m at which its bugs see an aircraft in the air, and the share of that at night unless light falls on it */ float SeesCraft = 1200, float SeesCraftNight = 0.4f);
 }

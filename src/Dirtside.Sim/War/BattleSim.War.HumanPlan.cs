@@ -176,7 +176,7 @@ public sealed partial class BattleSim
         for (var i = 0; i < n.Works.Length; i++)
         {
             var k = n.Works[i]; if (k < 0) continue; var d = _d.Buildings[k]; if (!Unlocked(d.Needs) || !InputsDug(d.Does) || Ours(k, out var pending) >= n.WorksMany[i] || pending > 0) continue;
-            if (!HumanAfford(d.Cost)) return; HumanPlaceNear(KeyWorks, k); return;
+            if (IsHangar(d)) { if (HumanHangar(KeyWorks, k, d)) return; continue; } /* v0310-hangar: only beside a strip (BattleSim.War.HangarMind.cs); none keeps nothing waiting */ if (!HumanAfford(d.Cost)) return; HumanPlaceNear(KeyWorks, k); return;
         }
     }
 

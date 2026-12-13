@@ -99,7 +99,7 @@ public sealed partial class BattleSim
             var best = Biters(h) > 0 ? NearestMan(h, _d.Hive.Eyes) : -1; if (best < 0 && StrayHome(h)) continue;
             float x, z; if (best >= 0) { x = _b[best].X; z = _b[best].Z; } else { var a = _dice.Range(0, MathF.Tau); x = h.X + 250 * MathF.Cos(a); z = h.Z + 250 * MathF.Sin(a); }
             var edge = _g.Half - 50; for (var i = h.First; i < h.First + h.Count; i++) { ref var b = ref _b[i]; if (b.Act == Act.Dead) continue; b.Load = 0; b.Many = 0; ref var t = ref _task[i]; if (t.Duty is Duty.Fetch or Duty.Carry) { t.Duty = Duty.Attack; t.Other = -1; } }
-            GiveHouse(h, new Told(OrderKind.Attack, 0, Math.Clamp(x, -edge, edge), Math.Clamp(z, -edge, edge)));
+            GiveHouse(h, new Told(OrderKind.Attack, 0, Math.Clamp(x, -edge, edge), Math.Clamp(z, -edge, edge))); h.Because = best >= 0 ? Why.Nearest : Why.GoneWild; // v0.3.10 (issue 66)
         }
     }
 

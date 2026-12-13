@@ -173,7 +173,7 @@ public sealed partial class WarPanels : IPlayPart
         Corner(c, ui);
         if (!_tree.Open && !Records.Open) MakeBar(c, ui, w); // v0.3.3 (v033-panel, H10): the Make bar, top left (WarPanels.MakeBar.cs)
         if (_tree.Open) { if (_treeAsked != _asked) { _treeAsked = _asked; _tree.Set(_makes, (s, size) => ui is Ui u ? u.Measure(s, size) : s.Length * size * 0.5f); } _tree.Draw(c, ui, w); return; } // the tree covers the rest
-        if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var b) && b.Side == Side.Humans && KindOf(b) is { } k) { Building(c, ui, at, b, k); at.X -= Wide + 8; }
+        if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var b) && b.Side == Side.Humans && KindOf(b) is { } k) { if (b.Ruin && k.Does == Purpose.Airstrip) c.ChosenBuilding = -1; /* v0.3.10 (v0310-hand): a strip taken down leaves nothing to show */ else { Building(c, ui, at, b, k); at.X -= Wide + 8; } }
         else if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var wb) && wb.Side != Side.Humans && KindOf(wb) is { } wk) { Warren(ui, at, wb, wk); at.X -= Wide + 8; } // v0.1.3 (look, #7)
         if (_supply) Supply(c, ui, at);
     }
@@ -241,6 +241,7 @@ public sealed partial class WarPanels : IPlayPart
     {
         if (!ui.Panel("building", k.Shown, at, new Vector2(Wide, Tall(ui, at)), false)) { ui.EndPanel(); return; }
         var many = ChosenCount(c); if (many > 1) ui.Text(Count(many), Ui.Glow, 15); // v0.1.2 (ui-build W4): several of one kind
+        if (k.Does == Purpose.Airstrip) { Airstrip(c, ui, b, k); ui.EndPanel(); return; } // v0.3.10 (v0310-hand, WarPanels.Strip.cs)
         if (k.Does is Purpose.Depot or Purpose.Crate or Purpose.Magazine /* v0.3.4 (contract; v034-stores) */) { Holder(c, ui, b, k); ui.EndPanel(); return; } // v0.1.1 (A2, the owner): a supply depot or an ammo crate only shows what it holds
         if (k.Means != "") ui.Text(k.Means, Ui.Dim, 14); // v0.1.3 (#35, the owner: "Trench should be very simple"): the trench says nothing more than its name
         BurningLine(ui, b); // v0.3.5 (contract; v035-siege, C13): "Burning" while it burns (Play/WarPanels.V035.cs)

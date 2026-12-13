@@ -180,6 +180,11 @@ public sealed class PlanetLand : ILand
     }
     private static (float Dry, float Damp) Tint(int look) => look switch { 2 => (0.2f, 0), 3 => (0, 0.4f), 4 => (0.4f, 0), 6 => (0.6f, 0), 7 => (0, 0.15f), 8 => (0.35f, 0), 9 => (0.5f, 0), _ => (0, 0) };
 
+    /// <summary>v0.3.10 (v0310-bugs): a wood stands in this square, not only a lone tree: Trees would put some there by the square's own wood (it counts as Trees does).</summary>
+    internal bool Grows(int cellX, int cellZ) => (int)(Wood((cellX + 0.5) * ILand.TreeCell, (cellZ + 0.5) * ILand.TreeCell) * 30) > 0;
+    /// <summary>v0.3.10 (v0310-bugs): how many times as long crossing a wood takes as the same ground without trees (Lie).</summary>
+    internal float WoodSlow => MathF.Max(1, _d.WoodCost);
+
     public void Trees(int cellX, int cellZ, List<LandTree> into)
     {
         double cx = (cellX + 0.5) * ILand.TreeCell, cz = (cellZ + 0.5) * ILand.TreeCell; var d = new Dice(Seed ^ ((ulong)(uint)cellX << 32 | (uint)cellZ)); var wood = Wood(cx, cz); var n = (int)(wood * 30) + (d.Chance(0.25f) ? 1 : 0);

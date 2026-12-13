@@ -74,7 +74,10 @@ public sealed partial class BattleSim
             case OrderKind.Takes: return Find(o.Group) is { Side: Side.Humans } c && c.Kind == CrateKind;
             case OrderKind.Research: return o.Group == -1;
             // ---- v0.3.2 (contract): its new tools (the tracks named use them through HumanDecide).
-            case OrderKind.Call: return o.Group == -1 && o.Man == -1; // v032-orbit: a call from orbit
+            case OrderKind.Call: return o.Man == -1 && (o.Group == -1 || CallTakesSquad(o.What) && OurSquad(o.Group)); // v032-orbit: a call from orbit; v0.3.10 (contract): Cover and Lift, for a squad
+            case OrderKind.StripDraw: return o.Group == -1 && o.Man == -1 && (o.What == -1 || Find(o.What) is { Side: Side.Humans, Ruin: false }); // v0.3.10 (contract; v0310-strip)
+            case OrderKind.CraftDo: return o.Man == -1 && CraftDoes(o); // v0.3.10 (contract; v0310-craft)
+            case OrderKind.AskSend: return o.Man == -1 && o.Group > 0; // v0.3.10 (contract; v0310-asks)
             case OrderKind.FallFlag: return Find(o.Group) is { Side: Side.Humans, Ruin: false }; // v032-field: the fall-back flag on one of ours
             case OrderKind.FireHold: return o.Group >= Infantry && o.Group < Infantry + _batteries.Length; // v032-guns: its mortars hold a line (What -1 lifts it)
             case OrderKind.Deconstruct: return o.Group == -1 && !o.Then; // v0.3.4 (v034-hive, B15): its labourers clear our ruins (HumanRuins: a click on the ruin)
@@ -127,8 +130,8 @@ public sealed partial class BattleSim
         if (_humanNames is { } t && ReferenceEquals(t.Of, _d)) return t; var h = _d.HumanAi; var w = _w!; var ship = KindOf(w.Ship).Name; var log = !_humans.Began; _humans.Began = true;
         t = new HumanNameTable { Of = _d };
         void Drop(string list, string name) { if (log) Think($"The ship's computer: no {name} in war.json ({list})", w.Ship.X, w.Ship.Z); }
-        int Building(string list, string name) { var k = BuildingKind(name); if (k >= 0 && _d.Buildings[k].Whose == Side.Humans && _d.Buildings[k].CanBuild) return k; Drop(list, name); return -1; }
-        int MakeAt(string list, string name, bool research) { for (var i = 0; i < _d.Makes.Length; i++) if (_d.Makes[i].Name == name && _d.Makes[i].At == ship && (_d.Makes[i].Made == Made.Research) == research) return i; Drop(list, name); return -1; }
+        int Building(string list, string name) { var k = BuildingKind(name); if (k >= 0 && _d.Buildings[k].Whose == Side.Humans && _d.Buildings[k].CanBuild) return k; if (k >= 0 && IsHangar(_d.Buildings[k])) return -1; /* v0310-hangar: not to be built yet */ Drop(list, name); return -1; }
+        int MakeAt(string list, string name, bool research) { for (var i = 0; i < _d.Makes.Length; i++) if (_d.Makes[i].Name == name && _d.Makes[i].At == ship && (_d.Makes[i].Made == Made.Research) == research) return _d.Makes[i].Hidden ? -1 /* v0310-hangar */ : i; Drop(list, name); return -1; }
         (int[], int[]) Picks(string list, BattleData.HumanAiPick[]? picks, Func<string, string, int> find) { var p = picks ?? []; var a = new int[p.Length]; var b = new int[p.Length]; for (var i = 0; i < p.Length; i++) { a[i] = find(list, p[i].Name); b[i] = Math.Max(0, p[i].Many); } return (a, b); }
         t.Homes = Picks("homes", h.Homes, Building).Item1;
         (t.Works, t.WorksMany) = Picks("works", h.Works, Building); (t.Guns, t.GunsMany) = Picks("guns", h.Guns, Building); (t.Defences, t.DefencesMany) = Picks("defences", h.Defences, Building);

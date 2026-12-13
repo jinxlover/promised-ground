@@ -45,10 +45,10 @@ Far off (third level) the hull, the arms, the fans, the flaps and the wheels are
 - **Ropes** are eight metres with a knot every half metre. While one runs out, squeeze it along its length; its weight (`lifter_rope_end`) is drawn unsqueezed at its foot.
 
 ## Icons and cards
-Cards: `card.recipe.sparrow`, `.billygoat`, `.lifter` (if the rules name the recipes otherwise, rename the three pictures in `assets/ui/cards`). Icons
+Cards: `card.make.sparrow`, `.billygoat`, `.lifter_mach_1`, by the rules' names for them. Icons
 (`tools/icons/v012/v0310air.py`): `craft.sparrow`, `.billygoat`, `.lifter`, `.home`, `.loading`, `.ready`, `.keep_up`, `.medics`; `call.strike`, `.cover`, `.lift`; `load.cannon`, `.bombs`,
-`.small_bombs`, `.fire_bombs`, `.smoke`, `.rockets`, `.big_bomb`, `.ship`, `.crew`; `lift.land`, `lift.ropes`. The sheet was made again here; whoever joins the art branches makes it
-once more (`python tools/icons/make_icons.py`), it can't be merged by hand.
+`.small_bombs`, `.fire_bombs`, `.smoke`, `.rockets`, `.big_bomb`, `.ship`, `.crew`; `lift.land`, `lift.ropes`; and the five pieces of research that had none: `flying`, `lifters`, `gunships`,
+`heavy_bombs`, `ground_crews` (without them `make_icons.py` refuses to make the sheet). The sheet was made once more on top of main: every name of both is on it.
 
 ## Left
 - **The ship's bombing craft** (`flight_craft`, 402 triangles) is not remade: it was not in this job. `air_kit.py` would do it.
@@ -104,13 +104,15 @@ From outside nothing else changed. All three were built and painted again whole,
 - `python tools/blender/check_assets.py`: every aircraft and load file passes. The failures left in it are older (the Ox, the first-person lasers, the ridge pieces, the total for
   textures, now 3.5 GB by its sum where the limit it knows is 0.8; the aircraft are about 0.3 of it).
 - Doors, guns, arms, fans, rockets, hook and ramp were turned through their ranges and the finished files looked at for crossings; every wreck and thrown piece for loose parts: none.
-- `make_icons.py` ran clean. No C# was changed, so nothing was compiled and no crash check was run.
+- Joined with main on 13 December: `make_icons.py` ran clean, every name of both sheets is there; every file this branch names in `release_needs.txt` exists; Release build 0 errors, the 18 old
+  warnings. No C# was changed here and no crash check was run.
 
 ## For whoever makes the next one (put these in DEV_NOTES when the branches join)
 - `air_break.py` breaks any craft: `pierce` tears a hole through the real plates, `jag` snaps a wing off, `soften` before bending a burnt shell (or the small parts come off it), `settle` after,
   `one_body` and `heal` for thrown pieces.
 - A map texel that is half paint must be dark first: `crowd.frag` mixes by Diffuse's alpha, and the paint's neutral grey shows as a pale ring round every burn if colour and alpha fade together.
 - Chamfers a texel wide eat the whole picture as islands of their own: `fold_slivers` lays them on their plate's edge. Rings lay out their own picture in `air_parts.ring`.
+- Stand men posed by the game's clips in every place before painting: `E:/Dirtside-data/v0310-art/air/work/men/fit.py` lists every part that crosses a man, and takes pictures cut open.
 - Never hang a gun in a doorway, a pod behind a gun or a hook over a ramp without turning everything through its whole range once and looking for crossings. All of ours had one.
 
 ## Tables (written from the files by `E:/Dirtside-data/v0310-art/air/work/tables.py`)

@@ -56,7 +56,8 @@ public sealed partial class BattleData
         // Required: a planet.json without one stops the load by its name (the defaults below only let the record follow the optional members before them).
         // A save never carries the look: a loaded war reads today's planet.json with the save's changed numbers (Save/Marks.cs, "BattleData"), so old saves get these blocks too.
         [property: JsonRequired] HeroLook Hero = null!, [property: JsonRequired] LightLook Light = null!, [property: JsonRequired] AirLook Air = null!,
-        [property: JsonRequired] SoilLook Soil = null!, [property: JsonRequired] WallsLook Walls = null!, [property: JsonRequired] ShoreLook Shore = null!)
+        [property: JsonRequired] SoilLook Soil = null!, [property: JsonRequired] WallsLook Walls = null!, [property: JsonRequired] ShoreLook Shore = null!,
+        /* v0.3.10 (comments-lines): the soldiers' comments (PlanetLook.Comments.cs) */ [property: JsonRequired] CommentsLook Comments = null!, /* v0.3.10 (v0310-picture): our aircraft (PlanetLook.Craft.cs) */ [property: JsonRequired] CraftLook Craft = null!)
     {
         /// <summary>The shaders' colour slots, in order: slot i is the LOOK_* define with value i in shaders/lighting.glsl (a test holds them together). Up to <see cref="Slots"/>.</summary>
         public static readonly string[] ColourNames = ["skyGlow", "cloudsSeen", "hazeTint", "gradeCool", "gradeWarm", "gradeToe", "cloudShade", "wallLight", "grassDamp", "grassMid", "grassStraw", "farGrassDark",
@@ -70,9 +71,9 @@ public sealed partial class BattleData
             GrassMid, GrassStraw, FarGrassDark, FarGrassLight, PressedGrass, EarthTint, MudTint, ChalkTint, EarthUnderSky, Scorch, Char, Ash, Dug, FarLand, ShallowWater, Unseen, BladeDamp, BladeGreen, BladeStraw,
             BladeBurnt, BladeFar, ClodDark, ClodLight, StoneDark, StoneLight, StoneChalk, FungusMat, FungusFlesh, FungusCap, Spores, Spire, SpireRib, Basalt, GlowCrack, Trodden, Tephra, WildAsh, AshDrift, SkySmoke, Dust, DustPale], [MapLow, MapHigh, MapStone, MapWet, MapBare, MapRoad, MapWater]);
 
-        /// <summary>v0.3.8 (contract): the six tracks' blocks are each there (a "hero": null in the file stops the load too, by name).</summary>
-        [JsonIgnore] public bool BlocksChecked { get; } = (Hero, Light, Air, Soil, Walls, Shore) is ({ }, { }, { }, { }, { }, { })
-            ? true : throw new InvalidDataException("planet.json look: hero, light, air, soil, walls and shore are each needed");
+        /// <summary>v0.3.8 (contract): the six tracks' blocks, and v0.3.10's comments, are each there (a "hero": null in the file stops the load too, by name).</summary>
+        [JsonIgnore] public bool BlocksChecked { get; } = (Hero, Light, Air, Soil, Walls, Shore, Comments) is ({ }, { }, { }, { }, { }, { }, { })
+            ? true : throw new InvalidDataException("planet.json look: hero, light, air, soil, walls, shore and comments are each needed");
 
         private static float[][] Checked(float[] toward, float[] sun, float[] sky, float[] horizon, float[] zenith, float[] bounce, float[] water, float[] blood, float[] juice, float[][] slots, float[][] map)
         {

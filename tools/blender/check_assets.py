@@ -67,9 +67,10 @@ OWN_VRAM_LIMIT = 0.8 * 1024 ** 3   # bytes, all model sets together (RGBA8 with 
 
 # Bodies that move in numbers (docs/BODIES.md): triangles of LOD0, LOD1, LOD2. <kind>.gore.glb: 8,000 a piece.
 _SMALL, _BUS, _GIANT = (6000, 1500, 250), (12000, 3000, 400), (40000, 8000, 1000)
+_HOUSE = (16000, 5000, 1000)  # v0.3.10: the Snuffer (Rocket bug), at most three alive, looked at from close by (aircraft plan 8.4)
 BODY_BUDGET = {"bug_hurrier": _SMALL, "bug_porter": _SMALL, "bug_biter": _SMALL, "bug_shoveller": _BUS, "bug_beadle": _BUS, "bug_censer": _BUS, "bug_bier": _GIANT, "bug_verger": _GIANT,
                "bug_mason": _SMALL, "bug_taper": _BUS, "bug_guard": _BUS, "bug_chrism": _SMALL,
-               "bug_lych": _BUS, "bug_mourner": _BUS}  # v0.1.2 bugart: the Builder bug, the Flame bug, the Hive guard; v0.3.1: the Medbug; v0.3.3 (v033-pit): the Lych; v0.3.3 (v033-bomber): the Bomber bug
+               "bug_lych": _BUS, "bug_mourner": _BUS, "bug_snuffer": _HOUSE}  # v0.3.10: the Rocket bug; v0.1.2 bugart: the Builder bug, the Flame bug, the Hive guard; v0.3.1: the Medbug; v0.3.3 (v033-pit): the Lych; v0.3.3 (v033-bomber): the Bomber bug
 BODY_LODS = ("LOD0", "LOD1", "LOD2")
 CROWD_MEN = {"soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", "soldier_officer", "worker"}  # v0.1.2 humans: drawn by the crowd, three levels
 
@@ -469,7 +470,7 @@ def check_model(name, js, binary, lib, textures=TEXTURES, vehicle_folder=None):
                 continue
             label = f"own.{oset}" + (f" ({state} parts)" if state else "")
             # A bug's left and right limbs, its spikes and its torn pieces share islands on purpose.
-            if uv_area > 1.02 and body_of(name) not in BODY_BUDGET:
+            if uv_area > 1.02 and body_of(name) not in BODY_BUDGET and not name.startswith(("held_dart", "round_dart")):  # v0.3.10: a dart's fins, leaves and peels share theirs too (bugs/dart.py)
                 problems.append(f"{label}: UV area {uv_area:.2f} of the 0..1 square: islands overlap "
                                 "(own sets need a unique unwrap)")
             if floor and w and area > 0:
@@ -703,6 +704,15 @@ PLACE_PIECES |= {"wall_crib_plated", "wall_crib_plated_dented", "wall_crib_plate
 PLACE_CLASS.update({"cradle": "medium"})
 # v0.3.9 (v039-medics, tools/blender/war/build_crate.py stretcher): carried between two medics, drawn on its own (a piece: no ruin)
 PLACE_CLASS.update({"stretcher": "small"}); PLACE_PIECES |= {"stretcher"}
+# v0.3.10 (art-field, tools/blender/war/build_strip.py, build_hangar.py): the airstrip's pieces of 30 m (a strip has 20 and more, so each is cheap), its cells where it was hit,
+# the lane, the apron; the hangar with its stages, hurt, burnt and ruin, and what moves in it
+PLACE_BUDGET["strip"] = (1600, 400, 48); PLACE_BUDGET["cell"] = (1800, 450, 80)
+PLACE_CLASS.update({**{k: "strip" for k in ("strip_a", "strip_b", "strip_c", "strip_d", "strip_earth", "strip_stone", "strip_lane", "strip_apron", "strip_apron_2", "strip_link", "strip_link_2")},
+                    **{k: "small" for k in ("strip_end", "strip_laying", "strip_lamp", "strip_crossing")}, **{k: "medium" for k in ("strip_broken", "strip_lifted", "strip_mended")},
+                    **{k: "cell" for k in ("strip_cell", "strip_cell_hole", "strip_cell_torn", "strip_cell_torn_end", "strip_cell_gone", "strip_cell_mended", "strip_cell_mended_2", "strip_cell_lifted", "strip_side", "strip_side_hole")},
+                    **{k: "large" for k in ("hangar", "hangar_stage_1", "hangar_stage_2", "hangar_hurt", "hangar_burnt")},
+                    **{k: "small" for k in ("hangar_winch", "hangar_lamp", "hangar_trolley_bombs", "hangar_trolley_bigbomb", "hangar_trolley_coal", "hangar_trolley_belts", "hangar_trolley_rockets")}})
+PLACE_PIECES |= {k for k in PLACE_CLASS if k.startswith(("strip_", "hangar_"))}
 WAR_JSON = os.path.join(PROJECT, "data", "battle", "war.json")
 
 

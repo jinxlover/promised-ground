@@ -35,7 +35,7 @@ public sealed partial class BattleSim
         if (!b.Able || b.Asleep || b.Carrier >= 0) return "The fallen stay where they are";
         if (b.Killer != 0 || b.Move != 0 || b.KnockUntil > _tick || b.Air > 0 || b.VY != 0) return "The fallen stay where they are"; // v0.3.1 (join review): held by a bug, knocked flat or thrown: the kill moves and the thrown list know him by his place
         if (b.Broken) return "He is running";
-        if (b.Within >= 0 || b.Riding || InBuilding(b) || b.Where == 4 || _squads[b.Group].Truck >= 0) return "Get them out first"; // a bunker, a truck, a hospital ward or bed
+        if (b.Within >= 0 || b.Riding || InBuilding(b) || b.Where == 4 || _squads[b.Group].Carried) return "Get them out first"; // a bunker, a truck, a hospital ward or bed
         if (b.Carries >= 0) return "He is carrying a man";
         if (i == _steerI) return "The man you drive stays with his squad";
         return null;
@@ -91,11 +91,11 @@ public sealed partial class BattleSim
         LeaveBand(q); q.Trade = from.Trade; q.Team = TeamNumber(q.Trade); /* owed-rules review: men split off a team are a new team, with the next number */ q.HoldFire = from.HoldFire; q.Holds = from.Holds; q.Shape = from.Shape; q.Sure = from.Sure; q.Arc = from.Arc; q.RearX = from.RearX; q.RearZ = from.RearZ; q.FleeX = from.FleeX; q.FleeZ = from.FleeZ; q.Nerve = from.Nerve;
         q.Player = true; q.Aide = 0; q.Band = -1; q.Kills = 0; q.Site = -1; q.SiteAt = -1; q.Way = 0; q.Fetcher = -1; q.Truck = -1; q.Enter = -1; q.Follows = -1; q.Face = float.NaN; q.Patrols = q.Suspended = q.Forced = q.Away = q.Quick = q.Led = false;
         q.QueueN = 0; Array.Clear(q.QHas); Array.Fill(q.PendAt, -1); q.Hand = q.Trade == Trade.Engineers ? 1 : 0; q.Heaped = 0; q.HeapWork = 0; q.JoinWay = 0; q.Wall = -1; q.Officer = -1; q.OfficerId = 0; q.Lookout = q.Anchor = -1; q.AnchorX = q.AnchorZ = float.NaN;
-        q.SeenN = q.ReportN = q.ToldN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; q.Opened = -1000; q.OwnAt = -1; q.CoverSeen = 0; q.IdleSince = q.Since = q.Quiet = _tick; q.Order = q.Before = Order.Hold; q.Spare = true; q.Used = men.Length; q.Able = q.Fit = men.Length; q.Ammo = from.Ammo; Fresh039(q); FreshMind(q);
+        q.SeenN = q.ReportN = q.ToldN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; q.Opened = -1000; q.OwnAt = -1; q.CoverSeen = 0; q.IdleSince = q.Since = q.Quiet = _tick; q.Order = q.Before = Order.Hold; q.Spare = true; q.Used = men.Length; q.Able = q.Fit = men.Length; q.Ammo = from.Ammo; Fresh039(q); Fresh0310(q); FreshMind(q);
         float x = 0, z = 0; for (var j = 0; j < men.Length; j++)
         {
             var src = men[j]; var dst = q.First + j; var old = _squads[_b[src].Group]; CareMoves(src, dst); /* v0.3.9 (fix-men): a medic on his way lets his job go */ old.MovedOut++; ref var b = ref _b[dst];
-            b = _b[src]; b.Id = NewId(dst); InvMoved(src, dst); /* v0.1.2 (sergeant W5): his kit goes with him */ b.Group = q.I; b.Slot = j; b.Target = -1; b.GoX = b.X; b.GoZ = b.Z; _s[dst] = _s[src]; _s[dst].Group = q.I; _aside[dst] = _aside[src];
+            b = _b[src]; b.Id = NewId(dst); InvMoved(src, dst); MovedBody0310(src, dst); /* v0.3.10 (contract) */ /* v0.1.2 (sergeant W5): his kit goes with him */ b.Group = q.I; b.Slot = j; b.Target = -1; b.GoX = b.X; b.GoZ = b.Z; _s[dst] = _s[src]; _s[dst].Group = q.I; _aside[dst] = _aside[src];
             if (b.Born == 0) b.Born = _b[src].Id; Shifted(_b[src].Id, b.Id); // v0.3.1 (v031-regroup): he keeps his first number for the picture, which follows him to his new place
             _task[dst] = new Task { Duty = Duty.Hold, X = b.X, Z = b.Z, Node = -1, Other = -1 }; var node = b.InTrench ? _g.NodeOn(b.X, b.Z) : Footing.Nowhere;
             q.PostX[j] = b.X; q.PostZ[j] = b.Z; q.PostNode[j] = node == Footing.Nowhere ? -1 : node; q.PostYaw[j] = b.Yaw; x += b.X; z += b.Z;
@@ -121,11 +121,11 @@ public sealed partial class BattleSim
         for (var k = 0; k < Infantry; k++)
         {
             if (!_mergeWant[k]) continue; _mergeWant[k] = false; var q = _squads[k]; var able = Standing(q);
-            if (able == 0 || able > Math.Max(0, s.MergeBelow) || !q.Player || q.Aide != 0 || q.Band >= 0 || q.Truck >= 0 || q.Enter >= 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || _steerI >= 0 && q.I == _steerGroup) continue;
+            if (able == 0 || able > Math.Max(0, s.MergeBelow) || !q.Player || q.Aide != 0 || q.Band >= 0 || q.Carried || q.Enter >= 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || _steerI >= 0 && q.I == _steerGroup) continue;
             Squad? into = null; var bd = s.MergeReach * s.MergeReach;
             for (var o = 0; o < Infantry; o++)
             {
-                var r = _squads[o]; if (o == k || r.Trade != q.Trade || !r.Player || r.Aide != 0 || r.Band >= 0 || r.Truck >= 0 || r.Enter >= 0 || Standing(r) == 0 || r.Forced || _steerI >= 0 && o == _steerGroup) continue;
+                var r = _squads[o]; if (o == k || r.Trade != q.Trade || !r.Player || r.Aide != 0 || r.Band >= 0 || r.Carried || r.Enter >= 0 || Standing(r) == 0 || r.Forced || _steerI >= 0 && o == _steerGroup) continue;
                 var d = (r.X - q.X) * (r.X - q.X) + (r.Z - q.Z) * (r.Z - q.Z); if (d >= bd || FreePlaces(r) < able || Standing(r) + able > MostInSquad) continue; bd = d; into = r;
             }
             if (into is null) continue; var n = 0; for (var i = q.First; i < q.First + q.Count && n < _detachTake.Length; i++) if (_b[i].Able && CantDetach(i) is null) _detachTake[n++] = i;
@@ -142,7 +142,7 @@ public sealed partial class BattleSim
         var j = 0; foreach (var src in men)
         {
             while (j < into.Count && !(_b[into.First + j].Gone && _b[into.First + j].Act == Act.Dead)) j++; if (j >= into.Count) break; var dst = into.First + j; var old = _squads[_b[src].Group]; var was = _b[src].Id; CareMoves(src, dst); /* v0.3.9 (fix-men), as in NewSquad */ old.MovedOut++;
-            ref var b = ref _b[dst]; b = _b[src]; b.Born = _b[src].Born != 0 ? _b[src].Born : was; b.Id = NewId(dst); InvMoved(src, dst); b.Group = into.I; b.Slot = j; b.Target = -1; b.GoX = b.X; b.GoZ = b.Z; _s[dst] = _s[src]; _s[dst].Group = into.I; _aside[dst] = _aside[src];
+            ref var b = ref _b[dst]; b = _b[src]; b.Born = _b[src].Born != 0 ? _b[src].Born : was; b.Id = NewId(dst); InvMoved(src, dst); MovedBody0310(src, dst); /* v0.3.10 (contract) */ b.Group = into.I; b.Slot = j; b.Target = -1; b.GoX = b.X; b.GoZ = b.Z; _s[dst] = _s[src]; _s[dst].Group = into.I; _aside[dst] = _aside[src];
             _task[dst] = new Task { Duty = Duty.Hold, X = b.X, Z = b.Z, Node = -1, Other = -1 }; var node = b.InTrench ? _g.NodeOn(b.X, b.Z) : Footing.Nowhere;
             into.PostX[j] = b.X; into.PostZ[j] = b.Z; into.PostNode[j] = node == Footing.Nowhere ? -1 : node; into.PostYaw[j] = float.NaN; into.PlanSector[j] = 0; into.PlanTarget[j] = -1;
             if (old.Officer == src) { old.Officer = -1; if (!HasOfficer(into)) { into.Officer = dst; into.OfficerId = b.Id; } } /* the officer keeps his post in the squad he joins, as in NewSquad */ if (old.Fetcher == src) old.Fetcher = -1; if (old.Lookout == src) old.Lookout = -1; if (old.Anchor == src) old.Anchor = -1;

@@ -40,9 +40,9 @@ public sealed partial class BattleSim
     /// <summary>By squad: the stretch it digs (-1: none) and of which line (its Number). Sized once for all squads.</summary>
     private int[] _stretchOf = [], _stretchSite = [];
 
-    private float StretchStep(Structure s) => LineStretches.Step(s.Long, _d.Builders.LineStep);
-    private int StretchCount(Structure s) => LineStretches.Count(s.Long, _d.Builders.LineStep, _d.Builders.StretchLeast);
-    private (float A, float B) StretchSpan(Structure s, int k) => LineStretches.Span(s.Long, _d.Builders.LineStep, _d.Builders.StretchLeast, k);
+    private float StretchStep(Structure s) => LineStretches.Step(s.Long, LineStepOf(s)); // v0310-strip: an airstrip has its own (BattleSim.War.Airstrip.cs)
+    private int StretchCount(Structure s) => LineStretches.Count(s.Long, LineStepOf(s), _d.Builders.StretchLeast);
+    private (float A, float B) StretchSpan(Structure s, int k) => LineStretches.Span(s.Long, LineStepOf(s), _d.Builders.StretchLeast, k);
 
     /// <summary>The line's stretch arrays: made once when it is ordered (or first worked, for a line from an older save), never each tick.</summary>
     private static void Pieces(Structure s) { if (s.Got is not null) return; s.Got = new float[Structure.Stretches]; s.Put = new float[Structure.Stretches]; s.Labour = new float[Structure.Stretches]; s.Mach = new float[Structure.Stretches]; }
@@ -56,12 +56,12 @@ public sealed partial class BattleSim
     private float StretchLong(Structure s, int k) { var (a, b) = StretchSpan(s, k); return b - a; }
     /// <summary>Stretch k is dug to its end (a line finished as a whole counts every stretch). Any thread.</summary>
     private bool StretchDone(Structure s, int k) => s.Built >= 1 || s.Got is { } g && g[k] >= StretchLong(s, k) - 1e-3f;
-    private bool FromEnd(Structure s, int k) => (s.FromEnd >> k & 1) != 0;
+    private bool FromEnd(Structure s, int k) => (s.FromEnd >> k & 1) != 0 && !IsStrip(s); // v0310-strip: a strip is built from its home end
 
     /// <summary>Where the digging of stretch k stands now (metres from the line's start), and the way it goes (+1 or -1).</summary>
     private float StretchFront(Structure s, int k, out float way)
     {
-        var (a, b) = StretchSpan(s, k); var got = s.Got?[k] ?? 0; if (FromEnd(s, k)) { way = -1; return b - got; } way = 1; return a + got;
+        var (a, b) = StretchSpan(s, k); var got = s.Got?[k] ?? 0; if (IsStrip(s)) got = StripSweep(s, k, got, b - a); /* v0310-strip: once over it for each stage */ if (FromEnd(s, k)) { way = -1; return b - got; } way = 1; return a + got;
     }
 
     /// <summary>The laid part of stretch k: from lo to hi metres. False: nothing laid yet. A line from before stretches (no arrays): laid from its start, as far as Laid. Any thread.</summary>
@@ -93,7 +93,7 @@ public sealed partial class BattleSim
     /// <summary>A stretch of s nobody digs yet (fewer than builders.teamsPerStretch on it), not done: the one nearest x, z. -1: none.</summary>
     private int FreeStretch(Structure s, float x, float z)
     {
-        Pieces(s); var n = StretchCount(s); var per = Math.Max(1, _d.Builders.TeamsPerStretch); var best = -1; var bd = float.MaxValue; var p = new Vector2(x, z); var a0 = LineStart(s); var dir = Along(s);
+        Pieces(s); var n = StretchCount(s); var per = Math.Max(1, _d.Builders.TeamsPerStretch); if (IsStrip(s)) return StripNext(s, per); /* v0310-strip: what opens the most strip first */ var best = -1; var bd = float.MaxValue; var p = new Vector2(x, z); var a0 = LineStart(s); var dir = Along(s);
         for (var k = 0; k < n; k++)
         {
             if (StretchDone(s, k) || (per == 1 ? s.Claims[k] != 0 : TeamsOn(s, k) >= per)) continue; var (a, b) = StretchSpan(s, k);
@@ -120,7 +120,7 @@ public sealed partial class BattleSim
             return _stretchOf[g] = k;
         }
         var most = Math.Max(1, _d.Builders.HelpersMost); var left = -1f;
-        for (var j = 0; j < n; j++) { if (StretchDone(s, j) || !force && TeamsOn(s, j) >= most) continue; var l = StretchLong(s, j) - s.Got![j]; if (l > left) { left = l; k = j; } }
+        for (var j = 0; j < n; j++) { if (StretchDone(s, j) || StripNotNow(s, j) /* v0310-strip: bugs stand in it, or nothing to pay for it */ || !force && TeamsOn(s, j) >= most) continue; var l = StretchLong(s, j) - s.Got![j]; if (l > left) { left = l; k = j; } }
         return _stretchOf[g] = k;
     }
 
@@ -142,10 +142,10 @@ public sealed partial class BattleSim
     /// a Plough's work on top. Built is the share of the whole line dug; the pieces are laid as they are passed. The total gain, of the line's whole a second. One thread.</summary>
     private float GrowLine(Structure s, out float teams)
     {
-        Pieces(s); var n = StretchCount(s); var per = MathF.Max(0.1f, KindOf(s).Seconds); var got = 0f; var gain = 0f; teams = 0;
+        Pieces(s); var n = StretchCount(s); var got = 0f; var gain = 0f; teams = 0;
         for (var k = 0; k < n; k++)
         {
-            var len = StretchLong(s, k); var t = s.Labour![k] / ISimView.TicksPerSecond / 4; var g = Gain(t) + s.Mach![k]; s.Labour[k] = 0; s.Mach[k] = 0; teams += t;
+            var len = StretchLong(s, k); var per = LinePer(s, k); /* v0310-strip: a strip's pieces by their earth */ var t = s.Labour![k] / ISimView.TicksPerSecond / 4; var g = Gain(t) + s.Mach![k]; s.Labour[k] = 0; s.Mach[k] = 0; teams += t;
             if (g > 0 && s.Got![k] < len) { var add = MathF.Min(len - s.Got[k], ISimView.TicksPerSecond * Dt * g / per); s.Got[k] += add; gain += add; }
             got += s.Got![k];
         }
@@ -178,7 +178,7 @@ public sealed partial class BattleSim
         var g = q.I; var k = (uint)g < (uint)_stretchOf.Length && _stretchSite[g] == s.Number ? _stretchOf[g] : -1; var side = MathF.Max(0.5f, _d.Builders.DigSide);
         if (k < 0) k = StretchOfMetre(s, s.Long / 2); var rank = 0; var able = 0; for (var m = 0; m < q.Count; m++) { if (!_b[q.First + m].Able) continue; if (m < slot) rank++; able++; } // his place among the men standing
         var pairs = q.Trade == Trade.Soldiers; var i = pairs ? rank >> 1 : rank; var count = pairs ? (able + 1) / 2 : able;
-        var helper = s.Claims[k] != 0 && s.Claims[k] != g + 1; var t = ManMetre(s, k, i, Math.Max(1, count), helper); return LinePoint(s, t, ((rank & 1) == 0) != helper ? side : -side);
+        var helper = s.Claims[k] != 0 && s.Claims[k] != g + 1; var t = ManMetre(s, k, i, Math.Max(1, count), helper); return LinePoint(s, t, WorkAside(s, rank, helper, side)); /* v0310-strip: spread over a strip */
     }
 
     /// <summary>Where a team gathers at line s for its stretch: beside its dig front. Any thread.</summary>
@@ -200,6 +200,7 @@ public sealed partial class BattleSim
     /// A finished stretch sets its bit in Structure.Dug. Laid: the metres laid in all.</summary>
     private void Lay(Structure s)
     {
+        if (IsStrip(s)) { StripLay(s); return; } // v0310-strip: three stages to a piece (BattleSim.War.Airstrip.cs)
         Pieces(s); var n = StretchCount(s); var all = s.Built >= 1; var laid = 0f; var bd = _d.Builders; var piece = MathF.Max(0.25f, MathF.Min(bd.Piece, s.Long / Math.Max(1, bd.PiecesLeast))); // v0.1.8 (item 7): a line is cut in as it is dug, not all at the end
         var hole = Hole(s); if (hole) piece = MathF.Max(piece, s.Long + 1); // v0.1.8 (round 2, item 2): a foxhole goes down, not along: scooped deeper as it is dug (Deepen), its cut and timber when it is done
         for (var k = 0; k < n; k++)

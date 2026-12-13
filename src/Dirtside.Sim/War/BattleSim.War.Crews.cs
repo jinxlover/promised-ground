@@ -33,7 +33,7 @@ public sealed partial class BattleSim
             if (b.Role == Role.Driver && (uint)(i - first) < TruckSlots && w.Rides[i - first] is { } r && (r.Armed || r.Plough || r.GunTank || r.BattleTank || r.Thatch /* v0.3.4 (v034-thatch) */)) continue; // a vehicle with a crew counts its crew (its row's pop); only the transport's driver counts himself
             n++;
         }
-        return n;
+        return n + CraftCrews(); // v0.3.10 (v0310-craft): those who fly our aircraft are no bodies
     }
 
     /// <summary>Room held for what is paid and not yet standing: the make going on at the ship, a gun pit paid and still being built, a vehicle a works is raising.</summary>

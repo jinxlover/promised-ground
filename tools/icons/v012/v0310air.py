@@ -1,5 +1,5 @@
 """v0.3.10 (aircraft art): the three aircraft from above, the Sparrow's loads, and the marks the aircraft's panels and calls ask for. Drawn from shapes in the sheet's own style
-(make_icons.py): black iron, bone bands, one orange plate on top. The aircraft's card pictures (card.recipe.sparrow, .billygoat, .lifter) are rendered from their models
+(make_icons.py): black iron, bone bands, one orange plate on top. The aircraft's card pictures (card.make.sparrow, .billygoat, .lifter_mach_1) are rendered from their models
 (tools/blender/cards/v012_v0310air.py).
 
   craft.sparrow, craft.billygoat, craft.lifter     the aircraft (signs, lists, the hangar's bays)
@@ -7,6 +7,7 @@
   load.cannon, .bombs, .small_bombs, .fire_bombs, .smoke, .rockets, .big_bomb, .ship, .crew     the strike's loads, from the ship, the crew's choice
   lift.land, lift.ropes                            the two ways down
   craft.home, craft.loading, craft.ready, craft.keep_up     what an aircraft is doing
+  flying, lifters, gunships, heavy_bombs, ground_crews     the five pieces of research (war.json)
   craft.medics                                     a Medic team aboard (the white square with the open hand, over the Lifter Mach 1)
 """
 import math
@@ -181,7 +182,32 @@ def icons(k):
     def keep_up(p):
         p.arc(64, 64, 50, 205, 515, k.YELLOW, 8); p.poly([(6, 48), (34, 52), (16, 72)], k.YELLOW); sparrow(p, 64, 66, 0.66, 20)
 
-    return {"craft.sparrow": lambda p: sparrow(p, 64, 64, 1.08), "craft.billygoat": lambda p: billygoat(p, 64, 66, 1.04), "craft.lifter": lambda p: lifter(p, 64, 64, 1.08),
+    def flying(p):
+        """The first: a strip on bare ground, and a Sparrow climbing off it."""
+        p.poly([(4, 120), (50, 78), (70, 78), (64, 120)], (150, 140, 124)); p.line([(36, 114), (56, 82)], BONE, 4, ink=False)
+        sparrow(p, 74, 50, 0.86, 38)
+
+    def lifters(p):
+        """The Lifter Mach 1 over a crate on its hook."""
+        lifter(p, 64, 48, 0.80); p.line([(64, 92), (64, 102)], k.STEEL, 4); p.box(44, 100, 84, 124, OLIVE, r=2); p.box(44, 108, 84, 114, k.ORANGE, r=1)
+
+    def gunships(p):
+        """The Billygoat, its rockets going ahead on both sides."""
+        billygoat(p, 64, 74, 0.86)
+        for x in (30, 98):
+            p.line([(x, 44), (x, 30)], k.SMOKE, 6, ink=False); p.poly([(x - 5, 32), (x - 5, 16), (x, 5), (x + 5, 16), (x + 5, 32)], k.STEEL); p.box(x - 5, 22, x + 5, 27, k.ORANGE, r=1)
+
+    def heavy_bombs(p):
+        """The big bomb between two small ones: how much bigger."""
+        bomb(p, 18, 92, 0.62); bomb(p, 110, 92, 0.62); bomb(p, 64, 62, 1.60, 0, 1.2)
+
+    def ground_crews(p):
+        """What the ground crews work with: a bomb on its trolley, and a spanner."""
+        p.box(12, 92, 116, 101, k.IRON); p.wheel(32, 109, 10); p.wheel(96, 109, 10); bomb(p, 62, 78, 1.05, -90)
+        m = at(60, 38, 0.86, 62); p.poly(m([(-6, -36), (6, -36), (6, 24), (-6, 24)]), k.STEEL)
+        p.poly(m([(-15, -50), (-6, -44), (6, -44), (15, -50), (17, -38), (7, -28), (-7, -28), (-17, -38)]), k.STEEL); p.disc(*m([(0, 26)])[0], 11, k.STEEL); p.disc(*m([(0, 26)])[0], 4.5, SOOT, lit=False)
+
+    return {"flying": flying, "lifters": lifters, "gunships": gunships, "heavy_bombs": heavy_bombs, "ground_crews": ground_crews, "craft.sparrow": lambda p: sparrow(p, 64, 64, 1.08), "craft.billygoat": lambda p: billygoat(p, 64, 66, 1.04), "craft.lifter": lambda p: lifter(p, 64, 64, 1.08),
             "call.strike": strike, "call.cover": cover, "call.lift": lift, "load.cannon": cannon, "load.bombs": bombs, "load.small_bombs": small_bombs, "load.fire_bombs": fire_bombs, "load.smoke": smoke,
             "load.rockets": rockets, "load.big_bomb": big_bomb, "load.ship": ship, "load.crew": crew, "lift.land": land, "lift.ropes": ropes, "craft.home": home, "craft.loading": loading,
             "craft.ready": ready, "craft.keep_up": keep_up, "craft.medics": medics}

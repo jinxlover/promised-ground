@@ -19,7 +19,7 @@ public sealed partial class BattleSim
         bool In(float x, float z) => (x - s.X) * (x - s.X) + (z - s.Z) * (z - s.Z) < near && _g.OwnerAt(x, z) == own;
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Spare && q.Used == 0 || q.Enter >= 0 || q.Truck >= 0) continue; var moved = false; // inside a building, or riding: their posts are not where they stand
+            var q = _squads[k]; if (q.Spare && q.Used == 0 || q.Enter >= 0 || q.Carried) continue; var moved = false; // inside a building, or riding: their posts are not where they stand
             for (var m = 0; m < q.Count; m++)
             {
                 var i = q.First + m; ref var t = ref _task[i]; var went = false;

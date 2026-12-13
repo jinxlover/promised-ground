@@ -15,7 +15,7 @@ public sealed class DeconstructTool
     private const int Most = 512;
     private readonly Vector2[] _at = new Vector2[Most]; private readonly Vector3[] _doomed = new Vector3[4096];
     private Vector2? _from, _here; private DeconstructGuess _guess; private Vector4 _key = new(float.NaN); private float _askedAt = -9, _now;
-    private string _words = Hint; private (int N, string What, bool Un) _said = (-1, "", false);
+    private string _words = Hint; private string? _no; private (int N, string What, bool Un) _said = (-1, "", false);
     private const string Hint = "Deconstruct"; // v0.1.1 (owner, tutorial note 23): the name is enough
 
     /// <summary>The drag is on now.</summary>
@@ -37,7 +37,7 @@ public sealed class DeconstructTool
             input.LeftReleased = false; _from = null; var to = _here ?? f; c.Battle.Give(new Order(OrderKind.Deconstruct, -1, f.X, f.Y, to.X, to.Y)); c.Deeds.Did("deconstruct"); if (!_guess.Unmark) Given = (f, to); _key = new(float.NaN); // let go over the bar: the square as last seen
         }
         if (input.LeftDown) input.LeftDown = false;
-        if (_here is { } h) Ask(war, _from ?? h, h);
+        if (_here is { } h) { Ask(war, _from ?? h, h); _no = _guess.Count == 0 ? StripBook.Refuses(c, _from ?? h) : null; } // v0.3.10 (v0310-hand): a strip with a hangar beside it
         return true;
     }
 
@@ -56,7 +56,7 @@ public sealed class DeconstructTool
         if (_here is not { } here) return; var a = _from ?? here; var ink = _guess.Unmark ? Keep : Red;
         if (_from is not null) { Vector2 lo = Vector2.Min(a, here), hi = Vector2.Max(a, here); ui.Line(lo, new(hi.X, lo.Y), ink, 2.5f); ui.Line(new(hi.X, lo.Y), hi, ink, 2.5f); ui.Line(hi, new(lo.X, hi.Y), ink, 2.5f); ui.Line(new(lo.X, hi.Y), lo, ink, 2.5f); }
         var n = Math.Min(_guess.Count, Most); for (var i = 0; i < n; i++) Cross(ui, _at[i], 1.2f, ink with { W = 0.8f }, 2);
-        c.Labels.Say(ui, "plan", here, 1.5f, Labels.Chosen, _words, ink with { Y = ink.Y * 0.5f + 0.2f, Z = ink.Z * 0.5f + 0.2f }, 15);
+        c.Labels.Say(ui, "plan", here, 1.5f, Labels.Chosen, _no ?? _words, ink with { Y = ink.Y * 0.5f + 0.2f, Z = ink.Z * 0.5f + 0.2f }, 15);
     }
 
     /// <summary>A red cross on everything marked for Deconstruct (STAND-IN for the picture's own doomed look), tool open or not. From far away: none.</summary>

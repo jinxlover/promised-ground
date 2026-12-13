@@ -24,17 +24,17 @@ public sealed partial class BattleSim
     /// <summary>Blast's numbers for a munition the older switch doesn't name: kg, damage and penetration. Before v0.3.2 (and while no hook answers): (size, 150 x sqrt(size), 2.5).</summary>
     private (float Kg, float Damage, float Pen) MoreBlast(int what, float size)
     {
-        var r = (Kg: size, Damage: 150 * MathF.Sqrt(size), Pen: 2.5f); CallBlast(what, size, ref r); MineBlastOf(what, ref r); StoneBlast(what, size, ref r); /* v0.3.3 (contract; v033-bomber) */ SkyBlastOf(what, ref r); MagazineBlastOf(what, ref r); /* v0.3.4 (contract; v034-sky, v034-stores) */ return r;
+        var r = (Kg: size, Damage: 150 * MathF.Sqrt(size), Pen: 2.5f); CallBlast(what, size, ref r); MineBlastOf(what, ref r); StoneBlast(what, size, ref r); /* v0.3.3 (contract; v033-bomber) */ SkyBlastOf(what, ref r); MagazineBlastOf(what, ref r); /* v0.3.4 (contract; v034-sky, v034-stores) */ CraftBlast(what, size, ref r); DartBlast(what, size, ref r); /* v0.3.10 (contract) */ return r;
     }
 
     /// <summary>BlastVs for a munition the older switch doesn't name: 1 until a hook answers.</summary>
-    private float MoreVs(int what) { var vs = 1f; CallVs(what, ref vs); MineVs(what, ref vs); StoneVs(what, ref vs); /* v0.3.3 (contract; v033-bomber) */ SkyVs(what, ref vs); MagazineVs(what, ref vs); /* v0.3.4 (contract) */ return vs; }
+    private float MoreVs(int what) { var vs = 1f; CallVs(what, ref vs); MineVs(what, ref vs); StoneVs(what, ref vs); /* v0.3.3 (contract; v033-bomber) */ SkyVs(what, ref vs); MagazineVs(what, ref vs); /* v0.3.4 (contract) */ CraftVs(what, ref vs); DartVs(what, ref vs); /* v0.3.10 (contract) */ return vs; }
 
     /// <summary>In Land, before the plain Blast: a round that lands its own way. True: taken (no Blast).</summary>
-    private bool LandsMore(in Flying f, float at) { var took = false; CallLands(f, at, ref took); if (!took) PierceLands(f, at, ref took); if (!took) StoneLands(f, at, ref took); /* v0.3.3 (contract; v033-bomber) */ if (!took) SkyLands(f, at, ref took); /* v0.3.4 (contract; v034-sky): a sky round bursts in the air */ return took; }
+    private bool LandsMore(in Flying f, float at) { var took = false; CallLands(f, at, ref took); if (!took) PierceLands(f, at, ref took); if (!took) StoneLands(f, at, ref took); /* v0.3.3 (contract; v033-bomber) */ if (!took) SkyLands(f, at, ref took); /* v0.3.4 (contract; v034-sky): a sky round bursts in the air */ if (!took) CraftLands(f, at, ref took); if (!took) DartLands(f, at, ref took); /* v0.3.10 (contract) */ return took; }
 
     /// <summary>A burst that counts as ours in BlastBody: a mine's burst is ours whoever set it off (v032-field), else whoever fired it.</summary>
-    private bool OursBurst(int what, int by) => what == MineBlast || what == MagazineBlast /* v0.3.4 (contract; v034-stores): our Magazine going up is ours whoever brought it down */ || _b[by].Side == Side.Humans;
+    private bool OursBurst(int what, int by) => what == MineBlast || what == MagazineBlast /* v0.3.4 (contract; v034-stores): our Magazine going up is ours whoever brought it down */ || FromCraft(what) || what == HotClinker /* v0.3.10 (contract) */ || _b[by].Side == Side.Humans;
 
     /// <summary>OnErrand's step for a body on one of the v0.3.2 errands (a Biter fetching a mine, the summons). False: not one of them, or its track isn't joined yet.</summary>
     private bool OnErrandMore(int i, ref Body b, BattleData.KindData k, float pace, byte errand)

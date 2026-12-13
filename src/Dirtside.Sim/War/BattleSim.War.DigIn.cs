@@ -74,7 +74,7 @@ public sealed partial class BattleSim
     private void Entrench(Squad q)
     {
         if (_w is null || TrenchKind() < 0) return; FoxArrays(); var g = q.I; Forget(g); var men = Living(q); if (men == 0) return;
-        if (men >= 2 && q.Trade == Trade.Soldiers && EngineerOf(q) < 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers) || q.Truck >= 0 || q.Enter >= 0) return; // board q22
+        if (men >= 2 && q.Trade == Trade.Soldiers && EngineerOf(q) < 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers) || q.Carried || q.Enter >= 0) return; // board q22
         var room = _d.DigIn.Most - CountFox(); if (room <= 0) return;
         var walking = q.Order != Order.Hold; if (walking) { Halt(q); q.Player = true; } // walking (or on the commander's watch): they stop and dig where they are
         FrameHere(q, walking);
@@ -403,7 +403,7 @@ public sealed partial class BattleSim
     private bool FoxDig(ref Body b, ref Task t, Squad q)
     {
         if (b.Job == BodyJob.Entrenching) b.Job = BodyJob.None; // the hover's word (rts-ui draws it): set again below while he digs
-        var g = q.I; if ((uint)g >= (uint)_digState.Length || _digState[g] != 1 || q.Truck >= 0 || q.Near > 0 || q.Order != Order.Hold) return false;
+        var g = q.I; if ((uint)g >= (uint)_digState.Length || _digState[g] != 1 || q.Carried || q.Near > 0 || q.Order != Order.Hold) return false;
         var m = g * _foxSize + b.Slot; if ((uint)m >= (uint)_foxPiece.Length) return false; var j = _foxPiece[m]; if (j < 0 || Hole(g, j) is not { } h || h.Built >= 1) return false;
         var at = _foxAt[m]; Vector2 spot;
         if (CoversAt(h, at)) spot = LinePoint(h, at, 0); // round 2 fix: in a foxhole scooped deep enough he digs on from his place in it, as from a laid piece
@@ -425,7 +425,7 @@ public sealed partial class BattleSim
         for (var g = 0; g < Infantry; g++)
         {
             var state = _digState[g]; if (state == 0) continue; var q = _squads[g];
-            if (q.Able == 0 || q.Truck >= 0 || q.Enter >= 0) { Forget(g); continue; }
+            if (q.Able == 0 || q.Carried || q.Enter >= 0) { Forget(g); continue; }
             if (state == 2) { if (q.Order == Order.Hold) { _digState[g] = 0; Entrench(q); } continue; } // re-formed: dig in the new shape (what is dug stays, the rest is laid again)
             var (mx, mz) = PostMiddle(q); if ((mx - _foxMidX[g]) * (mx - _foxMidX[g]) + (mz - _foxMidZ[g]) * (mz - _foxMidZ[g]) > 6 * 6 || q.Order is Order.FallBack or Order.Counter) { Forget(g); continue; } // sent elsewhere
             var done = true; var any = false; for (var j = 0; j < FoxMost; j++) { if (Hole(g, j) is not { } h) continue; any = true; if (h.Built < 1) done = false; }
