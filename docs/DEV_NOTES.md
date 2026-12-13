@@ -23,7 +23,7 @@ For every agent on every PC. The owner, 12 December 2026: *"You'll always along 
 
 **Before a release**
 - **A review of the whole release comes before the crash check:** for each area one who looks for faults and one who tries to refute them; then the mends are read once more. In v0.3.10 it found **61 faults in ten areas after every pull request had been reviewed clean,** two of them crashes after a load: a `[Save.Made]` array is empty after a load until its maker has run ("Slots and saves"). Reading the mends found 13 more.
-- **The one crash check then found two more:** an empty pour on dry ground (0 / 0) left a man nowhere, and no online war could start since v0.3.8 at least (`BuildingInfo.Digs`). **A new kind of field in a record that goes over the wire needs its Put and its Get in `PackerMake`** (`Net/FrameWriter.cs`): it builds without, and only a war played host and guest in one program shows it. Put one in every crash check.
+- **The one crash check then found two more:** an empty pour on dry ground (0 / 0) left a man nowhere, and no online war could start since v0.3.5 (`BuildingInfo.Digs`; read in the old code, not run). **A new kind of field in a record that goes over the wire needs its Put and its Get in `PackerMake`** (`Net/FrameWriter.cs`): it builds without, and only a war played host and guest in one program shows it. Put one in every crash check.
 - `tools/release_needs.txt` with `tools/release_needs.d/*.txt` (read both: `release_needs.lines()`) must name **every** new file the game opens, or the publish script can't notice one is missing. `assets/volumes` is not in git: the share has it. A new data file outside `data/battle` also goes in the `DATA` list of `tools/publish_itch.py`, or it is never copied.
 - The lobby must let the new build in: `GAME_BUILDS` in `server/wrangler.jsonc`, and the protocol in `server/src/common.ts`.
 - The store page has to say the game holds AI-made sounds.
@@ -33,7 +33,8 @@ For every agent on every PC. The owner, 12 December 2026: *"You'll always along 
 ## How to check without breaking the owner's rules
 - Build: `dotnet build Dirtside.sln -c Release`: 0 errors, 18 old warnings (a part build shows fewer).
 - **One crash check per update,** rules only, after every track is in, 3 minutes at most, then deleted. Set the scenes up directly (fields of men, squads, buildings) and log which really happened: twice a check passed while half its scenes had never come up. Break it on purpose once.
-- **Running the game needs the owner's yes for that build.** With it: `python tools/run.py --gpu --max 5 -- <exe> --play-smoke OUTFOLDER --script FILE`. Units move between two script lines: `click Pause` before pointing at one. `words` prints every word on the window.
+- **Running the game needs the owner's yes for that build.** With it: `python tools/run.py --gpu --max 5 -- <exe> --play-smoke OUTFOLDER --script FILE`. Units move between two script lines: `click Pause` before pointing at one. `words` prints every word on the window. A frame counts as 1/60 s there, whatever it took: `real`, then `minutes N`, go by the clock.
+- **Proving a release on a PC** (owner's yes first): `python tools/run.py --gpu --max 15 -- python tools/try_itch.py ZIP WHERE -- --play-smoke "{out}" --script <full path>/tools/spectate10.smoke.txt`: the download itself, unpacked as on a stranger's PC, over ten minutes of Spectate by the clock. `assets/volumes/*.wlvol` aren't in git: publish from the checkout that has them.
 - **Numbers and their settings lines:** a ten-line console program that loads `Dirtside.Sim.dll` and prints `BattleNumbers.Own(0, 0).Faults`. It names 266 old ones: compare with main's.
 - **What a save would miss:** `Dirtside.Tool save --faults`: 1 old one, `s_postsFull`.
 - **Shaders aren't compiled by the build.** `ShaderLoader.CompileAll(folder, null, true)` does it without a graphics card: run it after touching one.
@@ -290,6 +291,7 @@ Numbers: `data/battle/craft.json` (aircraft, `craftLoads`, `strike`, `cover`, `l
 
 ## To watch in the first game
 Nobody had seen or heard v0.3.10 run when this was written: every size, pace and level is a first number. The owner judges by playing. Delete a line once it is settled.
+- **A small pause about once a second near a jammed strip:** `AsidePlace` and `BesidePlace` try the whole strip's length against every building. Look there first.
 - **Strip and hangar:** eight labourers on 600 m, and 165 s to load a Sparrow from nothing: too slow? Does the hangar's tall panel read well at 1280 wide? If drawing a long strip stutters, lower `interface.json` `airstrip.asks`.
 - **Aircraft:** does the Sparrow find its line, do the bombs fall while the smoke stands? A Billygoat's circle of 60 m and how often it goes home; the turn over the ropes, the queue at the ramp, four stretchers in the 60 s the doors stay open.
 - **Bugs and minds:** if a Rocket bug misses low aircraft nearer than 240 m too often, change `snuffer.least` or `turn`. Does the computer get a strip up without starving? Do nests that hide, or come for planks, play well? A poor Hive's first Rocket bug may come up to 300 s late.
@@ -300,6 +302,7 @@ Nobody had seen or heard v0.3.10 run when this was written: every size, pace and
 
 ## Left over, for a later patch
 **Men and clips**
+- From the last review: "People on the strip" can stay up as the reason when the last Sparrow has left that strip; three waits of the ground's fixes are typed in code (10 s before a stuck aircraft tries again, 8 m past a lane's end, 5 s shortest wait in `PeopleStay`).
 - **Every man stands on his toes** (needs its own issue): boots point 26 degrees down and he is about 10 cm too high. `retarget` in `tools/blender/mixamo_clips.py` lines each foot up with Mixamo's bone at rest, which falls 39 degrees where ours falls 13. For `LeftFoot` and `RightFoot` take only the turn about the upright in `A[j]` (tried: flat within 2 degrees; `idle` then fails the loop check by a hair). Convert all clips together (`extract`, upstairs PC), then look at all that was fitted to the tall man: muzzles, eyes, crates, guns' crews, stretchers, seats, `fp_clips.py`; `rope_out` and `rope_land` are flat already.
 - No hammer is drawn for pinning planks (`PinPlank`). The flyers' harness is hooked to nothing.
 - The ordinary labourer has ragged armholes, a hole in his nape (the soldiers too) and cut-off ears: build `worker.glb` again with today's `suit.py`.
