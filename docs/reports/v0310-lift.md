@@ -32,7 +32,7 @@ Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftLift.cs` (the order, the t
 **No lifter goes anywhere unasked:** a trip is one click, a route is the player's standing order for supplies and wounded (plan 5.1). It attacks nothing on its way.
 
 ## For the merge with strike and cover
-Tried in a scratch copy on 13 December with strike at 2fd9d702 and cover at 8bd5a85b: joined, without the two hooks files, the rules build with 0 errors.
+Tried in a scratch copy on 13 December with strike at 2fd9d702 and cover at 8bd5a85b: joined, without the two hooks files, the rules build with 0 errors. After the last changes tried again with strike alone (same commit, without `CraftLiftHooks.cs`): 0 errors, and only `war.json` clashes.
 - **Delete `BattleSim.War.CraftLiftHooks.cs`.** Strike's `Overhead.cs` declares the same three (`LiftGuess`, `LiftGiven`, `LiftWhy`); with both, the build fails and says so. Until then no `Call` reaches this track.
 - **`war.json` `calls`:** strike's row, cover's, then `lift`. Saves go by the place.
 - The other clashes are lines that stand side by side; keep both everywhere. `craft.json` and `settings.json`: cover's line of cover, this branch's line of lifting. `CraftWhy`: cover's `Reload`, then these five (`NoMedics` is new since the trial merge); `CraftWord` the same. `CraftView`: cover's two fields, then `Crates` and `Hook`. `CraftOut`: both lines.
@@ -109,6 +109,8 @@ A squad in the air or at the ramp is `Carried`, so it is neither split nor merge
 
 ## For DEV_NOTES
 - **A man in a lifter** is placed by `TripRides` from `_tripMan` (metres in the aircraft's own frame), and his height is `AboardHigh`. To move one aboard give him a `TripDoes` with `T` 0 and read `T` back on the one thread; never write his X, Z.
+- The places inside an aircraft come twice: the model's sidecar and constants here (the rules read no models). When `build_air.py` moves a seat, look at `CraftLiftMen.cs` and `CraftDoorGuns.cs`.
+- Several squads in hand are one `Call` each. What should be shared between them is found by place (`Shares`), not handed over.
 - `OnField` and `InFrame` turn an aircraft's own frame (the model's X forward, Z right) into the field's and back. Right is (-cos Yaw, sin Yaw).
 - `CraftSlot.Task` must be something while men are aboard a craft on the ground, or the hangar draws it in with them (`BaysGiven`); and None when it is to go in.
 - `HomeCraft` can come out of `HurtCraft` at any moment, and it empties the Task: a trip sees `Home` in its next step and decides there.
