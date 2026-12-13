@@ -15,17 +15,17 @@ public sealed partial class StripBook
     /// <summary>How fast an aircraft rolls along its lane (m/s).</summary>
     public static float Taxi(PlayContext c) => MathF.Max(0.5f, c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Craft.Taxi : FirstCraft.Taxi);
 
-    /// <summary>The hangars of ours that stand, each with its two bays.</summary>
+    /// <summary>The hangars of ours, each with its two bays: also one only ordered or being built (it has its place by the strip from then on), but no ruin.</summary>
     public ReadOnlySpan<HangarNow> Hangars(IWar war) { Strips(war); return _hangars.AsSpan(0, _h); }
     /// <summary>The hangar that is this building. False: there is none.</summary>
     public bool Hangar(IWar war, int number, out HangarNow hangar) { foreach (ref readonly var h in Hangars(war)) if (h.Number == number) { hangar = h; return true; } hangar = default; return false; }
     /// <summary>The strip this building is, or stands beside; -1: neither.</summary>
     public int StripOf(IWar war, int number) => number < 0 ? -1 : Find(war, number, out _) ? number : Hangar(war, number, out var h) ? h.Strip : -1;
 
-    /// <summary>How many aircraft stand ready at the hangars of that strip. any: it has a hangar.</summary>
+    /// <summary>How many aircraft stand ready at the hangars of that strip. any: it has a hangar that is finished.</summary>
     public int Ready(IWar war, int strip, out bool any)
     {
-        any = false; var n = 0; foreach (ref readonly var h in Hangars(war)) { if (h.Strip != strip) continue; any = true; if (h.Left.State == BayState.Ready) n++; if (h.Right.State == BayState.Ready) n++; } return n;
+        any = false; var n = 0; var all = Hangars(war); for (var i = 0; i < all.Length; i++) { ref readonly var h = ref all[i]; if (h.Strip != strip || (_standing >> i & 1) == 0) continue; any = true; if (h.Left.State == BayState.Ready) n++; if (h.Right.State == BayState.Ready) n++; } return n;
     }
     private static readonly string[] ReadyN = [.. Enumerable.Range(0, 65).Select(n => n == 0 ? "None ready" : n + " ready")];
     public static string ReadyWords(int n) => ReadyN[Math.Clamp(n, 0, ReadyN.Length - 1)];

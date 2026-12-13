@@ -13,12 +13,12 @@ public sealed partial class StripBook
     public static StripBook Of(PlayContext c) => Each.GetOrCreateValue(c);
 
     private const int Every = 5; // ticks between two questions
-    private readonly StripNow[] _strips = new StripNow[16]; private readonly HangarNow[] _hangars = new HangarNow[32]; private int _n, _h; private long _at = long.MinValue;
+    private readonly StripNow[] _strips = new StripNow[16]; private readonly HangarNow[] _hangars = new HangarNow[32]; private int _n, _h; private uint _standing; private long _at = long.MinValue;
 
     /// <summary>The strips of ours; through the bugs' eyes, those their bugs saw, as they saw them.</summary>
     public ReadOnlySpan<StripNow> Strips(IWar war)
     {
-        if (_at > war.Tick || war.Tick - _at >= Every || _at < 0) { _at = war.Tick; _n = war.CopyStrips(_strips); _h = war.CopyHangars(_hangars); } return _strips.AsSpan(0, _n);
+        if (_at > war.Tick || war.Tick - _at >= Every || _at < 0) { _at = war.Tick; _n = war.CopyStrips(_strips); _h = war.CopyHangars(_hangars); _standing = 0; for (var i = 0; i < _h; i++) if (war.Building(_hangars[i].Number, out var b) && b.Built >= 1) _standing |= 1u << i; } return _strips.AsSpan(0, _n);
     }
     /// <summary>Asked afresh the next time (something was ordered).</summary>
     public void Stale() => _at = long.MinValue;

@@ -9,12 +9,10 @@ Everything the player touches of the aircraft, the strip and the requests. Branc
 | **3. The hangar** | Done, below (1c), but Keep up: asks (84) makes the rules take it |
 | 4. Radio line, an aircraft in hand, its gun by hand, medics aboard | Waits for strike, cover, lift, asks |
 
-**Before this is played: the aircraft's three cards must be renamed and the icon sheet made once more (1c, Pictures).**
-
 **Built and read, never run:** nobody has seen any of this in the game.
 
 ## 1. The strip: what works
-- **Build list, fourth page Aircraft, letter R: Airstrip**, with its price and time for each 30 m. No research is asked for yet: the five research rows are the hangar's, which must then put `"needs": "flying"` in the airstrip's row too.
+- **Build list, fourth page Aircraft, letter R: Airstrip**, with its price and time for each 30 m. Needs Flying (1c).
 - **Drawing** (`Play/StripTool.cs`): press at the home end, drag, let go; or click and click. Whole pieces, whole degrees. Shift keeps it in hand. Right click or Esc: the line first, then the tool. Refused: the line stays, with the reason.
 - **Its ghost** is what the rules answer (`GuessStrip`), piece by piece: planks on the **finished** ground (`Places/StripGhost.cs`), so one sees where it cuts in and where it is filled. Green; amber while goods are short; red with a cross where the ground won't do.
   Green edges where a hangar fits, on each side. The air before each end, red where something tall stands in it. What is in the way is outlined and named ("Bunkhouse in the way"). Words: "420 m: light loads", "600 m: full loads", shorter "no Sparrows"; price, time, earth.
@@ -59,26 +57,17 @@ The four new fields stand at the ends of `CallInfo` and `CallGuess` (`WarView.cs
 - **Its panel** (`Play/WarPanels.Hangar.cs`): the strip's bar and state, **Airstrip** (takes the strip in hand); **two bays**, a row each: the one or two bars of its roof, the aircraft, its load, the bay's sign, what is done to it ("Hanging fire bombs", "Mending", "Coaling") or what it waits for in the rules' words ("No shells", "No labourers"), the seconds until it is ready, its health;
   out: "On a strike", "Covering", "Coming home"... Then Make, its queue, its labourers (- and +), its store (red at 0), Deconstruct.
 - **Fixing a load:** a click on a Sparrow's row opens eight tiles: Crew's choice and the seven loads, each with the price of one pass. The fixed one is underlined and its name on the row is orange. Also while it is out. A load not known yet is grey: "Needs rocketry". "Big bomb: full strip only" while that one is fixed and the strip is too short.
-- **Make:** Sparrow, Billygoat, Lifter Mach 1 with the build letters, Shift for five, the right click, as at a Muster hall; several hangars in hand: the one with the fewest waiting. No meeting point. The Make bar has a tile for each hangar, as for each Muster hall. They are not among the ship's own tiles.
-- **The strip's panel** has "2 ready" and the same two rows for every hangar beside it; the mouse on a row rings that hangar, a click takes it in hand.
+- **Make:** Sparrow, Billygoat, Lifter Mach 1 with the build letters, Shift for five, the right click, as at a Muster hall; several hangars in hand: the one with the fewest waiting that has a bay left for it, a full one only when all are full (Shift's five all go to that one). No meeting point. The Make bar has a tile for each hangar, as for each Muster hall. They are not among the ship's own tiles.
+- **The strip's panel** has "2 ready" and the same two rows for every hangar beside it, or "Hangar, being built 40%" until it is finished; the mouse on a row rings that hangar on the land, a click takes it in hand. "2 ready" and "None ready" only once a hangar is finished.
 - **The strip's sign:** "2 ready" over its home end (or where the strip is nearest to the middle of the window), only with that strip or a hangar of it in hand. It goes through `Labels`, so nothing overlaps.
 - **Deconstruct says why not**, on both panels and with the tool: "Aircraft inside", "Hangar on it", "Aircraft on it". The rules say whether (`HangarNow.Held`, `StripNow.Held`).
-- **Research:** Flying, Lifter Mach 1, Gunships, Heavy bombs and Ground crews are on the tree (ages 3 and 4). What a research opens names loads too ("Sparrow: rockets"). In Strike's row of loads an unknown one shows the research in the place of its name. **The computer may now learn them and build** (its lists were ready).
+- **Research:** Flying, Lifter Mach 1, Gunships, Heavy bombs and Ground crews are on the tree (ages 3 and 4). What a research opens names loads too ("Sparrow: rockets"). In Strike's row of loads an unknown one shows the research in the place of its name. **The computer does not learn them yet:** nothing in the rules lets it lay an airstrip, so they would cost it 1,200 s of its research line and buy nothing. They are out of `humanAi.research`; `hangar` may stay in its `works`, as it waits for Flying.
 - **Online and the bugs:** a guest of the ship has all of it; his load tiles have no price, as he holds no battle data. The bug player has none of it.
 - Left out, no dead button: **Keep up.** Its place: the end of `WarPanels.Strip.cs`, before the bays.
 
 ### Pictures
-Drawn here (`tools/icons/v012/v0310hand.py`): `flying`, `lifters`, `gunships`, `heavy_bombs`, `ground_crews`; `bay.empty`, `.building`, `.ready`, `.out`, `.loading`, `.mending`, `.waiting`. There already: `card.building.airstrip`, `card.building.hangar`, `strip.airstrip`, `strip.hangar`. Nothing needed modelling, so no register line.
-
-**Needed from `upstairs/v0310-art-air`:**
-| What | Names |
-|---|---|
-| The make tiles' cards. **Rename the three files in `assets/ui/cards`** (and their keys in `tools/blender/cards/v012_v0310air.py`) | `recipe.sparrow.png` to **`make.sparrow.png`**, `recipe.billygoat.png` to **`make.billygoat.png`**, `recipe.lifter.png` to **`make.lifter_mach_1.png`**: on the sheet `card.make.sparrow`, `.billygoat`, `.lifter_mach_1` |
-| The bays' rows | `craft.sparrow`, `craft.billygoat`, `craft.lifter` (as they are) |
-| The loads | `load.crew`, `.cannon`, `.bombs`, `.small_bombs`, `.fire_bombs`, `.smoke`, `.rockets`, `.big_bomb`, `.ship` (as they are) |
-| The calls | `call.strike`, `call.cover`, `call.lift`, `lift.land`, `lift.ropes` (as they are) |
-
-**Then make the sheet once more:** `python tools/icons/make_icons.py`. Until the three cards are there it stops and names exactly them (`--check` too); the sheet here was made with only those three let through, from a script outside the repo. With the aircraft's 25 pictures it still fits. A picture that is missing leaves an empty place, nothing else.
+Drawn here (`tools/icons/v012/v0310hand.py`): `bay.empty`, `.building`, `.ready`, `.out`, `.loading`, `.mending`, `.waiting`. Everything else the hangar shows came with the aircraft's art (#121, `v0310air.py`): the three cards `card.make.*`, `craft.*`, `load.*`, `call.*`, `lift.*`,
+and the five research cards, which both tracks had drawn: the ones already on main stay, mine are gone. `origin/main` is merged and the sheet made once more: everything has its picture, nothing is missing.
 
 ### Still to do, once strike, cover, lift and asks are in
 1. Look at every word and mark above against what the rules really answer. The first that runs the game sees all of it for the first time.
@@ -86,9 +75,9 @@ Drawn here (`tools/icons/v012/v0310hand.py`): `flying`, `lifters`, `gunships`, `
 3. An aircraft in hand: click it, its sign or its circle; its small panel, Come home; a right click moves its circle or route. The circles are drawn but can't be clicked yet.
 4. Medics aboard and out. The radio line (9 looks, 0 sends), its bubble and its map mark. The Billygoat's gun by hand (T), with `Keep` and `Sight` called for its blocks and its sight.
 5. The Keys page, the Field book, the hover words, F12 Thoughts for aircraft.
-6. Merge `origin/main` (#115, #116 and later).
 
 ## Left for others, or for this track's later parts
+- **bugs and minds (85): with the computer's own airstrip, put the five back into `humanAi.research`** of `war.json`. They stood there so: `flying` after `rocketry`, `lifters` after `second_launcher`, `gunships` after `age_4`, `ground_crews` after `howitzer_tank`, `heavy_bombs` last.
 - **picture (89): a laid strip has no planks on the land yet.** Until that is in, a finished strip that isn't in hand shows as levelled ground only (and on the maps). Its outline in `StripTool.Marks` is drawn only for pieces not begun and for the strip in hand, so nothing doubles when the planks come.
   `PlacesPart.Queue` already leaves it out.
 - The end that is blocked while the other is open shows red, without a name: the rules name only what refuses the strip.
@@ -113,7 +102,7 @@ Drawn here (`tools/icons/v012/v0310hand.py`): `flying`, `lifters`, `gunships`, `
 | `CopyTool.cs`, `DeconstructTool.cs`, `FieldBook.cs` | Strips left out; "Hangar on it"; its price |
 | `InterfaceData.cs`, `interface.json` | Block `airstrip` (13 numbers of the window; as everything in that file, no line on the settings page) |
 | `GhostPass.cs`, `PlacesPart.cs` | `GhostHand.Clear` clears the strip's ghost; one call to draw it; strips left out of `Queue` |
-| `war.json`, `V034Data.cs` | The airstrip's `canBuild`, page 4, slot 1; the page's name. The hangar's row: `canBuild`, page 4, slot 2; the five research rows without `hidden` |
+| `war.json`, `V034Data.cs` | The airstrip's `canBuild`, page 4, slot 1; the page's name. The hangar's row: `canBuild`, page 4, slot 2; the five research rows without `hidden`, and out of the computer's list |
 | `BattleSim.War.View.cs` | `BuildingKinds`: the strip's price and time are those of a piece |
 | `BattleSim.War.Online.cs`, `docs/ONLINE.md` | The two refusals above. Nothing new is sent; protocol 9 |
 | `docs/CONTROLS.md` 1n | What the mouse does |
@@ -129,7 +118,7 @@ Second half (the hangar):
 | `WarPanels.cs`, `WarPanels.MakeBar.cs`, `WarPanels.Muster.cs` | Its panel (one line), letters, why Deconstruct won't; aircraft left out of the ship's tiles and bar; no meeting point |
 | `CommandsIntent.cs`, `CopyTool.cs`, `FieldBook.cs`, `PlaySmoke.Panels.cs` | No meeting point; not copied; the three aircraft in the Field book; their tiles aren't the ship's |
 | `interface.json`, `InterfaceData.cs` | Block `hangar` (5 numbers); `calls.rowWide` 142 to 160 |
-| `assets/ui/icons` | The sheet: twelve pictures added, none changed |
+| `assets/ui/icons` | The sheet: seven pictures added, none changed |
 
 ## Every new array, and the line that clears it
 All are the window's: made anew with each battle or loaded save (`PlayContext`, its parts). None is kept by a slot of a body, squad, building or aircraft; a strip is named by its Number, never used again in a war.
@@ -137,6 +126,9 @@ All are the window's: made anew with each battle or loaded save (`PlayContext`, 
 | What | Kept by | Cleared by |
 |---|---|---|
 | `StripBook._strips` (16), `_hangars` (32) | place in this answer | written over by `CopyStrips`, `CopyHangars` every 5 ticks; only the first n are read |
+| `StripBook._standing` (one, a bit a hangar) | place in this answer | made again with `_hangars` |
+| `WarPanels._ringHangar` (one) | a hangar's Number | `Draw`, every frame |
+| `WarPanels.RisingWords` (101, static) | per cent | never: the words for a number stay the same |
 | `StripBook._needs` (8) and its words | load | made again each second while a row of loads is shown |
 | `WarPanels._bayOpen` (one) | an aircraft's Number, never used again | a click on its row; a lost aircraft has no row |
 | `WarPanels._hangWords`, `_offWords`, `_hangOf` (8) | load | made again when its name changes |
@@ -168,9 +160,21 @@ Release build, whole: 0 errors, 18 warnings, as main, after each part. Number ch
 | Labourers told "Go here" on a strip walked to its middle | To the spot |
 | The Commander panel lay on the aim's words, and on the orders in a small window | Above them |
 
+Then six more in the hangar, all real and mended:
+| Fault | Now |
+|---|---|
+| The computer would learn the five researches and could use none | Out of its list until it can lay a strip (85) |
+| The five research cards were drawn by two files; the sheet stopped after the merge | Main's stay; merged, the sheet made again |
+| The ring of a row on the strip's panel was cut off by the panel | Drawn a frame later, before any panel, so it also lies under them |
+| Several hangars in hand: a make could go to a full one and wait for good | One with a bay left comes first; one that comes down last |
+| A hangar being built read "None ready", "Empty bay" twice | One line with its per cent; it counts for "ready" only when finished |
+| "Meeting point" stayed armed when a hangar was taken in hand from the Make bar | Let go when what is in hand has none |
+
 Left as it is: in a very small window with the largest letters and many men's cards open, the Commander panel may still touch the Make bar or the orders.
 
 ## For DEV_NOTES
+- What is drawn on the land while a panel is open is cut to that panel (`Ui._clip`). Keep what to mark, and draw it before the first panel of the next frame (`WarPanels.RingHangar`).
+- `CopyHangars` gives hangars that are only ordered too: `StripBook.Ready` counts the finished ones; ask `Building(number).Built` before you speak of bays.
 - `StripBook.Of(c)` has the strips and hangars for every part of the window, asked once every 5 ticks, and their words. Use it; don't copy them again.
 - The land under the mouse is the old ground. To draw on a plane that isn't there yet, give `Ui.Project` the lift `height - c.Battle.Ground(x, z)`: both are metres above sea level (`StripTool.Stroke`).
 - `IUi.Ring` makes a little garbage at each call (a lambda); `Line`, `Line2`, `DashedRing` and `Fan` don't.

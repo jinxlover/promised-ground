@@ -44,7 +44,7 @@ public sealed partial class WarPanels : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _now += input.Dt; _keyTile = -1; c.MakeLetters = false; if (_war is null) return; c.MapPoint = _rally ? _mapRally : null; _bugs = BugUi.Playing(c); if (_war.Tick - _asked >= 20 || _kinds.Count == 0) Ask();
+        _now += input.Dt; _keyTile = -1; c.MakeLetters = false; if (_war is null) return; if (_rally && c.ChosenBuilding >= 0 && !Commands.SendsTroops(c, c.ChosenBuilding)) _rally = false; /* v0.3.10 (v0310-hand): another building was taken in hand, one without a meeting point (a hangar, from the Make bar) */ c.MapPoint = _rally ? _mapRally : null; _bugs = BugUi.Playing(c); if (_war.Tick - _asked >= 20 || _kinds.Count == 0) Ask();
         MakeKeys(c, input); // v0.3.4 (v034-hand, B29): a making building alone in hand: the build letters make by tile (first, before any deed that shares a letter)
         if (_groupOf != c.ChosenBuilding) { _groupN = 0; _groupOf = -1; } // the building in hand changed: the group is let go
         if (_groupOf != c.ChosenBuilding && c.ChosenBuilding >= 0 && c.ChosenBuildings.Count > 1 && c.ChosenBuildings.Contains(c.ChosenBuilding)) { _groupN = 0; foreach (var h in c.ChosenBuildings) if (_groupN < _group.Length) _group[_groupN++] = h; _groupOf = c.ChosenBuilding; } // Wave 4 join: a group the commands chose (a building number key, rtsui) is the panel's group too
@@ -166,11 +166,12 @@ public sealed partial class WarPanels : IPlayPart
 
     public void Draw(PlayContext c, IUi ui)
     {
+        var ring = _ringHangar; _ringHangar = -1; // v0.3.10 (v0310-hand, WarPanels.Hangar.cs): taken even when nothing is drawn now, so it never shows late
         if (c.Direct != DirectView.None) return; // Build 5 (owner): first person hides the commander's side panels; T back to commanding brings them back
         if (_war is not { } w || c.MapOpen) return; var at = new Vector2(ui.Size.X - Wide - 8, UiStyle.PanelsY); _bugs = BugUi.Playing(c); _have.Refresh(w, _bugs ? Side.Bugs : Side.Humans); _window = ui.Size;
         if (_bugs) { Bugs(c, ui, w, at); return; } // v0.2.1 (v021-bugui): the bug player's own panels
         if (_supply) Flow(ui); // v0.1.2 (ui-build W4; B13 gap 53): where goods go, on the ground
-        Corner(c, ui);
+        RingHangar(ui, ring); Corner(c, ui);
         if (!_tree.Open && !Records.Open) MakeBar(c, ui, w); // v0.3.3 (v033-panel, H10): the Make bar, top left (WarPanels.MakeBar.cs)
         if (_tree.Open) { if (_treeAsked != _asked) { _treeAsked = _asked; _tree.Set(_makes, (s, size) => ui is Ui u ? u.Measure(s, size) : s.Length * size * 0.5f); } _tree.Draw(c, ui, w); return; } // the tree covers the rest
         if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var b) && b.Side == Side.Humans && KindOf(b) is { } k) { if (b.Ruin && k.Does == Purpose.Airstrip) c.ChosenBuilding = -1; /* v0.3.10 (v0310-hand): a strip taken down leaves nothing to show */ else { Building(c, ui, at, b, k); at.X -= Wide + 8; } }

@@ -34,15 +34,29 @@ public sealed partial class WarPanels
         var picks = y.Craft >= 0 && y.Kind == CraftKind.Sparrow; var open = picks && y.Craft == _bayOpen; if (BayRow(c, ui, BayIds[bay], bay, y, picks, open)) { _bayOpen = open ? -1 : y.Craft; c.Deeds.Did("hangar bay"); } if (open) Loads(c, ui, y, s);
     }
 
-    /// <summary>The strip's panel: every hangar beside it. The mouse on a row rings that hangar on the land.</summary>
+    /// <summary>The strip's panel: every hangar beside it, its two bays, or one line while it is being built. The mouse on a row rings that hangar on the land (RingHangar).</summary>
     private void StripHangars(PlayContext c, IUi ui, int strip)
     {
-        var book = StripBook.Of(c); var ready = book.Ready(_war!, strip, out var any); if (!any) return; ui.Space(6); ui.Text(StripBook.ReadyWords(ready), ready > 0 ? Green : Ui.Dim, 15); var row = 0;
+        var book = StripBook.Of(c); var ready = book.Ready(_war!, strip, out var any); if (any) { ui.Space(6); ui.Text(StripBook.ReadyWords(ready), ready > 0 ? Green : Ui.Dim, 15); } var row = 0;
         foreach (ref readonly var h in book.Hangars(_war!))
         {
-            if (h.Strip != strip || row + 2 > StripBayIds.Length) continue; for (var bay = 0; bay < 2; bay++) { var y = bay == 0 ? h.Left : h.Right; if (!BayRow(c, ui, StripBayIds[row++], bay, y, true, false)) { if (_bayHover && _war!.Building(h.Number, out var b)) ui.DashedRing(new Vector2(b.X, b.Z), 20, Ui.Orange, 2, 32); continue; } _bayOpen = y.Craft; Take(c, h.Number); return; }
+            if (h.Strip != strip || row + 2 > StripBayIds.Length || !_war!.Building(h.Number, out var b)) continue; if (row == 0 && !any) ui.Space(6);
+            if (b.Built < 1) { var hit = RisingRow(ui, StripBayIds[row], b.Built); row += 2; if (_bayHover) _ringHangar = h.Number; if (hit) { Take(c, h.Number); return; } ui.Space(2); continue; }
+            for (var bay = 0; bay < 2; bay++) { var y = bay == 0 ? h.Left : h.Right; var hit = BayRow(c, ui, StripBayIds[row++], bay, y, true, false); if (_bayHover) _ringHangar = h.Number; if (!hit) continue; _bayOpen = y.Craft; Take(c, h.Number); return; }
             ui.Space(2);
         }
+    }
+    private int _ringHangar = -1; // the Number of the hangar whose row the mouse was on in the last frame
+    /// <summary>Draw, before any panel is open: a panel cuts off what is drawn while it is open, so the ring of a row comes one frame after it, and lies under the panels.</summary>
+    private void RingHangar(IUi ui, int number) { if (number >= 0 && _war!.Building(number, out var b) && !b.Ruin) ui.DashedRing(new Vector2(b.X, b.Z), 20, Ui.Orange, 2, 32); }
+
+    private static readonly string?[] RisingWords = new string?[101];
+    /// <summary>A hangar that doesn't stand yet, in one line. True when clicked.</summary>
+    private bool RisingRow(IUi ui, string id, float built)
+    {
+        _bayHover = false; var done = WarBar.Done(built); var words = RisingWords[done] ??= $"Hangar, being built {done}%"; if (ui is not Ui u) { ui.Call(id); return ui.Button(words, 200); }
+        var spot = u.Reserve(MathF.Max(120, u.Room), UiStyle.Row); var (at, size) = (spot.At, spot.Size); u.Call(id, at, size); var (hover, held, clicked) = u.Area(id, at, size); _bayHover = hover;
+        u.Box(at, size, held && hover ? Ui.Orange with { W = 0.55f } : new Vector4(1, 1, 1, hover ? UiStyle.HoverTo : UiStyle.HoverFrom), UiStyle.Round); u.TextAt(at + new Vector2(8, (size.Y - 14 * 1.2f) / 2), words, Amber, 14); return clicked;
     }
     private static void Take(PlayContext c, int building) { if (c.TakeBuilding is { } take) take(building); else c.ChosenBuilding = building; }
 

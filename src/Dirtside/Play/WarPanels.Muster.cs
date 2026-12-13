@@ -42,11 +42,19 @@ public sealed partial class WarPanels
         Queue(c, ui, b, false); if (k.Does == Purpose.Hangar) return; /* v0.3.10 (v0310-hand): an aircraft lives where it is made */ ui.Space(4); ui.Call("rally"); if (ui.Button(_rally ? "Click on the ground" : "Meeting point", 180)) _rally = !_rally;
     }
 
-    /// <summary>Of the chosen buildings of this kind, the one with the fewest people waiting (this one when it is alone or ties).</summary>
+    /// <summary>Of the chosen buildings of this kind, the one with the fewest people waiting (this one when it is alone or ties). Of hangars, one with a bay left for it before any that is full.</summary>
     private int FewestWaiting(PlayContext c, int number, BuildingInfo k)
     {
-        var best = number; var least = Waits(number); foreach (var n in Chosen(c)) { if (n == number || !_war!.Building(n, out var o) || o.Ruin || o.Built < 1 || KindOf(o)?.Name != k.Name) continue; var w = Waits(n); if (w < least) { least = w; best = n; } }
+        var hangar = k.Does == Purpose.Hangar; var best = number; var least = hangar ? BayTurn(c, number) : Waits(number); foreach (var n in Chosen(c)) { if (n == number || !_war!.Building(n, out var o) || o.Ruin || o.Built < 1 || KindOf(o)?.Name != k.Name) continue; var w = hangar ? BayTurn(c, n) : Waits(n); if (w < least) { least = w; best = n; } }
         return best;
+    }
+
+    /// <summary>v0.3.10 (v0310-hand): how soon a hangar could begin one more: what waits there while a bay is left for it, far behind when none is (it would wait till an aircraft is lost), last when it comes down. The one being
+    /// made is in the queue and its bay has no aircraft yet, so both count it.</summary>
+    private int BayTurn(PlayContext c, int number)
+    {
+        const int full = 1000; var w = Waits(number); if (!StripBook.Of(c).Hangar(_war!, number, out var h)) return w; if (_war!.Building(number, out var b) && b.Doomed) return int.MaxValue;
+        var bays = (h.Left.Craft < 0 ? 1 : 0) + (h.Right.Craft < 0 ? 1 : 0); return w < bays ? w : full + w - bays;
     }
 
     private readonly QueueNow[] _waitsQueue = new QueueNow[32];
