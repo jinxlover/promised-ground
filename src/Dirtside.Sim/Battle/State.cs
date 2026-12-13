@@ -68,6 +68,8 @@ internal struct Body
     public byte Leg, Crawl; public int LimpUntil; public float CoverX, CoverZ; public bool ActsMedic; public Role RoleWas;
     /// <summary>v039-motions: the move over or into something he is in (Act.DropIn, Act.Vault), and its seconds left; 0: none.</summary>
     public Act Hop; public float HopFor;
+    /// <summary>v0.3.9 (v039-signs): he leans out at a corner to shoot (0 no, 1 to his left, 2 to his right); he fires over the top without looking.</summary>
+    public byte LeanSide; public bool Blind;
     public int Node; public float X, Z, VX, VZ, Yaw, AimYaw, ActTime, Hp, Full, Pace, Skill, WX, WZ; public ushort PartsLost; public Dice Dice;
     /// <summary>Build 4, thrown by a blast: speed upwards (m/s) and height above the ground (m); 0 when on the ground (the blast-rules track). AimPitch: the gun's or rifle's elevation while driven by hand.</summary>
     public float VY, Air, AimPitch;

@@ -55,8 +55,8 @@ public sealed class InterfaceData
     public static InterfaceData Read(string text) { try { return JsonSerializer.Deserialize<InterfaceData>(text, Json) ?? new InterfaceData(); } catch (JsonException) { return new InterfaceData(); } }
 }
 
-/// <summary>Tips and labels under the mouse. Delay, Linger, Reshow: seconds. NearLabel: metres from the mouse at which a building's label shows.</summary>
-public sealed class HoverData { public float Delay { get; init; } = 0.4f; public float Linger { get; init; } = 0.15f; public float Reshow { get; init; } = 0.5f; public float NearLabel { get; init; } = 40; }
+/// <summary>Tips and labels under the mouse. Delay, Linger, Reshow: seconds. NearLabel: metres from the mouse at which a building's label shows. CallsTo: v0.3.9 (v039-signs): the widest view (m) in which a wounded man's call for a medic is drawn over him.</summary>
+public sealed class HoverData { public float CallsTo { get; init; } = 220; public float Delay { get; init; } = 0.4f; public float Linger { get; init; } = 0.15f; public float Reshow { get; init; } = 0.5f; public float NearLabel { get; init; } = 40; }
 
 /// <summary>The strip of cards. RevealPoints: the mouse this near the edge shows it. Seconds for HideAfter, SlideSeconds, ArrowRepeat; points for the cells.</summary>
 public sealed class StripData

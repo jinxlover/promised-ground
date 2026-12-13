@@ -54,12 +54,35 @@ public sealed class HoverLabel : IPlayPart
     public void Draw(PlayContext c, IUi ui)
     {
         if (ui is not Ui real || real.Project is not { } project || DevPart.Reading) return; /* v0.3.9 (v039-think): the Thoughts readout says it all; one at a time */ var shown = _rest.Step(_under, _dt);
+        Calls(c, real, project);
         if (_under >= 0 && Find(c, _under, out var b))
         {
-            if (b.Side == Side.Humans && b.Act != Act.Dead && c.Me == Side.Humans /* v0.2.1: what a man is doing is read only by his own side */) { var words = JobOf(c, b, out var group); c.HoverJob = words; if (words != "" && !(group >= 0 && (c.Chosen.Contains(group) || c.Tagged?.Invoke(group) == true) || words == DiggingIn && c.DigLabel) && project(Where(b), b.Lift + 2.3f, out var at)) Say(c, "hover job", at, words, Bone, Labels.Chosen + 10); } // v0.1.8 (ui, item 2): a man of a group in hand says nothing more: its tag says what they do
+            if (b.Side == Side.Humans && b.Act != Act.Dead && c.Me == Side.Humans /* v0.2.1: what a man is doing is read only by his own side */) { var words = JobOf(c, b, out var group); c.HoverJob = words; if (words == "" || group >= 0 && (c.Chosen.Contains(group) || c.Tagged?.Invoke(group) == true) || words == DiggingIn && c.DigLabel) words = "";
+                var thought = b.Role is RoleHand or RoleDriver ? "" : Thinks(c, b.Id); if (thought == words) thought = ""; // v0.3.9 (v039-signs): and what is on his mind, a man in hand too
+                if ((words != "" || thought != "") && project(Where(b), b.Lift + 2.3f, out var at)) { _lines.Clear(); if (words != "") _lines.Add(new LabelLine(words, Bone, 14)); if (thought != "") _lines.Add(new LabelLine(thought, words == "" ? Bone : Dim, 13)); c.Labels.Say("hover job", at, Labels.Chosen + 10, CollectionsMarshal.AsSpan(_lines)); } } // v0.1.8 (ui, item 2): a man of a group in hand says nothing more: its tag says what they do
             else if (b.Side == Side.Bugs && shown == _under && _under != _pinned) Bug(c, project, b, false);
         }
         if (_pinned >= 0) { if (Find(c, _pinned, out var p) && p.Act != Act.Dead && Bug(c, project, p, true)) { } else _pinned = -1; }
+    }
+
+    private const byte RoleHand = 14, RoleDriver = 15;
+    private int _mind = -1; private long _mindAt; private string _thought = "";
+    /// <summary>v0.3.9 (v039-signs): one short thought, looked up four times a second at most: long enough to read.</summary>
+    private string Thinks(PlayContext c, int id)
+    {
+        var now = Environment.TickCount64; if (id == _mind && now - _mindAt < 250) return _thought; if (id != _mind) _thought = ""; _mind = id; _mindAt = now; if (c.Battle.CopyThought(id, out var t) && t.Body == id) _thought = SignWords.Thought(t); return _thought;
+    }
+
+    private readonly Dictionary<int, string> _callKeys = [];
+    /// <summary>v0.3.9 (v039-signs): a small plate with the medic's hand over each of our wounded who calls for one. Close enough to see a man; from further off the squad's word says it.</summary>
+    private void Calls(PlayContext c, Ui ui, Ui.Projection project)
+    {
+        if (c.Me != Side.Humans || c.MapOpen || c.Camera.ViewWidthMetres > InterfaceData.Now.Hover.CallsTo) return;
+        foreach (ref readonly var b in c.Battle.Bodies)
+        {
+            if ((b.Marks & BodyMarks.CallsMedic) == 0 || b.Side != Side.Humans || b.Act == Act.Dead || !project(Where(b), b.Lift + 1.1f, out var at) || at.X < 0 || at.Y < 0 || at.X > ui.Size.X || at.Y > ui.Size.Y) continue;
+            if (!_callKeys.TryGetValue(b.Id, out var key)) _callKeys[b.Id] = key = "calls " + b.Id; c.Labels.Say(key, at, Labels.Trouble, [new LabelLine("", Bone, 16, Icon: "mark.medic")]);
+        }
     }
 
     /// <summary>The card of a bug our side sees: name, health, what it does. False: our side may know nothing of it now.</summary>

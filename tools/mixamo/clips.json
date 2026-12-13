@@ -1216,6 +1216,115 @@
     42,
     80
    ]
+  },
+  "lean_left": {
+   "seq": 40,
+   "name": "Rifle Aiming Idle, leaning out to his left (v0.3.9 signs)",
+   "mode": "R",
+   "loop": true,
+   "side": {
+    "Spine": -20,
+    "Head": 12
+   },
+   "step": -0.4
+  },
+  "lean_right": {
+   "seq": 40,
+   "name": "Rifle Aiming Idle, leaning out to his right (v0.3.9 signs)",
+   "mode": "R",
+   "loop": true,
+   "side": {
+    "Spine": 20,
+    "Head": -12
+   },
+   "step": 0.4
+  },
+  "blind_fire": {
+   "seq": 49,
+   "name": "Fire Rifle (While Crouched), the rifle held up over the top, his head down (v0.3.9 signs)",
+   "mode": "R",
+   "loop": true,
+   "lean": {
+    "Spine": 10,
+    "Neck": 18
+   },
+   "raise": [
+    0.42,
+    0.02
+   ]
+  },
+  "signal": {
+   "seq": 12,
+   "name": "Rifle Idle, legs; Military Signaling 0267 above, an arm up (v0.3.9 signs)",
+   "mode": "L",
+   "loop": false,
+   "travel": "none",
+   "upper": {
+    "seq": 267,
+    "frames": [
+     22,
+     74
+    ],
+    "mode": "L"
+   },
+   "length": "upper"
+  },
+  "signal_b": {
+   "seq": 12,
+   "name": "Rifle Idle, legs; Military Signaling 0273 above, forward (v0.3.9 signs)",
+   "mode": "L",
+   "loop": false,
+   "travel": "none",
+   "upper": {
+    "seq": 273,
+    "frames": [
+     22,
+     84
+    ],
+    "mode": "L"
+   },
+   "length": "upper"
+  },
+  "signal_c": {
+   "seq": 12,
+   "name": "Rifle Idle, legs; Military Signaling 0289 above, down twice (v0.3.9 signs)",
+   "mode": "L",
+   "loop": false,
+   "travel": "none",
+   "upper": {
+    "seq": 289,
+    "frames": [
+     22,
+     74
+    ],
+    "mode": "L"
+   },
+   "length": "upper"
+  },
+  "check_weapon": {
+   "seq": 170,
+   "name": "Inspecting (v0.3.9 signs)",
+   "mode": "R",
+   "loop": false,
+   "travel": "none"
+  },
+  "fidget": {
+   "seq": 55,
+   "name": "Rifle Idle, shifting about (v0.3.9 signs)",
+   "mode": "R",
+   "loop": false,
+   "travel": "none"
+  },
+  "fidget_b": {
+   "seq": 20,
+   "name": "Rifle Idle, looking round (v0.3.9 signs)",
+   "mode": "R",
+   "loop": false,
+   "travel": "none",
+   "frames": [
+    0,
+    150
+   ]
   }
  },
  "worker": {

@@ -4,18 +4,19 @@ using Dirtside.Sim;
 
 namespace Dirtside.Play;
 
-/// <summary>One line of a label. v0.1.1 (cards, A4): Price: a price drawn as icons after the words ([iron] x20 [clock] 20 s), Seconds the time in it (0: none); null: words only. Have: what is in store (a number red while there is less, A4.4); null: not asked.</summary>
-public readonly record struct LabelLine(string Text, Vector4 Ink, float Size = 14, Cost? Price = null, float Seconds = 0, Func<Good, int>? Have = null)
+/// <summary>One line of a label. v0.1.1 (cards, A4): Price: a price drawn as icons after the words ([iron] x20 [clock] 20 s), Seconds the time in it (0: none); null: words only. Have: what is in store (a number red while there is less, A4.4); null: not asked. Icon: v0.3.9 (v039-signs): a picture of the sheet before the words, or alone.</summary>
+public readonly record struct LabelLine(string Text, Vector4 Ink, float Size = 14, Cost? Price = null, float Seconds = 0, Func<Good, int>? Have = null, string? Icon = null)
 {
+    private float Pic(Func<string, bool>? has) => Icon is { } i && has?.Invoke(i) == true ? Size * 1.15f + (Text == "" ? 0 : 5) : 0;
     /// <summary>The line's width in points: the words, and the price row after them.</summary>
     public float Wide(Func<string, float, float> measure, Func<string, bool>? has)
     {
-        var w = Text == "" ? 0 : measure(Text, Size); if (Price is not { } p) return w; return w + (Text == "" ? 0 : Size * 0.5f) + CostCard.RowWide(p, Size, Seconds, 0, measure, has);
+        var w = Pic(has) + (Text == "" ? 0 : measure(Text, Size)); if (Price is not { } p) return w; return w + (Text == "" ? 0 : Size * 0.5f) + CostCard.RowWide(p, Size, Seconds, 0, measure, has);
     }
     /// <summary>Draws the line with its top left there.</summary>
     public void Draw(IUi ui, Vector2 at, float fade, Func<string, float, float> measure, Func<string, bool>? has)
     {
-        var ink = Ink with { W = Ink.W * fade }; if (Text != "") ui.TextAt(at, Text, ink, Size); if (Price is not { } p) return;
+        var ink = Ink with { W = Ink.W * fade }; if (Pic(has) is var pic and > 0) { ui.Icon(Icon!, at, Size * 1.15f, new Vector4(1, 1, 1, fade)); at.X += pic; } if (Text != "") ui.TextAt(at, Text, ink, Size); if (Price is not { } p) return;
         var x = at.X + (Text == "" ? 0 : measure(Text, Size) + Size * 0.5f); CostCard.Row(ui, new Vector2(x, at.Y), p, Size, Have, Seconds, 0, measure, has, ink);
     }
 }
@@ -48,7 +49,7 @@ public sealed class Labels
     /// <param name="bar">0..1: a bar of health under the words. Below 0: none.</param>
     public void Say(string key, Vector2 at, int weight, ReadOnlySpan<LabelLine> lines, Vector4 edge = default, float bar = -1, float fade = 1)
     {
-        if (!_by.TryGetValue(key, out var o)) _by[key] = o = new One { Key = key }; if (o.Frame != _frame) { o.Frame = _frame; o.Lines.Clear(); o.At = at; o.Weight = weight; o.Edge = edge; o.Bar = bar; o.Fade = fade; _now.Add(o); } else { o.Weight = Math.Max(o.Weight, weight); if (bar >= 0) o.Bar = bar; if (edge.W > 0) o.Edge = edge; o.Fade = MathF.Max(o.Fade, fade); } foreach (var l in lines) if (l.Text != "" || l.Price is not null) o.Lines.Add(l);
+        if (!_by.TryGetValue(key, out var o)) _by[key] = o = new One { Key = key }; if (o.Frame != _frame) { o.Frame = _frame; o.Lines.Clear(); o.At = at; o.Weight = weight; o.Edge = edge; o.Bar = bar; o.Fade = fade; _now.Add(o); } else { o.Weight = Math.Max(o.Weight, weight); if (bar >= 0) o.Bar = bar; if (edge.W > 0) o.Edge = edge; o.Fade = MathF.Max(o.Fade, fade); } foreach (var l in lines) if (l.Text != "" || l.Price is not null || l.Icon is not null) o.Lines.Add(l);
     }
     /// <summary>One line over a place on the land, if it is on the window.</summary>
     public void Say(IUi paper, string key, Vector2 map, float lift, int weight, string text, Vector4 ink, float size = 14) { if (paper is not Ui ui) { paper.Word(map, lift, text, ink, size); return; } if (ui.Project is { } p && p(map, lift, out var at) && at.X > -50 && at.Y > -20 && at.X < ui.Size.X + 50 && at.Y < ui.Size.Y + 50) Say(key, at, weight, [new LabelLine(text, ink, size)]); }
