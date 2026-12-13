@@ -19,7 +19,7 @@ public sealed partial class BattleSim
     private void SceneAirNow(SpectateStage st)
     {
         if (st.Air is not { } a) return; if (_tick % 5 == 0) { SceneGuard(st); SceneHunts(a, st.Plan.Air.Rocket); } if (_tick % ISimView.TicksPerSecond != 0) { SceneNext(st, a); return; }
-        if (_tick >= a.NextFleet) { a.NextFleet = _tick + Ticks(st.Plan.Air.Again); SceneFleet(st); } SceneTurns(st); SceneRocket(st); SceneLifted(st);
+        if (_tick >= a.NextFleet) { a.NextFleet = _tick + Ticks(st.Plan.Air.Again); SceneFleet(st); } SceneTurns(st); SceneRocket(st); SceneLifted(st); SceneTunnels(st); /* v0.3.11 (v0311-spectate) */
     }
 
     /// <summary>The steps' work for this tick: one more place for the strike that looks for one, or else the next step whose second has come. Each is looked at once a second; with many due at once it may be a little later.</summary>
@@ -31,7 +31,7 @@ public sealed partial class BattleSim
             var n = (a.First + m) % a.Does.Length; if (_tick < a.Due[n] || _tick < a.Look[n]) continue; a.First = n + 1; a.Look[n] = _tick + ISimView.TicksPerSecond; if (a.Since[n] < 0) a.Since[n] = _tick; var t = st.Plan.Air.Steps[n]; var done = a.Does[n] switch
             {
                 SceneDoes.Strike => SceneStrike(st, a, t, n), SceneDoes.Cover => SceneCover(st, t), SceneDoes.Lift => SceneLift(st, t, n), SceneDoes.Medics => SceneMedics(a, t),
-                SceneDoes.Answer => SceneAnswer(a, t), SceneDoes.RocketBug => SceneRocketComes(st, SceneWaited(a, n) > st.Plan.Air.Rocket.Alone), SceneDoes.Wounded => SceneWounded(st), _ => true
+                SceneDoes.Answer => SceneAnswer(a, t), SceneDoes.RocketBug => SceneRocketComes(st, SceneWaited(a, n) > st.Plan.Air.Rocket.Alone), SceneDoes.Wounded => SceneWounded(st), SceneDoes.Orbit => SceneOrbit(st, a, t, n), SceneDoes.Nest => SceneNestComes(st, t), _ => true
             };
             if (a.Seeks < 0) SceneLooked(st, a, n, done); return;
         }
@@ -252,7 +252,7 @@ public sealed partial class BattleSim
             if (SceneRocketAt(a) is var i and >= 0) { if (_houses[_b[i].Group] is { } h) GiveHouse(h, new Told(OrderKind.Move, 0, at.X, at.Y)); }
             else
             {
-                var k = RaiseHouse(r.Size, SeamOf(_dice.Below(64)), at.X, at.Y, -1, NestSnuffer); if (k < 0) return false; SceneRaised(k); var h = _houses[k]; h.Awake = true; i = SnufferOf(h); if (i < 0) { if (SceneJoins(st, k) is var plain and >= 0) SceneAtLine(st, plain); return true; } a.Rocket = _b[i].Id; a.Nest = k; GiveHouse(h, new Told(OrderKind.Move, 0, at.X, at.Y)); h.Because = Why.PlanOrdered;
+                if (!SceneRoom(st, r.Size)) return false; var k = RaiseHouse(r.Size, SeamOf(_dice.Below(64)), at.X, at.Y, -1, NestSnuffer); if (k < 0) return false; SceneRaised(k); var h = _houses[k]; h.Awake = true; i = SnufferOf(h); if (i < 0) { if (SceneJoins(st, k) is var plain and >= 0) SceneAtLine(st, plain); return true; } a.Rocket = _b[i].Id; a.Nest = k; GiveHouse(h, new Told(OrderKind.Move, 0, at.X, at.Y)); h.Because = Why.PlanOrdered;
             }
             a.Home = a.Fell = false; a.Worn = 0; a.Until = _tick + Ticks(r.Stays); a.Grows = 0; a.WornAt = _tick; if (goat >= 0) SceneGoesFor(a, goat); return true;
         }

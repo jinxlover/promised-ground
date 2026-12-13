@@ -176,9 +176,31 @@ public sealed partial class BattleSim
     private Vector2 LineSpot(Structure s, Squad q, int slot)
     {
         var g = q.I; var k = (uint)g < (uint)_stretchOf.Length && _stretchSite[g] == s.Number ? _stretchOf[g] : -1; var side = MathF.Max(0.5f, _d.Builders.DigSide);
-        if (k < 0) k = StretchOfMetre(s, s.Long / 2); var rank = 0; var able = 0; for (var m = 0; m < q.Count; m++) { if (!_b[q.First + m].Able) continue; if (m < slot) rank++; able++; } // his place among the men standing
+        var rank = 0; var able = 0; for (var m = 0; m < q.Count; m++) { if (!_b[q.First + m].Able) continue; if (m < slot) rank++; able++; } // his place among the men standing
+        if (k < 0 && s.Built >= 1 && IsWallLine(s)) // v0.3.11 (v0311-spectate): at the hole in it, all of them behind it, each team in rows of its own: whoever stands in the hole keeps it open, and two teams on the same spots push each other into it
+        {
+            var row = 0; for (var o = 0; o < g; o++) if (_squads[o] is { Trade: Trade.Engineers, Able: > 0 } m && m.Site == s.Number) row++;
+            return LinePoint(s, Math.Clamp(MendMetre(s) + (rank - (able - 1) * 0.5f) * MathF.Max(0.5f, _d.Builders.ManGap) * 0.6f, 0, s.Long), -s.Out * (side + 1 + (rank & 1) * 0.9f + Math.Min(row, 3) * 1.8f));
+        }
+        if (k < 0) k = StretchOfMetre(s, s.Long / 2);
         var pairs = q.Trade == Trade.Soldiers; var i = pairs ? rank >> 1 : rank; var count = pairs ? (able + 1) / 2 : able;
         var helper = s.Claims[k] != 0 && s.Claims[k] != g + 1; var t = ManMetre(s, k, i, Math.Max(1, count), helper); return LinePoint(s, t, WorkAside(s, rank, helper, side)); /* v0310-strip: spread over a strip */
+    }
+
+    /// <summary>v0.3.11 (v0311-spectate): the metre of a finished wall where it is mended: a breached crib with room to stand behind it, else a hurt one, else the place nearest its middle with nothing on it. It was always the middle: where a tower stands there nobody could get
+    /// to it, and the wall was never mended. Any thread: reads the book and the ground.</summary>
+    private float MendMetre(Structure s)
+    {
+        var side = -s.Out * MathF.Max(0.5f, _d.Builders.DigSide); bool Room(float t) { var p = LinePoint(s, t, side); return !_g.Stuck(p.X, p.Y); }
+        if (_def is { } bk && bk.Owner[s.Slot] == s.Number)
+        {
+            var hurt = -1f; for (var p = bk.First[s.Slot]; p < bk.First[s.Slot] + bk.Count[s.Slot]; p++)
+            {
+                if (bk.State[p] is DefenceBook.Unlaid or DefenceBook.Gap or DefenceBook.Whole || !Room(bk.At[p])) continue; if (!Standing(bk, p)) return bk.At[p]; if (hurt < 0) hurt = bk.At[p];
+            }
+            if (hurt >= 0) return hurt;
+        }
+        for (var m = 0; m <= (int)(s.Long / 2); m++) { if (Room(s.Long / 2 + m)) return s.Long / 2 + m; if (Room(s.Long / 2 - m)) return s.Long / 2 - m; } return s.Long / 2;
     }
 
     /// <summary>Where a team gathers at line s for its stretch: beside its dig front. Any thread.</summary>
@@ -188,12 +210,12 @@ public sealed partial class BattleSim
         var front = StretchFront(s, k, out var way); return LinePoint(s, front + way * 2, 3);
     }
 
-    /// <summary>The front of the stretch of s nearest x, z that is still to be dug (any, claimed or not), 3 m aside. A finished line: its middle.</summary>
+    /// <summary>The front of the stretch of s nearest x, z that is still to be dug (any, claimed or not), 3 m aside. A finished line: its middle; a wall where it is mended (MendMetre).</summary>
     private Vector2 LineWorkAt(Structure s, float x, float z)
     {
         var n = StretchCount(s); var best = -1f; var bd = float.MaxValue; var p = new Vector2(x, z);
         for (var k = 0; k < n; k++) { if (StretchDone(s, k)) continue; var f = StretchFront(s, k, out _); var d = Vector2.DistanceSquared(LinePoint(s, f, 0), p); if (d < bd) { bd = d; best = f; } }
-        return LinePoint(s, best < 0 ? s.Long / 2 : best, 3);
+        return LinePoint(s, best >= 0 ? best : s.Built >= 1 && IsWallLine(s) ? MendMetre(s) /* v0.3.11 (v0311-spectate) */ : s.Long / 2, 3);
     }
 
     /// <summary>A line is dug or heaped stretch by stretch, a piece of 2 m at a time from the end each was begun at, as far as each is dug; a finished line everywhere.

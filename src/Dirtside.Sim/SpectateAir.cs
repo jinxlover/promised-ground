@@ -57,12 +57,16 @@ public sealed partial record SpectatePlan
     {
         [JsonPropertyName("_")] public string? Note { get; init; }
         public float At { get; init; } public float Every { get; init; } public float Patience { get; init; } = 60; public string? Call { get; init; } public string? Air { get; init; }
+        /// <summary>v0.3.11 (v0311-spectate): a nest put down Ahead and Across of the wall: "hill" (a Hill bug and its nest of Size, sent at the wall), "flight" (Bomber bugs, sent over our guns), "tunnel" (a Tunnel bug of a nest that is there digs to
+        /// come up Back metres behind the wall). Never more than Most at once. Call may also be "shelling", "bombing" (over the thickest bugs), "supply", "weapons" or "plug": the ship in orbit.</summary>
+        public string? Nest { get; init; } public int Size { get; init; } = 60; public int Most { get; init; } = 1;
         public string[] Loads { get; init; } = []; public int Sparrows { get; init; } = 1; public float From { get; init; } = 60; public float To { get; init; } = 250; public float Wide { get; init; } = 400; public float Clear { get; init; } = 6; public bool Sure { get; init; } public bool RocketBug { get; init; }
         public float Ahead { get; init; } public float Across { get; init; } public float Round { get; init; } = 60; public string Way { get; init; } = "land"; public float Behind { get; init; } = 330; public float Back { get; init; } = 30; public float After { get; init; } = 5;
     }
 
     /// <summary>The battle after its last wave, for as long as somebody watches. A wave every Every seconds: one nest of Size for each MenPerNest of our riflemen on their feet, Least to Nests of them, Fire of them fire nests, put down Out
     /// metres ahead and Wide across; not while more than BugsMost of the waves' bugs live, but after WaitMost seconds it comes unless more than BugsTop do.
+    /// v0.3.11 (v0311-spectate): LivingMost: no wave and no nest of the script's is put down that would bring all the living of both sides over so many: a wave comes with fewer nests.
     /// From second From on, with fewer than MenLeast riflemen left the bugs draw off to Draw metres ahead of the line (in three rows, DrawRow metres apart), until MenBack are there again (Shortest seconds at least, Lull at most; not again within Fights seconds); meanwhile a
     /// squad comes out of the ship every Relief seconds for the empty posts.
     /// Stores: every Stores seconds the ship's stores are filled up, a hangar's when it holds less than HangarLow of its room, the ship's health is kept over ShipLeast, and it makes labourers and Engineers when fewer than Hands and Teams
@@ -72,7 +76,7 @@ public sealed partial record SpectatePlan
     {
         [JsonPropertyName("_")] public string? Note { get; init; }
         public float Every { get; init; } = 80; public int Nests { get; init; } = 8; public int Least { get; init; } = 2; public float MenPerNest { get; init; } = 45; public int Size { get; init; } = 125; public int Fire { get; init; } = 2; public float Out { get; init; } = 380; public float Wide { get; init; } = 480;
-        public int BugsMost { get; init; } = 1400; public float WaitMost { get; init; } = 200; public int BugsTop { get; init; } = 2800; public float From { get; init; } = 150; public int MenLeast { get; init; } = 130; public int MenBack { get; init; } = 280; public float Draw { get; init; } = 650; public float DrawRow { get; init; } = 60; public float Shortest { get; init; } = 40; public float Lull { get; init; } = 240; public float Fights { get; init; } = 90; public float Relief { get; init; } = 12;
+        public int BugsMost { get; init; } = 1400; public float WaitMost { get; init; } = 200; public int BugsTop { get; init; } = 2800; public int LivingMost { get; init; } = 3400; public float From { get; init; } = 150; public int MenLeast { get; init; } = 130; public int MenBack { get; init; } = 280; public float Draw { get; init; } = 650; public float DrawRow { get; init; } = 60; public float Shortest { get; init; } = 40; public float Lull { get; init; } = 240; public float Fights { get; init; } = 90; public float Relief { get; init; } = 12;
         public float Stores { get; init; } = 20; public float HangarLow { get; init; } = 0.35f; public float ShipLeast { get; init; } = 0.9f; public int Hands { get; init; } = 40; public int Teams { get; init; } = 3; public float Tanks { get; init; } = 75; public float Pits { get; init; } = 60; public int Mortars { get; init; } = 8; public int Howitzers { get; init; } = 6; public float ClearBack { get; init; } = 60; public float TankOut { get; init; } = 55; public int PitRows { get; init; } = 3;
     }
 
@@ -85,8 +89,8 @@ public sealed partial record SpectatePlan
         if (r.Out < 100 || r.Size is < 20 or > 125 || r.Stays < 10 || r.Darts < 1 || r.Boxes < 0 || r.Worn is <= 0 or > 1 || r.WornEvery < 5 || r.Alone < 0 || r.Step < 0 || r.Clear < 0 || r.Within is <= 0 or > 1 || r.Beyond < 0 || w.Step < 0 || w.Health < 1 || w.Squad is < 1 or > 12 || w.Many < 0) return "air's Rocket bug or its wounded are out of reason";
         foreach (var t in a.Steps)
         {
-            if (t.Call is null == t.Air is null) return $"the air step at {t.At} s must do exactly one of call, air"; if (t.At < 0 || t.Every < 0 || t.Patience < 0 || t.Sparrows is < 1 or > 4 || t.To < t.From || t.Wide < 25 || t.Round < 1 || t.After < 0 || !float.IsFinite(t.Ahead + t.Across + t.Clear)) return $"the air step at {t.At} s is out of reason";
+            if ((t.Call is null ? 0 : 1) + (t.Air is null ? 0 : 1) + (t.Nest is null ? 0 : 1) != 1) return $"the air step at {t.At} s must do exactly one of call, air, nest"; if (t.Size is < 1 or > 125 || t.Most < 1) return $"the air step at {t.At} s: its nest is out of reason"; if (t.At < 0 || t.Every < 0 || t.Patience < 0 || t.Sparrows is < 1 or > 4 || t.To < t.From || t.Wide < 25 || t.Round < 1 || t.After < 0 || !float.IsFinite(t.Ahead + t.Across + t.Clear)) return $"the air step at {t.At} s is out of reason";
         }
-        return g.Every < 5 || g.Nests < 1 || g.Least < 0 || g.MenPerNest < 1 || g.Size < 20 || g.Fire < 0 || g.Out < 30 || g.Wide < 0 || g.BugsMost < 0 || g.BugsTop < g.BugsMost || g.DrawRow < 0 || g.TankOut < 0 || g.PitRows is < 1 or > 10 || g.WaitMost < 0 || g.Draw < 100 || g.Lull < g.Shortest || g.Relief < 1 || g.Stores < 1 || g.HangarLow is < 0 or > 1 || g.ShipLeast is < 0 or > 1 || g.Tanks < 1 || g.Pits < 1 || g.ClearBack < 0 || g.Hands < 0 || g.Teams < 0 ? "goesOn is out of reason" : "";
+        return g.LivingMost < 500 || g.Every < 5 || g.Nests < 1 || g.Least < 0 || g.MenPerNest < 1 || g.Size < 20 || g.Fire < 0 || g.Out < 30 || g.Wide < 0 || g.BugsMost < 0 || g.BugsTop < g.BugsMost || g.DrawRow < 0 || g.TankOut < 0 || g.PitRows is < 1 or > 10 || g.WaitMost < 0 || g.Draw < 100 || g.Lull < g.Shortest || g.Relief < 1 || g.Stores < 1 || g.HangarLow is < 0 or > 1 || g.ShipLeast is < 0 or > 1 || g.Tanks < 1 || g.Pits < 1 || g.ClearBack < 0 || g.Hands < 0 || g.Teams < 0 ? "goesOn is out of reason" : "";
     }
 }

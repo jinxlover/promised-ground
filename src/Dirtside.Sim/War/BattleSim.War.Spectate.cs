@@ -26,6 +26,8 @@ public sealed partial class BattleSim
     private sealed class SpectateStage(SpectatePlan plan) : IDoor
     {
         public readonly SpectatePlan Plan = plan; public Vector2 Mid, Ahead, Across; public float Long; public int Wave; public long NextBarrage, NextShells; public bool Advanced;
+        /// <summary>v0.3.11 (v0311-spectate): the fortress's places (BattleSim.War.SpectateFort.cs), the one looked at first next time and when; the Ox tanks' sallies so far, how far out this one goes, and the second of the next order.</summary>
+        public FortSpot[] Fort = []; public int FortLook, Sally; public long NextFort; public float SallyFar, NextSally; public float[] OxDue = []; /* by squad: the tick its team may be led out again (SceneOut) */ public long[] TeamDue = []; /* by tunnel: the first hole of the one a nest was sent through (SceneTunnels) */ public int[] Through = [];
         public readonly List<int> Ox = [], Howitzers = []; public bool Speaking; public IDoor? Inner;
         /// <summary>v0.1.6 (item 10a): the waves' nests (house numbers; -1 gone) and what each is sent at: Aim 0 its spot on the line, 1 a man (Ref: his body), 2 a building (Ref: its number), 3 the ship.</summary>
         public int[] Nest = [], Ref = []; public byte[] Aim = []; public int Nests; public long NextPress;
@@ -51,20 +53,22 @@ public sealed partial class BattleSim
     {
         if (_w is null || _tick != 0 || _stage is not null) throw new InvalidOperationException("A spectate battle is staged once, on a new war.");
         var pl = _w.Planet; var ship = new Vector2(pl.ShipX, pl.ShipZ); var ahead = Vector2.Normalize(new Vector2(pl.HiveX, pl.HiveZ) - ship); var across = new Vector2(-ahead.Y, ahead.X);
-        var st = new SpectateStage(p) { Ahead = ahead, Across = across, Long = p.Trenches[0].Long }; var step = MathF.Max(5, p.War.Step);
+        var st = new SpectateStage(p) { Ahead = ahead, Across = across, Long = p.Fort.Line, NextSally = p.Advance.At }; var step = MathF.Max(5, p.War.Step);
         var found = false; for (var k = 0; k < 80 && !found; k++) { st.Mid = ship + ahead * (p.War.Out + (k + 1) / 2 * step * (k % 2 == 0 ? 1 : -1)); found = Clear(st); }
         if (!found) throw new InvalidDataException($"spectate.json: no dry, free ground for the line near {p.War.Out} m from the ship on seed {p.Seed}");
         _stage = st; Door = Door; // whatever door there was stands behind the script's
         ShowAll = true; // a watcher sees the whole battle: every wave from where it is put down, at night too (the fog is the player's, and nobody plays here)
         float yawAhead = MathF.Atan2(ahead.X, ahead.Y), yawAcross = MathF.Atan2(across.X, across.Y);
-        var posts = 0; foreach (var t in p.Trenches) posts += t.Squads; foreach (var e in p.Economy.Steps) posts += e.Squads * e.Many;
-        st.PostX = new float[posts]; st.PostZ = new float[posts]; st.PostSquad = new int[posts]; st.PostId = new int[posts]; st.PostLine = new int[posts]; var nests = _houses.Length; /* v0.3.10 (v0310-spectate): as many as there can be; a dead one's entry is used again (SceneJoins) */
+        var posts = 0; foreach (var t in p.Trenches) posts += t.Squads; foreach (var i in p.Fort.Parts) posts += i.Squads * i.At.Length; /* v0.3.11 (v0311-spectate) */ foreach (var e in p.Economy.Steps) posts += e.Squads * e.Many;
+        st.PostX = new float[posts]; st.PostZ = new float[posts]; st.PostSquad = new int[posts]; st.PostId = new int[posts]; st.PostLine = new int[posts];
+        foreach (var name in p.HumansKnow) { if (MakeNamed(name) < 0 || _d.Makes[MakeNamed(name)].Made != Made.Research) throw new InvalidDataException($"spectate.json humansKnow: \"{name}\" is not a research in war.json"); _w.Known.Add(name); } // v0.3.3 (v033-ages): the age steps, known from the start; v0.3.11 (v0311-spectate): before anything is built, with all that the fortress is made of
+        var nests = _houses.Length; /* v0.3.10 (v0310-spectate): as many as there can be; a dead one's entry is used again (SceneJoins) */
         st.Nest = new int[nests]; st.Ref = new int[nests]; st.Aim = new byte[nests]; Economy(st);
         foreach (var t in p.Trenches)
         {
-            var c = st.Mid - ahead * t.Back; var line = Place(TrenchKind(), c.X, c.Y, yawAcross, 0f) ?? throw new InvalidOperationException("No room for a trench line"); line.Long = t.Long; line.Built = 1; Lay(line);
+            var c = st.Mid - ahead * t.Back + across * t.Across; var kits = FortKits(t.Kits); var line = Place(TrenchKind(), c.X, c.Y, yawAcross, 0f) ?? throw new InvalidOperationException("No room for a trench line"); line.Long = t.Long; line.Built = 1; Lay(line);
             var gap = t.Long / Math.Max(1, t.Squads);
-            for (var i = 0; i < t.Squads; i++) { var at = c + across * (-t.Long / 2 + (i + 0.5f) * gap); var k = RaiseSquad(Trade.Soldiers, _d.Squads.Size, at.X, at.Y); if (k < 0) throw new InvalidOperationException("No room for another squad"); Say(new Told(OrderKind.Move, k, at.X, at.Y)); Post(st, at, k, -1); }
+            for (var i = 0; i < t.Squads; i++) { var at = c + across * (-t.Long / 2 + (i + 0.5f) * gap); var k = RaiseSquad(Trade.Soldiers, _d.Squads.Size, at.X, at.Y); if (k < 0) throw new InvalidOperationException("No room for another squad"); if (kits.Length > 0) SceneKit(_squads[k], kits[i % kits.Length]); Say(new Told(OrderKind.Move, k, at.X, at.Y)); Post(st, at, k, -1); }
         }
         void Row(string kind, int many, float back, float gap, Action<Structure> each)
         {
@@ -72,13 +76,12 @@ public sealed partial class BattleSim
         }
         Row("howitzer_pit", p.Guns.Howitzers, p.Guns.HowitzersBack, p.Guns.Gap, s => { if (s.Tube >= 0) _tubes[s.Tube].Rounds = _d.Howitzer.Rounds; });
         Row("mortar_pit", p.Guns.Mortars, p.Guns.MortarsBack, p.Guns.Gap, s => { if (s.Tube >= 0) _tubes[s.Tube].Rounds = _d.Mortar.Rounds; });
-        Vehicles("ox", p.Tanks.Ox, p.Tanks.OxBack, p.Tanks.Gap); Vehicles("howitzer_tank", p.Tanks.HowitzerTanks, p.Tanks.HowitzerTanksBack, p.Tanks.Gap);
+        SceneFortLaid(st); /* v0.3.11 (v0311-spectate) */ Vehicles("ox", p.Tanks.Ox, p.Tanks.OxBack, p.Tanks.Gap); Vehicles("howitzer_tank", p.Tanks.HowitzerTanks, p.Tanks.HowitzerTanksBack, p.Tanks.Gap);
         foreach (var r in _w.Rides) if (r.Lift != Lift.None) { if (r.BattleTank) st.Ox.Add(r.Squad); else if (r.GunTank) st.Howitzers.Add(r.Squad); }
         foreach (var name in p.Switches) Say(new Cheat(Enum.Parse<CheatKind>(name), 1));
         // v0.1.7: the Hive starts this battle knowing what spectate.json hiveKnows names (every lesson in hive.json: all it can learn), as if each were learnt now. Only here; a war learns them from its losses.
         var lessons = _d.Hive.Lessons ?? []; var of = LessonOf();
         foreach (var name in p.HiveKnows) { var k = Array.FindIndex(lessons, l => string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase)); if (k < 0 || of[k] < 0) throw new InvalidDataException($"spectate.json hiveKnows: \"{name}\" is not a lesson in hive.json"); Learnt((Lesson)of[k], lessons[k].Shown); }
-        foreach (var name in p.HumansKnow) { if (MakeNamed(name) < 0 || _d.Makes[MakeNamed(name)].Made != Made.Research) throw new InvalidDataException($"spectate.json humansKnow: \"{name}\" is not a research in war.json"); _w.Known.Add(name); } // v0.3.3 (v033-ages): the age steps, known from the start
         st.NextBarrage = Ticks(p.Barrage.Every); st.NextShells = Ticks(p.TankShells); st.NextPress = Ticks(p.Press.Every); st.NextReplace = Ticks(p.Economy.Replace.From); SceneLays(st); /* v0.3.10 (v0310-spectate): the airfield, last, on what is left of the land */
     }
 
@@ -111,8 +114,8 @@ public sealed partial class BattleSim
     {
         var p = st.Plan; var edge = _g.Half - 60;
         bool Free(Vector2 v) => MathF.Abs(v.X) < edge && MathF.Abs(v.Y) < edge && !_g.Stuck(v.X, v.Y) && _g.Water(v.X, v.Y) <= 0;
-        bool Line(float back, float wide) { var c = st.Mid - st.Ahead * back; for (var s = -wide / 2; s <= wide / 2; s += 4) if (!Free(c + st.Across * s)) return false; return true; }
-        foreach (var t in p.Trenches) if (!Line(t.Back, t.Long + 8)) return false;
+        bool Line(float back, float wide, float across = 0) { var c = st.Mid - st.Ahead * back + st.Across * across; for (var s = -wide / 2; s <= wide / 2; s += 4) if (!Free(c + st.Across * s)) return false; return true; }
+        foreach (var t in p.Trenches) if (!Line(t.Back, t.Long + 8, t.Across)) return false; if (!Line(0, p.Fort.Line + 8) || !Line(-3, p.Fort.Line + 8)) return false; /* v0.3.11 (v0311-spectate): the wall and its ditch */
         return Line(p.Guns.HowitzersBack, p.Guns.Howitzers * p.Guns.Gap + 8) && Line(p.Guns.MortarsBack, p.Guns.Mortars * p.Guns.Gap + 8) && Line(p.Tanks.OxBack, p.Tanks.Ox * p.Tanks.Gap + 12) && Line(p.Tanks.HowitzerTanksBack, p.Tanks.HowitzerTanks * p.Tanks.Gap + 12);
     }
 
@@ -124,7 +127,7 @@ public sealed partial class BattleSim
         var yaw = MathF.Atan2(st.Ahead.X, st.Ahead.Y); var off = _d.Buildings[works].HalfDeep + 10; var c = st.Mid - st.Ahead * back;
         for (var i = 0; i < many; i++)
         {
-            var at = c + st.Across * ((i - (many - 1) / 2f) * gap); var from = at - st.Ahead * off; // RaiseVehicle puts it so far ahead of the works
+            var at = raises == "ox" ? OxPlace(st, i, false) : c + st.Across * ((i - (many - 1) / 2f) * gap); var from = at - st.Ahead * off; // RaiseVehicle puts it so far ahead of the works
             var s = new Structure { Slot = -1, Number = -1, Kind = works, Side = Side.Humans, X = from.X, Z = from.Y, Yaw = yaw, Built = 1, Recipe = recipe, RallyX = at.X, RallyZ = at.Y };
             RaiseVehicle(s); if (s.Why != "") throw new InvalidOperationException($"spectate.json: {raises} {i + 1} of {many}: {s.Why}");
         }
@@ -135,7 +138,7 @@ public sealed partial class BattleSim
     {
         var st = _stage!; var p = st.Plan; var now = _tick * Dt;
         if (_tick % ISimView.TicksPerSecond == 0) SceneGoesOn(st, now); /* v0.3.10 (v0310-spectate): lulls put the waves off, and more come after the last */ for (; st.Wave < p.Waves.Length && !st.On.Ebb && p.Waves[st.Wave].At + st.On.Late <= now; st.Wave++) PutWave(p.Waves[st.Wave]);
-        if (!st.Advanced && now >= p.Advance.At) { st.Advanced = true; SceneTankList(st); foreach (var k in st.Ox) { var q = _squads[k]; var to = new Vector2(q.X, q.Z) + st.Ahead * (p.Tanks.OxBack + p.Advance.Out); Say(new Told(OrderKind.Move, k, to.X, to.Y)); } }
+        if (_tick % ISimView.TicksPerSecond == 0) SceneSally(st, now); if (_tick >= st.NextFort) { st.NextFort = _tick + Ticks(p.Fort.Every); SceneFortKept(st); } // v0.3.11 (v0311-spectate)
         if (_tick >= st.NextShells) { st.NextShells = _tick + Ticks(p.TankShells); for (var i = 0; i < _w!.Rides.Length; i++) { ref var r = ref _w.Rides[i]; if (r.Lift == Lift.None) continue; if (r.BattleTank) r.Shells = Math.Max(r.Shells, _d.BattleTank.Shells); else if (r.GunTank) r.Shells = Math.Max(r.Shells, _d.GunTank.Shells); } }
         if (_tick >= st.NextBarrage) st.NextBarrage = _tick + Ticks(Barrage() ? p.Barrage.Every : p.Barrage.Retry);
         if (_tick >= st.NextPress) { st.NextPress = _tick + Ticks(p.Press.Every); Press(); } // v0.1.6 (item 10a)
@@ -147,12 +150,12 @@ public sealed partial class BattleSim
     /// <summary>A wave's nests stand across the way in front of the line and are sent at the part of the line before them.</summary>
     private void PutWave(SpectatePlan.WavePart w)
     {
-        var st = _stage!; var fires = w.Fire; var every = w.Fire > 0 ? Math.Max(1, w.Nests / w.Fire) : int.MaxValue; var edge = _g.Half - 30;
-        for (var n = 0; n < w.Nests; n++)
+        var st = _stage!; SceneRoom(st, 0); var nests = Math.Min(w.Nests, (st.Plan.GoesOn.LivingMost - st.On.Living) / Math.Max(1, w.Size)); if (nests <= 0) return; /* v0.3.11 (v0311-spectate): as many as there is room for (goesOn.livingMost), spread over the whole width all the same */ var fires = Math.Min(w.Fire, nests); var every = fires > 0 ? Math.Max(1, nests / fires) : int.MaxValue; var edge = _g.Half - 30;
+        for (var n = 0; n < nests; n++)
         {
-            var side = w.Nests == 1 ? 0 : w.Wide * ((n + 0.5f) / w.Nests - 0.5f); var at = st.Mid + st.Ahead * w.Out + st.Across * side; at = Vector2.Clamp(at, new Vector2(-edge), new Vector2(edge));
+            var side = nests == 1 ? 0 : w.Wide * ((n + 0.5f) / nests - 0.5f); var at = st.Mid + st.Ahead * w.Out + st.Across * side; at = Vector2.Clamp(at, new Vector2(-edge), new Vector2(edge));
             var fire = fires > 0 && n % every == every / 2; if (fire) fires--;
-            var k = RaiseHouse(w.Size, SeamOf(_dice.Below(64)), at.X, at.Y, -1, fire ? NestFire : NestMixed); /* v0.3.3 (contract): a nest kind */ if (k < 0) return; /* the war is full of bugs: the rest of the wave stays away */ SceneRaised(k);
+            if (!SceneRoom(st, w.Size)) return; var k = RaiseHouse(w.Size, SeamOf(_dice.Below(64)), at.X, at.Y, -1, fire ? NestFire : NestMixed); /* v0.3.3 (contract): a nest kind */ if (k < 0) return; /* the war is full of bugs: the rest of the wave stays away */ SceneRaised(k);
             var to = st.Mid + st.Across * Math.Clamp(side, -st.Long / 2, st.Long / 2); GiveHouse(_houses[k], new Told(OrderKind.Attack, 0, to.X, to.Y)); _houses[k].Because = Why.PlanOrdered; // v0.3.10 (issue 66): the script sent it
             SceneJoins(st, k); // v0.1.6 (item 10a): pressed on from here (Press); v0.3.10 (v0310-spectate): in the entry of one that is dead, if there is one
         }
@@ -204,6 +207,7 @@ public sealed partial class BattleSim
                 case 1: { ref readonly var b = ref _b[st.Ref[n]]; float mx = b.X - h.GoX, mz = b.Z - h.GoZ; again = !b.Able || b.Gone || b.Side != Side.Humans || mx * mx + mz * mz > arrive; break; } // dead, or gone off: after whoever is nearest now
                 case 2: again = Find(st.Ref[n]) is not { Stands: true, Side: Side.Humans }; break; // fallen: on to the next
                 case 3: again = _w!.Ship.Ruin; break; // at the ship: it stays at the ship
+                case SceneHill: again = _tick - st.Ref[n] > ISimView.TicksPerSecond && VergerOf(h) < 0; if (!again && h.Plan != Plan.Attack) { SceneAtLine(st, n); st.Aim[n] = SceneHill; st.Ref[n] = (int)_tick; } break; /* v0.3.11 (v0311-spectate): its Hill bug works along the wall; the rest go on once it is dead */
                 case SceneOff: again = false; break; // v0.3.10 (v0310-spectate): it has drawn off, until the lull is over
                 default: again = reached; break; // its spot on the line taken
             }
@@ -273,8 +277,8 @@ public sealed partial class BattleSim
             var into = st.PostLine[p] >= 0 && Find(st.PostLine[p]) is { } on && KindOf(on).Does == Purpose.Bunker ? 2 : 0; // v0.1.6 (review): a bunker's post: the squad goes in (BattleSim.War.Garrison.cs Enter)
             st.PostSquad[p] = k; st.PostId[p] = _b[_squads[k].First].Id; Say(new Told(OrderKind.Move, k, st.PostX[p], st.PostZ[p], What: into));
         }
-        if (empty == 0 || w.Ship.Ruin) return; var waiting = 0; foreach (var m in w.Ship.Queue) if (m == st.SquadMake) waiting++;
-        for (; waiting < Math.Min(empty, r.Queue); waiting++) { var was = w.Ship.Queue.Count; Say(new Told(OrderKind.Make, w.Ship.Number, What: st.SquadMake)); if (w.Ship.Queue.Count == was) break; }
+        if (empty == 0 || w.Ship.Ruin) return; var hall = SceneHall(); /* v0.3.11 (v0311-spectate): the muster hall behind the wall */ var waiting = 0; foreach (var m in hall.Queue) if (m == st.SquadMake) waiting++;
+        for (; waiting < Math.Min(empty, r.Queue); waiting++) { var was = hall.Queue.Count; Say(new Told(OrderKind.Make, hall.Number, What: st.SquadMake)); if (hall.Queue.Count == was) break; }
     }
 
     /// <summary>A rifle squad nobody's post holds, with at least least men able (one made at the ship and come to its meeting point, or one whose post fell). -1: none.</summary>
