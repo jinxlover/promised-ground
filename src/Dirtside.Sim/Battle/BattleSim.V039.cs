@@ -16,7 +16,7 @@ public sealed partial class BattleSim
     /// <summary>A squad slot raised or used again (RaiseSquad, NewSquad): nothing of v0.3.9 is left from who had it before.</summary>
     private static void Fresh039(Squad q)
     {
-        q.Split = q.Routed = false; q.RoutLeg = 0; q.RoutTo = -1; q.RoutX = q.RoutZ = 0; q.Chief = -1;
+        q.Split = q.Routed = false; q.MovedOut = 0; q.RoutLeg = 0; q.RoutTo = -1; q.RoutX = q.RoutZ = 0; q.Chief = -1;
         q.HurtAt = -100000; q.LineState = 0; q.HasLast = false; q.LastOrder = default;
         q.Manning = false; q.ManX = q.ManZ = 0; q.ManPost = -1; q.Because = Why.None; /* contract two */
     }

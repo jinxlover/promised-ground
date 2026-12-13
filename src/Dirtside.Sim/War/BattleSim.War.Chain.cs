@@ -38,6 +38,8 @@ public sealed partial class BattleSim
     private static bool OnTheMove(Squad q) => q.Order is Order.Reinforce or Order.Counter or Order.FallBack;
     /// <summary>The middle of its men on their feet, the running ones too (Squad.X leaves those out).</summary>
     private (float X, float Z) MidOf(Squad q) { float x = 0, z = 0; var n = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able) { x += _b[i].X; z += _b[i].Z; n++; } return n == 0 ? (q.X, q.Z) : (x / n, z / n); }
+    /// <summary>The same of those who follow the squad's order: men told alone stay where the player sent them. All told alone: all of them.</summary>
+    private (float X, float Z) MidOfGoing(Squad q) { float x = 0, z = 0; var n = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && !IsAlone(i)) { x += _b[i].X; z += _b[i].Z; n++; } return n == 0 ? MidOf(q) : (x / n, z / n); }
 
     partial void StepChain()
     {
@@ -60,7 +62,7 @@ public sealed partial class BattleSim
             if (q.RoutLeg == 2) { HealInYard(q); continue; }
             if (q.RoutLeg == 3 && OnTheMove(q)) q.RoutLeg = 0; // sent somewhere: no reserve any more
             if (SergeantLives(q)) continue;
-            if (!q.Routed && Standing(q) <= c.RoutShare * Filled(q))
+            if (!q.Routed && Standing(q) <= c.RoutShare * HadMen(q))
             {
                 var (mx, mz) = MidOf(q); if (NearestLed(q, c.RoutReach, true, out var to, out var man)) { q.Routed = true; JoinUp(q, to, true, _b[man].X, _b[man].Z); } else if (!ToYard(q, null, true)) { q.Routed = true; continue; }
                 Log(k, true, Side.Humans, Choice.Withdraw, Why.ManyDown, mx, mz, -1); continue;
@@ -104,7 +106,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < Infantry; k++)
         {
             var m = _squads[k]; if (was >= 0 ? m.Band != was : m != q) continue;
-            m.Band = head; if (m.Lead >= 0 && m.Lead < _b.Length && _b[m.Lead].Acting) m.Lead = -1; m.HasLast = false; m.LineState = 0; m.ToldBy = 0; m.Because = Why.LeaderDown; /* v039-think */ if (m.RoutLeg != 0) { m.RoutLeg = 0; m.Holds = false; } /* the yard's Hold is over */ if (ChainMay(m)) WalkTo(m, x, z, forced && m == q);
+            m.Band = head; if (m.Lead >= 0 && m.Lead < _b.Length && _b[m.Lead].Acting) m.Lead = -1; m.HasLast = false; m.LineState = 0; m.ToldBy = 0; m.Because = Why.LeaderDown; /* v039-think */ if (m.RoutLeg != 0) { m.RoutLeg = 0; m.Holds = false; } /* the yard's Hold is over */ if (ChainMay(m)) { if (forced && m == q) Rejoin(m, false); /* they all run, a man told alone too */ WalkTo(m, x, z, forced && m == q); }
         }
         _squads[head].Band = head; if (!forced) return; q.RallyX = x; q.RallyZ = z; q.RallyClear = false; if (q.Aide != 0) AideBack(q.I, AideHeld); // the men who run go to him too (Rallies leaves it)
     }
@@ -126,14 +128,14 @@ public sealed partial class BattleSim
         ChainSize(); var w = _w!; var (mx, mz) = MidOf(q); if (at is null) { var bd = float.MaxValue; for (var k = 0; k < w.Buildings.Count; k++) { var s = w.Buildings[k]; if (s.Side != Side.Humans || !s.Stands || KindOf(s).Does != Purpose.Hospital) continue; float dx = s.X - mx, dz = s.Z - mz, d = dx * dx + dz * dz; if (d < bd) { bd = d; at = s; } } }
         float x, z; if (at is not null) { var (dx, dz) = DoorOf(at); float ux = -MathF.Sin(at.Yaw), uz = -MathF.Cos(at.Yaw), off = MathF.Max(0, _d.Chain.Yard / 2); while (off > 1 && _g.Stuck(dx + ux * off, dz + uz * off)) off /= 2; x = dx + ux * off; z = dz + uz * off; } else if (w.Ship is { } ship) { x = ship.RallyX; z = ship.RallyZ; } else return false;
         var edge = _g.Half - 6; x = Math.Clamp(x, -edge, edge); z = Math.Clamp(z, -edge, edge); if (q.Band >= 0) { var men = Standing(q); _chMen[q.Band] -= men; _chNerve[q.Band] -= q.Nerve * men; LeaveBand(q); } if (HeadOf(q) == q.I) { _chMen[q.I] = Standing(q); _chNerve[q.I] = q.Nerve * _chMen[q.I]; }
-        q.Routed = true; q.HasLast = false; q.LineState = 0; q.RoutTo = at?.Number ?? -1; q.RoutX = x; q.RoutZ = z; q.X = mx; q.Z = mz; Go(q, x, z, forced); q.RoutLeg = 1; q.ToldBy = 0; q.Because = Why.Routed; /* v039-think */ q.RallyX = x; q.RallyZ = z; q.RallyClear = false; if (q.Aide != 0) AideBack(q.I, AideHeld); return true;
+        q.Routed = true; q.HasLast = false; q.LineState = 0; q.RoutTo = at?.Number ?? -1; q.RoutX = x; q.RoutZ = z; q.X = mx; q.Z = mz; Rejoin(q, false); /* a man told alone goes with them */ Go(q, x, z, forced); q.RoutLeg = 1; q.ToldBy = 0; q.Because = Why.Routed; /* v039-think */ q.RallyX = x; q.RallyZ = z; q.RallyClear = false; if (q.Aide != 0) AideBack(q.I, AideHeld); return true;
     }
 
     /// <summary>Leg 1, running there. The hospital fell: another, or the ship. There: they hold and are seen to. Stopped short (no way on): sent again every ten seconds.</summary>
     private void RunHome(Squad q, BattleData.ChainData c)
     {
         if (q.RoutTo >= 0 && Find(q.RoutTo) is not { Stands: true }) { ToYard(q, null, true); return; }
-        var (x, z) = MidOf(q); float dx = q.RoutX - x, dz = q.RoutZ - z;
+        var (x, z) = MidOfGoing(q); float dx = q.RoutX - x, dz = q.RoutZ - z;
         if (dx * dx + dz * dz <= c.Yard * c.Yard) { q.X = x; q.Z = z; GiveHands(q, new Told(OrderKind.Hold, q.I, x, z), x, z); q.Forced = false; q.RoutLeg = 2; q.Because = Why.Healing; return; }
         if (!OnTheMove(q) && (_tick / ISimView.TicksPerSecond + q.I) % 10 == 0) Go(q, q.RoutX, q.RoutZ, true);
     }

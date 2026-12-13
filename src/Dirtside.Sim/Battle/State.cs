@@ -247,6 +247,8 @@ internal sealed class Squad
     /// <summary>v039-chain. Split: the player split it off (K, Ctrl+number): it joins no group by itself until J. Routed: it routed and has had no sergeant since. RoutLeg: 0 none, 1 running to the
     /// yard, 2 healing, 3 reserve. RoutTo: the hospital's Number, -1 the ship. RoutX, RoutZ: the yard. Chief: the body whose presence steadies the men (own sergeant, else the group's nearest), -1 none.</summary>
     public bool Split, Routed; public byte RoutLeg; public int RoutTo = -1; public float RoutX, RoutZ; [Made("v0.3.9: worked out each second")] public int Chief = -1;
+    /// <summary>v0.3.9 (fix-men): men moved out of it alive since it was raised (NewSquad, MergeInto), whose places are empty still: they are no losses (HadMen).</summary>
+    public int MovedOut;
     /// <summary>v039-orders. HurtAt: the tick a man of it was last hurt by a bug. LineState: 0 none, 1 fell back by itself, 2 waiting near a lost spot, 3 going back. HasLast, LastOrder: the
     /// person's last order, which it carries out.</summary>
     public int HurtAt = -100000; public byte LineState; public bool HasLast; public Dirtside.Sim.Order LastOrder;

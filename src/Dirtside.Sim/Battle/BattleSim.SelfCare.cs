@@ -256,7 +256,7 @@ public sealed partial class BattleSim
         if (_steerI >= 0 && (q.I == _steerGroup || q.Band >= 0 && _steerGroup >= 0 && _squads[_steerGroup].Band == q.Band)) return;
         if (q.SeenN == 0 && q.Near + q.Inside == 0) return; var able = BandAble(q); if (able == 0) return;
         var bugs = 0; for (var n = 0; n < q.SeenN; n++) if (q.SeenAt[n] < 25 && _s[q.Seen[n]].Alive) bugs++; // seen bugs only (the fairness rule): never ones nobody saw
-        var men = 0; if (q.Band < 0) men = Filled(q); else for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) men += Filled(_squads[k]);
+        var men = 0; if (q.Band < 0) men = HadMen(q); else for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) men += HadMen(_squads[k]);
         var why = bugs > 0 && bugs > sc.Overrun * able ? "overrun" : bugs > 0 && able < sc.Spent * men ? "too few left" : bugs > 0 && q.Ammo < 0.02f ? "out of ammo" : _w is not null && q.Nerve < _d.People.Shaken && q.Near + q.Inside > 0 ? "shaken" : null; // v0.1.2 (sergeant W5): back before it breaks
         var early = false; if (why is null && _w is not null && LeaveEarly(q, able)) { why = "early"; early = true; }
         if (why is null) return;

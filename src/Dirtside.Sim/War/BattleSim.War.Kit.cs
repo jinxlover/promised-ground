@@ -36,6 +36,8 @@ public sealed partial class BattleSim
     private ushort KitsOf(Squad q) { ushort m = 0; for (var i = q.First; i < q.First + Filled(q); i++) if (_b[i].Alive && !_b[i].Gone) m |= _b[i].Kit; return m; }
     /// <summary>Its places that have had a man since it was raised (a squad of a war is raised into a free one, and Engineers use only four), so an older squad's dead leave no kit in it.</summary>
     private static int Filled(Squad q) => q.Spare ? Math.Clamp(q.Used, 0, q.Count) : q.Count;
+    /// <summary>How many men it has had, those who were moved out of it alive (split off, joined another squad) left out: what its losses are counted against.</summary>
+    private static int HadMen(Squad q) => Math.Max(0, Filled(q) - q.MovedOut);
     /// <summary>Kit kinds waiting at any fitting hall for this squad.</summary>
     private ushort KitsWaiting(int squad) { ushort m = 0; foreach (var s in _w!.Buildings) if (s.Side == Side.Humans && s.Queue.Count > 0 && KindOf(s).Does == Purpose.Fitting) for (var k = 0; k < s.Queue.Count && k < s.For.Count; k++) if (s.For[k] == squad && (uint)s.Queue[k] < 16u) m |= (ushort)(1 << s.Queue[k]); return m; }
 
