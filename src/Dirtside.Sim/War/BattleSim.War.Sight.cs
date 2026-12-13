@@ -65,6 +65,7 @@ public sealed partial class BattleSim
         foreach (var b in w.Buildings) if (b.Side == Side.Humans && b.Stands) { var post = KindOf(b).Does == Purpose.Post; s.Eye(b.X, b.Z, post ? MathF.Max(d.Building, KindOf(b).Reach) : d.Building * land, post ? MathF.Max(d.Bugs, KindOf(b).Reach) : bugs); } // build: a listening post sees as far as its reach
         for (var c = 0; c < _litN; c++)
         {
+            if (_litKind[c] == LitCrew) { CrewEyes(s, _litX[c], _litZ[c], _litR[c]); continue; } // v0.3.10 (v0310-cover): a Billygoat's crew
             if (_litKind[c] == LitPool) { s.Eye(_litX[c], _litZ[c], _litR[c], _litR[c]); continue; } // its own eye
             if (OursNear(_litX[c], _litZ[c], d.Bugs)) s.Eye(_litX[c], _litZ[c], _litR[c], _litR[c]); // a fire 700 m from anything of ours shows nothing to nobody
         }

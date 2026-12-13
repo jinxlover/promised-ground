@@ -40,10 +40,10 @@ public sealed partial class BattleSim
     private void Lit(float x, float z, float r, byte kind) { if (r <= 0) return; _litX[_litN] = x; _litZ[_litN] = z; _litR[_litN] = r; _litKind[_litN++] = kind; }
 
     /// <summary>Whether light falls on x, z now (a pool, a fire, a flash). Any thread: reads only.</summary>
-    private bool LitAt(float x, float z) { for (var c = 0; c < _litN; c++) { float dx = x - _litX[c], dz = z - _litZ[c]; if (dx * dx + dz * dz <= _litR[c] * _litR[c]) return true; } return false; }
+    private bool LitAt(float x, float z) { for (var c = 0; c < _litN; c++) { float dx = x - _litX[c], dz = z - _litZ[c]; if (dx * dx + dz * dz <= _litR[c] * _litR[c] && _litKind[c] != LitCrew /* v0310-cover: eyes, no light */) return true; } return false; }
 
     /// <summary>Whether a shining spotlight's pool lights x, z now: an eye of our own there. Any thread: reads only.</summary>
-    private bool InPool(float x, float z) { for (var c = 0; c < _poolN; c++) { float dx = x - _litX[c], dz = z - _litZ[c]; if (dx * dx + dz * dz <= _litR[c] * _litR[c]) return true; } return false; }
+    private bool InPool(float x, float z) { for (var c = 0; c < _poolN; c++) { float dx = x - _litX[c], dz = z - _litZ[c]; if (dx * dx + dz * dz <= _litR[c] * _litR[c] && !CrewBlind(c, x, z) /* v0310-cover */) return true; } return false; }
 
     /// <summary>Whether a man of ours at distance d sees what stands at x, z, as far as the dark goes (line of sight is asked apart): within his reach now, or in light.</summary>
     private bool NightSees(float d, float daySight, float x, float z) => _w is null || _dark <= 0.001f || d <= daySight * _sightNow || LitAt(x, z);

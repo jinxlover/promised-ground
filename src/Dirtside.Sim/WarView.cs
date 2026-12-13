@@ -562,7 +562,7 @@ public enum CraftDoing : byte { Parked, Readying, Taxiing, Rolling, Climbing, Fl
 /// KeptUp: a Sparrow that circles until it is called. Goes into saves and over the wire: append only.</summary>
 public enum CraftTask : byte { None, Strike, CircleAt, CircleOver, Lift, Route, Wounded, KeptUp }
 /// <summary>Why an aircraft goes home, or waits before it lands (BattleSim.CraftWord has the words). Goes into saves and over the wire: append only.</summary>
-public enum CraftWhy : byte { None, Told, Spent, Hit, Unseen, BugsGone, OursThere, RocketBug, StripCut, StripBusy, NoStrip, NoWayIn, SetDown, /* v0310-cover: a Billygoat goes home to be filled, and comes back */ Reload }
+public enum CraftWhy : byte { None, Told, Spent, Hit, Unseen, BugsGone, OursThere, RocketBug, StripCut, StripBusy, NoStrip, NoWayIn, SetDown, /* v0310-cover: a Billygoat goes home to be filled, and comes back */ Reload, /* v0310-cover: nobody is left of the squad it covered */ SquadGone }
 public enum StripState : byte { Levelling, Laying, Light, Full, Broken }
 /// <summary>v0310-strip: what a strip last answered an aircraft. Fine: it may. NoStrip: there is none. Short: not enough of it is laid ("Strip too short"); Cut: holes or lost planks ("Strip cut"). Blocked:
 /// something tall before both ends ("Block in the way"). Bugs, People: on the plate ("Bugs on the strip"). Taken: another aircraft has it. Wreck: one lies on the plate ("Wreck on the strip"); labourers clear it by themselves.</summary>

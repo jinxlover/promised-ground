@@ -49,7 +49,7 @@ public sealed partial class BattleSim
             for (var i = h.First; i < h.First + h.Used; i++)
             {
                 ref readonly var s = ref _s[i]; if (!s.Alive) continue; var mid = Dist(s.X, s.Z, v.X, v.Z); if (mid > v.Round || !CoverSeesAt(i) || Closest(s.X, s.Z, MathF.Max(0.1f, Cv.Ours), Side.Humans, false) >= 0 || InCloud(s.X, s.Z) || TreesHide(s.X, s.Z)) continue;
-                var d = Dist(c.X, c.Z, s.X, s.Z); if (d > Cv.Reach || !NightSees(d, _d.Kinds[Rifleman].Sight, s.X, s.Z) && _dark > 0.001f) continue; var turn = Angle(c.Yaw, MathF.Atan2(s.X - c.X, s.Z - c.Z)); var big = s.Kind is Shoveller or BierKind || s.Kind == VergerKind || s.Kind == SnufferKind;
+                var d = Dist(c.X, c.Z, s.X, s.Z); if (d > Cv.Reach || _dark >= 0.5f && !NightSees(d, _d.Kinds[Rifleman].Sight, s.X, s.Z)) continue; var turn = Angle(c.Yaw, MathF.Atan2(s.X - c.X, s.Z - c.Z)); var big = s.Kind is Shoveller or BierKind || s.Kind == VergerKind || s.Kind == SnufferKind;
                 var score = mid + d * 0.2f - (s.Kind == SnufferKind ? 60 : big ? 20 : 0) - (i == v.Mark1 - 1 ? 15 : 0) + MathF.Abs(turn) * 8; // those that are nearest to the men under it first
                 if (MathF.Abs(turn) < ChinSide) { if (score < s1) { s3 = s2; a3 = a2; s2 = s1; a2 = a1; s1 = score; a1 = i; } else if (score < s2) { s3 = s2; a3 = a2; s2 = score; a2 = i; } else if (score < s3) { s3 = score; a3 = i; } }
                 if (d <= Cv.DoorReach && MathF.Abs(turn) is > DoorFore and < DoorAft && !big) { var at = mid + (v.DoorSide != 0 && (turn > 0 ? 1 : -1) != v.DoorSide ? 25 : 0) - (i == v.Door1 - 1 ? 15 : 0); if (at < t1) { t2 = t1; d2 = d1; t1 = at; d1 = i; } else if (at < t2) { t2 = at; d2 = i; } }
@@ -145,13 +145,27 @@ public sealed partial class BattleSim
 
     // ---- Its lamp and its crew's eyes
 
-    /// <summary>MakeLit, twice a second, among the pools that are eyes of their own: by day its crew see their whole circle, by night only what the lamp lights, where the chin gun points.</summary>
+    /// <summary>MakeLit, twice a second, among the pools that are eyes of their own: by day and dusk its crew see their whole circle (LitCrew: eyes, no light), by night only what the lamp lights, where the chin gun points.</summary>
     private void CoverLit(int most)
     {
         for (var k = 0; k < _cover.Length && _litN < most; k++)
         {
-            ref readonly var v = ref _cover[k]; if (!v.Near) continue; ref readonly var c = ref _craft[k]; if (c.Number == 0 || !Aloft(c) || Downed(c.Doing)) continue; if (_dark < 0.5f) { Lit(v.X, v.Z, v.Round, LitPool); continue; }
+            ref readonly var v = ref _cover[k]; if (!v.Near) continue; ref readonly var c = ref _craft[k]; if (c.Number == 0 || !Aloft(c) || Downed(c.Doing)) continue; if (_dark < 0.5f) { Lit(v.X, v.Z, v.Round, LitCrew); continue; }
             CraftAxes(c, out var ahead, out var left, out var up); var dir = FromNose(c.GunYaw, c.GunPitch, ahead, left, up); if (dir.Y > -0.03f) continue; var far = MathF.Min(Cv.Reach, (c.Y - _g.Drawn(c.X, c.Z)) / -dir.Y); Lit(c.X + dir.X * far, c.Z + dir.Z * far, MathF.Max(1, Cv.Lamp), LitPool);
+        }
+    }
+
+    private const byte LitCrew = 4;
+    /// <summary>Circle c is what a crew sees from the air, and x, z in it is hidden from them: under trees, or in smoke (plan 6.6). Any thread: reads only.</summary>
+    private bool CrewBlind(int c, float x, float z) => _litKind[c] == LitCrew && (TreesHide(x, z) || InCloud(x, z));
+    /// <summary>StepSight: the squares of the watched land a crew sees: those in their circle that aren't all wood.</summary>
+    private void CrewEyes(Sight s, float x, float z, float r)
+    {
+        s.See(x, z, r); const int wide = Sight.Square; const float part = wide * 0.3f; var half = _g.Half; var far = r + wide * 0.5f; int i0 = Math.Max(0, (int)((x - far + half) / wide)), i1 = (int)((x + far + half) / wide), j0 = Math.Max(0, (int)((z - far + half) / wide)), j1 = (int)((z + far + half) / wide);
+        for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++)
+        {
+            float cx = (i + 0.5f) * wide - half, cz = (j + 0.5f) * wide - half; if (cx >= half || cz >= half || Dist(cx, cz, x, z) > far) continue;
+            if (!TreesHide(cx, cz) || !TreesHide(cx - part, cz - part) || !TreesHide(cx + part, cz - part) || !TreesHide(cx - part, cz + part) || !TreesHide(cx + part, cz + part)) s.Eye(cx, cz, 0, 0);
         }
     }
 
