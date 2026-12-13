@@ -155,7 +155,7 @@ public sealed partial class BattleSim
             ref readonly var t = ref _strips[k]; if (t.Number == 0 || t.Laid == 0) continue; var n = StripPieces - BitOperations.LeadingZeroCount(t.Laid);
             for (var j = 0; j < Looks && j < n && busy < most; j++)
             {
-                var p = (second * Looks + j) % n; var code = k * StripPieces + p; if ((_plankTaken[k] >> p & 1) != 0 || !PlankAt(code, out var x, out var z)) continue; var best = FreeBiter(x, z, reach); if (best < 0 || calm > 0 && CountNear(x, z, calm, Side.Humans) > 0) continue;
+                var p = (second * Looks + j) % n; var code = k * StripPieces + p; if ((_plankTaken[k] >> p & 1) != 0 || !PlankAt(code, out var x, out var z)) continue; var best = FreeBiter(x, z, reach, planks: true /* v0310-minds */); if (best < 0 || calm > 0 && CountNear(x, z, calm, Side.Humans) > 0) continue;
                 SendStripper(best, PlankBase + code, x, z); _plankTaken[k] |= 1u << p; busy++; Think("A Biter is sent to lift planks off their airstrip", x, z);
             }
         }

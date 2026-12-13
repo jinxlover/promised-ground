@@ -704,7 +704,9 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 - *Done: an aircraft's gun by hand. Frame 7 carries `Steer.Craft` (16.1).* Only the ship's guest, only an aircraft in the list; when it lands or is lost the rules let go.
 - *Done: a sergeant's request, the window's half (44 Asks, `AskSend`, ask 24).*
 
-**bugs and minds (85), Spectate (93):** nothing more on the wire.
+**bugs and minds (85):** in the code; nothing on the wire. What the Hive knows of hangars, strips and aircraft, and what the computer's humans mean to do, is never sent.
+
+**Spectate (93):** nothing more on the wire.
 
 ### 16.3 Rules worth keeping
 

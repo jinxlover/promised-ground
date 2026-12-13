@@ -237,8 +237,8 @@ public sealed partial class BattleSim
             why = SkyCrossed(rx, rz, x, z) ? RoundWhy : "Mourners fly out the way the far guns fired from"; return true;
         }
         var known = m.Mind.Buildings; var bd = reach; var pick = -1;
-        for (var q = 0; q < known.Count; q++) { var kn = known[q]; if (kn.Gone || (uint)kn.Kind >= (uint)_d.Buildings.Length || !IsGunPost(_d.Buildings[kn.Kind].Does) /* v0.3.4 (contract; v034-sky) */ || round && InSkyRing(kn.X, kn.Z) /* v0.3.4 (v034-thatch): not inside a sky ring it knows */) continue; float dx = kn.X - rx, dz = kn.Z - rz, d2 = dx * dx + dz * dz; if (d2 < bd) { bd = d2; pick = q; } }
-        if (pick < 0) return false; x = known[pick].X; z = known[pick].Z; why = SkyCrossed(rx, rz, x, z) ? RoundWhy : "Mourners fly out to a gun it knows"; return true;
+        for (var q = 0; q < known.Count; q++) { var kn = known[q]; if (kn.Gone || (uint)kn.Kind >= (uint)_d.Buildings.Length || !IsGunPost(_d.Buildings[kn.Kind].Does) /* v0.3.4 (contract; v034-sky) */ && (!AirMark(kn.Kind) || StripLeft(kn)) /* v0.3.10 (v0310-minds): or a hangar, or a strip */ || round && InSkyRing(kn.X, kn.Z) /* v0.3.4 (v034-thatch): not inside a sky ring it knows */) continue; float dx = kn.X - rx, dz = kn.Z - rz, d2 = dx * dx + dz * dz; if (d2 > reach) continue; d2 *= RaidPull(kn.Kind); /* v0.3.10 (v0310-minds) */ if (d2 < bd) { bd = d2; pick = q; } }
+        if (pick < 0) return false; x = known[pick].X; z = known[pick].Z; why = SkyCrossed(rx, rz, x, z) ? RoundWhy : AirMark(known[pick].Kind) ? "Mourners fly out to their airstrip" : "Mourners fly out to a gun it knows"; return true;
     }
 
     // ---- What it learns and where shots came from.

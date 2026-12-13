@@ -19,7 +19,7 @@ public sealed partial class BattleSim
         for (var i = FirstBug; i < _b.Length; i++)
         {
             if (_errand[i] != ErrandStrip) continue; ref var b = ref _b[i]; if (!b.Able || b.Gone || InRoom(b)) { EndStrip(i); continue; } busy++; if (b.Load != 0) continue; // carrying it home
-            var r = _strip[i] - 1; if (r >= PlankBase) { if (!PlankGoesOn(r - PlankBase, calm) || (uint)b.Group < (uint)_houses.Length && SalvageBarred(_houses[b.Group])) { EndStrip(i); busy--; } continue; } // v0310-strip: the planks of an airstrip (BattleSim.War.AirstripHurt.cs)
+            var r = _strip[i] - 1; if (r >= PlankBase) { if (!PlankGoesOn(r - PlankBase, calm) || (uint)b.Group < (uint)_houses.Length && PlankBarred(_houses[b.Group]) /* v0310-minds: in an attack on the strip too */) { EndStrip(i); busy--; } continue; } // v0310-strip: the planks of an airstrip (BattleSim.War.AirstripHurt.cs)
             if ((uint)r >= (uint)list.Length || !list[r].Used || list[r].IronBack <= 0 || calm > 0 && CountNear(list[r].X, list[r].Z, calm, Side.Humans) > 0 || (uint)b.Group < (uint)_houses.Length && SalvageBarred(_houses[b.Group])) { EndStrip(i); busy--; continue; }
             _stripTaken[r] = true;
         }
@@ -33,12 +33,12 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The free Biter nearest x, z, within reach of it. -1: none.</summary>
-    private int FreeBiter(float x, float z, float reach)
+    private int FreeBiter(float x, float z, float reach, bool planks = false)
     {
         var best = -1; var bd = reach * reach;
         for (var n = 0; n < _houses.Length; n++)
         {
-            var h = _houses[n]; if (h.Used == 0 || h.Able == 0 || SalvageBarred(h) || (uint)n < (uint)_box.Length && _box[n].Far(x, z, reach)) continue;
+            var h = _houses[n]; if (h.Used == 0 || h.Able == 0 || (planks ? PlankBarred(h) : SalvageBarred(h)) || (uint)n < (uint)_box.Length && _box[n].Far(x, z, reach)) continue;
             for (var i = h.First; i < h.First + h.Used; i++)
             {
                 ref readonly var b = ref _b[i]; if (b.Role != Role.Biter || !b.Able || b.Gone || b.Riding || InRoom(b) || b.Load != 0 || b.Carries >= 0 || b.Threat >= 0 || b.Target >= 0 || Errand(i) != ErrandNone) continue;
