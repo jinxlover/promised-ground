@@ -148,6 +148,15 @@ public sealed partial class PlacesPart
     /// <summary>Puts one more on a list; on a full one the oldest makes room.</summary>
     private static void Kept<T>(T[] list, ref int n, in T one) { if (n == list.Length) { Array.Copy(list, 1, list, 0, n - 1); n--; } list[n++] = one; }
 
+    /// <summary>The list of hangars' grounds is full: the oldest where none is now makes room (there is always one: more places than hangars).</summary>
+    private void ForgetLot()
+    {
+        for (var o = 0; o < _lotsN; o++)
+        {
+            var here = false; for (var i = 0; i < _count && !here; i++) here = _view[i].Kind == _hangarKind && _view[i].X == _lotsEver[o].X && _view[i].Z == _lotsEver[o].Z; if (here) continue; Array.Copy(_lotsEver, o + 1, _lotsEver, o, _lotsN - o - 1); _lotsN--; return;
+        }
+    }
+
     /// <summary>The floors for what stands on them, and the bare ground for the trees: made again only when something of it changed.</summary>
     private void Floors(BattleData d, bool links)
     {
@@ -165,7 +174,7 @@ public sealed partial class PlacesPart
         if (_hangarKind >= 0) for (var i = 0; i < _count && lots < MostHangars; i++)
         {
             ref readonly var v = ref _view[i]; if (v.Kind != _hangarKind || v.Built <= 0) continue; var floor = v.Built >= 0.5f && !(v.Health <= 0.001f && v.Built >= 1); /* one that fell is a ruin on bare ground */
-            var lot = new StripGround.Lot { X = v.X, Z = v.Z, S = MathF.Sin(v.Yaw), C = MathF.Cos(v.Yaw), Deep = d.Hangar.Deep, Apron = d.Hangar.Apron }; var known = false; for (var o = 0; o < _lotsN && !known; o++) known = _lotsEver[o].X == lot.X && _lotsEver[o].Z == lot.Z && _lotsEver[o].S == lot.S; if (!known) Kept(_lotsEver, ref _lotsN, lot);
+            var lot = new StripGround.Lot { X = v.X, Z = v.Z, S = MathF.Sin(v.Yaw), C = MathF.Cos(v.Yaw), Deep = d.Hangar.Deep, Apron = d.Hangar.Apron }; var known = false; for (var o = 0; o < _lotsN && !known; o++) known = _lotsEver[o].X == lot.X && _lotsEver[o].Z == lot.Z && _lotsEver[o].S == lot.S; if (!known) { if (_lotsN == MostLots) ForgetLot(); Kept(_lotsEver, ref _lotsN, lot); }
             if (floor) { _floorLots[lots++] = lot with { Floor = true }; Mark((ulong)v.Id); }
         }
         for (var i = 0; i < _lotsN; i++) { _floorLots[lots++] = _lotsEver[i]; trees += Dice.Mix(At(_lotsEver[i].X, _lotsEver[i].Z) ^ 77); }
