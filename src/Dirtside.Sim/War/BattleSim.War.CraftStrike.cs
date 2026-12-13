@@ -70,7 +70,7 @@ public sealed partial class BattleSim
         for (var s = 0; s < _strips.Length && any > 0; s++) // bugs on a plate that somebody could leave from
         {
             if (_strips[s].Number == 0) continue; var number = 0; for (var k = 0; k < any && number == 0; k++) { ref readonly var c = ref _craft[k]; if (c.Number != 0 && c.Kind == CraftKind.Sparrow && !Aloft(c) && c.Strip == _strips[s].Number) number = c.Number; } if (number == 0) continue;
-            StripRun(_strips[s], out var a, out var b); var says = b - a > 1 ? PlateHolds(s, number, a, MathF.Min(b, a + _d.Airstrip.Full)) : StripSays.Fine; if (says == StripSays.Bugs) _stripBugs |= 1u << s; StripStays(s, says == StripSays.People);
+            StripRun(_strips[s], out var a, out var b); var says = b - a > 1 ? PlateHolds(s, number, a, MathF.Min(b, a + _d.Airstrip.Full)) : StripSays.Fine; if (says == StripSays.Bugs) _stripBugs |= 1u << s; StripStays(s, number, says);
         }
         if (any > 0) // hangars nobody works at
         {

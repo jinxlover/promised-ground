@@ -11,7 +11,7 @@ first), `...HangarMind.cs` (where the computer puts one).
 - **Store:** 120 shells, 80 coal, 24 rockets, filled by carriers from behind.
 - **Made there:** `sparrow`, `billygoat`, `lifter_mach_1` (queue, repeat, taking back). A paid one holds an empty bay. New ones are empty: they are coaled and loaded first.
 - **The way in:** off the plate, along the lane, onto the apron, drawn in backwards. Without a bay: the first free one.
-  A hole in the lane before it: it waits on the shoulder, where others can pass, and goes on when it is filled. While a strip is made longer at its home end the old lane stays in use.
+  A hole in the lane before it, also one that opens while it rolls: it makes room (below), and goes on when it is filled. While a strip is made longer at its home end the old lane stays in use.
 - **Stranded at another strip** (its own was cut when it came home) with no bay free there: it waits on the shoulder, its crew patch it to 60 %, and when its own strip has its run again it flies over, after everybody else.
   What is too heavy for that strip stays behind. One with no bay at all takes a free one at another strip in the same way.
 - **Work in a bay**, one piece at a time, each paid from the store when it begins: mended (15 health a second, engines lit again), coal, clinker boxes, the cannon's belts, the load. **The two bays never wait for each other.**
@@ -24,7 +24,7 @@ first), `...HangarMind.cs` (where the computer puts one).
 - **The way out** (`SendsOut`): bay, apron, lane, onto the plate at the link, turned, run. The next rolls onto the plate as soon as the one before has begun its run, so they start 8 s apart. One that rises straight up leaves from the apron, strip or no strip.
 - **Who goes first:** coming in hurt or out of coal; coming in after 60 s of waiting; leaving for an order of the player's; coming in; leaving for anything else. Lane and link take only one way at a time: nobody leaves its apron while one comes in, nobody
   lands while one is on the lane. One still far out goes round again when the order lets another before it.
-- **One ready Sparrow waits beside the strip's head** (plan 3.3), on the side without a lane, nose to the strip. With lanes on both sides there is no room: it stays in its bay. It goes in when something is to be done to it, when the strip is cut, or when our side
+- **One ready Sparrow waits beside the strip's head** (plan 3.3), where no lane lies or will lie, nose to the strip, at the nearest metre its run can begin where the ground is level and nothing stands or lies. No such place: it stays in its bay. It goes in when something is to be done to it, when the strip is cut, or when our side
   sees Bomber bugs within 1,500 m.
 - **No strip to come home to:** it circles. 180 s: out of coal, it goes first. 60 s later it comes down on the longest whole run if that is half of what it needs (holes after it hurt it), else beside the strip: lost. With a load too heavy for what is whole, it
   drops it, unarmed. The others take the apron of a hangar where nobody lives, or the ground by the ship, and stay there until their own apron is free.
@@ -90,6 +90,25 @@ Beside it: a strike that asks for another load no longer begins taking the old o
 - At most three labourers work at a bay; with a larger crew the rest stand ready, and all count for the speed.
 - If the pieces by the lane are broken but enough is whole further out, it rolls past the hole to get there. No harm is done to it at that pace.
 
+## After the review of the whole release
+New file `BattleSim.War.CraftRoom.cs`: one measure (the hull, `long` and the new `wide` of `craft.json`, turned as it stands) for every question of room on the ground.
+| Fault | Now |
+|---|---|
+| A wreck beyond the parking place, or an aircraft parked beside a lane, shut the strip for ever | A place is taken only if the way to it is free by the test that stops aircraft (`RollShut`). Nobody parks beside a lane or within 8 m of its end: a lane-free shoulder, past the strip's end, and only if there is nothing else beside a lane |
+| Along, Cross, Lane, Aside had no end | `craft.before` seconds of standing still in all, then it makes room and tries again as long after (`GivesUpIn`). A crossing that is blocked is moved to another metre (`CrossesAt`) |
+| Sparrows drove through each other's noses on the lane; a parked Lifter Mach 1 shut it | The whole hull counts. One that can rise does so instead of parking |
+| One told to stay on the lane blocked those behind it | It makes room at once if others are on their way out; nobody enters a lane one stands in |
+| A wreck on the waiting place: a minute's jam again and again | That place is refused, and wrecks on both shoulders are marked for the labourers |
+| It waited inside a building or half on the bank | See "One ready Sparrow" above |
+| Set down or landed on strips, walls, wrecks, parked aircraft, trees, in lakes; into what stands before the ship | `OpenSpot` and `PadFree` ask for all of it. After `craft.hold` seconds over the ship any dry free ground will do |
+| A lifter of one strip standing on another's plate stayed there | What it is in the way of is found by where it stands (`BlocksWhich`) |
+| People who stood on the plate stopped every Sparrow, and it said "Strip in use" | Soldiers, Engineers, medics and driven vehicles leave it while the lamps are red and go back after. Who stays (wounded, a truck without a driver) for the lamps' whole time: "People on the strip", also as the reason no strike can be sent |
+| Things were built on standing aircraft, and one hung over a new hole | "In the way"; and it stands on the ground as it is now, looked at once a second |
+| A load asked for once stayed on a called-off Sparrow's bay (`BaySlot.Want`) | `StaysHere` empties it |
+
+**Others' files:** `Men.cs` and `Rides.cs` (one line each: leaving the plate), `Craft.cs` (`HomeStep`: `CraftPad` may have sent it down already; a word), `CraftStrike.cs` (`StrikeCount`, `StripWhy`), `WarView.cs` (`CraftWhy.StripPeople`, at the end), `AirBook.cs`, `V0310Data.cs`, `craft.json`, `settings.json` (`wide`).
+**Left:** one out of coal still comes down after four minutes whoever lies on the plate, and rolls through him.
+
 ## The review's findings
 All 14 were real (two were one fault) and are fixed, as above. Left as they are, on purpose: a landing holds the strip from its booking; with a lane on both sides nobody waits beside the head.
 
@@ -98,7 +117,7 @@ Release build: 0 errors, 18 warnings, as main. Number check: the same 266 old fa
 **Cost a tick:** 32 slots, 64 aircraft while one is on its way. Once a second: each hangar looks through the labourers, each bay at 64 aircraft and 64 bays while a load is chosen, wrecks only if there are any. Nothing is allocated.
 
 ## Every new array, and the line that clears it
-No new array. New fields in slots that are cleared whole:
+One new array (`_stripStays`). New fields in slots that are cleared whole:
 
 | What | Kept by | Cleared by |
 |---|---|---|
@@ -108,13 +127,15 @@ No new array. New fields in slots that are cleared whole:
 | `BaySlot.Hand0` to `Hand2`, `Holds` | bay, names a labourer's place | `SeatsKept` each second (gone, or can't get there); `HandsPlaced` when the bay isn't worked on; `BayLeft` |
 | `BaySlot.Late`, `Sent` | bay | `WorkGoes` when the work goes on; `JobBegins` when nothing is left; `JobStops`; `BayLeft` |
 | `BaySlot.Cart0` to `Cart3` | bay, not its aircraft | 0 when the trolley is at the store again; `FreeHangar`. `BayLeft` keeps them |
-| `BaySlot.Want` | bay | `BayWorks` once it flies; `CraftFixLoad` |
+| `BaySlot.Want` | bay | `BayWorks` once it flies; `CraftFixLoad`; `StaysHere`, when no line waits for it any more |
 | `CraftSlot.Hangar`, `Bay` | aircraft | `FreeHangar`, `LoseBay`, `FreeCraft` |
 | `CraftSlot.Goes` | aircraft | `StopsHere`, `StaysHere`, `CraftCame`, at its run; `FreeCraft` |
 | `CraftSlot.Passes`, `Belts`, `Rounds`, `Rockets` | aircraft | who fires; `CraftHurt`, `LoadTooHeavy` (`Passes`); `FreeCraft` |
 | `CraftSlot.Coal`, `Called`, `Beside`, `Held` | aircraft | `OffGround`; `StaysHere`; `Stopped`, `SendsOut`, `LeavesBay` (`Held`); `FreeCraft` |
 | `CraftSlot.Over` | aircraft | `BaysGiven` in its first second in the air; `SendsOut`, `StaysHere`; `FreeCraft` |
 | `CraftSlot.OutSince`, `RunX`, `RunZ`, `RunBack` | aircraft | written before each use; `FreeCraft` |
+| `CraftSlot.InAgain` | aircraft | a tick: over by itself; `FreeCraft` |
+| `_stripStays` | strip slot | `StripClears`; `StripStays` when nobody is on the plate |
 | `StripSlot.Rolls` and its times | strip, names an aircraft | `StripLeft` through `LetStripGo`: lift-off, `StaysHere`, stopped, lost |
 | a labourer's place and work (`Task.Other` from `HangarWork` on) | body | his next Task: `Unwork`, `Toward`, `HandSent`; read only while he works at a hangar (`WorksAt`) |
 | a paid make | building | as before |

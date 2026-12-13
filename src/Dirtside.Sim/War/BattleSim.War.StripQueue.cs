@@ -124,7 +124,7 @@ public sealed partial class BattleSim
                 if (c.Beside) { if (!BesideStill(c, a, s, out var place) || NeverThere(k, c.RunX, c.RunZ)) { StaysHere(k, CraftWhy.StripBusy); return; } if (StripTaken(s, c.Number, false, now, MathF.Min(at, place) - 8, MathF.Max(at, place) + 8, now + Dist(c.X, c.Z, c.RunX, c.RunZ) / taxi + 4)) c.Goes = CraftGoes.ToBeside; return; }
                 var across = (MathF.Abs(aside) + MathF.Abs(from - at)) / taxi + 4; var says = StripAsk(s, c.Number, false, RunNeeds(c), RunOf(c, a), now + across, out _, out _); c.Wait = says == StripSays.People ? CraftWhy.StripPeople : CraftWhy.StripBusy;
                 if (says == StripSays.Taken && CraftAt(t.Rolls) is var lands and >= 0 && GivesWay(_craft[lands], CraftKindOf(_craft[lands]), k)) { StripLeft(s, t.Rolls); return; } // one that stood ready beside the strip never asked MayLane: it has its turn at the next look
-                var goes = says is StripSays.Fine or StripSays.People && StripTaken(s, c.Number, false, now + across, from, end, now + across + RollsFor(c, a)) // people walk off when the lamp goes red; it looks again before it rolls
+                var goes = says is StripSays.Fine or StripSays.People && RunTaken(s, c, a, now + across, from, end) // people walk off when the lamp goes red; it looks again before it rolls
                     || says == StripSays.Taken && CraftAt(t.Rolls) is var r and >= 0 && _craft[r].Doing == CraftDoing.Rolling && PlateStands(t, c.Number, from - 10, from + 10) == StripSays.Fine; // the one before has begun its run: onto the plate behind it
                 if (goes) { StripPlace(t, from, 0, out c.RunX, out _, out c.RunZ); c.RunBack = end < from; c.Goes = CraftGoes.OutOn; c.Wait = CraftWhy.None; } else if (says is StripSays.Cut or StripSays.Short or StripSays.Blocked or StripSays.NoStrip) StaysHere(k, CraftWhy.StripCut); return;
             }
@@ -132,7 +132,7 @@ public sealed partial class BattleSim
             {
                 if (Dist(c.X, c.Z, c.RunX, c.RunZ) > 0.5f) { if (!InItsWay(k, c.RunX, c.RunZ)) TaxiCraft(k, c.RunX, c.RunZ); return; } var yaw = MathF.Atan2(t.ToX - t.X, t.ToZ - t.Z) + (c.RunBack ? MathF.PI : 0); if (MathF.Abs(Angle(c.Yaw, yaw)) > 0.05f) { AimCraft(ref c, CraftAim.Winch, c.X, c.Z, MathF.IEEERemainder(yaw, MathF.Tau)); return; } // it turns where it stands
                 if ((_tick + k) % 4 != 0) return; var now = _tick * Dt; var roll = RunOf(c, a) + 1; from = at; end = c.RunBack ? at - roll : at + roll; var says = StripAsk(s, c.Number, false, RunNeeds(c), RunOf(c, a), now, out _, out _); c.Wait = says == StripSays.People ? CraftWhy.StripPeople : CraftWhy.StripBusy;
-                if (says == StripSays.People) { StripTaken(s, c.Number, false, now + 1, from, end, now + 1 + RollsFor(c, a)); return; } if (says is StripSays.Cut or StripSays.Short or StripSays.Blocked or StripSays.NoStrip || says == StripSays.Fine && !StripSound(s, from, end)) { StaysHere(k, CraftWhy.StripCut); return; }
+                if (says == StripSays.People) { RunTaken(s, c, a, now + 1, from, end); return; } if (says is StripSays.Cut or StripSays.Short or StripSays.Blocked or StripSays.NoStrip || says == StripSays.Fine && !StripSound(s, from, end)) { StaysHere(k, CraftWhy.StripCut); return; }
                 if (says != StripSays.Fine || !StripTaken(s, c.Number, false, now, from, end, now + RollsFor(c, a))) return; StripPlace(t, end, 0, out var ex, out _, out var ez); c.Goes = CraftGoes.Nowhere; if (!RollCraft(k, c.X, c.Z, ex, ez, c.ThenX, c.ThenZ)) StaysHere(k, CraftWhy.StripCut); return;
             }
             case CraftGoes.ToBeside:
@@ -142,6 +142,9 @@ public sealed partial class BattleSim
             }
         }
     }
+
+    /// <summary>StripTaken for a run from metre from to end that begins at battle second at: the lamps are red over all StripAsk looks at for it, so whoever stands in its way there leaves (LeavesPlate).</summary>
+    private bool RunTaken(int s, in CraftSlot c, BattleData.AircraftData a, float at, float from, float end) { StripRun(_strips[s], out var r0, out _); return StripTaken(s, c.Number, false, at, MathF.Min(r0, MathF.Min(from, end)), MathF.Max(r0 + MathF.Max(RunNeeds(c), RunOf(c, a)), MathF.Max(from, end)), at + RollsFor(c, a)); }
 
     /// <summary>It can't get off after all: it lets go of the strip, whoever sent it is told, and it goes back to its bay (BaysGiven); out of the way first if others behind it are on their way out. The load its bay was asked for once
     /// (BaySlot.Want) isn't kept for it any longer, unless a line still waits for that.</summary>

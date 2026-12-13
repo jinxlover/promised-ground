@@ -73,11 +73,11 @@ public sealed partial class BattleSim
 
     // ---- Clear of a strip and its lanes
 
-    /// <summary>Aircraft c stands on the plate of strip t, or in a lane beside it. soft: or so near beside a lane that nobody can pass there. side: only that side's lane counts (0: both).</summary>
+    /// <summary>Aircraft c stands on the plate of strip t, or in a lane beside it. soft: or so near beside a lane, or its end, that others can't pass or turn off there. side: only that side's lane counts (0: both).</summary>
     private bool BlocksStrip(in StripSlot t, in CraftSlot c, bool soft = false, int side = 0)
     {
         if (t.Number == 0) return false; StripFrom(t, c.X, c.Z, out var at, out var aside, out var length); if (at <= -10 || at >= length + 10) return false; var off = MathF.Abs(aside); var clear = ClearOf(c); if (off < clear - 0.6f) return true;
-        return (soft || off > clear + 1.5f) && off < HangarLane.Mid + HangarLane.Half && (side == 0 || side > 0 == aside > 0) && ((aside > 0 ? t.Right : t.Left) >> PieceAt(t, at) & 1) != 0;
+        if (off >= HangarLane.Mid + HangarLane.Half || side != 0 && side > 0 != aside > 0) return false; var lane = aside > 0 ? t.Right : t.Left; return soft ? !NoLaneBy(lane, t, at, CraftKindOf(c).Long / 2 + PastLaneEnd - 1) : off > clear + 1.5f && (lane >> PieceAt(t, at) & 1) != 0; // a metre less than AsidePlace and BesidePlace keep
     }
     /// <summary>The slot of the strip it is in the way of where it stands, whichever it is, -1: none.</summary>
     private int BlocksWhich(in CraftSlot c, bool soft) { for (var s = 0; s < _strips.Length; s++) if (BlocksStrip(_strips[s], c, soft)) return s; return -1; }
@@ -170,8 +170,11 @@ public sealed partial class BattleSim
 
     /// <summary>By strip: how many looks (two a second, only while its lamps were red) somebody of ours has been on the plate and didn't go. Somebody who can't walk, a truck nobody drives.</summary>
     [Save.Made("counted again")] private readonly byte[] _stripStays = new byte[MostStrips];
-    /// <summary>StrikeCount, twice a second: people are on the plate of strip s now, or nobody is.</summary>
-    private void StripStays(int s, bool people) { if (!people) _stripStays[s] = 0; else if ((_stripRed >> s & 1) != 0 && _stripStays[s] < 255) _stripStays[s]++; }
+    /// <summary>StrikeCount, twice a second. says: what is on the plate now. Only the part an aircraft waits for counts: nobody leaves the rest.</summary>
+    private void StripStays(int s, int craft, StripSays says)
+    {
+        ref readonly var t = ref _strips[s]; if (says != StripSays.People) { _stripStays[s] = 0; return; } if (!StripDue(t, _tick * Dt)) return; if (PlateHolds(s, craft, t.DueFrom, t.DueTo) != StripSays.People) _stripStays[s] = 0; else if (_stripStays[s] < 255) _stripStays[s]++;
+    }
     /// <summary>They had all the time the lamps give (airstrip.lamp) and are there still. Never sooner than 5 s: a man walks over the plate in less.</summary>
     private bool PeopleStay(int s) => _stripStays[s] >= 2 * Math.Clamp(_d.Airstrip.Lamp, 5, 60);
 

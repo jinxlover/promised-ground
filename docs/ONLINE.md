@@ -613,7 +613,7 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
 - Off: `CraftDo` medics out, or any order to the team: done at once while none of it is aboard or at work round the aircraft, else the next time that stands at home. `CraftView.Medics` is the team while one of it is aboard or it works round its aircraft; a team on its way there isn't named yet. `CraftDo` medics out without a team: nothing.
 - `CraftView` on its own flight: Task 6. TaskX, TaskZ where the wounded lie; TaskToX, TaskToZ where it is going now: there, then to the beds. TaskReach: how many are still to be brought in (no circle), 0 once it has left them.
   Wounded: how many are aboard. No new field.
-- `CraftWhy`, at its end: TooFar (32), BugsNearThem (33), RocketNearThem (34), OurFireThere (35): why it goes home, waits over them, or (in its bay, with a team) leaves wounded men alone for now.
+- `CraftWhy`, at its end: TooFar (32), BugsNearThem (33), RocketNearThem (34), OurFireThere (35): why it goes home, waits over them, or (in its bay, with a team) leaves wounded men alone for now. After them StripPeople (36): people of ours stay on the airstrip though its lamps are red.
 - `Act` BearWait, StretcherOnLow, StretcherOnHigh, StretcherOffLow, StretcherOffHigh and StretcherHeld are sent now: two of the team and the man on the stretcher, at a rack. All three have `Where` 7 from the foot of the ramp on.
   Their stretcher is in the stretchers' list, with Front and Back the one toward the nose and the one toward the tail.
 - A `Tend` order to a team that is aboard or at work round its aircraft: that goes for the man next, however light his wound.

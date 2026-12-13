@@ -61,7 +61,7 @@ public sealed partial class BattleSim
     private bool AnyoneNear(float x, float z, float reach)
     {
         var half = _g.Half; int x1 = HashAxis(x + reach, half); for (var cz = HashAxis(z - reach, half); cz <= HashAxis(z + reach, half); cz++)
-            for (var cx = HashAxis(x - reach, half); cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++) { ref readonly var b = ref _b[_hashAt[e].I]; if (b.Alive && !b.Gone && Dist(b.X, b.Z, x, z) < reach) return true; } }
+            for (var cx = HashAxis(x - reach, half); cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++) { ref readonly var b = ref _b[_hashAt[e].I]; if (b.Alive && !b.Gone && b.Where != WhereIs.Aircraft && Dist(b.X, b.Z, x, z) < reach) return true; } }
         return false;
     }
 
