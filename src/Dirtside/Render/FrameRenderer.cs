@@ -384,7 +384,7 @@ public sealed class FrameRenderer : IDisposable
             Wind = new Vector4(WindNow.Way, WindNow.Travelled.X, WindNow.Travelled.Y), // v0.1.7 (item 6): the one wind
         };
         HeroShare.Update(ref constants, camera, eye, width, Quality, Look.Hero); // v0.3.8 (contract): before the look slots, which may read it
-        LookConstants(ref constants, Look, Day);
+        LookConstants(ref constants, Look, Day); CraftWind.Into(ref constants); // v0.3.10 (v0310-picture)
         var hero = constants.Hero; // v0.3.8 (light, G18): the close-up share, for the contact shadows
         for (var c = 0; c < ShadowPass.CascadeCount; c++)
         {

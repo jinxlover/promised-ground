@@ -32,8 +32,8 @@ public sealed partial class PlacesPart
         {
             ref readonly var s = ref _stretchers[i]; ref var b = ref _beds[i]; var kept = false; for (var j = 0; j < was && !kept; j++) if (_bedsWas[j].Man == s.Man) { b = _bedsWas[j]; kept = true; }
             if (!kept) b = new BedNow { Man = s.Man, X = s.X, Z = s.Z, Y = s.Y, Yaw = s.Yaw };
+            var seed = (uint)s.Man * 2654435761u / 4294967296f; if (Racked(s, k, seed)) { b.Led = true; continue; } // v0.3.10 (v0310-picture): aboard an aircraft (Places/CraftHold.cs)
             if (!Led(c, s, ref b)) Listed(c, s, ref b, kept);
-            var seed = (uint)s.Man * 2654435761u / 4294967296f;
             Add(k, new PlaceInstance { Place = new Vector4((float)(b.X - c.OriginX), b.Y - BedUp, (float)(b.Z - c.OriginZ), b.Yaw), State = new Vector4(1, 1, 0, 0), Move = new Vector4(0, 0, seed, 0), Tint = Vector4.Zero, Light = new Vector4(0.5f, 0, 1, 0) });
         }
     }

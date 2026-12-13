@@ -263,7 +263,8 @@ public sealed partial class RemoteWar
                 var e = f.Bodies[i]; while (j < _vn && _vb[j].Id < e.Id) j++;
                 if (j < _vn && _vb[j].Id == e.Id)
                 {
-                    ref readonly var a = ref _vb[j]; e.X = a.X + (e.X - a.X) * t; e.Z = a.Z + (e.Z - a.Z) * t; e.Lift = a.Lift + (e.Lift - a.Lift) * t;
+                    ref readonly var a = ref _vb[j]; var flies = e.Where == 7 && a.Where == 7; var high = flies ? float.Lerp(Ground(a.X, a.Z) + a.Lift, Ground(e.X, e.Z) + e.Lift, t) : 0; // v0.3.10 (v0310-picture): aboard an aircraft: part way between the two heights themselves, as Fly has his aircraft; his Lift counts from a ground that runs away under him
+                    e.X = a.X + (e.X - a.X) * t; e.Z = a.Z + (e.Z - a.Z) * t; e.Lift = flies ? MathF.Max(0, high - Ground(e.X, e.Z)) : a.Lift + (e.Lift - a.Lift) * t;
                     if (MathF.Abs(e.Yaw - a.Yaw) < MathF.PI) e.Yaw = a.Yaw + (e.Yaw - a.Yaw) * t; if (MathF.Abs(e.AimYaw - a.AimYaw) < MathF.PI) e.AimYaw = a.AimYaw + (e.AimYaw - a.AimYaw) * t;
                     if (e.Act == a.Act) e.ActTime = a.ActTime + 1f / ISimView.TicksPerSecond;
                 }

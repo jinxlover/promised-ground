@@ -32,5 +32,6 @@ public sealed partial class WarMap
             }
             var q = OnWindow(call.Mark.Mid); var r = MathF.Max(3 * k, call.Mark.Wide * 0.5f / _scale); if (!Inside(q, 2)) continue; Circle(ui, q, r, ink, 2 * k);
         }
+        CraftPoints(c, ui, war, k); // v0.3.10 (v0310-picture, WarMap.Craft.cs): the aircraft themselves, over their lines
     }
 }

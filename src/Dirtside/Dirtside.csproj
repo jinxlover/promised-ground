@@ -78,6 +78,11 @@
     <PackageReference Include="NVorbis" Version="[0.10.5]" />
   </ItemGroup>
 
+  <!-- v0.3.10 (v0310-picture): the crews in the aircraft are drawn as soon as their bodies are there (v0310-art-crew). With that file in, this item group can go. -->
+  <ItemGroup Condition="!Exists('$(MSBuildProjectDirectory)/Crowd/CrowdCrews.cs')">
+    <Compile Remove="Flight/AirPart.Flyers.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Dirtside.Sim\Dirtside.Sim.csproj" />
   </ItemGroup>
