@@ -107,8 +107,9 @@ public sealed partial class BattleSim
     /// <summary>The player's words for a reason ("": none).</summary>
     public static string CraftWord(CraftWhy why) => why switch
     {
+        CraftWhy.BugsThere => "Bugs at the landing place", CraftWhy.NoRoom => "No room to land", CraftWhy.NobodyCame => "Nobody came", CraftWhy.NoGoods => "No ammunition", // v0310-lift
         CraftWhy.Told => "Called home", CraftWhy.Spent => "Nothing left to drop", CraftWhy.Hit => "Hit, going home", CraftWhy.Unseen => "Nobody could see it", CraftWhy.BugsGone => "Bugs gone", CraftWhy.OursThere => "Ours were there",
-        CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", CraftWhy.NoWayIn => "Too near the edge", CraftWhy.SetDown => "Hit, setting down", CraftWhy.BugsThere => "Bugs at the landing place", CraftWhy.NoRoom => "No room to land", CraftWhy.NobodyCame => "Nobody came", CraftWhy.NoGoods => "No ammunition", /* v0310-lift */ _ => ""
+        CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", CraftWhy.NoWayIn => "Too near the edge", CraftWhy.SetDown => "Hit, setting down", _ => ""
     };
 
     // ---- The men aboard. Where 7, Within the aircraft's Number, Port his seat, Riding; Carrier and his squad's Truck stay -1: an aircraft is nobody's body. Riding and Within keep the other rules off him.
@@ -159,7 +160,8 @@ public sealed partial class BattleSim
         {
             ref readonly var c = ref _craft[k]; if (c.Number == 0 || BugEyes && !WatchedAt(c.X, c.Z) && !CraftKnown(k) /* v0.3.10 (v0310-rocket-bug) */) continue; var wounded = 0; if (c.Medics > 0 && !BugEyes) AboardCraft(c.Number, out wounded); var health = Math.Clamp(c.Hp / MathF.Max(1, CraftKindOf(c).Health), 0, 1);
             into[n++] = new CraftView(c.Number, c.Kind, c.WasX, c.WasY, c.WasZ, c.X, c.Y, c.Z, c.Speed, c.Yaw, c.Nose, c.Roll, c.Doing, health, c.EnginesOut, c.Wheels, c.Doors, c.Firing, GunYaw: c.GunYaw, GunPitch: c.GunPitch);
-            if (!BugEyes) into[n - 1] = into[n - 1] with { Load = c.Load, Boxes = c.Boxes, Medics = c.Medics - 1, Wounded = wounded, Task = c.Task, TaskX = c.TaskX, TaskZ = c.TaskZ, TaskToX = c.TaskToX, TaskToZ = c.TaskToZ, TaskReach = c.TaskReach, TaskGroup = c.TaskSquad1 - 1, Call = c.Call, Ropes = c.Ropes, Why = c.Wait != CraftWhy.None ? c.Wait : c.Why, Crates = LiftCrates(c.Number, out var hook), Hook = hook /* v0310-lift */ }; /* issue 102: the bugs are told nothing of what it carries or was told */
+            if (!BugEyes) into[n - 1] = into[n - 1] with { Load = c.Load, Boxes = c.Boxes, Medics = c.Medics - 1, Wounded = wounded, Task = c.Task, TaskX = c.TaskX, TaskZ = c.TaskZ, TaskToX = c.TaskToX, TaskToZ = c.TaskToZ, TaskReach = c.TaskReach, TaskGroup = c.TaskSquad1 - 1, Call = c.Call, Ropes = c.Ropes, Why = c.Wait != CraftWhy.None ? c.Wait : c.Why }; /* issue 102: the bugs are told nothing of what it carries or was told */
+            if (!BugEyes) into[n - 1] = into[n - 1] with { Crates = LiftCrates(c.Number, out var hook), Hook = hook }; // v0310-lift
         }
     }
 
@@ -168,12 +170,13 @@ public sealed partial class BattleSim
         if (!CraftDoes(o)) return; if (o.What == (int)CraftJob.KeepUp) { CraftKeepUp(StripAt(o.Group), o); return; }
         var k = CraftAt(o.Group); switch ((CraftJob)o.What)
         {
-            case CraftJob.ComeHome: LiftStops(k); /* v0310-lift: one that stands, or waits in its bay for its route */ HomeCraft(k, CraftWhy.Told); break;
+            case CraftJob.ComeHome: HomeCraft(k, CraftWhy.Told); break;
             case CraftJob.FixLoad: CraftFixLoad(k, o); break;
             case CraftJob.MoveCircle: CraftMoveCircle(k, o); break;
             case CraftJob.MoveRoute: CraftMoveRoute(k, o); break;
             case CraftJob.MedicsOut: CraftMedicsOut(k); break;
         }
+        if (o.What == (int)CraftJob.ComeHome) LiftStops(k); // v0310-lift: a lifter that stands, or waits in its bay for its route
     }
 
     // ---- Hooks for the tracks that come after, each implemented once, in that track's own file (empty until then).
