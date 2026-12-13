@@ -40,7 +40,7 @@ public sealed class WarBar : IPlayPart
     // v0.1.1 (item 19, the owner): one list, no tabs: only kinds whose research is done. v0.1.1b (note 23): always in war.json's order, never by use, so a button never moves.
     private readonly List<BuildingInfo> _shown = []; private IReadOnlyList<BuildingInfo> _every = [];
     // The take-up tool: Build 5 (item 11) smart Deconstruct (DeconstructTool.cs).
-    private bool _takeUp; private readonly DeconstructTool _decon = new();
+    private bool _takeUp; private readonly DeconstructTool _decon = new(); private readonly StripTool _strip = new(); // v0.3.10 (v0310-hand): the airstrip in hand (StripTool.cs)
     // Build 5 (item 9, b5-ghosts): the influence edge, ours ordered and waiting, the builders' reach.
     // v0.1.1 (A3.5, the owner): no rows of copies. Holding right and dragging aims the front (_rightAt: where right went down on the window; _aimAt: where the ghost stays while it turns).
     private Vector2? _aimAt; private bool _aiming; private readonly InfluenceLine _edge = new(); private Func<float, float, float>? _depthOf; private float _drawnAt;
@@ -57,7 +57,7 @@ public sealed class WarBar : IPlayPart
     // A rifle squad's short list stays packed (one page, no gaps). A kind with no square, or a clash, takes the first free square after the fixed ones (and a log line).
     private const int MostPages = 6; private readonly BuildingInfo?[] _lay = new BuildingInfo?[MostPages * 12]; private readonly bool[] _dark = new bool[MostPages * 12];
     private readonly int[] _pageOf = new int[MostPages]; private int _pagesN = 1; private readonly List<BuildingInfo> _late = []; private readonly HashSet<int> _logged = [];
-    private static readonly string[] OurPages = ["Work", "Army", "Defences"]; // war.json buildPages; the online guest has no battle data
+    private static readonly string[] OurPages = ["Work", "Army", "Defences", "Aircraft"]; // war.json buildPages; the online guest has no battle data
     private static readonly Vector4 DarkSquare = new(0.025f, 0.025f, 0.028f, 0.80f);
     // v0.3.4 (v034-hand, B21): a line laid by a drag (the left press's spot and point on the window, whether it snapped, whether the drag began); a gate or tower on a wall (its facing);
     // B29: a free building lined up with one of ours (its facing). Yaw is the facing the ghost and the order use.
@@ -215,7 +215,8 @@ public sealed class WarBar : IPlayPart
     /// <summary>v0.1.8 (ui, lead's note 8): a line's card, before it is picked, says how it is laid (a drag does nothing); made once a kind. Once in hand, the panel's help line says it.</summary>
     private const string LineHow = "Click where it begins, then click each piece, or drag a piece. Right click: end."; // v0.3.4 (v034-hand, B21): drag
     private readonly Dictionary<int, string> _cardMeans = [];
-    private string CardMeans(in BuildingInfo k) { if (k.Does == Purpose.Growth) return GrowthMeans(k); /* v0.3.3 (v033-ages) */ if (!k.Does.IsLine()) return k.Means; if (!_cardMeans.TryGetValue(k.Number, out var s)) _cardMeans[k.Number] = s = k.Means == "" ? LineHow : k.Means + " " + LineHow; return s; }
+    private const string StripHow = "Press at the home end, drag, let go."; // v0.3.10 (v0310-hand)
+    private string CardMeans(in BuildingInfo k) { if (k.Does == Purpose.Growth) return GrowthMeans(k); /* v0.3.3 (v033-ages) */ if (!k.Does.IsLine()) return k.Means; if (!_cardMeans.TryGetValue(k.Number, out var s)) _cardMeans[k.Number] = s = k.Does == Purpose.Airstrip ? k.Means + " " + StripHow : k.Means == "" ? LineHow : k.Means + " " + LineHow; return s; }
     private void Trench(PlayContext c) { foreach (var k in _kinds) if (k.Does == Purpose.Trench && k.By("squad")) { Pick(c, k); Say("Click where the trench begins, then each piece"); return; } }
     /// <summary>v0.3.3 (v033-panel, H05): a rifle squad's Build (B, or the panel's button). Its list opens above the panel, as every builder's does, with the trench line already in hand,
     /// so B then a click still digs a trench; a click on the barbed wire tile takes the wire instead. Again (the list open, or something in hand): everything closes. Was: B and a Trench
@@ -232,14 +233,14 @@ public sealed class WarBar : IPlayPart
     /// holds G, H, M, F, Z, X, C, V and eats the next right click while open); an engineer's list stays open for the next pick, as before.</summary>
     private void PutBack(PlayContext c) { Drop(c); if (_for == "squad") _open = false; }
     private void EndAim() { _leftAt = null; _aimAt = null; _aiming = false; _pressAt = null; _pressMouse = null; _dragging = false; _wallYaw = null; _snapYaw = null; }
-    private void EndLine() { _from = null; _before = null; _fromJoint = false; _endSnap = SnapTo.None; _pieces = 0; }
+    private void EndLine() { _strip.Close(); /* v0.3.10 (v0310-hand) */ _from = null; _before = null; _fromJoint = false; _endSnap = SnapTo.None; _pieces = 0; }
     /// <summary>v0.1.2 (entrench W2, the Engineers bug): pieces of the line being drawn already given; the next ones wait their turn after them (Order.Then).</summary>
     private int _pieces;
 
     /// <summary>A building in hand: the ghost follows the mouse until a left click puts it down.</summary>
     private void Place(PlayContext c, PlayInput input)
     {
-        if (Planned(c) is not { } k) { Drop(c); return; }
+        if (Planned(c) is not { } k) { Drop(c); return; } if (k.Does == Purpose.Airstrip) { StripHand(c, k, input); return; } // v0.3.10 (v0310-hand)
         var line = k.Does.IsLine();
         if (input.Take("Escape")) { EndAim(); if (line && _from is not null) EndLine(); else PutBack(c); return; }
         if (input.RightPressed && !input.OverPanel) { input.RightPressed = false; EndAim(); if (line && _from is not null) EndLine(); else PutBack(c); return; } // a line: first the chain ends, then the tool goes; a building: put back
@@ -257,6 +258,15 @@ public sealed class WarBar : IPlayPart
         else if (AimBuilding(c, k, input)) return; // v0.1.2 (ui-build W4, the owner's newest aim): press, drag to turn, let go to place
         if (input.LeftPressed && !input.OverPanel) { input.LeftPressed = false; if (_at is null) Say("Not on the ground"); } // v0.3.2 (playtest, item 5): with a building in hand the left button is the placing's, even where the pointer finds no ground (the sky, the far edge); it never falls through to selecting (which let the selection go)
         if (input.LeftReleased) input.LeftReleased = false; if (input.LeftDown) input.LeftDown = false;
+    }
+
+    /// <summary>v0.3.10 (v0310-hand): the airstrip in hand (StripTool.cs draws it and gives StripDraw). Laid: a new one is an undo step, and the labourers in hand, or the Engineers once it stands in the list, build it.</summary>
+    private void StripHand(PlayContext c, in BuildingInfo k, PlayInput input)
+    {
+        var step = _strip.Update(c, input, Drawing(c).DragPixels); _at = _strip.At; _guess = _strip.Guess; if (step == StripTool.Step.Closed) { PutBack(c); return; } if (step != StripTool.Step.Laid) return;
+        var o = _strip.Given; var g = _strip.GivenGuess; if (_for == "workers" && c.HandsN > 0) Commands.GiveLabour(c, c.Hands.AsSpan(0, c.HandsN), (byte)(o.What < 0 ? 2 : 0), Math.Max(0, o.What));
+        if (Team(c) is >= 0 and var team) _strip.Builds(team, o, input.Shift); if (o.What < 0 && g.Pieces > 0) { _one[0] = new UndoRing.Spot(k.Number, (g.X + g.ToX) / 2, (g.Z + g.ToZ) / 2, true); _undo.Placed(_one); } if (g.Pieces > 0 && !g.CanPay) Say(WaitingFor(g.Price));
+        if (!_strip.More) { Drop(c); _open = false; }
     }
 
     /// <summary>v0.1.2 (ui-build W4; the owner, 6 Dec: "press and hold the left button where it goes, drag the mouse around to turn its front freely, and it is placed when you let go").
@@ -444,8 +454,8 @@ public sealed class WarBar : IPlayPart
     /// read as the whole trench's).</summary>
     /// <summary>v0.1.4 (note 6, the owner: "the price and time is already displayed with an icon doesnt ALSO need text"): a line's price is for each builders.lineStep metres and its time
     /// for each metre; the card says so small beside the icons, not in its words. A trench being drawn shows its whole time (TrenchSeconds), so no "/m" then.</summary>
-    private string PricePer(in BuildingInfo k) => k.Does.IsLine() ? CostCard.PerStep(_step) : "";
-    private static string TimePer(in BuildingInfo k, bool held) => k.Does.IsLine() && !(held && k.Does == Purpose.Trench) ? CostCard.PerMetre : "";
+    private string PricePer(in BuildingInfo k) => k.Does == Purpose.Airstrip ? CostCard.PerStep(_strip.Piece) /* v0.3.10 (v0310-hand): a piece */ : k.Does.IsLine() ? CostCard.PerStep(_step) : "";
+    private string TimePer(in BuildingInfo k, bool held) => k.Does == Purpose.Airstrip ? PricePer(k) : k.Does.IsLine() && !(held && k.Does == Purpose.Trench) ? CostCard.PerMetre : "";
     private float TrenchSeconds(in BuildingInfo k) => k.Does != Purpose.Trench ? k.Seconds : _from is { } f && _at is { } t && Vector2.Distance(f, t) is var m && float.IsFinite(m) && m >= 1 ? k.Seconds * m : 0;
 
     /// <summary>A piece of line from "from" to "to", its joints lengthened so the dug floors overlap at the corner. Done: the next piece starts at its end.</summary>
@@ -467,7 +477,7 @@ public sealed class WarBar : IPlayPart
         // Build 5 (the owner): no refusal for want of goods: it is ordered and waits for them, like Factorio's blueprints.
         c.Battle.Give(o with { Group = Diggers(c, k), Then = line ? _pieces++ > 0 : more }); /* v0.1.2: Shift+click (and a line's next pieces) go after what the team does, first to last */ c.Deeds.Did("place " + k.Name);
         if (_for == "workers" && c.HandsN > 0 && (!line || _pieces == 1)) Commands.GiveLabour(c, c.Hands.AsSpan(0, c.HandsN), 2, 0); // v0.3.2 (v032-workers, G02): the labourers in hand build it (a line: from its first piece on)
-        if (k.Does != Purpose.Growth) { _one[0] = new UndoRing.Spot(k.Number, o.Force ? Centre(o).X : (o.X + (line ? o.ToX : o.X)) / 2, o.Force ? Centre(o).Y : (o.Z + (line ? o.ToZ : o.Z)) / 2, line); _undo.Placed(_one); } /* v0.1.2 (ui-build W4): one step for Ctrl+Z; v0.3.4 (v034-hand): never the Hive's next work */ if (!g.CanPay) Say(WaitingFor(k.Cost)); if (!line) _from = null; if (!more) { Drop(c); _open = false; } return true;
+        if (k.Does != Purpose.Growth) { _one[0] = !Bugs && g.Snapped && k.OnWall == 0 ? new UndoRing.Spot(k.Number, g.SnapX, g.SnapZ) /* v0.3.10 (v0310-hand): where the rules put it */ : new UndoRing.Spot(k.Number, o.Force ? Centre(o).X : (o.X + (line ? o.ToX : o.X)) / 2, o.Force ? Centre(o).Y : (o.Z + (line ? o.ToZ : o.Z)) / 2, line); _undo.Placed(_one); } /* v0.1.2 (ui-build W4): one step for Ctrl+Z; v0.3.4 (v034-hand): never the Hive's next work */ if (!g.CanPay) Say(WaitingFor(k.Cost)); if (!line) _from = null; if (!more) { Drop(c); _open = false; } return true;
     }
 
     /// <summary>An Improve stands where the building it replaces stands (the ghost was put on it).</summary>
@@ -510,7 +520,7 @@ public sealed class WarBar : IPlayPart
         if (_open || c.Planning >= 0) _have.Refresh(_war, _side); // v0.1.1 (cards, A4.4): what is in store, for the red numbers on the tiles, the card and the placing label
         Waiting(c, ui); // Build 5: ordered ghosts that wait (a flashing icon) and what each waits for under the mouse
         var inHand = Planned(c); Places.OreYard.Placing = inHand is { Does: Purpose.Mine }; Places.OreYard.PlacingDigs = inHand is { Does: Purpose.Mine } dig ? dig.Digs : null; /* v0.3.4 (v034-stores): a quarry brightens stone fields only */ Places.OreYard.PlacingPatch = Places.OreYard.Placing && _guess.Can ? _guess.Patch : -1; // v0.1.2 (ui-build W4): bright field edges with an Ore Mine in hand
-        if (inHand is { } k) Ghost(c, ui, k); if (_takeUp) TakeUpGhost(c, ui); _decon.Marks(c, ui); Lines(ui); Edge(c, ui, dt); if (_copy.Active) _copy.Draw(c, ui, _every);
+        if (inHand is { } k) Ghost(c, ui, k); if (_takeUp) TakeUpGhost(c, ui); _decon.Marks(c, ui); _strip.Marks(c, ui, _mouse, _overPanel, dt, inHand is { Does: Purpose.Airstrip }); /* v0.3.10 (v0310-hand) */ Lines(ui); Edge(c, ui, dt); if (_copy.Active) _copy.Draw(c, ui, _every);
         if (_open || _copy.Holding) Bar(c, ui); // v0.1.1 (A3 note 12): one Build button, the command panel's (and B); the separate "Build (B)" box is gone; v0.1.2: open while a copy is in hand (to save it)
         if (_now < _saidUntil) { var w = _said.Length * 7.6f + 28; var p = new Vector2(ui.Size.X / 2 - w / 2, ui.Size.Y - 330); ui.Box(p, new Vector2(w, 26), Dark, 4); c.Labels.Keep(p, new Vector2(w, 26)); ui.TextAt(p + new Vector2(w / 2, 13), _said, Cannot with { Y = 0.45f }, 15, true); }
     }
@@ -552,6 +562,7 @@ public sealed class WarBar : IPlayPart
 
     /// <summary>The menu's help line, short (A3 added point 12, note 29): what the mouse does with what is in hand.</summary>
     private string Help(PlayContext c) => _copy.Holding ? "Click: place. R: turn. Right click: cancel" : Planned(c) is not { } k ? "Pick a building"
+        : k.Does == Purpose.Airstrip ? "Press at the home end and drag. Shift: another. Right click: cancel"
         : k.Does.IsLine() ? "Click where it begins, then each piece, or drag a piece. Shift: straight. Ctrl: no snap. Right click: end"
         : "Hold and drag: turn. Shift: place more. Right click: cancel"; // v0.1.2 (ui-build W4): the left button aims. v0.1.8 (ui, item 29): "cancel", as everywhere else
 
@@ -592,7 +603,7 @@ public sealed class WarBar : IPlayPart
     {
         var n = _war!.CopyBuildings(_all); for (var i = 0; i < n; i++)
         {
-            ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != _side) continue; var dir = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var a = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var e = a + dir * b.Long;
+            ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != _side || (uint)b.Kind < (uint)_every.Count && _every[b.Kind].Does == Purpose.Airstrip /* v0.3.10: StripTool.Marks */) continue; var dir = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var a = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var e = a + dir * b.Long;
             ui.Line(a, e, Can with { W = 0.45f }, 2); var n2 = Dirtside.Sim.Battle.LineStretches.Count(b.Long, _step, _least); // Build 5 (item 6): each finished stretch solid (any order: BuildingNow.Dug)
             for (var k = 0; k < n2; k++) { if ((b.Dug >> k & 1) == 0) continue; var (s0, s1) = Dirtside.Sim.Battle.LineStretches.Span(b.Long, _step, _least, k); ui.Line(a + dir * s0, a + dir * s1, Can, 4); }
         }
@@ -606,6 +617,7 @@ public sealed class WarBar : IPlayPart
     /// Lines: the piece being drawn.</summary>
     private void Ghost(PlayContext c, IUi ui, in BuildingInfo k)
     {
+        if (k.Does == Purpose.Airstrip) { _strip.Draw(c, ui, _have.Have); Blocker(ui, _guess); return; } // v0.3.10 (v0310-hand)
         if (_at is not { } here) return; var line = k.Does.IsLine(); var a = _from ?? here;
         if (!line) { FreeGhost(c, ui, k, a, here); GhostIcon(c, ui, k, here); return; }
         var o = _from is null ? Plan(k, a, here) : LinePlan(k, a, here);
@@ -657,7 +669,7 @@ public sealed class WarBar : IPlayPart
     {
         var p = here; var yaw = Yaw; var key = $"{p.X:0.0} {p.Y:0.0} {yaw:0.00} {k.Number}";
         if (key != _guessKey || _war!.Tick % 10 == 0) { _guessKey = key; _guess = _war!.CanBuild(Plan(k, p, p + Ahead(yaw) * 10)); Words(k, p, p, false); }
-        if (Bugs && _guess.Snapped) { p = new Vector2(_guess.SnapX, _guess.SnapZ); yaw = _guess.SnapYaw; } // v0.3.4 (v034-hand for v034-hive, B15): grown on a husk of its kind: the ghost stands on it
+        if (_guess.Snapped && (Bugs || k.OnWall == 0)) /* v0.3.10 (v0310-hand): and whatever the rules move to its place, a hangar beside its strip */ { p = new Vector2(_guess.SnapX, _guess.SnapZ); yaw = _guess.SnapYaw; } // v0.3.4 (v034-hand for v034-hive, B15): grown on a husk of its kind: the ghost stands on it
         var fw = Ahead(yaw); var r = new Vector2(fw.Y, -fw.X); float w = MathF.Max(1, k.HalfWide), d = MathF.Max(1, k.HalfDeep); Span<Vector2> q = stackalloc Vector2[4]; var ink = InkOf(_guess);
         Places.GhostHand.Add(k.Number, p.X, p.Y, p.X, p.Y, yaw, LookOf(_guess));
         q[0] = p - r * w - fw * d; q[1] = p + r * w - fw * d; q[2] = p + r * w + fw * d; q[3] = p - r * w + fw * d; for (var j = 0; j < 4; j++) ui.Line(q[j], q[(j + 1) & 3], ink, 3);
@@ -694,7 +706,7 @@ public sealed class WarBar : IPlayPart
             {
                 var box = new Vector2(22, 22); c.Labels.Keep(at - box / 2, box); ui.Box(at - box / 2, box, Waits with { W = 0.85f * on }, 5); ui.TextAt(at, "!", Dark with { W = on }, 17, true); // the flashing icon: goods are short (Build 5 gaps: only while they are)
             }
-            if (mouse is { } m && hovered < 0 && b.Long > 0 && Over(b, k, m)) hovered = i; // v0.1.1 (A3 note 16): one label per outline: buildings have their own (WarLabels); only lines, which have none, are told here
+            if (mouse is { } m && hovered < 0 && b.Long > 0 && k.Does != Purpose.Airstrip /* v0.3.10: StripTool.Marks */ && Over(b, k, m)) hovered = i; // v0.1.1 (A3 note 16): one label per outline: buildings have their own (WarLabels); only lines, which have none, are told here
         }
         if (hovered < 0) return; ref var h = ref _mine[hovered]; var kind = _every[h.Kind]; var shortNow = h.Waiting && h.Short != Good.None;
         var words = h.Built > 0 || h.Gain > 0 ? $"{(kind.Does.IsDug() ? "Digging in" : Bugs ? BugNames.Shown("label.growing", "Being grown") : "Being built")}, {Done(h.Built)}%{WarLabels.Left(h.Built, h.Gain)}" : h.Why != "" ? h.Why : "Waiting for Engineers"; // v0.3.4 (v034-hand, B20): and about how long is left // v0.1.8 (ui, item 7): a trench or foxhole being dug says it once, with how far // the rules' own words: "Waiting for iron", "Waiting for Engineers"
@@ -717,7 +729,7 @@ public sealed class WarBar : IPlayPart
     private static bool Over(in BuildingNow b, in BuildingInfo k, Vector2 m)
     {
         var f = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var d = m - new Vector2(b.X, b.Z);
-        if (b.Long > 0) return MathF.Abs(Vector2.Dot(d, f)) <= b.Long / 2 + 1 && MathF.Abs(Vector2.Dot(d, new Vector2(f.Y, -f.X))) <= 2.5f;
+        if (b.Long > 0) return MathF.Abs(Vector2.Dot(d, f)) <= b.Long / 2 + 1 && MathF.Abs(Vector2.Dot(d, new Vector2(f.Y, -f.X))) <= MathF.Max(2.5f, k.HalfWide) /* v0.3.10 (v0310-hand): an airstrip is wide */;
         return MathF.Abs(Vector2.Dot(d, f)) <= MathF.Max(1.5f, k.HalfDeep) && MathF.Abs(Vector2.Dot(d, new Vector2(f.Y, -f.X))) <= MathF.Max(1.5f, k.HalfWide);
     }
 

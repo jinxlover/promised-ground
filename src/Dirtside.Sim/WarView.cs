@@ -464,10 +464,13 @@ public enum CallStage : byte { Marking, Falling, Coming, Landing, Off }
 /// <summary>v032-orbit: one call from orbit as the ship's player sees it: its number (OrderKind.Call's What), war.json name, the shown name and its words, kind, price, cooldown (s), seconds
 /// until it is ready again (0: ready), why it can't be called now ("": it can), and the seconds of smoke before it lands.</summary>
 public readonly record struct CallInfo(int Number, string Name, string Shown, string Means, CallKind Kind, Cost Cost, float Cooldown, float Left, string Why, float Delay,
-    ulong Ready = 0) // v0.3.10 (contract; v0310-strike): how many Sparrows are ready with each load, a byte each
+    ulong Ready = 0, // v0.3.10 (contract; v0310-strike): how many Sparrows are ready with each load, a byte each
+    ulong Hanging = 0) // v0.3.10 (v0310-hand, for v0310-strike to fill): seconds until a Sparrow has each load hung, a byte each: 0 not told, 255 none can
 {
     /// <summary>v0.3.10: how many Sparrows hang this load and are ready (Crew: any load).</summary>
     public int ReadyWith(CraftLoad load) => load <= CraftLoad.BigBomb ? (int)(Ready >> (int)load * 8 & 255) : 0;
+    /// <summary>v0.3.10: the seconds until the next Sparrow has this load hung: 0 not told, 255 none can have it (its research, no Sparrow at home, no goods).</summary>
+    public int HangsIn(CraftLoad load) => load <= CraftLoad.BigBomb ? (int)(Hanging >> (int)load * 8 & 255) : 0;
 }
 /// <summary>v032-orbit: one call on its way. Serial: never reused in one war. X, Z to ToX, ToZ: its stroke. Lands: seconds to the first landing, out of Of (the smoke's delay); Until: seconds
 /// to the last. Marker: the body Id of the man who points it out, or -1. Over: the battle second the lead craft is over the run's start (bombing); Speed, Height: the craft's (m/s, m).
@@ -475,8 +478,8 @@ public readonly record struct CallInfo(int Number, string Name, string Shown, st
 public readonly record struct CallNow(int Serial, int Number, CallKind Kind, CallStage Stage, float X, float Z, float ToX, float ToZ, float Lands, float Of, float Until, int Marker, double Over, float Speed, float Height, LandMark Mark,
     CraftLoad Load = CraftLoad.Crew, int Craft = -1); // v0.3.10 (contract): what it drops, and the Number of the aircraft that flies it (-1: the ship's own, or none yet)
 /// <summary>v032-orbit: what a Call would do if given now: whether it can, why not, the man who would point it out (body Id, -1 none), the seconds until it lands, bugs seen and ours inside,
-/// where it lands and the danger reach round it (m).</summary>
-public readonly record struct CallGuess(bool Can, string Why, int Marker, float Seconds, int Enemies, int Ours, LandMark Mark = default, float Danger = 0);
+/// where it lands and the danger reach round it (m). v0.3.10 (v0310-hand; strike and lift fill them): Load, what would be dropped (the crew's choice told); Sparrows, how many come; Trips, how often a Lifter Mach 1 flies (0 not told).</summary>
+public readonly record struct CallGuess(bool Can, string Why, int Marker, float Seconds, int Enemies, int Ours, LandMark Mark = default, float Danger = 0, CraftLoad Load = CraftLoad.Crew, int Sparrows = 0, int Trips = 0);
 /// <summary>v032-orbit: one kind of kit left in a weapon drop: the kit's number (<see cref="KitInfo.Number"/>) and how many sets.</summary>
 public readonly record struct KitLeftNow(int Kit, int Left);
 /// <summary>v032-field (G16): one flare in the sky: where (Y metres above the ground), the share of its burning left (1 new .. 0 out), and whether it is still rising.</summary>

@@ -67,7 +67,7 @@ public sealed partial class Commands
             var at = new Vector2(_ui.X / 2, _stripAt.Y - 52); var wide = _aideLine.Length * 7.4f + 24; ui.Box(at - new Vector2(wide / 2, 3), new Vector2(wide, 24), Dark, 4); c.Labels.Keep(at - new Vector2(wide / 2, 3), new Vector2(wide, 24)); ui.TextAt(at + new Vector2(0, 2), _aideLine, Teal, 15, true);
         }
         if (!_aideOpen) return;
-        var place = new Vector2(8 + 4 * 112 + 22 + 8, ui.Size.Y - 468); var none = _chosen.Count == 0 ? "Select squads first" : !HasWalkers() ? "Guns stay yours" : null;
+        var place = new Vector2(MathF.Max(8 + 4 * 112 + 22 + 8, CallAim.Of(c).Right + 8) /* v0.3.10 (v0310-hand): clear of the calls, however many */, ui.Size.Y - 468); var none = _chosen.Count == 0 ? "Select squads first" : !HasWalkers() ? "Guns stay yours" : null;
         if (ui.Panel("commander", "Commander", place, new Vector2(3 * 112 + 22, 0), false))
         {
             ui.Call("commander.advance"); if (ui.Button(_aideLast == 2 ? "[Advance]" : "Advance", 108, none)) AideChoose(c, 2); ui.SameLine();

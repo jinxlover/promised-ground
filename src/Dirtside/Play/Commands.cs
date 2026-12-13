@@ -86,7 +86,7 @@ public sealed partial class Commands : IPlayPart
             default:
                 if (!input.OverPanel) { _over = _wantUnder; if (input.LeftPressed && c.Planning >= 0) input.LeftPressed = false; /* v0.3.2 (playtest, item 5): a building in hand owns the left button: no box, no click, the hand kept */ else if (input.LeftPressed) { _press = input.Mouse; _hand = Hand.Box; input.LeftPressed = false; if (input.LeftReleased) { Choose(c, input); _hand = Hand.Free; } } else if (input.RightPressed && (_chosen.Count > 0 || _menN > 0) && WaypointAt(c) is >= 0 and var wp) { _wpHeld = _wps[wp]; _wpPress = input.Mouse; _hand = Hand.Waypoint; input.RightPressed = false; } /* v0.1.2 (rtsui, gap 17): a queued waypoint */ else if (input.RightPressed && _truckN > 0) { if (_at is { } to) TrucksTo(c, to); input.RightPressed = false; } /* v0.1.1 (owed-window): cargo trucks in hand drive there */ else if (input.RightPressed && (_chosen.Count > 0 || _workers)) { RightDown(c, input); input.RightPressed = false; } else if (input.RightPressed && _want == Want.Rally) { Rally(c); input.RightPressed = false; } else if (input.RightPressed) Say(c.ChosenBuilding >= 0 ? "No meeting point here" : "Nobody selected"); } break;
         }
-        PatrolDraft(c, input); RouteTick(c); KeepBuildings(c); c.Armed = _hand == Hand.Move && _armedKind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Reverse or OrderKind.FireMission || _hand == Hand.Aim; // v0.1.2 (rtsui, CommandsRts.cs); v0.3.2 (playtest, item 2): the guns' aim and the Sower's fire mission take a map click too
+        PatrolDraft(c, input); RouteTick(c); KeepBuildings(c); c.Armed = _hand == Hand.Move && _armedKind is OrderKind.Move or OrderKind.Attack or OrderKind.Patrol or OrderKind.Reverse or OrderKind.FireMission || _hand == Hand.Aim || _hand == Hand.Call && CallAim.Of(c).Flies /* v0.3.10 (v0310-hand): Strike, Cover and Lift */; // v0.1.2 (rtsui, CommandsRts.cs); v0.3.2 (playtest, item 2): the guns' aim and the Sower's fire mission take a map click too
         Selected(c); c.ChosenMan = ChosenMan(); OneHand(c); // after this frame's choosing
     }
 
@@ -226,7 +226,7 @@ public sealed partial class Commands : IPlayPart
         {
             if (b.Side != _me || b.Ruin || b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; float dx = at.X - b.X, dz = at.Y - b.Z; var (sin, cos) = MathF.SinCos(b.Yaw); if (MathF.Abs(dx * cos - dz * sin) < MathF.Max(1.5f, k.HalfWide) + 1.2f && MathF.Abs(dx * sin + dz * cos) < MathF.Max(1.5f, k.HalfDeep) + 1.2f) return b.Number;
         }
-        return -1;
+        return _me == Side.Humans ? StripBook.Of(c).Under(c, at) : -1; // v0.3.10 (v0310-hand): an airstrip, anywhere along it
     }
 
     /// <summary>v0.1.3 (look, playtest #7): the Warren (or any bug work with floors: the Hive) on this spot that the player knows of, or -1. Chosen, it shows its panel and

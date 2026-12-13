@@ -28,7 +28,7 @@ public sealed partial class BattleData
     /// <summary>war.json quarry (v034-stores, B11): the stepped pit a quarry cuts.</summary>
     public QuarryData Quarry = new();
     /// <summary>war.json buildPages (v034-hand, B19): the names of our build list's pages, in order (bug pages are bug words).</summary>
-    public string[] BuildPages = ["Work", "Army", "Defences"];
+    public string[] BuildPages = ["Work", "Army", "Defences", "Aircraft"];
     // ---- hive.json top-level blocks beside "hive" (so HiveData is not touched for them)
     /// <summary>hive.json warrens (v034-hive, B06): housing the bugs grow.</summary>
     public WarrensData Warrens = new();
