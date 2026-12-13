@@ -165,7 +165,7 @@ public sealed class Liquid
 
     private static void AddTo(Tile t, int i, float m3, float share, float age)
     {
-        var v = t.Volume[i]; var nv = v + m3; t.Share[i] = (v * t.Share[i] + m3 * share) / nv; t.Age[i] = (v * t.Age[i] + m3 * age) / nv; t.Volume[i] = nv; t.Kind[i] = t.Share[i] >= 0.5f ? Juice : Blood; t.DryFor = 0;
+        if (!(m3 > 0)) return; /* v0.3.10 join: a body taken away pours out nothing more (StepLiquid sets its Left to 0), and nothing into a dry cell is 0 / 0: a share of no number, and whoever waded there stood nowhere */ var v = t.Volume[i]; var nv = v + m3; t.Share[i] = (v * t.Share[i] + m3 * share) / nv; t.Age[i] = (v * t.Age[i] + m3 * age) / nv; t.Volume[i] = nv; t.Kind[i] = t.Share[i] >= 0.5f ? Juice : Blood; t.DryFor = 0;
         int x = i & 31, z = i >> 5; if (x == 0 || x == 31 || z == 0 || z == 31) t.Edge = true;
     }
 
