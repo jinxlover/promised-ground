@@ -28,7 +28,7 @@ Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftCover.cs` (order, flight, 
 **The rule "it goes back by itself"** stands in one place: `BackByItself()` in `CraftCover.cs`. Returning false makes one click one visit; nothing else has to change.
 
 ## Merged with strike
-Strike (3879cde9, pull request 123) is in this branch since 13 December; `CraftCoverHooks.cs` is gone, and a `Call` of kind Cover now comes here through strike's hooks (`Overhead.cs`). Built whole, never run.
+Strike (789e57ab, pull request 123) is in this branch since 13 December; `CraftCoverHooks.cs` is gone, and a `Call` of kind Cover now comes here through strike's hooks (`Overhead.cs`). Built whole, never run.
 - **`war.json` `calls`:** strike, cover; lift's goes after them. Saves go by the place. **`CraftWhy`:** strike's twelve (13 to 24), then `Reload` 25, `SquadGone` 26; lift's after those.
 - **Nobody under the circle:** its rounds, rockets and door gun go by -1 (strike's word for "no man stands behind it"): the nest is stung and it counts as ours, but the bugs learn nobody's place from it. It was body 0, who is a man.
 - **`Sight.cs` (`Hides`):** the lines of both. New: the burst of our own aircraft's rocket is never hidden from us, as its Shot isn't; else it would fly on past its burst in the picture.

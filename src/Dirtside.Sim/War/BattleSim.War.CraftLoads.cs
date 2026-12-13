@@ -17,8 +17,7 @@ namespace Dirtside.Sim.Battle;
 public sealed partial class BattleSim
 {
     // How a pass is flown: these go with the aircraft and its sight, not with the balance.
-    private const float CannonFrom = 170, RocketsFrom = 320, CannonSpeed = 700, NoseOut = 5;
-    private const int RoundsAgain = 3;
+    private float CannonFrom => _d.Strike.CannonFrom; private float RocketsFrom => _d.Strike.RocketsFrom; private const float NoseOut = 5;
     /// <summary>True while a burst of an aircraft's is worked out: against a headquarters it does craft.vsHeart of its harm (BlastWalls).</summary>
     [Save.Made("only while a burst is worked out")] private bool _fromCraft;
     /// <summary>True while a burst of an aircraft's is worked out that no man of ours pointed out: it stings and is counted as ours, but it points at nobody and is nobody's kill (Nobodys).</summary>
@@ -30,9 +29,9 @@ public sealed partial class BattleSim
     private static float PassHeight(CraftLoad load, BattleData.AircraftData a) => MathF.Max(10, load is CraftLoad.Cannon or CraftLoad.Rockets ? a.Low : a.High);
     private static float FallFor(float height) => MathF.Max(0.3f, MathF.Sqrt(2 * MathF.Max(0.5f, height) / global::Dirtside.Sim.Planet.Gravity));
     /// <summary>How far before the start of its part it lets the first thing go (m).</summary>
-    private static float LetAt(CraftLoad load, BattleData.AircraftData a) => load switch { CraftLoad.Cannon => CannonFrom, CraftLoad.Rockets => RocketsFrom, _ => a.Work * FallFor(PassHeight(load, a)) };
+    private float LetAt(CraftLoad load, BattleData.AircraftData a) => load switch { CraftLoad.Cannon => CannonFrom, CraftLoad.Rockets => RocketsFrom, _ => a.Work * FallFor(PassHeight(load, a)) };
     /// <summary>How far before the start it still is when the first thing bursts there: a bomb bursts as it passes, rounds and rockets before that.</summary>
-    private static float Before(CraftLoad load) => load switch { CraftLoad.Cannon => CannonFrom - 20, CraftLoad.Rockets => RocketsFrom - 110, _ => 0 };
+    private float Before(CraftLoad load) => load switch { CraftLoad.Cannon => CannonFrom - 20, CraftLoad.Rockets => RocketsFrom - 110, _ => 0 };
 
     /// <summary>Where its run to a line that starts at x, z and goes along ux, uz begins: far enough out to slow down from its full speed and to line up, or as far as the map allows.</summary>
     private Vector2 RunStart(float x, float z, float ux, float uz, CraftLoad load)
@@ -128,7 +127,7 @@ public sealed partial class BattleSim
     private void RoundAgain(int k)
     {
         ref var c = ref _craft[k]; ref var s = ref _strike[k]; c.Firing = false; c.Doors = 0; if (s.Load == CraftLoad.Cannon && s.Let > 0) { LeavesLine(k); HomeCraft(k, HasOn(c, CraftLoad.Crew) ? CraftWhy.None : CraftWhy.Spent); return; } // half a belt fired is a belt gone
-        if (c.Doing == CraftDoing.Attacking) c.Doing = CraftDoing.Flying; if (++s.Tries > RoundsAgain || LineAt(s.Call) is not (var j and >= 0)) { LeavesLine(k); HomeCraft(k, CraftWhy.NoLine); return; }
+        if (c.Doing == CraftDoing.Attacking) c.Doing = CraftDoing.Flying; if (++s.Tries > _d.Strike.Tries || LineAt(s.Call) is not (var j and >= 0)) { LeavesLine(k); HomeCraft(k, CraftWhy.NoLine); return; }
         s.Leg = StrikeLeg.Comes; s.Since = _tick * Dt; ref readonly var line = ref _calls[j]; LineWay(line, out var dx, out var dz); var from = RunStart(line.X, line.Z, dx, dz, line.Load); SendCraft(k, from.X, from.Y);
     }
 
@@ -192,7 +191,7 @@ public sealed partial class BattleSim
     /// <summary>One round of an aircraft's 30 mm, from its muzzle to x, z: for a Sparrow's pass and a Billygoat's gun. by: a body's place (who pointed; -1: nobody). Gives the battle second it strikes.</summary>
     private float CraftRound(int k, Vector3 muzzle, float x, float z, int by)
     {
-        var y = _g.Drawn(x, z); var way = new Vector3(x, y, z) - muzzle; var far = MathF.Max(1, way.Length()); var t = MathF.Max(0.05f, far / CannonSpeed); _h.Add(new Happening(HappeningKind.Shot, _dice.Unit() * 0.98f, -_craft[k].Number, -1, CraftShell, muzzle.X, muzzle.Z, muzzle.Y - _g.Drawn(muzzle.X, muzzle.Z), way / far, 30)); Tally.Shots++;
+        var y = _g.Drawn(x, z); var way = new Vector3(x, y, z) - muzzle; var far = MathF.Max(1, way.Length()); var t = MathF.Max(0.05f, far / MathF.Max(50, _d.Strike.CannonSpeed)); _h.Add(new Happening(HappeningKind.Shot, _dice.Unit() * 0.98f, -_craft[k].Number, -1, CraftShell, muzzle.X, muzzle.Z, muzzle.Y - _g.Drawn(muzzle.X, muzzle.Z), way / far, 30)); Tally.Shots++;
         CraftDrop(k, CraftShell, RoundKind.CraftCannon, muzzle, x, z, t, by, 0); return _tick * Dt + t;
     }
 

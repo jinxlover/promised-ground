@@ -81,7 +81,7 @@ public sealed partial class BattleSim
     private void ChinGun(int k, ref CraftSlot c, ref CoverSlot v, Vector3 ahead, Vector3 left, Vector3 up, int by, bool fires)
     {
         var pivot = new Vector3(c.X, c.Y, c.Z) + ahead * ChinAhead + up * ChinUp; Vector3 at; var has = v.Near && Marked(v.Mark1, v.MarkId);
-        if (has) { ref readonly var s = ref _s[v.Mark1 - 1]; var y = (s.Foot + s.Head) * 0.5f; var t = Vector3.Distance(pivot, new(s.X, y, s.Z)) / CannonSpeed; at = new(s.X + s.VX * t, y, s.Z + s.VZ * t); }
+        if (has) { ref readonly var s = ref _s[v.Mark1 - 1]; var y = (s.Foot + s.Head) * 0.5f; var t = Vector3.Distance(pivot, new(s.X, y, s.Z)) / MathF.Max(50, _d.Strike.CannonSpeed) /* as CraftRound flies it */; at = new(s.X + s.VX * t, y, s.Z + s.VZ * t); }
         else if (v.Near) { var t = _tick * Dt * 0.35f + k; float x = v.X + MathF.Sin(t) * v.Round * 0.7f, z = v.Z + MathF.Cos(t * 1.31f) * v.Round * 0.7f; at = new(x, _g.Drawn(x, z), z); } // nothing yet: it searches its circle, the lamp with it
         else { ChinTurns(ref c, 0, -0.1f); return; }
         var laid = ChinLays(ref c, at - pivot, ahead, left, up, out var dir); if (!has || !fires || !laid || c.Rounds <= 0 || v.Cool > 0.001f || v.Pause > 0) return; if (v.Burst <= 0) v.Burst = Math.Max(1, Cv.Burst);

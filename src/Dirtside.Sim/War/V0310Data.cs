@@ -11,6 +11,7 @@ public sealed partial class BattleData
     /// <summary>craft.json craft: every aircraft: how it flies between the strip and its work (v0310-craft).</summary>
     public CraftData Craft = new();
     /// <summary>craft.json cover: a Billygoat over a place or a squad (v0310-cover).</summary>
+    public StrikeData Strike = new();
     public CoverData Cover = new();
     /// <summary>craft.json lifting: a Lifter Mach 1 on a trip (v0310-lift).</summary>
     public LiftingData Lifting = new();
@@ -45,6 +46,11 @@ public sealed partial class BattleData
         float Relit = 0.5f, float SetDown = 0.3f, float SetDownReach = 160, float SetDownAgain = 5, float Spirals = 0.35f, float GlideFast = 45, float GlideSlow = 14, float FallMost = 25, float CrashWide = 0.3f, float WreckHot = 60, float OutHurt = 0.4f, // v0310-down // v0310-craft
         /* v0310-hangar: coal tipped in, one pass taken off; how long one waits before it goes before a take-off; how long it still flies without coal; mended by its own crew in the field */
         float CoalTime = 10, float OffTime = 10, float Before = 60, float Dry = 60, float Patch = 5);
+    /// <summary>v0310-strike: a Sparrow over its line. CannonFrom, RocketsFrom: it opens fire this far before the line (m); CannonSpeed: a round (m/s); Tries: times round before it gives up; RunIn: the straight way it needs before the
+    /// line; Late: how long after the smoke one still comes (s); Hangs, Loads: the longest wait in its bay, and while it is loaded or mended there (s); Snap: a click this near takes a known Rocket bug; Follows, FollowsLate: the bug walked
+    /// this far before the line goes with it, before and after the smoke. The crew's own choice: Crowd bugs, CrowdWide m across: small bombs; Hard: front armour from which rockets; Wall: bugs this near turn a wall of smoke.</summary>
+    public sealed record StrikeData(float CannonFrom = 170, float RocketsFrom = 320, float CannonSpeed = 700, int Tries = 3, float RunIn = 600, float Late = 20, float Hangs = 240, float Loads = 600, float Snap = 60, float Follows = 6, float FollowsLate = 25,
+        int Crowd = 20, float CrowdWide = 14, float Hard = 4.5f, float Wall = 250);
     /// <summary>A Billygoat over a place or a squad.</summary>
     public sealed record CoverData(float Circle = 60, float CircleLeast = 40, float CircleMost = 90, float Over = 120, float Reach = 250, int Rounds = 450, int Rockets = 12,
         float Reload = 60, float Ours = 8, float Wind = 50, /* v0310-hangar: the shells its gun takes when it is empty */ int Shells = 30,
