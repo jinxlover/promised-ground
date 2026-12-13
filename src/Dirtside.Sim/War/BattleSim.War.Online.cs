@@ -73,11 +73,18 @@ public sealed partial class BattleSim
         if (side == Side.Bugs) BugGive(order); else GiveByHand(order); return true;
     }
 
+    /// <summary>The highest Dir an order of this kind may carry: the one place for it. Four ways to face (0 to 3), unless the kind uses Dir for more.</summary>
+    private static int MostDir(OrderKind kind) => kind switch
+    {
+        OrderKind.Labour => 4, // v0.3.4 (v034-stores): 4, back to the ship
+        _ => 3
+    };
+
     /// <summary>Every field of an order from a person of this side: what GiveAny and BugGive take on trust from the window.</summary>
     private bool Fits(Side side, in Told o)
     {
         var edge = (float)_g.Half + 64;
-        if ((uint)o.Kind > (uint)OrderKind.Tend /* v0.3.9 (contract two): the last kind */ || (uint)o.Shape > (uint)Formation.Ring || o.Dir > 3) return false;
+        if ((uint)o.Kind > (uint)OrderKind.Tend /* v0.3.9 (contract two): the last kind */ || (uint)o.Shape > (uint)Formation.Ring || o.Dir > MostDir(o.Kind)) return false;
         var struck = o.Kind == OrderKind.Waypoint && float.IsNaN(o.X) && float.IsNaN(o.Z); // a queued order struck out: X, Z NaN
         if (!struck && (!Near(o.X, edge) || !Near(o.Z, edge)) || !Near(o.ToX, edge) || !Near(o.ToZ, edge)) return false;
         if (o.What < -1 && o.Kind != OrderKind.Waypoint || o.What > 1 << 24) return false;
@@ -117,7 +124,7 @@ public sealed partial class BattleSim
             case OrderKind.Join: return OwnGroup(side, o.Group) && OwnGroup(side, o.What);
             case OrderKind.Post: return OwnGroup(side, o.Group) && o.What >= 0 && o.What < 1024;
             // ---- v0.3.2 (contract, contract.md section 6)
-            case OrderKind.Labour: return o.Group >= 0 && o.Group < 2048 && o.Dir <= 4 /* v0.3.4 (contract; v034-stores): Dir 4, back to the ship */ && (o.Dir != 0 || o.What == -1 || OwnBuilding(side, o.What)); // v032-workers: a block of slots and its mask
+            case OrderKind.Labour: return o.Group >= 0 && o.Group < 2048 && (o.Dir != 0 || o.What == -1 || OwnBuilding(side, o.What)); // v032-workers: a block of slots and its mask
             case OrderKind.Crew: return OwnBuilding(side, o.Group) && o.What >= 0 && o.What <= 64; // v032-workers
             case OrderKind.FallFlag: return OwnBuilding(side, o.Group) && o.What is 0 or 1; // v032-field
             case OrderKind.FireHold or OrderKind.FireWalk: return OwnGroup(side, o.Group) && o.What >= -1 && o.What <= 64; // v032-guns: a battery, a Sower's or a howitzer tank's squad

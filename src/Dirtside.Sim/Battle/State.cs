@@ -78,6 +78,8 @@ internal struct Body
     public float Cool, Fire, Press, Nerve, Bleed, Work, Think, Stuck, Side2, Climb, Chip, Hurt, Wait, GoX, GoZ, Grenade; public int Rounds, Mags, Burst, Grenades, Downs, Mounds, LastDeed, OwedMags, OwedGrenades, OwedRockets; public UInt128 Saw, SawGun; public float LastX, LastZ, SinceMoved, Held, Alert, Reload, AimAt, Ahead, Aside, Over, Far; public int FarAt; /* Far, FarAt: how far it had to go ten seconds ago. Over: for so long it climbs over others */ public byte Load, State; public int Threat;
     /// <summary>The way over the open as last worked out: when, for which goal, how long, and where to first.</summary>
     public int WayAt; public float WayGX, WayGZ, WayLong, WayX, WayZ;
+    /// <summary>v0.3.10: that way was found by the near finder (Footing.Way), and it gets there. He keeps to it until his goal changes or it no longer gets there (LongWay). Means nothing while WayAt is 0.</summary>
+    public bool WayFine;
     /// <summary>How much of the load (Load is what). 0 counts as one.</summary>
     public ushort Many;
     /// <summary>Ticks until it comes out of the burrow again; below 0: gone in for good.</summary>

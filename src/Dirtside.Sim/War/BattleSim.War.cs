@@ -219,7 +219,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A new household waits where it is for the Hive's word.</summary>
-    private void Settled(Household h, float x, float z) { NewWill(h); /* v0.3.1 (v031-bugmove): a nest raised in a used place starts with a whole will */ h.Player = true; h.Awake = !PersonBugs && _w!.WokenAt >= 0 && (_tick - _w.WokenAt) * Dt > _d.Hive.Wake; /* v0.2.1: in a war played as the bugs a new nest sleeps until it is used */ /* v0.1.1: at a woken colony, GrowHive wakes it once its place is known */ h.X = h.GoX = h.MassX = x; h.Z = h.GoZ = h.MassZ = z; h.Goal = _g.CellAt(x, z); h.Way = 0; h.Since = _tick; h.Plan = Plan.Mass; Publish(h); }
+    private void Settled(Household h, float x, float z) { NewWill(h); /* v0.3.1 (v031-bugmove): a nest raised in a used place starts with a whole will */ h.Player = true; h.Awake = !PersonBugs && _w!.WokenAt >= 0 && (_tick - _w.WokenAt) * Dt > _d.Hive.Wake; /* v0.2.1: in a war played as the bugs a new nest sleeps until it is used */ /* v0.1.1: at a woken colony, GrowHive wakes it once its place is known */ h.X = h.GoX = h.MassX = x; h.Z = h.GoZ = h.MassZ = z; h.Goal = _g.CellAt(x, z); h.Way = 0; h.Since = _tick; h.Plan = Plan.Mass; h.Because = WhyDoing(HiveMind.Home); h.Did = Choice.Nothing; /* v0.3.10 (issue 66): a reason from the start, and none left of the nest that had this place before */ Publish(h); }
 
     /// <summary>The Hive digs a burrow at one of its new places: nests raised with it (<see cref="RaiseHouse"/>) come up there and go home there. Its number, or -1: no room for the building. One thread.
     /// The building starts at built 0 and rises over its own time like every bug building (Build 3, item 4: no ready-made burrows).</summary>
@@ -450,11 +450,28 @@ public sealed partial class BattleSim
     private void LookWar(int part) { var w = _w!; if (part < 2) { var k = part == 0 ? w.Look0 : w.Look1; if (k < 0) return; if (_squads[k].Able == 0) _g.Lookout[k] = Nowhere; else See(k); _g.Look(k); /* both at once: nobody may ask for a squad's eyes where they no longer are */ } else if (w.Look2 >= 0 && _squads[w.Look2] is { Able: > 0 } q) _g.Prepare(new Vector3(q.X, 0, q.Z), part - 2, 4); }
     private void See(int squad) { var q = _squads[squad]; _g.EyeIn(squad, -1); if (RoomEyeOf(q, out var eye)) { _g.Lookout[squad] = eye; return; } /* v0.1.2 (rooms W4): at its highest manned window */ var tower = false; TowerEye(q, ref eye, ref tower); if (tower) { _g.Lookout[squad] = eye; _g.EyeIn(squad, BunkerOf(q)?.Slot ?? -1); /* v0.3.4 (v034-garrison, review 1): it looks over its own roof's edge */ return; } /* v0.3.4 (contract; v034-garrison): told into a gun tower, up at its roof line */ _g.Lookout[squad] = new Vector3(q.X, _g.Walk(q.X, q.Z) + 1.4f, q.Z); }
 
-    /// <summary>A person's way over a long distance: down his squad's map. 0: near enough for the fine way.</summary>
+    /// <summary>From here in the long way hands over to the near one (m), and how far out the near one is still asked: as far as it looks (Footing.Link).</summary>
+    private const float NearFrom = 60, NearKeeps = 150;
+
+    /// <summary>A person's way in a war: far off, down his squad's map; near, the fine way round what stands. Worked out twice a second, when the goal moves, and on reaching a corner.</summary>
+    /// <remarks>v0.3.10 (issue 66): the hand-over. The map stops leading 64 m from the middle of its goal's 64 m square, up to 109 m from the goal itself, and the near way began at 60 m: between
+    /// the two a man went straight at the goal. So one led round a long wall by the near way was turned straight back at it as soon as the way round took him past 60 m, and walked to and
+    /// fro. Now: where the map doesn't lead, the near way is asked; once it gets there he keeps to it, past 60 m too; and where it doesn't (a wall longer than it looks), he keeps to the map inside 60 m.</remarks>
     private float LongWay(ref Body b, float x, float z)
     {
-        float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); if (d < 60) return 0; float gx = x - b.WayGX, gz = z - b.WayGZ, wx = b.WayX - b.X, wz = b.WayZ - b.Z; if (b.WayAt > 0 && _tick - b.WayAt < 10 && gx * gx + gz * gz < 1 && wx * wx + wz * wz > 4) return b.WayLong;
-        if (!_w!.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ, smooth: true)) { b.WayX = x; b.WayZ = z; } /* v0.1.2 (squads W4): smoothed, looking ahead */ else if (!_g.Clear(b.X, b.Z, b.WayX, b.WayZ)) _w.Ways.Next(_task[_squads[b.Group].First + b.Slot].Way - 1, b.X, b.Z, out b.WayX, out b.WayZ, 2); b.WayAt = _tick; b.WayGX = x; b.WayGZ = z; return b.WayLong = d;
+        float dx = x - b.X, dz = z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz), gx = x - b.WayGX, gz = z - b.WayGZ, wx = b.WayX - b.X, wz = b.WayZ - b.Z; var same = b.WayAt > 0 && gx * gx + gz * gz < 1;
+        var near = d < NearFrom || same && b.WayFine && d < NearKeeps; if (same && _tick - b.WayAt < 10 && wx * wx + wz * wz > (near ? 0.5f : 4)) return b.WayLong;
+        var way = b.Side == Side.Humans && (uint)b.Group < (uint)_squads.Length ? _task[_squads[b.Group].First + b.Slot].Way - 1 : -1; b.WayAt = _tick; b.WayGX = x; b.WayGZ = z; b.WayFine = false;
+        if (!near) { if (Along(ref b, way, false)) return b.WayLong = d; if (d >= NearKeeps) { b.WayX = x; b.WayZ = z; return b.WayLong = d; } }
+        var fine = _g.Way(b.X, b.Z, x, z, out var fx, out var fz); b.WayFine = fine < 1e8f;
+        if (!b.WayFine && way >= 0 && _w!.Ways.EndsWithin(way, x, z, d) /* only while its end is nearer the goal than he is, or he would pace between the two */ && Along(ref b, way, true)) return b.WayLong = d; b.WayX = fx; b.WayZ = fz; return b.WayLong = fine < 1e8f || d < NearFrom ? fine : d;
+    }
+
+    /// <summary>The next point down a way map, smoothed, looking ahead (v0.1.2, squads W4); step by step where something stands between. Close: to the map's very end. False: the map doesn't lead from here.</summary>
+    private bool Along(ref Body b, int way, bool close)
+    {
+        if (way < 0 || !_w!.Ways.Next(way, b.X, b.Z, out var x, out var z, smooth: true, close: close)) return false; if (!_g.Clear(b.X, b.Z, x, z) && _w.Ways.Next(way, b.X, b.Z, out var sx, out var sz, 2, close: close)) { x = sx; z = sz; }
+        b.WayX = x; b.WayZ = z; return true;
     }
 
     /// <summary>The same for a bug: down its household's map, until it is near. Round the Hive they know every stone.</summary>
