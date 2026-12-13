@@ -122,6 +122,8 @@ public sealed class Mixer
     private readonly Dictionary<string, ShuffleBag> _bags = [];
     // v0.3.1 (plan 04): each sound's cooldown near the same place, and where the ears were at the last block (the merge reach grows with distance).
     private readonly Rests _rests = new();
+    // v0.3.10: the same for interface sounds, by the mixer's own clock (they play through a pause) and wherever they are.
+    private readonly Rests _uiRests = new(16);
     private Vector3 _ears;
     // v0.1.3 (perf, playtests 36, 46): each group's number, and how many of each play now (counted afresh at each choice; nothing allocated).
     private readonly Dictionary<string, int> _groupIds = []; private int[] _copies = new int[64];
@@ -800,11 +802,18 @@ public sealed class Mixer
         Stats.Ducks++;
     }
 
-    /// <summary>v0.3.10: an interface sound now (<see cref="UiVoices"/>); a call on the radio (<see cref="SoundDef.StepBack"/>) makes the battle step back for its moment.</summary>
+    /// <summary>v0.3.10: an interface sound now (<see cref="UiVoices"/>); a call on the radio (<see cref="SoundDef.StepBack"/>) makes the battle step back for its moment.
+    /// False, and nothing happens, when the same sound played less than its cooldown ago: several calls at once are one click.</summary>
     public bool PlayInterface(SoundDef def, float extraDb = 0f)
     {
+        if (_uiRests.Resting(def, _clock, default, 0f))
+        {
+            Stats.Rested++;
+            return false;
+        }
         if (Interface?.Play(def, extraDb) is not true)
             return false;
+        _uiRests.Played(def, _clock, default);
         if (def.StepBack)
             _radioHeld = (float)_clock + _data.Radio.Attack + _data.Radio.Hold;
         return true;
