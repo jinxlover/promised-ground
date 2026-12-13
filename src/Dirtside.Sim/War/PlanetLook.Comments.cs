@@ -17,7 +17,10 @@ public sealed partial class BattleData
     /// AskAgain, AskNear, AskSent: a request said once more; who else may say it (m); "They're sending one." within so long of the click. DirectMetres: how far off a man may speak in direct
     /// control. Size: letters (points); Reach: furthest from his head (points). Look: how often a second the men are looked over; Offers: men offered for room at once.
     /// Mate, Round, OwnFire, Heave, BigBug, CrowdMetres and CrowdBugs, Wrecked, AnswerNear: how near (m; bugs) each must be. RoundFrom, RoundTo: warned of a round so long before it lands.
-    /// LeadFrom, LeadTo: when the new man in charge speaks.</summary>
+    /// LeadFrom, LeadTo: when the new man in charge speaks.
+    /// v0.3.10 (comments-talk), what a line's conditions mean: BugsNear, BugsSeen, FarBugs (m), ManyBugs; SmallHit, BadlyHurt (shares of his health); LowRounds, LowShells (shares of a full
+    /// load); MenNear, BodiesNear (m); OneOrder: orders to several squads this close together are one order; Lasts: how long something must last before he speaks of it; RoomClear: inside so
+    /// long and no bug seen; Dusk, Dark: shares of full night; AlmostBuilt: share of a building.</summary>
     public sealed record CommentsLook(
         [property: JsonRequired] float Near, [property: JsonRequired] float Far, [property: JsonRequired] float StartShare, [property: JsonRequired] float AfterZoom,
         [property: JsonRequired] int Most, [property: JsonRequired] int MostDirect, [property: JsonRequired] float Gap, [property: JsonRequired] float GapUrgent,
@@ -36,7 +39,12 @@ public sealed partial class BattleData
         [property: JsonRequired] float Size, [property: JsonRequired] float Reach, [property: JsonRequired] float Look, [property: JsonRequired] int Offers,
         [property: JsonRequired] float Mate, [property: JsonRequired] float Round, [property: JsonRequired] float OwnFire, [property: JsonRequired] float Heave,
         [property: JsonRequired] float BigBug, [property: JsonRequired] float CrowdMetres, [property: JsonRequired] int CrowdBugs, [property: JsonRequired] float Wrecked,
-        [property: JsonRequired] float AnswerNear, [property: JsonRequired] float RoundFrom, [property: JsonRequired] float RoundTo, [property: JsonRequired] float LeadFrom, [property: JsonRequired] float LeadTo)
+        [property: JsonRequired] float AnswerNear, [property: JsonRequired] float RoundFrom, [property: JsonRequired] float RoundTo, [property: JsonRequired] float LeadFrom, [property: JsonRequired] float LeadTo,
+        // v0.3.10 (comments-talk): what the lines' own conditions go by (TalkWhen)
+        [property: JsonRequired] float BugsNear, [property: JsonRequired] float BugsSeen, [property: JsonRequired] float FarBugs, [property: JsonRequired] int ManyBugs,
+        [property: JsonRequired] float SmallHit, [property: JsonRequired] float BadlyHurt, [property: JsonRequired] float LowRounds, [property: JsonRequired] float LowShells,
+        [property: JsonRequired] float MenNear, [property: JsonRequired] float BodiesNear, [property: JsonRequired] float OneOrder, [property: JsonRequired] float Lasts,
+        [property: JsonRequired] float RoomClear, [property: JsonRequired] float Dusk, [property: JsonRequired] float Dark, [property: JsonRequired] float AlmostBuilt)
     {
         /// <summary>Of <see cref="InWindow"/>, how many are kept for importance 1: never all of them, or everything else would be silent.</summary>
         [JsonIgnore] public int Kept => Math.Min(KeepFirst, InWindow - 1);
@@ -60,7 +68,10 @@ public sealed partial class BattleData
             & Check("askAgain", AskAgain, 2, 120) & Check("askNear", AskNear, 2, 60) & Check("askSent", AskSent, 0.5f, 10) & Check("directMetres", DirectMetres, 10, 200)
             & Check("size", Size, 10, 28) & Check("reach", Reach, 10, 80) & Check("look", Look, 2, 10) & Check("offers", Offers, 1, 32)
             & Check("mate", Mate, 2, 60) & Check("round", Round, 2, 60) & Check("ownFire", OwnFire, 1, 40) & Check("heave", Heave, 2, 60) & Check("bigBug", BigBug, 5, 150) & Check("crowdMetres", CrowdMetres, 1, 12) & Check("crowdBugs", CrowdBugs, 1, 20)
-            & Check("wrecked", Wrecked, 5, 150) & Check("answerNear", AnswerNear, 2, 60) & Check("roundFrom", RoundFrom, 2, 10) & Check("roundTo", RoundTo, 0, 1.5f) & Check("leadFrom", LeadFrom, 0, 3) & Check("leadTo", LeadTo, 3, 10);
+            & Check("wrecked", Wrecked, 5, 150) & Check("answerNear", AnswerNear, 2, 60) & Check("roundFrom", RoundFrom, 2, 10) & Check("roundTo", RoundTo, 0, 1.5f) & Check("leadFrom", LeadFrom, 0, 3) & Check("leadTo", LeadTo, 3, 10)
+            & Check("bugsNear", BugsNear, 5, 60) & Check("bugsSeen", BugsSeen, 30, 250) & Check("farBugs", FarBugs, 20, 200) & Check("manyBugs", ManyBugs, 3, 100) & Check("smallHit", SmallHit, 0.02f, 0.5f) & Check("badlyHurt", BadlyHurt, 0.05f, 0.9f)
+            & Check("lowRounds", LowRounds, 0.05f, 0.9f) & Check("lowShells", LowShells, 0.05f, 0.9f) & Check("menNear", MenNear, 1, 15) & Check("bodiesNear", BodiesNear, 5, 100) & Check("oneOrder", OneOrder, 0.5f, 10) & Check("lasts", Lasts, 0.25f, 5)
+            & Check("roomClear", RoomClear, 1, 10) & Check("dusk", Dusk, 0.2f, 0.7f) & Check("dark", Dark, 0.75f, 1) & Check("almostBuilt", AlmostBuilt, 0.5f, 0.98f);
 
         private static bool Check(string name, float v, float least, float most) => v >= least && v <= most ? true : throw new InvalidDataException($"planet.json look.comments.{name}: {v} is out of range");
     }
