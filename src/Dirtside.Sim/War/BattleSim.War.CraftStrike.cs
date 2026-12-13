@@ -205,7 +205,7 @@ public sealed partial class BattleSim
 
     private StrikeScene LooksAt(in LandMark at)
     {
-        var v = new StrikeScene(); var near = StrikeDanger(CraftLoad.Bombs); var small = at with { Wide = MathF.Min(at.Wide, 12) }; for (var i = 0; i < FirstBug; i++) { ref readonly var b = ref _b[i]; if (b.Alive && !b.Gone && b.Where != WhereIs.Aircraft && small.Holds(new(b.X, b.Z), near)) v.Ours++; }
+        var v = new StrikeScene(); var near = StrikeDanger(CraftLoad.Bombs); var small = at with { Wide = MathF.Min(at.Wide, 12) }; for (var i = 0; i < FirstBug; i++) { ref readonly var b = ref _b[i]; if (b.Alive && !b.Gone && small.Holds(new(b.X, b.Z), near) && !FlyingOver(b)) v.Ours++; }
         var across = new Vector2(-at.Along.Y, at.Along.X); float lo = 0, hi = 0; for (var i = FirstBug; i < _b.Length; i++)
         {
             ref readonly var b = ref _b[i]; if (!b.Alive || b.Gone || !at.Holds(new(b.X, b.Z)) || !Watched(b.X, b.Z)) continue; var off = Vector2.Dot(new Vector2(b.X, b.Z) - at.Mid, across); if (v.Bugs == 0) lo = hi = off; lo = MathF.Min(lo, off); hi = MathF.Max(hi, off); v.Bugs++; if (HardBug(b)) v.Hard++; if (TreesHide(b.X, b.Z)) v.Wood++;
@@ -240,7 +240,7 @@ public sealed partial class BattleSim
         }
         for (var i = 0; i < _b.Length; i++)
         {
-            ref readonly var b = ref _b[i]; float dx = b.X - x, dz = b.Z - z; if (dx * dx + dz * dz > reach * reach || !b.Alive || b.Gone || b.Where == WhereIs.Aircraft || b.Side == Side.Nobody) continue; var bug = b.Side == Side.Bugs; if (load == CraftLoad.Smoke || bug && !Watched(b.X, b.Z)) continue;
+            ref readonly var b = ref _b[i]; float dx = b.X - x, dz = b.Z - z; if (dx * dx + dz * dz > reach * reach || !b.Alive || b.Gone || b.Side == Side.Nobody || FlyingOver(b)) continue; var bug = b.Side == Side.Bugs; if (load == CraftLoad.Smoke || bug && !Watched(b.X, b.Z)) continue;
             for (var n = 0; n < Ways; n++) { (ux, uz) = MathF.SinCos(n * MathF.Tau / Ways); var along = MathF.Abs(dx * ux + dz * uz); var off = MathF.Abs(dx * uz - dz * ux); if (bug) { if (along <= part / 2 && off <= wide + 1) score[n] += HardBug(b) ? 10 : 1; } else if (along <= part / 2 + danger && off <= danger) score[n] -= 40; }
         }
         var rings = RingAt(x, z) < 0; var best = 0; for (var n = 0; n < Ways; n++)
