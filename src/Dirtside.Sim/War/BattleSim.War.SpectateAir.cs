@@ -180,7 +180,7 @@ public sealed partial class BattleSim
         var a = st.Air!; if (a.Line[n] != 0) return a.Line[n] < 0; /* its squad is on its way, or it is there (SceneLifted) */ var turn = a.Turn[n]; var row = SceneCall(CallKind.Lift); if (row < 0) return false; TripSize(); var ropes = t.Way == "ropes" || t.Way == "turns" && turn % 2 == 1; var place = st.Mid + st.Ahead * t.Ahead + st.Across * t.Across; int who = -1, post = -1; var kept = false;
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Used == 0 || q.Trade != Trade.Soldiers || q.Carried || q.Enter >= 0 || q.Able < st.Plan.Economy.Replace.Least || SceneFlown(k) || Vector2.Dot(new Vector2(q.X, q.Z) - st.Mid, st.Ahead) > -t.Behind) continue; var waits = SceneKept(a, k); if (who >= 0 && (kept || !waits)) continue;
+            var q = _squads[k]; if (q.Used == 0 || q.Trade != Trade.Soldiers || q.Carried || q.Enter >= 0 || q.Able < st.Plan.Economy.Replace.Least || SceneFlown(k) || a.Lifted[k] != 0 /* its last trip isn't cleared up yet (SceneLifted) */ || Vector2.Dot(new Vector2(q.X, q.Z) - st.Mid, st.Ahead) > -t.Behind) continue; var waits = SceneKept(a, k); if (who >= 0 && (kept || !waits)) continue;
             var has = -1; for (var p = 0; p < st.Posts && has < 0; p++) if (st.PostSquad[p] == k && st.PostId[p] == _b[q.First].Id) has = p; if (has >= 0 && st.PostLine[has] >= 0 && Find(st.PostLine[has]) is { } on && KindOf(on).Does == Purpose.Bunker) continue; who = k; post = has; kept = waits; // one on its way to a post it has goes there quicker; one for a bunker walks in
         }
         if (who < 0 || FreeLifter(_squads[who].X, _squads[who].Z, false) < 0) return false; for (var p = 0; p < st.Posts && post < 0; p++) if (st.PostSquad[p] < 0 && st.PostLine[p] < 0) post = p; // a place in the lines that were dug at the start
@@ -245,7 +245,7 @@ public sealed partial class BattleSim
     /// <summary>It is put down with its nest behind the bugs' front, or called back from home; the Billygoat over the line is the one it goes for. anyway: none is there, and it has been waited for long enough.</summary>
     private bool SceneRocketComes(SpectateStage st, bool anyway)
     {
-        var a = st.Air!; var r = st.Plan.Air.Rocket; if (_craft.Length == 0 || SnufferKind < 0) return true; var goat = -1; for (var k = 0; k < _cover.Length; k++) if (_cover[k].On && _cover[k].Near && _craft[k].Number != 0 && !_craft[k].Home && _craft[k].EnginesOut == 0 && _craft[k].Breaks == 0 && _cover[k].Over < Cv.Over - r.Left) goat = k; if (goat < 0 && !anyway) return false;
+        var a = st.Air!; var r = st.Plan.Air.Rocket; if (_craft.Length == 0 || SnufferKind < 0) return true; if (a.Rocket != 0 && SceneRocketAt(a) < 0) return false; /* the last one has just died: its nest goes to the waves first (SceneRocket, within a second) */ var goat = -1; for (var k = 0; k < _cover.Length; k++) if (_cover[k].On && _cover[k].Near && _craft[k].Number != 0 && !_craft[k].Home && _craft[k].EnginesOut == 0 && _craft[k].Breaks == 0 && _cover[k].Over < Cv.Over - r.Left) goat = k; if (goat < 0 && !anyway) return false;
         for (var n = 0; n < 9; n++)
         {
             var at = st.Mid + st.Ahead * r.Out + st.Across * (r.Across + (n + 1) / 2 * (n % 2 == 0 ? r.Step : -r.Step)); if (!SceneOpen(at, 60) || CountNear(at.X, at.Y, r.Clear, Side.Humans) > 0) continue;

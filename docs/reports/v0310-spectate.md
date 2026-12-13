@@ -1,6 +1,6 @@
 # v0310-spectate (issue 93)
 
-Aircraft in the Spectate battle, and a battle that goes on for as long as somebody watches. Plan 20, section 6.8. Branch `upstairs/v0310-spectate`, with main as of #133 in it: medics (83), asks (84), minds (85) and picture (89) too.
+Aircraft in the Spectate battle, and a battle that goes on for as long as somebody watches. Plan 20, section 6.8. Branch `upstairs/v0310-spectate`, with main as of #137 in it: medics (83), asks (84), minds (85) and picture (89) too.
 **Built and read, never run:** no test and no game run, as the rules say. First numbers only, all in `data/spectate.json`.
 Files: `src/Dirtside.Sim/SpectateAir.cs` (what the data says); in `War/`: `BattleSim.War.SpectateAir.cs` (the steps), `...SpectateFleet.cs` (strip, hangars, aircraft, who comes home next), `...SpectateOn.cs` (how it goes on).
 
@@ -33,9 +33,16 @@ Before, the last wave came at 8.5 minutes, the stores ran dry, and a lost line s
 - **One Sparrow comes home at a time;** the others circle over the ship until it is their turn. Six that wait for one strip at once would run out of coal (180 s and 60 more).
 - **The first hit on the Rocket bug's mark counts for more** than 500 (`rocket.worn`): else three would have to hit. Only in this battle.
 - The script's speed for a crowd is one number, 2.5 m/s (`air.pace`). Most loads so fall on ground the bugs are only coming to, where "Bugs gone" can't call them off.
-- Sparrows are loaded in half the time in this battle (`numbers`), so one is ready more often.
+- The work of loading a Sparrow takes half the time in this battle (`numbers`), so one is ready more often. Worked out anew for the hangar's waiting work (#137): hanging 7 s, belts 3.5, coal 2.5. The walks can't be halved: see below.
 - The strip runs across, some 500 m behind the line, between the ship and the guns.
 - The fires, the lamp and flares are what our men see by at night. By dark the script's lines lie nearer, or nobody could point.
+
+## Loading since #137, on paper
+- **One pass of each load in the first five minutes still holds, as no loading is in it:** all six Sparrows begin in the air, each with its load on and its cannon full; the Billygoat and the Lifters stand filled (`PlaneIn` gives them everything at once).
+  Only a load whose Sparrow is lost before its pass has to be hung on another.
+- **Later:** a full load from nothing takes some 140 s here (165 in a war; 70 before #137), one pass some 28. With the flight, the wait for the strip, the landing and the way in a Sparrow is back in some five minutes, so the six of them
+  give one about every 50 s; the script asks for one each 100 s, and the sergeants for some.
+- **Labourers:** five hangars want 3 each, and 15 are put there and tied to them before the first tick. Who falls is replaced from the others; the ship makes more when fewer than 40 are left.
 
 ## Where the strip lies
 Read from the map's own heights and ore with a small program: no battle was made, nothing stepped. Of 14,265 places and ways, 745 take a full strip with five hangars on one side and leave room to land, 259 of them well inside the map (three hangars: 822 and 277). With eight buildings put at random round the ship one of the 745 was always free in 400 tries, and one of the 259 in 92 of 100. So the script looks well inside the map first, then nearer the edge; with the real buildings, and in the same steps. Room for fewer than five: so many are laid, and the Sparrows that are there fly the other loads later. If none fits at all, the battle has no aircraft.
@@ -45,13 +52,16 @@ All of it belongs to the script (`SpectateStage`), which is made with the battle
 
 | What | Kept by | Cleared by |
 |---|---|---|
-| `SceneAir.Does`, `Due`, `Since`, `Turn`, `Loads` | step of the script | nothing to clear: no slot of anything. `Since` and `Due` are written as a step is done or given up |
-| `SceneAir.Line` | step; a line's Serial, never used again, or a squad's place + 1 | `SceneAirNow` as the step is done or given up; `SceneStrike`: the line is off; `SceneLifted`: the trip is over |
+| `SceneAir.Does`, `Due`, `Since`, `Turn`, `Loads` | step of the script | nothing to clear: no slot of anything. `Since` and `Due` are written by `SceneLooked` as a step is done or given up |
+| `SceneAir.Line` | step; a line's Serial, never used again, or a squad's place + 1 | `SceneLooked` as the step is done or given up; `SceneStrike`: the line is off; `SceneLifted`: the trip is over |
 | `SceneAir.Kept` | squad; holds its first man's Id + 1, never used again | `SceneLift` as it is flown; all at `air.keep` (300 s). Another man there: it counts for nothing |
 | `SceneAir.Lifted`, `To`, `Goal` | squad; the same Id (`Goal` only counts with it) | `SceneLifted`: the trip is over, or the squad's place was used again |
 | `SceneAir.Out`, `OutAt` | aircraft's place; holds its Number, never used again | `SceneStands`, every 10 s: it flies, is in its bay or gone, or another is there |
 | `Rocket`, `Nest`, `Worn`, `Ask` | one each: an Id, a nest's number, two Numbers | `SceneRocket` when it is dead; `SceneRocketComes`; `SceneAnswer` |
 | `SpectateStage.Nest`, `Aim`, `Ref` (old, now as long as the list of nests) | a nest of the waves | `Press` when it is dead; `SceneJoins` uses the entry again, and takes out an older one with the same number |
+| `SceneAir.Look`, `First` | step; a tick | nothing to clear: written each time it is looked at |
+| `Seeks`, `Load`, `Spots`, `Many`, `Next`, `From`, `Near`, `Soon`, `Through` | the one strike that looks for a place now | `SceneStrike` writes them all as it begins; `SceneNext`: `Seeks` is -1 when it is over |
+| `SceneAir.Bugs`, `Hard`, `Built` | squares of 5 m before the line; our buildings' places | `SceneCounts`, made anew each time (at most once a second) |
 | `Ox`, `Howitzers` (old) | squads of tanks | `SceneTankList`, made again before each use |
 
 ## Report lines (files of others)
@@ -70,11 +80,18 @@ All of it belongs to the script (`SpectateStage`), which is made with the battle
 | A guest keeps the strip it booked | Real. `SceneKeepsUp` lets it go; it matters for the Sparrows that circle now too |
 | Guests without a hangar vanish in the air | Real. No guests any more |
 
-Found while at it: a Medic team aboard its lifter was told again each time its men were all in bed; a team of another aircraft could be taken. Now an aircraft that has a team is left alone.
+The second review (pull request 136):
+
+| Finding | |
+|---|---|
+| Numbers in the code | All in `spectate.json` now, with the same values: `hangarAgain`, `there`, `sureAfter`, `soon`, `wall`, `hard`, `through`, `flock`, `waits`, and more in `rocket`, `wounded` and `goesOn`. What is left in the code are guards at the map's edge, tries and sizes of lists |
+| Each strike went through all bodies and buildings | The bugs and our buildings are counted once in a second, for all strikes, and only in a second in which one looks for a place. A step is looked at in a tick of its own, and a strike tries one place a tick, so the rules are asked twice in a tick at the most. A line may be given up to a second later than before |
+
+Found while at it: a squad whose trip had just ended, or a Rocket bug's nest just after its death, could have been taken anew before it was cleared up. A Medic team aboard its lifter was told again each time its men were all in bed; a team of another aircraft could be taken. Now an aircraft that has a team is left alone.
 
 ## Checked
 Release build, whole: 0 errors, the 18 old warnings. Number check: the same 266 old faults; `spectate.json` reads. Save check: the one old fault (`s_postsFull`). **Not run:** tests, the game, the steps, the strip's look on the real map.
-**Cost:** once a second a look through the steps and our squads; a strike that waits for a place goes through all bodies up to about thirty times in that second. Four times a second each Sparrow on its way. Once a minute our ruins. Laying the battle out takes a little longer.
+**Cost:** a tick at most one step, and for a strike one place: our men once, and what the rules' guess costs, twice at the most. Once a second, if a strike looks, all bugs and buildings. Four times a second each Sparrow on its way. Once a minute our ruins. Laying the battle out takes a little longer.
 
 ## Left
 - Nothing of it was seen. Most likely to be off: how soon the first bursts fall after the smoke, whether 130 and 280 riflemen are the right marks for a lull, and how long the Rocket bug needs: a fire on the ground before it draws its missiles off, and a hill hides the Billygoat.
@@ -82,7 +99,7 @@ Release build, whole: 0 errors, the 18 old warnings. Number check: the same 266 
 - A lift that turned back in the later part of the battle isn't tried again at once: the next one comes after 150 s, and its squad walks.
 
 ## For DEV_NOTES
-- **The Spectate battle's script** is data: a new scene is a step in `data/spectate.json`. A new kind of step: `SceneDoes`, its name in `SceneLays`, its line in `SceneAirNow`. It returns true when done; patience and repeats are there already.
+- **The Spectate battle's script** is data: a new scene is a step in `data/spectate.json`. A new kind of step: `SceneDoes`, its name in `SceneLays`, its line in `SceneNext`. It returns true when done; patience and repeats are there already.
 - **An order that was taken isn't a thing that happened:** a line can be called off ("Bugs gone") and a trip turn back. Keep the line's Serial or the squad, and look at `CallSlot.Begun` or where the squad is. A line's place in `_calls` is emptied a few seconds after its last burst: look at least four times a second.
 - **Our ruins never go by themselves** and nothing can be built on one. Whoever rebuilds by script must mark them (`Deconstruct` with the ruin's Number in Group).
 - **Ask before you order** (`GuessCall`): every order given stands in the battle's recording and the log, refused or not.
