@@ -1,13 +1,16 @@
 # v0310-hand (issue 90)
 
-Everything the player touches of the aircraft, the strip and the requests. Branch `upstairs/v0310-hand` (first half, merged as #120), then `upstairs/v0310-hand2`.
+Everything the player touches of the aircraft, the strip and the requests. Branch `upstairs/v0310-hand` (first half, merged as #120), then `upstairs/v0310-hand2`, then `upstairs/v0310-hand3` (last part, on strike, cover and lift).
 
 | Part | State |
 |---|---|
 | **1. The strip** | Done, below |
-| **2. The calls: Strike, Cover, Lift** | Done in the window, below (1b). Their tiles show once the rules give their rows |
+| **2. The calls: Strike, Cover, Lift** | Done, below (1b). Cover and Lift show since hand3: `canCall` false is out of `war.json` |
 | **3. The hangar** | Done, below (1c), but Keep up: asks (84) makes the rules take it |
-| 4. Radio line, an aircraft in hand, its gun by hand, medics aboard | Waits for strike, cover, lift, asks |
+| **4. An aircraft in hand, its gun by hand** | Done, below (1d) |
+| 5. Medics aboard | The window's half is done (1d); shows nothing until medics' lifter (83) answers |
+| 6. Radio line, Keep up | Wait for asks (84) |
+| 7. Keys page, Field book, hover words, F12 Thoughts | To do |
 
 **Built and read, never run:** nobody has seen any of this in the game.
 
@@ -28,7 +31,7 @@ Everything the player touches of the aircraft, the strip and the requests. Branc
 - **A hangar's ghost** already stands where the rules move it (`BuildGuess.Snapped`), for any building of ours that isn't put on a wall; undo looks there too. Its tile stays hidden with its row.
 
 ## 1b. The calls: what works
-**Nothing of it shows yet:** the rows `strike`, `cover` and `lift` of `war.json` `calls` come with their tracks. Until then the bar is as it was, and the four calls from the ship go the same new way.
+Strike's tile comes with the first Sparrow; Cover's and Lift's are there from the start, grey with "Needs Research", then "No Billygoat", "No Lifter Mach 1". That makes seven of the bar's eight places.
 
 - **The bar** (`CallAim.Read`): Strike stands where the Bombing run stood, Cover and Lift come last (so 2, 6 and 7). The Bombing row is then load 8 and gives it its wait, price and why not. Nothing shades the Strike tile. Under it: "2 ready", "Hanging, 25 s", "None ready".
 - **What is sent** is the tile's row number, not its place; with the load, or land or ropes; with the squad; and with the far end for Strike and Cover (`CallAim.Orders`, the one place for all of them).
@@ -69,12 +72,30 @@ The four new fields stand at the ends of `CallInfo` and `CallGuess` (`WarView.cs
 Drawn here (`tools/icons/v012/v0310hand.py`): `bay.empty`, `.building`, `.ready`, `.out`, `.loading`, `.mending`, `.waiting`. Everything else the hangar shows came with the aircraft's art (#121, `v0310air.py`): the three cards `card.make.*`, `craft.*`, `load.*`, `call.*`, `lift.*`,
 and the five research cards, which both tracks had drawn: the ones already on main stay, mine are gone. `origin/main` is merged and the sheet made once more: everything has its picture, nothing is missing.
 
-### Still to do, once strike, cover, lift and asks are in
-1. Look at every word and mark above against what the rules really answer. The first that runs the game sees all of it for the first time.
-2. Keep up on the strip's panel.
-3. An aircraft in hand: click it, its sign or its circle; its small panel, Come home; a right click moves its circle or route. The circles are drawn but can't be clicked yet.
-4. Medics aboard and out. The radio line (9 looks, 0 sends), its bubble and its map mark. The Billygoat's gun by hand (T), with `Keep` and `Sight` called for its blocks and its sight.
-5. The Keys page, the Field book, the hover words, F12 Thoughts for aircraft.
+## 1d. An aircraft in hand: what works
+Files: `Play/CraftHand.cs` (which one is in hand, for everybody), `Play/CommandsCraft.cs` (the hand), `Play/WarPanels.Craft.cs` (the panel), `Play/DirectPart.Air.cs` (the gun).
+
+- **Taking it:** a click on its hull (before the men aboard it), near it from far off when nobody else is there, on the edge of a Billygoat's circle, on the far end of a route or a lift. In its hangar the hangar answers; there a click on the row of a Billygoat or a Lifter Mach 1 takes it, and on a Sparrow's while it is out. One at a time: taking anything else lets it go. No box, no group number, no order keys.
+- **On the land:** a ring round it at its own height, its name and what it does in one label with its health (through `Labels`), its circle or route stronger than the others', on both maps too. Under the mouse: a quiet ring and the same label.
+- **Its panel,** where a building's stands: what it does, or why not in the rules' words; the seconds in its bay; health, engines out; whom its circle goes with; a Sparrow's load and cannon in passes, a Billygoat's rounds and rockets, clinker boxes; squads, wounded and crates aboard a Lifter Mach 1. **Come home** (grey when there is nothing to come home from), **Hangar**, and a Sparrow's loads, the same tiles as in its hangar.
+- **Right click,** on the ground or a map: its circle goes there as wide as it was; a route's far end goes there. The rules don't say when a place won't do, so after 2 s without a change the window says "No room there" or "Off the map".
+- **The camera:** twice, or the Follow key: it goes along. Look at selected too.
+- **Its gun by hand (T):** with the mouse on it, or with it in hand and nobody else under the mouse. From over the gun's ball; right narrows the sight. T: from behind and above. The cross is the rules' own landing place; "Ours are there", "Dodging", "Turning", "No rounds" in the block at the bottom left, with rounds, rockets, metres and health. In the sight the aircraft isn't drawn, as an Ox isn't; its shadow is. It ends when the rules say so: it landed, or was shot down.
+  **On its way home the gun stays in hand until it has landed:** that is how the rules have it.
+- **Online:** frame 7 carries `Craft`, both ends. T waits for the host's answer, 2 s at most.
+- **Medics aboard:** a Medic team in hand over a Lifter Mach 1, its sign, or the hangar it stands in: the rules are asked (`CanEnter` at its place). Only an answer that names that aircraft (`EnterGuess.Craft`, new) shows anything: "Medics aboard", or the shut door and why. Then one `Move`, `What` 2, for one team. Today no answer names one, so nothing shows and the click is a walk. **Medics out** is on its panel once `CraftView.Medics` names a team.
+  The plan also names its row in the hangar's panel: that panel closes when a squad is taken in hand, so the hangar itself takes the click.
+
+### Still to do
+1. Look at every word and mark against what the rules really answer. The first that runs the game sees all of it for the first time.
+2. Keep up on the strip's panel; the radio line (9 looks, 0 sends), its bubble and its map mark: with asks.
+3. The Keys page, the Field book, the hover words, F12 Thoughts for aircraft.
+
+### For others
+- **medics' lifter (83):** `docs/ONLINE.md` 16.2: fill `EnterGuess.Craft` in every answer about an aircraft, refusals too; the order comes with the aircraft's own place at that moment, also when it flies.
+- **picture (89):** signs: answer `IMarks.CraftUnder` (one line in `PlayPart.cs`, 0 until then) with the Number of the aircraft whose sign is there; the hand does the rest.
+- **asks (84):** an aircraft with Task KeptUp says "Circling", and Come home works on it as on any task.
+- **Seen, not mine, not mended:** an online guest's first T on a man or a vehicle always says "He can't be driven": `DirectPart.Enter` reads `Steering()` in the same frame, before the host can have answered. The second T works. `AirAsks` shows the way.
 
 ## Left for others, or for this track's later parts
 - **bugs and minds (85): with the computer's own airstrip, put the five back into `humanAi.research`** of `war.json`. They stood there so: `flying` after `rocketry`, `lifters` after `second_launcher`, `gunships` after `age_4`, `ground_crews` after `howitzer_tank`, `heavy_bombs` last.
@@ -120,6 +141,25 @@ Second half (the hangar):
 | `interface.json`, `InterfaceData.cs` | Block `hangar` (5 numbers); `calls.rowWide` 142 to 160 |
 | `assets/ui/icons` | The sheet: seven pictures added, none changed |
 
+Last part (an aircraft in hand):
+| File | What |
+|---|---|
+| `WarView.cs` (the contract's) | At the end of `CraftView`: `Rounds`, `Rockets`, `Passes`, `Belts`. Protocol 9 still |
+| `Orders.cs` (the contract's) | At the end of `EnterGuess`: `Craft` |
+| `BattleSim.War.Craft.cs` | Fills those four; nothing for the bugs' eyes |
+| `BattleSim.War.CraftCoverHand.cs` | `ChinEye`: where the eye over the gun is, for the window |
+| `FrameWriter.cs`, `FrameReader.cs`, `RemoteWar.War.cs` | Frame 7's last field; keys held are added up only for the same aircraft |
+| `war.json` | `canCall` false out of `cover` and `lift` |
+| `interface.json`, `InterfaceData.cs` | Block `craft` (12 numbers) |
+| `Commands.cs` | Its tick, the right click, Esc, the two clicks, `ClearAll`, `OneHand`, what is followed: a call or a word each |
+| `CommandsIntent.cs`, `CommandsOrders.cs` | Two wants (`Aboard`, `Fly`) with their badge and order; "Not for aircraft" |
+| `CommandsCamera.cs`, `CommandsRts.cs`, `CommandsDraw.cs` | Look at, follow, "No numbers for aircraft"; a map's right click; its marks, the hint line; `NameOf` is static, for the panel |
+| `PlayPart.cs` | `IMarks.CraftUnder`, with an answer of its own (0) |
+| `WarPanels.cs`, `WarPanels.Hangar.cs`, `WarMap.Air.cs` | One calling line; the rows that take an aircraft in hand; the stronger circle |
+| `DirectPart.cs` | Five calling lines, one word in `Dispose` |
+| `AirPass.cs`, `AirPart.Pieces.cs` (picture's) | One aircraft may be left out of the picture and keep its shadow (`HiddenCraft`) |
+| `docs/ONLINE.md`, `docs/CONTROLS.md`, `docs/DEV_NOTES.md` | What is sent; 1n; four notes |
+
 ## Every new array, and the line that clears it
 All are the window's: made anew with each battle or loaded save (`PlayContext`, its parts). None is kept by a slot of a body, squad, building or aircraft; a strip is named by its Number, never used again in a war.
 
@@ -144,9 +184,15 @@ All are the window's: made anew with each battle or loaded save (`PlayContext`, 
 | `Commands._mapCall` (one) | the click on a map | given, refused, 2 s over, or the call put away |
 | `CallMarks._loadTips` (9), the aim's words | load; what they say | made again when that changes |
 | the panel's words, the label's words | the Number they were made for | made again when the strip or what they say changes |
+| `CraftHand.Chosen`, `.Over`, `.Want`, `Commands._airHand`, `_followCraft`, `_airClicked`, `_airToldN` | an aircraft's Number, never used again | `CraftTick`, each frame: lost, or another side played; `ClearAll`; `CraftAlone`; `AirMoved`. A followed one that is gone ends the following |
+| `Commands._aboard` and what it was asked for | an aircraft's Number and a squad in hand | asked again when either changes or the hand does, and after an eighth of a second |
+| `WarPanels._riders` (512) | place in the list of groups | written over each tick while the panel is open; only the first `_ridersN` are read |
+| `DirectPart._air`, `_airAsk`, `_airTurnA`, `_airTurnB` | an aircraft's Number | `AirLeave`, `AirNot`; the turns at each taking |
+| `AirPart.HiddenCraft` (one, static) | an aircraft's Number | `DirectPart.Place`, every frame; `DirectPart.Dispose` |
+| `Counted`, `PassWords`, `EngineWords` (static) | a number | never: the words for a number stay the same |
 
 ## Checked
-Release build, whole: 0 errors, 18 warnings, as main, after each part. Number check: the same 266 old faults, none about strips, calls or hangars. Save check: the one old fault (`s_postsFull`). **Not run:** tests and the game.
+Release build, whole: 0 errors, 18 warnings, as main, after each part. Number check: the same 266 old faults, none about strips, calls or hangars. Save check: the one old fault (`s_postsFull`). **Not run:** tests and the game. The same again after the last part (hand3): 0 errors, 18 warnings, 266 and 1.
 **Garbage:** none made in a frame by the new files, by reading; words are made when the answer or the state changes.
 
 ## Faults the reviewers found, all seven real and mended

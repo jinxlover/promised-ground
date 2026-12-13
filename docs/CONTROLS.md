@@ -683,7 +683,7 @@ What the orders mean once v0.3.9 is in (`docs/v039-contract.md`). No new key.
 - **F12:** the developer panel, in Spectate too (there without its cheats). Tick Thoughts at its top, then point at a unit to read what it is thinking; it stays on when the panel is closed.
 
 ## 1n. v0.3.10
-Human aircraft. What they are and why: `docs/v0310/20-aircraft-plan.md` 3 to 6. **No new key.** *Built by the track "hand" as each thing is merged: the Airstrip, the Hangar with its panel, and the hands of Strike, Cover and Lift are in; those three tiles show once their rules are. Not yet: Keep up, an aircraft in hand, a sergeant's request.*
+Human aircraft. What they are and why: `docs/v0310/20-aircraft-plan.md` 3 to 6. **No new key.** *Built by the track "hand" as each thing is merged: the Airstrip, the Hangar with its panel, Strike, Cover and Lift, an aircraft in hand and a Billygoat's gun by hand are in. Cover and Lift are on the bar from the start, grey with why not. Not yet: Keep up, a sergeant's request; "Medics aboard" shows once the rules answer it.*
 **No aircraft strikes without your click, every time.** There is no order that keeps striking a place by itself.
 
 **Strike (the second call tile; it was Bombing run until you have your first Sparrow)**
@@ -738,16 +738,19 @@ Guns or vehicles in hand and no squad: "Squads only".
 | A strip or a hangar in hand | The strip's sign on the land: "2 ready". With nothing of it in hand there is none |
 | **Make tiles** on a hangar | Sparrow, Billygoat, Lifter Mach 1. The twelve letters, Shift for five and the right click (keep making, or take the last back) as at any building that makes. Both bays full: it waits, "No empty bay" |
 | **Click a Sparrow's row** in the hangar's panel | Opens its loads, each with the price of one pass. One of them fixes that bay to it (its name turns orange); **Crew's choice** leaves it to the ground crew, who mix them. One not known yet is grey: "Needs rocketry" |
+| **Click a Billygoat's or Lifter Mach 1's row**, or the row of a Sparrow that is out | Takes that aircraft in hand, below |
 
 **An aircraft in hand**
 | Do | What happens |
 |---|---|
-| **Click it, its sign or its circle** | Its small panel: what it is doing, its load, **Come home.** Right click then moves its circle or the end of its route |
-| **Medic team in hand, right click on a Lifter Mach 1** (or its sign, or its row in the hangar's panel) | "Medics aboard". From then on that one goes for the wounded by itself. Any other squad: "Use Lift" |
+| **Click it, its sign, the edge of its circle or the end of its route** | It is in hand: a ring round it, its name and what it does, its circle or route stronger. Its panel: what it does or why not, health, engines out, load, rounds and rockets, clinker boxes, who is aboard, **Come home, Hangar**; a Sparrow's loads too. Under its hangar's roof the hangar answers the click: take it by its row |
+| **Right click on the ground or a map** | A Billygoat's circle goes there, as wide as it was (one that went with a squad stays there from now on); a supply route's far end goes there. "No room there": it stayed. One with neither: "Use Cover", "Use Lift", "Use Strike" |
+| **Click it twice**, or the Follow key | The view goes with it. Esc ends it |
+| **Medic team in hand, right click on a Lifter Mach 1**, its sign, or the hangar it stands in | "Medics aboard". From then on that one goes for the wounded by itself. Any other squad: "Use Lift" |
 | **Medics out** on its panel, or any order to the team | They get down the next time it stands at home |
-| **T** with the mouse on an aircraft | Its gun by hand; the crew go on flying. T again: from behind. T again or Esc: back |
+| **T** with the mouse on a Billygoat, or with one in hand | Its gun by hand; the crew go on flying. The mouse aims, hold left: fire, right: sight. The cross stands where its rounds land, the dot is where the gun is turning to. T again: from behind. T again or Esc: back. It ends by itself when it lands or is shot down. A Sparrow, a Lifter Mach 1: "No gun to take" |
 
-Aircraft can't be boxed, and take no group number.
+Aircraft can't be boxed, and take no group number ("No numbers for aircraft"; the number keeps what is on it). Order keys: "Not for aircraft".
 
 **Playing the bugs:** Make tile **Snuffer** on the Great Comb's page ("Needs a Hearth", 3 at most). Right click sends it; it settles, feels and fires by itself. Right click on an aircraft in sight: that one first. Its ring shows while it is in hand.
 With its household in hand its missiles' reach shows as a dashed ring, on the land and on both maps; an aircraft under the mouse gets an orange ring and "That one first".
