@@ -42,7 +42,7 @@ A Sparrow flies the line the player drew. Plan 20, sections 2.1, 3, 5.1 and 9. C
 - The run in is flown ahead in sums before it begins (`LinesUp`, every 0.2 s in the air), so a Sparrow turns in as soon as it would come onto the line. Summed on paper with `craft.json`'s numbers: from a circle round the start of its run it always finds a way in with 600 m of room.
 - A click with smoke: the wall stands across the way to the bugs our men see within 250 m.
 - Rockets' width is the 80 m they search, so a map click is refused with ours anywhere in it.
-- First numbers of mine: `craftLoads` `vsBuildings` (cannon 0.5, bombs 1.5, small 0.5, fire 0.5, smoke 0, rockets 2, big 2), cannon `kg` 0.2. How a pass is flown (170 m, 320 m, 700 m/s) is in the code.
+- First numbers of mine: `craftLoads` `vsBuildings` (cannon 0.5, bombs 1.5, small 0.5, fire 0.5, smoke 0, rockets 2, big 2), cannon `kg` 0.2. How a pass is flown, the waits and the crew's own choice are `craft.json` `strike`.
 
 ## For the tracks that come after: the hooks
 One implementation each, in your own file. A Cover or a Lift never gets a place in `_calls`.
@@ -62,7 +62,7 @@ One implementation each, in your own file. A Cover or a Lift never gets a place 
 - **sound:** Shot What 22 (30 mm, one each round, as the Sky gun's), Blast What 23 to 28, clouds of What 26 as a smoke shell's. `PlaySound` still ends a rocket on What 10 only.
 - **hand:** the words above are what the rules answer. `AirBook.ForNothing` knows the new reasons (a change of mine in your file: below). `CraftView.Call` is set from the click on, also while the load is being hung (Task is still None then). A line over a Rocket bug, and a click's line after a dart, can move under the same Serial: draw it from `CallNow` each frame, as now.
 - `CraftWhy.OursThere` is given by nobody here: the rules let the player bomb his own. It is for a request that is sent (asks).
-- **icons:** `call.strike` and the nine `load.` pictures aren't on the sheet of this branch yet.
+- **icons:** `call.strike` and the `load.` pictures came with the aircraft's art (#121) and are on the sheet.
 
 ## Report lines (files of others)
 - `WarView.cs`, `Orders.cs`, `View.cs`: nothing. `V0310Data.cs`, `craft.json`, `settings.json`: `vsBuildings`, the cannon's kg. `war.json`: the row `strike`, last of `calls`.
