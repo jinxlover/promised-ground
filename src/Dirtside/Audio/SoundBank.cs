@@ -1,11 +1,13 @@
 using System.Text.Json;
 using Dirtside.Assets;
+using NVorbis;
 
 namespace Dirtside.Audio;
 
 /// <summary>
 /// The sound files in memory, by group (assets/audio/bank.json lists them; each group has one or more variants). All
-/// mono, 48 kHz or 24 kHz (far takes), two bytes a sample (<see cref="SoundTake"/>). A missing or damaged file, or a group the <see cref="SoundTable"/> needs that is missing, is an
+/// mono, 48 kHz or 24 kHz (far takes), two bytes a sample (<see cref="SoundTake"/>). Sounds of 6 seconds and longer are stored as Ogg Vorbis (v0.3.10) and
+/// unpacked once, on spare threads, while the menu shows. A missing or damaged file, or a group the <see cref="SoundTable"/> needs that is missing, is an
 /// <see cref="AssetException"/> naming it.
 /// </summary>
 public sealed class SoundBank
@@ -30,7 +32,7 @@ public sealed class SoundBank
                 if (d.Fallback is { } f && _groups.ContainsKey(f)) { d.Group = f; d.Standing = true; _standIns.Add($"{d.Name}: {d.Near} <- {f}"); }
                 else _silent.Add(d.Name);
             }
-            if (d.Pass && _groups.TryGetValue(d.Group, out var passes)) foreach (var t in passes) _ = t.PeakAt; // worked out now, never while the sound thread plays
+            if (d.Pass && _groups.TryGetValue(d.Group, out var passes)) foreach (var t in passes) if (t.Ready) _ = t.PeakAt; // worked out now (a long one when it is unpacked), never while the sound thread plays
             d.FarGroup = d.Far is { } far && _groups.ContainsKey(far) ? far : d.FarFallback is { } ff && _groups.ContainsKey(ff) ? ff : null;
         }
     }
@@ -63,22 +65,89 @@ public sealed class SoundBank
             throw new AssetException(manifest, $"the sound list could not be read: {e.Message}");
         }
         var groups = new Dictionary<string, List<SoundTake>>();
+        var packed = new List<(string Path, SoundTake Take, bool Pass)>();
+        var passes = AudioData.Current.Sounds.Values.Where(d => d.Pass).Select(d => d.Near).ToHashSet();
         foreach (var e in entries)
         {
             var path = Path.Combine(folder, e.File);
-            var (samples, rate, channels) = Wav.Read16(path);
-            if (rate is not (Rate or FarRate) || channels != 1)
-                throw new AssetException(path, $"expected mono {Rate} Hz (or {FarRate} Hz, for a far take), got {channels} channels at {rate} Hz");
+            SoundTake take;
+            if (path.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase))
+            {
+                take = RoomFor(path);
+                packed.Add((path, take, passes.Contains(e.Group)));
+            }
+            else
+            {
+                var (samples, rate, channels) = Wav.Read16(path);
+                Check(path, rate, channels);
+                take = new SoundTake(samples, rate);
+            }
             if (!groups.TryGetValue(e.Group, out var list))
                 groups[e.Group] = list = [];
-            list.Add(new SoundTake(samples, rate));
+            list.Add(take);
         }
         var missing = SoundTable.Groups().Where(g => !groups.ContainsKey(g)).ToList();
         if (missing.Count > 0)
             throw new AssetException(manifest, $"the sound table needs groups that are not in the bank: {string.Join(", ", missing)} (rebuild with Dirtside --build-sounds)");
-        var bank = new SoundBank(groups.ToDictionary(p => p.Key, p => p.Value.ToArray()));
+        var bank = new SoundBank(groups.ToDictionary(p => p.Key, p => p.Value.ToArray())) { _unpacking = packed.Count == 0 ? Task.CompletedTask : Task.Run(() => Unpack(packed)) };
         if (bank.Silent.Count > 0)
             Console.WriteLine($"Sounds with no takes yet (silent): {string.Join(", ", bank.Silent)}");
         return bank;
+    }
+
+    private Task _unpacking = Task.CompletedTask;
+
+    /// <summary>Waits until every long sound is unpacked (a mix written to a file needs them all; the game doesn't wait).</summary>
+    public SoundBank Whole()
+    {
+        _unpacking.Wait();
+        return this;
+    }
+
+    private static void Check(string path, int rate, int channels)
+    {
+        if (rate is not (Rate or FarRate) || channels != 1)
+            throw new AssetException(path, $"expected mono {Rate} Hz (or {FarRate} Hz, for a far take), got {channels} channels at {rate} Hz");
+    }
+
+    /// <summary>Opens an Ogg sound to see that it is there and how long it is, and makes the room for it.</summary>
+    private static SoundTake RoomFor(string path)
+    {
+        try
+        {
+            using var r = new VorbisReader(path);
+            Check(path, r.SampleRate, r.Channels);
+            if (r.TotalSamples is <= 0 or > 600L * Rate) throw new AssetException(path, "the sound has no length, or is longer than ten minutes");
+            return SoundTake.Later((int)r.TotalSamples, r.SampleRate);
+        }
+        catch (Exception e) when (e is not (AssetException or OutOfMemoryException))
+        {
+            throw new AssetException(path, $"the sound could not be read as Ogg Vorbis: {e.Message}");
+        }
+    }
+
+    /// <summary>Fills the long sounds, at most half the PC's threads at once, longest first. One that breaks part-way is silent from there on, and says so.</summary>
+    private static void Unpack(List<(string Path, SoundTake Take, bool Pass)> packed)
+    {
+        packed.Sort((a, b) => b.Take.Length.CompareTo(a.Take.Length));
+        Parallel.ForEach(packed, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, () => new float[8192], (p, _, read) =>
+        {
+            try
+            {
+                using var r = new VorbisReader(p.Path);
+                var into = p.Take.Samples;
+                var at = 0;
+                while (at < into.Length)
+                {
+                    var n = r.ReadSamples(read, 0, Math.Min(read.Length, into.Length - at));
+                    if (n <= 0) break;
+                    for (var i = 0; i < n; i++) into[at + i] = (short)Math.Clamp(MathF.Round(read[i] * 32768f), -32768f, 32767f);
+                    at += n;
+                }
+            }
+            catch (Exception e) when (e is not OutOfMemoryException) { Console.WriteLine($"The sound {p.Path} stopped reading part-way: {e.Message}"); }
+            p.Take.Unpacked(p.Pass);
+            return read;
+        }, _ => { });
     }
 }

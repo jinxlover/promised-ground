@@ -3,6 +3,9 @@
     JUDGE=cuda python tools/run.py --gpu -- E:/ComfyUI/venv/Scripts/python.exe tools/audio/check.py prove          each check against a file it has to refuse
     JUDGE=cuda python tools/run.py --gpu -- E:/ComfyUI/venv/Scripts/python.exe tools/audio/check.py pick [GROUP...] keep the first takes of each group that pass
 
+Thrown out, because it let its bad file by: Audiobox's mark for a clean recording. It gave a burst with everything over 900 Hz taken off, or with hiss
+added, the same mark as the burst itself. It refuses nothing; checks 1, 3 and 4 look for those faults instead. CLAP's
+words are the ones that named real recordings best; for a kind where even they are right less than six times in ten they have no say.
 The judges only refuse: on the owner's 197 votes neither told his yes from his no better than 0.65 (judge.py votes). The order is the recipe's: the plan's
 own source first, a real recording before the model. Results: E:/Dirtside-data/v0310-sound/picked.json, and the finished files in .../done.
 """
@@ -16,57 +19,67 @@ SR = 48000; DONE = ROOT + "done/"; SHORT = ("rocket_fly", "aamissile_near", "aam
 
 # What the judges may hear it as, and recordings of the real thing to measure against.
 KINDS = {  # kind: (its words, near twins, recordings)
- "jet": ("a jet aircraft engine, a jet plane flying past", "a propeller aeroplane flying|a rocket engine burning|wind blowing", r"G08-|G09-|G10-0[1-4]|G10-1[0-2]|G11-2[456]|R03-01|R02-46"),
- "heli": ("a helicopter hovering, rotor blades", "a propeller aeroplane flying|a jet aircraft engine, a jet plane flying past|a lorry engine running", r"G36-|R03-02|R02-45|R03-07|AEROHeli"),
- "prop": ("a propeller aeroplane flying", "a helicopter hovering, rotor blades|a lorry engine running|a jet aircraft engine, a jet plane flying past", r"G05-|G06-|G07-|G04-|G36-08"),
- "sputter": ("an engine sputtering and misfiring", "a lorry engine running|a propeller aeroplane flying|a helicopter hovering, rotor blades|a machine gun firing", r"R16-5|G40-1|R04-13|G02-20|R02-40|R02-30|R02-25"),
- "heavygun": ("a machine gun firing", "a big explosion|a fireworks rocket launching|metal clanging and banging", r"R12-0[1456]|R12-1[0368]|R30-[234]|GUNAuto|R11-49|G33-27|GUNAntq_Gat"),
- "strikes": ("bullets hitting the ground", "a machine gun firing|a big explosion|stones and earth falling|metal clanging and banging", r"BLLT|GUNRif_Rifle (bullets|fire)|receiving|ricochet"),
- "blast": ("a big explosion", "a distant explosion, rumbling thunder|a machine gun firing|a fireworks rocket launching|a car crash, crunching metal", r"EXPLReal|R30-0|R28-38|R09-4[789]|R09-5[023]|R29-59|G33-(03|15|18|21|30)|R12-02"),
- "distant": ("a distant explosion, rumbling thunder", "a big explosion|wind blowing|steam hissing out of a pipe", r"G43-14|G33-32|GUNCano_(Dist|Bomb)|fs.209769|fs.320788|G46|R11-54|G33-28"),
- "fireburst": ("a burst of flame, a fire whoosh", "a fire burning and crackling|a big explosion|steam hissing out of a pipe|wind blowing|a distant explosion, rumbling thunder", r"FIREBrst|FIREGas|FIREWhsh|R28-08|fs.2449|fs.2605|R27-33|R09-72|Napalm|R30-15"),
- "fire": ("a fire burning and crackling", "a burst of flame, a fire whoosh|wind blowing|water running", r"R09-(5[489]|6[01356789]|7[0])|R27-25|R28-02|R30-09|R24-12|FIREBurn|fs.363092|Napalm bomb burn"),
- "hiss": ("steam hissing out of a pipe", "a burst of flame, a fire whoosh|wind blowing|a vacuum cleaner|radio static and clicks|rain falling|a fire burning and crackling|a fireworks rocket launching", r"R17-|R18-50|R19-(17|37|39|40)|R28-(07|35|37)|AIR(Brst|Hiss)|G39-2[34]|R30-1[036]|fs.477846|fs.234782|fs.182359"),
- "steamhit": ("steam hissing out of a pipe", "a big explosion|a burst of flame, a fire whoosh|a car crash, crunching metal|a distant explosion, rumbling thunder|a fireworks rocket launching|wind blowing", r"R20-34|R28-(07|35|37)|AIRBrst|R30-10|G39-15|G43-13"),
- "rocket": ("a fireworks rocket launching", "a rocket engine burning|a burst of flame, a fire whoosh|a big explosion|steam hissing out of a pipe|a jet aircraft engine, a jet plane flying past", r"AERORckt|FRWK|GUNArtl_Baz|G33-25|fs.8405|fs.8544|fs.528258|fs.494827|WHSH-FIRE|G43-1[35]|Flare gun"),
- "rocketpass": ("a rocket flying past", "a fireworks rocket launching|a jet aircraft engine, a jet plane flying past|a rocket engine burning|wind blowing|a propeller aeroplane flying|a falling bomb whistling", r"R19-(38|41)|Many fireworks|R18-04|GUNArtl_(Large|Shells)|R30-12|R09-84"),
- "whistle": ("a falling bomb whistling", "a rocket flying past|a big explosion|a jet aircraft engine, a jet plane flying past|wind blowing|a propeller aeroplane flying", r"G33-(07|08|12|14)|R12-27|R09-51|EXPLDsgn|GUNCano_8|R02-21"),
- "clank": ("metal clanging and banging", "a heavy metal door sliding|chains and a ratchet turning|a car crash, crunching metal|a hammer striking", r"R(04-50|08-55|09-22|15-0[57]|15-22|16-3[145]|26-14|27-3[79]|19-46)|METL(Impt|Crsh_Heavy)|G26-(02|08|10)|Moving large"),
- "crash": ("a car crash, crunching metal", "a big explosion|metal clanging and banging|stones and earth falling", r"DESTRCrsh|METLCrsh_(Car|Two|Large)|Car Crash|Car crash|R29-(28|32|34|02)|G26-1|R25-09|R16-01|Metal foley"),
- "thud": ("a heavy thud, something heavy dropped on the floor", "footsteps of boots|a hammer striking|a big explosion|digging in earth with a shovel|a heavy metal door sliding|metal clanging and banging", r"G24-|R28-5[56]|R26-06|R27-30|R10-(09|49)|R15-19|R19-19|fs.626405|R29-27"),
- "debris": ("stones and earth falling", "a car crash, crunching metal|a big explosion|digging in earth with a shovel|rain falling|a fire burning and crackling", r"G43-0[1-8]|fs.550342|DIRTMvmt|ROCKCrsh|R09-79|G26-0[46]|fs.5301"),
- "servo": ("an electric motor whirring", "a vacuum cleaner|a lorry engine running|a drill", r"fs.683806|R21-36|Electric garage|R18-20|R28-06|G40-0[3459]|R29-06|MACHAppl"),
- "wind": ("wind blowing", "steam hissing out of a pipe|rain falling|surf on a beach|a jet aircraft engine, a jet plane flying past", r"G5[56]-|WIND_|R22-1|R27-2[78]|R21-38|fs.240914"),
- "bigdoor": ("a heavy metal door sliding", "metal clanging and banging|a heavy thud, something heavy dropped on the floor|chains and a ratchet turning|an iron cart rolling on wheels", r"G31-(03|20|33|34|40|41|45)|R18-(08|37)|R27-47|R09-(05|06|17)|DOOR(Slid|Metl)|MACHElev|fs.637583"),
- "cloth": ("heavy cloth rustling and dragging", "a heavy thud, something heavy dropped on the floor|digging in earth with a shovel|wind blowing|footsteps of boots|an iron cart rolling on wheels", r"R24-18|R26-10|R18-(05|1[34]|34|35|33|47)|G39-19|R17-(15|17|26)|R21-42|R10-(12|52)|R12-59|R27-32"),
- "ratchet": ("chains and a ratchet turning", "metal clanging and banging|a hammer striking|a machine gun firing|a drill|an iron cart rolling on wheels|radio static and clicks", r"G27-0[1367]|R18-01|R22-39|CHAIN|R26-19|R16-33|fs.454148|GUNMech|R12-26|R27-4[13]|R28-36|BLLTShel"),
- "wheels": ("an iron cart rolling on wheels", "a lorry engine running|a train|a jet aircraft engine, a jet plane flying past|a heavy metal door sliding", r"R29-1[014678]|R20-2[67]|R18-28|R09-32|G09-08|R02-39|R16-21|R17-36"),
- "wet": ("wet squelching, bubbling slime", "water running|an insect buzzing|footsteps of boots|digging in earth with a shovel|a fire burning and crackling|steam hissing out of a pipe", r"fs.(453769|192146|272224|626405)|G39-(02|14|25)|R23-20|LIQMisc"),
- "dig": ("digging in earth with a shovel", "stones and earth falling|footsteps of boots|heavy cloth rustling and dragging|a heavy thud, something heavy dropped on the floor", r"R08-57|R17-56|R28-57|R29-01|fs.707535|R19-20|R09-55|R23-18|DIRT|R19-19"),
- "insect": ("an insect buzzing", "an electric motor whirring|a propeller aeroplane flying|a motor scooter", r"fs.(872856|435589|571077|761559|459476)|R01-(26|30|4[25689])|R27-36|R28-1[567]"),
- "fall": ("a propeller aeroplane diving", "a propeller aeroplane flying|an engine sputtering and misfiring|a helicopter hovering, rotor blades|a jet aircraft engine, a jet plane flying past|a rocket flying past", r"G02-(02|08|12|13|19|2[034])|G04-(02|12|16|17)|AEROProp|G01-(08|12|13)|R02-(27|40)"),
- "creak": ("old metal creaking and groaning", "metal clanging and banging|a heavy metal door sliding|an insect buzzing", r"Steel gird|CAR CRUSH|R16-(30|42)|G27-0[25]|Jail|R26-05|R28-03|R29-47|R18-46|fs.637583"),
- "radio": ("radio static and clicks", "steam hissing out of a pipe|a typewriter|an electric motor whirring|metal clanging and banging|rain falling|chains and a ratchet turning", r"fs.(47646|522164|524205|760245|766954)|COM|R18-(11|23)|R20-19"),
+ "jet": ("jet engine", "a propeller aeroplane flying|a rocket engine burning|strong wind", r"G08-|G09-|G10-0[1-4]|G10-1[0-2]|G11-2[456]|R03-01|R02-46"),
+ "jetground": ("jet engine", "a vacuum cleaner|a rocket engine burning|a propeller aeroplane flying|a helicopter hovering, rotor blades", r"G08-2[67]|G09-(01|02|03|08|09|17|19|20|12|11)|G10-01|R02-(38|41|42)|fs.187734|fs.534856|MOTRTurb|SCIVeh_Jet|G10-04|G09-18"),
+ "helistart": ("a helicopter hovering, rotor blades", "jet engine|a propeller aeroplane flying|a lorry engine running|a vacuum cleaner", r"G36-(01|02|03|04|05|06|1[5-8]|21)|R02-45|R03-07|AEROHeli_Helicopter in|MOTRComb_Large|G05-0[56]|G07-(04|15|17)"),
+ "propstart": ("a propeller aeroplane flying", "jet engine|a helicopter hovering, rotor blades|a lorry engine running|a vacuum cleaner", r"G05-0[1568]|G06-(01|05|08|15|17)|G07-(01|03|04|07|14|15|17)|G36-(01|02|17|18)|G04-2[356]|R02-3[23]|R17-03"),
+ "heli": ("a helicopter hovering, rotor blades", "a propeller aeroplane flying|jet engine|a lorry engine running", r"G36-|R03-02|R02-45|R03-07|AEROHeli"),
+ "prop": ("a propeller aeroplane flying", "a helicopter hovering, rotor blades|a lorry engine running|jet engine", r"G05-|G06-|G07-|G04-|G36-08"),
+ "sputter": ("engine sputtering", "a lorry engine running|a propeller aeroplane flying|a helicopter hovering, rotor blades|a machine gun firing", r"R16-5|G40-1|R04-13|G02-20|R02-40|R02-30|R02-25"),
+ "heavygun": ("a machine gun firing", "a big explosion|rocket launch|metal clanging", r"R12-0[1456]|R12-1[0368]|R30-[234]|GUNAuto|R11-49|G33-27|GUNAntq_Gat"),
+ "strikes": ("gunfire", "a machine gun firing|a big explosion|falling debris|metal clanging", r"BLLT|GUNRif_Rifle (bullets|fire)|receiving|ricochet"),
+ "blast": ("a big explosion", "a distant explosion, rumbling thunder|a machine gun firing|rocket launch|a car crash, crunching metal", r"EXPLReal|R30-0|R28-38|R09-4[789]|R09-5[023]|R29-59|G33-(03|15|18|21|30)|R12-02"),
+ "distant": ("a distant explosion, rumbling thunder", "a big explosion|strong wind|steam hissing out of a pipe", r"G43-14|G33-32|GUNCano_(Dist|Bomb)|fs.209769|fs.320788|G46|R11-54|G33-28"),
+ "fireburst": ("whoosh of fire", "a fire burning and crackling|a big explosion|steam hissing out of a pipe|strong wind|a distant explosion, rumbling thunder", r"FIREBrst|FIREGas|FIREWhsh|R28-08|fs.2449|fs.2605|R27-33|R09-72|Napalm|R30-15"),
+ "fire": ("a fire burning and crackling", "whoosh of fire|strong wind|water running", r"R09-(5[489]|6[01356789]|7[0])|R27-25|R28-02|R30-09|R24-12|FIREBurn|fs.363092|Napalm bomb burn"),
+ "hiss": ("steam hissing out of a pipe", "whoosh of fire|strong wind|a vacuum cleaner|radio static and clicks|rain falling|a fire burning and crackling|rocket launch", r"R17-|R18-50|R19-(17|37|39|40)|R28-(07|35|37)|AIR(Brst|Hiss)|G39-2[34]|R30-1[036]|fs.477846|fs.234782|fs.182359"),
+ "steamhit": ("steam blast", "steam hissing out of a pipe|a big explosion|whoosh of fire|a car crash, crunching metal|a distant explosion, rumbling thunder|rocket launch|strong wind", r"R20-34|R28-(07|35|37)|AIRBrst|R30-10|G39-15|G43-13"),
+ "rocket": ("rocket launch", "a rocket engine burning|whoosh of fire|a big explosion|steam hissing out of a pipe|jet engine", r"AERORckt|FRWK|GUNArtl_Baz|G33-25|fs.8405|fs.8544|fs.528258|fs.494827|WHSH-FIRE|G43-1[35]|Flare gun"),
+ "rocketpass": ("a rocket flying past", "rocket launch|jet engine|a rocket engine burning|strong wind|a propeller aeroplane flying|a falling bomb whistling", r"R19-(38|41)|Many fireworks|R18-04|GUNArtl_(Large|Shells)|R30-12|R09-84"),
+ "whistle": ("a falling bomb whistling", "a rocket flying past|a big explosion|jet engine|strong wind|a propeller aeroplane flying", r"G33-(07|08|12|14)|R12-27|R09-51|EXPLDsgn|GUNCano_8|R02-21"),
+ "clank": ("metal clanging", "a heavy metal door sliding|chains and a ratchet turning|a car crash, crunching metal|a hammer striking", r"R(04-50|08-55|09-22|15-0[57]|15-22|16-3[145]|26-14|27-3[79]|19-46)|METL(Impt|Crsh_Heavy)|G26-(02|08|10)|Moving large"),
+ "crash": ("a car crash, crunching metal", "a big explosion|metal clanging|falling debris", r"DESTRCrsh|METLCrsh_(Car|Two|Large)|Car Crash|Car crash|R29-(28|32|34|02)|G26-1|R25-09|R16-01|Metal foley"),
+ "thud": ("a heavy thud, something heavy dropped on the floor", "footsteps of boots|a hammer striking|a big explosion|digging in earth with a shovel|a heavy metal door sliding|metal clanging", r"G24-|R28-5[56]|R26-06|R27-30|R10-(09|49)|R15-19|R19-19|fs.626405|R29-27"),
+ "debris": ("falling debris", "a car crash, crunching metal|a big explosion|digging in earth with a shovel|rain falling|a fire burning and crackling", r"G43-0[1-8]|fs.550342|DIRTMvmt|ROCKCrsh|R09-79|G26-0[46]|fs.5301"),
+ "servo": ("electric motor", "a vacuum cleaner|a lorry engine running|a drill", r"fs.683806|R21-36|Electric garage|R18-20|R28-06|G40-0[3459]|R29-06|MACHAppl"),
+ "wind": ("strong wind", "steam hissing out of a pipe|rain falling|surf on a beach|jet engine", r"G5[56]-|WIND_|R22-1|R27-2[78]|R21-38|fs.240914"),
+ "bigdoor": ("a heavy metal door sliding", "metal clanging|a heavy thud, something heavy dropped on the floor|chains and a ratchet turning|rolling cart", r"G31-(03|20|33|34|40|41|45)|R18-(08|37)|R27-47|R09-(05|06|17)|DOOR(Slid|Metl)|MACHElev|fs.637583"),
+ "cloth": ("heavy cloth rustling and dragging", "a heavy thud, something heavy dropped on the floor|digging in earth with a shovel|strong wind|footsteps of boots|rolling cart", r"R24-18|R26-10|R18-(05|1[34]|34|35|33|47)|G39-19|R17-(15|17|26)|R21-42|R10-(12|52)|R12-59|R27-32"),
+ "ratchet": ("chains and a ratchet turning", "metal clanging|a hammer striking|a machine gun firing|a drill|rolling cart|radio static and clicks", r"G27-0[1367]|R18-01|R22-39|CHAIN|R26-19|R16-33|fs.454148|GUNMech|R12-26|R27-4[13]|R28-36|BLLTShel"),
+ "wheels": ("rolling cart", "a lorry engine running|a train|jet engine|a heavy metal door sliding", r"R29-1[014678]|R20-2[67]|R18-28|R09-32|G09-08|R02-39|R16-21|R17-36"),
+ "wet": ("squelching", "water running|insects|footsteps of boots|digging in earth with a shovel|a fire burning and crackling|steam hissing out of a pipe", r"fs.(453769|192146|272224|626405)|G39-(02|14|25)|R23-20|LIQMisc"),
+ "dig": ("digging in earth with a shovel", "falling debris|footsteps of boots|heavy cloth rustling and dragging|a heavy thud, something heavy dropped on the floor", r"R08-57|R17-56|R28-57|R29-01|fs.707535|R19-20|R09-55|R23-18|DIRT|R19-19"),
+ "insect": ("insects", "electric motor|a propeller aeroplane flying|a motor scooter", r"fs.(872856|435589|571077|761559|459476)|R01-(26|30|4[25689])|R27-36|R28-1[567]"),
+ "fall": ("a propeller aeroplane diving", "a propeller aeroplane flying|engine sputtering|a helicopter hovering, rotor blades|jet engine|a rocket flying past", r"G02-(02|08|12|13|19|2[034])|G04-(02|12|16|17)|AEROProp|G01-(08|12|13)|R02-(27|40)"),
+ "creak": ("old metal creaking and groaning", "metal clanging|a heavy metal door sliding|insects", r"Steel gird|CAR CRUSH|R16-(30|42)|G27-0[25]|Jail|R26-05|R28-03|R29-47|R18-46|fs.637583"),
+ "radio": ("radio static and clicks", "steam hissing out of a pipe|a typewriter|electric motor|metal clanging|rain falling|chains and a ratchet turning", r"fs.(47646|522164|524205|760245|766954)|COM|R18-(11|23)|R20-19"),
 }
 OTHERS = ["surf on a beach", "a drill", "a vacuum cleaner", "rain falling", "a piano playing", "a man speaking", "a dog barking", "a lorry engine running", "birds singing", "a crowd cheering", "a train",
           "church bells ringing", "a typewriter", "water running", "a horse trotting", "glass breaking"]
 
 _refs = {}
-def refs(j, kind):
-    """Pictures of real recordings of this kind: name, CLAP, how cleanly recorded. At most 60."""
+def refs(j, kind, clean=False):
+    """Pictures of real recordings of this kind: name, CLAP. At most 60."""
     if kind not in _refs:
         f = [p.replace("\\", "/") for p in sorted(glob.glob(ROOT + "ia/*/*.wav")) + sorted(glob.glob(ROOT + "fs/*.ogg"))]; pat = re.compile(KINDS[kind][2])
         f = [p for p in f if pat.search("fs." + os.path.basename(p) if "/fs/" in p else os.path.basename(p))]; f = [f[int(i)] for i in np.linspace(0, len(f) - 1, min(len(f), 60))]; out = []
         for p in f:
+            at = "r" + os.path.basename(p)
+            if at in j.said and not clean:
+                if not any(float(j.said[at] @ r[1]) > .96 for r in out): out.append((p[len(ROOT):], j.said[at], None))
+                continue
             x = decode(p); e, h = C.env(x, 100); e = C.uniform_filter1d(e ** 2, 40); a = max(0, int(np.argmax(e[20:] if len(e) > 60 else e)) + (20 if len(e) > 60 else 0) - 20) * h; y = x[a:a + 6 * SR]
-            y = y * 10 ** ((-24 - C.lufs(y)) / 20); out.append((p[len(ROOT):], j.ear(y), j.clean(y)))
+            y = y * 10 ** ((-24 - C.lufs(y)) / 20)
+            j._keep(at, lambda: j.ear(y))
+            if any(float(j.ear(y) @ r[1]) > .96 for r in out): continue    # the tapes hold many a recording twice: one of each, or they seem closer together than they are
+            out.append((p[len(ROOT):], j.ear(y), y if clean else None))
         _refs[kind] = out
     return _refs[kind]
 def far_from(v, R): return 1 - float(np.mean(np.sort([v @ r for r in R])[-3:]))
 def words_of(kind): w, tw, _ = KINDS[kind]; return w, tw.split("|")
 def hear(j, v, kind):
     """Its place among twenty descriptions, and what beat it."""
-    own, twins = words_of(kind); far = [w for w in OTHERS + ["a jet aircraft engine, a jet plane flying past", "a helicopter hovering, rotor blades", "a big explosion", "wind blowing", "metal clanging and banging"] if w != own and w not in twins]
+    own, twins = words_of(kind); far = [w for w in OTHERS + ["jet engine", "a helicopter hovering, rotor blades", "a big explosion", "strong wind", "metal clanging"] if w != own and w not in twins]
     s = {w: float(v @ j.words("the sound of " + w)) for w in [own] + twins + far}; best = sorted(s, key=s.get, reverse=True); k = best.index(own); above = best[:k]
     return k + 1, above, k == 0 or all(w in twins for w in above)
 
@@ -99,6 +112,9 @@ def c_loop(y, g, name=""):
     if L < least - .1: out.append(f"{L:.1f} s long, needs {least}")
     n = SR; v = abs(C.lufs(np.tile(y[-n:], 2)) - C.lufs(np.tile(y[:n], 2))); e, h = C.env(y, 1000); typical = np.percentile(np.abs(np.diff(C.db(e))), 95) if len(e) > 4 else 0
     if v > max(1, min(typical, 3)): out.append(f"jumps {v:.1f} dB at the join")
+    if g.get("hear") != "wet":          # a breath may come and go; an engine or a fire may not
+        w = C.uniform_filter1d(e ** 2, 3)[1:-1] if len(e) > 6 else e ** 2; r = float(10 * np.log10(w.max() / w.min())); 
+        if r > 7: out.append(f"swells and sinks by {r:.0f} dB")
     F = feats(np.roll(y, len(y) // 2 // 4800 * 4800), .05); flux = np.abs(np.diff(F, axis=0)).mean(1); at = len(y) // 2 // 4800 * 4800 // 2400; m = flux[max(0, at - 2):at + 2].max(); lim = np.percentile(flux, 99)
     if m > lim * 1.15: out.append("its join can be heard")
     sam = np.roll(y, 2400)[:4800]; d2 = np.abs(np.diff(sam, 2)); 
@@ -127,14 +143,24 @@ def c_variety(y, v, others):
     return None
 def c_words(j, v, kind):
     k, above, ok = hear(j, v, kind); return None if ok else f"heard as {above[0]}"
+# Kinds that truly sound alike or share recordings: one may stand nearer to the other without being wrong.
+ALIKE = """jet jetground rocket rocketpass fall wind distant|jetground heli helistart prop propstart servo wind hiss|heli helistart prop propstart sputter fall|prop propstart sputter fall helistart
+helistart propstart sputter|propstart sputter wheels|sputter heavygun wheels|heavygun strikes blast ratchet|strikes blast debris clank crash|blast distant fireburst crash steamhit debris thud rocket|distant steamhit fireburst wind rocket thud
+fireburst fire hiss steamhit rocket rocketpass wind|fire hiss wind debris cloth|hiss steamhit wind rocket cloth radio|steamhit rocket crash|rocket rocketpass whistle|rocketpass whistle fall insect|clank crash bigdoor ratchet thud dig
+crash debris bigdoor thud|thud dig cloth bigdoor wet debris|debris dig cloth wheels|servo insect wheels ratchet|bigdoor wheels creak ratchet cloth|cloth dig wet ratchet wheels|ratchet wheels creak radio wet dig|wet dig insect creak radio|insect radio creak""".replace("\n", "|").split("|")
+def alike(a, b): return any((r := l.split())[0] == a and b in r or r[0] == b and a in r for l in ALIKE)
+_lim = {}
 def limits(j, kind):
-    """From the real ones themselves: how far apart nine in ten of them are, and how cleanly they are recorded."""
-    R = refs(j, kind); V = [r[1] for r in R]; d = [far_from(V[i], V[:i] + V[i + 1:]) for i in range(len(V))]; return float(np.percentile(d, 90)), float(np.median([r[2][3] for r in R])), float(np.mean([hear(j, v, kind)[2] for v in V]))
+    """From the real ones themselves: how often the words name one rightly, and how often check 8 lets one by."""
+    if kind not in _lim:
+        R = refs(j, kind); _lim[kind] = (float(np.mean([hear(j, r[1], kind)[2] for r in R])), float(np.mean([c_real(j, r[1], kind, {os.path.basename(r[0])}) is None for r in R])))
+    return _lim[kind]
 def c_real(j, v, kind, own):
-    R = [r[1] for r in refs(j, kind) if os.path.basename(r[0]) not in own]; lim = limits(j, kind)[0]
-    if len(R) < 5: return None
-    d = far_from(v, R); return None if d <= lim else f"{d:.2f} from real ones, which are within {lim:.2f}"
-def c_record(q, j, kind): m = limits(j, kind)[1]; return None if q[3] >= m - .5 else f"recorded at {q[3]:.1f}, real ones {m:.1f}"
+    """Nearer to recordings of its own kind than to any that it has no business sounding like."""
+    D = {k: [r[1] for r in refs(j, k) if os.path.basename(r[0]) not in own] for k in KINDS if k == kind or not alike(k, kind)}; d = {k: far_from(v, R) for k, R in D.items() if len(R) >= 5 or k == kind}
+    if len(D[kind]) < 5: return None
+    k = min(d, key=d.get); return None if k == kind or d[k] > d[kind] - .02 else f"nearer to {k} ({d[k]:.2f}) than to {kind} ({d[kind]:.2f})"
+def c_record(q, j, kind): _refs.pop(kind, None); m = float(np.median([j.clean(r[2])[3] for r in refs(j, kind, True)])); _refs.pop(kind); return None if q[3] >= m - .5 else f"recorded at {q[3]:.1f}, real ones {m:.1f}"
 
 def floor_of(file):
     x = decode(file); e, h = C.env(x, 50); d = C.db(e); run = d[d > -88]; return float(np.percentile(run, 4)) if len(run) > 20 else None
@@ -154,21 +180,32 @@ def pick(names):
     except OSError: P = {}
     across = []
     for name in names or R:
-        g = R[name]; cand = json.load(open(f"{C.TAKES}{name}/cut.json")); kind = g["hear"]; kept, notes = [], []; lim, med, sure = limits(j, kind); trust[kind] = round(sure, 2)
+        g = R[name]; cand = json.load(open(f"{C.TAKES}{name}/cut.json")); kind = g["hear"]; kept, notes = [], []; sure, fair = limits(j, kind); trust[kind] = (round(sure, 2), round(fair, 2))
         for c in cand:
             raw = decode(f"{C.TAKES}{name}/{c['i']:02d}.wav").astype(np.float64); want = c["reach"]; y = raw * 10 ** ((want - C.lufs(raw, g["kind"] == "loop")) / 20); y, pressed = C.press(y); made = c["spec"].startswith("model/")
             w = c_loud(y, g, want)
             if w: y = y * 10 ** ((want - C.lufs(y, g["kind"] == "loop")) / 20); y, _ = C.press(y)
-            path, z = store(y, f"{ROOT}tried/{name}/{c['i']:02d}", g); z = z[:len(y)]; v = j.ear(z); q = j.clean(z); own = {os.path.basename(f) for f in c["file"].split(" + ")}; fl = None if made or " + " in c["file"] else floor_of(ROOT + c["file"])
+            path, z = store(y, f"{ROOT}tried/{name}/{c['i']:02d}", g); z = z[:len(y)]; v = j.ear(z); own = {os.path.basename(f) for f in c["file"].split(" + ")}; fl = None if made or " + " in c["file"] else floor_of(ROOT + c["file"])
             if fl is not None: fl += want - C.lufs(decode(ROOT + c["file"])[int(c["at"] * SR):int((c["at"] + c["seconds"]) * SR)].astype(np.float64))
             bad = {"clean": c_clean(z, g, raw), "loud": c_loud(z, g, want), "noise": c_noise(z, g, fl), "reach": c_reach(z, g), "loop": c_loop(z, g, name), "tone": c_tone(z, g),
-                   "copy": c_variety(z, v, kept) or c_variety(z, None, across), "words": c_words(j, v, kind) if sure >= .6 else None, "real": c_real(j, v, kind, own), "recording": c_record(q, j, kind)}
-            bad = {k: w for k, w in bad.items() if w}; n = dict(i=c["i"], spec=c["spec"], file=c["file"], at=c["at"], seconds=round(len(z) / SR, 2), level=round(want, 1), pressed=round(pressed, 1), path=path, quality=round(float(q[3]), 1), distance=round(far_from(v, [r[1] for r in refs(j, kind) if os.path.basename(r[0]) not in own]), 3), limit=round(lim, 3), bad=bad)
-            notes.append(n)
-            if not bad and len(kept) < g["takes"]: kept.append((f"{name}/{c['i']:02d}", z, v)); n["kept"] = True
+                   "words": c_words(j, v, kind) if sure >= .6 else None, "real": c_real(j, v, kind, own) if fair >= .6 else None}
+            bad = {k: w for k, w in bad.items() if w}; n = dict(i=c["i"], spec=c["spec"], file=c["file"], at=c["at"], seconds=round(len(z) / SR, 2), level=round(want, 1), pressed=round(pressed, 1), path=path, distance=round(far_from(v, [r[1] for r in refs(j, kind) if os.path.basename(r[0]) not in own]), 3), bad=bad)
+            notes.append(n); n["_"] = (z, v)
+        # the recipe's order; a run of tries by the model among themselves: nearest to the real recordings first
+        order, k = [], 0
+        while k < len(notes):
+            m = k
+            while m < len(notes) and notes[m]["spec"].startswith("model/"): m += 1
+            order += sorted(notes[k:m], key=lambda n: n["distance"]) if m > k else [notes[k]]; k = max(m, k + 1)
+        for n in order:
+            z, v = n.pop("_")
+            if n["bad"] or len(kept) >= g["takes"]: continue
+            w = c_variety(z, v, kept) or c_variety(z, None, across)
+            if w: n["bad"]["copy"] = w
+            else: kept.append((f"{name}/{n['i']:02d}", z, v)); n["kept"] = True
         across += kept; P[name] = dict(need=g["takes"], have=len(kept), takes=notes); json.dump(P, open(out, "w", encoding="utf8"), indent=1); j.save()
         print(f"{name}: {len(kept)} of {g['takes']}" + "".join(f"\n    {n['i']:02d} {n['spec'][:46]}: " + "; ".join(f"{k}: {w}" for k, w in n["bad"].items()) for n in notes if n["bad"]), flush=True)
-    print("how often the judge's words are right on real recordings of each kind (under 0.6 it has no say):", trust)
+    print("on real recordings of each kind: how often the words are right, and how often the likeness check lets one by (under 0.6 it has no say):", trust)
 
 def prove():
     """Each check has to refuse the file made to fail it, and let a good one by."""
@@ -189,8 +226,9 @@ def prove():
     lorry = decode(C.find("R20-30"), ss=5, t=9).astype(np.float64); p = cutof("sparrow_pass_low"); say("words: a lorry named jet", c_words(j, j.ear(lev(lorry)), "jet"), c_words(j, j.ear(lev(p)), "jet"))
     say("words: a rifle being loaded named explosion", c_words(j, j.ear(lev(decode(glob.glob(ROOT + "ia/SSE_Library_GUNS/GUNMech_Loading a*")[0], t=6).astype(np.float64))), "blast"), c_words(j, j.ear(b), "blast"))
     say("real: a lorry among jets", c_real(j, j.ear(lev(lorry)), "jet", set()), c_real(j, j.ear(lev(p)), "jet", {"G09-14_F-86 Fast Fly By.wav"}))
+    print("(thrown out, refuses nothing: Audiobox)", end=" ")
     rough = C.lp(b, 900) + np.random.default_rng(2).normal(0, .03, len(b)); say("recording: muffled and hissing", c_record(j.clean(rough), j, "blast"), c_record(j.clean(b), j, "blast")); j.save()
-    print(sum(1 for r in rows if r[1] and not r[2]), "of", len(rows), "checks caught their bad file and let the good one by")
+    print(sum(1 for r in rows if r[1] and not r[2]), "of", len(rows) - 1, "checks in use caught their bad file and let the good one by")
 
 if __name__ == "__main__":
     quiet()

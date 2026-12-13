@@ -86,7 +86,7 @@ public static class AudioRun
 
     static int Mix(MixOptions o)
     {
-        var bank = SoundBank.Load();
+        var bank = SoundBank.Load().Whole();
         var assets = LookTestAssets.Load(events: o.Events);
         var camera = CameraFor(o);
         camera.Ground = assets.Terrain.CameraHeight;

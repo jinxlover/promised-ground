@@ -9,12 +9,26 @@ public sealed class SoundTake(short[] samples, int rate = SoundBank.Rate)
     private const float Unit = 1f / 32768f;
     private readonly short[] _s = samples;
     private float _peakAt = -1f;
+    private volatile bool _ready = true;
     public short[] Samples => _s;
     public int Rate { get; } = rate;
     public int Length => Samples.Length;
     /// <summary>Its own samples for each one of the mixer's (1, or 0.5 at 24 kHz).</summary>
     public float Step { get; } = rate / (float)SoundBank.Rate;
     public float Seconds => Samples.Length / (float)Rate;
+
+    /// <summary>False while a long sound is still being unpacked from its Ogg file: until then it is silence of the right length.</summary>
+    public bool Ready => _ready;
+
+    /// <summary>Room for a sound that is unpacked into <see cref="Samples"/> later, on another thread; <see cref="Unpacked"/> when it is done.</summary>
+    public static SoundTake Later(int length, int rate) => new(new short[length], rate) { _ready = false };
+
+    /// <summary>It is all there now. <paramref name="pass"/>: work out its loudest moment too, here and not while the sound thread plays.</summary>
+    public void Unpacked(bool pass)
+    {
+        _ready = true;
+        if (pass) _ = PeakAt;
+    }
 
     /// <summary>From floats in -1..1.</summary>
     public static SoundTake From(float[] s, int rate = SoundBank.Rate)
@@ -83,6 +97,7 @@ public sealed class SoundTake(short[] samples, int rate = SoundBank.Rate)
         get
         {
             if (_peakAt >= 0f) return _peakAt;
+            if (!_ready) return Seconds * 0.42f; // still being unpacked: where the cutter puts a pass's loudest moment (tools/audio/cut.py)
             var w = Math.Min(Math.Max(1, Rate / 20), Math.Max(1, Samples.Length));
             long sum = 0, most = -1;
             var at = 0;

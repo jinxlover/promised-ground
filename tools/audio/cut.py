@@ -9,7 +9,7 @@ layer, only where the recipe names it. Nothing here makes a sound of its own.
 A source is written "G08-13@10.5": the tape's number (or the start of its name, or fs/NUMBER for Freesound, or model/NAME) and the seconds. By kind:
   shot  begins at the attack nearest that second        pass  its loudest moment is near that second
   span  from that second on (or "@a-b")                  loop  the steadiest stretch inside "@a-b", closed into a ring
-After it, if needed: |st=-1.5 semitones (2 at most) |len=3 |lp=4000 |hp=200 |in=.5 |out=2 |at=.4 |+SOURCE@second:-8:1.5 one layer, dB under it, seconds in
+After it, if needed: |st=-1.5 semitones (2 at most) |len=3 |lp=4000 |hp=200 |in=.5 |out=2 |at=.4 |+SOURCE@second:-8:1.5:1 one layer: dB under it, seconds in, seconds long
 """
 import glob, json, os, sys
 import numpy as np
@@ -36,7 +36,10 @@ def sound(n):
     f = find(n)
     if f not in _mem:
         if len(_mem) > 6: _mem.pop(next(iter(_mem)))
-        _mem[f] = decode(f).astype(np.float64)
+        x = decode(f).astype(np.float64)
+        if n.startswith("model/"):      # the model ends most sounds early and fills up with near silence
+            e, h = env(x, 20); d = db(e); x = x[:(int(np.where(d > d.max() - 45)[0][-1]) + 1) * h]
+        _mem[f] = x
     return _mem[f], f
 
 # ---- measuring
@@ -112,7 +115,7 @@ def parse(s):
     p = s.split("|"); src, _, at = p[0].partition("@"); o = {}
     for q in p[1:]:
         if q.startswith("+"):
-            a = q[1:].split(":"); o["layer"] = (a[0], float(a[1]), float(a[2]) if len(a) > 2 else 0.0)
+            a = q[1:].split(":"); o["layer"] = (a[0], float(a[1]), float(a[2]) if len(a) > 2 else 0.0, float(a[3]) if len(a) > 3 else 2.5)
         else: k, v = q.split("="); o[k] = float(v)
     a, _, b = at.partition("-"); return src, float(a or 0), float(b) if b else None, o
 def shift(x, st):
@@ -141,12 +144,12 @@ def cut(g, s):
         e, h = env(x, 20); d = uniform_filter1d(e ** 2, 20); lo, hi = max(0, int((a - 2.5) * SR / h)), int((a + 2.5) * SR / h); p = (lo + int(np.argmax(d[lo:hi]))) * h + h // 2
         i = int(p - o.get("at", .42) * L * SR); at = max(0, i) / SR; y = clean(x[max(0, i):i + int(L * SR)]); y = fade(y, o.get("in", .16 * L), o.get("out", .36 * L))
     else:
-        L = b - a if b else L; at = a; y = clean(x[int(a * SR):int((a + L * 2 ** (o.get("st", 0) / 12)) * SR)]); y = fade(y, o.get("in", .05), o.get("out", .25 * L))
+        L = b - a if b else L; L = min(L, len(x) / SR - a) if made else L; at = a; y = clean(x[int(a * SR):int((a + L * 2 ** (o.get("st", 0) / 12)) * SR)]); y = fade(y, o.get("in", .05), o.get("out", .25 * L))
     y = shift(y, o.get("st", 0))
     if "lp" in o: y = lp(y, o["lp"])
     if "pad" in o: y = np.pad(y, (0, max(0, int(o["pad"] * SR) - len(y))))
     if "layer" in o:
-        n, dbs, t = o["layer"]; ls, lt, _, _ = parse(n); lx, _ = sound(ls); i = onset(lx, lt); z = hp(lx[i:i + int(2.5 * SR)], 60); z = fade(z, .002, .3); z *= 10 ** ((lufs(y) + dbs - lufs(z)) / 20); k = int(t * SR); z = z[:len(y) - k]; y[k:k + len(z)] += z
+        n, dbs, t, long = o["layer"]; ls, lt, _, _ = parse(n); lx, _ = sound(ls); i = onset(lx, lt); k = int(t * SR); z = hp(lx[i:i + int(long * SR)], 60)[:len(y) - k]; z = fade(z, .002, .35); z *= 10 ** ((lufs(y) + dbs - lufs(z)) / 20); y[k:k + len(z)] += z
     if kind != "loop": y = fade(y, 0, min(.02, len(y) / SR / 4)); y[-48:] = 0
     return y - (0 if kind != "loop" else y.mean()), f, round(at, 2)
 
