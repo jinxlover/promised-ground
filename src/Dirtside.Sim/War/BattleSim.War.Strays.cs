@@ -58,7 +58,7 @@ public sealed partial class BattleSim
         foreach (var t in _houses)
         {
             if (t == h || Wild(t) && !Wild(h)) continue; /* only a wild nest joins a wild one */ var d = (t.X - h.X) * (t.X - h.X) + (t.Z - h.Z) * (t.Z - h.Z); if (d >= bd || !Takes(t, need, h)) continue;
-            if (_hive.Doing[t.I] is HiveMind.Watching or HiveMind.Looking or HiveMind.Patrolling or HiveMind.Answering) continue; bd = d; best = t.I;
+            if (_hive.Doing[t.I] is HiveMind.Watching or HiveMind.Looking or HiveMind.Patrolling or HiveMind.Answering or HiveMind.Robbing) continue; bd = d; best = t.I;
         }
         return best;
     }

@@ -22,7 +22,7 @@ public enum Why : ushort
     ShieldAhead, Unseen, BeadleDead, OwnDead, TheirDead, NobodyHere, BattleOver, ManyDown, Reached, HeardThem,
     // v0.3.9 (v039-think): why a squad or a nest does what it does now (Squad.Because, Household.Because) and why somebody stands idle. Appended; the words are in DevThink.cs.
     CommanderOrdered, PlanOrdered, SpotLost, CalmAgain, BugsNear, DefenceEmpty, Routed, Healing, NoSergeant, NoOrders, Waiting, HoldingFire, NoWork, NeedsHelp,
-    NothingToDo, Asleep, InAttack, HomeThreatened, Founding, Watching, Looking, TooFewLeft, OnPatrol, Summoned, Stung, LinkCut, GoneWild,
+    NothingToDo, Asleep, InAttack, HomeThreatened, Founding, Watching, Looking, TooFewLeft, OnPatrol, Summoned, Stung, LinkCut, GoneWild, /* v0.3.10 (v0310-minds) */ ForPlanks,
 }
 
 /// <summary>One choice: who (a body's id, or a group's number when Group is true), what, why, and where it was aimed.</summary>

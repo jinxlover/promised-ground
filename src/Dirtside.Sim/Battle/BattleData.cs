@@ -147,7 +147,7 @@ public sealed partial class BattleData
             Chain = Or<ChainData>(t, "tactics.json", "chain"), Intent = Or<IntentData>(t, "tactics.json", "intent"), Manning = Or<ManningData>(t, "tactics.json", "manning"),
             // ---- v0.3.10 (contract, War/V0310Data.cs)
             Aircraft = Get<AircraftData[]>(cr, "aircraft"), CraftLoads = Get<CraftLoadData[]>(cr, "craftLoads"), Craft = Get<CraftData>(cr, "craft"), Strike = Get<StrikeData>(cr, "strike"), Cover = Get<CoverData>(cr, "cover"), Lifting = Get<LiftingData>(cr, "lifting"), MedicLift = Get<MedicLiftData>(cr, "medicLift"), Asks = Get<AsksData>(cr, "asks"), Clinker = Get<ClinkerData>(cr, "clinker"),
-            Airstrip = Get<AirstripData>(sr, "airstrip"), Hangar = Get<HangarData>(sr, "hangar"), Snuffer = Or<SnufferData>(t, "tactics.json", "snuffer"), Woods = Or<WoodsData>(t, "tactics.json", "woods"),
+            Airstrip = Get<AirstripData>(sr, "airstrip"), Hangar = Get<HangarData>(sr, "hangar"), Snuffer = Or<SnufferData>(t, "tactics.json", "snuffer"), Woods = Or<WoodsData>(t, "tactics.json", "woods"), HiveAir = Or<HiveAirData>(v, "hive.json", "hiveAir") /* v0310-minds */,
         };
     }
 }
