@@ -212,6 +212,13 @@ internal sealed partial class Footing : Save.ILoaded
     /// <summary>v0.1.1 (track bugrules): earth put back (<see cref="Earth.Fill"/>): a bug hole filled by Engineers. Only in a war's Earth; elsewhere nothing.</summary>
     public void Fill(float x, float z, float r, bool turf = false) { if (_f.Land is not { } e) return; e.Fill(x, z, r, turf); Resample(x, z, r + 2.5f); e.Liquid.Reground(x, z, r + 2.5f); } // v0.3.3 (v033-hill): turf, a Hill bug's ground
 
+    /// <summary>v0.3.10 (v0310-strip): a piece of ground levelled to a plane (<see cref="Earth.Level"/>). Only in a war's Earth; elsewhere nothing.</summary>
+    public void Level(float x0, float z0, float x1, float z1, float half, float h0, float h1, float side)
+    {
+        if (_f.Land is not { } e) return; e.Level(x0, z0, x1, z1, half, h0, h1, side); var reach = MathF.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0)) / 2 + half + side + 1;
+        Resample((x0 + x1) / 2, (z0 + z1) / 2, reach); e.Liquid.Reground((x0 + x1) / 2, (z0 + z1) / 2, reach);
+    }
+
     private static float Dig(float d, float s, float r)
     {
         var t = s / r; var bowl = t < 1 ? -0.3f * r * (1 - t * t) * (1 - t * t) : 0; var k = (t - 1.05f) / 0.28f;

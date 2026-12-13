@@ -18,8 +18,9 @@ public sealed partial class BattleSim : ICheatable
         ("Flamers", "soldier_flame", Side.Humans), ("Marksmen", "soldier_marksman", Side.Humans), ("Short guns", "soldier_shortgun", Side.Humans), // v0.1.5 (fp): the kit soldiers, so each can be put and looked at; none stand at the start of a war
         ("Medbugs", "bug_chrism", Side.Bugs), // v0.3.1 (v031-medbug): the bugs' Chrism
         ("Pit bugs", "bug_lych", Side.Bugs), ("Hill bugs", "bug_verger", Side.Bugs), ("Bomber bugs", "bug_mourner", Side.Bugs), // v0.3.3 (contract): v033-pit, v033-hill, v033-bomber
+        ("Rocket bugs", "bug_snuffer", Side.Bugs), // v0.3.10 (contract; v0310-rocket-bug)
     ];
-    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper, Role.Biter, Role.Flamer, Role.Marksman, Role.Shortgun, Role.Chrism, Role.Lych, Role.Verger, Role.Mourner]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
+    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper, Role.Biter, Role.Flamer, Role.Marksman, Role.Shortgun, Role.Chrism, Role.Lych, Role.Verger, Role.Mourner, Role.Snuffer]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
 
     /// <summary>Asked before anything from outside is let in.</summary>
     public IDoor? Door { get => _door; set => _door = _stage is { } st ? Behind(st, value) : value; }

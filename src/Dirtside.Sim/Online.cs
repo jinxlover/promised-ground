@@ -43,7 +43,7 @@ public sealed class SideShown
 /// Trench, Scoop, Mound, Spiral, Fill; the burrow heaps; feet; ruts; the settled slumps), never inside Earth (the window paints soil onto the same Earth).
 /// mp-sim may add kinds at the end; the guest checks <see cref="GroundOps.Known"/>.
 /// v0.3 (mp-sim): Scorch added at the end (soil burnt under a wreck and round a busy store). The arguments of every kind: docs/ONLINE.md section 11.</summary>
-public enum GroundOpKind : byte { Crater, Trench, Scoop, Mound, Spiral, Fill, Rut, Trample, Wear, Settle, Scorch }
+public enum GroundOpKind : byte { Crater, Trench, Scoop, Mound, Spiral, Fill, Rut, Trample, Wear, Settle, Scorch, /* v0.3.10 (contract; v0310-strip): a piece of an airstrip levelled to a plane */ Level }
 
 /// <summary>v0.3: one recorded change of the ground. X, Z: where (also what the held-back list watches). A..F and Flags: the kind's own arguments, in the order of the
 /// Earth or Footing call it replays (mp-sim writes the table into docs/ONLINE.md). Every number is checked finite and inside the map before it is replayed.</summary>
@@ -119,10 +119,10 @@ public sealed class GroundBook
 public static class GroundOps
 {
     /// <summary>Whether a kind byte from the wire is one this build knows.</summary>
-    public static bool Known(byte kind) => kind <= (byte)GroundOpKind.Scorch;
+    public static bool Known(byte kind) => kind <= (byte)GroundOpKind.Level;
 
     // The most a sane change reaches, so a crafted one can't make the guest work for minutes (the rules' own are far below these).
-    private const float MostRadius = 64, MostPiece = 256, MostReach = 160, MostDepth = 30, MostTurns = 32;
+    private const float MostRadius = 64, MostPiece = 256, MostReach = 160, MostDepth = 30, MostTurns = 32, MostSide = 32;
 
     /// <summary>Makes the same change to this ground as the host's rules made to theirs: heights, liquid and slumps, and the soil of feet, wear and scorch (which no check compares).
     /// Checks every number first; a bad one is dropped.</summary>
@@ -148,6 +148,9 @@ public static class GroundOps
             case GroundOpKind.Wear: if (!Size(op.A) || op.B < 0 || op.B > 4) return false; earth.Wear(x, z, op.A, op.B, flag); return true;
             case GroundOpKind.Settle: if (op.A <= 0 || op.A > MostReach) return false; earth.SettleAgain(x, z, op.A); return true;
             case GroundOpKind.Scorch: if (!Size(op.A)) return false; earth.Scorch(x, z, op.A); return true;
+            case GroundOpKind.Level: // v0.3.10: A, B the other end; C half its width; D, E the plane's height at the two ends; F how far its sides slope
+                if (!Piece(x, z, op.A, op.B, half) || !Size(op.C) || op.F < 0 || op.F > MostSide || MathF.Abs(op.D - earth.Base(x, z)) > MostDepth || MathF.Abs(op.E - earth.Base(op.A, op.B)) > MostDepth) return false;
+                earth.Level(x, z, op.A, op.B, op.C, op.D, op.E, op.F); Reground(earth, x, z, op.A, op.B, op.C + op.F + 1); return true;
         }
         return false;
     }

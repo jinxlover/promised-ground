@@ -4,7 +4,7 @@ The one description of everything that travels between a game and the server, an
 (`src/Dirtside/Net/Wire.cs`) and the server (`server/src`) both follow it. The design and its reasons are in
 `E:/Dirtside-data/mp-prep/00-plan.md`; who builds what is in `E:/Dirtside-data/mp-prep/contract.md`.
 
-**Protocol number: 8** (`Wire.Protocol`; the server's `PROTOCOL`). Any change to a message, frame, field, limit or word below raises it, here first.
+**Protocol number: 9** (`Wire.Protocol`; the server's `PROTOCOL`). Any change to a message, frame, field, limit or word below raises it, here first.
 
 v0.3.1 raised it from 1 to 2, once, for everything below marked v0.3.1 (the contract, `E:/Dirtside-data/v031-prep/contract.md`): v0.3.0 and v0.3.1 never meet.
 
@@ -15,6 +15,9 @@ finds it must send something more writes it here under v0.3.3 (nothing was relea
 
 v0.3.4 raised it from 4 to 5, once, for everything in section 12 (the contract, `E:/Dirtside-data/v034-prep/contract.md`): v0.3.3 and v0.3.4 never meet. A track that finds it must
 send something more writes it in section 12 (nothing was released at 5) and says so in its report. No track raises the number again.
+
+v0.3.10 raised it from 8 to 9, once, for everything in section 16 (issue 74, `docs/reports/v0310-contract.md`): v0.3.9 and v0.3.10 never meet. A track that finds it must send
+something more writes it in section 16 (nothing was released at 9) and says so in its report. No track raises the number again.
 
 Every number of online play is in `data/online.json` (also built into the program, and built into the server: `server/src` imports
 `../../data/online.json` with `resolveJsonModule`, so a deploy carries the numbers of the commit it was made from). Names below in
@@ -413,11 +416,13 @@ with `GroundOps.Replay(earth, op)` (`TryReplay` says whether it was taken). One 
 | Wear | 8 | middle | radius | amount | | | | | 1: it fades |
 | Settle | 9 | middle | reach | | | | | | |
 | Scorch | 10 | middle | radius | | | | | | |
+| Level | 11 | one end | other end X | other end Z | half width | height here | height at the other end | sides slope over | v0.3.10 (v0310-strip). Heights above sea level |
 
-- **Heights** change with Crater, Trench, Scoop, Mound, Spiral, Fill, Rut and Settle; the liquid follows them as on the host.
+- **Heights** change with Crater, Trench, Scoop, Mound, Spiral, Fill, Rut, Settle and Level; the liquid follows them as on the host.
   Trample, Wear and Scorch change only the soil, which no check compares; they may be merged or dropped.
 - **Checks on the guest.** Unknown kind, a number that isn't finite, X or Z more than 64 m off the map, a radius over 64 m, a piece
-  longer than 256 m, a reach over 160 m, a depth or height over 30 m: the op is dropped.
+  longer than 256 m, a reach over 160 m, a depth or height over 30 m: the op is dropped. Level: an end more than 30 m from the untouched
+  land there, a half width over 64 m, or sides over 32 m.
 - **Held back.** A change made where the guest's side doesn't watch (and not by its own bodies or works) waits on the host and goes
   out once that side watches the place, so the ground never shows what the fog hides. The guest's ground therefore differs there on
   purpose: before sending a page whose height number differs, the host asks `GroundBook.HoldsIn(box)` and doesn't send it while a
@@ -507,3 +512,22 @@ Everything here is empty until the track named fills it. Nobody raises the numbe
 - **Ask 25 Thought.** What one body has in mind, asked only while somebody looks at him: never in a frame, and never answered about the other side's bodies.
 - **Not sent.** Temper, but for the card's `ManInfo`.
 - **Ground ops, limits.** Unchanged.
+
+## 16. v0.3.10 (protocol 9): aircraft, airstrips, the Rocket bug
+
+One raise for the whole of v0.3.10 (issue 74, `docs/reports/v0310-contract.md`), so the protocol is 9 (server `PROTOCOL` 9; redeploy the lobby with it at release, not before).
+Everything here is empty until the track named fills it. Nobody raises the number again for v0.3.10.
+
+- **Frame section 11 Craft** (`Sec.Craft`, v0310-craft). A packer list of `CraftView` (`IWar.CopyCraft`) at the frame's tick, in every frame while there is any; no section: no aircraft. The ship's guest gets all of them, a
+  bug guest those where it watches, with Boxes 0, Medics -1 and Wounded 0. It is a section and not a panel because panels go at most `match.panelsPerSecond` times a second, too seldom for what flies.
+- **Panels.** 42 Strips (list `StripNow`, through the guest's eyes; v0310-strip); 43 Hangars (list `HangarNow`, the ship's guest only, empty for a bug guest; v0310-hangar); 44 Asks (list `AskNow`, at most
+  one, the ship's guest only; v0310-asks); 45 BurntWoods (list `BurntWood`, at most 1,024, no fog: everyone sees the smoke; v0310-bugs).
+- **Body fields.** None new. Where 7: aboard an aircraft; Within is then the aircraft's Number (from 1,000,000 up, which no building has). Role `Snuffer`; body kind 22 `bug_snuffer`, sent like any body.
+- **View fields, by the packer, each at its record's end.** `GroupInfo.Craft` (the aircraft a squad is in, -1 none; always -1 for the other side's groups); `CallInfo.Ready` (u64, a byte for each load: Sparrows ready
+  with it); `CallNow.Load` and `Craft`.
+- **Values that ride bytes already sent.** `CallKind` Strike, Cover, Lift; `RoundKind` CraftCannon, SmallBomb, FireCan, SmokeCan, BigBomb, Dart (the bugs'), Clinker; `WreckKind` Sparrow, Billygoat, LifterMach1;
+  `BugInfo.Doing` 22 growing.
+- **Orders, the ship's only.** `StripDraw`: Group and Man -1, What -1 (a new strip) or the strip's building, X, Z to ToX, ToZ. `CraftDo`: What a `CraftJob`, Group an aircraft's Number (Keep up: a strip's building), Dir the load
+  or how many. `AskSend` (the last kind): Group the request's Number, Dir the load. `Call` takes a squad of the ship's in Group when its kind is Cover or Lift (else -1), and the load, or 0 land and 1 ropes, in Dir.
+- **The highest Dir** is 8 for `Call`, `CraftDo` and `AskSend` (`MostDir`); a host drops an order above it without a word.
+- **Ground op 11 Level** (section 11): one for each piece of a strip.
