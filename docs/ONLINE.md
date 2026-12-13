@@ -299,7 +299,8 @@ the guest's own (its last Groups panel), bodies it sees now (its last frame), bu
 their group the guest's own or -1, their man a body it sees or -1. A question that fails a check, or that the rules can't answer,
 gets no reply. The guest keeps the last answer per identical question and shows it while asking again once it is older than
 `match.askCacheMs`, at most `min(match.asksPerSecond, match.framesPerSecondMost - framesPerSecond - pagesPerSecond - ordersPerSecond - 6)`
-questions a second (every one is answered by one host message). It answers `InNestRange`, `InInfluence`, `EdgeDepth` and
+questions a second (every one is answered by one host message). `GuessStrip` reads much ground, so it is asked and answered at most
+`match.stripsPerSecond` times a second, inside that number. It answers `InNestRange`, `InInfluence`, `EdgeDepth` and
 `InfluenceEdge` itself, from the Links and Influence panels, as the rules do.
 
 | Kind | Args | Answer |
@@ -334,7 +335,7 @@ questions a second (every one is answered by one host message). It answers `InNe
 Kinds 15-26 are mp-netwar's and later (`AskMore`); `AskKind` names 0-14.
 
 **Orders.** The guest sends its orders first, then its steering (at most `match.steerPerSecond`, the keys held between two Steers
-kept), together at most `match.ordersPerSecond` on average (a bucket of a quarter second's worth). The host takes orders in turn,
+kept), together at most `match.ordersPerSecond` on average (a bucket of a quarter second's worth; of them `match.stripsPerSecond` `StripDraw`, v0.3.10). The host takes orders in turn,
 at most `match.ordersPerSecond` (a late burst waits, a flood past 256 waiting is dropped), and answers at most as many
 questions a second as the guest may ask (more are dropped; the guest asks again). Each order is answered by an Answer frame (frame 10; `has` and
 joinRefused are always 0: a join's refusal is asked first with JoinRefused). Until the answer comes, BugWhy, FetchWhy and DetachWhy
@@ -559,12 +560,16 @@ A section and not a panel, because panels go at most `match.panelsPerSecond` tim
 
 | Id | List | For the ship's guest | For a bug guest |
 |---|---|---|---|
-| 42 Strips | `StripNow`: Number; X, Z (the home end), ToX, ToZ; Yaw; Height, ToHeight (the plane's two ends); Laid, Broken (u32: a bit for each piece from the home end); Longest (m, its longest sound run); State (0 Levelling, 1 Laying, 2 Light, 3 Full, 4 Broken); Rolls (the aircraft on it, -1 none); KeepUp | all | what `CopyStrips` gives the bugs' eyes: those they know |
+| 42 Strips | `StripNow`: Number; X, Z (the home end), ToX, ToZ; Yaw; Height, ToHeight (the plane's two ends); Laid, Broken (u32: a bit for each piece from the home end); Longest (m, its longest sound run); State (0 Levelling, 1 Laying, 2 Light, 3 Full, 4 Broken); Rolls (the aircraft on it, -1 none); KeepUp; Levelled, Stoned (u32: ground levelled, stone in; planks carried off: Stoned and not Laid); PieceLong (m); Red (its crossing lamps are red); Work0 to Work3 (u64: a byte a piece, how far it is: `StripNow.Piece`); Right, Left, RightHoles, LeftHoles (u32: the lanes beside it, and holes in them); Says (`StripSays`: the last answer an aircraft got, for 2 s: 0 Fine, 1 NoStrip, 2 Short, 3 Cut, 4 Blocked, 5 Bugs, 6 People, 7 Taken, 8 Wreck); RedPieces (u32: the pieces whose lamp is red) | all | only what his bugs saw: X, Z to ToX, ToZ from the first to the last piece they know (bit 0 is that first one), each piece as last seen. State, Longest, Red, Work, Says, RedPieces 0, Rolls -1. One that was taken down unseen stays until they look again. Its building (2 Buildings) has the same place and share |
 | 43 Hangars | `HangarNow`: Number; Strip (-1 none); Left, Right, each a `BayNow`: State (0 Empty, 1 Building, 2 Ready, 3 Out, 4 Loading, 5 Mending, 6 Waiting), Kind, Craft (-1 none), Load, Seconds, Why | all | empty |
 | 44 Asks | `AskNow`, one or none: Number; Squad; Who (the sergeant's `Born`, or his Id when that is 0); What (0 Bombs, 1 Smoke, 2 Billygoat, 3 Wounded, 4 Rounds); X, Z, ToX, ToZ; Since, Until (battle seconds); State (0 None, 1 Asking, 2 Sent, 3 Answered, 4 Over) | the one | empty |
 | 45 BurntWoods | `BurntWood`: CellX, CellZ (place / 64 m, rounded down), at most 1,024 | all, no fog | the same: everyone sees the smoke |
 
 A hangar's store and what it has in hand to make go in 7 Stores, as any building's.
+
+**Ask 26 GuessStrip** (an order of kind `StripDraw`; the ship's guest only). `StripGuess`: Can, Why, Pieces; New, Good, Right, Left (a u32 each: what the order adds, its ground will do, a hangar fits on that side); HomeOpen,
+FarOpen; X, Z to ToX, ToZ, Height, ToHeight, Long as it would be laid; Price, Seconds, CanPay; Blocker (the building in the way, -1 none); Outside. Waiting is the guest's own: the answer is on its way. Work of the bugs that he
+hasn't found, and ground he doesn't watch that was changed, are left out; the order is checked again in full. The gate looks that `StripDraw.what` is a building of ours, the rules that it is a strip.
 
 **Records grown at their ends.**
 - `GroupInfo.Craft`: the aircraft the squad is in, -1 none. A guest is sent his own groups only, so a bug guest never reads it.
@@ -575,6 +580,7 @@ A hangar's store and what it has in hand to make go in 7 Stores, as any building
 - `Where` 7: aboard an aircraft. `Within` is then its Number, `Lift` the aircraft's height over the ground. Body kind 22 `bug_snuffer` (the Rocket bug), with its own role, sent like any body.
 - `CallKind` Strike, Cover, Lift. `RoundKind` CraftCannon, SmallBomb, FireCan, SmokeCan, BigBomb, Dart (the bugs'), Clinker; a Sparrow's 12 kg bombs fall as FlightBomb. A rocket is no round: it is a Shot and
   a Blast, below.
+- `Purpose` Airstrip. `BodyJob` LayingStrip (41); `Act` PinPlank while planks are pinned.
 - `WreckKind` Sparrow, Billygoat, LifterMach1. `GroundOpKind` Level (section 11). `BugInfo.Doing` 22 growing (20 feeling was there).
 - **What** of a Shot or a Blast: 22 the cannon (a Billygoat's gun too), 23 a 12 kg bomb, 24 a small bomb, 25 a fire can, 26 a smoke can, 27 a rocket, 28 the big bomb, 29 a dart, 30 clinker. 31 is the next free.
   **An aircraft's rocket is two numbers:** a Shot with What 11 (the Sower's: only 2 and 11 are drawn flying) and a Blast with What 27 (its own harm, and no fire left, as the Sower's 10 leaves).
@@ -597,13 +603,7 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 - `CraftDo` is handed to the track whose job it is, and that track refuses what the gate lets by. Hangar, fix its load: a load over 7, or anything but a Sparrow. Asks, keep up: more than `craft.keepMost`.
   Cover and lift: a circle or route it doesn't have. Medics' lifter: medics out with none aboard.
 
-**strip (76)**
-- `StripNow`: which pieces are levelled, which have their stone, which had their planks carried off, where the crossing lamp is red (a u32 each: the plan shows every one); **Why** ("Bugs on the strip", "Strip cut").
-- **Fault to avoid:** the host sends a bug guest `StripNow` as `StripsOut` made it. For the bugs' eyes: only strips they know, and Longest 0, State 0, Rolls -1, KeepUp 0, no red lamps, no Why.
-- **Ask 26 GuessStrip** (an order of kind `StripDraw`; the ship's guest only): can, why, the ends and plane as it would be laid, how many pieces, too steep, hangar fits left, hangar fits right (a u32 each), the open end
-  and what stands in it, earth, seconds, price. `AskMore.Last` is 25 and everything over it is refused: raise it with the case.
-- `Purpose` Strip; `BodyJob` and `Act` for laying it (words in `data/interface.json`).
-- The gate only looks that `StripDraw.what` is a building of ours; the rules look that it is a strip.
+**strip (76):** nothing more on the wire. The words for `StripSays` are the hand's (90).
 
 **hangar (77)**
 - **Fault to avoid:** a `Make` at a hangar is dropped without a word, the player's and the computer's, unless the make's row names the hangar in **`also`** (`HasLine`, `War/BattleSim.War.Muster.cs`); `at` alone isn't enough. The three are rows at

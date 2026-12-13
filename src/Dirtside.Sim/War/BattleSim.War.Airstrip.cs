@@ -46,8 +46,14 @@ public sealed partial class BattleSim
     /// <summary>How far to the side of line s its n-th man works: spread over the plate on a strip, else side metres one way or the other. Any thread.</summary>
     private float WorkAside(Structure s, int n, bool helper, float side) => IsStrip(s) ? ((n * 3 + (helper ? 1 : 0)) % 8 - 3.5f) * _d.Airstrip.Wide / 8 : ((n & 1) == 0) != helper ? side : -side;
 
-    /// <summary>The man at x, z levels ground or rolls stone (a shovel, not a hammer). Any thread.</summary>
-    private bool StripDigs(Structure? s, float x, float z) => s is { Built: < 1, Doomed: false, Got: { } got } && IsStrip(s) && StretchOfMetre(s, Metre(s, x, z)) is var p && StripWork(s, p, out _, out var stone) > 0 && got[p] < stone * StretchLong(s, p);
+    /// <summary>What the man at x, z does on a strip: levels ground or rolls stone (a shovel), or pins planks down. Any other work: Work. Any thread.</summary>
+    private Act StripAct(Structure? s, float x, float z)
+    {
+        if (s is not { Built: < 1, Doomed: false, Got: { } got } || !IsStrip(s) || StripAt(s.Number) is not (var k and >= 0)) return Act.Work; var p = StretchOfMetre(s, Metre(s, x, z)); ref readonly var t = ref _strips[k]; StripWork(s, p, out _, out var stone);
+        return (uint)p < StripPieces && (StripHoles(t) >> p & 1) != 0 && (t.Broken & t.Laid) >> p << 31 == 0 /* a hole with no planks round it */ || got[p] < stone * StretchLong(s, p) ? Act.Dig : Act.PinPlank;
+    }
+    /// <summary>The building in that place is a strip being laid or mended (BodyJob.LayingStrip). Any thread.</summary>
+    private bool StripJob(int slot) => _w is { } w && (uint)slot < (uint)w.Buildings.Count && w.Buildings[slot] is { Built: < 1, Doomed: false, Ruin: false } s && IsStrip(s);
 
     // ---- The order
 
@@ -100,14 +106,27 @@ public sealed partial class BattleSim
     {
         var k = StripAt(s.Number); if (k < 0) return; Pieces(s); StripHands(s); StripShuts(k, s); var n = StretchCount(s);
         for (var p = 0; p < n; p++) if ((s.Labour![p] > 0 || s.Mach![p] > 0) && !StretchDone(s, p) && ((_strips[k].Shut >> p & 1) != 0 || !StripPays(s, p))) s.Labour[p] = s.Mach![p] = 0;
-        StripShort(s, k);
+        StripShort(s, k); StripLeaves(k, s);
+    }
+
+    /// <summary>Piece p of strip k can be worked on now: no bugs stand in it, and it was paid for or can be. Any thread.</summary>
+    private bool StripCan(int k, int p) { ref readonly var t = ref _strips[k]; return (t.Shut >> p & 1) == 0 && (StripPaid(k, p) || (t.Afford >> Costs(t, p) & 1) != 0); }
+    /// <summary>The same the other way round, for any line: never true of one that is no strip. Any thread.</summary>
+    private bool StripNotNow(Structure s, int p) => IsStrip(s) && StripAt(s.Number) is var k and >= 0 && (uint)p < StripPieces && !StripCan(k, p);
+
+    /// <summary>Whoever holds a piece that can't be worked on now lets go of it: teams look for another or for other work, labourers go back to the share (they may be the ones who carry the stone).</summary>
+    private void StripLeaves(int k, Structure s)
+    {
+        uint not = 0; var n = Math.Min(StretchCount(s), StripPieces); for (var p = 0; p < n; p++) if (!StretchDone(s, p) && !StripCan(k, p)) not |= 1u << p; if (not == 0) return;
+        for (var g = 0; g < _stretchOf.Length; g++) if (_stretchSite[g] == s.Number && (uint)_stretchOf[g] < StripPieces && (not >> _stretchOf[g] & 1) != 0) _stretchOf[g] = -1;
+        for (var u = 0; u < WorkerSlots; u++) if (_handDigs[u] == s.Number && (uint)_handStretch[u] < StripPieces && (not >> _handStretch[u] & 1) != 0) { if (TiedTo(u, s.Number)) _handStretch[u] = -1; else LetGo(u); }
     }
 
     /// <summary>What it can pay for now (StripSlot.Afford). It waits for goods while no piece that is paid for is left to do and no other can be paid: teams then take other work, and it says what is short.</summary>
     private void StripShort(Structure s, int k)
     {
         ref var t = ref _strips[k]; var a = _d.Airstrip; t.Afford = (byte)((CanPay(Side.Humans, new Cost(a.MendIron, 0, 0, 0, Stone: a.MendStone)) ? 1 : 0) | (CanPay(Side.Humans, new Cost(a.Iron, 0, 0, 0)) ? 2 : 0) | (CanPay(Side.Humans, StripPrice) ? 4 : 0));
-        var n = StretchCount(s); var open = false; for (var p = 0; p < n && !open; p++) open = !StretchDone(s, p) && (t.Shut >> p & 1) == 0 && (StripPaid(k, p) || (t.Afford >> Costs(t, p) & 1) != 0); s.Waiting = false; s.Short = Good.None; s.ShortAll = 0; if (open || s.Built >= 1) return;
+        var n = StretchCount(s); var open = false; for (var p = 0; p < n && !open; p++) open = !StretchDone(s, p) && StripCan(k, p); s.Waiting = false; s.Short = Good.None; s.ShortAll = 0; if (open || s.Built >= 1) return;
         var price = StripNextCost(s); for (var g = 1; g < WarState.Goods; g++) { var need = price[(Good)g]; if (need <= 0 || need <= Stored(Side.Humans, (Good)g)) continue; s.ShortAll |= 1 << g; if (s.Short == Good.None) s.Short = (Good)g; }
         s.Waiting = s.Short != Good.None;
     }
@@ -141,7 +160,13 @@ public sealed partial class BattleSim
     private void StripLevel(in StripSlot t, int p)
     {
         var a = _d.Airstrip; StripPlace(t, p * t.Piece, 0, out var x0, out var h0, out var z0); StripPlace(t, (p + 1) * t.Piece, 0, out var x1, out var h1, out var z1);
-        GroundLevel(x0, z0, x1, z1, a.Level / 2, h0, h1, a.Bank, Side.Humans); _w!.Ways.Changed((x0 + x1) / 2, (z0 + z1) / 2, (t.Piece + a.Level) / 2 + a.Bank);
+        GroundLevel(x0, z0, x1, z1, a.Level / 2, h0, h1, a.Bank, Side.Humans); StripWays(t, p, 0);
+    }
+
+    /// <summary>The way maps are told that piece p of strip t changed (side 0: its plate; 1, -1: the lane on that side): levelled, or the strip is gone. A road worn there before ends where it is strip now.</summary>
+    private void StripWays(in StripSlot t, int p, int side)
+    {
+        var (mid, half) = side == 0 ? (0, _d.Airstrip.Level / 2) : HangarLane; StripPlace(t, (p + 0.5f) * t.Piece, side * mid, out var x, out _, out var z); var r = t.Piece / 2 + half + _d.Airstrip.Bank; _w!.Ways.Unworn(x, z, r); _w.Ways.Changed(x, z, r);
     }
 
     /// <summary>Its longest sound run and its state, worked out again: whenever a bit changed, and at no other time.</summary>
@@ -170,46 +195,69 @@ public sealed partial class BattleSim
         float dx = t.ToX - t.X, dz = t.ToZ - t.Z; length = MathF.Max(0.1f, MathF.Sqrt(dx * dx + dz * dz)); dx /= length; dz /= length; x -= t.X; z -= t.Z; metre = x * dx + z * dz; aside = x * dz - z * dx;
     }
 
-    /// <summary>Nobody stands on the plate of strip k between metres from and to (bugs: some of those who do are bugs). Asked only while a roll or a landing is due: it goes through all who are near.</summary>
-    private bool PlateClear(int k, float from, float to, out bool bugs)
+    /// <summary>Who or what is on the plate of strip k between metres from and to: Bugs, else People, else Wreck, else Taken (an aircraft that stands there, not craft itself), else Fine. One that rolls
+    /// is not looked at: the turns keep those apart. Asked only while a roll or a landing is due: it goes through all who are near.</summary>
+    private StripSays PlateHolds(int k, int craft, float from, float to)
     {
-        bugs = false; ref readonly var t = ref _strips[k]; if (t.Number == 0) return false; var clear = true; var half = _g.Half; var wide = _d.Airstrip.Wide / 2; const float Step = 24; var reach = MathF.Sqrt(wide * wide + Step * Step / 4) + 1;
+        ref readonly var t = ref _strips[k]; if (t.Number == 0) return StripSays.NoStrip; var says = PlateStands(t, craft, from, to); var half = _g.Half; var wide = _d.Airstrip.Wide / 2; const float Step = 24; var reach = MathF.Sqrt(wide * wide + Step * Step / 4) + 1;
         for (var m = from + Step / 2; m < to + Step / 2; m += Step)
         {
             StripPlace(t, m, 0, out var x, out _, out var z); int x0 = HashAxis(x - reach, half), x1 = HashAxis(x + reach, half), z0 = HashAxis(z - reach, half), z1 = HashAxis(z + reach, half);
             for (var cz = z0; cz <= z1; cz++) for (var cx = x0; cx <= x1;)
             {
                 var a = Along(cz, ref cx, x1, out var b);
-                for (var e = a; e < b; e++) { ref readonly var n = ref _hashAt[e]; if (n.Up || n.Inside) continue; StripFrom(t, n.X, n.Z, out var at, out var aside, out _); if (at < from || at > to || MathF.Abs(aside) > wide + n.R) continue; clear = false; if (n.Side == Side.Bugs) { bugs = true; return false; } }
+                for (var e = a; e < b; e++) { ref readonly var n = ref _hashAt[e]; if (n.Up || n.Inside) continue; StripFrom(t, n.X, n.Z, out var at, out var aside, out _); if (at < from || at > to || MathF.Abs(aside) > wide + n.R) continue; says = StripSays.People; if (n.Side == Side.Bugs) return StripSays.Bugs; }
             }
         }
-        return clear;
+        return says;
+    }
+    /// <summary>PlateHolds, for what doesn't walk: wrecks, and aircraft that stand.</summary>
+    private StripSays PlateStands(in StripSlot t, int craft, float from, float to)
+    {
+        var wide = _d.Airstrip.Wide / 2; var list = _w!.Wrecks; if (_w.WreckCount > 0) for (var r = 0; r < list.Length; r++) if (list[r].Used && On(t, list[r].X, list[r].Z, MathF.Max(2, CarcassHalf(r)))) return StripSays.Wreck;
+        for (var j = 0; j < _craft.Length; j++) { ref readonly var c = ref _craft[j]; if (c.Number != 0 && c.Number != craft && c.Speed < 0.5f && !Aloft(c) && On(t, c.X, c.Z, CraftKindOf(c).Long / 2)) return StripSays.Taken; } return StripSays.Fine;
+        bool On(in StripSlot t, float x, float z, float r) { StripFrom(t, x, z, out var at, out var aside, out _); return at > from - r && at < to + r && MathF.Abs(aside) < wide + r; }
+    }
+
+    /// <summary>Once a second: a wreck on the laid plate is marked to be cleared, so labourers take it off by themselves, as they mend a hole.</summary>
+    private void StripWrecks(int k)
+    {
+        ref readonly var t = ref _strips[k]; if (t.Laid == 0 || _w!.WreckCount == 0) return; var list = _w.Wrecks; var wide = _d.Airstrip.Wide / 2;
+        for (var r = 0; r < list.Length; r++) { if (!list[r].Used || list[r].Doomed) continue; StripFrom(t, list[r].X, list[r].Z, out var at, out var aside, out var length); if (at > -2 && at < length + 2 && MathF.Abs(aside) < wide + MathF.Max(2, CarcassHalf(r))) list[r].Doomed = true; }
     }
 
     // ---- Crossing it, and the ways
 
     partial void StepStrips()
     {
-        var red = 0; var now = _tick * Dt; var second = _tick % ISimView.TicksPerSecond == 17 && BugsSeated;
+        var red = 0; var now = _tick * Dt; var second = _tick % ISimView.TicksPerSecond == 17; var seen = second && BugsSeated;
         for (var k = 0; k < _strips.Length; k++)
         {
-            ref var t = ref _strips[k]; if (t.Number == 0) continue; StripTurns(ref t, now); if (t.Rolls != 0 && t.DueAt - now <= _d.Airstrip.Lamp || t.RedUntil > now) red |= 1 << k; if (second) StripSeenNow(k); if (_tick % 160 == 18 + k * 20) StripOpens(k); // each strip's ends every 8 s
+            ref var t = ref _strips[k]; if (t.Number == 0) continue; StripTurns(ref t, now); if (StripDue(t, now) || t.RedUntil > now) red |= 1 << k; if (second) StripWrecks(k); if (seen) StripSeenNow(k); if (_tick % 160 == 18 + k * 20) StripOpens(k); // each strip's ends every 8 s
         }
-        _stripRed = red;
+        _stripRed = red; if (seen) StripsGoneSeen();
+    }
+    /// <summary>The aircraft that has the strip begins its roll, or touches, within airstrip.lamp seconds. Any thread.</summary>
+    private bool StripDue(in StripSlot t, float now) => t.Rolls != 0 && t.Until != 0 && t.DueAt - now <= _d.Airstrip.Lamp;
+    /// <summary>A bit for each piece whose crossing lamp is red now. Any thread.</summary>
+    private uint StripReds(in StripSlot t, float now)
+    {
+        var bits = 0u; if (StripDue(t, now)) bits |= Over(t, t.DueFrom, t.DueTo); if (t.RedUntil > now) bits |= Over(t, t.RedFrom, t.RedTo); return bits;
+        static uint Over(in StripSlot t, float from, float to) { var piece = MathF.Max(1, t.Piece); var a = Math.Clamp((int)(from / piece + 1e-3f), 0, StripPieces - 1); var b = Math.Clamp((int)MathF.Ceiling(to / piece - 1e-3f) - 1, a, StripPieces - 1); return uint.MaxValue >> StripPieces - 1 - (b - a) << a; }
     }
 
     /// <summary>A person of ours at x, z going the way ux, uz waits at the edge of a strip whose lamps are red: he stands off the part an aircraft needs, and within ahead metres he would be on it.
     /// nose: how far before his middle he ends (a vehicle). Whoever is on it already goes on over. Any thread: reads only.</summary>
     private bool AtRedLamp(float x, float z, float ux, float uz, float nose, float ahead)
     {
-        var wide = _d.Airstrip.Wide / 2; var now = _tick * Dt; var lamp = _d.Airstrip.Lamp;
+        var wide = _d.Airstrip.Wide / 2; var now = _tick * Dt;
         for (var k = 0; k < _strips.Length; k++)
         {
             if ((_stripRed >> k & 1) == 0) continue; ref readonly var t = ref _strips[k]; if (t.Number == 0) continue; if (On(t, x, z) || On(t, x + ux * nose, z + uz * nose)) return false;
             for (var m = 1f; m < ahead + 2; m += 2) { var by = nose + MathF.Min(m, ahead); if (On(t, x + ux * by, z + uz * by)) return true; }
         }
         return false;
-        bool On(in StripSlot t, float px, float pz) { StripFrom(t, px, pz, out var at, out var aside, out _); return MathF.Abs(aside) <= wide && (t.Rolls != 0 && t.DueAt - now <= lamp && at >= t.DueFrom && at <= t.DueTo || t.RedUntil > now && at >= t.RedFrom && at <= t.RedTo); }
+        bool On(in StripSlot t, float px, float pz) { StripFrom(t, px, pz, out var at, out var aside, out _); return MathF.Abs(aside) <= wide && (StripDue(t, now) && at >= t.DueFrom && at <= t.DueTo || t.RedUntil > now && at >= t.RedFrom && at <= t.RedTo); }
     }
 
     /// <summary>A man walking the way ux, uz waits at a red lamp. Not one under fire, nor the one the player drives. Any thread.</summary>
@@ -219,7 +267,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>x, z lies on levelled ground of a strip of ours, plate, shoulder or lane: no road is worn there, no rut pressed and no earth heaped. Any thread.</summary>
-    private bool OnStrip(float x, float z)
+    internal bool OnStrip(float x, float z)
     {
         var half = _d.Airstrip.Level / 2; var lane = half + _d.Hangar.Lane; for (var k = 0; k < _strips.Length; k++)
         {
@@ -234,8 +282,12 @@ public sealed partial class BattleSim
 
     // ---- Gone, and seen
 
-    /// <summary>A strip is gone (taken down): its slot is free at once; its ground stays level.</summary>
-    partial void StripFell(Structure s, bool quiet) { var k = StripAt(s.Number); if (k >= 0) FreeStrip(k); }
+    /// <summary>A strip is gone (taken down): its slot is free at once; its ground stays level, and people take the straight way over it again. The bugs remember what they saw (StripGone).</summary>
+    partial void StripFell(Structure s, bool quiet)
+    {
+        var k = StripAt(s.Number); if (k < 0) return; var t = _strips[k]; StripGone(t); FreeStrip(k);
+        for (var p = 0; p < StripPieces; p++) { if ((t.Levelled >> p & 1) != 0) StripWays(t, p, 0); if ((t.Right >> p & 1) != 0) StripWays(t, p, 1); if ((t.Left >> p & 1) != 0) StripWays(t, p, -1); }
+    }
 
     partial void StripClears(KeptBy what, int at, int from) { if (what == KeptBy.Strip) { Array.Clear(_stripEarth, at * StripPieces, StripPieces); _stripRed &= ~(1 << at); PlanksMoved(at, 0); } }
 
@@ -246,14 +298,11 @@ public sealed partial class BattleSim
         for (var k = 0; k < _strips.Length && n < into.Length; k++)
         {
             ref readonly var t = ref _strips[k]; if (t.Number == 0 || Find(t.Number) is not { } s || Unfound(s) && !ShowAllNow) continue; var yaw = MathF.Atan2(t.ToX - t.X, t.ToZ - t.Z);
-            if (BugEyes)
-            {
-                var e = ShowAllNow ? new StripSeen { Laid = t.Laid, Broken = t.Broken, Levelled = t.Levelled, Stoned = t.Stoned, Right = t.Right, Left = t.Left, RightHoles = t.RightHoles, LeftHoles = t.LeftHoles } : t.Seen; if ((e.Levelled | e.Right | e.Left) == 0) continue;
-                into[n++] = new StripNow(t.Number, t.X, t.Z, t.ToX, t.ToZ, yaw, t.Height, t.ToHeight, e.Laid, e.Broken, 0, StripState.Levelling, Levelled: e.Levelled, Stoned: e.Stoned, PieceLong: t.Piece, Right: e.Right, Left: e.Left, RightHoles: e.RightHoles, LeftHoles: e.LeftHoles); continue;
-            }
+            if (BugEyes) { if (StripAsSeen(t, ShowAllNow ? StripBits(t) : t.Seen, out var known)) into[n++] = known; continue; }
             into[n++] = new StripNow(t.Number, t.X, t.Z, t.ToX, t.ToZ, yaw, t.Height, t.ToHeight, t.Laid, t.Broken, t.Longest, t.State, t.Rolls != 0 ? t.Rolls : -1, t.KeepUp, t.Levelled, t.Stoned, t.Piece, (_stripRed >> k & 1) != 0,
-                StripDone(s, t, 0), StripDone(s, t, 8), StripDone(s, t, 16), StripDone(s, t, 24), t.Right, t.Left, t.RightHoles, t.LeftHoles, now - t.SaysAt < 2 ? t.Says : StripSays.Fine);
+                StripDone(s, t, 0), StripDone(s, t, 8), StripDone(s, t, 16), StripDone(s, t, 24), t.Right, t.Left, t.RightHoles, t.LeftHoles, now - t.SaysAt < 2 ? t.Says : StripSays.Fine, StripReds(t, now));
         }
+        if (BugEyes && !ShowAllNow) for (var j = 0; j < _stripGone.Length && n < into.Length; j++) if (_stripGone[j].Number != 0 && StripAsSeen(_stripGone[j], _stripGone[j].Seen, out var gone)) into[n++] = gone;
     }
 
     /// <summary>How far eight pieces from first on are, a byte each (StripNow.Piece).</summary>

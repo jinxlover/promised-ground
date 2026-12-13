@@ -556,8 +556,8 @@ public enum CraftTask : byte { None, Strike, CircleAt, CircleOver, Lift, Route, 
 public enum CraftWhy : byte { None, Told, Spent, Hit, Unseen, BugsGone, OursThere, RocketBug, StripCut, StripBusy, NoStrip, NoWayIn, SetDown }
 public enum StripState : byte { Levelling, Laying, Light, Full, Broken }
 /// <summary>v0310-strip: what a strip last answered an aircraft. Fine: it may. NoStrip: there is none. Short: not enough of it is laid ("Strip too short"); Cut: holes or lost planks ("Strip cut"). Blocked:
-/// something tall before both ends ("Block in the way"). Bugs, People: on the plate ("Bugs on the strip"). Taken: another aircraft has it.</summary>
-public enum StripSays : byte { Fine, NoStrip, Short, Cut, Blocked, Bugs, People, Taken }
+/// something tall before both ends ("Block in the way"). Bugs, People: on the plate ("Bugs on the strip"). Taken: another aircraft has it. Wreck: one lies on the plate ("Wreck on the strip"); labourers clear it by themselves.</summary>
+public enum StripSays : byte { Fine, NoStrip, Short, Cut, Blocked, Bugs, People, Taken, Wreck }
 public enum BayState : byte { Empty, Building, Ready, Out, Loading, Mending, Waiting }
 public enum AskWhat : byte { Bombs, Smoke, Billygoat, Wounded, Rounds }
 public enum AskState : byte { None, Asking, Sent, Answered, Over }
@@ -576,10 +576,11 @@ public readonly record struct CraftView(int Number, CraftKind Kind, float X, flo
 /// bit for each piece from the home end; Longest: its longest sound run (m). Rolls: the Number of the aircraft that has it now (-1 none); KeepUp: how many Sparrows are kept circling.
 /// Levelled, Stoned: a bit for each piece whose ground is levelled, whose stone lies. PieceLong: one piece (m). Red: the crossing lamps are red. Work0 to Work3: how far each piece is, a byte
 /// each (<see cref="Piece"/>). The trees on a levelled piece, and 12 m beside it, are gone. Right, Left: a bit for each piece with a lane beside it on that side (looking from the home end);
-/// RightHoles, LeftHoles: with a hole in it. Says: why no aircraft can use it now (Fine: none asked, or it can).</summary>
+/// RightHoles, LeftHoles: with a hole in it. Says: why no aircraft can use it now (Fine: none asked, or it can). RedPieces: a bit for each piece whose
+/// crossing lamp is red. Through the bugs' eyes X, Z to ToX, ToZ is only the part they have seen, its first piece bit 0, and nothing about state, work, lamps or who rolls.</summary>
 public readonly record struct StripNow(int Number, float X, float Z, float ToX, float ToZ, float Yaw, float Height, float ToHeight, uint Laid, uint Broken, float Longest, StripState State, int Rolls = -1, byte KeepUp = 0,
     uint Levelled = 0, uint Stoned = 0, float PieceLong = 30, bool Red = false, ulong Work0 = 0, ulong Work1 = 0, ulong Work2 = 0, ulong Work3 = 0,
-    uint Right = 0, uint Left = 0, uint RightHoles = 0, uint LeftHoles = 0, StripSays Says = StripSays.Fine)
+    uint Right = 0, uint Left = 0, uint RightHoles = 0, uint LeftHoles = 0, StripSays Says = StripSays.Fine, uint RedPieces = 0)
 {
     /// <summary>Piece k from the home end: the stage it is at (0 levelling, 1 stone, 2 planks, 3 laid) and how far that stage is (0..1). With its Broken bit set: stage 0, how far its mending is.</summary>
     public (int Stage, float Done) Piece(int k)
@@ -591,9 +592,10 @@ public readonly record struct StripNow(int Number, float X, float Z, float ToX, 
 /// <summary>v0310-strip: what a StripDraw order would lay. Why: what is wrong with the first bad piece (or with the whole), "" when it Can. The strip as a whole, made longer or new: X, Z (the home
 /// end) to ToX, ToZ, its plane's height at both (metres above sea level), Long metres in so many Pieces; a bit for each piece from the home end: New, what this order adds; Good, its ground
 /// will do; Right, Left, a hangar will fit beside it on that side (looking from the home end). HomeOpen, FarOpen: the air before that end is clear; Blocker: the building in the way (-1 none).
-/// Price and Seconds (of one team): the new pieces. Outside: refused only because the home end is outside our influence.</summary>
+/// Price and Seconds (of one team): the new pieces. Outside: refused because the home end is outside our influence: then nothing else was looked at (Good, the
+/// sides and the ends stay empty). Right and Left are worked out only when it Can. Waiting (online): the host's answer to this very line is still on its way; what is here is the last one, or nothing. Ask again next frame.</summary>
 public readonly record struct StripGuess(bool Can, string Why, int Pieces, uint New, uint Good, uint Right, uint Left, bool HomeOpen, bool FarOpen, float X, float Z, float ToX, float ToZ, float Height, float ToHeight, float Long,
-    Cost Price, float Seconds, bool CanPay, int Blocker = -1, bool Outside = false);
+    Cost Price, float Seconds, bool CanPay, int Blocker = -1, bool Outside = false, bool Waiting = false);
 
 /// <summary>v0310-hangar: one bay: which kind lives in it and its Number (-1 none), its load, the seconds until it is ready, and why it waits ("": it doesn't).</summary>
 public readonly record struct BayNow(BayState State, CraftKind Kind = CraftKind.Sparrow, int Craft = -1, CraftLoad Load = CraftLoad.Crew, float Seconds = 0, string Why = "");

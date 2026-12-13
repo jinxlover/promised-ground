@@ -21,7 +21,7 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     {
         War = war; Far = Wire.Other(start.Side); war.Online = this; _ground = new GroundSender(war, M); _fresh = !start.Resume && war.Tick == 0; _waitSince = Clock;
         _frameTicks = Math.Clamp(M.TicksPerFrame, 1, 20); _cap = Math.Clamp(M.SendQueueFrames, 1, 1000); _askBudget = AskCache.PerSecond(M);
-        _asks = new AskHost(war, Far) { OwnGroup = g => _own.Contains(g), SeenBody = Seen, KnownBuilding = n => _known.Contains(n) };
+        _asks = new AskHost(war, Far) { OwnGroup = g => _own.Contains(g), SeenBody = Seen, KnownBuilding = n => _known.Contains(n), StripTurn = () => Spend(ref _stripAskTokens, ref _stripAskAt, M.StripsPerSecond) /* v0310-strip */ };
         var most = Math.Max(64, (war.FarShown?.Bodies.Length ?? 0) + 64); _cur = new BodyView[most]; _curKey = new int[most]; _curGroup = new int[most];
         _held = new BodyView[most]; _heldGroup = new int[most]; _next = new BodyView[most]; _nextGroup = new int[most];
     }
@@ -34,7 +34,7 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     private Guest _guest; private bool _begun, _needFull = true, _ringOk, _leftPending, _backPending, _stepping, _wantFirst; private readonly double _waitSince; private List<(int X, int Z, ulong Hash)>? _ready;
     private readonly List<(int X, int Z, ulong Hash)> _checkIn = new(64); private readonly HashSet<(int X, int Z)> _checkKeys = []; private int _checksOpen; private bool _checkInFrame; private double _lastFirst = -1e9;
     private readonly Queue<OrderFrame> _ordersIn = new(64); private SteerFrame? _steerIn; private readonly Queue<byte[]> _asksIn = new(64);
-    private double _orderTokens, _orderAt, _askTokens, _askAt; private readonly int _askBudget; private long _endTick; private double _tooBigSaid = -1e9;
+    private double _orderTokens, _orderAt, _askTokens, _askAt, _stripAskTokens, _stripAskAt, _stripTokens, _stripAt; private readonly int _askBudget; private long _endTick; private double _tooBigSaid = -1e9;
     private float _camX, _camZ, _camWide = 1e6f; private long _frameNo, _sentTick = -1; private int _ticks;
     private readonly HashSet<int> _own = [], _known = [];
 
@@ -57,7 +57,7 @@ public sealed class NetHost : MatchLink, IOnlineSeat
             if (IsOver) { _ordersIn.Clear(); _steerIn = null; }
             else
             {
-                while (_ordersIn.Count > 0 && Spend(ref _orderTokens, ref _orderAt, M.OrdersPerSecond)) Give(_ordersIn.Dequeue());
+                while (_ordersIn.Count > 0 && (_ordersIn.Peek().Order.Kind != OrderKind.StripDraw || Spend(ref _stripTokens, ref _stripAt, M.StripsPerSecond)) /* v0310-strip: dear; it waits its turn, and what was ordered after it */ && Spend(ref _orderTokens, ref _orderAt, M.OrdersPerSecond)) Give(_ordersIn.Dequeue());
                 if (_steerIn is { } s)
                 {
                     _steerIn = null;
@@ -488,7 +488,7 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     private readonly TremorView[] _cracks = new TremorView[64]; // v0.3.3 (contract; v033-pit): at most hive.json lych.most (12) are settled at once; 64 is room
     private readonly MountView[] _mounts = new MountView[Wire.MostListItems], _mountsSeen = new MountView[Wire.MostListItems]; private readonly SkyRingNow[] _skyRings = new SkyRingNow[64]; // v0.3.4 (contract): the gun mounts; the bug side's sky rings (at most 32)
     private readonly StretcherView[] _stretchers = new StretcherView[256]; // v0.3.9 (contract two; v039-medics)
-    private readonly CraftView[] _craft = new CraftView[64]; private readonly StripNow[] _strips = new StripNow[8]; private readonly HangarNow[] _hangars = new HangarNow[32]; private readonly AskNow[] _askNow = new AskNow[1]; private readonly BurntWood[] _burntWoods = new BurntWood[1024]; // v0.3.10 (contract): as long as the rules' lists
+    private readonly CraftView[] _craft = new CraftView[64]; private readonly StripNow[] _strips = new StripNow[16] /* v0310-strip: the bugs' eyes also get strips that are gone, as they last saw them */; private readonly HangarNow[] _hangars = new HangarNow[32]; private readonly AskNow[] _askNow = new AskNow[1]; private readonly BurntWood[] _burntWoods = new BurntWood[1024]; // v0.3.10 (contract): as long as the rules' lists
 
     /// <summary>Section Panels: the lists that changed (all in a full frame), in order, while they fit in <paramref name="most"/> bytes (the first always goes); the rest wait.</summary>
     private void Panels(PackW w, bool full, int most)

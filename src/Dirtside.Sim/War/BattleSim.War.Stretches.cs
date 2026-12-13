@@ -120,7 +120,7 @@ public sealed partial class BattleSim
             return _stretchOf[g] = k;
         }
         var most = Math.Max(1, _d.Builders.HelpersMost); var left = -1f;
-        for (var j = 0; j < n; j++) { if (StretchDone(s, j) || StripShut(s, j) /* v0310-strip: bugs stand in it */ || !force && TeamsOn(s, j) >= most) continue; var l = StretchLong(s, j) - s.Got![j]; if (l > left) { left = l; k = j; } }
+        for (var j = 0; j < n; j++) { if (StretchDone(s, j) || StripNotNow(s, j) /* v0310-strip: bugs stand in it, or nothing to pay for it */ || !force && TeamsOn(s, j) >= most) continue; var l = StretchLong(s, j) - s.Got![j]; if (l > left) { left = l; k = j; } }
         return _stretchOf[g] = k;
     }
 

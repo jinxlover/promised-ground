@@ -95,11 +95,11 @@ public sealed partial class BattleSim
         if (!IsStrip(s) || StripAt(s.Number) is not (var k and >= 0) || _strips[k].Shut == 0) return false; var n = StretchCount(s); for (var p = 0; p < n; p++) if (!StretchDone(s, p) && (_strips[k].Shut >> p & 1) == 0) return false; return true;
     }
 
-    /// <summary>Once a second for an unfinished strip: in which pieces a work of the bugs stands (a hole that came up through the plate). It can't be filled there until that is closed; whoever
-    /// worked there is let go.</summary>
+    /// <summary>Once a second for an unfinished strip: in which pieces a work of the bugs stands (a hole that came up through the plate). It can't be filled there until that is closed, and
+    /// whoever worked there is let go (StripLeaves).</summary>
     private void StripShuts(int k, Structure s)
     {
-        ref var t = ref _strips[k]; var was = t.Shut; t.Shut = 0; var half = _d.Airstrip.Level / 2; var all = _w!.Buildings; var piece = MathF.Max(1, t.Piece);
+        ref var t = ref _strips[k]; t.Shut = 0; var half = _d.Airstrip.Level / 2; var all = _w!.Buildings; var piece = MathF.Max(1, t.Piece);
         for (var bi = 0; bi < all.Count; bi++)
         {
             var o = all[bi]; if (o.Side != Side.Bugs || o.Ruin) continue; var d = KindOf(o); var r = d.Does == Purpose.BugHole ? HoleRadius : MathF.Max(d.HalfWide, d.HalfDeep); var steps = o.Long > 0 ? (int)(o.Long / 8) + 1 : 1;
@@ -110,19 +110,16 @@ public sealed partial class BattleSim
                 for (var p = first; p <= last; p++) { var wide = half + (((aside > 0 ? t.Right : t.Left) >> p & 1) != 0 ? _d.Hangar.Lane : 0); if (MathF.Abs(aside) < wide + r) t.Shut |= 1u << p; }
             }
         }
-        var now = t.Shut & ~was; if (now == 0) return;
-        for (var g = 0; g < _stretchOf.Length; g++) if (_stretchSite[g] == s.Number && (uint)_stretchOf[g] < StripPieces && (now >> _stretchOf[g] & 1) != 0) _stretchOf[g] = -1;
-        for (var u = 0; u < WorkerSlots; u++) if (_handDigs[u] == s.Number && (uint)_handStretch[u] < StripPieces && (now >> _handStretch[u] & 1) != 0) { if (TiedTo(u, s.Number)) _handStretch[u] = -1; else LetGo(u); }
     }
 
     /// <summary>The next piece of a strip for a team or gang: of those nobody has and that can be paid for, the one that opens the most strip once it is done (those being worked on counted as done);
     /// of two as good the nearer to the home end. So a new strip grows from its home end outward, and of two holes the one in the middle is filled first. per: how many teams a piece takes (int.MaxValue: whoever
-    /// is on it doesn't count). -1: none.</summary>
+    /// is on it doesn't count, and one that can't be paid for now is named too if there is no other: for its price). -1: none.</summary>
     private int StripNext(Structure s, int per)
     {
         var k = StripAt(s.Number); if (k < 0) return -1; ref readonly var t = ref _strips[k]; var n = Math.Min(StretchCount(s), StripPieces); var sound = t.Laid & ~t.Broken; uint free = 0;
-        for (var p = 0; p < n; p++) { if (StretchDone(s, p) || (t.Shut >> p & 1) != 0) continue; if (per == 1 ? s.Claims[p] != 0 : per != int.MaxValue && TeamsOn(s, p) >= per) sound |= 1u << p; else free |= 1u << p; }
-        var best = -1; var open = -1; for (var p = 0; p < n; p++) { if ((free >> p & 1) == 0) continue; var run = RunOf(sound | 1u << p) + (StripPaid(k, p) || (t.Afford >> Costs(t, p) & 1) != 0 ? 64 : 0); if (run > open) { open = run; best = p; } }
+        for (var p = 0; p < n; p++) { if (StretchDone(s, p) || (t.Shut >> p & 1) != 0 || per != int.MaxValue && !StripCan(k, p)) continue; if (per == 1 ? s.Claims[p] != 0 : per != int.MaxValue && TeamsOn(s, p) >= per) sound |= 1u << p; else free |= 1u << p; }
+        var best = -1; var open = -1; for (var p = 0; p < n; p++) { if ((free >> p & 1) == 0) continue; var run = RunOf(sound | 1u << p) + (StripCan(k, p) ? 64 : 0); if (run > open) { open = run; best = p; } }
         return best;
     }
     /// <summary>How many bits in a row are set at most.</summary>
@@ -184,7 +181,7 @@ public sealed partial class BattleSim
     private void LaneLevel(in StripSlot t, int p, int side)
     {
         var (mid, half) = HangarLane; StripPlace(t, p * t.Piece, side * mid, out var x0, out var h0, out var z0); StripPlace(t, (p + 1) * t.Piece, side * mid, out var x1, out var h1, out var z1);
-        GroundLevel(x0, z0, x1, z1, half, h0, h1, _d.Airstrip.Bank, Side.Humans); _w!.Ways.Changed((x0 + x1) / 2, (z0 + z1) / 2, t.Piece / 2 + half + _d.Airstrip.Bank);
+        GroundLevel(x0, z0, x1, z1, half, h0, h1, _d.Airstrip.Bank, Side.Humans); StripWays(t, p, side);
     }
 
     /// <summary>The lane of the strip in slot k on that side is made one piece longer, from the home end on, until it reaches piece n (at most one piece a call: each changes much ground). True: it
@@ -216,6 +213,49 @@ public sealed partial class BattleSim
     {
         ref var t = ref _strips[k]; if (Find(t.Number) is not { Ruin: false } s) return; var n = StretchCount(s); uint now = 0; for (var p = 0; p < n && p < StripPieces; p++) { StripPlace(t, (p + 0.5f) * t.Piece, 0, out var x, out _, out var z); if (_w!.BugSight.Watched(x, z)) now |= 1u << p; }
         if (now == 0) return; ref var e = ref t.Seen; e.Laid = e.Laid & ~now | t.Laid & now; e.Broken = e.Broken & ~now | t.Broken & now; e.Levelled = e.Levelled & ~now | t.Levelled & now; e.Stoned = e.Stoned & ~now | t.Stoned & now;
-        e.Right = e.Right & ~now | t.Right & now; e.Left = e.Left & ~now | t.Left & now; e.RightHoles = e.RightHoles & ~now | t.RightHoles & now; e.LeftHoles = e.LeftHoles & ~now | t.LeftHoles & now; if ((now & (t.Levelled | t.Right | t.Left)) != 0) BugSaw(s);
+        e.Right = e.Right & ~now | t.Right & now; e.Left = e.Left & ~now | t.Left & now; e.RightHoles = e.RightHoles & ~now | t.RightHoles & now; e.LeftHoles = e.LeftHoles & ~now | t.LeftHoles & now; if ((now & (t.Levelled | t.Right | t.Left)) == 0) return;
+        BugSaw(s); s.BugSeenBuilt = StripAsSeen(t, e, out var known) ? SeenShare(known) : 0;
+    }
+
+    /// <summary>Strips that are gone, as the bugs last saw them: like any other building of ours, one that was taken down where no bug watched still stands for them. A whole slot each (Number 0: free),
+    /// of which the place and Seen are read. StripsGoneSeen empties it once each piece they knew was looked at again; when all are taken the oldest goes.</summary>
+    private readonly StripSlot[] _stripGone = new StripSlot[MostStrips];
+
+    /// <summary>StripFell: what a person who plays the bugs knew of it is kept.</summary>
+    private void StripGone(in StripSlot t)
+    {
+        if (!BugsSeated || (t.Seen.Levelled | t.Seen.Right | t.Seen.Left) == 0) return; var at = 0; for (var j = 0; j < _stripGone.Length; j++) { if (_stripGone[j].Number == 0) { at = j; break; } if (_stripGone[j].Number < _stripGone[at].Number) at = j; }
+        StripForgot(at); _stripGone[at] = t with { Rolls = 0 };
+    }
+    /// <summary>The bugs know nothing of that strip any more, nor of its building.</summary>
+    private void StripForgot(int at) { var number = _stripGone[at].Number; if (number == 0) return; if (Find(number) is { } s) { s.BugKnown = false; s.BugSeenAt = -1; } _stripGone[at] = default; }
+    /// <summary>Once a second while a person plays the bugs: they see that a piece they knew is gone.</summary>
+    private void StripsGoneSeen()
+    {
+        for (var j = 0; j < _stripGone.Length; j++)
+        {
+            ref var t = ref _stripGone[j]; if (t.Number == 0) continue; ref var e = ref t.Seen; uint left = 0; var all = e.Levelled | e.Right | e.Left; for (var p = 0; p < StripPieces; p++) { if ((all >> p & 1) == 0) continue; StripPlace(t, (p + 0.5f) * t.Piece, 0, out var x, out _, out var z); if (!_w!.BugSight.Watched(x, z)) left |= 1u << p; }
+            if (left == 0) { StripForgot(j); continue; } e.Laid &= left; e.Broken &= left; e.Levelled &= left; e.Stoned &= left; e.Right &= left; e.Left &= left; e.RightHoles &= left; e.LeftHoles &= left;
+        }
+    }
+
+    private static StripSeen StripBits(in StripSlot t) => new() { Laid = t.Laid, Broken = t.Broken, Levelled = t.Levelled, Stoned = t.Stoned, Right = t.Right, Left = t.Left, RightHoles = t.RightHoles, LeftHoles = t.LeftHoles };
+
+    /// <summary>A strip as the bugs know it: from the first piece they have seen to the last, and not a word more. So they don't learn that it grew, where its ends are or what it can carry. False: they have seen
+    /// nothing of it. It only reads.</summary>
+    private static bool StripAsSeen(in StripSlot t, in StripSeen e, out StripNow now)
+    {
+        now = default; var all = e.Levelled | e.Right | e.Left; if (all == 0) return false; var a = BitOperations.TrailingZeroCount(all); var b = StripPieces - BitOperations.LeadingZeroCount(all); StripPlace(t, a * t.Piece, 0, out var x0, out var h0, out var z0); StripPlace(t, b * t.Piece, 0, out var x1, out var h1, out var z1);
+        now = new StripNow(t.Number, x0, z0, x1, z1, MathF.Atan2(x1 - x0, z1 - z0), h0, h1, e.Laid >> a, e.Broken >> a, 0, StripState.Levelling, Levelled: e.Levelled >> a, Stoned: e.Stoned >> a, PieceLong: t.Piece, Right: e.Right >> a, Left: e.Left >> a, RightHoles: e.RightHoles >> a, LeftHoles: e.LeftHoles >> a); return true;
+    }
+    private static float StripLong(in StripNow s) => MathF.Sqrt((s.ToX - s.X) * (s.ToX - s.X) + (s.ToZ - s.Z) * (s.ToZ - s.Z));
+    /// <summary>The share of the pieces they know that they last saw laid and whole.</summary>
+    private static float SeenShare(in StripNow s) => Math.Clamp(BitOperations.PopCount(s.Laid & ~s.Broken) * s.PieceLong / MathF.Max(1, StripLong(s)), 0, 1);
+
+    /// <summary>Now, for the building of a strip through the bugs' eyes: the same place and share as StripAsSeen. It only reads.</summary>
+    private BuildingNow StripSeenNow(Structure s, BattleData.BuildingData d)
+    {
+        var k = StripAt(s.Number); StripNow n = default; var known = k >= 0 && StripAsSeen(_strips[k], _strips[k].Seen, out n); for (var j = 0; j < _stripGone.Length && !known; j++) if (_stripGone[j].Number == s.Number) known = StripAsSeen(_stripGone[j], _stripGone[j].Seen, out n);
+        float x = (n.X + n.ToX) / 2, z = (n.Z + n.ToZ) / 2; return new BuildingNow(s.Number, s.Kind, s.Side, x, z, n.Yaw, SeenShare(n), known ? d.Health : 0, d.Health, 0, 0, d.Crew, -1, !known, x, z, "", true, StripLong(n), -1, 0, 0, 0, d.Room, LastSeen: !ViewSight.Watched(x, z));
     }
 }

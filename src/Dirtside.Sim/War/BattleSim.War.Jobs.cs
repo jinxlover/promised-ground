@@ -173,8 +173,8 @@ public sealed partial class BattleSim
             var on = HandsOn(s.Number);
             while (on < most)
             {
-                var u = NearestHand(LineWorkAt(s, s.X, s.Z)); if (u < 0) break; ref var b = ref _b[FirstWorker + u]; var k = -1;
-                for (var j = 0; j < StretchCount(s) && k < 0; j++) if (!StretchDone(s, j) && s.Claims[j] == -1 && HandsOnStretch(s.Number, j) < gang) k = j; // a gang still short of hands
+                var k = -1; for (var j = 0; j < StretchCount(s) && k < 0; j++) if (!StretchDone(s, j) && s.Claims[j] == -1 && HandsOnStretch(s.Number, j) < gang) k = j; // a gang still short of hands
+                if (k < 0 && !HasFreeStretch(s)) break; var u = NearestHand(LineWorkAt(s, s.X, s.Z)); if (u < 0) break; ref var b = ref _b[FirstWorker + u]; // v0310-strip: work first, then the man: NearestHand makes a carrier drop his load
                 if (k < 0) { k = FreeStretch(s, b.X, b.Z); if (k < 0) break; s.Claims[k] = -1; var (a, e) = StretchSpan(s, k); if (s.Got![k] <= 0) { if (Vector2.DistanceSquared(LinePoint(s, e, 0), new(b.X, b.Z)) < Vector2.DistanceSquared(LinePoint(s, a, 0), new(b.X, b.Z))) s.FromEnd |= 1UL << k; else s.FromEnd &= ~(1UL << k); } }
                 _handDigs[u] = s.Number; _handStretch[u] = k; on++;
             }
