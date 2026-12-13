@@ -335,11 +335,20 @@ public sealed class Hearing
     }
 
     /// <summary>Whether the body a bolt struck wears iron (a bug's iron, copper or heavy shell): the ping, not the sizzle.</summary>
-    private static bool BodyIron(ISimView sim, int id)
+    private bool BodyIron(ISimView sim, int id)
     {
-        foreach (ref readonly var b in sim.Bodies) if (b.Id == id) { var k = sim.Kinds[b.Kind]; return b.Side == Side.Bugs && b.Look < k.Looks.Count && k.Looks[b.Look] is "iron" or "copper" or "heavy"; }
+        var bodies = sim.Bodies; if (PlaceOf(bodies, id) is >= 0 and var at) { ref readonly var b = ref bodies[at]; var k = sim.Kinds[b.Kind]; return b.Side == Side.Bugs && b.Look < k.Looks.Count && k.Looks[b.Look] is "iron" or "copper" or "heavy"; }
         return false;
     }
+
+    /// <summary>v0.3.11 (frame): where a body is in the list, -1 not there. The places are noted once a tick, at the first question: every bolt that struck a bug went through all the bodies for it,
+    /// so a longer battle with more of them made each hit dearer.</summary>
+    private int PlaceOf(ReadOnlySpan<BodyView> bodies, int id)
+    {
+        if (_placesOf != _tick) { _placesOf = _tick; for (var i = bodies.Length - 1; i >= 0; i--) { var n = bodies[i].Id; if ((uint)n >= MostIds) continue; if (n >= _places.Length) Array.Resize(ref _places, Math.Max(n + 1, _places.Length * 2)); _places[n] = i; } }
+        var at = (uint)id < (uint)_places.Length ? _places[id] : -1; return (uint)at < (uint)bodies.Length && bodies[at].Id == id ? at : -1;
+    }
+    private int[] _places = new int[16384]; private long _placesOf = -1; private const int MostIds = 1 << 22;
 
     /// <summary>A laser man pulls his cartridge to reload (his reload starting): the empty's clack. Nothing while the takes wait.</summary>
     private void Reloads(ISimView sim, double tickTime, in BodyView b)

@@ -362,7 +362,7 @@ public sealed partial class PlayApp : IKeysHost
     {
         _mainMs = Stopwatch.GetElapsedTime(_workAt).TotalMilliseconds; if (_ahead is not null || _effective <= 0 || _sim!.Tick != _told) return; var dt = ThisFrame(); var need = (_link is not null ? Need(_due + Math.Min(dt, 0.5)) : Need(_time + Math.Min(dt, 0.1) * _effective)) - _told; if (need <= 0 || _host is { MayStep: false }) return; // v0.3: an online war follows its own clock (_due); the host's war only while it may step
         if (_effective >= Fast && _sim is IWar { AtWar: true } && _tape?.From is null) { _fastAsk = (int)Math.Min(need, 400); Steer(); _ahead = Task.Run(_fastStep); return; } // v0.3.7 (pace, F03): all the frame wants; the clock ends it
-        if (Paced || need > 1 && _sim is IWar { AtWar: true } && _tape?.From is null && _link is null /* v0.3.11 (frame): a long frame at 1x needs two ticks or more: one batch, shown once, as at 2x. Shown one by one, every part of the picture did its tick twice and made the next frame long too */) { _pacedAsk = (int)Math.Min(need, 64); Steer(); _ahead = Task.Run(_pacedStep); return; } // v0.3.3 (v033-perf 4a): 2x and 4x, the next frame's ticks in one go
+        if (Paced || need > 1 && _sim is IWar { AtWar: true } && _tape?.From is null && _link is null /* v0.3.11 (frame): a long frame at 1x needs two ticks or more: one batch, shown once, as at 2x. Shown one by one, every part of the picture did its tick twice and made the next frame long too */) { _pacedAsk = (int)Math.Min(need, 64); if (Paced) Steer(); else if (Real is { } r) { r.PictureWaits = false; r.StopAt = Stopwatch.GetTimestamp() + (long)(Budget * Stopwatch.Frequency / 1000); } /* what a frame may spend on the rules: past it the speed gives way, as below */ _ahead = Task.Run(_pacedStep); return; } // v0.3.3 (v033-perf 4a): 2x and 4x, the next frame's ticks in one go
         _ahead = Task.Run(_step);
     }
 
@@ -503,7 +503,7 @@ public sealed partial class PlayApp : IKeysHost
         if (_effective >= Fast && _sim is IWar { AtWar: true } war && _tape?.From is null) { Run(c, war, to); return; }
         if (Paced) { PacedFrame(c, to); return; } // v0.3.3 (v033-perf 4a)
         if (_fastDone > 0 && _sim!.Tick != _told) { TakeBatch(c, out _); _time = Math.Max(_time, _told * Tick - 1e-5); to = Math.Max(to, _time); }
-        else if (_pacedDone > 0 && _sim!.Tick != _told) { ShowPaced(c); Ahead(ref to, (_told - 1) * Tick); /* its last tick goes on now */ } // v0.3.3 (v033-perf 4a): a 2x/4x batch, then a slower speed or a pause, or (v0.3.11) a long frame's: shown once, not replayed tick by tick // a fast batch, and then a slower speed or a pause: shown now, not replayed tick by tick; the clock comes up to it, so the battle doesn't stand still while time catches up
+        else if (_pacedDone > 0 && _sim!.Tick != _told) { ShowPaced(c); Ahead(ref to, (_told - 1) * Tick); /* its last tick goes on now */ if (_fastMs > Budget) to = Math.Min(to, _told * Tick - 1e-5); /* the rules have had their share: no more of them in this frame */ } // v0.3.3 (v033-perf 4a): a 2x/4x batch, then a slower speed or a pause, or (v0.3.11) a long frame's: shown once, not replayed tick by tick // a fast batch, and then a slower speed or a pause: shown now, not replayed tick by tick; the clock comes up to it, so the battle doesn't stand still while time catches up
         else if (_sim!.Tick != _told) Ahead(ref to, _told * Tick); // v0.3.11 (frame)
         while (_told < Need(to))
         {
