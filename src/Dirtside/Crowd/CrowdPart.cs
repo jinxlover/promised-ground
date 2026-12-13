@@ -711,7 +711,10 @@ public sealed unsafe partial class CrowdPart : ILivePart
     private bool Stirred(double x, double z, float radius) { for (var i = 0; i < _stirredCount; i++) { ref var g = ref _stirred[i]; double dx = x - g.X, dz = z - g.Z, r = g.R + radius; if (dx * dx + dz * dz < r * r) return true; } return false; }
 
     /// <summary>v0.3.10 (v0310-picture): an airstrip's or hangar's planks over the ground there: what stands on them is not up to its ankles in them.</summary>
-    private static float Floor(in BodyView b) => Dirtside.Ground.StripGround.Now?.Lift(b.X, b.Z) ?? 0;
+    private static float Floor(in BodyView b) => Dirtside.Ground.StripGround.Over(b.X, b.Z);
+
+    /// <summary>The ground with those planks on it: what the fallen lie on.</summary>
+    private float Under(double x, double z) => _c.Sim.Ground(x, z) + Dirtside.Ground.StripGround.Over(x, z);
 
     /// <summary>Asking for the ground's height is the dearest thing in a tick. A small body asks three times every other tick (every fourth when
     /// nothing shows it) and walks on along that slope in between; a large one asks five times a tick.</summary>

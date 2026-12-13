@@ -155,7 +155,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         {
             ref var h = ref _held[i]; ref var v = ref _view[i]; var k = Pick(v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null, v.Kind, v.Id); if (k is null) continue;
             var age = (int)(v.RuinAge * 64); // Build 5 (buildings-wire W4): a ruin sinks and crumbles in steps of a 64th of ruins.fade
-            if (h.New || h.Version != v.Version || h.Age != age) { h.Version = v.Version; h.Age = age; h.New = false; k.StillChanged = true; _extrasChanged = true; h.Y = c.Sim.Ground(v.X, v.Z); if (_ruinOf[v.Kind] is { } r) r.StillChanged = true; if (_roofOf[v.Kind] is { } f) f.StillChanged = true; if (_twoRuinOf[v.Kind] is { } r2) r2.StillChanged = true; }
+            if (h.New || h.Version != v.Version || h.Age != age) { h.Version = v.Version; h.Age = age; h.New = false; k.StillChanged = true; _extrasChanged = true; h.Y = c.Sim.Ground(v.X, v.Z) + (v.Kind == _hangarKind ? 0 : Ground.StripGround.Over(v.X, v.Z)) /* v0.3.10 (v0310-picture): a crate on an airstrip's planks */; if (_ruinOf[v.Kind] is { } r) r.StillChanged = true; if (_roofOf[v.Kind] is { } f) f.StillChanged = true; if (_twoRuinOf[v.Kind] is { } r2) r2.StillChanged = true; }
             if (k.Model is { Grown: true } && GrownLook.Step(ref h.Grow, v.Built, _span)) k.StillChanged = true; // v0.1.1 (bugwire W1): a grown work's growth, eased between the twentieths
             h.OldBusy = h.Busy; h.OldFull = h.Full; h.OldPhase = h.Phase; h.Busy += (v.Busy - h.Busy) * _busyEase; h.Full += (v.Full - h.Full) * _fullEase; h.Phase += v.Built >= 1 && v.Health > 0.3f ? MathF.Max(h.Busy, k.Idle) * _span / ISimView.TicksPerSecond : 0; // v0.3.3 (v033-perf 4a): over a 2x/4x batch's ticks
         }

@@ -15,6 +15,8 @@ public sealed class StripGround
     /// <summary>The floors as they are now, or null: no strip and no hangar.</summary>
     public static StripGround? Now { get => Volatile.Read(ref _now); set => Volatile.Write(ref _now, value); }
     private static StripGround? _now;
+    /// <summary>How far over the rules' ground the floors lie at x, z now. Any thread.</summary>
+    public static float Over(double x, double z) => Now?.Lift(x, z) ?? 0;
 
     public const int Pieces = 32, Sides = 3;
     /// <summary>Every floor's height over the levelled plane (the models' deckY), and the rolled stone's before the planks lie on it.</summary>

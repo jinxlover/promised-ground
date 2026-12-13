@@ -139,7 +139,7 @@ public sealed partial class CrowdPart
         var bugs = BugRigs(n); // v0.3.2 (v032-ragdoll): each bug model's rig, fitted to its mesh (CrowdLive.Bugs.cs)
         _liveKind = [.. _kinds.Select(k => k.Human && k.Source.Model.Skeleton is { } s && s.Names.SequenceEqual(skin.Names) && s.Parents.SequenceEqual(skin.Parents) && k.Joints <= LiveRows.Joints)];
         var men = ManFits(skin); // v0.3.7 (F15): each man kind's shapes, fitted to its own mesh
-        try { _live = new RagdollLive(skin, n, [.. boxSizes], [.. capSizes], bugs, men) { Ground = _c.Sim.Ground }; }
+        try { _live = new RagdollLive(skin, n, [.. boxSizes], [.. capSizes], bugs, men) { Ground = Under }; }
         catch (Exception e) when (e is RagdollUnavailableException or DllNotFoundException or InvalidOperationException or ArgumentException) { Console.WriteLine($"crowd: no live ragdolls ({e.Message}); men fall with the baked falls"); _live = null; _liveKind = []; return; }
         _liveSkin = skin; _liveRoot = Array.IndexOf(skin.Parents, -1); _liveMost = _live.Most; BugFrames(_live, n); // v0.3.2 (v032-ragdoll): where the bugs' rows and both kinds of still begin
         _goreName = [.. _kinds.Select(k => k.Human ? CrowdKind.ViewOf(Path.GetFileNameWithoutExtension(k.Source.Model.Path)) : null)];
@@ -263,7 +263,7 @@ public sealed partial class CrowdPart
         float x0 = float.MaxValue, z0 = float.MaxValue, x1 = float.MinValue, z1 = float.MinValue; var b = _blend; int nb = 0, nc = 0; _noCapN = 0; var origin = LastOrigin; var moves = KillClips.Moves; CellsClear(); // v0.3.2: the cells the ragdolls are in
         for (var r = 0; r < _liveMost; r++)
         {
-            var i = _liveOf[r]; if (i < 0) continue; ref var s = ref _slots[i]; float x = (float)(s.X0 + (s.X1 - s.X0) * b), z = (float)(s.Z0 + (s.Z1 - s.Z0) * b); var ground = _c.Sim.Ground(x, z);
+            var i = _liveOf[r]; if (i < 0) continue; ref var s = ref _slots[i]; float x = (float)(s.X0 + (s.X1 - s.X0) * b), z = (float)(s.Z0 + (s.Z1 - s.Z0) * b); var ground = Under(x, z);
             var held = s.Holder >= 0 && s.MoveWas >= 1 && s.MoveWas <= moves.Length && _slots[s.Holder].Seen != 0 && _slots[s.Holder].Kind != ushort.MaxValue;
             if (held) nb = Hold(live, r, ref s, moves[s.MoveWas - 1], s.MoveWas - 1, origin, nb);
             else
@@ -302,7 +302,7 @@ public sealed partial class CrowdPart
         {
             if (nb >= _liveBoxes.Length) break; if (p.Built < 0.5f || p.Kind >= _liveBoxOf.Length || _liveBoxOf[p.Kind] < 0) continue; var info = _infos[p.Kind];
             float x = (float)p.X, z = (float)p.Z, big = MathF.Max(info.Radius, MathF.Max(info.HalfWide, info.HalfDeep)); if (x < x0 - reach - big || x > x1 + reach + big || z < z0 - reach - big || z > z1 + reach + big || !CellNear(x, z, reach + big + 4)) continue;
-            _liveBoxes[nb++] = (new Vector3(x, _c.Sim.Ground(x, z) + info.Height * 0.5f, z), _liveBoxOf[p.Kind], Facing(p.Yaw));
+            _liveBoxes[nb++] = (new Vector3(x, Under(x, z) + info.Height * 0.5f, z), _liveBoxOf[p.Kind], Facing(p.Yaw));
         }
         live.Obstacles(_liveBoxes.AsSpan(0, nb), _liveCaps.AsSpan(0, nc), dt); _liveDue = live.StepPrepare(dt); // v0.3.3 (v033-perf C1): the world's steps run beside the card (LiveStart)
     }
