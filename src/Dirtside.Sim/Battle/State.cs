@@ -192,6 +192,8 @@ internal sealed class Squad
     public bool Player, Away, Quick; public float GoX, GoZ;
     /// <summary>v0.3.10 (contract; v0310-lift): the Number of the aircraft it is in (0: none). Truck stays -1: an aircraft is no vehicle's place.</summary>
     public int InCraft;
+    /// <summary>v0.3.10 (v0310-craft): on a truck or in an aircraft (or on the way into one): whatever gives squads on foot something to do leaves it alone.</summary>
+    public bool Carried => Truck >= 0 || InCraft != 0;
     /// <summary>Kept free for people put in later. Used: how many of its places are taken.</summary>
     public bool Spare; public int Used;
     public bool[]? Own; public int OwnAt = -1;

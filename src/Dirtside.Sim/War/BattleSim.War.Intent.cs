@@ -39,7 +39,7 @@ public sealed partial class BattleSim
     partial void SquadIntent(Squad q)
     {
         if ((uint)q.I >= (uint)_pushFor.Length || q.Trade is not (Trade.Soldiers or Trade.Engineers)) return;
-        if (q.Order == Order.Reinforce && !q.Forced && q.Enter < 0 && q.Truck < 0 && q.Follows < 0 && !HoldsFire(q) && Barred(q)) { _pushFor[q.I] = (int)q.Since; _pushSeen[q.I] = (int)_tick; }
+        if (q.Order == Order.Reinforce && !q.Forced && q.Enter < 0 && !q.Carried && q.Follows < 0 && !HoldsFire(q) && Barred(q)) { _pushFor[q.I] = (int)q.Since; _pushSeen[q.I] = (int)_tick; }
         var hit = _tick - q.HurtAt < ISimView.TicksPerSecond; for (var n = 0; n < q.SeenN && !hit; n++) hit = q.SeenAt[n] < _d.Intent.QuietRange && _s[q.Seen[n]].Alive; if (hit) _attackedAt[q.I] = (int)_tick;
         var quiet = q.HoldFire; if (hit) for (var i = q.First; i < q.First + q.Count && !quiet; i++) quiet = QuietOf(i) == 1; // one man told alone to hold fire answers too
         if (quiet && (hit || Provoked(q) && q.Near + q.Crowd > 0)) _provokedAt[q.I] = (int)_tick;
@@ -106,7 +106,7 @@ public sealed partial class BattleSim
         IntentSize(); Neighbours();
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.HasLast && q.Truck >= 0) q.HasLast = false; /* carried off: its old place means nothing */ if (q.LineState == 0 || q.Band >= 0 && q.Band != k) continue;
+            var q = _squads[k]; if (q.HasLast && q.Carried) q.HasLast = false; /* carried off: its old place means nothing */ if (q.LineState == 0 || q.Band >= 0 && q.Band != k) continue;
             if (BandAble(q) == 0 || q.Aide != 0 || !q.HasLast) { SetLine(q, 0); continue; }
             if (q.LineState == 3) { if (q.Patrols || q.QueueN == 0 && !OnTheMove(q)) SetLine(q, 0); continue; }
             if (!Rallied(q)) continue; var o = q.LastOrder; if (o.Kind == OrderKind.Follow && (o.What < Infantry ? (uint)o.What >= (uint)Infantry || Standing(_squads[o.What]) == 0 : !Walking(o.What))) { q.HasLast = false; SetLine(q, 0); continue; } // nobody left to go with

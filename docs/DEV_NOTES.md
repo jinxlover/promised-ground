@@ -34,6 +34,11 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - **Are the numbers' settings lines right?** `BattleNumbers.Own(0, 0).Faults` names every number without one or outside its range. On v0.3.10's start it names 266 old ones: compare, don't read. `Dirtside.Tool save --faults` does the same for what a save would miss (1 old one).
 - Edits by script: some files have Windows line endings. Check that a replacement really matched.
 
+## Men carried by something
+- `Squad.Carried` is true on a truck and in an aircraft. Use it, not `Truck >= 0`, when you mean "this squad is on foot and may be given something to do".
+- `Body.Riding` does not mean there is a truck: in an aircraft (`Where` 7) `Carrier` is -1. Look at `Where` before you look up `Carrier`.
+- `Footing.Walk` and `Top` make a ground page wherever they are asked. For a height far away or far ahead ask `Footing.Drawn`.
+
 ## Two PCs
 - Main's history was rewritten on 11 December 2026. Never push or merge a branch made before that; take single commits across instead.
 - The basement PC: 6 GB graphics card, little room on C:, plenty on E:. The upstairs PC: 12 GB card, releases.

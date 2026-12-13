@@ -29,7 +29,7 @@ public sealed partial class BattleSim
         var sc = _d.SelfCare; if (_w is null || sc is null || b.Role == Role.Driver || q.Enter >= 0 || (uint)i >= (uint)_bsUntil.Length || (uint)i >= (uint)_duckUntil.Length) return false; // told into a building (a bunker, the Hive's rooms): its own rules
         var now = _tick * Dt; var moving = q.Order is Order.Reinforce or Order.Counter or Order.FallBack;
         if (q.Forced && moving) { _bsUntil[i] = _bsBack[i] = 0; return false; } // a forced order: nothing stops them until they arrive
-        var job = OnJob(i, in b, in t); var free = !q.Holds && !moving && t.Duty == Duty.Hold && q.Enter < 0 && q.Truck < 0 && !job; // as self-care's gate: a soldier at his post moves by his care spot
+        var job = OnJob(i, in b, in t); var free = !q.Holds && !moving && t.Duty == Duty.Hold && q.Enter < 0 && !q.Carried && !job; // as self-care's gate: a soldier at his post moves by his care spot
         // 1. Danger
         if (think && _dangerN > 0)
         {

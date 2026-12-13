@@ -140,7 +140,7 @@ public sealed partial class BattleSim
     {
         if (b.Role != Role.Medic || b.Side != Side.Humans || !b.Able || b.Broken || b.Riding || b.Within >= 0 || b.Carries >= 0 || b.Load != 0 || b.Press > 0.5f || b.KnockUntil > _tick || b.Killer != 0 || (uint)b.Group >= (uint)Infantry || IsAlone(i) || i == _steerI) return false;
         if (_medicFor[i] >= 0 && !(bind && _medicJob[i] >= MedBear && (_medicJob[i] != MedBack || _b[_medicFor[i]].Helper2 != i + 1)) || _task[i].Duty is Duty.Fetch or Duty.Build or Duty.Carry) return false;
-        var q = _squads[b.Group]; return !Hurried(q) && q.Truck < 0 && q.Enter < 0 && q.Inside <= 2 && !(q.Near > 0 && OnTheMove(q));
+        var q = _squads[b.Group]; return !Hurried(q) && !q.Carried && q.Enter < 0 && q.Inside <= 2 && !(q.Near > 0 && OnTheMove(q));
     }
 
     /// <summary>How far this medic is from the man if he may go to him, else a very large number. A Medic team works round the place it was sent to, its own order first; a squad's medic stays near.</summary>
