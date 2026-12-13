@@ -1417,8 +1417,8 @@ anti-air edits its plan names: the Mourner's price in 8.43 and the "not to be mo
 
 | What | Striking shape | Why (the problem it solves) | Price |
 |---|---|---|---|
-| **Flyers** (pilot, gunner, door gunner) | The soldier's flat box helmet in thin iron, face open; the quilted coat cut off at the hip; a broad harness with one iron ring on the chest; only the orange shoulder, in cloth | A man in 45 kg can't get through the hatch or reach the levers, and every kilo is coal. The coat stays, because the glass slit is open to the wind. The ring hooks the door gunner to a rail, so he can lean out over the skid | Nothing on him stops a claw |
-| **Hangar crew** (labourers) | Thick sacking mitts to the elbow, quilted pads on the knees, a big orange square on back and chest | They kneel under hot engines and carry what is hot or heavy. The orange square is what the pilot looks for through smoke, so he doesn't roll over them | No plate at all, and they work between the coal and the shells |
+| **Flyers** (pilot, gunner, door gunner) | The soldier's flat box helmet in thin iron, face open, a leather curtain under it from ear to ear round the nape; the quilted coat cut off at the hip; a broad harness with one iron ring on the chest; only the orange shoulder, in cloth | A man in 45 kg can't get through the hatch or reach the levers, and every kilo is coal. The coat stays, because the glass slit is open to the wind. The ring hooks the door gunner to a rail, so he can lean out over the skid. The curtain is because the helmet lost the soldier's cheek plates and long neck to save weight, and the wind is still there | Nothing on him stops a claw |
+| **Hangar crew** (labourers) | Thick sacking mitts to the elbow, quilted pads on the knees, a big orange square on back and chest, the long smock tucked up to the hip | They kneel under hot engines and carry what is hot or heavy. The orange square is what the pilot looks for through smoke, so he doesn't roll over them. The smock is up because he kneels on it otherwise | No plate at all, and they work between the coal and the shells |
 
 **The Rocket bug** *(its own name: Snuffer)*
 

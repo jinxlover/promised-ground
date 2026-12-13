@@ -1,0 +1,52 @@
+{
+ "_": "Written by tools/blender/humans/build_crew.py (v0.3.10): pilot, gunner and door gunner, drawn in their places (CrowdCrews.cs). He plays the labourer's clips.",
+ "height": 1.85,
+ "radius": 0.4,
+ "acts": {
+  "Pilot": {
+   "clip": "pilot"
+  },
+  "GunSeat": {
+   "clip": "gun_seat"
+  },
+  "DoorGun": {
+   "clip": "door_gun"
+  },
+  "DoorGunFire": {
+   "clip": "door_gun_fire"
+  },
+  "DoorGunLow": {
+   "clip": "door_gun_low"
+  },
+  "DoorGunLowFire": {
+   "clip": "door_gun_low_fire"
+  },
+  "Idle": {
+   "clip": "idle"
+  }
+ },
+ "sockets": {
+  "head": "Head"
+ },
+ "looks": {
+  "standard": {}
+ },
+ "glow": [
+  0,
+  0,
+  0
+ ],
+ "paint": {
+  "zones": "soldier",
+  "bare": [
+   0.07,
+   0.06,
+   0.05
+  ],
+  "rim": [
+   0.42,
+   0.38,
+   0.31
+  ]
+ }
+}
