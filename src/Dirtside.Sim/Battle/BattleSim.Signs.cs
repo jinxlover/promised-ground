@@ -25,14 +25,14 @@ public sealed partial class BattleSim
     /// is spent with his head down.</summary>
     private bool FromCover(int i, ref Body b, BattleData.Weapon w, FxList fx)
     {
-        var g = _d.Signs; b.Blind = false; if (b.LeanSide != 0) { Leaning(i, ref b, w, fx); return true; } if (b.Where is not (1 or 2) || b.InTrench) return false;
+        var g = _d.Signs; if (b.LeanSide != 0) { Leaning(i, ref b, w, fx); return true; } if (b.Where is not (1 or 2) || b.InTrench) return false;
         var blind = b.Press > g.BlindFrom * _d.People.Pinned;
         if (b.Burst <= 0 && b.Cool > 0)
         {
             ref var s = ref _s[b.Target]; b.AimYaw = b.Yaw = Turn(b.Yaw, MathF.Atan2(s.X - b.X, s.Z - b.Z), 6 * Dt); if (b.Act is Act.Fire or Act.BlindFire && b.ActTime <= 0.35f) return true; // his last shot is still seen
             if (blind || b.Cool > g.Rise + (b.Act == Act.TakeCover ? 0 : g.Duck)) Do(ref b, Act.TakeCover); else Do(ref b, b.Act is Act.TakeCover or Act.PopUp ? Act.PopUp : Act.Aim); return true; // a pause too short to duck in: he stays at his sights
         }
-        if (!blind) return false; b.Blind = true; var act = b.Act; var since = b.ActTime; ShootFrom(i, ref b, w, fx, b.X, b.Z, float.NaN); As(ref b, Act.BlindFire, act, since); return true;
+        if (!blind) return false; b.Blind = true; var act = b.Act; var since = b.ActTime; ShootFrom(i, ref b, w, fx, b.X, b.Z, float.NaN); b.Blind = false; As(ref b, Act.BlindFire, act, since); return true;
     }
 
     /// <summary>What ShootFrom made of him, shown as this act (which keeps its own clock).</summary>
