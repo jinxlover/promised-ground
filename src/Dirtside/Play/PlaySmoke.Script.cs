@@ -9,6 +9,7 @@ namespace Dirtside.Play;
 // Places on the window are shares of it (0.5 0.5 is the middle), places on the land are metres. "crowd" instead of metres is the biggest lot of bugs clear of our own.
 //   wait FRAMES | until SECONDS (of battle) | key NAME [FRAMES] | down NAME | up NAME | type WORDS | mouse X Y | wheel N | left | right | double | lefthold FRAMES | drag X Y X Y | rightdown | rightup (Build 5: the right button held where the mouse is, for aiming down the sights)
 //   click WORDS | beside X Y WORDS (clicks that far from the words) | pull X Y DX WORDS (drags a handle) | look X Z WIDTH [YAW] | squad N | nearbug N | land X Z | landdrag X Z X Z | salvo HALF
+//   real (from here on a frame takes the time it really took, as for a player, and the clock starts) | minutes N (until that clock says N minutes)
 //   replay [FILE] | size W H | speed S | begin NUMBER BUGS PEOPLE | pic NAME | state | words | say WORDS | dump FILE
 public sealed partial class PlaySmoke
 {
@@ -34,7 +35,7 @@ public sealed partial class PlaySmoke
                 case "land": Mouse(() => Seen(new Vector2(F(1), F(2))), 3); break; case "landdrag": Drag(() => Seen(new Vector2(F(1), F(2))), () => Seen(new Vector2(F(3), F(4)))); break;
                 case "salvo": { var at = Vector2.Zero; Do(2, () => { at = Crowd(60) ?? new Vector2(-150, 0); See(at, 150); Console.WriteLine($"  the crowd is at {at}"); }); Drag(() => Seen(at - new Vector2(0, F(1))), () => Seen(at + new Vector2(0, F(1)))); break; }
                 case "speed": Do(1, () => C.Speed = F(1)); break; case "begin": Do(60, () => C.Begin(new PlaySetup(ulong.Parse(w[1], CultureInfo.InvariantCulture), N(2), N(3)))); break;
-                case "pic": Picture(w[1] + ".png", 2); break; case "state": Do(1, State); break; case "words": Do(1, () => _app.Ui.Seen!.Clear()); Do(1, () => { }); Do(1, () => Console.WriteLine("  on the window: " + string.Join(" | ", _app.Ui.Seen!.Keys))); break; case "say": break; case "replay": Do(60, () => _app.Replay(w.Length > 1 ? Rest(1) : C.Watch.Report!.File)); break; case "size": Do(20, () => _window.Size = new Brutal.Numerics.int2(N(1), N(2))); break;
+                case "pic": Picture(w[1] + ".png", 2); break; case "state": Do(1, State); break; case "words": Do(1, () => _app.Ui.Seen!.Clear()); Do(1, () => { }); Do(1, () => Console.WriteLine("  on the window: " + string.Join(" | ", _app.Ui.Seen!.Keys))); break; case "real": Do(1, () => { RealTime = true; _bClock.Restart(); }); break; case "minutes": Until(int.MaxValue, () => Now >= F(1) * 60, line); break; /* v0.3.10: ten minutes by the clock, not in frames */ case "say": break; case "replay": Do(60, () => _app.Replay(w.Length > 1 ? Rest(1) : C.Watch.Report!.File)); break; case "size": Do(20, () => _window.Size = new Brutal.Numerics.int2(N(1), N(2))); break;
                 default: if (ForWar(w) || ForHands(w) || ForBreak(w)) break; throw new FormatException($"The script says \"{line}\", which is nothing.");
             }
         }

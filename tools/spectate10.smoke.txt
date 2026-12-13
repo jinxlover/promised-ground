@@ -1,0 +1,69 @@
+# Ten minutes and more of Spectate battle on the real clock, as a player would see it, for proving a released copy on a PC: hidden and silent.
+# python tools/run.py --gpu --max 15 -- python tools/try_itch.py ZIP WHERE -- --play-smoke "{out}" --script <full path>/tools/spectate10.smoke.txt
+# "real": from here on a frame takes the time it really took, and the clock starts; "minutes N": waits until the clock says N minutes.
+# Read afterwards: the exit code (0), the "state" lines (battle time, frames a second, men, bugs) and any line with WRONG.
+wait 30
+click Arrows
+click Spectate battle
+until 1
+real
+state
+pic m00_start
+minutes 0.4
+pic m00_24s
+minutes 0.75
+pic m00_45s
+minutes 1
+state
+to airstrip 420
+wait 20
+pic m01_strip
+wait 120
+to airstrip 140
+wait 20
+pic m01_strip_near
+key Home
+minutes 2
+state
+pic m02_line
+minutes 2.5
+pic m02_30s
+minutes 3
+state
+to hangar 90
+wait 20
+pic m03_hangar
+key Home
+minutes 4
+state
+pic m04_line
+minutes 5
+state
+minutes 5.7
+pic m05_42s
+minutes 6
+state
+pic m06_rocket_bug
+minutes 6.5
+pic m06_30s
+minutes 7
+state
+to airstrip 420
+wait 20
+pic m07_strip
+key Home
+minutes 8
+state
+look crowd 60 90
+wait 20
+pic m08_bugs
+key Home
+minutes 9
+state
+pic m09_line
+minutes 10
+state
+pic m10_line
+minutes 10.6
+state
+pic m10_36s_end
