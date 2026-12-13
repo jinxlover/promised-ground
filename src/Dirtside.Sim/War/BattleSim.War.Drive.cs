@@ -207,10 +207,10 @@ public sealed partial class BattleSim
     private bool DriveBlocked(int i, ref Body b, BattleData.DriveKind k, ref DriveState d, float x, float z, float yaw, out int other, out byte kind)
     {
         other = -1; kind = 0; float hx = MathF.Sin(yaw), hz = MathF.Cos(yaw), rx = -hz, rz = hx, hl = k.Long * 0.5f, hw = k.Wide * 0.5f; float ox = MathF.Sin(b.Yaw), oz = MathF.Cos(b.Yaw);
-        // Walls: eight points round the box; one that is in a wall now but wasn't a moment ago stops it (so a vehicle pushed into a corner can still drive out).
-        for (var p = 0; p < 8; p++)
+        // Walls: twelve points round the box (v0.3.11, v0311-spectate: the four between the corners and the middle of its sides; a wall is thinner than half an Ox, so one turning beside a wall's end slipped over it and stood astride it for good); one that is in a wall now but wasn't a moment ago stops it (so a vehicle pushed into a corner can still drive out).
+        for (var p = 0; p < 12; p++)
         {
-            float f = p switch { 0 or 1 or 2 => hl, 3 or 4 => 0, _ => -hl }, s = p switch { 0 or 3 or 5 => -hw, 1 or 6 => 0, _ => hw };
+            float f = p switch { 0 or 1 or 2 => hl, 3 or 4 => 0, 8 or 9 => hl * 0.5f, 10 or 11 => -hl * 0.5f, _ => -hl }, s = p switch { 0 or 3 or 5 or 8 or 10 => -hw, 1 or 6 => 0, _ => hw };
             if (_g.Stuck(x + hx * f + rx * s, z + hz * f + rz * s) && !_g.Stuck(b.X + ox * f - oz * s, b.Z + oz * f + ox * s)) { kind = 4; return true; }
         }
         // A trench: the leading end meets it; wider along the way than it crosses, and it is refused.
@@ -396,12 +396,19 @@ public sealed partial class BattleSim
     /// ahead. Each counts towards its tries.</summary>
     private (float Want, float Steer) Turning(int i, ref Body b, BattleData.DriveKind k, ref DriveState d, float alpha, float dist)
     {
-        var lockAngle = k.Wheels ? k.SteerMost : k.PivotRate; var rmin = TurnRadius(k); var arc = ArcRadius(dist, alpha);
+        var lockAngle = k.SteerMost; var rmin = TurnRadius(k); var arc = ArcRadius(dist, alpha);
         d.TurnLeft -= MathF.Abs(d.V) * Dt; var blocked = b.Held > 0.6f;
+        if (!k.Wheels)
+        {
+            // v0.3.11 (v0311-spectate): tracks have no circle to get out of, only a corner caught on something: straight back off it, or with no room behind straight on, at a creep while a man of ours stands there; then it pivots. Turning as it goes, the caught corner stays caught.
+            // Before, the arc of nought ended it at once: a tank with its nose or its tail at a wall stood there for good.
+            var way = d.Turn == 1 ? -1 : 1; if (d.TurnLeft > 0 && !blocked) return (way * (ManAhead(i, b, k, way, 2) ? k.Creep : MathF.Min(k.ReverseMost, 2)), 0);
+            b.Held = 0; if (d.Turn == 1 && d.TurnLeft > 0) { d.Turn = 2; d.TurnLeft = k.BackUp * 0.5f; } else d.Turn = 0; return (0, 0);
+        }
         if (d.Turn == 1)
         {
             if (d.TurnLeft <= 0 || blocked || arc >= rmin * 1.2f && MathF.Abs(alpha) < 1.4f) { d.Turn = 2; d.TurnLeft = MathF.Tau * rmin; b.Held = 0; }
-            else { var side = d.TurnSide == 0 ? 1 : d.TurnSide; return (-MathF.Min(k.ReverseMost, 2), k.Wheels ? -side * lockAngle : side * lockAngle); }
+            else { var side = d.TurnSide == 0 ? 1 : d.TurnSide; return (-MathF.Min(k.ReverseMost, 2), -side * lockAngle); }
         }
         if (d.TurnLeft <= 0 || blocked || MathF.Abs(alpha) < 0.45f || arc >= rmin * 1.3f && MathF.Abs(alpha) < 1.4f)
         {
@@ -424,7 +431,7 @@ public sealed partial class BattleSim
         else if (to < d.ToWay - 0.5f) { d.ToWay = to; d.NoHead = 0; return; }
         if (d.Turn != 0 || d.Says == DriveSaysWaiting || MathF.Abs(want) < 0.4f && MathF.Abs(d.V) > 0.05f) return; d.NoHead += Dt; if (d.NoHead < k.StuckAfter) return;
         d.NoHead = 0; d.Tries++; d.ToWay = float.MaxValue; if (d.Tries > k.Tries) { GiveUp(ref d); return; }
-        d.Turn = 1; d.TurnLeft = k.BackUp; d.TurnSide = (d.Tries & 1) == 0 ? 1 : -1; d.Plan = 1; // back off on a lock and plan again
+        d.Turn = 1; d.TurnLeft = k.BackUp; d.TurnSide = (d.Tries & 1) == 0 ? 1 : -1; d.Plan = 1; if (!k.Wheels) b.Held = 0; /* v0.3.11 (v0311-spectate): a tank with its nose at a wall was Held already, so it never backed off and stood there for good */ // back off on a lock and plan again
     }
 
     private static void GiveUp(ref DriveState d) { d.Cant = true; d.Turn = 0; d.Says = DriveSaysCant; d.WayN = 0; d.Plan = 0; }

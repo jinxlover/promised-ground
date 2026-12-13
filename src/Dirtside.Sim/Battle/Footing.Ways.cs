@@ -46,7 +46,7 @@ internal sealed partial class Footing
         var wide = x1 - x0 + 1; var size = wide * (z1 - z0 + 1); if (_squares.Length < size) _squares = new bool[size]; var s = _squares; Array.Clear(s, 0, size);
         for (var pz = z0 >> 5; pz <= z1 >> 5; pz++) for (var px = x0 >> 5; px <= x1 >> 5; px++)
         {
-            if (_built[pz * _across + px] == 0 || PageFor(px << 5, pz << 5).Walls is not { } w) continue; // nothing stands there
+            if (PageFor(px << 5, pz << 5).Walls is not { } w) continue; // nothing is solid there; a page with nothing built on it may hold deep water, which Open stops at too
             for (var z = Math.Max(z0, pz << 5); z <= Math.Min(z1, (pz << 5) + 31); z++) for (var x = Math.Max(x0, px << 5); x <= Math.Min(x1, (px << 5) + 31); x++) s[(z - z0) * wide + x - x0] = w.Solid[(z & 31) << 5 | x & 31];
         }
         foreach (var d in _doors) { var r = Round(d); for (var z = Math.Max(z0, Near(d.Z - r)); z <= Math.Min(z1, Near(d.Z + r)); z++) for (var x = Math.Max(x0, Near(d.X - r)); x <= Math.Min(x1, Near(d.X + r)); x++) if (InDoor(x, z)) s[(z - z0) * wide + x - x0] = false; } // a gate is a way through

@@ -35,7 +35,7 @@ public sealed partial class BattleSim
     /// <summary>v0.3.11 (v0311-spectate): so many more may live: all the living of both sides together stay under goesOn.livingMost, whatever the script puts down. Counted once a second, what was put down since added. At the start the plan's own.</summary>
     private bool SceneRoom(SpectateStage st, int more)
     {
-        var on = st.On; if (_tick >= on.Counted) { on.Counted = _tick + ISimView.TicksPerSecond; var n = 0; for (var i = 0; i < _b.Length; i++) if (_b[i] is { Alive: true, Gone: false }) n++; on.Living = n; } if (on.Living + more > st.Plan.GoesOn.LivingMost) return false; on.Living += more; return true;
+        var on = st.On; if (_tick >= on.Counted) { on.Counted = _tick + ISimView.TicksPerSecond; var n = 0; for (var i = 0; i < _b.Length; i++) if (_b[i] is { Alive: true, Gone: false }) n++; on.Living = n; } if (on.Living + more > st.Plan.GoesOn.LivingMost) return false; on.Living += more; return true; /* more 0: only counts */
     }
 
     // ---- The lull

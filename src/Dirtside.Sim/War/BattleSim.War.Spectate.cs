@@ -150,12 +150,12 @@ public sealed partial class BattleSim
     /// <summary>A wave's nests stand across the way in front of the line and are sent at the part of the line before them.</summary>
     private void PutWave(SpectatePlan.WavePart w)
     {
-        var st = _stage!; var fires = w.Fire; var every = w.Fire > 0 ? Math.Max(1, w.Nests / w.Fire) : int.MaxValue; var edge = _g.Half - 30;
-        for (var n = 0; n < w.Nests; n++)
+        var st = _stage!; SceneRoom(st, 0); var nests = Math.Min(w.Nests, (st.Plan.GoesOn.LivingMost - st.On.Living) / Math.Max(1, w.Size)); if (nests <= 0) return; /* v0.3.11 (v0311-spectate): as many as there is room for (goesOn.livingMost), spread over the whole width all the same */ var fires = Math.Min(w.Fire, nests); var every = fires > 0 ? Math.Max(1, nests / fires) : int.MaxValue; var edge = _g.Half - 30;
+        for (var n = 0; n < nests; n++)
         {
-            var side = w.Nests == 1 ? 0 : w.Wide * ((n + 0.5f) / w.Nests - 0.5f); var at = st.Mid + st.Ahead * w.Out + st.Across * side; at = Vector2.Clamp(at, new Vector2(-edge), new Vector2(edge));
+            var side = nests == 1 ? 0 : w.Wide * ((n + 0.5f) / nests - 0.5f); var at = st.Mid + st.Ahead * w.Out + st.Across * side; at = Vector2.Clamp(at, new Vector2(-edge), new Vector2(edge));
             var fire = fires > 0 && n % every == every / 2; if (fire) fires--;
-            if (!SceneRoom(st, w.Size)) return; /* v0.3.11 (v0311-spectate): never more living bodies than goesOn.livingMost */ var k = RaiseHouse(w.Size, SeamOf(_dice.Below(64)), at.X, at.Y, -1, fire ? NestFire : NestMixed); /* v0.3.3 (contract): a nest kind */ if (k < 0) return; /* the war is full of bugs: the rest of the wave stays away */ SceneRaised(k);
+            if (!SceneRoom(st, w.Size)) return; var k = RaiseHouse(w.Size, SeamOf(_dice.Below(64)), at.X, at.Y, -1, fire ? NestFire : NestMixed); /* v0.3.3 (contract): a nest kind */ if (k < 0) return; /* the war is full of bugs: the rest of the wave stays away */ SceneRaised(k);
             var to = st.Mid + st.Across * Math.Clamp(side, -st.Long / 2, st.Long / 2); GiveHouse(_houses[k], new Told(OrderKind.Attack, 0, to.X, to.Y)); _houses[k].Because = Why.PlanOrdered; // v0.3.10 (issue 66): the script sent it
             SceneJoins(st, k); // v0.1.6 (item 10a): pressed on from here (Press); v0.3.10 (v0310-spectate): in the entry of one that is dead, if there is one
         }

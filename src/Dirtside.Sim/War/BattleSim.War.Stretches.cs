@@ -177,7 +177,11 @@ public sealed partial class BattleSim
     {
         var g = q.I; var k = (uint)g < (uint)_stretchOf.Length && _stretchSite[g] == s.Number ? _stretchOf[g] : -1; var side = MathF.Max(0.5f, _d.Builders.DigSide);
         var rank = 0; var able = 0; for (var m = 0; m < q.Count; m++) { if (!_b[q.First + m].Able) continue; if (m < slot) rank++; able++; } // his place among the men standing
-        if (k < 0 && s.Built >= 1 && IsWallLine(s)) return LinePoint(s, Math.Clamp(MendMetre(s) + (rank - (able - 1) * 0.5f) * MathF.Max(0.5f, _d.Builders.ManGap) * 0.5f, 0, s.Long), -s.Out * (side + 0.4f + (rank & 1) * 0.9f)); // v0.3.11 (v0311-spectate): at the hole in it, all of them behind it: whoever stands in the hole keeps it open
+        if (k < 0 && s.Built >= 1 && IsWallLine(s)) // v0.3.11 (v0311-spectate): at the hole in it, all of them behind it, each team in rows of its own: whoever stands in the hole keeps it open, and two teams on the same spots push each other into it
+        {
+            var row = 0; for (var o = 0; o < g; o++) if (_squads[o] is { Trade: Trade.Engineers, Able: > 0 } m && m.Site == s.Number) row++;
+            return LinePoint(s, Math.Clamp(MendMetre(s) + (rank - (able - 1) * 0.5f) * MathF.Max(0.5f, _d.Builders.ManGap) * 0.6f, 0, s.Long), -s.Out * (side + 1 + (rank & 1) * 0.9f + Math.Min(row, 3) * 1.8f));
+        }
         if (k < 0) k = StretchOfMetre(s, s.Long / 2);
         var pairs = q.Trade == Trade.Soldiers; var i = pairs ? rank >> 1 : rank; var count = pairs ? (able + 1) / 2 : able;
         var helper = s.Claims[k] != 0 && s.Claims[k] != g + 1; var t = ManMetre(s, k, i, Math.Max(1, count), helper); return LinePoint(s, t, WorkAside(s, rank, helper, side)); /* v0310-strip: spread over a strip */
