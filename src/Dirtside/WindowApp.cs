@@ -28,7 +28,7 @@ public static class WindowApp
         // Scenery and volumes are read before anything opens, so a bad file stops the run with its name.
         var assets = LookTestAssets.Load();
         // The sound bank and the scene's cues (from the same timeline as the picture), also checked before anything opens.
-        var bank = SoundBank.Load();
+        var bank = SoundBank.Load().Whole();
         var cues = OfflineMix.CuesOf(assets);
 
         if (!Glfw.Init())
