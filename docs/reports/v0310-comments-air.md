@@ -58,6 +58,10 @@ What men say about aircraft: situations A1 to A7, and the sergeant who asks for 
 
 `View.cs`, `WarView.cs`, `Orders.cs`, `Wire.cs`, `Labels.cs`, `Overhead.cs`: not touched. Nothing is sent online or saved. The protocol stays 9.
 
+## After the review of the whole release
+- **"It missed."** is never said of fire bombs (who stands in the fire isn't dead yet) nor when a bug building fell on the strike's ground.
+- **Nobody claims a bug that the sky killed:** a burst of an aircraft's or the ship's names only who pointed, or whoever holds the list's first place. The same goes for a mine and for our own Magazine going up. A man's own burst counts only within its reach.
+
 ## Every new array, and the line that clears it
 All belong to the window's part, made anew with each battle or loaded save.
 

@@ -51,6 +51,10 @@ In flight an aircraft fades when it is about to pass through the commander's eye
 
 **Not there:** blood on the ground lies under the planks, so a strip shows none. Patches are the picture's own memory: after loading a save a mended piece looks new. A bug player gets no bars at the ends, as he isn't told where a strip ends.
 
+## After the review of the whole release
+- **`AirPart.EngineRuns` says whether an engine runs,** for fans, dust, grass, fire and sound alike. In its bay it is out, also while it is worked on and while the winch draws it in (`Backs`); nobody sits in one that is worked on.
+- **A small card takes the last sets at half size** (`MeshPass.OwnShare`, 0.4 of the card's memory at full size; men and bugs come first). From 11 GB on everything is full. Read, never seen on such a card.
+
 ## Who and what is aboard, and the work at the bays (third part)
 | What | How | Where |
 |---|---|---|
@@ -132,7 +136,7 @@ None is kept by body, squad, building or the rules' aircraft slot. The picture l
 | `_flown` (64) | a slot of the picture's own, found by `Number` | `OnTick`: `_flown[k] = default` when the aircraft is no longer listed; `New` fills a taken slot whole; all of it when an older save is loaded |
 | `Flown.GunOut`, `GunSide`, `FireLeft`, `FireRight`, `Hook`, `HookUp`, `DeckA`, `DeckB`, `Baskets`, `Spent`, `Hanging`, `Part`, `BaySide`, `Works`, `Had`, `Waits`, `OldWorks`, `OldLoad`, `OldPart` | in `_flown` | with it. `Baskets` also in its bay; the last eight belong to the work at its bay: ended when it leaves it (`Bays`; `Part`, `OldLoad`, `OldPart` mean nothing while `Works` and `OldWorks` are 0); `Had` is set in `New` |
 | `_angle`, `_angleWas` (64 x 32), `_spin`, `_rate` (64 x 4) | the same slot | `New`: `Array.Clear` on that slot's part |
-| `_wrecks` (64) | a wreck's `Number` | `Wrecks`: those no longer listed are closed up; `_wreckN = 0` when an older save is loaded |
+| `_wrecks` (256, as the rules) | a wreck's `Number` | `Wrecks`: those no longer listed are closed up; `_wreckN = 0` when an older save is loaded |
 | `AirTrail._lines` (64), `_spots` (64 x 64) | an aircraft's `Number` | `Frame`: `l = default` once its smoke is gone; `Of` starts a taken line with no places; `Clear` when an older save is loaded |
 | `AirPart._seen` (64) | nothing: this tick's list | `Seen`, each tick |
 | `CraftWind.Now` (4) | nothing: this frame's list | `AirPart.Frame`, each frame, and `Dispose` |
@@ -144,9 +148,9 @@ None is kept by body, squad, building or the rules' aircraft slot. The picture l
 | `CrowdPart` `Slot.Flies` | a crowd slot: the aircraft's Number | set by every `Stand`; 0 when he is off, or dead |
 | `PlacesPart._workOf` (32), `_carts` (32 x 2 x 4; with `Holds`, `Back`), `_cranks` (32 x 2) | a slot of the picture's own, found by the hangar's Number | `FreeWork` when the hangar is no longer listed and when a slot is taken; all of it when an older save is loaded. `Cart.Man` names a body by its Id: not at the hangar any more, the trolley stays where it is |
 | `CrowdPart` `Slot.Swung` | a crowd slot | back to 0 by itself when he lets go, at once when he dies; a new body's slot starts at 0 |
-| `PlacesPart._drawers` (64) | nothing: this tick's list | `WorkTick` |
+| `PlacesPart._drawers` (384) | nothing: this tick's list | `WorkTick` |
 | `WarMarks._under`, `_overhead`, `_pointers` | nothing: filled before each use | not needed (`_under`: `UnderLines`, each frame) |
-| `PlacesPart._men` (64) | nothing: gathered each tick | `WorkTick` |
+| `PlacesPart._men` (384) | nothing: gathered each tick, only those who push, hang, wind, or had a trolley last | `WorkTick` |
 | `KindDraw.Shape`, `ShapeWas` | a model | `Strips`, each frame; `StripsSettle` |
 | `WarMarks._craft` (64) | nothing: this frame's list | `Aircraft` |
 | `EffectsPart._bombs`, `_bombAt`, `_jolt`, `_joltAt` | one of each | written over; a strike's count starts again 8 s after its last bomb |

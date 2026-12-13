@@ -108,6 +108,13 @@ public sealed class LiveAudio : IDisposable
             _mixer.StopLoop(h);
     }
 
+    /// <summary>It is still to come or is heard (<see cref="Mixer.Sounding"/>).</summary>
+    public bool Sounding(LoopHandle h)
+    {
+        lock (_gate)
+            return _mixer.Sounding(h);
+    }
+
     /// <summary>v0.1.2 (app): the player's Master, Interface, Ambience and (v0.3.10) Aircraft levels (0..1), once a frame.</summary>
     public void Levels(float master, float face, float ambience, float aircraft)
     {

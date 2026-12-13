@@ -13,9 +13,10 @@ public readonly record struct CategoryLevel(float Db, float WideZoomDb, bool Pos
 /// highest pitch something moving may reach as it goes and comes (1 = as recorded).</summary>
 public sealed record EarsData(float NearEnd, float FarFull, float PanWide, float PanNear, float FarDb, float PitchLeast, float PitchMost);
 
-/// <summary>v0.3.10: recorded passes (data/audio.json "passes"): seconds one fades over when its craft turns away, is hit, or it joins late; how far off (seconds) the craft's
-/// nearest moment may slip before it counts as turned away; the game speed from which none are played; and seconds before and after the nearest moment the battle steps back.</summary>
-public sealed record PassData(float Fade, float Turned, float MostRate, float DuckAround);
+/// <summary>v0.3.10: recorded passes (data/audio.json "passes"): seconds one fades over when its craft turns away, is hit, or it joins late; the degrees off the way it flew
+/// when its recording began from which it counts as turned away; the seconds its nearest moment may come early or late before the recording ends; the game speed from which none are
+/// played; and seconds before and after the nearest moment the battle steps back.</summary>
+public sealed record PassData(float Fade, float Turned, float Slips, float MostRate, float DuckAround);
 
 /// <summary>The ducking bus: a big blast near the ears pushes the target categories down for a moment (data/audio.json "duck").</summary>
 public sealed record DuckData(float TriggerKg, float Within, float Db, float Attack, float Hold, float Release, string[] Targets);
@@ -323,7 +324,7 @@ public sealed class AudioData
                 MergeShare = p.Number(voices, "mergeShare", "voices", 0.08f, 0, 1), MergeMostDb = p.Number(voices, "mergeMostDb", "voices", 6, 0, 24), Rarity = p.Number(voices, "rarity", "voices", 0.5f, 0, 10),
                 NoRepeat = (int)p.Number(root, "noRepeat", "the file", 2, 0, 16),
                 Ears = ears,
-                Passes = new PassData(p.Number(passes, "fade", "passes", 0.3f, 0.01f), p.Number(passes, "turned", "passes", 0.5f, 0.01f), p.Number(passes, "mostRate", "passes", 4, 0.1f), p.Number(passes, "duckAround", "passes", 1, 0)),
+                Passes = new PassData(p.Number(passes, "fade", "passes", 0.3f, 0.01f), p.Number(passes, "turned", "passes", 35, 1), p.Number(passes, "slips", "passes", 1.5f, 0.1f), p.Number(passes, "mostRate", "passes", 4, 0.1f), p.Number(passes, "duckAround", "passes", 1, 0)),
                 Categories = cats,
                 Duck = new DuckData(p.Number(duck, "triggerKg", "duck"), p.Number(duck, "within", "duck", min: 0), p.Number(duck, "db", "duck", max: 0),
                     p.Number(duck, "attack", "duck", min: 0.001f), p.Number(duck, "hold", "duck", min: 0), p.Number(duck, "release", "duck", min: 0.01f), p.Targets(duck)),

@@ -21,11 +21,11 @@ public sealed partial class CommentPart
         public BayState Bay; public Throw Fires, Boards, Hangs;
     }
     /// <summary>A strike on its way or just over, by its call's Serial. Begun: the first burst has fallen (its stage says so, or the burst itself: a short one can be over between two looks); Late: it had when we first looked; Seen: its ground was looked over before that, and Before bugs at most stood on it.
-    /// Died, Ours: who died of it. SmokeSaid, SoonSaid, InSaid: what was said of it. Pointer: the Id of the man who points it out, who says nothing of his own. EndAt: when it was over. Told: what
+    /// Died, Ours: who died of it. Felled: a bug building came down on its ground. SmokeSaid, SoonSaid, InSaid: what was said of it. Pointer: the Id of the man who points it out, who says nothing of his own. EndAt: when it was over. Told: what
     /// it did is being told; it is kept until that is said or too late, as men are sought along its whole line. Danger: as far round it as ours run clear (m); High: how high it is flown over the ground (m).</summary>
     private struct Strike
     {
-        public int Serial, Pointer, Before, Died, Ours; public CraftLoad Load; public CallStage Stage; public LandMark Mark; public float Lands, EndAt, Danger, High; public bool Here, Begun, Late, Seen, Told, SmokeSaid, SoonSaid, InSaid;
+        public int Serial, Pointer, Before, Died, Ours; public CraftLoad Load; public CallStage Stage; public LandMark Mark; public float Lands, EndAt, Danger, High; public bool Here, Begun, Late, Seen, Told, Felled, SmokeSaid, SoonSaid, InSaid;
     }
     private enum AskStep : byte { None, First, Again, Sent, More }
     private enum Whose : byte { Anyone, Sergeants, GroundCrew }
@@ -164,7 +164,8 @@ public sealed partial class CommentPart
             if (s.Late || !s.Seen) { s = default; continue; } /* not watched from the start */ if (s.EndAt == 0) s.EndAt = _now; if (_now - s.EndAt < k.StrikeAfter) continue; // online its call can be gone before its bursts are shown
             if (s.Begun && LooksAt(s.Mark))
             {
-                var left = BugsOn(s.Mark); var says = s.Ours > 0 ? Bit(TalkWhen.OursDied) : s.Died > 0 ? Bit(TalkWhen.BugsDied) | Bit(left > 0 ? TalkWhen.SomeLeft : TalkWhen.NoneLeft) : s.Before > 0 && left > 0 ? Bit(TalkWhen.NoneDied) | Bit(TalkWhen.SomeLeft) : 0;
+                // "It missed." only of a load that kills as it bursts, with nothing to show for it: fire takes its time, and who stands in it isn't dead yet; a building that fell was hit.
+                var left = BugsOn(s.Mark); var says = s.Ours > 0 ? Bit(TalkWhen.OursDied) : s.Died > 0 ? Bit(TalkWhen.BugsDied) | Bit(left > 0 ? TalkWhen.SomeLeft : TalkWhen.NoneLeft) : s.Before > 0 && left > 0 ? (s.Load == CraftLoad.FireBombs || s.Felled ? 0 : Bit(TalkWhen.NoneDied)) | Bit(TalkWhen.SomeLeft) : 0;
                 Thinks(Talk.AfterStrike, 0, -s.Serial /* its own: two on one place are two */, s.Mark.Mid.X, s.Mark.Mid.Y, says, k, near: 0.01f, lasts: StillTrue, other: s.Serial); s.Told = true; continue;
             }
             s = default;
@@ -193,6 +194,9 @@ public sealed partial class CommentPart
             case HappeningKind.Blast:
                 _burstHit = -1; _burst = StrikeBy(h, new(x, z)); if (_burst < 0) break; _strikes[_burst].Begun = true; _burstAt = new(x, z); _burstFar = Edge + (c.Battle is IChanging { Data.Burst: { } reach } ? reach.Far * MathF.Cbrt(MathF.Max(0, h.Size)) : 4 * Edge); break;
             case HappeningKind.Shot: case HappeningKind.Bolt: case HappeningKind.Cannon: _burst = -1; break; // whoever is hit next is hit by somebody else
+            case HappeningKind.Wrecked: // Lift: only a floor of it came down
+                if (h.Lift != 0 || c.Sight is not { } sight || h.What >= sight.Kinds.Count || sight.Kinds[h.What].Side != Side.Bugs || c.War!.Hides(h)) break;
+                for (var i = 0; i < _strikes.Length; i++) if (_strikes[i] is { Serial: not 0, Begun: true, Told: false } && _strikes[i].Mark.Holds(new(x, z), 5 * Edge)) _strikes[i].Felled = true; break;
             case HappeningKind.Hit: _burstHit = h.Other < 0 ? h.Body : -1; break; // a burst names nobody who struck
             case HappeningKind.Death:
             {

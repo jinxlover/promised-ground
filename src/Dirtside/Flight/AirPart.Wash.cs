@@ -14,7 +14,7 @@ public sealed partial class AirPart
     /// <summary>A Billygoat or Lifter Mach 1 with its fans turning, lower than look.craft windLow: the grass under it and round it lies down, the harder the lower it is. A Sparrow has no fans.</summary>
     private void Washes(LiveContext c, in Flown f, Vector3 at)
     {
-        if (f.V.Kind == CraftKind.Sparrow || f.V.Doing is CraftDoing.Parked or CraftDoing.Readying or CraftDoing.Burning) return; var look = Look(c); var focus = c.Camera.Focus; float dx = at.X - focus.X, dz = at.Z - focus.Z; if (dx * dx + dz * dz > look.WindSeen * look.WindSeen) return;
+        if (f.V.Kind == CraftKind.Sparrow || !EngineRuns(f.V)) return; var look = Look(c); var focus = c.Camera.Focus; float dx = at.X - focus.X, dz = at.Z - focus.Z; if (dx * dx + dz * dz > look.WindSeen * look.WindSeen) return;
         var high = MathF.Max(0, at.Y - c.Sim.Ground(at.X + c.OriginX, at.Z + c.OriginZ)); var force = 1 - high / MathF.Max(1, look.WindLow); if (force > 0) CraftWind.Add(at, (f.V.Kind == CraftKind.Billygoat ? 12 : 16) + high * 0.4f, MathF.Sqrt(force), focus);
     }
 
@@ -26,7 +26,7 @@ public sealed partial class AirPart
 
     private void Burns(LiveContext c, in Flown f, Vector3 mouth)
     {
-        if (f.V.Doing is CraftDoing.Parked or CraftDoing.Readying or CraftDoing.Burning || f.V.Kind == CraftKind.Sparrow && f.V.EnginesOut != 0) return; var focus = c.Camera.Focus; if (_fire.Number != 0 && Vector3.DistanceSquared(_fire.At, focus) <= Vector3.DistanceSquared(mouth, focus)) return;
+        if (!EngineRuns(f.V) || f.V.Kind == CraftKind.Sparrow && f.V.EnginesOut != 0) return; var focus = c.Camera.Focus; if (_fire.Number != 0 && Vector3.DistanceSquared(_fire.At, focus) <= Vector3.DistanceSquared(mouth, focus)) return;
         _fire = (f.Number, mouth, f.V.Doing is CraftDoing.Rolling or CraftDoing.Climbing or CraftDoing.Attacking or CraftDoing.Hovering or CraftDoing.Ropes ? 1 : 0.6f);
     }
 
