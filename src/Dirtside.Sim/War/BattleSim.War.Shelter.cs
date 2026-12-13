@@ -56,7 +56,7 @@ public sealed partial class BattleSim
         else if (k.Kind == WreckKind.Ruin) { if (k.Of <= 0 || Find(k.Of - 1) is not { Lies: true } s || !Solid(KindOf(s))) return false; wide = KindOf(s).HalfWide; deep = KindOf(s).HalfDeep; }
         else
         {
-            var name = HulkName(k.Kind); var size = 2f; foreach (var kind in _d.Kinds) if (kind.Name == name) { size = kind.Radius; break; } wide = size * d.Wide; deep = size * d.Long;
+            var name = HulkName(k.Kind); var size = 2f; foreach (var kind in _d.Kinds) if (kind.Name == name) { size = kind.Radius; break; } if (k.Kind is WreckKind.Sparrow or WreckKind.Billygoat or WreckKind.LifterMach1) size = _d.Aircraft[(int)k.Kind - (int)WreckKind.Sparrow].Long * 0.35f; /* v0.3.10 (v0310-down) */ wide = size * d.Wide; deep = size * d.Long;
             if (d.High > 0 && wide > 0 && deep > 0 && _wreckUp[r] == 0) { _wreckBlock[r] = new Block("wreck", k.X, k.Z, yaw, wide, deep, d.High) { Open = true }; _g.Stand(_wreckBlock[r], true, WreckKeys + r, -1); _wreckUp[r] = k.Number; w.CoverVersion++; }
             if (_wreckUp[r] == 0) return false;
         }

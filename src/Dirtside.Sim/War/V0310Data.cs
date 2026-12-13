@@ -31,7 +31,8 @@ public sealed partial class BattleData
 
     /// <summary>One kind of aircraft. Weights in tonnes, speeds in m/s, lengths and heights in m. Lift, Roll: 0, it goes straight up.</summary>
     public sealed record AircraftData(string Name, string Shown, float Full = 0, float Light = 0, float Home = 0, float Lift = 0, float LiftLight = 0, float Roll = 0,
-        float RollLight = 0, float Speed = 0, float Work = 0, float High = 0, float Low = 0, float Turn = 0, float Health = 0, int Crew = 0, int Coal = 0, int Boxes = 0);
+        float RollLight = 0, float Speed = 0, float Work = 0, float High = 0, float Low = 0, float Turn = 0, float Health = 0, int Crew = 0, int Coal = 0, int Boxes = 0,
+        float Tall = 4, float Long = 12, int Engines = 1); // v0310-craft: its size, for where its middle is and what bursts beside it
     /// <summary>One load. The last four: the price of one pass hung.</summary>
     public sealed record CraftLoadData(string Name, string Shown, int Passes = 0, int Count = 0, float Damage = 0, float Pen = 0, float Kg = 0, float Wide = 0, float Seconds = 0,
         float Danger = 0, int Up = 0, int Shells = 0, int Coal = 0, int Rockets = 0, int Iron = 0);
@@ -39,7 +40,9 @@ public sealed partial class BattleData
     public sealed record CraftData(int Most = 64, int Lines = 8, int LineMost = 4, float Each = 80, float SmokeLeast = 8, float SmokeMost = 60, float Climb = 12, float Sink = 10,
         float LookAhead = 400, float Clear = 15, float Cruise = 60, float Taxi = 6, float Hold = 180, float KeepCoal = 4, float KeepFor = 360, int KeepMost = 2, float LoadTime = 25,
         float BeltTime = 15, float ClinkerTime = 5, float Mend = 15, float Crews = 0.75f, float VsHeart = 0.2f, float Glide = 4, float CookLeast = 4, float CookMost = 12,
-        float WreckBurns = 60, float IronBack = 0.25f);
+        float WreckBurns = 60, float IronBack = 0.25f,
+        float LandRoll = 1.12f, float Approach = 0.08f, float Push = 6, float HurtHome = 0.6f, float EngineLost = 0.2f, float EngineLeast = 0.4f,
+        float Relit = 0.5f, float SetDown = 0.3f, float SetDownReach = 160, float SetDownAgain = 5, float Spirals = 0.35f, float GlideFast = 45, float GlideSlow = 14, float FallMost = 25, float CrashWide = 0.3f, float WreckHot = 60, float OutHurt = 0.4f); // v0310-down // v0310-craft
     /// <summary>A Billygoat over a place or a squad.</summary>
     public sealed record CoverData(float Circle = 60, float CircleLeast = 40, float CircleMost = 90, float Over = 120, float Reach = 250, int Rounds = 450, int Rockets = 12,
         float Reload = 60, float Ours = 8, float Wind = 50);

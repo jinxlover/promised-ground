@@ -95,7 +95,7 @@ public sealed partial class BattleSim
         if (depot is null) return; var runner = -1; var rd = float.MaxValue;
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Used == 0 || q.Aide != 2 || q.Trade != Trade.Soldiers || q.Band >= 0 || q.Truck >= 0 || OnErrand(k) || Standing(q) < CrateTeam || LiftOfSquad(k) >= 0) continue;
+            var q = _squads[k]; if (q.Used == 0 || q.Aide != 2 || q.Trade != Trade.Soldiers || q.Band >= 0 || q.Carried || OnErrand(k) || Standing(q) < CrateTeam || LiftOfSquad(k) >= 0) continue;
             var d = (q.X - depot.X) * (q.X - depot.X) + (q.Z - depot.Z) * (q.Z - depot.Z); if (d < rd) { rd = d; runner = k; }
         }
         if (runner < 0) return; var back = new Vector2(w.Ship.X, w.Ship.Z) - front; var l = back.Length(); var spot = l < 1 ? front : front + back / l * MathF.Min(h.CrateBehind, l);
@@ -133,7 +133,7 @@ public sealed partial class BattleSim
         if (!ScoutGoal(out var to)) return; var pick = -1; var pd = float.MaxValue;
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Used == 0 || q.Aide == 0 || q.Trade != Trade.Soldiers || q.Band >= 0 || q.Truck >= 0 || OnErrand(k) || Standing(q) == 0 || LiftOfSquad(k) >= 0) continue;
+            var q = _squads[k]; if (q.Used == 0 || q.Aide == 0 || q.Trade != Trade.Soldiers || q.Band >= 0 || q.Carried || OnErrand(k) || Standing(q) == 0 || LiftOfSquad(k) >= 0) continue;
             var d = Vector2.DistanceSquared(new(q.X, q.Z), to); if (d < pd) { pd = d; pick = k; }
         }
         if (pick < 0) return; m.Scout = pick; m.ScoutId = _b[_squads[pick].First].Id; m.ScoutSince = now; m.ScoutX = to.X; m.ScoutZ = to.Y;
@@ -205,7 +205,7 @@ public sealed partial class BattleSim
             for (var k = 0; k < Infantry; k++)
             {
                 var q = _squads[k]; if (q.Used == 0 || q.Able == 0 || q.Trade != Trade.Soldiers) continue; if ((KitsOf(q) & bit) != 0) { have++; continue; }
-                if (q.Aide != 1 || q.Band >= 0 || q.Truck >= 0 || OnErrand(k) || !KitFits(q, kit)) continue; var d = (q.X - at.X) * (q.X - at.X) + (q.Z - at.Z) * (q.Z - at.Z); if (d < pd) { pd = d; pick = k; }
+                if (q.Aide != 1 || q.Band >= 0 || q.Carried || OnErrand(k) || !KitFits(q, kit)) continue; var d = (q.X - at.X) * (q.X - at.X) + (q.Z - at.Z) * (q.Z - at.Z); if (d < pd) { pd = d; pick = k; }
             }
             if (have >= n.KitsMany[e] || pick < 0) continue;
             m.Fit = pick; m.FitId = _b[_squads[pick].First].Id; m.FitKit = kit; m.FitHall = at.Number; m.FitSince = m.FitSent = now;

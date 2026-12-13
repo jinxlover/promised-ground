@@ -44,7 +44,7 @@ the release.** Nobody raises the number again for v0.3.10.
 - A bug guest gets an aircraft only where it watches, and never what is aboard, the hangars or the requests.
 
 ## Left to others
-- `war.json` rows (strip, hangar, the hangar's recipes `sparrow`, `billygoat`, `lifter_mach_1`, the calls) come with the tracks that make them work. A row now would show a button that does nothing.
+- `war.json` rows (strip, hangar, the hangar's `sparrow`, `billygoat`, `lifter_mach_1`: rows of `makes`, not `recipes`; the calls) come with the tracks that make them work. A row now would show a button that does nothing.
 - `hive.json`: the Rocket bug's price and how far the bug player sees aircraft (1,200 m, 40 % at night): rocket bug, bugs.
 - `data/factory/bug_industry.json` lists the bugs' kinds for the factory game; the Rocket bug isn't in it.
 - `look.comments`: lines.

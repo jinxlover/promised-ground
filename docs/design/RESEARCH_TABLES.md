@@ -49,7 +49,7 @@
 | **Field guns** | 180 Field study, 180 Works study, 180 Line study | Gun sights, Gum and rubber, Mortars | Field gun, Field shell |
 | **Laminated armour** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Shell plate, Heavy ore | Tank plate, Tank shell |
 | **Battle tanks** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Laminated armour, Great engines, Radio, Gun sights | Ox |
-| **Gunships** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Transport aircraft, Gun sights | Billhook |
+| **Gunships** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Transport aircraft, Gun sights | Billygoat |
 | **Wards** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Ledger boards, Optics, Heavy ore, Crystal growing | Ward |
 | **Supplying orbit** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Light metal, Ledger boards, Tarred track, Heavy ore | Tender shell, Lift charge, *Launch lift* |
 
@@ -70,7 +70,7 @@
 | **Good maps** | 40 Field study, 40 Works study | Timber works, Glassmaking | Survey set |
 | **Great Ploughs** | 100 Field study, 100 Works study | Engines, Gum and rubber | Plough |
 | **Hauling drones** | 180 Field study, 180 Works study, 180 Line study | Motors, Ledger boards, Optics, Shell plate | Hauling drone |
-| **Transport aircraft** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Light metal, Great engines, Motors, Radio | Dray, *Pads, hops and air routes* |
+| **Transport aircraft** | 280 Field study, 280 Works study, 280 Line study, 280 Wire study | Light metal, Great engines, Motors, Radio | Lifter Mach 1, *Pads, hops and air routes* |
 | **Liquids by rail** | 100 Field study, 100 Works study | Alloys, Track and trains | Tank wagon |
 
 ## Making
