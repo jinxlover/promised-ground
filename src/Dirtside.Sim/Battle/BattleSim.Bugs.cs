@@ -80,7 +80,7 @@ public sealed partial class BattleSim
         for (var cz = z0; cz <= z1; cz++)
             for (var cx = x0; cx <= x1;) { var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
             {
-                ref var n = ref _hashAt[e]; if (n.Side != Side.Humans || n.Down && _s[n.I].Act != Act.Crawl /* v0.3.9 (v039-medics, the owner): a wounded man crawling is no safe man */) continue; float dx = n.X - x, dz = n.Z - z, d = _w is not null && IsVehicle(n.I) && _vbox[n.I - FirstTruck].Live ? BoxGap(n.I, x, z) : MathF.Sqrt(dx * dx + dz * dz) - n.R; if (d >= reach) continue;
+                ref var n = ref _hashAt[e]; if (n.Side != Side.Humans || n.Down && (_w is null || _s[n.I].Act != Act.Crawl) /* v0.3.9 (v039-medics, the owner): in a war a wounded man crawling is no safe man */) continue; float dx = n.X - x, dz = n.Z - z, d = _w is not null && IsVehicle(n.I) && _vbox[n.I - FirstTruck].Live ? BoxGap(n.I, x, z) : MathF.Sqrt(dx * dx + dz * dz) - n.R; if (d >= reach) continue;
                 var w = (uint)n.I < (uint)_leanOn.Length && _leanOn[n.I] ? dep : 1; var score = (MathF.Max(0, d) + 1) / w; if (score < bs) { bs = score; best = n.I; }
             } }
         return best;

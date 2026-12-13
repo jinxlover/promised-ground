@@ -316,7 +316,12 @@
       "weak": {"name": "Too weak to crawl with so many seconds of blood left", "means": "", "range": [0, 120]},
       "legShare": {"name": "Share of wounds that are in the leg", "means": "He limps until it is bandaged and a while after.", "range": [0, 1], "unit": "%"},
       "limp": {"name": "A limping man walks at", "means": "Share of his speed.", "range": [0.1, 1], "unit": "%"},
-      "limpFor": {"name": "Seconds he limps after the bandage", "means": "", "range": [0, 900]} } },
+      "limpFor": {"name": "Seconds he limps after the bandage", "means": "", "range": [0, 900]},
+      "bayOut": {"name": "The wounded lie so far from the ship (m)", "means": "Towards its meeting point.", "range": [10, 100]},
+      "bayAside": {"name": "And so far to one side (m)", "means": "Clear of the squads that gather there.", "range": [-60, 60]},
+      "bayGap": {"name": "Between two men in the ship's bay (m)", "means": "", "range": [1, 5]},
+      "bayRow": {"name": "Between two rows in the ship's bay (m)", "means": "", "range": [2, 6]},
+      "bayWide": {"name": "Men in a row in the ship's bay", "means": "", "range": [1, 12], "step": 1} } },
     { "tab": "War", "group": "Kit", "at": "war.kit", "numbers": {
       "slots": { "name": "Kits a squad may carry", "means": "Each kit once.", "range": [0, 10] } } },
     { "tab": "Prices", "group": "{Many}", "at": "war.kits", "numbers": {
