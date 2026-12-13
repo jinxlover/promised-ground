@@ -50,9 +50,10 @@ public sealed partial class BattleSim
         var iron = kind switch
         {
             WreckKind.Truck => MakeOf(Made.Transport)?.Iron ?? 0, WreckKind.Plough => MakeOf(Made.Plough)?.Iron ?? 0,
-            WreckKind.Sower => RecipeIron("gun_truck"), WreckKind.Ox => RecipeIron("ox"), WreckKind.HowitzerTank => RecipeIron("gun_tank"), WreckKind.Thatch => RecipeIron("thatch") /* v0.3.4 (v034-thatch) */, _ => 0,
+            WreckKind.Sower => RecipeIron("gun_truck"), WreckKind.Ox => RecipeIron("ox"), WreckKind.HowitzerTank => RecipeIron("gun_tank"), WreckKind.Thatch => RecipeIron("thatch") /* v0.3.4 (v034-thatch) */,
+            WreckKind.Sparrow => RecipeIron("sparrow"), WreckKind.Billygoat => RecipeIron("billygoat"), WreckKind.LifterMach1 => RecipeIron("lifter_mach_1"), /* v0.3.10 (contract): the hangar's recipes, by the names in craft.json */ _ => 0,
         };
-        return (int)MathF.Round(iron * Math.Clamp(_d.Wrecks.IronBack, 0, 1));
+        return (int)MathF.Round(iron * Math.Clamp(kind is WreckKind.Sparrow or WreckKind.Billygoat or WreckKind.LifterMach1 ? _d.Craft.IronBack /* v0.3.10 (contract) */ : _d.Wrecks.IronBack, 0, 1));
     }
     private int RecipeIron(string name) { foreach (var r in _d.Recipes) if (r.Name == name) return r.Iron; return 0; }
 

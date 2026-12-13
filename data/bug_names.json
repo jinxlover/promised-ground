@@ -168,6 +168,8 @@
 
   "kind.mourner": "Mourner",
   "count.mourners": "Mourners",
+  "kind.snuffer": "Snuffer",
+  "count.snuffers": "Snuffers",
   "button.flight": "Mourners",
   "lesson.sky": "Mourners",
   "place.flight": "Flight",
@@ -206,6 +208,8 @@
   "doing.stripping": "Stripping",
   "doing.mending": "Mending",
   "doing.healing": "Healing",
+  "doing.feeling": "Feeling",
+  "doing.growing": "Growing",
   "count.room": "room",
   "why.husk": "A husk lies there",
   "page.places": "Places",

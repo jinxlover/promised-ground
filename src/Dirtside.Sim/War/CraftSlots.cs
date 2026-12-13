@@ -1,0 +1,32 @@
+namespace Dirtside.Sim.Battle;
+
+// v0.3.10 contract (issue 74, docs/reports/v0310-contract.md): what the war keeps of aircraft, strips, hangars, darts and the one request. Plain structs in fixed lists (BattleSim.V0310.cs), all
+// saved by themselves. In every one nought means "nothing": a slot set to default is free, and a new field must keep to that (a number that may be 0 is kept + 1). Each struct belongs to the
+// track named from now on: that track may add fields at its end. BattleSim.V0310.cs clears whole slots, so a field added here is cleared too.
+
+/// <summary>One aircraft of ours (v0310-craft). Number 0: the slot is free. X, Y, Z: where its middle is now, Y metres above sea level; Was: the same a tick ago.</summary>
+internal struct CraftSlot
+{
+    public int Number; public CraftKind Kind; public CraftDoing Doing; public float X, Y, Z, WasX, WasY, WasZ, Yaw, Nose, Roll, Speed, Hp, Wheels, Doors;
+    /// <summary>EnginesOut: a bit for each engine that is out. Load: what hangs under it. Boxes: boxes left.</summary>
+    public byte EnginesOut; public bool Firing; public CraftLoad Load; public int Boxes;
+    /// <summary>Hangar, Strip: the buildings' Numbers (0 none); Bay: 0 or 1. Medics: the Medic team aboard, its squad + 1 (0 none).</summary>
+    public int Hangar, Strip, Medics; public byte Bay;
+}
+
+/// <summary>One strip (v0310-strip). Number: its building's (0: free). Height, ToHeight: the levelled plane at its two ends, metres above sea level. Laid, Broken: a bit for each piece from X, Z on.
+/// Longest: its longest sound run (m), worked out only when a bit changes. Rolls: the Number of the aircraft that has it (0 none). KeepUp: how many Sparrows circle.</summary>
+internal struct StripSlot { public int Number; public float X, Z, ToX, ToZ, Height, ToHeight, Longest; public uint Laid, Broken; public StripState State; public int Rolls; public byte KeepUp; }
+
+/// <summary>One hangar (v0310-hangar). Number, Strip: the buildings' (0: free, none). Its two bays are places 2k and 2k + 1 of the bays' list.</summary>
+internal struct HangarSlot { public int Number, Strip; }
+
+/// <summary>One bay (v0310-hangar). Craft: the Number of the aircraft that lives in it (0 none). Left: seconds until it is ready. Fixed: the load the player fixed (Crew: the crew choose).</summary>
+internal struct BaySlot { public int Craft; public BayState State; public CraftLoad Load, Fixed; public float Left; }
+
+/// <summary>One dart in the air (v0310-rocket-bug). Number 0: free. From: the Id of the Rocket bug that fired it; Target: the Number of the aircraft it follows (0: it lost it).</summary>
+internal struct DartSlot { public int Number, From, Target; public float X, Y, Z, VX, VY, VZ, Age; }
+
+/// <summary>The one request (v0310-asks). Number 0: none. Squad1: the squad that asks, + 1. Who: the sergeant's first number (Body.Born, or his Id when that is 0), which he keeps when he changes squads.
+/// Since, Until: battle seconds.</summary>
+internal struct AskSlot { public int Number, Squad1, Who; public AskWhat What; public float X, Z, ToX, ToZ, Since, Until; public AskState State; }

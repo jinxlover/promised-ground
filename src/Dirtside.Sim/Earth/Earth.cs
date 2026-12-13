@@ -411,6 +411,14 @@ public sealed partial class Earth : ILoaded
     /// soil (bare, pressed, burnt, chalk) fades out where the ground is levelled, instead of the bare, pressed earth of a filled hole.</summary>
     public void Fill(double x, double z, float radius, bool turf = false) => Each(x, z, radius + 2, radius + 2, true, true, new Filled(radius, turf));
 
+    /// <summary>v0.3.10 (v0310-strip): the ground along x0, z0 to x1, z1 made a plane, half metres to each side, from height h0 to h1 (above sea level); beyond it, over side metres, it runs back to the
+    /// ground there is. Trenches under it close, and it is bare earth. Pieces laid end to end on one plane meet without a step. Not more than 30 m up or down from the untouched land.</summary>
+    public void Level(float x0, float z0, float x1, float z1, float half, float h0, float h1, float side)
+    {
+        double x = ((double)x0 + x1) / 2, z = ((double)z0 + z1) / 2; var d = new Vector2(x1 - x0, z1 - z0); var len = d.Length(); d = len < 0.01f ? Vector2.UnitX : d / len; var out1 = side + half; var along = len / 2 + side;
+        Each(x, z, MathF.Abs(d.X) * along + MathF.Abs(d.Y) * out1, MathF.Abs(d.Y) * along + MathF.Abs(d.X) * out1, true, true, new Levelled(this, x, z, d, len / 2, half, side, (h0 + h1) / 2, len < 0.01f ? 0 : (h1 - h0) / len));
+    }
+
     /// <summary>A heap of dug earth.</summary>
     public void Mound(double x, double z, float radius, float height) => Each(x, z, radius * 1.5f, radius * 1.5f, false, true, new Mounded(radius, height));
 
@@ -508,6 +516,17 @@ public sealed partial class Earth : ILoaded
             if (trench < NoTrench) trench = Math.Min(NoTrench, Math.Max(trench, radius - far + TopHalf));
             if (keep >= 1 && trench == old) return;
             shape = PackShape(Rise(shape) * keep + (1 - keep) * (0.08f + Fine(ix, iz) * 0.07f), trench); soil = turf ? Faded(soil, keep) : Most(soil, 1 - keep, 1 - keep, 0, 0);
+        }
+    }
+
+    private readonly struct Levelled(Earth earth, double x, double z, Vector2 dir, float along, float half, float side, float mid, float rise) : ITouch
+    {
+        public void At(ref uint shape, ref uint soil, float dx, float dz, int ix, int iz)
+        {
+            var t = dx * dir.X + dz * dir.Y; float over = MathF.Max(0, MathF.Abs(t) - along), wide = MathF.Max(0, MathF.Abs(dz * dir.X - dx * dir.Y) - half); var off = MathF.Sqrt(over * over + wide * wide);
+            if (off > side) return; var take = off <= 0 ? 1 : 1 - Ramp(0, side, off); if (take <= 0) return;
+            var to = Math.Clamp(mid + t * rise - earth.Base(x + dx, z + dz), -30, 30); var was = Rise(shape);
+            shape = PackShape(was + (to - was) * take, take >= 0.5f ? NoTrench : Trench(shape)); soil = Most(soil, take, take * 0.8f, 0, 0);
         }
     }
 

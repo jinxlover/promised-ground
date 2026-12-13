@@ -17,6 +17,7 @@
       "bug_lych": {"name": "Pit bug", "does": "Lies under worn ground."},
       "bug_verger": {"name": "Hill bug", "does": "Fills trenches."},
       "bug_mourner": {"name": "Bomber bug", "does": "Drops stones on guns."},
+      "bug_snuffer": {"name": "Rocket bug", "does": "Shoots down aircraft."},
       "gun_truck": {"name": "", "does": "Fires rockets in salvos."},
       "ox": {"name": "", "does": "Battle tank."},
       "gun_tank": {"name": "", "does": "Howitzer on tracks."},
