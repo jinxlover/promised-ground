@@ -193,11 +193,12 @@ public sealed partial class BattleSim
     {
         ref var c = ref _craft[k]; if (c.Held < _d.Craft.Hold + _d.Craft.Dry) return false; var a = CraftKindOf(c); var now = _tick * Dt;
         if (c.Aim == CraftAim.Land) { if (c.Leg < 2 && StripAt(c.Strip) is var on and >= 0) { StripFrom(_strips[on], c.AimX, c.AimZ, out var x0, out _, out _); StripFrom(_strips[on], c.AimToX, c.AimToZ, out var x1, out _, out _); var left = TouchesIn(c, a); StripTaken(on, c.Number, true, now + left, x0, x1, now + left + RollsOut(c, a)); } return true; }
-        if ((_tick + k) % ISimView.TicksPerSecond != 0) return true; var need = LandRoll(c, a); var s = -1; float from = 0, to = 0; for (var j = 0; j < _strips.Length; j++) { if (_strips[j].Number == 0) continue; StripRun(_strips[j], out var r0, out var r1); if (r1 - r0 < need * 0.5f || s >= 0 && r1 - r0 <= from - to) continue; s = j; from = r1; to = r0; }
+        if ((_tick + k) % ISimView.TicksPerSecond != 0) return true; var need = LandRoll(c, a); var s = -1; float from = 0, to = 0; for (var j = 0; j < _strips.Length; j++) { if (_strips[j].Number == 0) continue; StripRun(_strips[j], out var r0, out var r1); if (r1 - r0 < need * 0.5f || s >= 0 && r1 - r0 <= to - from) continue; s = j; from = r0; to = r1; }
         if (s >= 0)
         {
-            ref readonly var t = ref _strips[s]; if (from - to < need) to = MathF.Max(0, from - need); StripPlace(t, from, 0, out var x, out _, out var z); StripPlace(t, to, 0, out var tx, out _, out var tz);
-            if (!CanComeIn(a, new(x, z), new(tx, tz))) { (x, z, tx, tz) = (tx, tz, x, z); (from, to) = (to, from); } if (CanComeIn(a, new(x, z), new(tx, tz)))
+            ref readonly var t = ref _strips[s]; StripFrom(t, t.X, t.Z, out _, out _, out var length); float r0 = from, r1 = to, x = 0, z = 0, tx = 0, tz = 0; var can = false;
+            for (var way = 0; way < 2 && !can; way++) { (from, to) = way == 0 ? (r1, MathF.Max(0, r1 - need)) : (r0, MathF.Min(length, r0 + need)); StripPlace(t, from, 0, out x, out _, out z); StripPlace(t, to, 0, out tx, out _, out tz); can = CanComeIn(a, new(x, z), new(tx, tz)); } // toward the home end if the map lets it; it always touches on what is whole
+            if (can)
             {
                 if (t.Rolls != 0 && t.Rolls != c.Number) { if (CraftAt(t.Rolls) is var o and >= 0 && _craft[o].Aim == CraftAim.Land && _craft[o].Leg == 0) StripLeft(s, t.Rolls); else return true; } if (now < t.NextAt) return true; // in a moment
                 LetStripGo(c); c.Strip = t.Number; c.Wait = CraftWhy.None; LandCraft(k, x, z, tx, tz); var left = TouchesIn(c, a); StripTaken(s, c.Number, true, now + left, from, to, now + left + RollsOut(c, a)); return true;

@@ -91,7 +91,7 @@ public sealed partial class BattleSim
     private void CraftMade(Structure s, BattleData.MakeData m)
     {
         var row = CraftRow(m.Name); var h = HangarAt(s.Number); var b = h < 0 ? -1 : BuildingBay(h); if (b < 0 && h >= 0) b = FreeBay(h); var k = -1; if (b >= 0) _bays[h * 2 + b].State = BayState.Empty;
-        if (row >= 0 && b >= 0) { ref readonly var g = ref _hangars[h]; var kind = (CraftKind)row; var p = BayPoint(g, b, ParkAt(kind)); k = RaiseCraft(kind, p.X, p.Y, g.Yaw); if (k >= 0) { GiveBay(k, h, b); _bays[h * 2 + b].State = BayState.Ready; } } if (k < 0) PayBack(s.Side, m.Cost, 1, s);
+        if (row >= 0 && b >= 0) { ref readonly var g = ref _hangars[h]; var kind = (CraftKind)row; var p = BayPoint(g, b, ParkAt(kind)); k = RaiseCraft(kind, p.X, p.Y, g.Yaw); if (k >= 0) { GiveBay(k, h, b); _bays[h * 2 + b].State = BayState.Waiting; /* coal, belts and its load come first: BayWorks */ } } if (k < 0) PayBack(s.Side, m.Cost, 1, s);
     }
 
     // ---- Its way there

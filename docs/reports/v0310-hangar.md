@@ -1,74 +1,97 @@
 # v0310-hangar (issue 77)
 
-Plan 20, 4.5 to 4.8. **First half done; the second half is listed below.** Code: `War/BattleSim.War.Hangar.cs` (the building), `War/BattleSim.War.HangarBays.cs` (bays, making, the way in).
-**Hidden:** its `war.json` row has `canBuild` false and no page, so no hangar can stand and no aircraft can be made. The game plays as before. **Built and read, never run.**
+Plan 20, 4.5 to 4.8. **Both halves are in.** Code in `War/`: `BattleSim.War.Hangar.cs` (the building), `...HangarBays.cs` (bays, making, the way in), `...HangarLoads.cs` (loading, mending, the labourers, fire), `...StripQueue.cs` (the way out, who goes
+first), `...HangarMind.cs` (where the computer puts one).
+**Hidden:** airstrip and hangar have `canBuild` false, the five research rows have `hidden` true. The game plays as before. **Built and read, never run.**
 
 ## What works
-- **Placing:** `Build` with the hangar's kind, anywhere near a strip's long side: the rules move it to the nearest piece and side, front toward the strip. `CanBuild` answers with that place (`Snapped`, `SnapX`, `SnapZ`, `SnapYaw`), also when it says no. Wall to wall, one to a piece, either side.
-  Refused: "Put it beside an airstrip", "Lay the airstrip here first", "No room for more", "That is coming down", and the strip's own words ("Too steep", "Ore here", "In the way"...) for its lane, apron and floor. Influence isn't asked and it gives none.
-- **Its ground:** when work begins the lane is laid from the home end, a piece every 4 ticks, without a gap; then apron and floor, one Level operation of 30 x 42 m in the strip's plane. Its earth counts as work. Nothing else is built on the apron, no road or rut there.
-  A hole on apron or floor counts as a hole in the lane beside that piece: the strip's menders fill it and level it all again.
-- **Its walls:** four blocks (between the bays, two sides, the bank behind), from the model. The bays are open in front: men, bugs, shots and looks go in. The walls wait for the ground. Its ruin is the same four, low.
-- **Two bays** (0 at -X, one bar on the roof). Each aircraft's place is the model's `parkZ`.
-- **Its own store:** 120 shells, 80 coal, 24 rockets (after Rocketry). Labourers fill it from the nearest store, tipping from behind the bank. Nothing is used from it yet.
-- **3 labourers** wait before the end of the middle wall. They do nothing yet.
-- **Made there:** `sparrow`, `billygoat`, `lifter_mach_1`, the last rows of `makes`. Queue, repeat and taking back as at a Muster hall, one at a time. A paid one holds an empty bay until it is done. "No empty bay", "Needs homes", and "Kept for an aircraft outside": one without a bay goes before a new one.
-- **An aircraft with no bay** gets the first free one (its own strip's before others), once a second. One that needs a run only gets one at the strip it stands at; one in the air, or that rises straight up, gets any.
-- **It goes there by itself:** off the plate over the link at home (or straight across), along the lane, onto the apron, turned, drawn in backwards by the winch. It stops for another before it; one at a time turns on an apron. While it is on the plate nobody else gets the strip.
-  With no bay, or a hole in the lane, it clears the plate and waits on the shoulder, on the side without a lane if there is one; from there it takes the strip to itself to cross. One that rises straight up lands on the apron before its bay; if it stands far off, whole and idle, it flies home.
-- **It falls:** what stands in its bays is hurt (`falls` 1,200: a Sparrow is lost, a whole Billygoat or Lifter Mach 1 just lives), what is on the apron or out lives and looks for a bay.
-- **Deconstruct** is refused with an aircraft in it, on its way in, or being made. One that is coming down takes nobody in.
-- **`CraftFixLoad`** keeps the load for a Sparrow (0 to 7), and it goes with it to another bay. Nothing hangs it yet.
-
-## Left: the second half
-1. **Loading and the turn-round:** crew's choice or `BaySlot.Fixed`, prices from `craftLoads`, coal a flight, `loadTime`, `beltTime`, `clinkerTime`, `crews` (fewer labourers slower, none nothing), boxes. Use the store as a gun uses its stack (`Has` less, `Out` more). One bay never waits for the other.
-   States Loading and Mending: `BaysNow` sets the state each second and knows only Ready (whole), Waiting (hurt) and Out: extend it there.
-2. **Mending** (`craft.mend`), and then `EnginesOut` = 0: nothing else sets it back.
-3. **The labourers at work** with the clips (`HangBomb`, `PushTrolley`, `TurnWinch`, places in `hangar.place`) and a `BodyJob` with its word. The winch clip and the model's winch don't agree yet (`v0310-clips.md`): look at the newest `hangar.place`.
-4. **Who goes first** (`CraftMayLand`, take-offs), the way out to the strip, `StripSlot.Rolls` through `StripAsk` and `StripTaken`, a wait for one that comes in along the lane.
-5. **Burning:** it can burn as any building does (`Burnable`); more with coal and shells in it, and what that does to the aircraft inside, isn't there.
-6. **The five researches** and the computer's list (`humanAi.research`), `needs` of the hangar and the three makes. There is no way yet to hide a research card: rows put in now would show.
-7. An aircraft that set down hit in the field stays there (it holds a bay, "Hit, setting down"): who mends it there is open.
+- **Placing:** `Build` near a strip's long side: the rules move it to the nearest piece and side. `CanBuild` answers with that place (`SnapX`, `SnapZ`, `SnapYaw`), also when it says no. Wall to wall, one to a piece, either side.
+- **Its ground:** the lane is laid from the home end without a gap, then apron and floor, one Level operation in the strip's plane. The strip's menders fill its holes.
+- **Walls:** four blocks from the model; the bays are open in front.
+- **Store:** 120 shells, 80 coal, 24 rockets, filled by carriers from behind.
+- **Made there:** `sparrow`, `billygoat`, `lifter_mach_1` (queue, repeat, taking back). A paid one holds an empty bay. New ones are empty: they are coaled and loaded first.
+- **The way in:** off the plate, along the lane, onto the apron, drawn in backwards. Without a bay: the first free one.
+- **Work in a bay**, one piece at a time, each paid from the store when it begins: mended (15 health a second, engines lit again), coal, clinker boxes, the cannon's belts, the load. **The two bays never wait for each other.**
+  With fewer labourers slower, with none nothing is done. What can't be paid is passed over and the rest goes on; the bay then says "No shells", "No coal", "No rockets", "Not enough iron", "No labourers" or "On fire".
+- **The load:** the one the player fixed; else one a strike asked for; else what hangs there; else the one of the mix there is too little of (`craftLoads` `mix`: bombs 3, small 2, rockets 2, fire 1, smoke 1). The crew never hang the big bomb by themselves.
+  A load taken off goes back to the store.
+- **Short strip:** one pass under the wings and no big bomb. A strip hit so that 420 m are left: the crew take one pass off. With nothing open at all they leave it as it is until the strip is mended.
+- **A Billygoat:** 30 shells fill its gun, then its 12 rockets. A Lifter Mach 1: coal and boxes.
+- **The way out** (`SendsOut`): bay, apron, lane, onto the plate at the link, turned, run. The next rolls onto the plate as soon as the one before has begun its run, so they start 8 s apart. One that rises straight up leaves from the apron, strip or no strip.
+- **Who goes first:** coming in hurt or out of coal; coming in after 60 s of waiting; leaving for an order of the player's; coming in; leaving for anything else. Lane and link take only one way at a time: nobody leaves its apron while one comes in, nobody
+  lands while one is on the lane. One still far out goes round again when the order lets another before it.
+- **One ready Sparrow waits beside the strip's head** (plan 3.3), on the side without a lane, nose to the strip. With lanes on both sides there is no room: it stays in its bay. It goes in when something is to be done to it, when the strip is cut, or when our side
+  sees Bomber bugs within 1,500 m.
+- **No strip to come home to:** it circles. 180 s: out of coal, it goes first. 60 s later it comes down on the longest whole run if that is half of what it needs (holes after it hurt it), else beside the strip: lost. With a load too heavy for what is whole, it
+  drops it, unarmed. The others take any apron, or the ground by the ship.
+- **Fire:** a full coal store makes it burn twice as fast; the coal burns away; what stands inside loses 30 health a second. Loading stops. Only fire that reaches the store at the back lights it, so a burning aircraft doesn't burn the one in the next bay.
+- **It falls:** what is inside is hurt (1,200), what is out lives and looks for a bay. Its slot is free at once. Deconstruct is refused with an aircraft in it, on its way in, or being made.
+- **A wreck** on lane, apron or floor is marked for the labourers; nobody rolls into it, and that bay is not free.
+- **One that set down hit in the field** is patched by its own crew (5 health a second, to 60 %), then flies home.
+- **The labourers work:** two at the winch while one is drawn in; a trolley pushed from the store; two men hanging a bomb together; mending. Their job says "Loading an aircraft" or "Mending".
+- **Research** (last rows of `makes`): `flying`, `lifters`, `gunships`, `heavy_bombs`, `ground_crews`. Airstrip and hangar need `flying`. Loads have `needs` of their own. The computer's lists have the five and two hangars; it puts one at the piece nearest the home end.
 
 ## For the tracks that come after
-- **An aircraft that stands outside its bay with `Task` None goes in by itself, within a second.** Whoever keeps one on the ground outside (a trip, one that waits beside the strip) gives it its Task before it stands. Whoever gives it a way over the ground sets `CraftSlot.Goes` to Nowhere first.
-- `InBay(craft, hangar)`: it stands in its bay. `BayPoint(hangar, bay, metres out)`: a point on a bay's line. `GiveBay` and `LoseBay` are the only places that pair an aircraft with a bay.
-- `HangarBeside(hangar, out strip, out piece, out side)`: ask it each time; pieces count anew when the strip grows at home.
-- **lift:** a Lifter Mach 1 lands through `CraftPad` only when it goes home. After any other landing `CraftCame` does nothing while it has a Task.
-- **strike:** a new aircraft stands `Parked`, `Load` Crew, its bay Ready. `CraftSlot.Strip` is the hangar's strip, or the one it landed on.
-- **picture:** hangar at the building's place and yaw; apron and lane from the strip; craft inside by their own place. Each bay's heaps: `CopyStore`. One box of goods beside it (`PlaceView.Holds`) must not be drawn. `StripNow.Right` and `Left` are the lane's pieces.
-- **hand:** set `canBuild`, page and slot. Draw the ghost at `SnapX`, `SnapZ`, `SnapYaw`. Deconstruct on a held hangar marks nothing: say "Aircraft inside". R does nothing to it. Its panel is the plain one until then.
-- **bugs and minds:** its worth as a target is any building's.
+- **strike, cover, lift, asks: `SendsOut(k, x, z, called)`** is the only way off the ground from a bay. It needs coal, its engines and 60 % health; look at `Load`, `Passes` and `Belts` yourself. False: it can't. Give it its Task too. `CraftStays(k, why)` (a hook to fill, one
+  implementation, strike's file) says it could not leave after all; its Task is emptied right after. `called` false: lets all others before it (Keep up).
+- **Take passes:** `Belts` (cannon) and `Passes` (under the wings) go down by one a pass; with the last one set `Load` to `Crew`. A Billygoat's `Rounds` and `Rockets` are cover's to take. `LoadOpen(load)`, `PassesFor(c, load)`, `CannonPasses`.
+- **strike:** ready is `BayState.Ready` (also the one beside the strip: take it first). `LeavesIn(k)`: seconds to lift-off; `ReadyIn(k, load)`: seconds of loading; `HangsFor(load, begin, out k)`: "Hanging fire bombs, 25 s", and begins it.
+- **asks (Keep up):** its coal, 4 a minute, comes from the store with `GoodsMove(hangar, (0, coal, 0, 0), 1)`; ask `ShortOf` first. Ready ones leaving when Bomber bugs come is yours; the one beside the strip goes into its bay then.
+- **All:** an aircraft that stands outside with Task None goes in by itself within a second. Before you give one your own way over the ground set `Goes` to Nowhere. A flight takes all its coal at lift-off (`OffGround`).
+- **lift:** it may rise again in the field without coal; only leaving home asks for it. The crew patch a hurt one there.
+- **picture:** `BayNow.Job` and `Part` say what is done. Trolley: before the man while his act is PushTrolley, then where he left it. In the hangar's frame, bay at x = -7.3 or 7.3, s its outer side, v the aircraft's middle (2.5, 3.35, 0.88): his feet end at
+  wing load (x - s 2.75, v - 5.6); big bomb (x, v - 5.5), its trolley then goes under the bay by `Part` 0.45 on; belts (x - s 2.2, v + 3.6); coal (x + s 1.6, v - 4.4). Winch: two men behind it; it turns while the aircraft's Speed is over 0 in its bay.
+  Don't draw `PlaceView.Holds` beside a hangar. Newest model places: art-field's `build_hangar.py`; carriers still tip on the ground behind the bank, not from the stair.
+- **hand:** set `canBuild`, page and slot of `airstrip` and `hangar`, and **take `"hidden": true` out of the five research rows**. The ghost could show 5 s more for each piece from the home end. Words for a bay: `Why`. Deconstruct on a held hangar marks nothing: say "Aircraft inside".
+- **Spectate:** `humansKnow` needs `flying` (and `gunships`, `lifters`).
+- **bugs and minds:** the strip, what the computer makes there (its `makes` list knows only the ship) and how it flies are yours.
+- **icons:** `flying`, `lifters`, `gunships`, `heavy_bombs`, `ground_crews`.
 
 ## Report lines (files of others)
-- `WarView.cs`: `Purpose.Hangar`, `Made.Craft`, `BayNow.Fixed` (each at its end). `CraftSlots.cs`: `CraftSlot.Goes`, fields of `HangarSlot`. `docs/ONLINE.md` 16. Protocol stays 9.
-- `AirstripPlace.cs`: hangars of one strip stand wall to wall; aprons are taken ground; lanes laid already aren't asked again; the earth of every missing lane piece counts; a longer strip leaves room for an outline's lane. `Airstrip.cs`, `AirstripHurt.cs`, `AirstripAsk.cs`: holes, roads, bug works and Deconstruct
-  know the hangar's ground; an aircraft on its way off the plate keeps others off it.
-- `Craft.cs`, `CraftFly.cs`: `CraftAim.Winch`. `War.cs`, `Husks.cs`: `StandBlock` in place of one box (five calls). `Build.cs`: the snap, the question, its work, `WhyNot(make, building)`, `CraftMade`. `View.cs`: the reason in a queue. `Haul.cs`: crewed, where they stand, filling it, from behind only.
-  `Supply.cs`: its room. `Influence.cs`: needs none. `V0310Data.cs`, `strip.json`: `snap`, `winch`, `falls`. `war.json`: the rows. `settings.json`: their lines.
-- Places from the model (bays, walls, `parkZ`) are constants at the top of `Hangar.cs`, not settings: they go with the model.
+- Second half: `CraftSlots.cs` (end of `CraftSlot` and `BaySlot`, `BayWait`). `WarView.cs`: `BayJob`, `BayNow.Job` and `Part`. `View.cs`: `BodyJob.LoadingAircraft`. `V0310Data.cs`, `craft.json`, `strip.json`, `war.json`, `settings.json`, `interface.json`: numbers, rows,
+  words (`craft.mend` can no longer be set to 0). `Craft.cs`: `HomeStep` (waiting, out of coal, too heavy). `CraftFly.cs`: one pass counts as light; coal and waiting at lift-off and landing. `CraftDown.cs`: `Passes`. `Burning.cs`: what lights a hangar. `Haul.cs`, `HandJobs.cs`: a
+  labourer anywhere in the hangar counts as there; his work. `WarData.cs`, `View.cs` of the war, `Build.cs`, `Research.cs`, `HumanMind.cs`: `hidden`. `HumanPlan.cs`: the place. `docs/ONLINE.md` 16. Protocol stays 9.
+- First half: `WarView.cs`, `CraftSlots.cs`, `Airstrip*.cs`, `Craft.cs`, `CraftFly.cs`, `War.cs`, `Husks.cs`, `Build.cs`, `View.cs`, `Haul.cs`, `Supply.cs`, `Influence.cs`, `V0310Data.cs`, `strip.json`, `war.json`, `settings.json`.
+- Places from the model are constants in the code, not settings: they go with the model.
+
+## Chosen here
+- Clinker boxes cost nothing (it is our own ash). Mending costs labour only.
+- A landing holds the strip from when it is booked, about 40 s before it touches: the two would meet head on. So landings cost the strip more than the plan's 20 s.
+- One stuck on the lane or before the strip for 60 s goes back in.
+- If the pieces by the lane are broken but enough is whole further out, it rolls past the hole to get there. No harm is done to it at that pace.
 
 ## Checked
-Release build: 0 errors, 18 warnings, as main. Number check: the same 266 old faults, none about this. Save check: the one old fault (`s_postsFull`). **Not run:** tests and the game. Old saves: the named lists only grew at their ends.
-**Cost a tick:** 32 slots looked at, 64 aircraft while one is on its way. Once a second: each aircraft outside looks at the hangars; a store that wants a load goes once through the buildings for each good. Nothing is allocated.
+Release build: 0 errors, 18 warnings, as main. Number check: the same 266 old faults, none about this. Save check: the one old fault (`s_postsFull`). **Not run:** tests and the game. Old saves of the war are refused only if a named list changed: ours grew at their ends.
+**Cost a tick:** 32 slots, 64 aircraft while one is on its way. Once a second: each hangar looks through the labourers, each bay at 64 aircraft and 64 bays while a load is chosen, wrecks only if there are any. Nothing is allocated.
 
 ## Every new array, and the line that clears it
 No new array. New fields in slots that are cleared whole:
 
 | What | Kept by | Cleared by |
 |---|---|---|
-| `HangarSlot` `Strip`, `At`, `X`, `Z`, `Yaw`, `Earth`, `Levelled` | hangar slot | `FreeHangar`: `TakeHangar`, `HangarFell` (fallen, taken down, outline cancelled), `StepHangars` when its building is gone |
-| `_bays[]` | bay 2k, 2k + 1 | `FreeHangar`; `FreeCraft` (its aircraft is lost); `LoseBay`; `BayIsPaid` and `CraftMade` for State Building |
+| `HangarSlot` `Strip`, `At`, `X`, `Z`, `Yaw`, `Earth`, `Levelled` | hangar slot | `FreeHangar`: `TakeHangar`, `HangarFell`, `StepHangars` when its building is gone |
+| `BaySlot`, all of it (also `Job`, `Done`, `Time`, `Paid`, `Hangs`, `Want`, `Wait`) | bay 2k, 2k + 1 | `FreeHangar`; `FreeCraft` (its aircraft is lost); `LoseBay` (what was paid goes back first); `GiveBay` writes it whole |
+| `BaySlot` work in hand | bay | `JobStops`: it leaves, the hangar burns or is doomed, the load changes; `BayWorks` when done |
+| `BaySlot.Want` | bay | `BayWorks` once it flies; `CraftFixLoad` |
 | `CraftSlot.Hangar`, `Bay` | aircraft | `FreeHangar`, `LoseBay`, `FreeCraft` |
-| `CraftSlot.Goes` | aircraft | `StopsHere`, `CraftCame`, `FreeCraft` |
-| a paid make (`Structure.Paid`, `Part`, `Queue`) | building | as before: its building's place |
+| `CraftSlot.Goes` | aircraft | `StopsHere`, `StaysHere`, `CraftCame`, at its run; `FreeCraft` |
+| `CraftSlot.Passes`, `Belts`, `Rounds`, `Rockets` | aircraft | who fires; `CraftHurt`, `LoadTooHeavy` (`Passes`); `FreeCraft` |
+| `CraftSlot.Coal`, `Called`, `Beside`, `Held` | aircraft | `OffGround`; `StaysHere`; `Stopped` (`Held`); `FreeCraft` |
+| `CraftSlot.OutSince`, `RunX`, `RunZ`, `RunBack` | aircraft | written before each use; `FreeCraft` |
+| `StripSlot.Rolls` and its times | strip, names an aircraft | `StripLeft` through `LetStripGo`: lift-off, `StaysHere`, stopped, lost |
+| a labourer's place and work (`Task.Other` from `HangarWork` on) | body | his next Task: `Unwork`, `Toward`, `HandSent`; read only while he works at a hangar (`WorksAt`) |
+| a paid make | building | as before |
 | its blocks in the Footing (`HangarKeys`) | building slot | `Wreck` and `RuinEnds` through `StandBlock` |
 
 `HangarClears` is not implemented: there is nothing for it to clear.
 
 ## For DEV_NOTES
-- A building that isn't one box: `StandBlock` (`Hangar.cs`). Every block but the first stands by a key of its own (`HangarKeys`), as a wall's cribs do, with the building's place as owner.
-- A building that snaps: answer `CanBuild` with `Snapped` and the spot, and move the order in `GiveWar` (`HangarSnapped`), so the ghost, a guest and the rules agree.
+- A building that isn't one box: `StandBlock` (`Hangar.cs`). Every block but the first stands by a key of its own, with the building's place as owner.
+- A building that snaps: answer `CanBuild` with `Snapped` and the spot, and move the order in `GiveWar` (`HangarSnapped`).
 - `StepCraft` writes `Was` from where an aircraft is, after `StepHangars`: move an aircraft only inside `FlyCraft` (a `CraftAim` of its own), or the picture shows it jumping.
-- A make that needs a place at its building: `WhyNot(make, building)`. Without a building it gives only the general reasons (the list of makes).
+- A make that needs a place at its building: `WhyNot(make, building)`. Without a building it gives only the general reasons.
 - `CraftCame` is called after every landing, out in the field too.
+- An aircraft leaves with `SendsOut`, never with `RollCraft` straight: the lane is one way at a time, and who goes first is asked there.
+- `Laden` is "something hangs under it"; `Heavy` is "it needs the long run".
+- A row of `makes` with `"hidden": true` can't be made, learnt or seen by anybody (`MakeInfo.Side` Nobody); its place in the list stays, as orders name makes by place.
+- A labourer who should do something special at his works: `HandSent` puts place, way and act in his Task; no list by body is needed. Two who must move together get their code in the same second.

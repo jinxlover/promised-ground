@@ -41,7 +41,7 @@ public sealed partial class BattleSim
             case BayJob.Coal: return (0, Math.Max(0, CraftKindOf(c).Coal), 0, 0);
             case BayJob.Belts: load = CraftLoad.Cannon; break;
             case BayJob.Hang or BayJob.TakeOff: break;
-            case BayJob.Rounds: var v = _d.Cover; return ((int)MathF.Ceiling(Math.Max(0, v.Shells) * Math.Clamp(1 - c.Rounds / (float)Math.Max(1, v.Rounds), 0, 1)), 0, RocketsOpen() ? Math.Max(0, v.Rockets - c.Rockets) : 0, 0);
+            case BayJob.Rounds: var v = _d.Cover; return c.Rounds < v.Rounds ? ((int)MathF.Ceiling(Math.Max(0, v.Shells) * Math.Clamp(1 - c.Rounds / (float)Math.Max(1, v.Rounds), 0, 1)), 0, 0, 0) : (0, 0, Math.Max(0, v.Rockets - c.Rockets), 0); // first its gun, then its pods: one never waits for the other's goods
             default: return default;
         }
         return LoadRow(load) is { } r ? (r.Shells, r.Coal, r.Rockets, r.Iron) : default;
@@ -66,12 +66,11 @@ public sealed partial class BattleSim
     {
         ref readonly var c = ref _craft[k]; if (y.Want == CraftLoad.Cannon || y.Want != CraftLoad.Crew && LoadOpen(y.Want) && PassesFor(c, y.Want) > 0) return y.Want; if (y.Fixed == CraftLoad.Cannon || y.Fixed != CraftLoad.Crew && LoadOpen(y.Fixed) && PassesFor(c, y.Fixed) > 0) return y.Fixed;
         if (Laden(c) && c.Passes > 0 && PassesFor(c, c.Load) > 0) return c.Load; if (s is null) return CraftLoad.Crew; if (y.Job == BayJob.Hang) return y.Hangs;
-        var best = CraftLoad.Crew; var least = float.MaxValue; var paid = false;
+        Span<int> have = stackalloc int[8]; have.Clear(); for (var j = 0; j < _craft.Length; j++) if (j != k && _craft[j].Number != 0 && _craft[j].Passes > 0 && Laden(_craft[j])) have[(int)_craft[j].Load]++; // how many have each already, or get it now
+        for (var j = 0; j < _bays.Length; j++) if (_bays[j].Job == BayJob.Hang && _bays[j].Craft != c.Number && CraftAt(_bays[j].Craft) is var o and >= 0 && _craft[o].Passes == 0) have[(int)_bays[j].Hangs & 7]++; var best = CraftLoad.Crew; var least = float.MaxValue; var paid = false;
         for (var l = CraftLoad.Bombs; l <= CraftLoad.BigBomb; l++)
         {
-            if (LoadRow(l) is not { Mix: > 0 } r || !LoadOpen(l) || PassesFor(c, l) <= 0) continue; var pays = ShortOf(s, JobPrice(BayJob.Hang, c, l)) == BayWait.None; if (paid && !pays) continue; var have = 1; for (var j = 0; j < _bays.Length; j++) if (_bays[j].Craft != 0 && _bays[j].Craft != c.Number && CraftAt(_bays[j].Craft) is var o and >= 0 && NeedsRun(CraftKindOf(_craft[o]))
-                && (_craft[o].Passes > 0 ? _craft[o].Load : _bays[j].Job == BayJob.Hang ? _bays[j].Hangs : CraftLoad.Crew) == l) have++;
-            var share = have / (float)r.Mix; if (pays && !paid || share < least) { least = share; best = l; paid = pays; }
+            if (LoadRow(l) is not { Mix: > 0 } r || !LoadOpen(l) || PassesFor(c, l) <= 0) continue; var pays = ShortOf(s, JobPrice(BayJob.Hang, c, l)) == BayWait.None; if (paid && !pays) continue; var share = (have[(int)l] + 1) / (float)r.Mix; if (pays && !paid || share < least) { least = share; best = l; paid = pays; }
         }
         return best;
     }
@@ -81,12 +80,14 @@ public sealed partial class BattleSim
     private BayJob NextJob(int k, in BaySlot y, Structure? s, out CraftLoad hangs, out BayWait wait)
     {
         ref readonly var c = ref _craft[k]; var a = CraftKindOf(c); hangs = CraftLoad.Crew; wait = BayWait.None; if (!Whole(c)) return BayJob.Mend; if (!c.Coal && Pays(BayJob.Coal, c, CraftLoad.Crew, ref wait)) return BayJob.Coal; if (c.Boxes < a.Boxes) return BayJob.Box;
-        if (c.Kind == CraftKind.Billygoat) return (c.Rounds < _d.Cover.Rounds || RocketsOpen() && c.Rockets < _d.Cover.Rockets) && Pays(BayJob.Rounds, c, CraftLoad.Crew, ref wait) ? BayJob.Rounds : BayJob.None;
+        if (c.Kind == CraftKind.Billygoat) return RoundsLeft(c) > 0 && Pays(BayJob.Rounds, c, CraftLoad.Crew, ref wait) ? BayJob.Rounds : BayJob.None;
         if (!NeedsRun(a)) return BayJob.None; var want = LoadFor(k, y, s); hangs = want; var passes = PassesFor(c, want); if (Laden(c) && c.Passes > 0 && (want != CraftLoad.Crew && want != c.Load || c.Passes > passes && want == c.Load)) { hangs = c.Load; return BayJob.TakeOff; }
         if (c.Belts < CannonPasses && Pays(BayJob.Belts, c, CraftLoad.Cannon, ref wait)) return BayJob.Belts; if (want > CraftLoad.Cannon && c.Passes < passes && Pays(BayJob.Hang, c, want, ref wait)) return BayJob.Hang; return BayJob.None;
         bool Pays(BayJob job, in CraftSlot c, CraftLoad load, ref BayWait wait) { if (s is null) return true; var what = ShortOf(s, JobPrice(job, c, load)); if (wait == BayWait.None) wait = what; return what == BayWait.None; }
     }
 
+    /// <summary>A Billygoat's fillings still to do: its gun, its pods (once rockets can be made).</summary>
+    private int RoundsLeft(in CraftSlot c) => (c.Rounds < _d.Cover.Rounds ? 1 : 0) + (RocketsOpen() && c.Rockets < _d.Cover.Rockets ? 1 : 0);
     /// <summary>Nothing is left to do to aircraft k, wherever it stands: whole, coaled, filled and hung as its bay wants it.</summary>
     private bool AllDone(int k) => BayOf(k) is var j and >= 0 && NextJob(k, _bays[j], null, out _, out _) == BayJob.None;
     /// <summary>The place in _bays of aircraft k's bay, or -1.</summary>
@@ -95,14 +96,14 @@ public sealed partial class BattleSim
     /// <summary>The seconds one piece of work takes with all the labourers there (mending: so many health a second, NextJob).</summary>
     private float JobTime(BayJob job)
     {
-        var d = _d.Craft; var t = job switch { BayJob.Coal => d.CoalTime, BayJob.Box => d.ClinkerTime, BayJob.Belts => d.BeltTime, BayJob.Hang => d.LoadTime, BayJob.TakeOff => d.OffTime, BayJob.Rounds => _d.Cover.Reload, _ => 0 }; return MathF.Max(0.5f, t * (GroundCrews ? Math.Clamp(d.Crews, 0.1f, 1) : 1));
+        var d = _d.Craft; var t = job switch { BayJob.Coal => d.CoalTime, BayJob.Box => d.ClinkerTime, BayJob.Belts => d.BeltTime, BayJob.Hang => d.LoadTime, BayJob.TakeOff => d.OffTime, BayJob.Rounds => _d.Cover.Reload / 2 /* its gun, and as long its pods */, _ => 0 }; return MathF.Max(0.5f, t * (GroundCrews ? Math.Clamp(d.Crews, 0.1f, 1) : 1));
     }
 
     /// <summary>The seconds until aircraft k is ready if load hangs under it (Crew: whatever its bay wants), with all the labourers there, from what it has on it now.</summary>
     private float ReadyIn(int k, CraftLoad load = CraftLoad.Crew)
     {
         var j = BayOf(k); if (j < 0) return float.MaxValue; ref readonly var c = ref _craft[k]; ref readonly var y = ref _bays[j]; var a = CraftKindOf(c); var t = Whole(c) ? 0 : MathF.Max(0, a.Health - c.Hp) / MathF.Max(1, _d.Craft.Mend); if (!c.Coal) t += JobTime(BayJob.Coal); t += Math.Max(0, a.Boxes - c.Boxes) * JobTime(BayJob.Box);
-        if (c.Kind == CraftKind.Billygoat) { if (c.Rounds < _d.Cover.Rounds || RocketsOpen() && c.Rockets < _d.Cover.Rockets) t += JobTime(BayJob.Rounds); }
+        if (c.Kind == CraftKind.Billygoat) { t += RoundsLeft(c) * JobTime(BayJob.Rounds); }
         else if (NeedsRun(a))
         {
             if (load == CraftLoad.Crew) load = y.Job == BayJob.Hang ? y.Hangs : LoadFor(k, y, HangarOf(j / 2)); t += Math.Max(0, CannonPasses - c.Belts) * JobTime(BayJob.Belts); var has = Laden(c) ? c.Passes : 0; var want = PassesFor(c, load); if (load == CraftLoad.Crew) want = has;
@@ -150,7 +151,7 @@ public sealed partial class BattleSim
             case BayJob.Coal: c.Coal = true; break;
             case BayJob.Box: c.Boxes++; break;
             case BayJob.Belts: c.Belts++; break;
-            case BayJob.Rounds: c.Rounds = _d.Cover.Rounds; if (RocketsOpen()) c.Rockets = Math.Max(c.Rockets, _d.Cover.Rockets); break;
+            case BayJob.Rounds: if (c.Rounds < _d.Cover.Rounds) c.Rounds = _d.Cover.Rounds; else c.Rockets = Math.Max(c.Rockets, _d.Cover.Rockets); break;
             case BayJob.Hang: if (c.Load != y.Hangs) { c.Load = y.Hangs; c.Passes = 0; } c.Passes++; break;
             case BayJob.TakeOff: GoodsMove(s, JobPrice(BayJob.TakeOff, c, c.Load), -1); if (c.Passes > 0) c.Passes--; if (c.Passes == 0) c.Load = CraftLoad.Crew; break;
         }
