@@ -62,6 +62,8 @@ public sealed class Mixer
         public float Elapsed;
         public OnePole2 Filter;
         public float GainL, GainR;
+        /// <summary>How much of it is its far take now (0..1).</summary>
+        public float FarW;
         public bool Stopping, Primed;
         /// <summary>A loop over <see cref="MaxLoops"/>: it keeps running silently.</summary>
         public bool Virtual;
@@ -686,16 +688,16 @@ public sealed class Mixer
         v.Loudness = gain / MathF.Max(envelope * duck, 1e-3f);
         if (v.Virtual)
             gain = 0f;
-        var farWeight = v.Far is not null && positional ? Spatial.FarWeight(distance) : 0f;
+        var farWeight = v.Far is not null && positional ? Spatial.FarWeight(c.Def, distance) : 0f;
         if (v.FadeFar && positional)
-            gain *= 1f - Spatial.FarWeight(distance);
+            gain *= 1f - Spatial.FarWeight(c.Def, distance);
         v.Filter.SetCutoff(positional ? Spatial.CutoffHz(distance) : 20000f, Rate);
         var (pl, pr) = Spatial.PanGains(positional ? Spatial.Pan(l, position) : c.Pan);
         float targetL = gain * pl, targetR = gain * pr;
         if (!v.Primed)
         {
             // A new voice starts at its level (its own attack is in the sound); after that levels glide per block.
-            (v.GainL, v.GainR, v.Primed) = (targetL, targetR, true);
+            (v.GainL, v.GainR, v.FarW, v.Primed) = (targetL, targetR, farWeight, true);
             if (v.Pos > 0)
                 (v.GainL, v.GainR) = (0f, 0f); // started part-way (a cut): fade in over the block, no click
         }
@@ -714,11 +716,14 @@ public sealed class Mixer
             }
             if (!loop && v.Pos >= near.Length && (far is null || v.FarPos >= far.Length))
                 return false;
-            var x = near.At(v.Pos, loop);
-            if (far is not null && farWeight > 0f)
-                x = x * (1f - farWeight) + far.At(v.FarPos, loop) * farWeight;
-            var y = v.Filter.Process(x);
             var k = (f + 1) / (float)Block;
+            // The distance filter works on the near take only (v0.3.10): a far take was recorded or made far off, and was dulled a second time here.
+            var y = 0f;
+            var w = v.FarW + (farWeight - v.FarW) * k;
+            if (w < 1f)
+                y = v.Filter.Process(near.At(v.Pos, loop)) * (1f - w);
+            if (w > 0f)
+                y += far!.At(v.FarPos, loop) * w;
             _mix[2 * f] += y * (v.GainL + (targetL - v.GainL) * k);
             _mix[2 * f + 1] += y * (v.GainR + (targetR - v.GainR) * k);
             v.Pos += nearStep;
@@ -731,6 +736,7 @@ public sealed class Mixer
         }
         v.GainL = targetL;
         v.GainR = targetR;
+        v.FarW = farWeight;
         v.Elapsed += Block / (float)Rate;
         return !v.Stopping;
     }

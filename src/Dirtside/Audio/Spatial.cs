@@ -27,8 +27,6 @@ public readonly record struct Listener(Vector3 Position, Vector3 Right, float Zo
 public static class Spatial
 {
     public static float SpeedOfSound => AudioData.Current.SpeedOfSound;
-    /// <summary>The far version starts to replace the near one here and has fully replaced it there (metres).</summary>
-    public const float NearEnd = 35f, FarFull = 140f;
 
     public static float Delay(float metres) => MathF.Max(metres, 0f) / SpeedOfSound;
 
@@ -38,19 +36,22 @@ public static class Spatial
     /// <summary>Low-pass cutoff for distance: air absorption and the ground soaking up the highs (Hz; 20 kHz close).</summary>
     public static float CutoffHz(float metres) => Math.Clamp(20000f * MathF.Exp(-MathF.Max(metres - 15f, 0f) / 260f), 700f, 20000f);
 
-    /// <summary>Weight of the far version (0 = only near, 1 = only far).</summary>
-    public static float FarWeight(float metres)
+    /// <summary>Weight of the far version (0 = only near, 1 = only far). v0.3.10: each sound has its own distances (<see cref="SoundDef.NearEnd"/>,
+    /// <see cref="SoundDef.FarFull"/>): one pair for all swapped a big shell for its far roll while it still burst in front of you.</summary>
+    public static float FarWeight(SoundDef def, float metres)
     {
-        var t = Math.Clamp((metres - NearEnd) / (FarFull - NearEnd), 0f, 1f);
+        var t = Math.Clamp((metres - def.NearEnd) / (def.FarFull - def.NearEnd), 0f, 1f);
         return t * t * (3f - 2f * t);
     }
 
-    /// <summary>Pan -1 (left) .. 1 (right) of a source seen from the listener (straight ahead or on top: 0).</summary>
+    /// <summary>Pan -1 (left) .. 1 (right) of a source seen from the listener: straight ahead, overhead or below is the middle. v0.3.10: the direction is taken
+    /// through the air. It was the ground direction only, so a craft passing overhead jumped from one ear to the other. Within ears.panNear metres
+    /// it goes evenly through the middle, so not even a sound through the ears themselves jumps.</summary>
     public static float Pan(Listener l, Vector3 source)
     {
+        var e = AudioData.Current.Ears;
         var d = source - l.Position;
-        d.Y = 0f;
-        return d.LengthSquared() < 1e-6f ? 0f : 0.85f * Vector3.Dot(Vector3.Normalize(d), l.Right);
+        return e.PanWide * Vector3.Dot(d, l.Right) / MathF.Max(d.Length(), e.PanNear);
     }
 
     /// <summary>Constant-power gains for a pan.</summary>

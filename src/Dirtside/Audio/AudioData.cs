@@ -4,8 +4,13 @@ using Dirtside.Assets;
 
 namespace Dirtside.Audio;
 
-/// <summary>A category's level (dB), its zoom curve (extra dB zoomed all the way out) and whether its sounds have a place.</summary>
-public readonly record struct CategoryLevel(float Db, float WideZoomDb, bool Positional);
+/// <summary>A category's level (dB), its zoom curve (extra dB zoomed all the way out), whether its sounds have a place, and (v0.3.10) what its sounds use when
+/// their own row says nothing: where near turns to far (metres).</summary>
+public readonly record struct CategoryLevel(float Db, float WideZoomDb, bool Positional, float NearEnd = 35, float FarFull = 140);
+
+/// <summary>v0.3.10: how the ears place a sound (data/audio.json "ears"): where near turns to far for a sound that says nothing of its own (metres), how far to one side
+/// a sound square to one side goes (0..1), and the metres within which that goes evenly through the middle.</summary>
+public sealed record EarsData(float NearEnd, float FarFull, float PanWide, float PanNear);
 
 /// <summary>The ducking bus: a big blast near the ears pushes the target categories down for a moment (data/audio.json "duck").</summary>
 public sealed record DuckData(float TriggerKg, float Within, float Db, float Attack, float Hold, float Release, string[] Targets);
@@ -115,6 +120,7 @@ public sealed class AudioData
     public float Rarity { get; private init; }
     /// <summary>A group's next take is never one of its last this many (fewer when the group has fewer takes).</summary>
     public int NoRepeat { get; private init; }
+    public required EarsData Ears { get; init; }
     public IReadOnlyDictionary<SoundCategory, CategoryLevel> Categories { get; private init; } = new Dictionary<SoundCategory, CategoryLevel>();
     public required DuckData Duck { get; init; }
     public required SwarmData Swarm { get; init; }
@@ -176,7 +182,9 @@ public sealed class AudioData
         {
             var p = new Reader(from);
             var root = p.Object(doc.RootElement, "the file");
-            var cats = new Dictionary<SoundCategory, CategoryLevel>();
+            var ej = p.Child(root, "ears", "the file");
+            var ears = new EarsData(p.Number(ej, "nearEnd", "ears", 35, 0), p.Number(ej, "farFull", "ears", 140, 1), p.Number(ej, "panWide", "ears", 0.85f, 0, 1), p.Number(ej, "panNear", "ears", 2, 0.01f));
+            var cats = new Dictionary<SoundCategory, CategoryLevel>(); p.Categories = cats;
             var catsJson = p.Child(root, "categories", "the file");
             var music = p.Child(root, "music", "the file");
             var musicDb = p.Number(music, "musicDb", "music", -14, -80, 12);
@@ -186,7 +194,8 @@ public sealed class AudioData
                 // The music's level is one number, music.musicDb (a "music" row here would be a second one that does nothing).
                 if (c == SoundCategory.Music && !catsJson.TryGetProperty(name, out _)) { cats[c] = new CategoryLevel(musicDb, 0, false); continue; }
                 var row = p.Child(catsJson, name, "categories");
-                cats[c] = new CategoryLevel(p.Number(row, "db", $"category {name}"), p.Number(row, "wideZoomDb", $"category {name}", 0), p.Bool(row, "positional", true));
+                cats[c] = new CategoryLevel(p.Number(row, "db", $"category {name}"), p.Number(row, "wideZoomDb", $"category {name}", 0), p.Bool(row, "positional", true),
+                    p.Number(row, "nearEnd", $"category {name}", ears.NearEnd, 0), p.Number(row, "farFull", $"category {name}", ears.FarFull, 1));
             }
             var voices = p.Child(root, "voices", "the file");
             var duck = p.Child(root, "duck", "the file");
@@ -265,6 +274,7 @@ public sealed class AudioData
                 MergeWithin = p.Number(voices, "mergeWithin", "voices", 0.12f, 0, 2), MergeMetres = p.Number(voices, "mergeMetres", "voices", 4, 0, 1000),
                 MergeShare = p.Number(voices, "mergeShare", "voices", 0.08f, 0, 1), MergeMostDb = p.Number(voices, "mergeMostDb", "voices", 6, 0, 24), Rarity = p.Number(voices, "rarity", "voices", 0.5f, 0, 10),
                 NoRepeat = (int)p.Number(root, "noRepeat", "the file", 2, 0, 16),
+                Ears = ears,
                 Categories = cats,
                 Duck = new DuckData(p.Number(duck, "triggerKg", "duck"), p.Number(duck, "within", "duck", min: 0), p.Number(duck, "db", "duck", max: 0),
                     p.Number(duck, "attack", "duck", min: 0.001f), p.Number(duck, "hold", "duck", min: 0), p.Number(duck, "release", "duck", min: 0.01f), p.Targets(duck)),
@@ -286,6 +296,9 @@ public sealed class AudioData
     /// <summary>Reads values with messages that say where the mistake is.</summary>
     private sealed class Reader(string from)
     {
+        /// <summary>The categories, read before any sound: a sound's row takes from its category what it doesn't say.</summary>
+        public Dictionary<SoundCategory, CategoryLevel> Categories = [];
+
         public AssetException Wrong(string where, string what) => new(from, $"{where}: {what}");
 
         public JsonElement Object(JsonElement e, string where) => e.ValueKind == JsonValueKind.Object ? e : throw Wrong(where, "should be an object { ... }");
@@ -343,9 +356,13 @@ public sealed class AudioData
             else near = Text(e, "takes", where);
             var catName = Text(e, "cat", where);
             if (!Enum.TryParse<SoundCategory>(catName, true, out var cat) || !Enum.IsDefined(cat)) throw Wrong(where, $"\"cat\" is \"{catName}\", which is not a category ({string.Join(", ", Enum.GetNames<SoundCategory>()).ToLowerInvariant()})");
+            var usual = Categories[cat];
+            float nearEnd = Number(e, "nearEnd", where, usual.NearEnd, 0), farFull = Number(e, "farFull", where, usual.FarFull, 1);
+            if (farFull <= nearEnd) throw Wrong(where, $"\"farFull\" ({farFull}) should be more than \"nearEnd\" ({nearEnd})");
             return new SoundDef(near, Maybe(e, "far", where), cat, Number(e, "db", where, null, -80, 24), Number(e, "ref", where, 10, 0.1f),
                 Number(e, "pitch", where, 0.68f, 0, 12), Number(e, "vol", where, 1.5f, 0, 24), (int)Number(e, "max", where, 8, 1, 256), Bool(e, "loop", false))
             {
+                NearEnd = nearEnd, FarFull = farFull,
                 Name = name, Layers = layers, Class = (int)Number(e, "class", where, 2, 0, 4), Fallback = Maybe(e, "fallback", where), FarFallback = Maybe(e, "farFallback", where),
                 Before = Number(e, "before", where, 0, 0), After = Number(e, "after", where, 0, 0), PitchBySpeed = Number(e, "pitchBySpeed", where, 0), FadeOut = Number(e, "fadeOut", where, 0.5f, 0.01f),
                 Cooldown = Number(e, "cooldown", where, 0, 0, 600), TakeCooldown = Number(e, "takeCooldown", where, 0, 0, 600), MustPlay = Bool(e, "mustPlay", false), // v0.3.1 (plan 04)

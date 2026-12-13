@@ -21,6 +21,9 @@ public sealed record SoundDef(string Near, string? Far, SoundCategory Category, 
     public bool Standing { get; set; }
     /// <summary>Layers heard with <see cref="Near"/> (each take picked on its own): a blast's crack, body and falling dirt.</summary>
     public string[]? Layers { get; init; }
+    /// <summary>v0.3.10: metres from the ears where the far take starts to replace the near one, and where it has fully (its own, else its category's, else "ears").</summary>
+    public float NearEnd { get; init; } = 35f;
+    public float FarFull { get; init; } = 140f;
     /// <summary>Priority: 0 never gives way (alarms, the interface), 1 big guns and blasts, 2 small arms, 3 bugs, 4 debris and foley (first to go).</summary>
     public int Class { get; init; } = 2;
     /// <summary>The bank group played until <see cref="Near"/> has real takes (today's sounds): automatic, per group.</summary>
