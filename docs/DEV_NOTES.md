@@ -38,6 +38,7 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 
 ## Traps in the docs
 - `docs/design/FACTORY_TABLES.md`, `RESEARCH_TABLES.md`, `data/recipes.json` and `data/research.json` are made by `data/build_recipes.py`, then `data/build_research.py`. Change the script and run both.
+- **A new aircraft needs no drawing code** (v0.3.10, `src/Dirtside/Flight`): its pieces, places, axes and ranges come from `assets/models/<craft>.vehicle.json`; what moves a piece is chosen by the name the file gives it (`AirModel.MoveOf`): `arm*`, `fan*`, `flap*`, `brake*`, `door_l/r`, `leg*`, `ramp`, `turret`, `gun`, `clinker`. Any other name stands at its `rest`. Aircraft point along +X, rounds along +Z.
 - Reason lines in `GAME_BIBLE.md` section 8 for v0.3.10: 8.55 aircraft, 8.56 Rocket bug, 8.57 strip and hangar, 8.58 the list of every model. The next free one is 8.59.
 
 - **A new `Act`** needs three places: the end of `enum Act` (`View.cs`; a body file that names an act the enum lacks refuses to load), its chain in `CrowdKind.cs` for kinds without a clip, and `StowedFor` in `CrowdPart.cs` if his hands are busy.

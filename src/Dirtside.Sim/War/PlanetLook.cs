@@ -57,7 +57,7 @@ public sealed partial class BattleData
         // A save never carries the look: a loaded war reads today's planet.json with the save's changed numbers (Save/Marks.cs, "BattleData"), so old saves get these blocks too.
         [property: JsonRequired] HeroLook Hero = null!, [property: JsonRequired] LightLook Light = null!, [property: JsonRequired] AirLook Air = null!,
         [property: JsonRequired] SoilLook Soil = null!, [property: JsonRequired] WallsLook Walls = null!, [property: JsonRequired] ShoreLook Shore = null!,
-        /* v0.3.10 (comments-lines): the soldiers' comments (PlanetLook.Comments.cs) */ [property: JsonRequired] CommentsLook Comments = null!)
+        /* v0.3.10 (comments-lines): the soldiers' comments (PlanetLook.Comments.cs) */ [property: JsonRequired] CommentsLook Comments = null!, /* v0.3.10 (v0310-picture): our aircraft (PlanetLook.Craft.cs) */ [property: JsonRequired] CraftLook Craft = null!)
     {
         /// <summary>The shaders' colour slots, in order: slot i is the LOOK_* define with value i in shaders/lighting.glsl (a test holds them together). Up to <see cref="Slots"/>.</summary>
         public static readonly string[] ColourNames = ["skyGlow", "cloudsSeen", "hazeTint", "gradeCool", "gradeWarm", "gradeToe", "cloudShade", "wallLight", "grassDamp", "grassMid", "grassStraw", "farGrassDark",
