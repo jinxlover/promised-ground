@@ -33,8 +33,23 @@ internal struct CraftSlot
 }
 
 /// <summary>One strip (v0310-strip). Number: its building's (0: free). Height, ToHeight: the levelled plane at its two ends, metres above sea level. Laid, Broken: a bit for each piece from X, Z on.
-/// Longest: its longest sound run (m), worked out only when a bit changes. Rolls: the Number of the aircraft that has it (0 none). KeepUp: how many Sparrows circle.</summary>
-internal struct StripSlot { public int Number; public float X, Z, ToX, ToZ, Height, ToHeight, Longest; public uint Laid, Broken; public StripState State; public int Rolls; public byte KeepUp; }
+/// Longest: its longest sound run (m), worked out only when a bit changes. Rolls: the Number of the aircraft that has it (0 none). KeepUp: how many Sparrows circle.
+/// v0310-strip: Levelled, Stoned, Paid: a bit for each piece whose ground is levelled, whose stone lies, that was paid for. Piece: how long one piece is (m; kept, as strip.json's may change).
+/// With Rolls only: DueAt, the battle second it begins to roll or touches down; DueFrom, DueTo, the metres of the strip it needs.</summary>
+internal struct StripSlot { public int Number; public float X, Z, ToX, ToZ, Height, ToHeight, Longest; public uint Laid, Broken; public StripState State; public int Rolls; public byte KeepUp;
+    public uint Levelled, Stoned, Paid; public float Piece, DueAt, DueFrom, DueTo;
+    /// <summary>A bit for each piece. Filled: its hole is filled, the rest of its mending isn't done. MendPaid: its mending was paid for. Bare: its planks were carried off. Shut: bugs stand in it.
+    /// Right, Left: the lane beside it is levelled on that side (looking from the home end); RightHoles, LeftHoles: with a hole in it.</summary>
+    public uint Filled, MendPaid, Bare, Shut, Right, Left, RightHoles, LeftHoles;
+    /// <summary>Stood: something of it was laid once. Whole: it was finished at this length. Afford: what it can pay for, a bit each (1 mending, 2 planks, 4 a new piece). Open: the air before its
+    /// ends is clear (1 the home end, 2 the far end). Until: the second the aircraft that has it is off the plate; NextAt: from when the next may have it; RedUntil, RedFrom, RedTo: the lamps for one
+    /// that gave way to the next while it still rolled. Says, SaysAt: the last answer an aircraft got, and when.</summary>
+    public bool Stood, Whole; public byte Afford, Open; public float Until, NextAt, RedUntil, RedFrom, RedTo; public StripSays Says; public float SaysAt;
+    /// <summary>What the bugs last saw of each piece (read only where a person plays them).</summary>
+    public StripSeen Seen; }
+
+/// <summary>An airstrip's bits as the bugs last saw each piece (v0310-strip). As in <see cref="StripSlot"/>.</summary>
+internal struct StripSeen { public uint Laid, Broken, Levelled, Stoned, Right, Left, RightHoles, LeftHoles; }
 
 /// <summary>One hangar (v0310-hangar). Number, Strip: the buildings' (0: free, none). Its two bays are places 2k and 2k + 1 of the bays' list.</summary>
 internal struct HangarSlot { public int Number, Strip; }

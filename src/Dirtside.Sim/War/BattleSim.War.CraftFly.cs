@@ -24,7 +24,7 @@ public sealed partial class BattleSim
     /// <summary>The longest run of pieces of a strip that are laid and whole: its two ends (from: the one nearer the strip's home end) and its length.</summary>
     private float SoundRun(in StripSlot s, out Vector2 from, out Vector2 to)
     {
-        from = to = default; if (s.Number == 0) return 0; var a = new Vector2(s.X, s.Z); var d = new Vector2(s.ToX, s.ToZ) - a; var len = d.Length(); if (len < 1) return 0; d /= len; var piece = MathF.Max(1, _d.Airstrip.Piece); var sound = s.Laid & ~s.Broken;
+        from = to = default; if (s.Number == 0) return 0; var a = new Vector2(s.X, s.Z); var d = new Vector2(s.ToX, s.ToZ) - a; var len = d.Length(); if (len < 1) return 0; d /= len; var piece = MathF.Max(1, s.Piece); var sound = s.Laid & ~s.Broken;
         int best = 0, at = 0, run = 0; for (var p = 0; p < 32; p++) { run = (sound >> p & 1) != 0 ? run + 1 : 0; if (run > best) { best = run; at = p - run + 1; } }
         if (best == 0) return 0; from = a + d * MathF.Min(len, at * piece); to = a + d * MathF.Min(len, (at + best) * piece); return Vector2.Distance(from, to);
     }
@@ -157,7 +157,7 @@ public sealed partial class BattleSim
     private void OnWheels(int k, ref CraftSlot c, BattleData.AircraftData a)
     {
         c.X += MathF.Sin(c.Yaw) * c.Speed * Dt; c.Z += MathF.Cos(c.Yaw) * c.Speed * Dt; OnGround(ref c); var s = StripAt(c.Strip); if (s < 0 || c.Speed < _d.Craft.Taxi * 2) return;
-        ref readonly var t = ref _strips[s]; float dx = t.ToX - t.X, dz = t.ToZ - t.Z, len = MathF.Sqrt(dx * dx + dz * dz); if (len < 1) return; var piece = MathF.Max(1, _d.Airstrip.Piece); var p = (int)MathF.Floor(((c.X - t.X) * dx + (c.Z - t.Z) * dz) / len / piece);
+        ref readonly var t = ref _strips[s]; float dx = t.ToX - t.X, dz = t.ToZ - t.Z, len = MathF.Sqrt(dx * dx + dz * dz); if (len < 1) return; var piece = MathF.Max(1, t.Piece); var p = (int)MathF.Floor(((c.X - t.X) * dx + (c.Z - t.Z) * dz) / len / piece);
         if ((uint)p < 32 && (t.Broken >> p & 1) != 0) HurtCraft(k, a.Health * c.Speed * Dt / piece * c.Speed / LiftOff(c, a));
     }
 
@@ -182,7 +182,7 @@ public sealed partial class BattleSim
         }
         var run = MathF.Min(len, LandRoll(c, a)); float tx = c.AimToX - ux * run, tz = c.AimToZ - uz * run; var ground = _g.Drawn(tx, tz) + a.Tall / 2; var slope = Math.Clamp(_d.Craft.Approach, 0.03f, 0.15f); var tight = TurnOf(a); LookAheadOf(k, ref c); c.Doing = CraftDoing.Landing;
         // It starts its way down as far out as the map allows: near the edge of the map it comes in lower, not steeper.
-        var room = MathF.Min(tight * 4 + _d.Craft.Cruise / slope, WayIn(tx, tz, ux, uz));
+        var room = LinesUpAt(a, tx, tz, ux, uz); // v0310-strip: the strip asks it too, for its lamps
         var far = MathF.Max(100, MathF.Min(_d.Craft.Cruise / slope, room - tight * 2)); var high = far * slope;
         if (c.Leg == 0)
         {

@@ -39,7 +39,7 @@ public sealed class OnlineData
         public int FramesPerSecond { get; init; } = 10; public int TicksPerFrame { get; init; } = 2; public float BufferMs { get; init; } = 125; public float BufferMostMs { get; init; } = 400; public int SendQueueFrames { get; init; } = 20;
         public int PieceBytes { get; init; } = 262144; public int FrameMostBytes { get; init; } = 1048576; public int FramesPerSecondMost { get; init; } = 240; public int PagesPerSecond { get; init; } = 8; public float ChecksumSeconds { get; init; } = 5;
         public float PanelsPerSecond { get; init; } = 3; public float FarMetres { get; init; } = 600; public int FarEvery { get; init; } = 5;
-        public int OrdersPerSecond { get; init; } = 20; public int AsksPerSecond { get; init; } = 30; public float AskCacheMs { get; init; } = 250;
+        public int OrdersPerSecond { get; init; } = 20; public int AsksPerSecond { get; init; } = 30; public int StripsPerSecond { get; init; } = 4; /* v0310-strip */ public float AskCacheMs { get; init; } = 250;
         public float[] ReconnectSeconds { get; init; } = [1, 2, 3, 5, 10]; public float KeepAliveSeconds { get; init; } = 15; public float KeepAliveTimeoutSeconds { get; init; } = 20;
         // mp-netwar
         public float AckSeconds { get; init; } = 0.2f; public int SteerPerSecond { get; init; } = 10; public int PagesPerMessage { get; init; } = 16; public int CheckPages { get; init; } = 512;

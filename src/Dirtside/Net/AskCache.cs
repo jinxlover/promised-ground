@@ -16,7 +16,9 @@ public static class AskMore
     public const AskKind GuessCall = (AskKind)24;
     /// <summary>v0.3.9 (protocol 8; contract two; v039-think): what one of the guest's own bodies has in mind: u8 has, then a ThoughtNow.</summary>
     public const AskKind Thought = (AskKind)25;
-    public const byte Last = 25;
+    /// <summary>v0.3.10 (protocol 9; v0310-strip): GuessStrip (an order) answered with a StripGuess (the ship's guest only).</summary>
+    public const AskKind GuessStrip = (AskKind)26;
+    public const byte Last = 26;
 }
 
 /// <summary>The guest's answers, per question. Any thread; its own lock.</summary>
@@ -25,9 +27,9 @@ public sealed class AskCache
     private sealed class Entry { public byte[] Key = []; public int KeyLength; public byte[] Answer = []; public int AnswerLength; public bool Has; public double Asked = -1e9, Answered, Used; public uint Seq; }
     private readonly object _gate = new(); private readonly IPipe _pipe; private readonly Side _side; private readonly double _keep; private readonly int _perSecond;
     private readonly PackW _key = new(512), _msg = new(1024); private readonly PackR _r = new();
-    private readonly Dictionary<ulong, List<Entry>> _byKey = []; private readonly Dictionary<uint, Entry> _bySeq = []; private uint _seq; private int _count; private double _second; private int _sent;
+    private readonly Dictionary<ulong, List<Entry>> _byKey = []; private readonly Dictionary<uint, Entry> _bySeq = []; private uint _seq; private int _count; private double _second; private int _sent; private readonly double _stripEvery; private double _stripAt = -1e9; // v0310-strip: GuessStrip is asked more seldom (match.stripsPerSecond)
 
-    public AskCache(IPipe pipe, Side side, OnlineData.MatchData m) { _pipe = pipe; _side = side; _keep = Math.Clamp(m.AskCacheMs, 20, 10000) / 1000.0; _perSecond = PerSecond(m); }
+    public AskCache(IPipe pipe, Side side, OnlineData.MatchData m) { _pipe = pipe; _side = side; _keep = Math.Clamp(m.AskCacheMs, 20, 10000) / 1000.0; _perSecond = PerSecond(m); _stripEvery = 1.0 / Math.Max(1, m.StripsPerSecond); }
 
     /// <summary>Questions a second, both ends: the guest asks no more, the host answers no more (review 5). The host answers each, so its messages stay under
     /// match.framesPerSecondMost: asksPerSecond, or less when frames, pages, orders' answers and LinkLimits.SpareMessages leave less.</summary>
@@ -35,6 +37,9 @@ public sealed class AskCache
 
     /// <summary>Grows each time an answer comes.</summary>
     public int Version { get; private set; }
+
+    /// <summary>When the answer that <see cref="Answer"/> last handed out came; long ago when there was none. It may be an old one: the answer to the question just sent isn't here yet.</summary>
+    public double Came { get; private set; } = -1e9;
 
     /// <summary>Starts a question: write its arguments into the writer returned, then call <see cref="Answer"/>. Holds the cache's lock until Answer returns.</summary>
     public PackW Begin(AskKind kind) { Monitor.Enter(_gate); _key.Clear(); _key.U8((byte)kind); return _key; }
@@ -49,12 +54,12 @@ public sealed class AskCache
             Entry? e = null; foreach (var x in list) if (key.SequenceEqual(x.Key.AsSpan(0, x.KeyLength))) { e = x; break; }
             if (e is null) { if (_count >= LinkLimits.AsksKept) Prune(now); e = new Entry { Key = key.ToArray(), KeyLength = key.Length }; list.Add(e); _count++; }
             e.Used = now;
-            if ((!e.Has || now - e.Answered > _keep) && now - e.Asked > Math.Max(_keep, 0.1) && Budget(now) && _pipe.State == PipeState.Open)
+            if ((!e.Has || now - e.Answered > _keep) && now - e.Asked > Math.Max(_keep, 0.1) && (key[0] != (byte)AskMore.GuessStrip || now - _stripAt >= _stripEvery) && Budget(now) && _pipe.State == PipeState.Open)
             {
-                if (e.Seq != 0) _bySeq.Remove(e.Seq); e.Seq = ++_seq == 0 ? ++_seq : _seq; _bySeq[e.Seq] = e; e.Asked = now;
+                if (e.Seq != 0) _bySeq.Remove(e.Seq); e.Seq = ++_seq == 0 ? ++_seq : _seq; _bySeq[e.Seq] = e; e.Asked = now; if (key[0] == (byte)AskMore.GuessStrip) _stripAt = now;
                 FrameWriter.Head(_msg, FrameKind.Ask); _msg.U32(e.Seq); _msg.U8((byte)_side); _msg.Bytes(key); if (_pipe.Send(_msg.Written)) _sent++;
             }
-            if (!e.Has) return null; _r.Reset(e.Answer, 0, e.AnswerLength); return _r;
+            Came = e.Has ? e.Answered : -1e9; if (!e.Has) return null; _r.Reset(e.Answer, 0, e.AnswerLength); return _r;
         }
         finally { Monitor.Exit(_gate); }
     }
@@ -97,6 +102,8 @@ public sealed class AskHost
 
     /// <summary>The guest's own groups now (Panel.Groups), the bodies it sees (the last frame) and the buildings it knows (Panel.Buildings): NetHost fills them.</summary>
     public Func<int, bool> OwnGroup = _ => false, SeenBody = _ => false, KnownBuilding = _ => false;
+    /// <summary>v0310-strip: one more GuessStrip may be answered now (match.stripsPerSecond). One that comes too soon gets no reply; the guest asks again.</summary>
+    public Func<bool> StripTurn = () => true;
 
     /// <summary>Answers one Ask (the reader at its seq) into <paramref name="reply"/>. False: no reply.</summary>
     public bool Answer(PackR r, PackW reply)
@@ -153,6 +160,7 @@ public sealed class AskHost
                         var n = Math.Clamp(w.CopyLineWay(line, _points), 0, _points.Length); reply.List<Vector2>(_points.AsSpan(0, n)); return true;
                     }
                 case AskMore.GuessCall: { if (!TakeOrder(r, out var o)) return false; reply.One(_war.GuessCall(_far, o)); return true; } // v0.3.2 (contract; v032-orbit)
+                case AskMore.GuessStrip: { if (!TakeOrder(r, out var o) || !StripTurn()) return false; reply.One(_war.GuessStrip(_far, o)); return true; } // v0310-strip
                 case AskMore.RoundsNear: { if (!Place(r, out var x, out var z)) return false; var reach = r.F32(); if (!float.IsFinite(reach) || reach < 0 || reach > _half * 2) return false; reply.VarI32(w.RoundsNear(x, z, reach)); return true; }
                 default: return false;
             }

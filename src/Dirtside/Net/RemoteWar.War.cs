@@ -222,6 +222,9 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
         var w = _ask.Begin(AskMore.Thought); w.I32(body); var r = _ask.Answer(Clock); thought = default; if (r is null) return false;
         try { if (!r.Bool()) return false; thought = r.One<ThoughtNow>(); return true; } catch (BrokenFrame) { return false; }
     }
+    /// <summary>v0.3.10 (comments-talk): the link's clock, and when the answer last read (a man, his thought) came, so a reader can tell an old one.</summary>
+    public double LinkTime => Clock;
+    public double AnsweredAt => _ask.Came;
     public int CopyMade(Span<int> into) { lock (Gate) return Copy(_made, into); }
     public string DetachWhy { get { lock (Gate) return _detachWhy; } }
     public bool ManHoldsFire(int body) { var w = _ask.Begin(AskMore.HoldsFire); w.I32(body); return Read(_ask.Answer(Clock), static r => r.Bool(), false); }
@@ -326,6 +329,14 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     // v0.3.10 (protocol 9; contract)
     public int CopyCraft(Span<CraftView> into) { var n = Math.Min(_vcn, into.Length); _vc.AsSpan(0, n).CopyTo(into); return n; }
     public int CopyStrips(Span<StripNow> into) => Copy(_strips, into);
+    /// <summary>v0310-strip: while the answer to this very line is on its way (Waiting), the last one for the same stroke, so the ghost trails the mouse and doesn't flicker; with none yet: can't, with no words.</summary>
+    public StripGuess GuessStrip(in Order draw)
+    {
+        var w = _ask.Begin(AskMore.GuessStrip); FrameWriter.OrderBody(w, draw); var g = Read(_ask.Answer(Clock), static r => r.One<StripGuess>(), NoStripYet);
+        if (!g.Waiting) { _stripLast = g; _stripFor = (draw.What, draw.X, draw.Z); return g; } return _stripFor == (draw.What, draw.X, draw.Z) ? _stripLast with { Waiting = true } : g;
+    }
+    private StripGuess _stripLast; private (int What, float X, float Z) _stripFor = (int.MinValue, 0, 0);
+    private static readonly StripGuess NoStripYet = new(false, "", 0, 0, 0, 0, 0, false, false, 0, 0, 0, 0, 0, 0, 0, default, 0, false, Waiting: true);
     public int CopyHangars(Span<HangarNow> into) => Copy(_hangars, into);
     public int CopyAsks(Span<AskNow> into) => Copy(_asks, into);
     public int CopyBurntWoods(Span<BurntWood> into) => Copy(_burntWoods, into);

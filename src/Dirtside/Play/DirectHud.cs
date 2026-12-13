@@ -14,6 +14,11 @@ public sealed partial class DirectHud
 {
     private static readonly Vector4 Bone = Ui.Bone, Dim = new(0.78f, 0.735f, 0.64f, 0.45f), Back = new(0.05f, 0.05f, 0.05f, 0.55f), Orange = Ui.Glow, Red = new(0.95f, 0.18f, 0.12f, 1),
         Black = new(0, 0, 0, 1), Hit = new(1, 1, 1, 0.95f), Kill = new(0.95f, 0.22f, 0.12f, 1);
+    /// <summary>v0.3.10 (comments-bubble): told where everything here stands, so that no label and no man's words lie over it. DirectPart gives it before each drawing.</summary>
+    public Labels? Labels { get; set; }
+    /// <summary>The block at the bottom left: its dark back, its place kept.</summary>
+    private void Block(IUi ui, Vector2 at, Vector2 size) { ui.Box(at, size, Back, 4); Labels?.Keep(at, size); }
+
     /// <summary>Build 5 (fp W1): kills by the driven man's rounds so far; Play/PlaySound.cs sounds the kill mark once for each new one.</summary>
     public static long Kills { get; set; }
     /// <summary>v0.1.1 (item 10): the key hints, made again only when the player's keys change (<see cref="Keys"/>).</summary>
@@ -54,9 +59,9 @@ public sealed partial class DirectHud
     public void Man(IUi ui, in SteerNow now, float fovDeg, bool first, bool sights, float health, ReadOnlySpan<float> men, int lit, float hit, float kill = 0, float eyepiece = 0, float eyepieceSize = 0.44f)
     {
         var size = ui.Size; var mid = size / 2; if (first && eyepiece > 0) Eyepiece(ui, size, eyepiece, eyepieceSize);
-        if (first && sights) Marks(ui, mid, hit, kill); else Cross(ui, mid, Gap(now.Spread, size.Y, fovDeg), hit, kill); // down the sights the rifle's own sights aim
+        if (first && sights) { Labels?.Sight(mid); Marks(ui, mid, hit, kill); } else Cross(ui, mid, Gap(now.Spread, size.Y, fovDeg), hit, kill); // down the sights the rifle's own sights aim
         // Bottom left: rounds / magazines, the reload bar, the stance, health.
-        var at = new Vector2(24, size.Y - 112); ui.Box(at, new Vector2(250, 92), Back, 4);
+        var at = new Vector2(24, size.Y - 112); Block(ui, at, new Vector2(250, 92));
         if (now.Tube) { if (now.Rounds != _rk) { _rk = now.Rounds; _rocketWords = string.Create(CultureInfo.InvariantCulture, $"Rockets {_rk}"); } } // v0.1.8 (ui, item 18): the tube's rockets, not "3 / 0"
         else if (now.Rounds != _r || now.Magazines != _m) { (_r, _m) = (now.Rounds, now.Magazines); _rounds = string.Create(CultureInfo.InvariantCulture, $"{_r} / {_m}"); }
         ui.TextAt(at + new Vector2(12, 8), now.Tube ? _rocketWords : _rounds, now.Rounds == 0 ? Red : Bone, 22); ui.TextAt(at + new Vector2(now.Tube ? 140 : 120, 12), now.Word, Bone, 15);
@@ -66,7 +71,7 @@ public sealed partial class DirectHud
         var x = 290f; for (var k = 0; k < men.Length && k < 9; k++)
         {
             if (float.IsNaN(men[k])) continue; var box = new Vector2(x + k * 34, size.Y - BoxesEnd - 42);
-            ui.Box(box, new Vector2(30, 42), k == lit ? Orange with { W = 0.85f } : Back, 3); ui.Box(box + new Vector2(3, 34), new Vector2(24 * Math.Clamp(men[k], 0, 1), 5), men[k] < 0.35f ? Red : Bone);
+            ui.Box(box, new Vector2(30, 42), k == lit ? Orange with { W = 0.85f } : Back, 3); Labels?.Keep(box, new Vector2(30, 42)); ui.Box(box + new Vector2(3, 34), new Vector2(24 * Math.Clamp(men[k], 0, 1), 5), men[k] < 0.35f ? Red : Bone);
         }
         Hint(ui, size, _manHint);
     }
@@ -76,7 +81,7 @@ public sealed partial class DirectHud
     {
         var size = ui.Size; var mid = size / 2;
         if (scope) Scope(ui, size); Cross(ui, mid, scope ? 4 : Gap(now.Spread, size.Y, fovDeg), hit);
-        var at = new Vector2(24, size.Y - 132); ui.Box(at, new Vector2(250, 112), Back, 4);
+        var at = new Vector2(24, size.Y - 132); Block(ui, at, new Vector2(250, 112));
         var kmh = (int)MathF.Round(now.Speed * 3.6f); if (kmh != _speed) { _speed = kmh; _speedWords = string.Create(CultureInfo.InvariantCulture, $"{kmh} km/h"); }
         ui.TextAt(at + new Vector2(12, 8), _speedWords, Bone, 20);
         if (now.Rounds != _r || now.Magazines != _m) { (_r, _m) = (now.Rounds, now.Magazines); _rounds = string.Create(CultureInfo.InvariantCulture, $"{_r} / {_m}"); }
@@ -93,7 +98,7 @@ public sealed partial class DirectHud
         var size = ui.Size; var mid = size / 2; var per = PerRadian(size.Y, fovDeg); static Vector2 On(Vector2 mid, Vector2 off, float per, Vector2 size) => Vector2.Clamp(mid + new Vector2(-off.X, -off.Y) * per, new Vector2(8), size - new Vector2(8));
         if (scope) Scope(ui, size); var line = On(mid, gun, per, size); Cross(ui, line, scope ? 4 : 6, hit);
         var aim = On(mid, want, per, size); if (Vector2.DistanceSquared(aim, line) > 9) ui.Ring(aim, 7, now.OnBearing ? Bone : Dim, 2);
-        var at = new Vector2(24, size.Y - 132); ui.Box(at, new Vector2(250, 112), Back, 4);
+        var at = new Vector2(24, size.Y - 132); Block(ui, at, new Vector2(250, 112));
         var kmh = (int)MathF.Round(now.Speed * 3.6f); if (kmh != _speed) { _speed = kmh; _speedWords = string.Create(CultureInfo.InvariantCulture, $"{kmh} km/h"); }
         ui.TextAt(at + new Vector2(12, 8), _speedWords, Bone, 20); ui.TextAt(at + new Vector2(130, 12), Elevation(now.TurretPitch), Dim, 14);
         ui.TextAt(at + new Vector2(12, 40), Shells(now.Shells), now.Shells == 0 ? Red : Bone, 18); ui.TextAt(at + new Vector2(130, 40), now.Word, now.Word == "Ready" ? Bone : Red, 14);
@@ -114,7 +119,7 @@ public sealed partial class DirectHud
     /// on the ground (<see cref="DirectAim"/>) in the aim view. <paramref name="back"/>: the view low behind the gun (a crosshair along the barrel).</summary>
     public void Pit(IUi ui, in SteerNow now, bool back, float hit)
     {
-        var size = ui.Size; if (back) Cross(ui, size / 2, 6, hit); var at = new Vector2(24, size.Y - 112); ui.Box(at, new Vector2(250, 92), Back, 4);
+        var size = ui.Size; if (back) Cross(ui, size / 2, 6, hit); var at = new Vector2(24, size.Y - 112); Block(ui, at, new Vector2(250, 92));
         ui.TextAt(at + new Vector2(12, 8), now.Word.Length == 0 ? "Ready" : now.Word, DirectAim.Ready(now) ? Bone : now.Word == "Laying" ? Orange : Red, 20); ui.TextAt(at + new Vector2(12, 40), Shells(now.Shells), now.Shells == 0 ? Red : Bone, 16);
         ui.TextAt(at + new Vector2(130, 42), now.Smoke ? "Smoke" : "Plain", now.Smoke ? Bone : Dim with { W = 0.9f }, 14);
         if (now.Reload > 0) { ui.Box(at + new Vector2(12, 70), new Vector2(226, 7), Dim); ui.Box(at + new Vector2(12, 70), new Vector2(226 * Math.Clamp(now.Reload, 0, 1), 7), Orange); }
@@ -127,8 +132,8 @@ public sealed partial class DirectHud
     {
         var size = ui.Size; var mid = size / 2; var gap = Gap(now.Spread, size.Y, fovDeg) * (sight ? 0.6f : 1); var r = MathF.Max(8, gap);
         ScreenRing(ui, mid, r, Bone with { W = 0.85f }, 2); ui.Line2(mid + new Vector2(0, r + 26), mid + new Vector2(0, 4), Bone with { W = 0.85f }, 2.5f); ui.Line2(mid - new Vector2(r + 10, 0), mid - new Vector2(r + 2, 0), Bone with { W = 0.7f }, 2); ui.Line2(mid + new Vector2(r + 2, 0), mid + new Vector2(r + 10, 0), Bone with { W = 0.7f }, 2);
-        Marks(ui, mid, hit, kill);
-        var at = new Vector2(24, size.Y - 112); ui.Box(at, new Vector2(250, 92), Back, 4);
+        Labels?.Sight(mid); Marks(ui, mid, hit, kill);
+        var at = new Vector2(24, size.Y - 112); Block(ui, at, new Vector2(250, 92));
         if (now.Rounds != _r || now.Magazines != _m) { (_r, _m) = (now.Rounds, now.Magazines); _rounds = string.Create(CultureInfo.InvariantCulture, $"{_r} / {_m}"); }
         ui.TextAt(at + new Vector2(12, 8), _rounds, now.Rounds == 0 ? Red : Bone, 22); ui.TextAt(at + new Vector2(120, 12), now.Word, Bone, 15);
         if (now.Reload > 0) { ui.Box(at + new Vector2(12, 42), new Vector2(226, 8), Dim); ui.Box(at + new Vector2(12, 42), new Vector2(226 * Math.Clamp(now.Reload, 0, 1), 8), Orange); }
@@ -145,7 +150,7 @@ public sealed partial class DirectHud
     /// <summary>The howitzer tank's aim view: its marks are on the ground (<see cref="DirectAim"/>); here the hint and its word at the top.</summary>
     public void GunTank(IUi ui, in SteerNow now)
     {
-        var size = ui.Size; var at = new Vector2(24, size.Y - 92); ui.Box(at, new Vector2(250, 72), Back, 4);
+        var size = ui.Size; var at = new Vector2(24, size.Y - 92); Block(ui, at, new Vector2(250, 72));
         ui.TextAt(at + new Vector2(12, 8), now.Word.Length == 0 ? "Ready" : now.Word, DirectAim.Ready(now) ? Bone : Red, 20); ui.TextAt(at + new Vector2(12, 40), Shells(now.Shells), Bone, 16);
         Hint(ui, size, _tankHint);
     }
@@ -155,7 +160,7 @@ public sealed partial class DirectHud
     public void Sower(IUi ui, in SteerNow now, int most, bool chase, float hit)
     {
         var size = ui.Size; if (chase) Cross(ui, size / 2, 6, hit);
-        var at = new Vector2(24, size.Y - 150); ui.Box(at, new Vector2(270, 130), Back, 4);
+        var at = new Vector2(24, size.Y - 150); Block(ui, at, new Vector2(270, 130));
         ui.TextAt(at + new Vector2(12, 8), now.Word.Length == 0 ? "Ready" : now.Word, now.Word is "" or "Ready" or "Reloading" ? Bone : Red, 17);
         most = Math.Clamp(most, 1, 32); var each = MathF.Min(14, 246f / most);
         for (var k = 0; k < most; k++) { var lit = k < now.Rockets; var box = at + new Vector2(12 + k * each, 36); ui.Box(box, new Vector2(each - 3, 22), lit ? Orange with { W = 0.95f } : Dim with { W = 0.25f }, 2); }
@@ -168,7 +173,7 @@ public sealed partial class DirectHud
     /// <summary>v0.1.1 (item 10): a vehicle with nothing to fire, driven by hand (the cargo truck, the Construction Vehicle): speed, the word, the hull (up is where the camera looks).</summary>
     public void Drive(IUi ui, in SteerNow now, float cameraYaw)
     {
-        var size = ui.Size; var at = new Vector2(24, size.Y - 112); ui.Box(at, new Vector2(250, 92), Back, 4);
+        var size = ui.Size; var at = new Vector2(24, size.Y - 112); Block(ui, at, new Vector2(250, 92));
         var kmh = (int)MathF.Round(now.Speed * 3.6f); if (kmh != _speed) { _speed = kmh; _speedWords = string.Create(CultureInfo.InvariantCulture, $"{kmh} km/h"); }
         ui.TextAt(at + new Vector2(12, 8), _speedWords, Bone, 20); if (now.Word.Length > 0) ui.TextAt(at + new Vector2(12, 44), now.Word, Dim, 13);
         Arrow(ui, at + new Vector2(205, 46), now.HullYaw - cameraYaw, now.HullYaw - cameraYaw);
@@ -176,16 +181,16 @@ public sealed partial class DirectHud
     }
 
     /// <summary>A short line in the middle of the screen (why the hand stopped, who was taken), fading.</summary>
-    public static void Said(IUi ui, string words, float share) { if (words.Length > 0 && share > 0) ui.TextAt(new Vector2(ui.Size.X / 2, ui.Size.Y * 0.3f), words, Bone with { W = Math.Clamp(share, 0, 1) }, 18, middle: true); }
+    public static void Said(IUi ui, string words, float share, Labels? labels = null) { if (words.Length == 0 || share <= 0) return; var at = new Vector2(ui.Size.X / 2, ui.Size.Y * 0.3f); labels?.KeepWords(ui, at, words, 18, middle: true); ui.TextAt(at, words, Bone with { W = Math.Clamp(share, 0, 1) }, 18, middle: true); }
 
     private string Shells(int n) { if (n != _shells) { _shells = n; _shellWords = string.Create(CultureInfo.InvariantCulture, $"{n} shells"); } return _shellWords; }
 
     /// <summary>The key hint, on the bottom row under the squad's boxes (v0.1.5: it ran through them).</summary>
     /// v0.1.8 (ui, item 21): on a dark strip as wide as its words, in bright letters, so it reads on any ground.
-    private static void Hint(IUi ui, Vector2 size, string words)
+    private void Hint(IUi ui, Vector2 size, string words)
     {
         if (words.Length == 0) return; var wide = ui is Ui u ? u.Measure(words, HintSize) : words.Length * HintSize * 0.5f; var tall = HintSize + 6;
-        ui.Box(new Vector2(size.X / 2 - wide / 2 - 8, size.Y - HintDown - tall / 2), new Vector2(wide + 16, tall), HintBack, 3); ui.TextAt(new Vector2(size.X / 2, size.Y - HintDown), words, Bone, HintSize, middle: true);
+        ui.Box(new Vector2(size.X / 2 - wide / 2 - 8, size.Y - HintDown - tall / 2), new Vector2(wide + 16, tall), HintBack, 3); Labels?.Keep(new Vector2(size.X / 2 - wide / 2 - 8, size.Y - HintDown - tall / 2), new Vector2(wide + 16, tall)); ui.TextAt(new Vector2(size.X / 2, size.Y - HintDown), words, Bone, HintSize, middle: true);
     }
     private static readonly Vector4 HintBack = new(0.03f, 0.03f, 0.03f, 0.72f);
     /// <summary>The hint's middle, up from the bottom, and its size; the squad's boxes end <see cref="BoxesEnd"/> up.</summary>
@@ -193,9 +198,9 @@ public sealed partial class DirectHud
     /// <summary>How far up from the bottom the hint's glyphs start (the same lift <see cref="Ui.TextAt"/> gives a middle line).</summary>
     public static float HintTop => HintDown + Ui.MiddleLift(HintSize);
 
-    private static void Cross(IUi ui, Vector2 mid, float gap, float hit, float kill = 0)
+    private void Cross(IUi ui, Vector2 mid, float gap, float hit, float kill = 0)
     {
-        const float L = 9; ui.Line2(mid + new Vector2(gap, 0), mid + new Vector2(gap + L, 0), Bone, 2); ui.Line2(mid - new Vector2(gap, 0), mid - new Vector2(gap + L, 0), Bone, 2);
+        Labels?.Sight(mid); const float L = 9; ui.Line2(mid + new Vector2(gap, 0), mid + new Vector2(gap + L, 0), Bone, 2); ui.Line2(mid - new Vector2(gap, 0), mid - new Vector2(gap + L, 0), Bone, 2);
         ui.Line2(mid + new Vector2(0, gap), mid + new Vector2(0, gap + L), Bone, 2); ui.Line2(mid - new Vector2(0, gap), mid - new Vector2(0, gap + L), Bone, 2); ui.Box(mid - Vector2.One, new Vector2(2, 2), Bone);
         Marks(ui, mid, hit, kill);
     }
@@ -213,10 +218,16 @@ public sealed partial class DirectHud
         ui.Line2(mid + new Vector2(H, H), mid + new Vector2(F, F), a, 2); ui.Line2(mid + new Vector2(-H, H), mid + new Vector2(-F, F), a, 2); ui.Line2(mid + new Vector2(H, -H), mid + new Vector2(F, -F), a, 2); ui.Line2(mid + new Vector2(-H, -H), mid + new Vector2(-F, -F), a, 2);
     }
 
-    /// <summary>The scope: black all round a square window, with a centre mark.</summary>
-    private static void Scope(IUi ui, Vector2 size)
+    /// <summary>v0.3.10 (comments-bubble): no man's words on the black round a scope's window (its top left, its side).</summary>
+    private void Window(Vector2 size, Vector2 a, float side)
     {
-        var side = size.Y * 0.8f; var a = (size - new Vector2(side)) / 2;
+        if (Labels is not { } l) return; l.Hush(Vector2.Zero, new Vector2(size.X, a.Y)); l.Hush(new Vector2(0, a.Y + side), new Vector2(size.X, size.Y - a.Y - side)); l.Hush(new Vector2(0, a.Y), new Vector2(a.X, side)); l.Hush(new Vector2(a.X + side, a.Y), new Vector2(size.X - a.X - side, side));
+    }
+
+    /// <summary>The scope: black all round a square window, with a centre mark.</summary>
+    private void Scope(IUi ui, Vector2 size)
+    {
+        var side = size.Y * 0.8f; var a = (size - new Vector2(side)) / 2; Window(size, a, side);
         ui.Box(Vector2.Zero, new Vector2(size.X, a.Y), Black); ui.Box(new Vector2(0, a.Y + side), new Vector2(size.X, size.Y - a.Y - side), Black);
         ui.Box(new Vector2(0, a.Y), new Vector2(a.X, side), Black); ui.Box(new Vector2(a.X + side, a.Y), new Vector2(size.X - a.X - side, side), Black);
         var mid = size / 2; ui.Line2(mid - new Vector2(side / 2, 0), mid - new Vector2(16, 0), Black, 2); ui.Line2(mid + new Vector2(16, 0), mid + new Vector2(side / 2, 0), Black, 2); ui.Line2(mid + new Vector2(0, 16), mid + new Vector2(0, side / 2), Black, 2);
@@ -224,10 +235,10 @@ public sealed partial class DirectHud
 
     /// <summary>v0.1.6 (fp, review of round 14): a scope's eyepiece seen with the eye at it: black outside a round window (<paramref name="radius"/> of the screen's height), a fine
     /// cross that stops short of the middle. <paramref name="share"/>: how far the eye has come to it (the edge darkens in from half way).</summary>
-    private static void Eyepiece(IUi ui, Vector2 size, float share, float radius)
+    private void Eyepiece(IUi ui, Vector2 size, float share, float radius)
     {
         var t = Math.Clamp((share - 0.5f) / 0.4f, 0, 1); t = t * t * (3 - 2 * t); if (t <= 0) return; var dark = Black with { W = t };
-        var r = size.Y * Math.Clamp(radius, 0.1f, 0.5f); var mid = size / 2; var a = mid - new Vector2(r);
+        var r = size.Y * Math.Clamp(radius, 0.1f, 0.5f); var mid = size / 2; var a = mid - new Vector2(r); Window(size, a, 2 * r);
         ui.Box(Vector2.Zero, new Vector2(size.X, a.Y), dark); ui.Box(new Vector2(0, a.Y + 2 * r), new Vector2(size.X, size.Y - a.Y - 2 * r), dark);
         ui.Box(new Vector2(0, a.Y), new Vector2(a.X, 2 * r), dark); ui.Box(new Vector2(a.X + 2 * r, a.Y), new Vector2(size.X - a.X - 2 * r, 2 * r), dark);
         // Between the round window and its square: a ring of strokes from r out past the corners (r times 1.42), each overlapping the next so no slivers show at the joins.
