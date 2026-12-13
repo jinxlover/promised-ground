@@ -81,6 +81,7 @@ public sealed partial class RoundsPart : ILivePart
                 RoundKind.Marker => look.SpinMarker, RoundKind.DropCrate or RoundKind.KitCrate => look.SpinDrop, _ => look.SpinPod } * MathF.Tau; // v0.3.2 (v032-orbit): the calls' rounds
             // The arc is its nose's (the fuze strikes the burst's point at the burst's moment, and the round leaves the muzzle nose first): the model's middle trails the nose by its length.
             var model = k.Model; if (!_pass.Has(model)) continue; /* v0.3.10 (v0310-picture): its file isn't there: nothing, never another round's model (said in the log at the start) */ var nose = _pass.Nose(model); var way = RoundPath.Way(from, to, flight, t); var wayWas = RoundPath.Way(from, to, flight, tb);
+            if (k.Kind == RoundKind.FlightBomb && model != FxRounds.CraftBomb) { way.Y *= Settled(t); wayWas.Y *= Settled(tb); } // v0.3.10 (v0310-art-ship)
             var turn = Turn(way, k.Seed + spin * t); var turnWas = Turn(wayWas, k.Seed + spin * tb);
             var was = RoundPath.At(from, to, flight, tb) - Vector3.Transform(new Vector3(0, 0, nose), turnWas); at -= Vector3.Transform(new Vector3(0, 0, nose), turn);
             var tint = pod ? new Vector4(k.Kind switch { RoundKind.PodGas => Colour(look.Gas, new Vector3(0.62f, 0.80f, 0.48f)), RoundKind.PodCrude => Colour(look.Crude, new Vector3(0.20f, 0.13f, 0.06f)),
@@ -105,6 +106,9 @@ public sealed partial class RoundsPart : ILivePart
         var (at, turn, _) = SectionFall.Where(c, a, landsAt, now); var (was, turnWas, _) = SectionFall.Where(c, a, landsAt, before);
         _pass.Add(model, at, turn, was, turnWas, Vector4.Zero, new Vector4(Colour(look.OrbitTrail, new Vector3(0.95f, 0.90f, 0.80f)), MathF.Max(1, look.Tracer)));
     }
+
+    /// <summary>v0.3.10 (v0310-art-ship): a bomb of the ship's leaves its bay as it hung there, level, however fast it is pushed down; its fins turn it along its way in half a second (0 to 1).</summary>
+    private static float Settled(float t) { var k = Math.Clamp(t / 0.5f, 0, 1); return k * k * (3 - 2 * k); }
 
     /// <summary>The turn that points the model's nose (+Z) along <paramref name="way"/>, its top kept up, then spun <paramref name="roll"/> radians about its own axis.</summary>
     internal static Quaternion Turn(Vector3 way, float roll)

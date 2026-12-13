@@ -578,7 +578,7 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
 - `CallInfo.Ready`: a u64, one byte for each load from 0 (any load) to 7: how many Sparrows hang it and are ready. Load 8 has no byte (`ReadyWith` answers 0).
 - `CallInfo.Hanging`: a u64, a byte a load as in Ready: the seconds until the next Sparrow has it hung, 0 not told, 255 none can (`HangsIn`). `CallGuess`, at its end: Load (what would be dropped, the crew's choice told), Sparrows (how many come), Trips (how often a Lifter Mach 1 flies).
   **The window reads all four now; nobody fills them yet:** strike fills Hanging, Load and Sparrows, lift fills Trips.
-- `CallNow.Load`, and `CallNow.Craft`: one aircraft's Number, -1 the ship's own or none yet.
+- `CallNow.Load`, and `CallNow.Craft`: one aircraft's Number, -1 the ship's own or none yet. `CallNow.Fall`: the seconds a ship's run's bombs fall; `CallNow.Height` is the level on the map its craft bomb from (both 0 until the smoke stands).
 
 **Values in bytes already sent.**
 - `Where` 7: aboard an aircraft. `Within` is then its Number, `Lift` the aircraft's height over the ground. Body kind 22 `bug_snuffer` (the Rocket bug), with its own role, sent like any body.

@@ -42,6 +42,7 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 ## Traps in the docs
 - `docs/design/FACTORY_TABLES.md`, `RESEARCH_TABLES.md`, `data/recipes.json` and `data/research.json` are made by `data/build_recipes.py`, then `data/build_research.py`. Change the script and run both.
 - **A new aircraft needs no drawing code** (v0.3.10, `src/Dirtside/Flight`): its pieces, places, axes and ranges come from `assets/models/<craft>.vehicle.json`; what moves a piece is chosen by the name the file gives it (`AirModel.MoveOf`): `arm*`, `fan*`, `flap*`, `brake*`, `door_l/r`, `leg*`, `ramp`, `turret`, `gun`, `clinker`. Any other name stands at its `rest`. Aircraft point along +X, rounds along +Z. The ship's bombing craft is drawn by the same pass from the call alone (`Flight/AirPart.Ship.cs`), and it points along +Z.
+- **A thing dropped in a fixed time leaves upward if its landing place is higher than that time allows for** (`RoundPath` joins start, end and time, whatever it takes). Work the time out from the drop, once, in the rules, and tell it to the picture: `RunLevel`, `CallNow.Fall`.
 - **A far level tears where thin plates lie on the skin.** In `air_kit.py` tag what is bolted on `near` and the skin under it `skin` (`ak.tag`): the far level then leaves the plates out and the skin is kept whole. `char` in the painter's `how` lets soot hide rust and heat colours.
 - Reason lines in `GAME_BIBLE.md` section 8 for v0.3.10: 8.55 aircraft, 8.56 Rocket bug, 8.57 strip and hangar, 8.58 the list of every model. The next free one is 8.59.
 

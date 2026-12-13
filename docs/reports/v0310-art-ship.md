@@ -19,8 +19,16 @@ Worktree `E:/Dirtside-data/wt/v0310-art-ship`. Register: GAME_BIBLE 8.35 and 8.5
 **They leave the bay.** The rules let each go at the craft's own place (its origin), and the bomb's nose stands there at that moment, so its middle is 0.475 m behind: between the four hooks, inside the bay. It keeps
 the craft's speed, so seen from the craft it falls straight down, through the open doors. Turned and dropped through the finished files: no crossings.
 
-**One fault found, and mended in the rules** (`BattleSim.War.Overhead.cs`, one expression): a bomb's height was measured from the ground where it *lands*, the craft's from the ground where the line *starts*. On a slope the
-bombs would have appeared over or under the craft by the difference. Now both are measured the same way. When and where a bomb lands is unchanged.
+**On a slope too, after a second look** (`RunLevel` in `BattleSim.War.Overhead.cs`). First a bomb's height was measured from where it *lands* and the craft's from where the line *starts*, so they parted on a slope. Mending
+only that left a worse fault: the fall still took the time for flat ground, so on a run uphill the bombs rose through the craft first. Now:
+- **The craft fly the whole bombing part at one level:** `flightHeight` over the line's start, or 20 m over the highest ground they cross there if that is more. They don't follow hills up and down while bombing: a craft
+  diving down a slope would meet its own bombs. Behind a range they bomb from higher (a made-up 310 m range right behind the line: about 240 m up).
+- **All bombs of a run fall equally long:** a plain drop to the highest landing place. None can leave upward. One for lower ground is pushed down a little (2 m/s on 10 m of slope, 11 on 40 m), and they leave evenly.
+  A time of its own for each bomb was considered: on a steep run downhill two bombs would then leave in the same moment, inside each other.
+- **It leaves level, as it hung,** and its fins turn it along its way in half a second (`FxRounds.Settled`). Pushed hard and turned at once, its tail would have gone into the bay's roof.
+- The rules work the level and the fall out once, when the smoke stands, keep them in the call and tell them (`CallNow.Height`, now metres on the map, and `CallNow.Fall`). The picture no longer does the sum a second time.
+- A run that starts at the map's edge: its bombs now leave from the craft out there, not from the edge.
+- When and where a bomb lands is unchanged. Worked out on level, rising, falling and rough ground (`work/runs.py`): no bomb rises. Finished files, pushed at 0 to 22 m/s: no crossings with hull or doors.
 
 Small and left: each bomb hangs on its own hook, up to 0.8 m from the one place the rules let all of them go from, so it shifts that far in the frame it leaves.
 
@@ -31,11 +39,10 @@ Small and left: each bomb hangs on its own hook, up to 0.8 m from the one place 
 - **The doors** open over 100 m before the first bomb, shut after the last. Four bombs hang inside and go one by one.
 - **The way down and up is a curve now.** It was a straight slope, and the craft snapped from nose down to level in one frame.
 - It fades when it would pass through the commander's eye, as our other aircraft do (plan 8.2). Its shadow stays.
-- `View.cs` unchanged. No number in `data/` changed.
+- `View.cs` unchanged. `WarView.cs`: `CallNow.Fall` is new, `CallNow.Height` is the height on the map, `BombRun.Ease`. Same protocol (9, not out yet). No number in `data/` changed. Saves hold two more numbers for each call.
 
 ## For somebody else
 - **The plan (8.2) has this craft bombing from 45 m; `war.json` still says `flightHeight` 70.** Not changed here: it is the rules' number.
-- A crater dug exactly at the start of the line during the run lowers the craft by its depth in one frame (it was so before).
 
 ## Kept arrays
 | Array | Kept by | Cleared |
@@ -50,3 +57,4 @@ Small and left: each bomb hangs on its own hook, up to 0.8 m from the one place 
 
 ## To ask the owner, with the next run of the game
 Call a Bombing run and look at it once from near, once from far: do the craft, their open bays and the falling bombs look right?
+One run up a hill too.

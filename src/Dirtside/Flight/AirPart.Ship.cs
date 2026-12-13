@@ -9,8 +9,8 @@ using Dirtside.Sim.Battle;
 namespace Dirtside.Flight;
 
 // v0.3.2 (v032-orbit, G01), made again for v0.3.10 (v0310-art-ship): the ship's own bombing craft on a run, drawn from the call alone (CallNow: the run's line, the second the lead craft is over its
-// start, its speed and height; the rest from war.json overhead). They come down from orbit along the line from flightIn before its start, level off at flightHeight before the first bomb leaves, fly the
-// line, and climb out to flightOut after its end. The rules never move them (nothing ticks for them); the bombs leave from where the craft are (BattleSim.War.Overhead.cs). They were drawn with the
+// start, its speed and height; the rest from war.json overhead). They come down from orbit along the line from flightIn before its start, level off before the first bomb leaves at the one level the rules
+// found for the run (CallNow.Height), fly the line, and climb out to flightOut after its end. The rules never move them (nothing ticks for them); the bombs leave from where the craft are (BattleSim.War.Overhead.cs). They were drawn with the
 // rounds (Effects/FxRounds.cs); here they get the army's paint, three levels and doors that move. Nothing is kept between frames and nothing is made per frame.
 public sealed partial class AirPart
 {
@@ -43,16 +43,16 @@ public sealed partial class AirPart
         {
             ref readonly var call = ref _runs[i]; if (call.Kind != CallKind.Bombing || call.Stage is not (CallStage.Coming or CallStage.Landing) || call.Over <= 0) continue;
             float dx = call.ToX - call.X, dz = call.ToZ - call.Z, len = MathF.Max(1, MathF.Sqrt(dx * dx + dz * dz)); var along = new Vector2(dx / len, dz / len); var across = new Vector2(along.Y, -along.X);
-            var craft = Math.Max(1, o.FlightCraft); var speed = MathF.Max(10, call.Speed); var high = MathF.Max(5, call.Height); var lead = MathF.Sqrt(2 * high / Dirtside.Sim.Planet.Gravity) * speed; // how far before its burst a bomb is let go
+            var craft = Math.Max(1, o.FlightCraft); var speed = MathF.Max(10, call.Speed); var lead = call.Fall * speed; // how far before its burst a bomb is let go
             var all = data?.Calls is { } rows && (uint)call.Number < (uint)rows.Length ? Math.Clamp(rows[call.Number].Rounds, 1, 64) : 12;
             for (var k = 0; k < craft; k++)
             {
                 var m = k - (craft - 1) * 0.5f; var side = m * o.FlightGap; var behind = MathF.Abs(m) * o.FlightGap * 0.8f;
                 var s = (float)(now - call.Over) * speed - behind; var sWas = (float)(before - call.Over) * speed - behind; if (s < -o.FlightIn || s > len + o.FlightOut) continue;
-                var at = ShipAt(c, call, along, across, side, s, len, high, lead, o); var was = ShipAt(c, call, along, across, side, sWas, len, high, lead, o);
-                var turn = RoundsPart.Turn(ShipAt(c, call, along, across, side, s + 2, len, high, lead, o) - at, 0); var turnWas = RoundsPart.Turn(ShipAt(c, call, along, across, side, sWas + 2, len, high, lead, o) - was, 0);
+                var at = ShipAt(c, call, along, across, side, s, len, lead, o); var was = ShipAt(c, call, along, across, side, sWas, len, lead, o);
+                var turn = RoundsPart.Turn(ShipAt(c, call, along, across, side, s + 2, len, lead, o) - at, 0); var turnWas = RoundsPart.Turn(ShipAt(c, call, along, across, side, sWas + 2, len, lead, o) - was, 0);
                 if (!pass.Open(at, pass.RadiusOf(_ship.Hull) + 1, true)) return; pass.Add(_ship.Hull, at, turn, was, turnWas);
-                // The rules' own sum: its bomb j leaves when it is lead before the j-th of as many even steps of the line (BattleSim.War.Overhead.cs).
+                // The rules' own sum: its bomb j leaves (all of a run fall equally long) when it is lead before the j-th of as many even steps of the line (BattleSim.War.Overhead.cs).
                 var each = all / craft + (k < all % craft ? 1 : 0); var step = len / Math.Max(1, each); float first = step * 0.5f - lead, last = len - step * 0.5f - lead;
                 float open = Opened(s), openWas = Opened(sWas); float Opened(float p) { var w = Math.Clamp(MathF.Min(p - (first - DoorsEarly - DoorsTake), last + DoorsEarly + DoorsTake - p) / DoorsTake, 0, 1); return w * w * (3 - 2 * w); }
                 foreach (ref readonly var d in _ship.Doors.AsSpan())
@@ -64,11 +64,11 @@ public sealed partial class AirPart
     }
 
     /// <summary>Where a craft is s metres along its run (negative: before the start), side metres across: pulling out of its dive before the first bomb leaves, climbing out after the end, each in a curve.</summary>
-    private static Vector3 ShipAt(LiveContext c, in CallNow call, Vector2 along, Vector2 across, float side, float s, float len, float high, float lead, BattleData.OverheadData o)
+    private static Vector3 ShipAt(LiveContext c, in CallNow call, Vector2 along, Vector2 across, float side, float s, float len, float lead, BattleData.OverheadData o)
     {
-        var p = new Vector2(call.X, call.Z) + along * s + across * side; var level = -lead - 40; var dive = MathF.Max(0, o.FlightDive);
-        var t = s < level ? (level - s) / MathF.Max(1, o.FlightIn + level) : s > len + 40 ? (s - len - 40) / MathF.Max(1, o.FlightOut - 40) : 0; var up = dive * t * t;
+        var p = new Vector2(call.X, call.Z) + along * s + across * side; var level = -lead - BombRun.Ease; var dive = MathF.Max(0, o.FlightDive);
+        var t = s < level ? (level - s) / MathF.Max(1, o.FlightIn + level) : s > len + BombRun.Ease ? (s - len - BombRun.Ease) / MathF.Max(1, o.FlightOut - BombRun.Ease) : 0; var up = dive * t * t;
         var half = c.Sim.HalfSize; var ground = c.Sim.Ground(Math.Clamp(p.X, -half, half), Math.Clamp(p.Y, -half, half));
-        return new Vector3((float)(p.X - c.OriginX), MathF.Max(ground + 20, c.Sim.Ground(call.X, call.Z) + high) + up, (float)(p.Y - c.OriginZ));
+        return new Vector3((float)(p.X - c.OriginX), MathF.Max(ground + 20, call.Height + up), (float)(p.Y - c.OriginZ));
     }
 }

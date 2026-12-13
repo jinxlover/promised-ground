@@ -539,14 +539,30 @@ def _run(b, sc):
     b.camera(h * d * math.cos(math.radians(46)) + Vector((0, 0, 68 + d * math.sin(math.radians(46)))), (-3, 0, 68), 52)
 
 
+def falling(t, down=0.0):
+    """A bomb t seconds after the craft (its origin 25 m up, its nose along Y) let it go, pushed down at `down` m/s: the rules' fall (RunLevel, RoundPath), turned as the picture turns it (FxRounds.Settled)."""
+    k = min(1.0, t / 0.5)
+    a = math.atan2((down + 8.83 * t) * k * k * (3 - 2 * k), 90)
+    nose = Vector((0, 0, 25 - down * t - 0.5 * 8.83 * t * t))
+    ak.bring("round_flight_bomb", 0).matrix_world = Matrix.Translation(nose - 0.475 * Vector((0, math.cos(a), -math.sin(a)))) @ Matrix.Rotation(math.radians(180) - a, 4, "X") @ Matrix.Rotation(math.radians(180), 4, "Y")
+
+
 def _drop(b, sc):
-    """Letting go, by the rules' own sums (RoundPath, 120 m of line at 90 m/s: a bomb each third of a second): each falls straight down out of the bay, as fast ahead as the craft."""
+    """Letting go on level ground, by the rules' own sums (120 m of line at 90 m/s: a bomb each third of a second): each falls straight down out of the bay, as fast ahead as the craft."""
     stand((0, 0, 25), bombs=1, yaw=90)
     for k in range(3):
-        t = 0.28 + k / 3.0
-        ak.bring("round_flight_bomb", 0).matrix_world = Matrix.Translation((0, -0.475, 25 - 0.5 * 8.83 * t * t)) @ Matrix.Rotation(math.radians(180) - math.atan2(8.83 * t, 90), 4, "X") @ Matrix.Rotation(math.radians(180), 4, "Y") @ Matrix.Rotation(0, 4, "Z")
+        falling(0.28 + k / 3.0)
     b.sun(35)
     b.camera((15, 3.0, 20.5), (0, -0.2, 24.0), 48)
+
+
+def _hill(b, sc):
+    """A run up a slope of 40 m: its first bomb lands lowest and is pushed down hardest (10 m/s). One bomb, four moments a tenth of a second apart."""
+    stand((0, 0, 25), bombs=3, yaw=90)
+    for k in range(4):
+        falling(k / 10.0, 10.0)
+    b.sun(35)
+    b.camera((15, 3.0, 18.5), (0, -0.2, 23.4), 48)
 
 
 def _paint(b, sc):
@@ -555,4 +571,4 @@ def _paint(b, sc):
     b.camera((11.5, 8.0, 4.4), (0.0, 0.0, 2.35), 46)
 
 
-VIEWS = {"hero": _hero, "side": _side, "front": _front, "top": _top, "belly": _belly, "under": _under, "bay": _bay, "close": _close, "back": _back, "levels": _levels, "family": _family, "run": _run, "drop": _drop, "paint": _paint}
+VIEWS = {"hero": _hero, "side": _side, "front": _front, "top": _top, "belly": _belly, "under": _under, "bay": _bay, "close": _close, "back": _back, "levels": _levels, "family": _family, "run": _run, "drop": _drop, "hill": _hill, "paint": _paint}
