@@ -17,9 +17,9 @@ public sealed partial class Commands
     }
 
     /// <summary>The squads in hand that can fly (riflemen, Engineers, Medics; loose men count as their squad), and where they stand.</summary>
-    private void CallSquads(CallAim aim)
+    private void CallSquads(PlayContext c, CallAim aim)
     {
-        aim.SquadN = 0; for (var i = 0; i < _n && aim.SquadN < aim.Squads.Length; i++) { ref readonly var g = ref _g[i]; if (g.Side != Side.Humans || g.Able == 0 || g.Kind is not (GroupKind.Squad or GroupKind.Engineers or GroupKind.Medics) || !_chosen.Contains(g.Number)) continue; aim.SquadsAt[aim.SquadN] = new Vector2(g.X, g.Z); aim.Squads[aim.SquadN++] = g.Number; }
+        aim.Carries = CallAim.Lifting(c); aim.SquadN = 0; for (var i = 0; i < _n && aim.SquadN < aim.Squads.Length; i++) { ref readonly var g = ref _g[i]; if (g.Side != Side.Humans || g.Able == 0 || g.Kind is not (GroupKind.Squad or GroupKind.Engineers or GroupKind.Medics) || !_chosen.Contains(g.Number)) continue; aim.SquadMen[aim.SquadN] = g.Able; aim.SquadsAt[aim.SquadN] = new Vector2(g.X, g.Z); aim.Squads[aim.SquadN++] = g.Number; }
         aim.Others = aim.SquadN == 0 && (_chosen.Count > 0 || _truckN > 0 || _workers);
     }
 
@@ -40,13 +40,13 @@ public sealed partial class Commands
     private bool MapCall(PlayContext c, CallAim aim)
     {
         if (_mapCall is not { } to) return false; if (_hand != Hand.Call || !aim.Flies || c.War is not { } war) { _mapCall = null; return false; }
-        CallSquads(aim); var strike = aim.Holds(CallKind.Strike); var n = aim.Orders(to, to, -1, _callOrders); var why = n == 0 ? CallAim.OnlySquads : ""; var given = 0; var good = 0UL;
+        CallSquads(c, aim); var strike = aim.Holds(CallKind.Strike); var n = aim.Orders(to, to, -1, _callOrders); var why = n == 0 ? CallAim.OnlySquads : ""; var given = 0; var good = 0UL;
         for (var k = 0; k < n; k++)
         {
             var g = war.GuessCall(_callOrders[k]); if (CallAim.Unanswered(g)) { if (_now < _mapTill) return true; _mapCall = null; Say("No answer"); return false; }
             if (strike && g.Ours > 0) { _mapCall = null; Say(CallAim.OursThere); return false; } if (g.Can) good |= 1UL << k; else if (why == "") why = g.Why;
         }
-        for (var k = 0; k < n; k++) if ((good >> k & 1) != 0) { c.Battle.Give(_callOrders[k]); given++; } _mapCall = null; if (why != "") Say(why); if (given == 0) return false; if (!_mapMore) CallAway(aim); return true;
+        for (var k = 0; k < n; k++) if ((good >> k & 1) != 0) { c.Battle.Give(_callOrders[k]); given++; } _mapCall = null; if (why != "") Say(why); if (given == 0) return false; AirBook.Of(c).Stale(); if (!_mapMore) CallAway(aim); return true;
     }
 
     private void CallAway(CallAim aim) { if (_hand == Hand.Call) _hand = Hand.Free; _callFrom = null; _callDrag = false; _callSquad = -1; _mapCall = null; aim.PutAway(); }

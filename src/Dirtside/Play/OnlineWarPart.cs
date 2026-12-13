@@ -188,7 +188,9 @@ public sealed class OnlineWarPart
         ui.TextAt(new Vector2(x, bottom + 2), ChatHint(), Ui.Dim with { W = 0.6f }, UiStyle.TextSmall);
     }
     private const float ChatRow = 19, ChatX = 14;
-    private static float ChatBottom(IUi ui) => MathF.Max(UiStyle.TopBar + 120, ui.Size.Y - 500);
+    /// <summary>v0.3.10 (v0310-hand): the top of a sergeant's request over the small map (RadioLine.cs), which the chat stands above; nothing there: as low as it ever goes. PlayApp says it each frame, before <see cref="Keep"/>.</summary>
+    public float Above { get; set; } = float.MaxValue;
+    private float ChatBottom(IUi ui) => MathF.Max(UiStyle.TopBar + 120, MathF.Min(ui.Size.Y - 500, Above - 2 * ChatRow - 10));
     private Vector2 ChatBox(IUi ui) => new(MathF.Min(520, ui.Size.X - 2 * ChatX), ChatRow * _chatN + ChatRow + 12);
     private string ChatHint() { var key = _keyShown; if (!ReferenceEquals(key, _hintKey)) { _hintKey = key; _hint = KeyMap.Shown(key) + ": chat"; } return _hint; }
     /// <summary>The last lines said, made into words only when there is a new one.</summary>

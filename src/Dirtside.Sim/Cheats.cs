@@ -30,6 +30,9 @@ public enum CheatKind : byte
     AgeUp,
     /// <summary>The Hive's next growth work stands now, finished and unpaid, in its ring, and counts at once.</summary>
     HiveGrows,
+    // ---- v0.3.10 (v0310-hand). Appended.
+    /// <summary>An airstrip from X, Z, finished, with two hangars and four aircraft ready, and the research for them (War/BattleSim.War.AirfieldCheat.cs).</summary>
+    Airfield,
 }
 
 public readonly record struct Cheat(CheatKind Kind, int What = 0, int Many = 0, float X = 0, float Z = 0, float Size = 0);

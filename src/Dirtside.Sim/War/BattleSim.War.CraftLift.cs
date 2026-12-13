@@ -202,9 +202,10 @@ public sealed partial class BattleSim
     /// <summary>Of those still to come aboard, how many could be at its ramp before its doors shut: it doesn't stand open for one who is far off.</summary>
     private int ComeYet(in TripSlot p, in CraftSlot c) { var n = 0; var near = _d.Lifting.Reach * _d.Lifting.Late; for (var k = 0; k < Infantry; k++) { if (_tripOf[k] != p.Number) continue; var q = _squads[k]; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Where != WhereIs.Aircraft && !_tripMan[i].There && Dist(_b[i].X, _b[i].Z, c.X, c.Z) < near) n++; } return n; }
 
-    private static void TripTask(ref CraftSlot c, in TripSlot p)
+    /// <summary>Where it is told to go, for the player's side. A route: the place it flies to now, near the one he clicked; the clicked one itself between trips, and when he moved the route while this trip still ends at the old place.</summary>
+    private void TripTask(ref CraftSlot c, in TripSlot p)
     {
-        var told = p.Kind == TripKind.Route && p.Stage is not (TripStage.Goes or TripStage.Puts or TripStage.Ropes); c.Task = p.Kind == TripKind.Fetch ? CraftTask.Lift : CraftTask.Route; c.TaskX = p.FromX; c.TaskZ = p.FromZ; c.TaskToX = told ? p.X : p.ToX; c.TaskToZ = told ? p.Z : p.ToZ; c.TaskSquad1 = p.Squad1; c.Ropes = p.Ropes;
+        var told = p.Kind == TripKind.Route && (p.Stage is not (TripStage.Goes or TripStage.Puts or TripStage.Ropes) || Dist(p.ToX, p.ToZ, p.X, p.Z) > TripReach(p.Ropes) + 1); c.Task = p.Kind == TripKind.Fetch ? CraftTask.Lift : CraftTask.Route; c.TaskX = p.FromX; c.TaskZ = p.FromZ; c.TaskToX = told ? p.X : p.ToX; c.TaskToZ = told ? p.Z : p.ToZ; c.TaskSquad1 = p.Squad1; c.Ropes = p.Ropes;
     }
 
     private const float AskedLast = 100000; // metres, farther than any map is wide: it only puts one behind all others

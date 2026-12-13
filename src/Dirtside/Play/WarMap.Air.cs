@@ -18,10 +18,10 @@ public sealed partial class WarMap
 
     private void AirMarks(PlayContext c, IUi ui, IWar war, float k)
     {
-        var aim = CallAim.Of(c); _airAim = false; if (Bugs) { aim.OnMap = null; return; } var faint = CallInk with { W = Math.Clamp(InterfaceData.Now.Calls.Standing + 0.2f, 0.2f, 1) };
+        var aim = CallAim.Of(c); _airAim = false; if (Bugs) { aim.OnMap = null; return; } var chosen = CraftHand.Of(c).Chosen; var standing = CallInk with { W = Math.Clamp(InterfaceData.Now.Calls.Standing + 0.2f, 0.2f, 1) };
         if (Shows(MapLayer.Ours)) foreach (ref readonly var a in AirBook.Of(c).Craft(war))
         {
-            var at = new Vector2(a.TaskX, a.TaskZ); var end = AirBook.End(a); switch (a.Task)
+            var at = new Vector2(a.TaskX, a.TaskZ); var end = AirBook.End(a); var faint = a.Number == chosen ? CallInk : standing; /* the one in hand stands out */ switch (a.Task)
             {
                 case CraftTask.CircleAt or CraftTask.CircleOver: Dashes(ui, OnWindow(at), MathF.Max(4 * k, a.TaskReach / _scale), faint, 1.8f * k, 2); break;
                 case CraftTask.Lift or CraftTask.Wounded: LiftMark(ui, OnWindow(end), a.Ropes, faint, k); break;

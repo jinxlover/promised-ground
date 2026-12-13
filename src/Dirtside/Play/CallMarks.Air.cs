@@ -80,28 +80,38 @@ public sealed partial class CallMarks
     /// <summary>A Strike, Cover or Lift in hand over the ground: what the rules say would happen, drawn where it would. Ours in danger have red rings; a known Rocket bug that reaches there has its own ring, and the edge turns amber.</summary>
     private void AimAir(PlayContext c, IUi ui, IWar war, CallAim aim)
     {
-        if (aim.At is not { } from) return; var g = aim.Ask(war, out var refused); var place = aim.InHand; if (place < 0) return; ref readonly var info = ref aim.Infos[place]; var kind = info.Kind; var lift = kind == CallKind.Lift;
+        if (aim.At is not { } from) return; var g = aim.Ask(war, out var refused); var place = aim.InHand; if (place < 0) return; var kind = aim.Infos[place].Kind;
         if (CallAim.Unanswered(g)) { if (aim.Drawn) ui.Line(from, aim.To, White with { W = 0.5f }, 2); else ui.DashedRing(from, MathF.Max(2, c.Camera.ViewWidthMetres / 120), White with { W = 0.5f }, 2, 12); return; } // online: the answer is on its way
-        var mark = g.Mark; if (lift) mark = LiftPlace(c, mark.Wide > 0 ? mark.Mid : from, aim.Ropes); var mid = mark.Wide > 0 ? mark.Mid : from; var half = mark.Along * (mark.Shape == MarkShape.Walk ? mark.Deep / 2 : 0); Vector2 a = mid - half, b = mid + half;
-        var rocket = Rockets(ui, war, a, b); if (lift) for (var k = 0; k < aim.SquadN; k++) rocket |= Rockets(ui, war, aim.SquadsAt[k], aim.SquadsAt[k]); /* v0310-lift: it fetches them there */ var ink = !g.Can ? Grey : rocket ? Amber : Orange; Commands.CallMark(ui, mark, ink, 2.5f, false); if (lift) LiftSign(c, ui, mid, aim.Ropes, ink);
+        AirPicture(c, ui, war, new Flight(kind, aim.Load, aim.Ropes, kind == CallKind.Lift && aim.SquadN == 0 && !aim.Others, kind == CallKind.Lift ? aim.SquadN : 0, "call.aim", ""), g, refused, from);
+    }
+
+    /// <summary>What is about to be flown: the call in hand, or what a sergeant asks for (RadioLine.cs). Load: the one picked (Crew: the rules' answer says which). Route: a supply route; Fetch: of so many squads in hand. Key: its
+    /// label's; Head: a line over the others ("": none).</summary>
+    private readonly record struct Flight(CallKind Kind, CraftLoad Load, bool Ropes, bool Route, int Fetch, string Key, string Head);
+
+    /// <summary>The rules' answer, drawn where it would happen. from: the place asked for, while the answer has none.</summary>
+    private void AirPicture(PlayContext c, IUi ui, IWar war, in Flight f, in CallGuess g, string refused, Vector2 from)
+    {
+        var aim = CallAim.Of(c); var kind = f.Kind; var lift = kind == CallKind.Lift; var mark = g.Mark; if (lift) mark = LiftPlace(c, mark.Wide > 0 ? mark.Mid : from, f.Ropes); var mid = mark.Wide > 0 ? mark.Mid : from; var half = mark.Along * (mark.Shape == MarkShape.Walk ? mark.Deep / 2 : 0); Vector2 a = mid - half, b = mid + half;
+        var rocket = Rockets(ui, war, a, b); for (var k = 0; k < f.Fetch; k++) rocket |= Rockets(ui, war, aim.SquadsAt[k], aim.SquadsAt[k]); /* v0310-lift: it fetches them there */ var ink = !g.Can ? Grey : rocket ? Amber : Orange; Commands.CallMark(ui, mark, ink, 2.5f, false); if (lift) LiftSign(c, ui, mid, f.Ropes, ink);
         if (kind == CallKind.Strike)
         {
             if (g.Danger > 0) Commands.CallMark(ui, mark with { Grow = mark.Grow + g.Danger }, Red with { W = g.Ours > 0 ? 0.8f : 0.35f }, 1.5f, true); // how far it is dangerous to ours
             if (mark.Shape == MarkShape.Walk && mark.Deep > 0) { Arrow(ui, new CallNow { X = a.X, Z = a.Y, ToX = b.X, ToZ = b.Y }, ink); Coming(c, ui, a, mark.Along, g.Sparrows, ink); }
         }
-        if (lift) for (var k = 0; k < aim.SquadN; k++) ui.Line(aim.SquadsAt[k], mid, White with { W = 0.3f }, 1.5f);
+        for (var k = 0; k < f.Fetch; k++) ui.Line(aim.SquadsAt[k], mid, White with { W = 0.3f }, 1.5f);
         Circles(c, ui, g, kind == CallKind.Strike);
         // the words, in one label over the middle
         string say1, say2 = "", say3 = "", say4 = refused != "" && g.Can ? refused : ""; var ink1 = White; if (g.Can) say1 = Commands.AimWords(g.Seconds, true, false); else { say1 = g.Why; ink1 = Red; }
         if (kind == CallKind.Strike)
         {
-            var load = aim.Load != CraftLoad.Crew ? aim.Load : g.Load; var waits = load is not (CraftLoad.Crew or CraftLoad.Ship) && info.ReadyWith(load) == 0 && info.HangsIn(load) is > 0 and < 255 ? info.HangsIn(load) : 0;
+            aim.Info(kind, out var info); var load = f.Load != CraftLoad.Crew ? f.Load : g.Load; var waits = load is not (CraftLoad.Crew or CraftLoad.Ship) && info.ReadyWith(load) == 0 && info.HangsIn(load) is > 0 and < 255 ? info.HangsIn(load) : 0;
             say2 = waits > 0 ? HangsWords(c, load, waits) : ComingWords(c, load == CraftLoad.Ship ? 0 : g.Sparrows, load);
             if (g.Enemies > 0) { if (_bugsFor != g.Enemies) { _bugsFor = g.Enemies; _bugs = g.Enemies == 1 ? "1 bug" : $"{g.Enemies} bugs"; } say3 = _bugs; }
         }
-        else if (lift) { if (aim.SquadN == 0 && !aim.Others) { say2 = "Supply route"; if (aim.Ropes) say3 = "Crates only"; } else if (g.Trips > 1) { if (_tripsFor != g.Trips) { _tripsFor = g.Trips; _trips = $"{g.Trips} trips"; } say2 = _trips; } }
+        else if (lift) { if (f.Route) { say2 = "Supply route"; if (f.Ropes) say3 = "Crates only"; } else if (g.Trips > 1) { if (_tripsFor != g.Trips) { _tripsFor = g.Trips; _trips = $"{g.Trips} trips"; } say2 = _trips; } }
         var ours = kind == CallKind.Strike && g.Ours > 0 ? Commands.AimWords(0, true, true) : ""; if (ui is not Ui { Project: { } project } w || !project(mid, 3, out var spot) || spot.X < -50 || spot.Y < -20 || spot.X > w.Size.X + 50 || spot.Y > w.Size.Y + 50) return;
-        Span<LabelLine> lines = [new LabelLine(say1, ink1, 16), new LabelLine(ours, Red, 15), new LabelLine(say2, White, 14), new LabelLine(say3, White, 14), new LabelLine(say4, Amber, 14), new LabelLine(rocket ? "Rocket bug" : "", Amber, 14)]; c.Labels.Say("call.aim", spot, Labels.Chosen, lines);
+        Span<LabelLine> lines = [new LabelLine(f.Head, White, 14), new LabelLine(say1, ink1, 16), new LabelLine(ours, Red, 15), new LabelLine(say2, White, 14), new LabelLine(say3, White, 14), new LabelLine(say4, Amber, 14), new LabelLine(rocket ? "Rocket bug" : "", Amber, 14)]; c.Labels.Say(f.Key, spot, Labels.Chosen, lines);
     }
 
     /// <summary>The man who would point it out, and ours in danger: the rules' own count, so the two never disagree.</summary>
