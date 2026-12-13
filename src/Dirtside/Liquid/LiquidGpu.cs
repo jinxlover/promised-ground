@@ -21,7 +21,7 @@ public struct LiquidBlock { public int Slot, X, Z, W; }
 
 /// <summary>
 /// Blood and bug juice on the card (Build 5, liquid-look W3; U-liquids.md 3D as check-U and the critic corrected it). Holds the rules' copy as our side last saw it (one metre cells,
-/// <see cref="CoarseSide"/> a side round the camera, written by <see cref="LiquidPart"/>), and the card's own flow on quarter-metre cells (<see cref="FineSide"/> a side, 256 m)
+/// <see cref="CoarseSide"/> a side round the camera, written by <see cref="LiquidSeen"/>), and the card's own flow on quarter-metre cells (<see cref="FineSide"/> a side, 256 m)
 /// that keeps its state from frame to frame: virtual pipes over the real ground, held to the rules' volume. Only wet blocks run, and only where our side watches now; the rest are
 /// held as last seen. The flow is recorded in C0's compute hook before the ground is drawn (no frame late); the surface is drawn after the ground; the ground reads the same set
 /// for soaked soil, stains, the far view and the plumes where blood reaches a river. Everything is made once: nothing is allocated per frame.
@@ -51,7 +51,7 @@ public sealed unsafe class LiquidGpu : IDisposable
     /// <summary>The descriptor set every liquid pass and the ground read (liquid_common.glsl).</summary>
     public VkDescriptorSetLayout SetLayout => _set.Layout;
     public VkDescriptorSet Set => _set[0];
-    /// <summary>The coarse window's lowest cell (map metres); set by <see cref="LiquidPart"/> when it moves the window.</summary>
+    /// <summary>The coarse window's lowest cell (map metres); set by <see cref="LiquidSeen.Place"/> when it moves the window.</summary>
     public int CoarseX { get; private set; } = int.MinValue / 2; public int CoarseZ { get; private set; } = int.MinValue / 2;
     /// <summary>The fine window's lowest block.</summary>
     public int FineX { get; private set; } = int.MinValue / 4; public int FineZ { get; private set; } = int.MinValue / 4;
@@ -65,7 +65,7 @@ public sealed unsafe class LiquidGpu : IDisposable
         _gpu = gpu; _frame = frame; _earth = earth; var device = gpu.Device;
         try
         {
-            Params = new LiveBuffer<LiquidParams>(gpu, 1); Coarse = new LiveBuffer<ulong>(gpu, CoarseSide * CoarseSide, mostRanges: 4096); Soil = new LiveBuffer<uint>(gpu, CoarseSide * CoarseSide, mostRanges: 4096); // v0.2 (frames): a tile's rows each go on their own
+            Params = new LiveBuffer<LiquidParams>(gpu, 1); Coarse = new LiveBuffer<ulong>(gpu, CoarseSide * CoarseSide, mostRanges: 2048); Soil = new LiveBuffer<uint>(gpu, CoarseSide * CoarseSide, mostRanges: 2048); // v0.3.11 (liquid): a changed tile is one range (LiquidSeen), and a frame changes each of the window's 1,024 at most twice. Past its limit a range costs a look through all of them (UploadBuffer.Add): that was the 55 ms of issue 142
             Ground = new LiveBuffer<float>(gpu, FineSide * FineSide); _slots = new LiveBuffer<LiquidBlock>(gpu, Slots); _run = new LiveBuffer<LiquidBlock>(gpu, Slots); _draw = new LiveBuffer<LiquidBlock>(gpu, MostDrawn);
             Plumes = new LiveBuffer<Vector4>(gpu, MostPlumes * 2);
             for (var i = 0; i < Slots; i++) _slots.Data[i] = new LiquidBlock { Slot = int.MinValue, X = int.MinValue, Z = 0, W = 0 }; _slots.Flush();
@@ -84,7 +84,7 @@ public sealed unsafe class LiquidGpu : IDisposable
             _surface = Pipelines.CreateGraphics(gpu, _surfaceLayout, "liquid_surface.vert", "liquid_surface.frag", null, SceneTargets.ColorFormat, SceneTargets.DepthFormat, VkCullModeFlags.None, GraphicsOptions.Particles);
             var near = Lattice(1); var far = Lattice(2); _nearIndices = near.Length; _farIndices = far.Length;
             _near = GpuBuffer.CreateStatic<uint>(gpu, near, VkBufferUsageFlags.IndexBufferBit); _far = GpuBuffer.CreateStatic<uint>(gpu, far, VkBufferUsageFlags.IndexBufferBit);
-            Params.Span[0] = new LiquidParams { Coarse = new Vector4(CoarseX, CoarseZ, 0, 30), Rules = new Vector4(3, 15, 0.15f, 0.002f) }; Params.Flush();
+            Params.Span[0] = new LiquidParams { Coarse = new Vector4(CoarseX, CoarseZ, 0, 30), Rules = new Vector4(3, 15, 0.15f, 0.002f) }; Params.Flush(); Coarse.Span.Clear(); Soil.Span.Clear(); Coarse.Flush(); Soil.Flush(); /* v0.3.11 (review): the window begins empty on the card too: LiquidSeen writes only where a tile lies or lay, and new memory there holds whatever was in it before */
         }
         catch { Dispose(); throw; }
     }
@@ -106,10 +106,9 @@ public sealed unsafe class LiquidGpu : IDisposable
 
     // ------------------------------------------------------------------------------------------------ the windows
 
-    /// <summary>Moves the coarse window so its lowest cell is here (map metres). The caller writes the cells again.</summary>
-    public void PlaceCoarse(int x, int z) { CoarseX = x; CoarseZ = z; Coarse.Span.Clear(); Soil.Span.Clear(); Coarse.Flush(); Soil.Flush(); }
-    public bool InCoarse(int x, int z) => (uint)(x - CoarseX) < CoarseSide && (uint)(z - CoarseZ) < CoarseSide;
-    public static int CoarseIndex(int x, int z) => (z & CoarseSide - 1) * CoarseSide + (x & CoarseSide - 1);
+    /// <summary>Moves the coarse window so its lowest cell is here (map metres, whole tiles of 32). Only <see cref="LiquidSeen.Place"/> calls it, and writes the tiles that come in or go out.
+    /// A metre cell x, z lies at: its tile's place (z / 32 &amp; 31, x / 32 &amp; 31) times 1,024, then its row in the tile, then the cell (coarseIndex in liquid_common.glsl).</summary>
+    public void PlaceCoarse(int x, int z) { CoarseX = x; CoarseZ = z; }
 
     /// <summary>The ground changed in a circle: its blocks take the ground again (a few a frame).</summary>
     public void GroundChanged(float x, float z, float r)
@@ -179,14 +178,9 @@ public sealed unsafe class LiquidGpu : IDisposable
         for (var n = 0; n < most && _queued > 0; n++)
         {
             var k = _groundQueue[0]; _groundQueue[0] = _groundQueue[--_queued]; ref var s = ref _slot[k]; if (!s.Placed) continue;
-            for (var j = 0; j < BlockCells; j++)
-            {
-                for (var i = 0; i < BlockCells; i++)
-                {
-                    int cx = s.X * BlockCells + i, cz = s.Z * BlockCells + j; Ground.Data[(cz & FineSide - 1) * FineSide + (cx & FineSide - 1)] = _earth.Height((cx + 0.5) * Cell, (cz + 0.5) * Cell);
-                }
-                Ground.Flush((s.Z * BlockCells + j & FineSide - 1) * FineSide, FineSide); // the whole row: rows next to each other go as one copy
-            }
+            var first = (s.Z * BlockCells & FineSide - 1) * FineSide; var at = first + (s.X * BlockCells & FineSide - 1);
+            _earth.PageHeights(s.X, s.Z, new Span<float>(Ground.Data + at, FineSide * (BlockCells - 1) + BlockCells), FineSide); // v0.3.11 (liquid): a block is a page of the Earth's: 0.7 ms a block when each height was asked for
+            Ground.Flush(first, BlockCells * FineSide); // whole rows: rows next to each other go as one copy
             s.Ground = true; GroundFilled++;
         }
     }
