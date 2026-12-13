@@ -28,6 +28,8 @@ internal struct CraftSlot
     public CraftTask Task; public float TaskX, TaskZ, TaskToX, TaskToZ, TaskReach; public int TaskSquad1, Call;
     /// <summary>Ropes: they hang out. GunYaw, GunPitch: where its gun points, from its own nose (radians).</summary>
     public bool Ropes; public float GunYaw, GunPitch;
+    /// <summary>v0310-rocket-bug: it breaks away from a dart along BreakYaw, until this tick at least (0: it doesn't).</summary>
+    public int Breaks; public float BreakYaw;
 }
 
 /// <summary>One strip (v0310-strip). Number: its building's (0: free). Height, ToHeight: the levelled plane at its two ends, metres above sea level. Laid, Broken: a bit for each piece from X, Z on.
@@ -61,6 +63,8 @@ internal struct DartSlot
     public int Number, From, Target; public float X, Y, Z, VX, VY, VZ, Age;
     /// <summary>v0310-rocket-bug. Serial: its number among the rounds shown (RoundView). Far: metres flown. Hot: it goes for a fire, at HotX, HotY, HotZ (Target is 0 then).</summary>
     public int Serial; public float Far; public bool Hot; public float HotX, HotY, HotZ;
+    /// <summary>The falling clinker it goes for, by its Serial among the rounds (0: none).</summary>
+    public int Clinker;
 }
 
 /// <summary>The one request (v0310-asks). Number 0: none. Squad1: the squad that asks, + 1. Who: the sergeant's first number (Body.Born, or his Id when that is 0), which he keeps when he changes squads.
