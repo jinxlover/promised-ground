@@ -51,7 +51,7 @@ public sealed partial class BattleSim
         var moved = from >= 0; var was = moved ? from : at; var now = moved ? at : -1;
         for (var j = 0; j < _calls.Length; j++) { ref var c = ref _calls[j]; if (!c.On || !moved && !OurLine(c)) continue; if (c.By == was) c.By = now; if (c.Marker == was) c.Marker = now; }
         for (var n = 0; n < _flyN; n++) if (_fly[n].By == was && (moved || FromCraft(_fly[n].What))) _fly[n].By = now;
-        for (var n = 0; n < _rocketN; n++) if (_rockets[n].By == was && (moved || _rockets[n].Kind == 2)) _rockets[n].By = now;
+        for (var n = 0; n < _rocketN; n++) if (_rockets[n].By == was && _rockets[n].Kind == 2 /* a man's own rocket ends in the picture by the Id it was fired under, which his old place keeps */) _rockets[n].By = now;
         for (var n = 0; n < _fireN; n++) if (_fires[n].By == was && _fires[n].All && (moved || _fires[n].Ours)) _fires[n].By = now;
     }
 
