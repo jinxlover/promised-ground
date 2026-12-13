@@ -55,13 +55,13 @@ public sealed partial class BattleSim
     private void LandCraft(int k, float x, float z, float toX, float toZ) { ref var c = ref _craft[k]; if (c.Number == 0 || !Aloft(c)) return; AimCraft(ref c, CraftAim.Land, x, z, toX, toZ); }
 
     private static void AimCraft(ref CraftSlot c, CraftAim aim, float x, float z, float toX = 0, float toZ = 0) { c.Aim = aim; c.AimX = x; c.AimZ = z; c.AimToX = toX; c.AimToZ = toZ; c.Leg = 0; }
-    private static void OffGround(ref CraftSlot c) { c.Doing = CraftDoing.Climbing; c.Speed = c.Rise = c.Doors = c.Top = 0; c.Why = c.Wait = CraftWhy.None; c.Home = false; c.Coal = c.Called = c.Beside = false; c.Held = 0; /* v0310-hangar: the flight takes its coal */ }
+    private static void OffGround(ref CraftSlot c) { c.Doing = CraftDoing.Climbing; c.Speed = c.Rise = c.Doors = c.Top = 0; c.Breaks = 0; c.Why = c.Wait = CraftWhy.None; c.Home = false; c.Coal = c.Called = c.Beside = false; c.Held = 0; /* v0310-hangar: the flight takes its coal */ }
 
     // ---- The step
 
     private void FlyCraft(int k)
     {
-        ref var c = ref _craft[k]; var a = CraftKindOf(c); var wings = NeedsRun(a); switch (c.Aim)
+        ref var c = ref _craft[k]; var a = CraftKindOf(c); var wings = NeedsRun(a); if (BreaksAway(k, ref c, a)) return; /* v0310-rocket-bug */ switch (c.Aim)
         {
             case CraftAim.Stay: if (Aloft(c)) CircleCraft(k, c.X, c.Z); return;
             case CraftAim.Taxi: TaxiStep(ref c); return;
@@ -77,14 +77,15 @@ public sealed partial class BattleSim
         }
         if (c.Aim == CraftAim.Go)
         {
-            c.Doing = CraftDoing.Flying; var left = Dist(c.X, c.Z, c.AimX, c.AimZ);
-            if (wings) { OnWings(ref c, a, c.AimX, c.AimZ, speed); if (left < TurnOf(a) * 1.3f) CircleCraft(k, c.AimX, c.AimZ, 0, c.High); } else { OnFans(ref c, a, c.AimX, c.AimZ, speed); if (left < 2) c.Aim = CraftAim.Hover; }
+            c.Doing = CraftDoing.Flying; var left = Dist(c.X, c.Z, c.AimX, c.AimZ); float gx = c.AimX, gz = c.AimZ; Around(c, ref gx, ref gz); // v0310-rocket-bug: round the known rings
+            if (wings) { OnWings(ref c, a, gx, gz, speed); if (left < TurnOf(a) * 1.3f) CircleCraft(k, c.AimX, c.AimZ, 0, c.High); } else { OnFans(ref c, a, gx, gz, speed); if (left < 2) c.Aim = CraftAim.Hover; }
         }
         else if (c.Aim == CraftAim.Hover && !wings) { OnFans(ref c, a, c.AimX, c.AimZ, speed); if (c.Doing != CraftDoing.Ropes) c.Doing = CraftDoing.Hovering; }
         else // round: it flies after a point that runs ahead of it on the circle
         {
             var round = MathF.Max(10, c.Round); var from = MathF.Atan2(c.X - c.AimX, c.Z - c.AimZ) + 0.5f; var pace = MathF.Min(speed, round * a.Turn * 0.85f); pace = wings ? MathF.Max(pace, a.Work) : Dist(c.X, c.Z, c.AimX, c.AimZ) > round * 2 ? speed : MathF.Min(pace, a.Work);
-            OnWings(ref c, a, c.AimX + MathF.Sin(from) * round, c.AimZ + MathF.Cos(from) * round, pace); if (c.Doing != CraftDoing.Attacking) c.Doing = CraftDoing.Circling;
+            float ox = c.AimX + MathF.Sin(from) * round, oz = c.AimZ + MathF.Cos(from) * round; if (Dist(c.X, c.Z, c.AimX, c.AimZ) > round * 2) Around(c, ref ox, ref oz); // on its way there
+            OnWings(ref c, a, ox, oz, pace); if (c.Doing != CraftDoing.Attacking) c.Doing = CraftDoing.Circling;
         }
         ToHeight(ref c, high, 4);
     }
@@ -186,7 +187,7 @@ public sealed partial class BattleSim
         var far = MathF.Max(100, MathF.Min(_d.Craft.Cruise / slope, room - tight * 2)); var high = far * slope;
         if (c.Leg == 0)
         {
-            float gx = tx - ux * room, gz = tz - uz * room; var left = Dist(c.X, c.Z, gx, gz); c.Wheels = MathF.Max(0, c.Wheels - Dt / 4);
+            float gx = tx - ux * room, gz = tz - uz * room; var left = Dist(c.X, c.Z, gx, gz); c.Wheels = MathF.Max(0, c.Wheels - Dt / 4); Around(c, ref gx, ref gz);
             OnWings(ref c, a, gx, gz, left < tight * 5 ? MathF.Max(a.Work, LiftOff(c, a) * 1.15f) : WithEngines(c, a.Speed)); ToHeight(ref c, FlyHeight(k, c, high), 4); if (left < tight) c.Leg = 1; return;
         }
         var s = (c.X - tx) * ux + (c.Z - tz) * uz; var aside = MathF.Abs((c.X - tx) * uz - (c.Z - tz) * ux); var lead = s + MathF.Max(90, aside * 1.5f); c.Wheels = MathF.Min(1, c.Wheels + Dt / 4);
@@ -202,7 +203,7 @@ public sealed partial class BattleSim
     {
         LookAheadOf(k, ref c); c.Doing = CraftDoing.Landing; if (c.Leg == 0)
         {
-            OnFans(ref c, a, c.AimX, c.AimZ, WithEngines(c, a.Speed)); ToHeight(ref c, FlyHeight(k, c, MathF.Min(_d.Craft.Cruise, MathF.Max(5, a.Low))), 4); if (Dist(c.X, c.Z, c.AimX, c.AimZ) < 1.5f && c.Speed < 2) c.Leg = 1; return;
+            float gx = c.AimX, gz = c.AimZ; Around(c, ref gx, ref gz); OnFans(ref c, a, gx, gz, WithEngines(c, a.Speed)); ToHeight(ref c, FlyHeight(k, c, MathF.Min(_d.Craft.Cruise, MathF.Max(5, a.Low))), 4); if (Dist(c.X, c.Z, c.AimX, c.AimZ) < 1.5f && c.Speed < 2) c.Leg = 1; return;
         }
         OnFans(ref c, a, c.AimX, c.AimZ, 1); c.Wheels = MathF.Min(1, c.Wheels + Dt / 2); var up = c.Y - _g.Drawn(c.X, c.Z) - a.Tall / 2; c.Rise = -MathF.Min(_d.Craft.Sink / 3, 0.6f + MathF.Max(0, up) * 0.4f); c.Y += c.Rise * Dt; NotUnder(ref c, a.Tall / 2); if (up < 0.1f) Stopped(k, ref c);
     }

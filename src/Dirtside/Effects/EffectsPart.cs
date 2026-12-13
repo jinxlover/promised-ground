@@ -26,7 +26,7 @@ namespace Dirtside.Effects;
 /// sleeve hot from a long burst glows dull orange and steams); each Bolt flies on the bolt card (<see cref="FxBolts"/>: drawn after TAA, lit as line lights) and where it ends
 /// it sparks in its colour: a spit and a wisp off flesh, a splash and a glowing pit off iron or a wall, a hiss and a glowing dot on the ground. A body a bolt killed smoulders.
 /// </summary>
-public sealed class EffectsPart : ILivePart, IFrameLights
+public sealed partial class EffectsPart : ILivePart, IFrameLights
 {
     private const int MaxFlashes = 256, FlashLights = 5;
     /// <summary>The wind over the whole field (m/s). v0.1.7 (item 6): the one wind, turning slowly (Render/WindNow.cs, look.wind).</summary>
@@ -41,6 +41,8 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     private const ushort RocketShot = 2, RocketBurst = 3;
     /// <summary>Build 5 (the Sower, BattleSim.Rockets.cs): a Shot's What when a rocket leaves its rack (flown with weapons.json salvo's motor), and its Blast's What.</summary>
     private const ushort SalvoShot = 11, SalvoBurst = 10;
+    /// <summary>v0.3.10 (v0310-picture): an aircraft's rocket leaves as a Sower's (SalvoShot) and bursts as its own (the rules' CraftRocket).</summary>
+    private const ushort CraftRocketBurst = 27;
     /// <summary>Build 4: the grey of a wall's or building's grit; a bug's shell; the red of the back-blast wedge.</summary>
     private static readonly Vector3 Grit = new(0.30f, 0.29f, 0.27f), Chitin = new(0.25f, 0.21f, 0.16f), Iron = new(0.2f, 0.19f, 0.18f);
     /// <summary>Build 4: what a burst struck, as the picture shows it.</summary>
@@ -95,9 +97,11 @@ public sealed class EffectsPart : ILivePart, IFrameLights
             if (h.Kind == HappeningKind.Death && h.What == BattleSim.ByBolt) Smoulder(c, h, at, bodies);
             switch (h.Kind)
             {
+                case HappeningKind.Blast when h.What == DartWhat: DartSplash(c, h, at); break; // v0.3.10 (v0310-bugs-seen): wet salt and steam, no fire
                 case HappeningKind.Blast: Blast(c, h, at, bodies); break;
                 case HappeningKind.Shot when h.What is RocketShot or SalvoShot: Rocket(c, h, at); break;
                 case HappeningKind.Shot when h.What == SkyShotWhat: SkyShot(c, h, at); break; // v0.3.4 (v034-sky): a Sky gun's 30 mm round leaving (its tracer is the round's own, RoundsPart)
+                case HappeningKind.Shot when h.What == DartWhat: DartShot(c, h, at, bodies); break; // v0.3.10 (v0310-bugs-seen): a Rocket bug's dart leaves (EffectsPart.Darts.cs)
                 case HappeningKind.Cannon: Cannon(c, h, at); break;
                 case HappeningKind.Shot when n + 1 < all.Length && all[n + 1].Kind == HappeningKind.Cannon && all[n + 1].Body == h.Body: break; // the Ox's round: its Cannon draws the one muzzle flash (join, wave 3)
                 case HappeningKind.Shot when Laser(h): LaserShot(c, h, at); break; // v0.1.2 (lasers W2): the emitter's bloom only
@@ -121,7 +125,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
                 case HappeningKind.Dropped: Dropped(c, h, at); break; // v0.3.2 (v032-orbit): a drop from orbit lands
             }
         }
-        Digging(c); Crumbs(c, bodies); Wedge(c, bodies); VehicleSmoke(c, bodies, war); _bolts.Night = war?.Night ?? 0;
+        Digging(c); Crumbs(c, bodies); Wedge(c, bodies); VehicleSmoke(c, bodies, war); CraftWind(c, war); /* v0.3.10 (v0310-picture) */ _bolts.Night = war?.Night ?? 0;
         VehicleKicks.Emit(c, _particles, ref _d); // v0.1.2 (vehiclelook): dust, mud, splash, spray and exhaust from our vehicles
         SectionFall.Emit(c, _particles, ref _d); // v0.3.3 (v033-ages): a section falling from orbit: its engines' fire and smoke, the dust it throws up, its light
     }
@@ -276,7 +280,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
         (_wreckNum, _wreckNumWas) = (_wreckNumWas, _wreckNum); (_wreckSince, _wreckSinceWas) = (_wreckSinceWas, _wreckSince); var was = Math.Max(0, _wreckSeen);
         for (var i = 0; i < count; i++)
         {
-            ref readonly var w = ref _smokeWrecks[i]; if (!crowd.WreckSmokePoint(w.Kind, out var local) || kept >= _wreckNum.Length) continue;
+            ref readonly var w = ref _smokeWrecks[i]; if (!crowd.WreckSmokePoint(w.Kind, out var local) && !Flight.AirPart.WreckSmokePoint(w.Kind, out local) /* v0.3.10 (v0310-picture) */ || kept >= _wreckNum.Length) continue;
             var since = first ? double.NegativeInfinity : now; for (var j = 0; j < was; j++) if (_wreckNumWas[j] == w.Number) { since = _wreckSinceWas[j]; break; }
             _wreckNum[kept] = w.Number; _wreckSince[kept++] = since; var age = now - since; if (!(age < looks.WreckSmoke)) continue;
             var off = Vector3.Transform(local, Crowd.CrowdPart.Turned(w.Yaw)); var place = c.Place(w.X + off.X, w.Z + off.Z, MathF.Max(0.5f, off.Y)); if (Vector3.DistanceSquared(place, focus) > seen) continue;
@@ -365,7 +369,7 @@ public sealed class EffectsPart : ILivePart, IFrameLights
     private void Blast(LiveContext c, in Happening h, double at, ReadOnlySpan<BodyView> bodies)
     {
         _blasts++; var k = LiveVolumes.SizeOf(h.Size); var place = c.Place(h.X, h.Z, h.Lift); var way = h.From.LengthSquared() > 0.01f ? Vector3.Normalize(h.From) : Vector3.UnitY;
-        if (h.What is RocketBurst or SalvoBurst) _particles.RocketBurst(h.Body, place, at); // the missile ends here
+        if (h.What is RocketBurst or SalvoBurst or CraftRocketBurst) _particles.RocketBurst(h.Body, place, at); // the missile ends here
         if (h.What == StoneBurst) { StoneStrike(place, at); return; } // v0.3.3 (v033-bomber): a Mourner's stone: earth and shards, no fire, no flash
         if (h.What == SkyShotWhat) { SkyBurst(place, at); return; } // v0.3.4 (v034-sky): an air burst: no earth, no splinters off the ground
         // Build 4 (item 5): what it struck says what it throws.

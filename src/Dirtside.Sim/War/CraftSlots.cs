@@ -28,6 +28,8 @@ internal struct CraftSlot
     public CraftTask Task; public float TaskX, TaskZ, TaskToX, TaskToZ, TaskReach; public int TaskSquad1, Call;
     /// <summary>Ropes: they hang out. GunYaw, GunPitch: where its gun points, from its own nose (radians).</summary>
     public bool Ropes; public float GunYaw, GunPitch;
+    /// <summary>v0310-rocket-bug: it breaks away from a dart along BreakYaw, until this tick at least (0: it doesn't).</summary>
+    public int Breaks; public float BreakYaw;
     /// <summary>v0310-hangar: where on its way to its bay it is, over the ground (Nowhere: it isn't). Whoever gives it another way over the ground sets this to Nowhere first.</summary>
     public CraftGoes Goes;
     /// <summary>v0310-hangar, second half. Passes: how many passes of Load hang under it; Belts: for how many its cannon has shells; Coal: it has coal for a flight (the flight takes it all); Rounds, Rockets: what a
@@ -86,6 +88,10 @@ internal struct DartSlot
     public int Number, From, Target; public float X, Y, Z, VX, VY, VZ, Age;
     /// <summary>v0310-rocket-bug. Serial: its number among the rounds shown (RoundView). Far: metres flown. Hot: it goes for a fire, at HotX, HotY, HotZ (Target is 0 then).</summary>
     public int Serial; public float Far; public bool Hot; public float HotX, HotY, HotZ;
+    /// <summary>The falling clinker it goes for, by its Serial among the rounds (0: none).</summary>
+    public int Clinker;
+    /// <summary>It has bent over from its stalk: what it was raised for has been in front of it, and it chooses for itself.</summary>
+    public bool Bent;
 }
 
 /// <summary>The one request (v0310-asks). Number 0: none. Squad1: the squad that asks, + 1. Who: the sergeant's first number (Body.Born, or his Id when that is 0), which he keeps when he changes squads.

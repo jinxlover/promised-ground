@@ -214,6 +214,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var kitOf = new Dictionary<string, int>(); for (var p = 0; p < w.Kit.Length; p++) _kit[p] = kitOf.TryGetValue(w.Kit[p].Model, out var had) ? had : kitOf[w.Kit[p].Model] = Held(w.Kit[p].Model);
         _tube = Held("held_tube"); (_wornMedic, _wornAmmo, _wornWire) = (Held("worn_medic"), Held("worn_ammo"), Held("worn_wire")); // v0.3.9 (v039-signs): who does what, seen on him (CrowdLife.cs)
         (_heldMine, _heldFlare) = (Held("held_mine"), Held("held_flare")); // v0.3.2 (v032-field): a mine in a Biter's jaws, the flare tube in a man's hand (CrowdField.cs)
+        (_heldDart, _heldBud) = (Held("held_dart"), Held("held_dart_bud")); // v0.3.10 (v0310-bugs-seen): a Rocket bug's darts (CrowdStems.cs)
         _heldStone = Held("held_stone"); // v0.3.3 (v033-bomber): a Mourner's stone (CrowdMourner.cs)
         var lasers = new Dictionary<string, int>(); int Laser(string kind) => lasers.TryGetValue(kind, out var l) ? l : lasers[kind] = Held("held_laser_" + kind);
         Array.Fill(_laserOf, -1); foreach (var r in (ReadOnlySpan<byte>)[0, 2, 4, RoleLauncher, RoleCrew, RoleEngineer, RoleDriver]) _laserOf[r] = Laser("rifle");
@@ -281,6 +282,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         _tubeOf = new int[_kinds.Length][]; for (var k = 0; k < _kinds.Length; k++) _tubeOf[k] = TubeClips(_kinds[k]); // v0.1.6 (fp)
         (_jHead, _jArm, _jBack, _jGun) = (JointOf(_kinds, "Head"), JointOf(_kinds, "LeftArm"), JointOf(_kinds, "Spine2"), JointOf(_kinds, "Rifle"));
         FieldJoints(); // v0.3.2 (v032-field): the right hand, a Biter's jaw (CrowdField.cs)
+        StemJoints(); // v0.3.10 (v0310-bugs-seen): a Rocket bug's stems (CrowdStems.cs)
         MournerJoints(); // v0.3.3 (v033-bomber): the Mourner's cradle (CrowdMourner.cs)
         for (var k = 0; k < _kinds.Length; k++) { _digClip[k] = (k < _heap || _kinds[k].Human) && _kinds[k].Source.Acts.TryGetValue("Dig", out var dig) ? dig.Clip : -1; }
         _fpOf = [.. fpOf, .. Enumerable.Repeat(-1, _kinds.Length - fpOf.Length)]; _legsOf = [.. legsOf, .. Enumerable.Repeat(-1, _kinds.Length - legsOf.Length)];
@@ -601,7 +603,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         s.TubeUp = human && !dead && b.Role == RoleLauncher && b.Act != Act.Dig && (_tickTime - s.RocketAt < TubeHold || b.Id == _tubeId);
         if (s.TubeUp && kind.RifleBit is >= 0 and < 16) s.Stowed |= (ushort)(1 << kind.RifleBit);
 
-        if (kind.Stems) s.Stem = b.Legs;
+        if (kind.Stems) { s.Stem = b.Legs; s.Rods = b.Rockets; }
         if (dead && (s.DeadFor <= Dt * 1.5f || s.DropFor != s.Lost)) { s.DropFor = s.Lost; s.Drop = Fallen(kind, s.ThrownClip != 255 ? s.ThrownClip : kind.Acts[(int)Act.Dead] is { Length: > 0 } ways ? ways[Way(kind, s, Act.Dead, ways.Length)].Clip : -1, s.Lost, info.Height) * s.Size; }
 
         s.Sag0 = s.Sag1; if (!dead && s.Lost != 0 || s.Sag1 != default) s.Sag1 += ((dead ? default : Sag(kind, s.Lost) * s.Size) - s.Sag1) * _sagEase; if (s.Sag1.LengthSquared() < 1e-7f) s.Sag1 = default;
@@ -991,6 +993,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (kind.WheelPieces.Length > 0 && s.Act != Act.Dead) WheelsOf(in s, kind, in body); // v0.1.2 (vehiclelook): the wheels as pieces (CrowdRiding.cs)
         if ((s.Kind == _sower || s.Kind == _sowerDamaged && _sowerDamaged >= 0) && s.Act != Act.Dead) SowerParts(in s, in body); // Build 5: the Sower's rods and legs
         s.Shown = _pass.Place(i, legs && _legsOf[s.Kind] >= 0 ? _legsOf[s.Kind] : s.Kind, in body, s.High || s.Carrier >= 0); if (s.Load.Any && s.Act != Act.Dead && !MineInJaws(in s, kind, in body) /* v0.3.2 (v032-field) */ && !StoneInCradle(in s, kind, in body) /* v0.3.3 (v033-bomber) */ && !(kind.Human && CarryGood(in s, kind, in body)) && (kind.LoadJoint >= 0 || kind.Source.Painted || kind.Bed)) Carry(in s, kind, in body); // v0.1.2 (economy W1): goods by their own models
+        if (kind.Stems && s.Shown) Darts(in s, kind, in body); // v0.3.10 (v0310-bugs-seen): the darts on its stems (CrowdStems.cs)
         if (s.Live > 0) LiveRide(in s, in body); // v0.3.1 (v031-ragdoll): a limb torn off him, flying in his ragdoll (CrowdLive.cs)
         if (s.Shown && kind.Human && s.MoveWas != 0) Marks(in s, kind, in body); // v0.1.2 (kills W3): resin round his boots, paste over his chest (CrowdKills.cs)
         if (s.Shown && kind.Human && !legs) Weapon(in s, kind, in body); // v0.1.2 (humans W5): the laser in his hands, dead or alive (the held view has the driven man's)
@@ -1164,12 +1167,12 @@ public sealed unsafe partial class CrowdPart : ILivePart
         Prop(laser, kind, j, kind.JointAt[j], Quaternion.CreateFromRotationMatrix(kind.Bind[j]), in on, s, glow);
     }
 
-    private void Prop(int prop, CrowdKind kind, int joint, Vector3 point, Quaternion local, in CrowdPass.Body on, in Slot s, float glow = 0)
+    private void Prop(int prop, CrowdKind kind, int joint, Vector3 point, Quaternion local, in CrowdPass.Body on, in Slot s, float glow = 0, float scale = 1)
     {
         var l = Interlocked.Increment(ref _loadCount) - 1; if (l >= _loads.Length) return; var size = s.Size;
         _loads[l] = new CrowdPass.Body
         {
-            Place = new Vector4(PropAt(kind, joint, point, on.Place, on.Turn, on.Pose.X, size), size), Turn = Quaternion.Normalize(on.Turn * kind.TurnOf(on.Pose.X, joint) * local),
+            Place = new Vector4(PropAt(kind, joint, point, on.Place, on.Turn, on.Pose.X, size), size * scale), Turn = Quaternion.Normalize(on.Turn * kind.TurnOf(on.Pose.X, joint) * local),
             OldPlace = new Vector4(PropAt(kind, joint, point, on.OldPlace, on.OldTurn, on.OldPose.X, size), s.Own), OldTurn = Quaternion.Normalize(on.OldTurn * kind.TurnOf(on.OldPose.X, joint) * local),
             Look = (uint)_kinds[prop].FirstLook, Glow = (uint)Math.Clamp(glow * 255, 0, 255),
         };

@@ -37,6 +37,7 @@ public sealed partial class DevPart
         if (t.Target >= 0) Add("After: " + Other(b, t.Target)); if (float.IsFinite(t.X + t.Z)) Add(string.Create(CultureInfo.InvariantCulture, $"Going to: a place {Vector2.Distance(new((float)b.X, (float)b.Z), new(t.X, t.Z)):0} m away"));
         if (t.Follows >= 0) Add("Follows: " + Other(b, t.Follows)); Add(string.Create(CultureInfo.InvariantCulture, $"{(bug ? "Will" : "Nerve")}: {t.Nerve * 100:0}%"));
         if (bug) Add(t.Reached ? "A nest or a Psybug reaches it" : "No nest or Psybug reaches it", t.Reached ? Dim : Orange);
+        if (bug) SnufferWords(b.Id); // v0.3.10 (v0310-bugs-touched, DevThink.Snuffer.cs)
     }
 
     /// <summary>"Blade bug, 23 m".</summary>

@@ -19,5 +19,5 @@
   "lifting": {"seats": 12, "stretchers": 4, "sitting": 6, "crates": 2, "ground": 20, "square": 16, "hole": 6, "ropeUp": 8, "ropeTime": 12, "ropes": 4, "bugs": 10, "bugsNear": 60, "wait": 60, "routeShare": 0.5, "routeWounded": 1},
   "medicLift": {"reach": 4000, "alone": 10, "bedFar": 300, "group": 40, "doors": 60, "waits": 8, "clear": 80, "leaveBugs": 5, "leaveNear": 60, "again": 180, "health": 0.6, "door": 40},
   "asks": {"lasts": 5, "pressed": 25, "pressedNear": 80, "crowd": 40, "crowdNear": 300, "hardNear": 400, "wounded": 3, "woundedFor": 120, "rounds": 0.25, "twice": 180, "leaves": 90, "shown": 25, "marked": 60, "quiet": 30, "squad": 120, "apart": 150, "ignored": 3, "quietMost": 240},
-  "clinker": {"heat": 3, "burns": 2, "late": 100, "fire": 6}
+  "clinker": {"heat": 3, "burns": 2, "late": 100, "fire": 6, "throws": 350, "wide": 1.5, "breaks": 3, "low": 12, "dive": 25, "margin": 60}
 }

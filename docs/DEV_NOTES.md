@@ -38,6 +38,7 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 
 ## Traps in the docs
 - `docs/design/FACTORY_TABLES.md`, `RESEARCH_TABLES.md`, `data/recipes.json` and `data/research.json` are made by `data/build_recipes.py`, then `data/build_research.py`. Change the script and run both.
+- **A new aircraft needs no drawing code** (v0.3.10, `src/Dirtside/Flight`): its pieces, places, axes and ranges come from `assets/models/<craft>.vehicle.json`; what moves a piece is chosen by the name the file gives it (`AirModel.MoveOf`): `arm*`, `fan*`, `flap*`, `brake*`, `door_l/r`, `leg*`, `ramp`, `turret`, `gun`, `clinker`. Any other name stands at its `rest`. Aircraft point along +X, rounds along +Z.
 - Reason lines in `GAME_BIBLE.md` section 8 for v0.3.10: 8.55 aircraft, 8.56 Rocket bug, 8.57 strip and hangar, 8.58 the list of every model. The next free one is 8.59.
 
 - **A new `Act`** needs three places: the end of `enum Act` (`View.cs`; a body file that names an act the enum lacks refuses to load), its chain in `CrowdKind.cs` for kinds without a clip, and `StowedFor` in `CrowdPart.cs` if his hands are busy.
@@ -58,8 +59,15 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - `Body.Riding` does not mean there is a truck: in an aircraft (`Where` 7) `Carrier` is -1. Look at `Where` before you look up `Carrier`.
 - `Footing.Walk` and `Top` make a ground page wherever they are asked. For a height far away or far ahead ask `Footing.Drawn`.
 
+## Woods
+- Trees are never kept: they come from the seed each time (`PlanetLand.Trees`). What is burnt is a square of 64 m (`WoodBurnt`); whoever asks about trees must ask that too (`TreesHide` does).
+- Only the 64 m squares of `WayMaps` know of woods; the 8 m ones never did. So a wood changes which way is chosen, never how fast anybody walks.
+
 ## The Rocket bug
+- Its missiles are not in the list of falls: `Effects/FxRounds.Darts.cs` keeps them by the places they passed. `Effects/FxSmokeTrails.cs` draws any thin smoke ribbon from such a list: use it for aircraft too.
+- The build doesn't compile shaders. `ShaderLoader.CompileAll(folder, null, true)` does, with no graphics card: run it after touching one.
 - Its decisions are made on one thread (`StepSnuffer`, from `StepDarts`); its own tick (`SnufferTick`, many threads) only does what `_snuff` says. A new thought of its own goes in the first.
+- An aircraft that flies somewhere steers by `Around` (`BattleSim.War.CraftDodge.cs`), or it flies through the known rings. What falls keeps where it left in `Flying.FromX` and when in `Left`: `RoundPath.At` gives where it is now.
 - `BodyView.Legs` and `Rockets` mean something else by kind: a Sower's legs and rack, a Rocket bug's stem and darts. Look at the kind first.
 - A new nest kind has six places: `NestMakeName`, `RaiseHouse`, the two clamps in `BugHand.cs`, the one in `CopyNestQueue`, `BugPanels.cs`. Its make needs a row in the names block near the top of `settings.json`.
 

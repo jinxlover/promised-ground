@@ -14,7 +14,7 @@ public sealed partial class BattleSim
     partial void StepDarts()
     {
         if (SnufferKind < 0) return; if (_snuff.Length != _b.Length) Array.Resize(ref _snuff, _b.Length);
-        var now = _tick % ISimView.TicksPerSecond; if (now == 13) { FindSnuffers(); PostSnuffers(); } if (now % 10 == 3) SeeCraft();
+        var now = _tick % ISimView.TicksPerSecond; if (now == 13) { FindSnuffers(); PostSnuffers(); StepRocketMarks(); } if (now % 10 == 3) SeeCraft();
         for (var n = 0; n < _snufferN; n++) StepSnuffer(_snuffers[n]);
         StepScalds(); for (var k = 0; k < _darts.Length; k++) if (_darts[k].Number != 0) FlyDart(k);
     }
@@ -25,11 +25,17 @@ public sealed partial class BattleSim
     /// <summary>A dart leaves its stalk, toward what it was raised for. Its aircraft gone by now: it stays where it is.</summary>
     private void LetGo(in Body b, ref SnuffState w)
     {
-        var y = _g.Drawn(b.X, b.Z) + Sn.Top; Vector3 at; var c = w.Mark != 0 ? CraftAt(w.Mark) : -1; if (c >= 0) at = new(_craft[c].X, _craft[c].Y, _craft[c].Z); else if (w.Fire) at = new(w.FireX, _g.Drawn(w.FireX, w.FireZ), w.FireZ); else return;
-        var k = TakeDart(b.Id, c >= 0 ? w.Mark : 0); if (k < 0) return; ref var m = ref _darts[k]; m.X = b.X; m.Y = y; m.Z = b.Z; m.Serial = ++_roundsUp; if (c < 0) { m.Hot = true; m.HotX = at.X; m.HotY = at.Y; m.HotZ = at.Z; }
-        float dx = at.X - m.X, dz = at.Z - m.Z, flat = MathF.Max(0.1f, MathF.Sqrt(dx * dx + dz * dz)), up = MathF.Max(Sn.Climb, MathF.Atan2(at.Y - y, flat)); var dir = new Vector3(dx / flat * MathF.Cos(up), MathF.Sin(up), dz / flat * MathF.Cos(up));
+        var tip = StalkTip(b, w.Stem); var y = tip.Y; Vector3 at; var c = w.Mark != 0 ? CraftAt(w.Mark) : -1; if (c >= 0) at = new(_craft[c].X, _craft[c].Y, _craft[c].Z); else if (w.Fire) at = new(w.FireX, _g.Drawn(w.FireX, w.FireZ), w.FireZ); else return;
+        var k = TakeDart(b.Id, c >= 0 ? w.Mark : 0); if (k < 0) return; ref var m = ref _darts[k]; m.X = tip.X; m.Y = y; m.Z = tip.Z; m.Serial = ++_roundsUp; if (c < 0) { m.Hot = true; m.HotX = at.X; m.HotY = at.Y; m.HotZ = at.Z; }
+        var lean = MathF.Cos(Sn.Stalk); var dir = new Vector3(MathF.Sin(b.Yaw) * lean, MathF.Sin(Sn.Stalk), MathF.Cos(b.Yaw) * lean); // along its stalk; it bends over as fast as it turns
         m.VX = dir.X * Sn.Slow; m.VY = dir.Y * Sn.Slow; m.VZ = dir.Z * Sn.Slow; w.Darts--; w.Fired++; w.Wait = Sn.Gap; if (c < 0) { w.HomeWait = Sn.HomeEvery; w.Fire = false; }
-        _h.Add(new Happening(HappeningKind.Shot, 0.5f, b.Id, -1, SnufferDart, b.X, b.Z, Sn.Top, dir, 30));
+        _h.Add(new Happening(HappeningKind.Shot, 0.5f, b.Id, -1, SnufferDart, tip.X, tip.Z, y - _g.Drawn(tip.X, tip.Z), dir, 30)); RocketSeen(b, c);
+    }
+
+    /// <summary>v0310-bugs-seen: where the nose of a missile on this stalk is (0 its far left, 3 its far right) when the stalk is up. Measured on the model's own launch clips; the bug faces (sin yaw, cos yaw).</summary>
+    private Vector3 StalkTip(in Body b, int stem)
+    {
+        float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw), off = (Math.Clamp(stem, 0, 3) - 1.5f) * Sn.TipApart; return new(b.X - s * Sn.TipBack - c * off, _g.Drawn(b.X, b.Z) + Sn.TipUp, b.Z - c * Sn.TipBack + s * off);
     }
 
     private void FlyDart(int k)
@@ -38,7 +44,9 @@ public sealed partial class BattleSim
         if (m.Far < d.Reach)
         {
             speed = m.Age <= d.Push ? MathF.Min(d.Fast, speed + (d.Fast - d.Slow) / MathF.Max(Dt, d.Push) * Dt) : MathF.Max(d.Slow, speed - d.Slows * Dt);
-            if (m.Age >= d.Blind && (_tick + k) % 4 == 0) Chooses(ref m, dir);
+            // It leaves almost straight up, so what it was raised for is not in front of it yet: it keeps to that until it has bent over far enough to feel it. From then on it chooses for itself.
+            if (!m.Bent) { var t = m.Target != 0 ? CraftAt(m.Target) : -1; if (t < 0 && !m.Hot) m.Bent = true; else { var to0 = (t >= 0 ? new Vector3(_craft[t].X, _craft[t].Y, _craft[t].Z) : new Vector3(m.HotX, m.HotY, m.HotZ)) - new Vector3(m.X, m.Y, m.Z); m.Bent = Vector3.Dot(to0, dir) >= MathF.Cos(d.Cone) * to0.Length(); } }
+            if (m.Bent && m.Age >= d.Blind && (_tick + k) % 4 == 0) Chooses(ref m, dir);
             var c = m.Target != 0 ? CraftAt(m.Target) : -1; if (c < 0) m.Target = 0; if (c >= 0 || m.Hot) dir = Toward(dir, (c >= 0 ? new Vector3(_craft[c].X, _craft[c].Y, _craft[c].Z) : new Vector3(m.HotX, m.HotY, m.HotZ)) - new Vector3(m.X, m.Y, m.Z), d.Turn * Dt); v = dir * speed;
         }
         else v.Y -= global::Dirtside.Sim.Planet.Gravity * Dt; // spent: it falls
@@ -58,10 +66,10 @@ public sealed partial class BattleSim
         var side = want - dir * cos; if (side.LengthSquared() < 1e-6f) side = Vector3.Cross(dir, MathF.Abs(dir.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX); return Vector3.Normalize(dir * MathF.Cos(most) + Vector3.Normalize(side) * MathF.Sin(most));
     }
 
-    /// <summary>The hottest, nearest thing in front of it: an engine is 1, a fire snuffer.fireHeat, each less with the square of its distance.</summary>
+    /// <summary>The hottest, nearest thing in front of it: an engine is 1, a fire snuffer.fireHeat, falling clinker clinker.heat, each less with the square of its distance.</summary>
     private void Chooses(ref DartSlot m, Vector3 dir)
     {
-        var at = new Vector3(m.X, m.Y, m.Z); var cone = MathF.Cos(Sn.Cone); var best = 0f; m.Target = 0; m.Hot = false;
+        var at = new Vector3(m.X, m.Y, m.Z); var cone = MathF.Cos(Sn.Cone); var best = 0f; var had = m.Clinker; m.Target = m.Clinker = 0; m.Hot = false;
         for (var k = 0; k < _craft.Length; k++)
         {
             ref readonly var c = ref _craft[k]; if (c.Number == 0 || !Aloft(c)) continue; var to = new Vector3(c.X, c.Y, c.Z) - at; var d = MathF.Max(1, to.Length()); var pull = 1 / (d * d);
@@ -73,6 +81,7 @@ public sealed partial class BattleSim
             var y = _g.Drawn(f.X, f.Z) + 0.5f; var to = new Vector3(dx, y - m.Y, dz); var d = MathF.Max(1, to.Length()); var pull = Sn.FireHeat / (d * d); if (pull <= best || Vector3.Dot(to, dir) < cone * d || HillBetween(m.X, m.Y, m.Z, f.X, y, f.Z)) continue;
             best = pull; m.Target = 0; m.Hot = true; m.HotX = f.X; m.HotY = y; m.HotZ = f.Z;
         }
+        ClinkerPulls(ref m, dir, cone, had, ref best); // BattleSim.War.CraftDodge.cs
     }
 
     /// <summary>The height of the tallest kind of building: a dart above it looks at none of them.</summary>

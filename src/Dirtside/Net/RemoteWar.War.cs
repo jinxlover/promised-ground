@@ -23,7 +23,7 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     private TremorView[] _cracks = []; // v0.3.3 (protocol 4; contract)
     private MountView[] _mounts = []; private SkyRingNow[] _skyRings = []; // v0.3.4 (protocol 5; contract)
     private StretcherView[] _stretchers = []; // v0.3.9 (protocol 8; contract two)
-    private StripNow[] _strips = []; private HangarNow[] _hangars = []; private AskNow[] _asks = []; private BurntWood[] _burntWoods = []; // v0.3.10 (protocol 9; contract)
+    private StripNow[] _strips = []; private HangarNow[] _hangars = []; private AskNow[] _asks = []; private BurntWood[] _burntWoods = []; private RocketMarkNow[] _rocketMarks = []; // v0.3.10 (protocol 9; contract)
     private string _bugWhy = "", _fetchWhy = "", _detachWhy = ""; private int[] _made = [], _joined = []; private int _answerVersion;
     private readonly Queue<Order> _outOrders = new(); private Steer? _steerWant; private uint _orderSeq, _steerSeq; private double _outTokens, _outAt, _lastSteer;
 
@@ -108,6 +108,7 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
             case Panel.Hangars: _hangars = Arr<HangarNow>(r); break;
             case Panel.Asks: _asks = Arr<AskNow>(r); break;
             case Panel.BurntWoods: _burntWoods = Arr<BurntWood>(r); break;
+            case Panel.RocketMarks: _rocketMarks = Arr<RocketMarkNow>(r); break;
             default: break; // a panel this build doesn't know
         }
     }
@@ -221,6 +222,9 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
         var w = _ask.Begin(AskMore.Thought); w.I32(body); var r = _ask.Answer(Clock); thought = default; if (r is null) return false;
         try { if (!r.Bool()) return false; thought = r.One<ThoughtNow>(); return true; } catch (BrokenFrame) { return false; }
     }
+    /// <summary>v0.3.10 (comments-talk): the link's clock, and when the answer last read (a man, his thought) came, so a reader can tell an old one.</summary>
+    public double LinkTime => Clock;
+    public double AnsweredAt => _ask.Came;
     public int CopyMade(Span<int> into) { lock (Gate) return Copy(_made, into); }
     public string DetachWhy { get { lock (Gate) return _detachWhy; } }
     public bool ManHoldsFire(int body) { var w = _ask.Begin(AskMore.HoldsFire); w.I32(body); return Read(_ask.Answer(Clock), static r => r.Bool(), false); }
@@ -336,6 +340,7 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     public int CopyHangars(Span<HangarNow> into) => Copy(_hangars, into);
     public int CopyAsks(Span<AskNow> into) => Copy(_asks, into);
     public int CopyBurntWoods(Span<BurntWood> into) => Copy(_burntWoods, into);
+    public int CopyRocketMarks(Span<RocketMarkNow> into) => Copy(_rocketMarks, into);
     public AgeNow Ages => _head.Ages;
     public CallGuess GuessCall(in Order call) { var w = _ask.Begin(AskMore.GuessCall); FrameWriter.OrderBody(w, call); return Read(_ask.Answer(Clock), static r => r.One<CallGuess>(), NotAnswered); }
     /// <summary>No answer from the host yet for this stroke: can't, with no words (the hand gives the call to the host, which weighs it; the aim waits for the answer).</summary>

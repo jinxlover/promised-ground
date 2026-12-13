@@ -43,7 +43,7 @@ public sealed class Picture : IDisposable
         var c = Live; c.Time = time; c.PreviousTime = previous; c.FrameIndex = index; c.Blend = (float)Math.Clamp((time - c.TickTime) * ISimView.TicksPerSecond, 0, 1); c.Between = c.Span <= 1 ? c.Blend : (c.Span - 1 + c.Blend) / c.Span; // v0.3.3 (v033-perf 4a)
         WindNow.Turn(Math.Max(0, c.Sim.Tick - 1 + c.Blend) / ISimView.TicksPerSecond, c.Sim.Seed); // v0.1.7 (item 6): the wind's way, from the war's clock, before anything reads it
         foreach (var p in _parts) { p.Frame(c); w?.Lap(p.Name); } _renderer.Ground!.Tiles.Budget = _frames++ > 20 ? 10 : int.MaxValue;
-        Day(c); Air(c.Camera); _dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180), 1 - Math.Clamp(MathF.Log(c.Camera.ViewWidthMetres / 1700) / MathF.Log(2.3f), 0, 1), aside: _frames > 20);
+        Day(c); Air(c.Camera); _dressing.Burnt(c.Sim as IWar); /* v0.3.10 (v0310-bugs-seen) */ _dressing.Frame(c.Camera.Focus, c.Camera.ViewWidthMetres * 1.2f / MathF.Sin(Math.Max(c.Camera.PitchDeg - 6, 6) * MathF.PI / 180), 1 - Math.Clamp(MathF.Log(c.Camera.ViewWidthMetres / 1700) / MathF.Log(2.3f), 0, 1), aside: _frames > 20);
     }
 
     /// <summary>The shadows of clouds and the haze belong to somebody standing under them: from far up they would only hide the land.</summary>

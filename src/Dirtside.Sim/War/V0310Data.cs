@@ -59,7 +59,8 @@ public sealed partial class BattleData
         float WoundedFor = 120, float Rounds = 0.25f, float Twice = 180, float Leaves = 90, float Shown = 25, float Marked = 60, float Quiet = 30, float Squad = 120, float Apart = 150,
         int Ignored = 3, float QuietMost = 240);
     /// <summary>The hot clinker aircraft throw out.</summary>
-    public sealed record ClinkerData(float Heat = 3, float Burns = 2, float Late = 100, float Fire = 6);
+    public sealed record ClinkerData(float Heat = 3, float Burns = 2, float Late = 100, float Fire = 6,
+        /* v0310-rocket-bug */ float Throws = 350, float Wide = 1.5f, float Breaks = 3, float Low = 12, float Dive = 25, float Margin = 60);
     /// <summary>The strip itself.</summary>
     public sealed record AirstripData(int Most = 8, float Piece = 30, float Wide = 24, float Level = 36, float Light = 420, float Full = 600, float Longest = 900, float Slope = 0.015f,
         float Cut = 2.5f, float Bank = 6, float Open = 12, float OpenFar = 300, float OpenWide = 30, int Iron = 4, int Stone = 8, float Work = 60, float LevelWork = 20, float StoneWork = 20, float Earth = 5, float MendWork = 20, int MendIron = 1,
@@ -72,10 +73,11 @@ public sealed partial class BattleData
         float Push = 2.5f, float Reach = 700, float Least = 60, float Turn = 1.2f, float Damage = 500, float Feels = 900, float FeelsNight = 1200, float Low = 15, float LowFrom = 250,
         float Behind = 150, float BehindMost = 300, float Moves = 80, float Scald = 5,
         /* v0310-rocket-bug */ int Most = 3, float Every = 600, float Posts = 120, float RankBack = 18, float Near = 6, float Leaves = 12, float Settle = 1, float SetUp = 2.6f,
-        float Rise = 2.8f, float Launch = 1.8f, float LetGo = 0.8f, float PackUp = 2.8f, float Calm = 20, float Top = 5, float Climb = 0.6f,
+        float Rise = 2.8f, float Launch = 1.8f, float LetGo = 0.8f, float PackUp = 2.8f, float Calm = 20, float Top = 5, float Stalk = 1.43f,
         float Blind = 0.5f, float Slows = 37, float Cone = 0.6f, float FireHeat = 2, float Hit = 5, float Wet = 4, float Kg = 0.4f, float Harm = 60,
-        float Home = 120, float HomeEvery = 300, float ScaldHarm = 80, float Bladder = 6, float RearArc = 60, float RootAt = 1.4f, float RootUp = 0.9f,
-        float MarksmanPull = 400, float SquadPull = 30, float LauncherPull = 120, float TankPull = 250);
+        float Home = 300, float HomeLeast = 240, float HomeEvery = 300, float ScaldHarm = 80, float Bladder = 6, float RearArc = 60, float RootAt = 1.4f, float RootUp = 0.9f,
+        float MarksmanPull = 400, float SquadPull = 30, float LauncherPull = 120, float TankPull = 250, float Marked = 180, float MarkBlur = 120,
+        /* v0310-bugs-seen: where a missile's nose stands when its stalk lets it go */ float TipBack = 0.8f, float TipUp = 4.5f, float TipApart = 0.5f);
     /// <summary>Woods that hide bugs, and burnt ones.</summary>
     public sealed record WoodsData(float Hides = 0.5f, float Burns = 30);
 }

@@ -35,7 +35,7 @@ public sealed partial class BattleSim
         {
             ref var c = ref _craft[k]; if (c.Number == 0) continue; c.WasX = c.X; c.WasY = c.Y; c.WasZ = c.Z; if (c.Doing is CraftDoing.Falling or CraftDoing.Burning) continue; // v0310-down moves these (StepDown)
             if (c.Hp <= 0) { LoseCraft(k); continue; }
-            if (c.Home && Aloft(c)) HomeStep(k); FlyCraft(k);
+            LookOut(k); /* v0310-rocket-bug */ if (c.Home && Aloft(c)) HomeStep(k); FlyCraft(k);
         }
         if (_tick % ISimView.TicksPerSecond == 13) for (var q = 0; q < Infantry; q++) if (_squads[q].InCraft != 0 && !AnyAboard(_squads[q])) _squads[q].InCraft = 0; // the last of it died, or got off some other way
     }
