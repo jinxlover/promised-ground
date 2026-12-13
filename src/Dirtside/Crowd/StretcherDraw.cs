@@ -15,8 +15,8 @@ public sealed partial class PlacesPart
 
     private void CarriedStretchers(LiveContext c)
     {
-        if (_war is null) return; var n = _war.CopyStretchers(_stretchers); if (n == 0) return;
-        if (!_stretcherLooked) { _stretcherLooked = true; if (PlaceModel.Exists("stretcher")) _stretcher = Twin(Load("stretcher")); } if (_stretcher is not { } k) return;
+        if (_war is null) return; if (!_stretcherLooked) { _stretcherLooked = true; if (PlaceModel.Exists("stretcher")) _stretcher = Twin(Load("stretcher")); } // with the war's first picture, never in the middle of a fight
+        var n = _war.CopyStretchers(_stretchers); if (n == 0 || _stretcher is not { } k) return;
         for (var i = 0; i < n; i++)
         {
             ref readonly var s = ref _stretchers[i]; var seed = (uint)s.Man * 2654435761u / 4294967296f;

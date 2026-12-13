@@ -118,7 +118,7 @@ public sealed partial class BattleSim
     /// <summary>Free to take a job: on his feet, steady, with his squad, nothing in his hands. bind: one who has only set out for a man to carry turns round for one who bleeds.</summary>
     private bool FreeMedic(int i, in Body b, bool bind)
     {
-        if (b.Role != Role.Medic || b.Side != Side.Humans || !b.Able || b.Broken || b.Riding || b.Within >= 0 || b.Carries >= 0 || b.Load != 0 || b.Press > 0.5f || b.KnockUntil != 0 || b.Killer != 0 || (uint)b.Group >= (uint)Infantry || IsAlone(i) || i == _steerI) return false;
+        if (b.Role != Role.Medic || b.Side != Side.Humans || !b.Able || b.Broken || b.Riding || b.Within >= 0 || b.Carries >= 0 || b.Load != 0 || b.Press > 0.5f || b.KnockUntil > _tick || b.Killer != 0 || (uint)b.Group >= (uint)Infantry || IsAlone(i) || i == _steerI) return false;
         if (_medicFor[i] >= 0 && !(bind && _medicJob[i] >= MedBear && (_medicJob[i] != MedBack || _b[_medicFor[i]].Helper2 != i + 1)) || _task[i].Duty is Duty.Fetch or Duty.Build or Duty.Carry) return false;
         var q = _squads[b.Group]; return !Hurried(q) && q.Truck < 0 && q.Enter < 0 && q.Inside <= 2 && !(q.Near > 0 && OnTheMove(q));
     }
