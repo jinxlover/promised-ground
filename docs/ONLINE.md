@@ -698,6 +698,8 @@ be a quarter of a second on, at Lands. It goes in section 4 Rounds like any othe
 - **It goes when it is missing from the list,** once the frame drawn reaches that tick, not at its last leg's Lands: else it flies on past its burst.
 - **It is hidden where nobody of ours watches.** `CopyRounds` already calls it the bugs', but `Frame` hides pods and stones only.
 
+**Its darts on its back** go with the body, in `Rockets`, which a Rocket bug uses otherwise than a Sower: the low three bits are the darts it has, the other five how far the next has grown (0 none is growing, else 1 to 31). A human guest is sent them too: they stand on its back in plain sight.
+
 **The Level operation** (fields: section 11). A flat box on a sloped plane, its sides run back to the ground that is there. Cells in the box are set, not added to, so mending a piece is the same operation again and pieces end to end meet without a step.
 - **Only the slope creeps:** each time it is done again, the ground beside the box moves nearer the plane, so a bank mended often grows steeper.
 - **One for each piece, and one for each hangar's ground,** laid along the strip so that it has the strip's slope; never one for a whole strip.

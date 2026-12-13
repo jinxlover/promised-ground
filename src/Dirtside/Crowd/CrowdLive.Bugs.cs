@@ -55,7 +55,7 @@ public sealed partial class CrowdPart
         var plan = new List<(string, int[], int, float, float, bool)>(); var seen = new Dictionary<string, List<int>>();
         for (var k = 0; k < _kinds.Length && k < _heap; k++)
         {
-            var kind = _kinds[k]; if (kind.Human || kind.Source.Painted || !BugRagdoll.Fits(kind.Source.Model.Skeleton) || kind.Lods.Length == 0) continue;
+            var kind = _kinds[k]; if (kind.Human || kind.Stems /* v0.3.10 (v0310-bugs-seen): a Rocket bug dies by its clips: its four stalks fall by them, no ragdoll body carries them */ || kind.Source.Painted || !BugRagdoll.Fits(kind.Source.Model.Skeleton) || kind.Lods.Length == 0) continue;
             var path = kind.Source.Model.Path; if (!seen.TryGetValue(path, out var list)) seen[path] = list = []; list.Add(k);
         }
         foreach (var (path, kinds) in seen)
