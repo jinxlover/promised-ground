@@ -171,7 +171,7 @@ Words that never appear in public are in section 14.
 | **Lych** *(v0.3.3)* | **Pit bug** ✔ | | **Weaver** | Web bug | | **Carrier** | Body snatcher |
 | **Underminer** | Digger bug | | **Nurse** | Egg bug | | *a wild one* | A loose one |
 | **Mourner** | Bomber bug | | **Keeper** | Corpse bug | | | |
-| **Verger** | Hill bug | | **Chrism** *(v0.3.1)* | **Medbug** ✔ | | | |
+| **Verger** | Hill bug | | **Chrism** *(v0.3.1)* | **Medbug** ✔ | | **Snuffer** *(v0.3.10)* | **Rocket bug** ✔ |
 
 | Their place | We call it | | Their place | We call it |
 |---|---|---|---|---|
@@ -225,7 +225,7 @@ Words that never appear in public are in section 14.
 *"Make the color scheme a customizable option for players, they love it with warhammer."* Black, white and orange is only the default. Plates, coat, chest, one shoulder, helmet band and marks can each be repainted, and vehicles, trains and banners follow. **Every human model is built with paint masks from the start.** Job shapes, the medic's white square and the shell under the chips never change. The rest is proposed in [PAINT.md](PAINT.md).
 
 ### 5.3 Vehicles and aircraft
-Ground vehicles are named for working animals and loads, aircraft for farm tools and carts, and drones for small flying things. **Why each is shaped as it is: section 8.7.**
+Ground vehicles are named for working animals and loads, aircraft for farm tools and carts, and drones for small flying things. **The owner named the first three aircraft himself (12 December 2026): Sparrow, Billygoat, Lifter Mach 1; his names win over the farm tools.** **Why each is shaped as it is: section 8.7.**
 
 | Name | What it is |
 |---|---|
@@ -241,9 +241,9 @@ Ground vehicles are named for working animals and loads, aircraft for farm tools
 | **Thatch** | Anti-air vehicle and drone jammer |
 | **Hod** | One-person walking work frame |
 | **Ferry** | River gunboat that carries troops (after release) |
-| **Billygoat** | Hovering gunship |
-| **Sparrow** | Fast strike craft |
-| **Lifter Mach 1** | Transport aircraft: twelve seats, four stretchers, ropes, door guns. Also the pick-up craft |
+| **Billygoat** ✔ | Hovering gunship. Stays over a place or a squad and shoots down *(v0.3.10)* |
+| **Sparrow** ✔ | Fast strike craft. Hits one line you drew, then goes home *(v0.3.10)* |
+| **Lifter Mach 1** ✔ | Transport aircraft: twelve seats, four stretchers, ropes, door guns. Also the pick-up craft. Always written in full, never "Lifter" alone on a button *(v0.3.10)* |
 | **Thresher** | Heavy bomber. Slow, can be shot down |
 | **Wren / Midge** | Attack drone / scouting drone |
 
@@ -581,10 +581,10 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | **Thatch** | A turret under a steep slatted lid, with a fan of short barrels pointing up, and one dish | Mourners drop stones on what shoots at them. The slats let barrels through and turn stones aside. Against Holdout drones, the dish | Little use against the ground |
 | **Hod** | A walking frame one person stands in | *Weak reason: 8.12* | Falls over |
 | **Ferry** | A flat bottom, a bow that drops | The rivers are shallow and have no quays | Slides in the wind |
-| **Billygoat** | Two big ringed fans and a thin body | It has to stand still in the air over a trench. Rings keep the blades off wire, trees and bodies | Thirsty, loud, flattens what is below |
-| **Lifter Mach 1** | Four ringed fans, wide side doors, a ramp | Four hold it level while twelve armoured people move about inside. It sets down in any gap | Slow. The last one always leaves somebody |
+| **Billygoat** *(v0.3.10, 8.58)* | Two big ringed fans and a thin body | It has to stand still in the air over a trench. Rings keep the blades off wire, trees and bodies | Thirsty, loud, flattens what is below |
+| **Lifter Mach 1** *(v0.3.10, 8.58)* | Four ringed fans, wide side doors, a ramp | Four hold it level while twelve armoured people move about inside. It sets down in any gap | Slow. The last one always leaves somebody |
 | **Thresher** | A very long straight wing, four engines, a fat belly | Long wings lift most at low speed, from a poor field, with a heavy load | Can't turn, hurry or hide |
-| **Sparrow** | Short thick wings, bombs below, the engine on its back | It comes in low. The engine sits on top, away from dust and ground fire | One pass, then home. *How it gets there: 8.12* |
+| **Sparrow** *(v0.3.10, 8.58)* | Short thick wings, bombs below, the engine on its back | It comes in low. The engine sits on top, away from dust and ground fire | Can't leave the ground without 420 m of sound strip |
 | **Wren** | A small stubby aircraft with a charge for a nose | It isn't coming back, so nothing on it is made to last | One target, then gone |
 | **Midge** | One eye with lifting gear | The operator must see behind the next bank | He is helpless while he flies it. *Its gear: 8.12* |
 | **Hauling drone** | A wide shell-plate frame of small fans with a hook in the middle | Carries parts over a full yard, where there is no floor to drive on | Drops things |
@@ -738,14 +738,14 @@ Bugs, many kinds, one planet (the user, 2 December 2026). Peoples, history and k
 | 5 | **Chains hung between buttresses** *(built)* | Decoration | Cut them, or give each a pulley and hook, so that shells and buckets go up the wall that way |
 | 6 | **The Bier's (Truck bug's) smoking pipes** *(built)* | There is no fire inside it | **Breathing stacks.** It carries others under shut plates and wades to its shoulders, so it breathes from the top. Pale breath, never black smoke |
 | 7 | **The Hod, a walking gun frame** | On open ground a car does everything better, and nothing explains the arms | Keep it as a **shell-carrier for the Stamp, down trenches and over craters where no wheel goes:** short legs, a lifting hook, no hands. Cut the *Gun, Twin, Saw* and *Sprint* patterns, or hang a gun where the hook was |
-| 8 | **The Sparrow, flying down from orbit and back** | An aircraft with straight wings can't do that | It lives on an airfield like the others. It came down once, in a crate |
+| 8 | **The Sparrow, flying down from orbit and back** *(settled in v0.3.10)* | An aircraft with straight wings can't do that | It lives in a hangar on an airstrip (8.58). It came down once, in a crate. The ship's own bombing craft is another machine, with a blunt hull (8.35) |
 | 9 | **The Midge, a box with nozzles** | Nothing on it could lift it | Two small ringed fans, one over the other, with the eye hanging below |
 | 10 | **The Mourner (Bomber bug)** | (a) An older line had it *drop bodies.* Bugs waste nobody. *(Corrected in BUG_INDUSTRY.md)* (b) It has no size, and a big flyer needs huge wings | (a) It drops stones. Bodies only ever travel home. (b) Wings about 6 m across, a body like a large dog, a load of one stone, and two of them to one person. It takes off from a slope |
 | 11 | **The Bull dropped from orbit** | That belonged to the drop coffins | It comes by rail on a Flat |
 | 12 | **Jump, hover and step packs, beams, arc guns, ward bubbles** (DESIGN.md 14.3, and the *Ward* in the factory tables) | Some came from enemies who no longer exist. None has a reason, and they don't fit this army or its presses | Leave them out. If the user wants one back, it gets a line first |
 | 13 | **A glowing globe table on the Tender** (picture 07) | The Registry runs on paper | A paper map with lead counters, changed by hand |
 
-**Also without a line, so not to be modelled:** **the clothes of everybody who isn't a soldier** (workers, builders, researchers, train, vehicle and air crews, drone operators); missile teams and their posts; radio masts, listening posts, nets and the parts of tunnels; crop fields; the Holdouts' people one by one, and their hatches; the bugs' spring, muster ground and trail-side piles (all three are in the newest factory code); supply crates and anything else that comes down from orbit, floodlights, sirens, landing-field buildings, the repair yard, barracks, other halls, the Tender's rooms, every single kind of the eight later broods, and everything parked or cut in ARTILLERY.md except the Furlong.
+**Also without a line, so not to be modelled:** **the clothes of everybody who isn't a soldier** (workers, builders, researchers, train and vehicle crews, drone operators; air and hangar crews have theirs in 8.58); missile teams and their posts; radio masts, listening posts, nets and the parts of tunnels; crop fields; the Holdouts' people one by one, and their hatches; the bugs' spring, muster ground and trail-side piles (all three are in the newest factory code); supply crates and anything else that comes down from orbit, floodlights, sirens, the repair yard, barracks, other halls, the Tender's rooms, every single kind of the eight later broods, and everything parked or cut in ARTILLERY.md except the Furlong.
 
 ---
 
@@ -1296,6 +1296,64 @@ anti-air edits its plan names: the Mourner's price in 8.43 and the "not to be mo
 | **Ammunition bearer's boxes** (`worn_ammo`) | A flat iron box on the belly, a deeper one on the back, two straps over the shoulders, an orange lid band on each | The gun eats faster than one man can carry for it. One before and one behind balance, and he still fits a trench | Slow to lie down, and a thinking enemy picks him first |
 | **Squad engineer's coil** (`worn_wire`) | A coil of wire as wide as his back, a bundle of five stakes slanting across it | Wire and stakes are what he puts up most, and a coil is how wire is carried. An Engineer team's men keep their own strapped kit instead: they have a cart | Snags |
 
+### 8.58 v0.3.10: one line for every new model of the aircraft update, written before any is made (12 December 2026)
+*What each is for: `docs/v0310/20-aircraft-plan.md` 2, 4, 6 and 8.4. The tracks that build them write their own fuller tables under their own numbers (8.55 aircraft, 8.56 Rocket bug, 8.57 strip and hangar). Where one of those says more about a shape, it counts. All of ours: black plate, white and orange marks, one orange plate on top, paint masks from the start.*
+
+**The aircraft and what they drop**
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Sparrow** (12 m) | A blunt eight-sided nose, short thick straight wings, one engine standing on its back, a slit of thick glass set high | Bugs mass and move on, so the bombs must come now, and low, where the crew can aim by eye. The plate below takes what is thrown up; the engine on top is out of dust and fire | 420 m of sound strip before it can leave the ground |
+| **Its legs, flaps and air brakes** | Three short legs with fat soft tyres, flaps the whole length of the wing, two plates that open at the tail | Its field is iron plank on rolled stone, and short: it must come down steep and slow, and dive on a line without running away | Weight and drag, every flight |
+| **Billygoat** (11 m) | A thin body between two ringed fans on tilting arms, one gun on a ball under the chin, a lamp beside it | Men in a trench see the first row of bugs. This stands over them and hits the rows behind, so the gunner must see straight down on both sides. One shaft joins both engines, so either keeps both fans turning | Slow, low and hot. Its wind blows our own smoke away |
+| **Lifter Mach 1** (15 m) | A square box with a ringed fan at each corner, a wide door each side with rope drums over it, a ramp at the back as high as a stretcher, the medics' white square on the doors | A cut-off outpost dies of thirst for ammunition and of wounded men nobody can reach. Four fans, each with its own engine, keep it level while twelve armoured men move about | It stands with its doors open where bugs can reach it |
+| **The ship's bombing craft, made again** (8.35) | The same blunt hull, short swept fins, belly bay open, underside burnt black | It still comes from orbit and back, so it is still blunt. It is remade because the old model is too coarse for the height it now flies at | One pass, and five minutes until the next |
+| **Each aircraft, hurt** | One engine dark with black smoke behind it, plates torn open where the hit was | The player must see from the ground that it is going home, and why | None |
+| **Each aircraft's wreck, and its scar** | The frame broken at its thinnest place, burnt black and rust, at the end of a long torn furrow | Full coal bunkers leave no paint, and nine tonnes don't stop at once. The furrow says which way it came | Crushes what it slides over, ours too. Blocks the ground until somebody carries the iron off |
+| **Cannon belts** | Links as long as a forearm, folded in a flat iron tray | The cannon is inside the nose, so the load that shows is the belt that goes in | The narrowest load: what is beside the line lives |
+| **Bomb, 12 kg** | A fat iron drop with three hoops, a boxed tail and an orange band | Hoops hold a thin cast body together as it strikes; the box keeps it nose first from a low drop | Flies on with the craft's speed, so it must be let go well short |
+| **Small bombs** | A wire basket of iron fists with folded tin tails | A loose swarm gives one big bomb nothing to hit | Do little to armour |
+| **Fire bomb** | A thin sheet drum with a seam down its side | It must burst and spill, so it is made weak | Nobody knows quite where the fire will run |
+| **Smoke tin** | A ribbed can with a ring of holes at both ends | It leaks for half a minute, whichever way up it lands | Hides them as well as us |
+| **Air rocket** | A thin pipe with a hard blunt point, fins that spring out | Only something fast and hard goes through a back plate | One big bug each, if it hits |
+| **Big bomb, 250 kg** | As long as a man and thick as a barrel, a solid point, welded lugs | It drives into the ground and waits two and a half seconds, so the craft is away and the burst is under the thing | One, and only from a full strip |
+| **Clinker box** | A hinged flap under the tail, and a spill of fused ash glowing in its cracks | A coal fire leaves clinker, and it is hotter than the engine. What hunts heat goes after it | It lands somewhere, still burning: on grass, on a wood, on our own men |
+| **Rope drums and four ropes** | Two drums over each door, knotted rope as thick as a wrist | On a wall, in a trench, between trees there is nowhere to set down. Knots, because men with 45 kg can't hold a smooth rope | Nobody can shoot on the rope, and no wounded go up it |
+
+**The strip and the hangar**
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Strip piece** (30 by 36 m, four looks) | Ribbed iron planks laid across like brickwork, black between two pale edges of rolled stone | The ground here is ash and clods, and a wheel at 55 m/s digs in. Two men can carry a plank and pin it, so it needs no works. Four looks, so that 600 m of it doesn't show a pattern from above | 80 iron and 160 stone for a full strip, and nothing grows there again |
+| **The same, being built** | Brown bare earth; then pale stone; then planks half laid, a stack of them waiting | Three jobs by three gangs. From above the player sees how far along it is | Useless until the planks are down |
+| **The same, broken** | Planks curled up round a hole | Iron pinned at both ends tears in the middle. The hole itself says which piece is out | Sparrows need an unbroken run: one hole in the middle shuts it |
+| **The same, planks lifted** | The stone bed with the planks' prints in it and the pins still standing | Chewer bugs carry iron home and leave the stone, which they can't use | A raid with no noise at all |
+| **Edge lamps** | A squat iron dome with slits, knee high, one on each side | Night landings. A dome, so that a wheel goes over it | Light draws bugs, so they burn only while something rolls or lands |
+| **Crossing lamp** | One hooded red lamp on a post at the edge | Our men and trucks cross anywhere, and must not be on the plate when an aircraft is | They wait, and bugs don't |
+| **Hangar** (two bays) | Thick walls banked with earth around and between two open bays, an iron roof over the back two thirds on slanted ribs, no doors | Each craft is full of coal and shells: with earth between them one burns and the next doesn't. Smoke and steam run up the roof and out at the front. Noses stand in the open, so the player counts his aircraft from above | Open in front, so stones and Blade bugs get in |
+| **The same, being built** | Banked walls first, then bare ribs, then the roof sheets | The walls are what matters; the roof only keeps ash and stones off | No aircraft can stand in it before the roof is on |
+| **The same, hurt, burnt, a ruin** | Roof sheets hanging; ribs black and bare; ribs fallen in between walls that still stand | Earth doesn't burn and iron sags. From above it must read at once whether a bay can still be used | What stood in the bays is hurt with it |
+| **Apron and lane** | The strip's planks from the bays to a lane along its side, with a white line curving in | Fans throw ash into men's eyes and into their own engines. An aircraft rolling out must not stop on the strip | More iron |
+| **Bay lamps** (two) | A caged lamp on the roof's front edge over each bay | Lit: ready. Blinking: loading. Dark: gone. The bay is read without a click | Seen by everyone at night |
+| **Hand winch** | A cable drum between two iron cheeks, a crank at each side, behind each bay | An aircraft can't back in under a roof by its own engine. Two men can drag nine tonnes slowly | Two men, every time one comes home |
+| **Trolleys** (four) | Low frames on small wheels: a cradle for bombs, a bin for coal, a tray for belts, a rack for rockets | A bomb is more than a man lifts, and each store is as high as the place it feeds | They run at a man's pace, and one left on the apron is in the way |
+
+**The men**
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Flyers** (pilot, gunner, door gunner) | The soldier's flat box helmet in thin iron, face open; the quilted coat cut off at the hip; a broad harness with one iron ring on the chest; only the orange shoulder, in cloth | A man in 45 kg can't get through the hatch or reach the levers, and every kilo is coal. The coat stays, because the glass slit is open to the wind. The ring hooks the door gunner to a rail, so he can lean out over the skid | Nothing on him stops a claw |
+| **Hangar crew** (labourers) | Thick sacking mitts to the elbow, quilted pads on the knees, a big orange square on back and chest | They kneel under hot engines and carry what is hot or heavy. The orange square is what the pilot looks for through smoke, so he doesn't roll over them | No plate at all, and they work between the coal and the shells |
+
+**The Rocket bug** *(its own name: Snuffer)*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Rocket bug** (4.5 m) | A low wide back with four pale stalks in a row. Walking they lie flat; hunting they stand up one by one, 5 m high, like four candles on a low altar. Dark brown with green in the seams; eight dry pits under the eyes | At home it puts out fires nobody can walk up to: a stalk flies to the hottest place and covers it in wet salt and spores. Copper, because copper is what feels warmth. *In war* the hottest thing in their sky is our engine | Copper, and a Hearth. It stands still to fire, with its candles up for all to see. The clear bladders at their roots are its weak side |
+| **Its parts, and its body** | Stalks snapped to stumps, bladders burst and empty, the pits dull | What it lost must read from above: no stalks, no danger | Carried home like anyone |
+| **The dart** (a missile to us, a stalk to them) | A pale straight stalk, 2.2 m long, a pit on each side of the blunt tip, four narrow fins, two clear sacs at the tail | It must find the hottest place by itself. The warmer pit pulls its strip of muscle harder and the fins turn it that way. Two liquids meet in the tail and go off as steam, so its trail is thin and white | It chases and can't aim ahead. Anything hotter takes it away |
+| **A spent dart, and its salt** | The stalk split into long curled peels in a patch of white crust | It is grown to split and spread wet salt over a hot place. The fire goes out, and something can grow there | One stalk, one fire. The white patch shows where it has stood and fired |
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 
@@ -1442,6 +1500,29 @@ Nothing here is in the game. Say yes, no, or write a better one.
 
 *The three Gravedigger lines were removed on 4 December 2026.*
 
+**The soldiers' comments (v0.3.10): 18 empty slots.** The plain lines are cleared ✔ (the owner, 12 December 2026). These are not written, and **no draft is offered**: each stays silent in the game until the owner writes it or strikes it out. The numbers are the situations in [soldier-lines.md](../v0310/soldier-lines.md). Five words at most. The fighting is not a joke, so the ones marked † may well stay empty.
+
+| Where | Who says what | The owner's line |
+|---|---|---|
+| 6 † | [LINE SLOT: a dry remark about the gunners, nobody hurt] | |
+| 12 † | [LINE SLOT: a green man's first sight of a big bug] | |
+| 15 | [LINE SLOT: a badly hurt man's message home (rare, serious)] | |
+| 21 † | [LINE SLOT: a boast] | |
+| 28 † | [LINE SLOT: why it was right to do (what he believes)] | |
+| 30 † | [LINE SLOT: a gun's nickname, or what they shout as it fires] | |
+| 31 | [LINE SLOT: a joke about digging] | |
+| 32 | [LINE SLOT: a labourer's remark about soldiers] | |
+| 33 | [LINE SLOT: a joke between two men who have waited too long] | |
+| 33 | [LINE SLOT: a man talks about home] | |
+| 33 | [LINE SLOT: a grumble about the ship or the Registry] | |
+| 33 | [LINE SLOT: what one man thinks the bugs are] | |
+| 34 | [LINE SLOT: relief, the line that breaks the silence] | |
+| 35 | [LINE SLOT: first light on ground we burned] | |
+| 35 | [LINE SLOT: his mates tease him] | |
+| A3 † | [LINE SLOT: the cheer] | |
+| A4 † | [LINE SLOT: a gunner pleased with his work] | |
+| A5 | [LINE SLOT: the crew chief's welcome aboard] | |
+
 ---
 
 ## 16. Concept art
@@ -1495,6 +1576,7 @@ Words beat pictures where they differ. **Start from ART.md's anchors, not from h
 | One colour scheme for the army | A default that players repaint ✔ | The user, 4 December |
 | "Dirts are worth saving. Gravediggers are there to be spent" | All are spent by the Registry, and all have names | Follows from the core ✔ |
 | "We see ourselves as the good guys" ✔, in a bible that mostly agreed with them | They still see themselves that way ✔. **The bible no longer does** ✔ | The user, 4 December |
+| Aircraft named after farm tools; aircraft stand on pads | **Sparrow, Billygoat, Lifter Mach 1** ✔. An airstrip at true size with hangars built onto it ✔ | The owner, 12 December 2026 |
 | Bugs have no hive | They are linked, and go wild without it ✔. Still no queen | The user, 4 December |
 | Bugs talk by scent and drumming | The link is psionic ✔ | The user, 4 December |
 | No acid | Acid, gas, fire and floods are wanted ✔. Only neon green spit is banned | The user, 4 December |
