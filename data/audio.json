@@ -13,14 +13,23 @@
     "mergeMostDb": 6,
     "rarity": 0.5
   },
-  "noRepeat": 2,
+  "noRepeat": 4,
   "ears": {
-    "_": "v0.3.10. nearEnd and farFull: the metres from the ears between which a sound's far take replaces its near one. A sound's own row may say its own; so may its category; these are for all the rest. The big bursts and the big guns keep their near takes far longer, so a shell in front of you isn't heard as one over the hill. panWide: how far to one side a sound square to that side goes (0 middle, 1 that ear only). panNear: within this many metres it goes evenly through the middle. farDb: the far takes' level (dB): they are no longer dulled a second time by the distance, which had also made them quieter; this gives that back, so the battle is clearer but not louder.",
+    "_": "v0.3.10. nearEnd and farFull: the metres from the ears between which a sound's far take replaces its near one. A sound's own row may say its own; so may its category; these are for all the rest. The big bursts and the big guns keep their near takes far longer, so a shell in front of you isn't heard as one over the hill. panWide: how far to one side a sound square to that side goes (0 middle, 1 that ear only). panNear: within this many metres it goes evenly through the middle. farDb: the far takes' level (dB): they are no longer dulled a second time by the distance, which had also made them quieter; this gives that back, so the battle is clearer but not louder. pitchLeast, pitchMost: how far the pitch of a moving loop may fall and rise as it goes and comes (1: as recorded; the true figure is 343 / (343 + its speed away from the ears)).",
     "nearEnd": 35,
     "farFull": 140,
     "panWide": 0.85,
     "panNear": 2,
-    "farDb": -3
+    "farDb": -3,
+    "pitchLeast": 0.7,
+    "pitchMost": 1.5
+  },
+  "passes": {
+    "_": "v0.3.10. A sound with \"pass\" is a whole recording of something going by. It starts early, so its loudest moment meets the moment the craft's nearest point is heard. fade: seconds it fades over when the craft turns away or is hit, or when it joins late. turned: if the nearest moment slips by more than this many seconds, the craft has turned away. mostRate: from this game speed on none are played. duckAround: seconds before and after the nearest moment in which the battle steps back for it (\"duck\", when it passes within duck.within).",
+    "fade": 0.3,
+    "turned": 0.5,
+    "mostRate": 4,
+    "duckAround": 1
   },
   "categories": {
     "_": "v0.3.10: limit: the limiter its sounds go through (bursts, guns, rest: \"limiters\" below; a sound's own row may say another, as the big guns do). mostPitch: the most a sound's pitch may vary (semitones). nearEnd, farFull: as in \"ears\". aircraft: for the aircraft's sounds, heard near from much further than a truck.",

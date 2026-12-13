@@ -30,6 +30,31 @@ public static class Spatial
 
     public static float Delay(float metres) => MathF.Max(metres, 0f) / SpeedOfSound;
 
+    /// <summary>v0.3.10: where something moving was when it made the sound heard now: it is at <paramref name="at"/> now and that sound needed
+    /// <paramref name="lag"/> seconds to the ears.</summary>
+    public static Vector3 Heard(Vector3 at, Vector3 velocity, Vector3 ears, out float lag)
+    {
+        var c = SpeedOfSound;
+        var most = 0.9f * c;
+        if (velocity.LengthSquared() > most * most)
+            velocity = Vector3.Normalize(velocity) * most;
+        var r = at - ears;
+        var rv = Vector3.Dot(r, velocity);
+        var a = c * c - velocity.LengthSquared();
+        lag = (-rv + MathF.Sqrt(rv * rv + a * r.LengthSquared())) / a;
+        return at - velocity * lag;
+    }
+
+    /// <summary>v0.3.10: the pitch of something that passes (1 = as recorded): higher coming, lower going, by its speed away from the ears and within
+    /// ears.pitchLeast and pitchMost. The camera's own movement never changes a pitch.</summary>
+    public static float PassingPitch(Vector3 from, Vector3 velocity, Vector3 ears)
+    {
+        var e = AudioData.Current.Ears;
+        var d = from - ears;
+        var away = Vector3.Dot(d, velocity) / MathF.Max(d.Length(), e.PanNear);
+        return Math.Clamp(SpeedOfSound / MathF.Max(1f, SpeedOfSound + away), e.PitchLeast, e.PitchMost);
+    }
+
     /// <summary>Inverse-distance falloff (-6 dB per doubling) beyond the sound's reference distance; 1 inside it.</summary>
     public static float Falloff(float metres, float refMetres) => metres <= refMetres ? 1f : refMetres / metres;
 

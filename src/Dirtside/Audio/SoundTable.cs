@@ -29,6 +29,9 @@ public sealed record SoundDef(string Near, string? Far, SoundCategory Category, 
     public float FarFull { get; init; } = 140f;
     /// <summary>v0.3.10: the limiter it goes through (its own "limit", else its category's).</summary>
     public LimitGroup Limit { get; init; } = LimitGroup.Rest;
+    /// <summary>v0.3.10: a recording of something going past, whole: it is started so that its loudest moment meets the moment the craft's nearest point is heard
+    /// (<see cref="Mixer.Ride"/>). Its own rise, fall and change of pitch are in the recording, so it is only placed left and right, at the level of the nearest point.</summary>
+    public bool Pass { get; init; }
     /// <summary>v0.3.10: an interface sound that must be heard over the battle (a call on the radio): everything but the bursts steps back a moment (data/audio.json "radio").</summary>
     public bool StepBack { get; init; }
     /// <summary>Priority: 0 never gives way (alarms, the interface), 1 big guns and blasts, 2 small arms, 3 bugs, 4 debris and foley (first to go).</summary>

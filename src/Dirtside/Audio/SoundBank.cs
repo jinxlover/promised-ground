@@ -30,6 +30,7 @@ public sealed class SoundBank
                 if (d.Fallback is { } f && _groups.ContainsKey(f)) { d.Group = f; d.Standing = true; _standIns.Add($"{d.Name}: {d.Near} <- {f}"); }
                 else _silent.Add(d.Name);
             }
+            if (d.Pass && _groups.TryGetValue(d.Group, out var passes)) foreach (var t in passes) _ = t.PeakAt; // worked out now, never while the sound thread plays
             d.FarGroup = d.Far is { } far && _groups.ContainsKey(far) ? far : d.FarFallback is { } ff && _groups.ContainsKey(ff) ? ff : null;
         }
     }

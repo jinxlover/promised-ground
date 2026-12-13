@@ -9,8 +9,13 @@ namespace Dirtside.Audio;
 public readonly record struct CategoryLevel(float Db, float WideZoomDb, bool Positional, float NearEnd = 35, float FarFull = 140, LimitGroup Limit = LimitGroup.Rest, float MostPitch = 12);
 
 /// <summary>v0.3.10: how the ears place a sound (data/audio.json "ears"): where near turns to far for a sound that says nothing of its own (metres), how far to one side
-/// a sound square to one side goes (0..1), the metres within which that goes evenly through the middle, and the far takes' level (dB).</summary>
-public sealed record EarsData(float NearEnd, float FarFull, float PanWide, float PanNear, float FarDb);
+/// a sound square to one side goes (0..1), the metres within which that goes evenly through the middle, the far takes' level (dB), and the lowest and
+/// highest pitch something moving may reach as it goes and comes (1 = as recorded).</summary>
+public sealed record EarsData(float NearEnd, float FarFull, float PanWide, float PanNear, float FarDb, float PitchLeast, float PitchMost);
+
+/// <summary>v0.3.10: recorded passes (data/audio.json "passes"): seconds one fades over when its craft turns away, is hit, or it joins late; how far off (seconds) the craft's
+/// nearest moment may slip before it counts as turned away; the game speed from which none are played; and seconds before and after the nearest moment the battle steps back.</summary>
+public sealed record PassData(float Fade, float Turned, float MostRate, float DuckAround);
 
 /// <summary>The ducking bus: a big blast near the ears pushes the target categories down for a moment (data/audio.json "duck").</summary>
 public sealed record DuckData(float TriggerKg, float Within, float Db, float Attack, float Hold, float Release, string[] Targets);
@@ -130,6 +135,7 @@ public sealed class AudioData
     /// <summary>A group's next take is never one of its last this many (fewer when the group has fewer takes).</summary>
     public int NoRepeat { get; private init; }
     public required EarsData Ears { get; init; }
+    public required PassData Passes { get; init; }
     public IReadOnlyDictionary<SoundCategory, CategoryLevel> Categories { get; private init; } = new Dictionary<SoundCategory, CategoryLevel>();
     public required DuckData Duck { get; init; }
     public required RadioData Radio { get; init; }
@@ -194,7 +200,8 @@ public sealed class AudioData
             var p = new Reader(from);
             var root = p.Object(doc.RootElement, "the file");
             var ej = p.Child(root, "ears", "the file");
-            var ears = new EarsData(p.Number(ej, "nearEnd", "ears", 35, 0), p.Number(ej, "farFull", "ears", 140, 1), p.Number(ej, "panWide", "ears", 0.85f, 0, 1), p.Number(ej, "panNear", "ears", 2, 0.01f), p.Number(ej, "farDb", "ears", 0, -40, 6));
+            var ears = new EarsData(p.Number(ej, "nearEnd", "ears", 35, 0), p.Number(ej, "farFull", "ears", 140, 1), p.Number(ej, "panWide", "ears", 0.85f, 0, 1), p.Number(ej, "panNear", "ears", 2, 0.01f), p.Number(ej, "farDb", "ears", 0, -40, 6),
+                p.Number(ej, "pitchLeast", "ears", 0.7f, 0.1f, 1), p.Number(ej, "pitchMost", "ears", 1.5f, 1, 4));
             var cats = new Dictionary<SoundCategory, CategoryLevel>(); p.Categories = cats;
             var catsJson = p.Child(root, "categories", "the file");
             var music = p.Child(root, "music", "the file");
@@ -213,6 +220,7 @@ public sealed class AudioData
             var duck = p.Child(root, "duck", "the file");
             var radio = p.Child(root, "radio", "the file");
             var limiters = p.Child(root, "limiters", "the file");
+            var passes = p.Child(root, "passes", "the file");
             LimiterData Limiter(string n) { var e = p.Child(limiters, n, "limiters"); var where = $"limiters {n}"; return new LimiterData(p.Number(e, "ceiling", where, null, -40, 0), p.Number(e, "knee", where, 0, 0, 24), p.Number(e, "release", where, 0.25f, 0.005f, 5)); }
             var swarm = p.Child(root, "swarm", "the file");
             var sounds = new Dictionary<string, SoundDef>();
@@ -290,6 +298,7 @@ public sealed class AudioData
                 MergeShare = p.Number(voices, "mergeShare", "voices", 0.08f, 0, 1), MergeMostDb = p.Number(voices, "mergeMostDb", "voices", 6, 0, 24), Rarity = p.Number(voices, "rarity", "voices", 0.5f, 0, 10),
                 NoRepeat = (int)p.Number(root, "noRepeat", "the file", 2, 0, 16),
                 Ears = ears,
+                Passes = new PassData(p.Number(passes, "fade", "passes", 0.3f, 0.01f), p.Number(passes, "turned", "passes", 0.5f, 0.01f), p.Number(passes, "mostRate", "passes", 4, 0.1f), p.Number(passes, "duckAround", "passes", 1, 0)),
                 Categories = cats,
                 Duck = new DuckData(p.Number(duck, "triggerKg", "duck"), p.Number(duck, "within", "duck", min: 0), p.Number(duck, "db", "duck", max: 0),
                     p.Number(duck, "attack", "duck", min: 0.001f), p.Number(duck, "hold", "duck", min: 0), p.Number(duck, "release", "duck", min: 0.01f), p.Targets(duck)),
@@ -385,7 +394,7 @@ public sealed class AudioData
             return new SoundDef(near, Maybe(e, "far", where), cat, Number(e, "db", where, null, -80, 24), Number(e, "ref", where, 10, 0.1f),
                 MathF.Min(Number(e, "pitch", where, 0.68f, 0, 12), usual.MostPitch), Number(e, "vol", where, 1.5f, 0, 24), (int)Number(e, "max", where, 8, 1, 256), Bool(e, "loop", false))
             {
-                NearEnd = nearEnd, FarFull = farFull, Limit = Limit(e, where, usual.Limit), StepBack = Bool(e, "stepBack", false),
+                NearEnd = nearEnd, FarFull = farFull, Limit = Limit(e, where, usual.Limit), Pass = Bool(e, "pass", false), StepBack = Bool(e, "stepBack", false),
                 Name = name, Layers = layers, Class = (int)Number(e, "class", where, 2, 0, 4), Fallback = Maybe(e, "fallback", where), FarFallback = Maybe(e, "farFallback", where),
                 Before = Number(e, "before", where, 0, 0), After = Number(e, "after", where, 0, 0), PitchBySpeed = Number(e, "pitchBySpeed", where, 0), FadeOut = Number(e, "fadeOut", where, 0.5f, 0.01f),
                 Cooldown = Number(e, "cooldown", where, 0, 0, 600), TakeCooldown = Number(e, "takeCooldown", where, 0, 0, 600), MustPlay = Bool(e, "mustPlay", false), // v0.3.1 (plan 04)

@@ -9,7 +9,9 @@ public interface ISoundOut
 {
     void Add(ReadOnlySpan<Cue> cues);
     LoopHandle StartLoop(Cue c);
-    void MoveLoop(LoopHandle h, Vector3 position, float gainDb, float pitch);
+    /// <summary>A one-shot that rides on something moving, or a recorded pass (<see cref="Mixer.Ride"/>): moved and ended as a loop is.</summary>
+    LoopHandle Ride(Cue c);
+    void MoveLoop(LoopHandle h, Vector3 position, float gainDb, float pitch, Vector3 velocity = default, float at = float.NaN);
     void StopLoop(LoopHandle h);
     /// <summary>An interface sound now (a click, an order's answer), heard through a pause.</summary>
     bool Ui(SoundDef def, float extraDb = 0f);
@@ -19,7 +21,8 @@ public sealed class LiveOut(LiveAudio audio) : ISoundOut
 {
     public void Add(ReadOnlySpan<Cue> cues) => audio.Add(cues);
     public LoopHandle StartLoop(Cue c) => audio.StartLoop(c);
-    public void MoveLoop(LoopHandle h, Vector3 position, float gainDb, float pitch) => audio.MoveLoop(h, position, gainDb, pitch);
+    public LoopHandle Ride(Cue c) => audio.Ride(c);
+    public void MoveLoop(LoopHandle h, Vector3 position, float gainDb, float pitch, Vector3 velocity = default, float at = float.NaN) => audio.MoveLoop(h, position, gainDb, pitch, velocity, at);
     public void StopLoop(LoopHandle h) => audio.StopLoop(h);
     public bool Ui(SoundDef def, float extraDb = 0f) => audio.Ui(def, extraDb);
 }
@@ -33,7 +36,8 @@ public sealed class MixerOut(Mixer mixer) : ISoundOut
     public long Sent { get; private set; }
     public void Add(ReadOnlySpan<Cue> cues) { Sent += cues.Length; foreach (var c in cues) mixer.Add(c); }
     public LoopHandle StartLoop(Cue c) => mixer.StartLoop(c);
-    public void MoveLoop(LoopHandle h, Vector3 position, float gainDb, float pitch) => mixer.MoveLoop(h, position, gainDb, pitch);
+    public LoopHandle Ride(Cue c) => mixer.Ride(c);
+    public void MoveLoop(LoopHandle h, Vector3 position, float gainDb, float pitch, Vector3 velocity = default, float at = float.NaN) => mixer.MoveLoop(h, position, gainDb, pitch, velocity, at);
     public void StopLoop(LoopHandle h) => mixer.StopLoop(h);
     public bool Ui(SoundDef def, float extraDb = 0f) { UiSounds++; return true; }
 }
@@ -58,20 +62,22 @@ public sealed class LoopSet
 
     public void Begin() => Array.Clear(_seen);
 
-    /// <summary>This key should sound now, here. False: every slot is taken by others.</summary>
-    public bool Want(ISoundOut o, long key, SoundDef def, Vector3 at, float gainDb = 0f, float pitch = 1f, bool positional = true, int seed = 0)
+    /// <summary>This key should sound now, here. False: every slot is taken by others. v0.3.10: something that moves says how fast (<paramref name="velocity"/>, m/s) and the
+    /// battle time it was here (<paramref name="when"/>), so it glides between ticks and its pitch falls as it goes past; <paramref name="arrives"/>: it begins and ends as it
+    /// happens, so both reach the ears late. Its <paramref name="seed"/> is its own for good: the same take, starting point and small change of pitch each time it is heard.</summary>
+    public bool Want(ISoundOut o, long key, SoundDef def, Vector3 at, float gainDb = 0f, float pitch = 1f, bool positional = true, int seed = 0, Vector3 velocity = default, float when = float.NaN, bool arrives = false)
     {
         var free = -1;
         for (var i = 0; i < _key.Length; i++)
         {
-            if (_used[i] && _key[i] == key && ReferenceEquals(_def[i], def)) { _seen[i] = true; o.MoveLoop(_h[i], at, gainDb, pitch); return true; }
+            if (_used[i] && _key[i] == key && ReferenceEquals(_def[i], def)) { _seen[i] = true; o.MoveLoop(_h[i], at, gainDb, pitch, velocity, when); return true; }
             if (!_used[i] && free < 0) free = i;
         }
         if (free < 0) return false;
-        _cue.Def = def; _cue.Position = at; _cue.GainDb = gainDb; _cue.Pitch = pitch; _cue.Positional = positional; _cue.Pan = 0; _cue.Seed = seed; _cue.Label = def.Name;
+        _cue.Def = def; _cue.Position = at; _cue.GainDb = gainDb; _cue.Pitch = pitch; _cue.Positional = positional; _cue.Pan = 0; _cue.Seed = seed; _cue.Label = def.Name; _cue.Velocity = velocity; _cue.At = when; _cue.Arrives = arrives;
         (_key[free], _def[free], _used[free], _seen[free]) = (key, def, true, true);
         _h[free] = o.StartLoop(_cue);
-        o.MoveLoop(_h[free], at, gainDb, pitch);
+        o.MoveLoop(_h[free], at, gainDb, pitch, velocity, when);
         return true;
     }
 
@@ -189,7 +195,7 @@ public sealed class PlayBugSound
         }
         _beds.End(_out);
         _links.Begin();
-        for (var i = 0; i < _linkN; i++) _links.Want(_out, _linkKey[i], _link, _linkAt[i], 0f, 1f, seed: i);
+        for (var i = 0; i < _linkN; i++) _links.Want(_out, _linkKey[i], _link, _linkAt[i], 0f, 1f, seed: (int)_linkKey[i]);
         _links.End(_out);
         if (_ears.Zoom > _s.ChitterMaxZoom || _now < _quietUntil) { _budget = 0; return; }
         _budget = MathF.Min(_budget + _s.ChitterPerSecond * dt, 2f);

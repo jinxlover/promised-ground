@@ -460,7 +460,8 @@ public sealed class Hearing
         {
             ref readonly var b = ref bodies[_engIdx[n]]; var def = _kindEngine[b.Kind]!;
             var speed = Math.Clamp(b.Velocity.Length() / _k.EngineTopSpeed, 0f, 1f);
-            _engines.Want(_out, b.Id, def, new Vector3((float)b.X, sim.Ground(b.X, b.Z) + 1.2f, (float)b.Z), _k.EngineIdleDb * (1f - speed), MathF.Pow(2f, def.PitchBySpeed * speed / 12f), seed: b.Id);
+            _engines.Want(_out, b.Id, def, new Vector3((float)b.X, sim.Ground(b.X, b.Z) + 1.2f, (float)b.Z), _k.EngineIdleDb * (1f - speed), MathF.Pow(2f, def.PitchBySpeed * speed / 12f), seed: b.Id,
+                velocity: new Vector3(b.Velocity.X, 0, b.Velocity.Y), when: (float)tickTime);
         }
         _engines.End(_out);
     }
@@ -570,7 +571,8 @@ public sealed class Hearing
             if (!_rocketOn[k]) continue;
             var sower = _rocketSower[k];
             if (tickTime - _rocketT0[k] > (sower ? _k.SowerMostSeconds : _k.RocketMostSeconds)) { _rocketOn[k] = false; continue; }
-            _rocketLoops.Want(_out, k, sower ? _sowerHowl : _rocketFlight, RocketAt(k, tickTime), 0f, 1f, seed: k);
+            _rocketLoops.Want(_out, k, sower ? _sowerHowl : _rocketFlight, RocketAt(k, tickTime), 0f, 1f, seed: k + (int)(_rocketT0[k] * 20) * RocketSlots,
+                velocity: _rocketDir[k] * (sower ? _k.SowerSpeed : _k.RocketSpeed), when: (float)tickTime, arrives: true); // v0.3.10: it passes, and its burn begins and ends when the sound of it gets here
         }
         _rocketLoops.End(_out);
     }

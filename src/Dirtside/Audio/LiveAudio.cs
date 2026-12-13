@@ -89,10 +89,17 @@ public sealed class LiveAudio : IDisposable
             return _mixer.StartLoop(c);
     }
 
-    public void MoveLoop(LoopHandle h, System.Numerics.Vector3 position, float gainDb = 0f, float pitch = 1f)
+    /// <summary>A one-shot that rides on something moving, or a recorded pass; see <see cref="Mixer.Ride"/>.</summary>
+    public LoopHandle Ride(Cue c)
     {
         lock (_gate)
-            _mixer.MoveLoop(h, position, gainDb, pitch);
+            return _mixer.Ride(c);
+    }
+
+    public void MoveLoop(LoopHandle h, System.Numerics.Vector3 position, float gainDb = 0f, float pitch = 1f, System.Numerics.Vector3 velocity = default, float at = float.NaN)
+    {
+        lock (_gate)
+            _mixer.MoveLoop(h, position, gainDb, pitch, velocity, at);
     }
 
     public void StopLoop(LoopHandle h)
