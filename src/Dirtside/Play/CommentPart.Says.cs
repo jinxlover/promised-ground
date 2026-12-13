@@ -51,11 +51,12 @@ public sealed partial class CommentPart
                 case Talk.DayOrBar when t.Born == 0: Near(c, q, _at.X, _at.Y, t.Near, Whom.Anyone, k, most: 3); break;
                 case Talk.DayOrBar:
                     if (he < 0) break; for (var i = 0; i < _watch.N; i++) if (i != he && _watch.Men[i] is { Fit: true, Role: RoleLeader } s && s.Squad == t.Squad && Vector2.Distance(new(s.X, s.Z), new(_watch.Men[he].X, _watch.Men[he].Z)) < k.AnswerNear)
-                    { Want(q with { True = Bit(TalkWhen.MateGotBar) }, i, 0, c, k); if (fit) Want(q with { True = Bit(TalkWhen.GotBar) }, he, 1, c, k); break; } break; // his sergeant says it; or he thanks him
+                    { Want(q with { True = Bit(TalkWhen.MateGotBar) }, i, 0, c, k); if (fit) Want(q with { True = Bit(TalkWhen.GotBar), Is = _watch.Men[he] is { Rank: 1, Level: 0 } ? Talker.Green : 0 }, he, 1, c, k); break; } break; // his sergeant says it; or he thanks him, green until this first bar
                 case Talk.NewSergeant: if (fit && _watch.Men[he].Role == RoleLeader) Want(q, he, 0, c, k); break;
+                case Talk.Digging: for (var i = 0; i < _watch.N; i++) if (_watch.Men[i] is { Fit: true, Role: RoleLeader } s && s.Squad == t.Squad) { Want(q with { Must = Bit(TalkWhen.JustDone) }, i, 0, c, k); break; } break; // it is dug: only his word that it will do, never that it must go deeper
                 case Talk.Reload: if (fit && _watch.Men[he].Act == Act.Reload) Want(q, he, 0, c, k); break;
                 case Talk.GunCrew: if (fit) { if (_watch.Men[he].Act == Act.Spot) q.Is = Talker.Sergeant; Want(q, he, 0, c, k); } break;
-                default: if (fit) Want(q, he, 0, c, k); break; // he says it himself: hit, steady again, the medic at his man, a throw, one brought down, in the room, dug, set down
+                default: if (fit) Want(q, he, 0, c, k); break; // he says it himself: hit, steady again, the medic at his man, a throw, one brought down, in the room, set down
             }
         }
     }
@@ -149,7 +150,9 @@ public sealed partial class CommentPart
                 if (!known) return false; if (_man.Rounds == 0 && _man.Mags == 0) q.True |= Bit(TalkWhen.NoRounds); else if (_man.Mags == 0 || _man.Mags == 1 && _man.Rounds == 0) q.True |= Bit(TalkWhen.LastMagazine); else if (_man.Ammo > k.LowRounds) return Asks(ref m.Rounds); return true;
             case Talk.HoldingFire: if (!known) return false; if (_mind.Because != Why.HoldingFire || _mind.Target < 0) return false; for (var i = 0; i < _watch.BugsN; i++) if (c.Battle.Bodies[_watch.BugPlace[i]].Id == _mind.Target) return true; return false; // he may only hear it
             case Talk.Throws when (q.True & Bit(TalkWhen.Rocket)) == 0:
-                if (known && _mind.What == Choice.Drop) q.True |= Bit(TalkWhen.Charge); else if (known ? _mind.What == Choice.Grenade : m.Role != RoleEngineer && m.Job != BodyJob.Clearing) { q.True |= Bit(TalkWhen.Grenade); if (known && _mind.Because == Why.Dangerous && HoleAhead(c, m)) q.True |= Bit(TalkWhen.IntoHole); } else return false; return true;
+                if (!known) return false; if (_mind.What == Choice.Drop) { q.True |= Bit(TalkWhen.Charge); return true; }
+                if (_mind.What != Choice.Grenade || _mind.Because is not (Why.Dangerous or Why.Crowd or Why.HeardThem)) return false; // a smoke tin is thrown for other reasons (War/BattleSim.War.Kit.cs), and no line is about one
+                q.True |= Bit(TalkWhen.Grenade); if (_mind.Because == Why.Dangerous && HoleAhead(c, m)) q.True |= Bit(TalkWhen.IntoHole); return true;
             default: return true;
         }
         // It isn't so: he is asked again in a few seconds.

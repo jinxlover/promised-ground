@@ -14,6 +14,7 @@ public sealed partial class CommentPart
     private struct Thing { public int Serial, Born, Squad, Other; public Talk Talk; public UInt128 Is; public float X, Z, Near, From, To, Began; }
 
     private const float StillTrue = 3; // seconds: what stays true a little after it happened (a fight that is over, a load set down)
+    private const int Plug = 21; // the bore charge's munition (Battle/BattleSim.V035.cs OrbitPlug)
     private const byte RoleLeader = 1, RoleMedic = 2, RoleEngineer = 13, RoleHand = 14, RoleFlamer = 17; // Battle/State.cs Role
     private readonly Thing[] _things = new Thing[64]; private int _thingsN, _serial; private readonly (float X, float Z, float At)[] _deaths = new (float, float, float)[32]; private int _deathsN;
     private float _hitAt = Never, _orderFrom = Never, _orderSaid = Never, _overSaid = Never, _night = -1; private bool _foughtAtNight;
@@ -31,7 +32,7 @@ public sealed partial class CommentPart
 
     public void OnTick(PlayContext c)
     {
-        if (!_on || c.War is not { } war || c.Sight is not { } sight) return; var k = Numbers(c); var far = (_direct ? k.DirectMetres : c.Camera.ViewWidthMetres * 1.2f) + 60; var far2 = far * far; int hit = -1, by = -1, shell = -1;
+        if (!_on || c.War is not { } war || c.Sight is not { } sight) return; var k = Numbers(c); var far = (_direct ? k.DirectMetres : c.Camera.ViewWidthMetres * 1.2f) + 60; var far2 = far * far; int hit = -1, by = -1, shell = -1; float plugX = float.NaN, plugZ = float.NaN;
         foreach (ref readonly var h in c.Battle.Happenings)
         {
             AirTick(c, h); if (h.Kind is not (HappeningKind.Hit or HappeningKind.Death or HappeningKind.Blast or HappeningKind.Shot or HappeningKind.Fire or HappeningKind.Gas or HappeningKind.Spray or HappeningKind.Heave or HappeningKind.Wrecked)) continue;
@@ -40,7 +41,7 @@ public sealed partial class CommentPart
             {
                 case HappeningKind.Shot: if (h.What == 2 && _watch.ById(h.Body) is >= 0 and var fires) Thinks(Talk.Throws, _watch.Men[fires].Born, _watch.Men[fires].Squad, x, z, Bit(TalkWhen.Rocket), k); break; // his rocket left the tube
                 case HappeningKind.Blast:
-                    shell = h.Body; if (h.What is 0 or 1 or 10 or 14 or 15 or >= 23 and <= 25 or 27 or 28 && c.Battle is IChanging { Data.Burst: { } burst }) Thinks(Talk.OwnFire, 0, -1, x, z, 0, k, near: burst.Far * MathF.Cbrt(MathF.Max(0, h.Size))); break; // our howitzers, mortars, Sowers, the ship's shells and bombs, our aircraft's (BattleSim's munitions)
+                    shell = h.Body; if (h.What == Plug) { plugX = x; plugZ = z; } if (h.What is 0 or 1 or 10 or 14 or 15 or Plug or >= 23 and <= 25 or 27 or 28 && c.Battle is IChanging { Data.Burst: { } burst }) Thinks(Talk.OwnFire, 0, -1, x, z, 0, k, near: burst.Far * MathF.Cbrt(MathF.Max(0, h.Size))); break; // our howitzers, mortars, Sowers, the ship's shells, bombs and bore charge, our aircraft's (BattleSim's munitions)
                 case HappeningKind.Hit:
                 {
                     var m = _watch.ById(h.Body); hit = h.Body; by = h.Other >= 0 ? h.Other : shell; if (m < 0) break; _hitAt = _fightAt = _now; ref var man = ref _watch.Men[m]; _watch.Squads[man.Squad].Fought = true;
@@ -50,7 +51,7 @@ public sealed partial class CommentPart
                 case HappeningKind.Fire: if (!war.Hides(h)) Thinks(Talk.BurnOrGas, 0, -1, x, z, Bit(TalkWhen.Fire), k, near: h.Size / 2); break;
                 case HappeningKind.Gas: if (!war.Hides(h)) Thinks(Talk.BurnOrGas, 0, -2, x, z, Bit(TalkWhen.Gas), k, near: h.Size); break;
                 case HappeningKind.Spray: if (!war.Hides(h)) Thinks(Talk.BurnOrGas, 0, -3, x, z, 0, k, near: h.Size); break;
-                case HappeningKind.Heave: if (!war.Hides(h)) Thinks(Talk.GroundMoves, 0, -1, x, z, 0, k, near: h.Size); break;
+                case HappeningKind.Heave: if (MathF.Abs(x - plugX) + MathF.Abs(z - plugZ) < 1) break; /* our own bore charge, told just before it: nobody is under them */ if (!war.Hides(h)) Thinks(Talk.GroundMoves, 0, -1, x, z, 0, k, near: h.Size); break;
                 case HappeningKind.Wrecked: // Lift: only a floor of it came down
                     if (h.Lift == 0 && h.What < sight.Kinds.Count && sight.Kinds[h.What] is { Side: Side.Bugs } gone && !war.Hides(h)) Thinks(Talk.BugPlaceGone, 0, -1, x, z, gone.Does == Purpose.BugHole ? Bit(TalkWhen.Hole) : 0, k, near: 0.01f, lasts: StillTrue, other: h.Body); break;
             }
@@ -82,6 +83,7 @@ public sealed partial class CommentPart
             if (m.Killer >= 0 && w.Killer < 0) Thinks(Talk.Grabbed, m.Born, m.Squad, m.X, m.Z, 0, k);
             if (m.Down && !m.Asleep && (m.Tended && !w.Tended || m.Act == Act.OnStretcher && w.Act != Act.OnStretcher)) Thinks(Talk.Wounded, m.Born, m.Squad, m.X, m.Z, 0, k);
             if (m.Rank > w.Rank) Thinks(Talk.DayOrBar, m.Born, m.Squad, m.X, m.Z, 0, k, lasts: k.QuietAfter + k.ViewQuiet); // earned after a fight, and still true when it is quiet enough to say so
+            if (m.Where == WhereIs.Room && !m.Cleared && m.InRoom == _now && !ToClear(c, m)) m.Cleared = true; // he walks into a building of ours, or one that is secured: nothing to say of it
             if (m.Where == WhereIs.Room && !m.Cleared && _now - m.InRoom >= k.RoomClear) { m.Cleared = true; if (_watch.Nearest(m.X, m.Z, 10, out _) < 0) Thinks(Talk.Clearing, m.Born, m.Squad, m.X, m.Z, Bit(TalkWhen.RoomClear), k, lasts: StillTrue); }
             if (m.Act != w.Act) Acts(c, m, w, k);
         }
@@ -105,13 +107,20 @@ public sealed partial class CommentPart
             case Act.Reload: Thinks(Talk.Reload, m.Born, m.Squad, m.X, m.Z, m.Charge == 0 ? Bit(TalkWhen.Empty) : 0, k); break;
             case Act.Throw: Thinks(Talk.Throws, m.Born, m.Squad, m.X, m.Z, 0, k); break; // a grenade or a charge: he knows (Knows)
             case Act.Stack: Thinks(Talk.Clearing, 0, m.Squad, m.X, m.Z, Bit(TalkWhen.AtDoor), k, near: 0.01f); break;
-            case Act.EnterRoom: Thinks(Talk.Clearing, m.Born, m.Squad, m.X, m.Z, 0, k); break;
+            case Act.EnterRoom when ToClear(c, m): Thinks(Talk.Clearing, m.Born, m.Squad, m.X, m.Z, 0, k); break;
             case Act.Signal when m.Role == RoleLeader && Group(c, m.Squad) is { } g:
             {
                 if (_now - _orderFrom > k.OneOrder) _orderFrom = _now; var go = Vector2.Distance(new(g.X, g.Z), new(g.ToX, g.ToZ)); var dig = g.Doing == "Digging in"; if (!dig && !(go > 8)) break; // told to hold, to shoot: he has nothing to pass on in words
                 Thinks(Talk.OrderPassed, m.Born, m.Squad, g.ToX, g.ToZ, dig ? Bit(TalkWhen.Dig) : Bit(TalkWhen.Move) | (_now - _watch.Squads[m.Squad].RestedAt < 2 ? Bit(TalkWhen.WereResting) : 0), k, began: _orderFrom); break;
             }
         }
+    }
+
+    /// <summary>Whether the building he is in is still to be cleared: the bugs' own until it is secured, one of ours only while our side sees a bug in it.</summary>
+    private bool ToClear(PlayContext c, in SeenMan m)
+    {
+        if (!c.War!.Building(m.Within, out var b)) return false; if (b.Side == Side.Bugs) return b.Secured < 0; var bodies = c.Battle.Bodies;
+        for (var i = 0; i < _watch.BugsN; i++) { ref readonly var bug = ref bodies[_watch.BugPlace[i]]; if (bug.Where == WhereIs.Room && bug.Within == m.Within) return true; } return false;
     }
 
     /// <summary>A gun's crew at work, by what each man does (Battle/BattleSim.GunCrew.cs). Its commander is the one who points out the target.</summary>

@@ -34,8 +34,8 @@ internal struct SeenSquad
     public int Listed, Index, Team; public GroupKind Kind;
     /// <summary>At this look: how many of it are in view and their middle; the nearest bug to it within look.comments.bugsSeen (its place among <see cref="CommentWatch.BugPlace"/>, -1 none) and how far. New: none of it was in view at the last look, so what was kept is cleared and nothing is news.</summary>
     public int Men, Bug, Flankers, Diggers; public float X, Z, BugFar; public bool Hand, New;
-    /// <summary>Kept: the last look that saw any of it; when a bug was last near, when this fight began, when it last had nothing to do; shots fired in this fight; men lost and able men then.</summary>
-    public int Seen, Lost, Able; public float BugAt, FightFrom, RestedAt; public bool Fought, Whole;
+    /// <summary>Kept: the last look that saw any of it; when a bug was last near, when this fight began, when it last had nothing to do; shots fired in this fight; men lost and able men then. Strong: able men at the last look.</summary>
+    public int Seen, Lost, Able, Strong; public float BugAt, FightFrom, RestedAt; public bool Fought, Whole;
     public Throw Swarm, Hold, Turns, Back, Dig, Haul, Quiet;
 }
 
@@ -110,14 +110,15 @@ internal sealed class CommentWatch
         q.Lost = q.Able = 0; q.BugAt = q.Bug >= 0 ? now : -1e9f; q.FightFrom = now; if (q.RestedAt != now) q.RestedAt = -1e9f; q.Fought = q.Whole = false; q.Swarm = q.Hold = q.Turns = q.Back = q.Dig = q.Haul = q.Quiet = default;
     }
 
-    /// <summary>The groups as they are now. One that wasn't there at the last look, or is something else now, is a new one: nothing is left of who had its number.</summary>
+    /// <summary>The groups as they are now. One that wasn't there at the last look, is something else now, or has able men after having none (a squad wiped out stays in the list until its number
+    /// is used again, in one step), is a new one: nothing is left of who had its number.</summary>
     private void Listed(PlayContext c, float now)
     {
         var groups = c.Sight!.Groups;
         for (var i = 0; i < groups.Length; i++)
         {
             ref readonly var g = ref groups[i]; if (g.Side != Side.Humans || (uint)g.Number >= Groups) continue; ref var q = ref Squads[g.Number];
-            if (q.Listed != Look - 1 || q.Kind != g.Kind || q.Team != g.Team) { q = default; if (!_fresh) Goes(g.Number); } q.Listed = Look; q.Index = i; q.Kind = g.Kind; q.Team = g.Team; q.Hand = c.Chosen.Contains(g.Number); if (g.Idle) q.RestedAt = now;
+            if (q.Listed != Look - 1 || q.Kind != g.Kind || q.Team != g.Team || q.Strong == 0 && g.Able > 0) { q = default; if (!_fresh) Goes(g.Number); } q.Listed = Look; q.Index = i; q.Kind = g.Kind; q.Team = g.Team; q.Strong = g.Able; q.Hand = c.Chosen.Contains(g.Number); if (g.Idle) q.RestedAt = now;
         }
         for (var s = 0; s < MostSquads; s++) { ref var q = ref Squads[s]; if (s < Groups && q.Listed != 0 && q.Listed != Look) { q = default; Goes(s); continue; } if (s >= Groups) q.Index = -1; q.Men = q.Flankers = q.Diggers = 0; q.Bug = -1; }
     }

@@ -34,8 +34,9 @@ public sealed partial class CommentPart : IPlayPart
     private float _now, _dt, _from, _nextLook, _lastAt = Never, _quietAt = Never, _fightAt = Never, _stoppedAt = Never; private bool _on, _drawn, _direct, _first; private Vector2 _mouse, _at; private int _me, _inWindow, _lightInWindow, _most;
     // The second man who answers the first.
     private CommentLine? _asked; private int _asker, _askerSquad, _askedImportance; private TalkClass _askedClass; private float _answerAt;
-    // What one man has in mind, asked when he is about to speak. Online the answer comes later: one man is asked at a look, and believed at the next.
-    private int _mindWho, _mindLook = -9; private bool _mindKnown; private ThoughtNow _mind; private ManInfo _man;
+    // What one man has in mind, asked when he is about to speak. Online the answer comes later: one man is asked at a look, and believed
+    // when the answer to that question is here (_mindFrom: since when he is asked, by the link's clock).
+    private int _mindWho, _mindLook = -9; private bool _mindKnown; private double _mindFrom; private ThoughtNow _mind; private ManInfo _man;
 
     public string Name => "Comments";
     public CommentPart(PlayContext c) { _lineAt = new float[Math.Max(1, _lines.Count)]; Array.Fill(_lineAt, Never); Array.Fill(_talkAt, Never); Array.Fill(_lastLine, -1); }
@@ -50,7 +51,7 @@ public sealed partial class CommentPart : IPlayPart
 
     public void Draw(PlayContext c, IUi paper)
     {
-        var k = Numbers(c); var direct = c.Direct != DirectView.None; var width = c.Camera.ViewWidthMetres;
+        var k = Numbers(c); var direct = c.Direct is DirectView.First or DirectView.Shoulder; /* the aim view of a gun is the commander's own camera, from high up: the zoom decides there */ var width = c.Camera.ViewWidthMetres;
         if (!direct && width >= k.Far || c.Me != Side.Humans || c.MapOpen || c.Speed > k.Fastest || _lines.Count == 0 || c.War is null || c.Sight is null || paper is not Ui ui || ui.Project is not { } project) { if (_on) Stop(); return; }
         _drawn = true; var at = direct ? Mine(c) : c.At; var far = direct ? 25 : MathF.Max(20, width / 2); if (_on && (direct != _direct || Vector2.DistanceSquared(at, _at) > far * far)) Stop(); _at = at; _direct = direct; if (!_on) Start(k);
         var share = direct ? 1 : k.Share(width); var held = c.Speed == 0; c.Labels.Listen(k, share, _dt, held);
@@ -112,7 +113,7 @@ public sealed partial class CommentPart : IPlayPart
         var inView = _direct ? k.DirectMetres * 1.5f : width * 0.75f; _watch.Take(c, ui, project, k, _now, _at, _direct ? k.DirectMetres : width * 1.5f + 20, inView);
         if (_watch.GoneN > _watch.Gone.Length) Forget(-1); else for (var i = 0; i < _watch.GoneN; i++) Forget(_watch.Gone[i]);
         if (_watch.BugsInView || _first && FightsIn(c, inView)) _fightAt = _now; Happens(c, k); _first = false; Late();
-        if (_now < _from || share < k.StartShare || Over(c)) return; Limits(k); var ask = false; AirOpen(ref ask); if (!ask && !Allows(1, TalkClass.Urgent, k)) return; // the limits let nobody speak: what changed is noted, nothing more is looked for
+        if (_now < _from || share < k.StartShare || Over(c)) return; Limits(k); var ask = false; AirOpen(ref ask); var due = _asked is not null && _now >= _answerAt; if (!ask && !due && !Allows(1, TalkClass.Urgent, k)) return; // the limits let nobody speak: what changed is noted, nothing more is looked for
         _cuesN = 0; _mid = float.IsFinite(_mouse.X) && !_direct ? _mouse : ui.Size / 2; FromThings(c, k); FromWhatLasts(c, k); FromRounds(c, k); FromAnswer(c, k); AirLook(c, k); Offers(c, ui, k); Array.Clear(_cues, 0, _cuesN); _cuesN = 0;
     }
 
@@ -122,6 +123,8 @@ public sealed partial class CommentPart : IPlayPart
 
     private void Offers(PlayContext c, Ui ui, BattleData.CommentsLook k)
     {
+        // Online: who was asked and hasn't been answered yet is asked on, or the first man of each look would be a new question and a slow link would never answer one in time.
+        if (!_mindKnown && _mindLook == _watch.Look - 1 && c.Battle is Net.RemoteWar far && far.LinkTime - _mindFrom < StillTrue) for (var i = 0; i < _cuesN; i++) if (_cues[i].Who == _mindWho && _cues[i].Man >= 0) { Mind(c, _watch.Men[_cues[i].Man]); break; }
         for (var i = 0; i < _cuesN && _offersN < Math.Min(k.Offers, _offers.Length); i++)
         {
             ref var q = ref _cues[i]; var twice = false; for (var j = 0; j < _offersN && !twice; j++) twice = _offers[j].Who == q.Who; if (twice || !Pick(c, ref q, k) || _direct && q.Man >= 0 && !Sees(c, _watch.Men[q.Man])) continue;
@@ -147,10 +150,10 @@ public sealed partial class CommentPart : IPlayPart
     }
 
     /// <summary>Whether anybody at all may say something of this importance now: the pause since the last one, so many in the window, so few of them light, the last kept for importance 1; no
-    /// quiet talk beside or soon after a fight, and 40 s between any two. A squad asking for aircraft is only held by the pause.</summary>
-    private bool Allows(int importance, TalkClass type, BattleData.CommentsLook k)
+    /// quiet talk beside or soon after a fight, and 40 s between any two. A squad asking for aircraft is only held by the pause. An answer is not: it has its own (answerFrom, answerTo).</summary>
+    private bool Allows(int importance, TalkClass type, BattleData.CommentsLook k, bool answer = false)
     {
-        if (_now - _lastAt < (type is TalkClass.Ask or TalkClass.Urgent ? k.GapUrgent : k.Gap)) return false; if (type == TalkClass.Ask) return true;
+        if (!answer && _now - _lastAt < (type is TalkClass.Ask or TalkClass.Urgent ? k.GapUrgent : k.Gap)) return false; if (type == TalkClass.Ask) return true;
         if (_inWindow >= k.InWindow - (importance == 1 ? 0 : k.Kept) || Light(type) && _lightInWindow >= k.WindowFight) return false; return type != TalkClass.Quiet || _now - _fightAt >= k.QuietAfter;
     }
     private bool Allows(Talk talk, BattleData.CommentsLook k)
@@ -164,7 +167,7 @@ public sealed partial class CommentPart : IPlayPart
     /// <summary>Whether he may say it: himself, his squad, this situation, and the places on the screen. Sets whose words give way, if somebody's must.</summary>
     private bool May(ref Cue q, BattleData.CommentsLook k)
     {
-        q.Instead = Labels.Nobody; if (!(q.Answer ? Allows(q.Importance, q.Class, k) : Allows(q.Talk, k))) return false; var ask = q.Class == TalkClass.Ask;
+        q.Instead = Labels.Nobody; if (!(q.Answer ? Allows(q.Importance, q.Class, k, true) : Allows(q.Talk, k))) return false; var ask = q.Class == TalkClass.Ask;
         if (!ask && _now - (q.Man >= 0 ? _manSaid[q.Man] : LastSaid(q.Who, int.MinValue, Talk.None)) < ManWait(q.Class, k)) return false;
         if (!ask && !q.Answer && (q.Importance != 1 && _now - ((uint)q.Squad < CommentWatch.MostSquads ? _squadSaid[q.Squad] : LastSaid(int.MinValue, q.Squad, Talk.None)) < k.SquadRest || _now - LastSaid(int.MinValue, q.Squad, q.Talk) < SquadWait(q.Class, k))) return false;
         int his = -1, mates = 0, least = -1, all = 0; for (var i = 0; i < _liveN; i++)
@@ -229,11 +232,13 @@ public sealed partial class CommentPart : IPlayPart
     }
     private static UInt128 Bit(TalkWhen w) => UInt128.One << (int)w;
 
-    /// <summary>What he has in mind and who he is inside, asked only of who is about to speak. Online: one man a look, and only what came after he was asked is believed.</summary>
+    /// <summary>What he has in mind and who he is inside, asked only of who is about to speak. Online: one man a look, and only what came after he was asked is believed: the link keeps older answers.</summary>
     private bool Mind(PlayContext c, in SeenMan m)
     {
-        if (c.Battle is BattleSim) { if (_mindWho == m.Born && _mindLook == _watch.Look) return _mindKnown; _mindWho = m.Born; _mindLook = _watch.Look; _mindKnown = c.Battle.CopyThought(m.Id, out _mind) & c.Battle.CopyMan(m.Id, out _man); return _mindKnown; }
-        if (_mindLook == _watch.Look) return _mindWho == m.Born && _mindKnown; var again = _mindWho == m.Born && _mindLook == _watch.Look - 1; _mindWho = m.Born; _mindLook = _watch.Look; return _mindKnown = c.Battle.CopyThought(m.Id, out _mind) & c.Battle.CopyMan(m.Id, out _man) & again;
+        if (c.Battle is not Net.RemoteWar far) { if (_mindWho == m.Born && _mindLook == _watch.Look) return _mindKnown; _mindWho = m.Born; _mindLook = _watch.Look; _mindKnown = c.Battle.CopyThought(m.Id, out _mind) & c.Battle.CopyMan(m.Id, out _man); return _mindKnown; }
+        if (_mindLook == _watch.Look) return _mindWho == m.Born && _mindKnown; if (_mindWho != m.Born || _mindLook != _watch.Look - 1) _mindFrom = far.LinkTime; _mindWho = m.Born; _mindLook = _watch.Look;
+        var since = Math.Max(_mindFrom, far.LinkTime - 1); // nor one over a second old, should the link stall
+        var thought = far.CopyThought(m.Id, out _mind) && far.AnsweredAt > since; var man = far.CopyMan(m.Id, out _man) && far.AnsweredAt > since; return _mindKnown = thought && man; // both are asked each time
     }
 
     // ---- The air track's (C4): situations only, the limits are above. A cue of what isn't a man has Who below 0 and Man -1.
