@@ -11,7 +11,7 @@ Game axes: X ahead, Y up, Z its right. Metres.
 
 | File | True size | Levels (triangles) | Frame |
 |---|---|---|---|
-| `bug_snuffer.glb`, `.gore.glb`, `.body.json`, set 2048 | body 4.2 long, 1.8 at the back, 2.6 across the plates and hips (3.5 claw to claw), 4.9 with feelers; 5.0 tall with stalks up | 15,360 / 4,494 / 926 (budget 16k / 5k / 1k) | feet at 0, faces +X. 48 joints, the most allowed |
+| `bug_snuffer.glb`, `.gore.glb`, `.body.json`, set 2048 | body 4.6 long (4.9 with feelers), back plates to 1.9 high, 2.3 across the plates, 3.5 claw to claw; about 5 tall with stalks up | 15,360 / 4,494 / 926 (budget 16k / 5k / 1k) | feet at 0, faces +X. 48 joints, the most allowed |
 | `held_dart.glb`, `.body.json`, set 1024: carried, fins flat | 2.2 long, 0.20 thick | 984 / 188 | foot at 0, lies along **+X** |
 | `held_dart_bud.glb`, `.body.json`, set 512: growing | 0.90 long, 0.16 thick | 345 / 72 | the same |
 | `round_dart.glb`, set 1024: in flight, fins out, tail open | 2.3 long, 0.52 across the fins | 1,133 / 203 | nose along **+Z**, origin at its middle, as every round (`FxRounds`) |
