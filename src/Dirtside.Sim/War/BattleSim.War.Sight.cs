@@ -128,6 +128,7 @@ public sealed partial class BattleSim
     public bool Hides(in Happening h)
     {
         if (_w is null || ShowAllNow || ViewSight.Watched((float)h.X, (float)h.Z)) return false;
+        if (h.Kind is HappeningKind.Smoke or HappeningKind.Gas && h.Other == Blown) return true; // v0.3.10 (v0310-cover): a cloud blown away by an aircraft's fans: for either side only where it watches
         if (BugEyes) return h.Kind switch // v0.2.1: seen by the bugs, what our men do where no bug watches is hidden; the bugs' own never
         {
             HappeningKind.Heave or HappeningKind.Spray or HappeningKind.Gas or HappeningKind.Moulted or HappeningKind.Ground => false,
@@ -135,6 +136,7 @@ public sealed partial class BattleSim
             HappeningKind.Shot or HappeningKind.Bolt when h.Body < 0 => true, // v0.3.10 (v0310-cover): an aircraft of ours fired it: where no bug watches, nobody tells them
             _ => ManBody(h.Body) || ManBody(h.Other),
         };
+        if (h.Kind is HappeningKind.Shot or HappeningKind.Bolt && h.Body <= -FirstCraft) return false; // v0.3.10 (v0310-cover): what our own aircraft fire, whichever bug it is meant for
         switch (h.Kind)
         {
             case HappeningKind.Heave or HappeningKind.Spray or HappeningKind.Gas or HappeningKind.Moulted: return true; // only bugs make these

@@ -20,6 +20,8 @@ internal struct CoverSlot
     public int DoorSide, DoorShots; public float DoorSwap, DoorYaw, DoorPitch;
     /// <summary>Joined1: the squad its squad's men went to this second, + 1 (0: none did). Gone: its squad's place was used again and nobody took its men: the circle ends with the next step.</summary>
     public int Joined1; public bool Gone;
+    /// <summary>Driven: that a Rocket bug sent it home this time has been counted (Dares emptied, once): what the player orders afterwards stays.</summary>
+    public bool Driven;
 }
 
 // v0.3.10 (v0310-cover, issue 81; docs/v0310/20-aircraft-plan.md 2.2, 5.4, 6.4 and 9): a Billygoat over a place or a squad.
@@ -27,7 +29,7 @@ internal struct CoverSlot
 // - It takes the one that is there soonest: out of its bay, round inside its circle at its low height, 120 s or until its gun is empty; home ("Reloading"), filled by the hangar's labourers, and back
 //   (BackByItself, the one place of that rule) until the player stops it, moves it, or it is lost.
 // - Over a squad the circle goes where the squad goes; a squad split up: with those who stay; its men gone to another squad (a remnant that joins, all of them split off): with them; squads joined as one: with their middle.
-//   Nobody of it left: the circle ends and it goes home ("Squad gone").
+//   Only wounded left there: over them, until they are carried off. Nobody of it left there: the circle ends and it goes home ("Squad gone").
 // - A known Rocket bug's ring: it circles beside the ring if its gun still reaches from there; else it goes home and waits there until the ring is gone. A circle the player puts into a known ring is flown all the same, until
 //   it was driven off once.
 // Its guns, its lamp and its wind: BattleSim.War.CraftCoverGuns.cs; its gun by hand: BattleSim.War.CraftCoverHand.cs. One thread (StepWar). Nothing is made while the war runs.
@@ -69,7 +71,8 @@ public sealed partial class BattleSim
     partial void CoverGiven(in Told o, BattleData.CallData r, ref string why)
     {
         why = Unlocked(r.Needs) ? "" : CallNeedsResearch; if (why != "") return; if (!CoverPlace(o, out var x, out var z, out var squad, out why)) return; var k = CoverPick(x, z, out _, out why); if (k < 0) return; ref var c = ref _craft[k]; ref var v = ref _cover[k]; if (_byHand && o.Group >= 0) TakeBack(o.Group);
-        v = new CoverSlot { On = true, X = x, Z = z, Round = CoverRound(o), Squad1 = squad + 1, Dares = RingId(x, z), Over = v.Over, DoorSide = v.DoorSide }; if (CanTurnBack(k)) TurnsBack(ref c); else if (CoverFit(k)) CoverLeaves(k, ref c, ref v);
+        v = new CoverSlot { On = true, X = x, Z = z, Round = CoverRound(o), Squad1 = squad + 1, Dares = RingId(x, z), Driven = c.Home, Over = v.Over, DoorSide = v.DoorSide }; if (CanTurnBack(k)) { TurnsBack(ref c); return; }
+        if (c.Why is CraftWhy.Told or CraftWhy.SquadGone or CraftWhy.RocketBug) c.Why = CraftWhy.Reload; /* why the last circle ended says nothing about this one: it is filled first, then it comes */ if (CoverFit(k)) CoverLeaves(k, ref c, ref v);
     }
 
     /// <summary>CallWhyNot: why no Cover could be called anywhere now ("": one could): what its tile says. There is no price: what a flight uses was paid for when it was filled.</summary>
@@ -82,9 +85,14 @@ public sealed partial class BattleSim
     }
     /// <summary>The circle's radius is how far the order was dragged, held to craft.cover's limits; under 10 m: the first size.</summary>
     private float CoverRound(in Told o) { var d = Dist(o.X, o.Z, o.ToX, o.ToZ); var least = MathF.Max(5, MathF.Min(Cv.CircleLeast, Cv.CircleMost)); return Math.Clamp(d < 10 || !float.IsFinite(d) ? Cv.Circle : d, least, MathF.Max(least, Cv.CircleMost)); }
-    private bool SquadLives(Squad q) { if (q.Used <= 0) return false; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Alive && !_b[i].Gone) return true; return false; }
-    /// <summary>Squad s if somebody of it lives; else one it is joined with where somebody does (a band is one squad to the player); -1: nobody.</summary>
-    private int StillThere(int s) { var q = _squads[s]; if (SquadLives(q)) return s; if (q.Band >= 0) for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band && SquadLives(_squads[k])) return k; return -1; }
+    /// <summary>Somebody of it is there: on his feet (also in a bunker, on a truck, in an aircraft), or, with up false, lying where he fell: not being carried, not in a bed, on a truck or in an aircraft.</summary>
+    private bool SquadThere(Squad q, bool up)
+    {
+        if (q.Used <= 0) return false; for (var i = q.First; i < q.First + q.Count; i++) { ref readonly var b = ref _b[i]; if (b.Able || !up && b.Alive && !b.Gone && b.Carrier < 0 && !b.Riding && !InBay(i) && !InWard(b)) return true; } return false;
+    }
+    /// <summary>Squad s if somebody of it is there; else one it is joined with where somebody is (a band is one squad to the player); those on their feet first. -1: nobody.</summary>
+    private int StillThere(int s) => ThereOf(s, true) is var t and >= 0 ? t : ThereOf(s, false);
+    private int ThereOf(int s, bool up) { var q = _squads[s]; if (SquadThere(q, up)) return s; if (q.Band >= 0) for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band && SquadThere(_squads[k], up)) return k; return -1; }
     /// <summary>The middle of those of a squad (of all joined with it) who stand. All of them down, or in an aircraft: x, z stay as they are: over where they lie, or here until they are out.</summary>
     private void SquadMiddle(Squad q, ref float x, ref float z)
     {
@@ -128,7 +136,7 @@ public sealed partial class BattleSim
     private void CoverStops(int k, CraftWhy why = CraftWhy.Told)
     {
         if ((uint)k >= (uint)_cover.Length) return; ref var c = ref _craft[k]; ref var v = ref _cover[k]; if (!v.On) return; CoverEnds(ref v); var again = c.Why is CraftWhy.RocketBug or CraftWhy.Reload; /* that said it would come back */ if (Aloft(c)) { if (c.Home && again) c.Why = why; return; }
-        if (GoesOut(c.Goes)) StaysHere(k, why); else { NoTask(ref c); if (again) c.Why = why == CraftWhy.Told ? CraftWhy.None : why; }
+        if (GoesOut(c.Goes)) StaysHere(k, why); else { NoTask(ref c); if (why != CraftWhy.Told) c.Why = why; /* whatever stood there, or the circle would go without a word */ else if (again) c.Why = CraftWhy.None; }
     }
     /// <summary>It has no circle any more. How long it has been out, and where its door gunner is, stay.</summary>
     private static void CoverEnds(ref CoverSlot v) => v = new CoverSlot { Over = v.Over, DoorSide = v.DoorSide, DoorSwap = v.DoorSwap, DoorShots = v.DoorShots, DoorYaw = v.DoorYaw, DoorPitch = v.DoorPitch, Cool = v.Cool, Pause = v.Pause, FiredAt = v.FiredAt };
@@ -136,7 +144,7 @@ public sealed partial class BattleSim
     /// <summary>CraftDo, move its circle: to o.X, o.Z, as wide as it is dragged. One without a circle: refused. It is for a place from then on. One that a Rocket bug drove off turns round at once if it still can.</summary>
     partial void CraftMoveCircle(int k, in Told o)
     {
-        if ((uint)k >= (uint)_cover.Length || !_cover[k].On) return; var edge = _g.Half - 2; if (!float.IsFinite(o.X + o.Z) || MathF.Abs(o.X) > edge || MathF.Abs(o.Z) > edge) return; ref var v = ref _cover[k]; v.X = o.X; v.Z = o.Z; v.Round = CoverRound(o); v.Squad1 = v.Joined1 = 0; v.Gone = false; v.Dares = RingId(o.X, o.Z); v.Mark1 = v.Door1 = v.Hard1 = 0; v.Faces = 0; if (CanTurnBack(k)) TurnsBack(ref _craft[k]);
+        if ((uint)k >= (uint)_cover.Length || !_cover[k].On) return; var edge = _g.Half - 2; if (!float.IsFinite(o.X + o.Z) || MathF.Abs(o.X) > edge || MathF.Abs(o.Z) > edge) return; ref var v = ref _cover[k]; v.X = o.X; v.Z = o.Z; v.Round = CoverRound(o); v.Squad1 = v.Joined1 = 0; v.Gone = false; v.Dares = RingId(o.X, o.Z); v.Driven = _craft[k].Home; v.Mark1 = v.Door1 = v.Hard1 = 0; v.Faces = 0; if (CanTurnBack(k)) TurnsBack(ref _craft[k]);
     }
 
     // ---- Each tick
@@ -147,16 +155,16 @@ public sealed partial class BattleSim
         {
             ref var c = ref _craft[k]; if (c.Number == 0 || c.Kind != CraftKind.Billygoat) continue; ref var v = ref _cover[k]; if (c.Hp <= 0 || Downed(c.Doing)) { if (v.On) CoverEnds(ref v); v.Near = false; continue; } /* shot down: no circle is shown over its wreck */ if (v.On && !CoverFollows(k, ref v)) { CoverStops(k, CraftWhy.SquadGone); HomeCraft(k, CraftWhy.SquadGone); }
             if (!Aloft(c)) { c.Firing = false; v.Near = false; CoverWaits(k, ref c, ref v); continue; }
-            v.Near = v.On && !c.Home && c.Doing != CraftDoing.Climbing && Dist(c.X, c.Z, v.X, v.Z) <= Cv.Reach; if (v.On && !c.Home) { v.Went = true; CoverFlies(k, ref c, ref v); } if (v.On && c.Home && c.Why == CraftWhy.RocketBug) v.Dares = 0; // driven off once: from now on it keeps out of that ring
+            v.Near = v.On && !c.Home && c.Doing != CraftDoing.Climbing && Dist(c.X, c.Z, v.X, v.Z) <= Cv.Reach; if (v.On && !c.Home) { v.Went = true; CoverFlies(k, ref c, ref v); } if (!c.Home) v.Driven = false; else if (!v.Driven) { v.Driven = true; if (c.Why == CraftWhy.RocketBug) v.Dares = 0; } // driven off: from now on it keeps out of that ring, unless the player orders it there again
             CoverGuns(k, ref c, ref v); if ((_tick + k) % ISimView.TicksPerSecond == 7) FanWind(c);
         }
     }
 
-    /// <summary>The circle goes with its squad, smoothly, as the squad's middle does; with the squad its men joined, if nobody of it is left there. False: nobody lives.</summary>
+    /// <summary>The circle goes with its squad, smoothly, as the squad's middle does. Nobody of it on his feet: with the squad its men joined (a remnant leaves its wounded behind), else over its wounded. False: nobody is there any more.</summary>
     private bool CoverFollows(int k, ref CoverSlot v)
     {
-        if (v.Squad1 == 0) return !v.Gone; if (!SquadLives(_squads[v.Squad1 - 1])) { var to = v.Joined1 > 0 ? StillThere(v.Joined1 - 1) : -1; if (to < 0) to = StillThere(v.Squad1 - 1); if (to < 0) return false; v.Squad1 = to + 1; v.Joined1 = 0; }
-        else if ((_tick + k) % ISimView.TicksPerSecond == 11) v.Joined1 = 0; /* some of it split off: the circle stays with the rest */ SquadMiddle(_squads[v.Squad1 - 1], ref v.X, ref v.Z); return true;
+        if (v.Squad1 == 0) return !v.Gone; var s = v.Squad1 - 1; var to = ThereOf(s, true); var up = to >= 0; if (!up && v.Joined1 > 0) to = ThereOf(v.Joined1 - 1, true); if (to < 0) to = ThereOf(s, false); if (to < 0 && v.Joined1 > 0) to = ThereOf(v.Joined1 - 1, false); if (to < 0) return false;
+        if (to != s) { v.Squad1 = to + 1; v.Joined1 = 0; } else if (up && (_tick + k) % ISimView.TicksPerSecond == 11) v.Joined1 = 0; /* some of it split off: the circle stays with the rest */ SquadMiddle(_squads[to], ref v.X, ref v.Z); return true;
     }
 
     /// <summary>What the player is shown it does, while it is on its way there or over it. CraftSlot.Task says the same to whoever might give it something else to do.</summary>
@@ -196,11 +204,14 @@ public sealed partial class BattleSim
     /// <summary>The Id of the known Rocket bug in whose ring x, z lies, 0 none: the player puts a circle there knowing it.</summary>
     private int RingId(float x, float z) => RingAt(x, z) is var m and >= 0 ? _rocketMarks[m].Id : 0;
 
+    /// <summary>How far from a known ring the middle of its rounds must lie: the rounds themselves outside it, and no nearer than the way there keeps (RingAhead leaves out a ring with the goal within its margin, and would fly through it).</summary>
+    private float Beside(float round) => MathF.Max(round, Ck.Margin) + 1;
+
     /// <summary>Where it flies its rounds, and how wide: the middle of its circle; with a known ring over that, beside the ring, if the middle is within its gun's reach from all round there. False: it isn't, it can't go.</summary>
     private bool CoverStand(in CoverSlot v, out Vector2 at, out float round)
     {
-        round = MathF.Max(15, v.Round * Math.Clamp(Cv.Orbit, 0.1f, 1)); at = new(v.X, v.Z); var m = RingAt(at.X, at.Y, round); if (m < 0 || _rocketMarks[m].Id == v.Dares) return true; var bug = new Vector2(_rocketMarks[m].X, _rocketMarks[m].Z); var way = at - bug; var d = way.Length();
-        if (d < 1) { way = new Vector2(_w!.Ship.X, _w.Ship.Z) - bug; d = MathF.Max(1, way.Length()); } var stand = bug + way / d * (Sn.Reach + Ck.Margin / 2 + round); var edge = _g.Half - 30;
-        if (Vector2.Distance(stand, at) + round > Cv.Reach || MathF.Abs(stand.X) > edge || MathF.Abs(stand.Y) > edge || RingAt(stand.X, stand.Y, round) >= 0) return false; at = stand; return true;
+        round = MathF.Max(15, v.Round * Math.Clamp(Cv.Orbit, 0.1f, 1)); at = new(v.X, v.Z); var m = RingAt(at.X, at.Y, Beside(round)); if (m < 0 || _rocketMarks[m].Id == v.Dares) return true; var bug = new Vector2(_rocketMarks[m].X, _rocketMarks[m].Z); var way = at - bug; var d = way.Length();
+        if (d < 1) { way = new Vector2(_w!.Ship.X, _w.Ship.Z) - bug; d = MathF.Max(1, way.Length()); } var stand = bug + way / d * (Sn.Reach + Beside(round) + 2); var edge = _g.Half - 30;
+        if (Vector2.Distance(stand, at) + round > Cv.Reach || MathF.Abs(stand.X) > edge || MathF.Abs(stand.Y) > edge || RingAt(stand.X, stand.Y, Beside(round)) >= 0) return false; at = stand; return true;
     }
 }
