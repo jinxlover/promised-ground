@@ -622,7 +622,8 @@ public readonly record struct BayNow(BayState State, CraftKind Kind = CraftKind.
 public readonly record struct HangarNow(int Number, int Strip, BayNow Left, BayNow Right, bool Held = false);
 
 /// <summary>v0310-asks: what a sergeant asks for. Squad: his group; Who: the sergeant's first number (BodyView.Born, or his Id when that is 0). X, Z to ToX, ToZ: where he wants it. Since, Until: battle seconds.</summary>
-public readonly record struct AskNow(int Number, int Squad, int Who, AskWhat What, float X, float Z, float ToX, float ToZ, float Since, float Until, AskState State);
+public readonly record struct AskNow(int Number, int Squad, int Who, AskWhat What, float X, float Z, float ToX, float ToZ, float Since, float Until, AskState State,
+    /* v0310-asks: what he would have dropped there (Crew: it is no Sparrow he asks for) */ CraftLoad Load = CraftLoad.Crew);
 
 /// <summary>v0310-bugs: one square of wood that burned down: its place in the grid of ILand.TreeCell (64 m): x / 64 and z / 64, rounded down.</summary>
 public readonly record struct BurntWood(int CellX, int CellZ);

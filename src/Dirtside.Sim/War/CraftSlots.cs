@@ -98,4 +98,7 @@ internal struct DartSlot
 
 /// <summary>The one request (v0310-asks). Number 0: none. Squad1: the squad that asks, + 1. Who: the sergeant's first number (Body.Born, or his Id when that is 0), which he keeps when he changes squads.
 /// Since, Until: battle seconds.</summary>
-internal struct AskSlot { public int Number, Squad1, Who; public AskWhat What; public float X, Z, ToX, ToZ, Since, Until; public AskState State; }
+internal struct AskSlot { public int Number, Squad1, Who; public AskWhat What; public float X, Z, ToX, ToZ, Since, Until; public AskState State;
+    /// <summary>Load: what he would have dropped (Crew: no Sparrow is asked for). For: what troubles them. Own1: the very squad he leads, + 1 (Squad1 is the first of those joined with it). Calm: the seconds its trouble has
+    /// been gone. Covered: a Billygoat's circle lay there already when he asked for bombs, so that is no answer.</summary>
+    public CraftLoad Load; public AskFor For; public int Own1, Calm; public bool Covered; }

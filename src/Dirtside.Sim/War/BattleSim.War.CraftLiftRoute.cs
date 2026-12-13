@@ -23,7 +23,7 @@ public sealed partial class BattleSim
 
     private string RouteGiven(in Told o)
     {
-        if (RouteTo(o.X, o.Z) is var t and >= 0) { _trips[t].Ropes = o.Dir == 1; return ""; } // there is one to that place: only how it gets down changes
+        if (RouteTo(o.X, o.Z) is var t and >= 0) { _trips[t].Ropes = o.Dir == 1; _onceTrip[t] = 0; /* v0310-asks: what was to be one flight for a request is a route now */ return ""; } // there is one to that place: only how it gets down changes
         if (!RouteRoom(out var idle)) return LiftRoutes; if (idle >= 0) _trips[idle] = default; /* nothing is aboard one without a lifter */ return NewTrip(TripKind.Route, o.X, o.Z, o.Dir == 1) < 0 ? LiftFull : "";
     }
     /// <summary>The route to that place, -1 none.</summary>
