@@ -79,7 +79,7 @@ public sealed class LiveAudio : IDisposable
     public bool Ui(SoundDef def, float extraDb = 0f)
     {
         lock (_gate)
-            return _mixer.Interface?.Play(def, extraDb) ?? false;
+            return _mixer.PlayInterface(def, extraDb);
     }
 
     /// <summary>A live loop (engine, fire, swarm bed) starts now; see <see cref="Mixer.StartLoop"/>.</summary>

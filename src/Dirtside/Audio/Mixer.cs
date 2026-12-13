@@ -27,7 +27,8 @@ public readonly record struct LoopHandle(int Slot, int Generation)
 /// placed (falloff, distance low-pass, near/far crossfade, pan), the category and zoom levels come from data/audio.json,
 /// each group's take comes from a shuffle bag (never one of the last few), at most <see cref="MaxVoices"/> one-shots play
 /// (a full group or mixer lets the quietest of the same priority class, then of a less important class, give way), big
-/// blasts duck the small sounds and the music, and the sum goes through the volume setting and the master <see cref="Limiter"/>.
+/// blasts duck the small sounds and the music. The bursts, the guns and all the rest each go through a gentle limiter of their own, then the volume
+/// setting and, summed, the last <see cref="Limiter"/> (v0.3.10: a big burst no longer pulls the whole battle down with it).
 /// <para>The same class renders the offline mix for captures and the live window's sound; with the same seed, cues,
 /// listener and calls it gives the same samples. <see cref="Seek"/> is a cut (loop wrap, replay): every voice stops within
 /// one block (persistent ambience excepted) and what is sounding at the new time starts part-way, so nothing is left stuck
@@ -42,8 +43,9 @@ public sealed class Mixer
     public static int MaxVoices => AudioData.Current.OneShots;
     /// <summary>Loops heard at once; beyond this the quietest are muted (kept running) until they are among the loudest.</summary>
     public static int MaxLoops => AudioData.Current.Loops;
-    /// <summary>Limiter ceiling (dB, sample and estimated between-sample peaks): keeps the true peak under -6 dBTP.</summary>
-    public const float CeilingDb = -7.5f;
+    /// <summary>How late the mix comes out (samples): the look-ahead of a group's limiter and of the last one.</summary>
+    public const int Late = Limiter.Lookahead * 2;
+    private const int Groups = 3; // LimitGroup
     /// <summary>Default volume setting (0..1); 0.5 is the calibrated level, 1 is +6 dB.</summary>
     public const float DefaultVolume = 0.5f;
 
@@ -100,7 +102,11 @@ public sealed class Mixer
     private readonly List<int> _pending = [];
     private readonly float[] _mix = new float[Block * 2];
     private float[] _loud = new float[64];
-    private readonly Limiter _limiter = new(CeilingDb);
+    // v0.3.10: each limiter group's own sum and limiter, then the last over them all.
+    private readonly float[][] _groups = [new float[Block * 2], new float[Block * 2], new float[Block * 2]];
+    private readonly Limiter[] _limiters;
+    private readonly float _farGain;
+    private readonly Limiter _limiter;
     private int _next;
     private float _outGain;
     private readonly Random _random;
@@ -113,6 +119,8 @@ public sealed class Mixer
     // Ducking: one envelope (dB) per target, and one for the music.
     private readonly float[] _duckDb, _duckHeld;
     private float _musicDuckDb, _musicDuckHeld;
+    // v0.3.10: the radio's step back (dB): the guns' and the rest's sums and the music go down under a call, the bursts don't.
+    private float _radioDb, _radioHeld = float.NegativeInfinity, _radioWas = 1f;
     private readonly int[] _duckByCategory;
     private readonly int _duckSmall = -1;
     private double _clock;
@@ -143,7 +151,16 @@ public sealed class Mixer
     public IReadOnlyList<Cue> Cues => _cues;
     /// <summary>Labels of the voices playing now (tests: nothing doubled).</summary>
     public IEnumerable<(int Cue, string Label)> Playing => _voices.Where(v => !v.Stopping && v.Layer == 0).Select(v => (v.CueIndex, v.Cue.Label));
+    /// <summary>The lowest the last limiter went.</summary>
     public float LimiterMinGain => _limiter.MinGain;
+    /// <summary>How hard each limiter worked so far: its deepest cut, and the share of the time it cut more than 3 dB.</summary>
+    public string Limits()
+    {
+        static string One(string n, Limiter l) => FormattableString.Invariant($"{n} {Db.FromGain(l.MinGain):F1} dB ({(l.Samples > 0 ? 100.0 * l.Over3 / l.Samples : 0):F1}% over 3)");
+        return string.Join(", ", One("bursts", _limiters[0]), One("guns", _limiters[1]), One("rest", _limiters[2]), One("last", _limiter));
+    }
+    /// <summary>The radio's step back now (dB, 0 or below).</summary>
+    public float RadioDb => _radioDb;
     /// <summary>The music's duck now (dB, 0 or below).</summary>
     public float MusicDuckDb => _musicDuckDb;
     /// <summary>A target category's duck now (dB), by its place in data's duck targets.</summary>
@@ -153,6 +170,9 @@ public sealed class Mixer
     {
         _bank = bank;
         _data = AudioData.Current;
+        _limiters = [new Limiter(_data.Limiters.Bursts), new Limiter(_data.Limiters.Guns), new Limiter(_data.Limiters.Rest)];
+        _limiter = new Limiter(_data.Limiters.Last);
+        _farGain = Db.ToGain(_data.Ears.FarDb);
         _random = new Random(seed);
         _cues = cues.OrderBy(c => c.Time).ToList();
         _scripted = _cues.Count;
@@ -390,7 +410,10 @@ public sealed class Mixer
         var rate = MathF.Max(sceneRate, 0f);
         var t1 = t0 + Block / (float)Rate * rate;
         Array.Clear(_mix);
-        var target = Muted || rate <= 0f ? 0f : Db.ToGain(SoundTable.MasterDb) * Math.Clamp(Volume, 0f, 1f) / DefaultVolume * Math.Clamp(Master, 0f, 1f);
+        foreach (var g in _groups)
+            Array.Clear(g);
+        // The player's volume comes after the groups' limiters: turning the sound down or up never changes how they work.
+        var target = Muted || rate <= 0f ? 0f : Math.Clamp(Volume, 0f, 1f) / DefaultVolume * Math.Clamp(Master, 0f, 1f);
         var frozen = rate <= 0f && _outGain <= 0f;
         StepDucks();
         if (!frozen)
@@ -412,15 +435,30 @@ public sealed class Mixer
         // Down (pause, mute) within one block; back up over about 40 ms, so a resume never bursts in.
         if (target > _outGain)
             target = MathF.Min(target, _outGain + MathF.Max(target, 1e-3f) / 8f);
-        for (var f = 0; f < Block; f++)
+        var radio = Db.ToGain(_radioDb);
+        var level = Db.ToGain(SoundTable.MasterDb);
+        for (var b = 0; b < Groups; b++)
         {
-            var g = _outGain + (target - _outGain) * (f + 1) / Block;
-            _mix[2 * f] *= g;
-            _mix[2 * f + 1] *= g;
+            var sum = _groups[b];
+            var (was, now) = b == (int)LimitGroup.Bursts ? (level, level) : (level * _radioWas, level * radio);
+            for (var f = 0; f < Block; f++)
+            {
+                var g = was + (now - was) * (f + 1) / Block;
+                sum[2 * f] *= g;
+                sum[2 * f + 1] *= g;
+            }
+            _limiters[b].Process(sum);
+            for (var f = 0; f < Block; f++)
+            {
+                var g = _outGain + (target - _outGain) * (f + 1) / Block;
+                _mix[2 * f] += sum[2 * f] * g;
+                _mix[2 * f + 1] += sum[2 * f + 1] * g;
+            }
         }
+        _radioWas = radio;
         _outGain = target;
         Interface?.Render(_mix, Muted ? 0f : Db.ToGain(SoundTable.MasterDb) * Math.Clamp(Volume, 0f, 1f) / DefaultVolume * Math.Clamp(Master, 0f, 1f) * Math.Clamp(InterfaceLevel, 0f, 1f));
-        Music?.Render(_mix, Muted, _musicDuckDb);
+        Music?.Render(_mix, Muted, _musicDuckDb + _radioDb);
         _limiter.Process(_mix);
         _mix.CopyTo(stereo);
         SceneTime = t1;
@@ -648,12 +686,23 @@ public sealed class Mixer
         Stats.Ducks++;
     }
 
+    /// <summary>v0.3.10: an interface sound now (<see cref="UiVoices"/>); a call on the radio (<see cref="SoundDef.StepBack"/>) makes the battle step back for its moment.</summary>
+    public bool PlayInterface(SoundDef def, float extraDb = 0f)
+    {
+        if (Interface?.Play(def, extraDb) is not true)
+            return false;
+        if (def.StepBack)
+            _radioHeld = (float)_clock + _data.Radio.Attack + _data.Radio.Hold;
+        return true;
+    }
+
     private void StepDucks()
     {
         var d = _data.Duck;
         var dt = Block / (float)Rate;
         for (var i = 0; i < _duckDb.Length; i++)
             _duckDb[i] = Envelope(_duckDb[i], _duckHeld[i], d.Db, d.Attack, d.Release * (1f + 0.25f * i), dt);
+        _radioDb = Envelope(_radioDb, _radioHeld, _data.Radio.Db, _data.Radio.Attack, _data.Radio.Release, dt);
         _musicDuckDb = Envelope(_musicDuckDb, _musicDuckHeld, _data.Music.DuckDb, d.Attack, d.Release, dt);
     }
 
@@ -706,6 +755,7 @@ public sealed class Mixer
         var near = v.Near;
         var far = v.Far;
         var loop = c.Def.Loop;
+        var sum = _groups[(int)c.Def.Limit];
         double nearStep = step * near.Step, farStep = far is null ? 0 : step * far.Step;
         for (var f = 0; f < Block; f++)
         {
@@ -723,9 +773,9 @@ public sealed class Mixer
             if (w < 1f)
                 y = v.Filter.Process(near.At(v.Pos, loop)) * (1f - w);
             if (w > 0f)
-                y += far!.At(v.FarPos, loop) * w;
-            _mix[2 * f] += y * (v.GainL + (targetL - v.GainL) * k);
-            _mix[2 * f + 1] += y * (v.GainR + (targetR - v.GainR) * k);
+                y += far!.At(v.FarPos, loop) * w * _farGain;
+            sum[2 * f] += y * (v.GainL + (targetL - v.GainL) * k);
+            sum[2 * f + 1] += y * (v.GainR + (targetR - v.GainR) * k);
             v.Pos += nearStep;
             v.FarPos += farStep;
             if (loop)

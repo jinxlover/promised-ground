@@ -1,6 +1,6 @@
 {
   "_": "Sound (Build 4, M-audio.md). Levels in dB, pitch in semitones (+-), times in seconds, distances in metres. The owner may change any of it. 'sounds' are the live game's groups: 'takes' (or 'layers', each picked on its own) name bank groups; every group now has real takes cut from CC0 recordings (tools/audio/make_takes.py, assets/CREDITS.md); a 'fallback' (and 'farFallback') group, where one is given, plays only while a group has no takes, by itself, per group. 'waiting' (Build 5) lists sounds whose new takes wait for the owner's yes on the listening board: until their groups are in the bank they play nothing; every other sound must have its takes. The owner's board picks are applied by tools/audio/apply_votes.py. 'class' 0 is never stolen ... 4 gives way first. 'scene' is the film viewer's table (the old SoundTable.cs). The game reads this file beside the assets when it is there, otherwise the copy built into the program. v0.3.1 (plan 04, the owner: bug sounds too recurrent): a sound's 'cooldown' is the least seconds before it plays again near the same place (voices.mergeMetres, or voices.mergeShare of the distance to the ears); 'takeCooldown' is how long each of its takes rests after it played before it may be picked again; when every take still rests, a sound with 'mustPlay' plays the take that has rested longest, any other plays nothing. The 14 sounds made for v0.3.1 were taken out: no new sounds unless the owner names one.",
-  "master": 5,
+  "master": 4.3,
   "menuDuck": 0.45,
   "speedOfSound": 343,
   "voices": {
@@ -15,20 +15,32 @@
   },
   "noRepeat": 2,
   "ears": {
-    "_": "v0.3.10. nearEnd and farFull: the metres from the ears between which a sound's far take replaces its near one. A sound's own row may say its own; so may its category; these are for all the rest. The big bursts and the big guns keep their near takes far longer, so a shell in front of you isn't heard as one over the hill. panWide: how far to one side a sound square to that side goes (0 middle, 1 that ear only). panNear: within this many metres it goes evenly through the middle.",
+    "_": "v0.3.10. nearEnd and farFull: the metres from the ears between which a sound's far take replaces its near one. A sound's own row may say its own; so may its category; these are for all the rest. The big bursts and the big guns keep their near takes far longer, so a shell in front of you isn't heard as one over the hill. panWide: how far to one side a sound square to that side goes (0 middle, 1 that ear only). panNear: within this many metres it goes evenly through the middle. farDb: the far takes' level (dB): they are no longer dulled a second time by the distance, which had also made them quieter; this gives that back, so the battle is clearer but not louder.",
     "nearEnd": 35,
     "farFull": 140,
     "panWide": 0.85,
-    "panNear": 2
+    "panNear": 2,
+    "farDb": -3
   },
   "categories": {
+    "_": "v0.3.10: limit: the limiter its sounds go through (bursts, guns, rest: \"limiters\" below; a sound's own row may say another, as the big guns do). mostPitch: the most a sound's pitch may vary (semitones). nearEnd, farFull: as in \"ears\". aircraft: for the aircraft's sounds, heard near from much further than a truck.",
     "weapons": {
       "db": 6,
-      "wideZoomDb": -4
+      "wideZoomDb": -4,
+      "limit": "guns"
+    },
+    "aircraft": {
+      "db": 5,
+      "wideZoomDb": -2,
+      "limit": "guns",
+      "nearEnd": 80,
+      "farFull": 450,
+      "mostPitch": 0.5
     },
     "explosions": {
       "db": -2,
-      "wideZoomDb": 0
+      "wideZoomDb": 0,
+      "limit": "bursts"
     },
     "vehicles": {
       "db": 5,
@@ -61,10 +73,24 @@
     },
     "_music": "The music's level is music.musicDb below (one number)."
   },
+  "limiters": {
+    "_": "v0.3.10. Four limiters: the bursts, the guns and aircraft, and all the rest each have their own, so a big burst no longer pulls the whole battle down; the last one is over their sum, the interface and the music. ceiling: no peak leaves it louder (dB). knee: it begins to lean half this far under the ceiling, gently (dB; 0: only at the ceiling). release: seconds it takes to let go.",
+    "bursts": { "ceiling": -8, "knee": 8, "release": 0.4 },
+    "guns": { "ceiling": -13, "knee": 8, "release": 0.3 },
+    "rest": { "ceiling": -13, "knee": 8, "release": 0.3 },
+    "last": { "ceiling": -2, "knee": 0, "release": 0.25 }
+  },
+  "radio": {
+    "_": "v0.3.10. A sound with \"stepBack\" (a new call on the radio) takes db off everything but the bursts and the interface for hold seconds, however long the call then waits for an answer.",
+    "db": -3,
+    "attack": 0.05,
+    "hold": 1.5,
+    "release": 0.6
+  },
   "duck": {
     "triggerKg": 1,
     "within": 150,
-    "db": -6,
+    "db": -4,
     "attack": 0.03,
     "hold": 0.4,
     "release": 2.5,
@@ -72,7 +98,8 @@
       "debris",
       "footsteps",
       "weapons_small",
-      "bugs"
+      "bugs",
+      "vehicles"
     ],
     "_": "A blast of triggerKg or more within 'within' metres pushes the targets down by db; they come back one after another in this order (release grows by a quarter for each). Music ducks by music.duckDb."
   },
@@ -191,6 +218,7 @@
       "takes": "howitzer_fire_pick",
       "far": "gun_howitzer_far",
       "cat": "weapons",
+      "limit": "bursts",
       "db": -2,
       "nearEnd": 120,
       "farFull": 500,
@@ -541,6 +569,7 @@
       "takes": "tank_cannon",
       "far": "tank_cannon_far",
       "cat": "weapons",
+      "limit": "bursts",
       "db": -4,
       "nearEnd": 120,
       "farFull": 500,
@@ -730,6 +759,7 @@
         "takes": "gun_tank_near",
         "far": "gun_tank_far",
         "cat": "weapons",
+        "limit": "bursts",
         "db": -2,
         "nearEnd": 120,
         "farFull": 500,
@@ -742,6 +772,7 @@
         "takes": "gun_tank_near",
         "far": "gun_tank_far",
         "cat": "weapons",
+        "limit": "bursts",
         "db": -4,
         "nearEnd": 120,
         "farFull": 500,
@@ -754,6 +785,7 @@
         "takes": "gun_tank_near",
         "far": "gun_tank_far",
         "cat": "weapons",
+        "limit": "bursts",
         "db": -3,
         "nearEnd": 120,
         "farFull": 500,

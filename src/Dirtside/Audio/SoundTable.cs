@@ -1,7 +1,10 @@
 namespace Dirtside.Audio;
 
 /// <summary>Mix categories: each has one level and its zoom curve in data/audio.json "categories".</summary>
-public enum SoundCategory { Weapons, Explosions, Vehicles, Fire, Debris, Footsteps, Ambience, Bugs, Ui, Music }
+public enum SoundCategory { Weapons, Explosions, Vehicles, Fire, Debris, Footsteps, Ambience, Bugs, Ui, Music, Aircraft }
+
+/// <summary>v0.3.10: which of the mixer's limiters a sound goes through: the bursts (and the big guns' own blasts), the guns and aircraft, or all the rest.</summary>
+public enum LimitGroup { Bursts, Guns, Rest }
 
 /// <summary>
 /// One sound: the bank group heard near (and the one heard far, crossfaded by distance), its category, its level at
@@ -24,6 +27,10 @@ public sealed record SoundDef(string Near, string? Far, SoundCategory Category, 
     /// <summary>v0.3.10: metres from the ears where the far take starts to replace the near one, and where it has fully (its own, else its category's, else "ears").</summary>
     public float NearEnd { get; init; } = 35f;
     public float FarFull { get; init; } = 140f;
+    /// <summary>v0.3.10: the limiter it goes through (its own "limit", else its category's).</summary>
+    public LimitGroup Limit { get; init; } = LimitGroup.Rest;
+    /// <summary>v0.3.10: an interface sound that must be heard over the battle (a call on the radio): everything but the bursts steps back a moment (data/audio.json "radio").</summary>
+    public bool StepBack { get; init; }
     /// <summary>Priority: 0 never gives way (alarms, the interface), 1 big guns and blasts, 2 small arms, 3 bugs, 4 debris and foley (first to go).</summary>
     public int Class { get; init; } = 2;
     /// <summary>The bank group played until <see cref="Near"/> has real takes (today's sounds): automatic, per group.</summary>
