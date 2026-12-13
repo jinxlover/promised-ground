@@ -24,7 +24,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private struct Later { public Stamp Stamp; public int Next; public bool Keep; }
     private struct Bleeder { public int Body; public float Until, Strength, Lift; public bool Spurt, Human; public Vector3 Side; }
     /// <summary>Born (v0.3.1, v031-regroup): the body's first Id; the pieces it sheds are picked by it, as the crowd picks them (CrowdPart.Sheds, Shreds).</summary>
-    private struct Victim { public int Kind, Body, Born; public KindInfo Info; public bool Human; public float Size, Yaw, Time, Worth; public Vector3 At; public uint Shell; public IReadOnlyList<string> Parts; }
+    private struct Victim { public int Kind, Body, Born; public KindInfo Info; public bool Human; public float Size, Yaw, Time, Worth; public Vector3 At; public uint Shell; public ushort Lost; /* v0.3.11: the parts it had lost by this tick (its death may be drawn a frame later, when the rules have stepped on) */ public IReadOnlyList<string> Parts; }
     /// <summary>A man's breakable parts when his files can't be asked (the rules' bits: rifle 0, arm_l 1, arm_r 2, leg_l 3, leg_r 4, head 5; soldier_*.body.json).</summary>
     public static readonly string[] ManParts = ["rifle", "arm_l", "arm_r", "leg_l", "leg_r", "head", "halves"];
     /// <summary>Build 4 (item 6) STAND-IN look numbers: how far round a lifted corpse its lying pieces are taken up with it (m); a drag smear is laid every
@@ -215,7 +215,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
                 var v = new Victim
                 {
                     Kind = kind, Info = info, Human = human, Size = human ? 0.8f : info.Height / 1.3f, Yaw = i >= 0 ? bodies[i].Yaw : h.Other * 0.01f, At = new Vector3(x, _ground.At(x, z) + up, z), Time = _now + h.At * Tick,
-                    Worth = Worth(x, z), Body = h.Body, Born = i >= 0 && bodies[i].Born != 0 ? bodies[i].Born : h.Body, Shell = shells.Length == 0 ? 0 : shells[Math.Min(look, shells.Length - 1)], Parts = info.Parts,
+                    Worth = Worth(x, z), Body = h.Body, Born = i >= 0 && bodies[i].Born != 0 ? bodies[i].Born : h.Body, Shell = shells.Length == 0 ? 0 : shells[Math.Min(look, shells.Length - 1)], Parts = info.Parts, Lost = i >= 0 ? bodies[i].PartsLost : (ushort)0,
                 };
                 if (human) { v.Parts = Crowd.CrowdPart.Current?.PartsOf(kind) ?? ManParts; if (Crowd.CrowdPart.Current?.CoatOf(kind, h.Body) is { } coat) v.Shell = Pack(coat, 0.85f); }
                 if (h.Kind == HappeningKind.Hit) Hit(v, h); else if (h.Kind == HappeningKind.PartOff) PartOff(v, h); else if (h.Size < 0.35f || human || _wait >= _waiting.Length) Death(v, h); else _waiting[_wait++] = (v, h);
@@ -350,7 +350,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         // Build 4 (item 6, "more dismemberment"): the limbs that fly are the ones the crowd leaves off the body, so none is drawn twice. Opened (0.35-0.8): the legs and
         // arms it sheds, more the harder it was torn. Torn apart (over 0.8): at Full the crowd takes the whole body away and the animal flies part by part; at Less its
         // trunk stays and only its limbs and head fly.
-        var gone = torn > 0.8f; var parts = v.Info.Parts.Count; var lost = Index(v.Body) is var bi and >= 0 ? _c.Sim.Bodies[bi].PartsLost : (ushort)0;
+        var gone = torn > 0.8f; var parts = v.Info.Parts.Count; var lost = v.Lost;
         if (!gone || Level < 2)
         {
             var off = v.Body < 0 ? 0 : gone ? Crowd.CrowdPart.Shreds(v.Born, parts) : 0;
