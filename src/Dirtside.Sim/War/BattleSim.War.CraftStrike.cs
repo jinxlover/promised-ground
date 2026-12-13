@@ -107,17 +107,17 @@ public sealed partial class BattleSim
 
     // ---- What an order would do: the ghost and the order ask the same
 
-    /// <summary>A line as it would be flown. Why "": it can. Marker: the place in _b of the man who would point, -1 none. Known: a Rocket bug's own mark points. Hang: no Sparrow has the load on it yet, it must be hung first.</summary>
-    private struct StrikePlan { public string Why; public CraftLoad Load; public int Many, Marker; public bool Known, Hang; public float X, Z, ToX, ToZ, SeeX, SeeZ, Seconds; }
+    /// <summary>A line as it would be flown. Why "": it can. Marker: the place in _b of the man who would point, -1 none. Known: a Rocket bug's own mark points. Bug: the Id of the one whose mark was clicked, 0 none. Click: the crew chose the way. Hang: no Sparrow has the load on it yet, it must be hung first.</summary>
+    private struct StrikePlan { public string Why; public CraftLoad Load; public int Many, Marker, Bug; public bool Known, Hang, Click; public float X, Z, ToX, ToZ, SeeX, SeeZ, Seconds; }
 
     /// <summary>What the crew see on and near a line when they choose their load. Only what our side sees or knows. Wide: how far apart the bugs stand across it.</summary>
     private struct StrikeScene { public int Bugs, Hard, Wood, Ours; public float Wide; public bool Works; }
 
     private StrikePlan PlanStrike(in Told o)
     {
-        var p = new StrikePlan { Why = "", Marker = -1, Load = (CraftLoad)o.Dir, X = o.X, Z = o.Z, ToX = o.ToX, ToZ = o.ToZ }; var edge = _g.Half - 2; float dx = o.ToX - o.X, dz = o.ToZ - o.Z, drag = MathF.Sqrt(dx * dx + dz * dz); var click = drag < 10; if (click) { p.ToX = o.X; p.ToZ = o.Z + 1; }
+        var p = new StrikePlan { Why = "", Marker = -1, Load = (CraftLoad)o.Dir, X = o.X, Z = o.Z, ToX = o.ToX, ToZ = o.ToZ }; var edge = _g.Half - 2; float dx = o.ToX - o.X, dz = o.ToZ - o.Z, drag = MathF.Sqrt(dx * dx + dz * dz); var click = p.Click = drag < 10; if (click) { p.ToX = o.X; p.ToZ = o.Z + 1; }
         if (p.Load > CraftLoad.BigBomb || o.Group != -1) { p.Why = CallUnknown; p.Load = CraftLoad.Bombs; return p; } if (MathF.Abs(o.X) > edge || MathF.Abs(o.Z) > edge || MathF.Abs(o.ToX) > edge * 2 || MathF.Abs(o.ToZ) > edge * 2) { p.Why = CallOffMap; if (p.Load == CraftLoad.Crew) p.Load = CraftLoad.Bombs; return p; }
-        float px = o.X, pz = o.Z; var each = MathF.Max(20, _d.Craft.Each); if (click && RocketMarkBy(px, pz, 60) is var m and >= 0) { px = _rocketMarks[m].X; pz = _rocketMarks[m].Z; } // a click at a known Rocket bug: the line goes over it
+        float px = o.X, pz = o.Z; var each = MathF.Max(20, _d.Craft.Each); if (click && RocketMarkBy(px, pz, 60) is var m and >= 0) { px = _rocketMarks[m].X; pz = _rocketMarks[m].Z; p.Bug = _rocketMarks[m].Id; } // a click at a known Rocket bug: the line goes over it
         // The load: the crew look at what is there, and take the best of what is ready; if nothing is, the best that can be hung.
         if (p.Load == CraftLoad.Crew)
         {
@@ -130,14 +130,19 @@ public sealed partial class BattleSim
         else { dx /= drag; dz /= drag; if (p.Load != CraftLoad.BigBomb) p.Many = Math.Clamp((int)MathF.Round(drag / each), 1, Math.Clamp(Math.Min(_d.Craft.LineMost, ready), 1, 8)); }
         var len = PartLong(p.Load) * p.Many; p.X = px; p.Z = pz; if (click || p.Load == CraftLoad.BigBomb) { p.X -= dx * len / 2; p.Z -= dz * len / 2; } p.ToX = p.X + dx * len; p.ToZ = p.Z + dz * len;
         if (p.Why == "" && (MathF.Abs(p.X) > edge || MathF.Abs(p.Z) > edge || MathF.Abs(p.ToX) > edge || MathF.Abs(p.ToZ) > edge)) p.Why = CallOffMap; if (p.Why == "" && WayIn(p.X, p.Z, dx, dz) < RunLeast) p.Why = TooNearEdge;
-        // Who points: at its middle, else at its start, else at its end.
-        for (var n = 0; n < 3 && p.Marker < 0; n++) { var t = n == 0 ? 0.5f : n - 1; p.SeeX = p.X + dx * len * t; p.SeeZ = p.Z + dz * len * t; p.Marker = Signaller(p.SeeX, p.SeeZ, -1); }
-        if (p.Marker < 0) { p.SeeX = p.X + dx * len / 2; p.SeeZ = p.Z + dz * len / 2; p.Known = RocketMarkBy(p.SeeX, p.SeeZ, MathF.Max(40, len / 2)) >= 0; if (!p.Known && p.Why == "") p.Why = CallNobody; }
+        p.Marker = WhoPoints(p.X, p.Z, p.ToX, p.ToZ, out p.SeeX, out p.SeeZ);
+        if (p.Marker < 0) { p.Known = RocketMarkBy(p.SeeX, p.SeeZ, MathF.Max(40, len / 2)) >= 0; if (!p.Known && p.Why == "") p.Why = CallNobody; }
         // The seconds: the first one's way there, from where it stands now.
         var a = _d.Aircraft[(int)CraftKind.Sparrow]; var from = RunStart(p.X, p.Z, dx, dz, p.Load); var first = -1; var best = float.MaxValue;
         if (p.Hang) { var hangs = p.Why == "" ? HangsFor(p.Load, false, out first) : -1; if (hangs < 0 || first < 0) { if (p.Why == "") p.Why = _strikeNone != "" ? _strikeNone : ShortFor(p.Load); return p; } best = hangs + GetsTo(first, from, new(p.X, p.Z), p.Load); }
         else { for (var k = 0; k < _craft.Length; k++) if (_craft[k].Number != 0 && CanFly(k, p.Load) && GetsTo(k, from, new(p.X, p.Z), p.Load) is var t && t < best) { best = t; first = k; } if (first < 0) { if (p.Why == "") p.Why = NoSparrow; return p; } }
         p.Seconds = MathF.Max(best - Before(p.Load) / MathF.Max(20, a.Work), WarnFor); return p;
+    }
+
+    /// <summary>Who could point a line out: at its middle, else at its start, else at its end (seeX, seeZ: at which). -1: nobody sees it; then its middle.</summary>
+    private int WhoPoints(float x, float z, float toX, float toZ, out float seeX, out float seeZ)
+    {
+        for (var n = 0; n < 3; n++) { var t = n == 0 ? 0.5f : n - 1; seeX = x + (toX - x) * t; seeZ = z + (toZ - z) * t; if (Signaller(seeX, seeZ, -1) is var i and >= 0) return i; } seeX = (x + toX) / 2; seeZ = (z + toZ) / 2; return -1;
     }
 
     /// <summary>No hangar can hang this load, though others could be had: what it wants that isn't there.</summary>
@@ -190,17 +195,22 @@ public sealed partial class BattleSim
         const CraftLoad G = CraftLoad.Cannon, B = CraftLoad.Bombs, S = CraftLoad.SmallBombs, F = CraftLoad.FireBombs, R = CraftLoad.Rockets;
         if (v.Ours > 0) return FirstOf([G]); if (v.Hard > 0 || rocketBug) return FirstOf([R, B, G]); if (v.Works) return FirstOf([B, R, G]); if (v.Bugs > 0 && v.Wood * 2 > v.Bugs) return FirstOf([F, S, B, G]); return v.Bugs >= 20 && v.Wide >= 14 ? FirstOf([S, B, G]) : FirstOf([B, S, G, R]);
     }
-    private CraftLoad FirstOf(ReadOnlySpan<CraftLoad> loads) { foreach (var l in loads) if (ReadyWith(l) > 0) return l; foreach (var l in loads) if (HangsFor(l, false, out _) >= 0) return l; return loads[0]; }
+    private CraftLoad FirstOf(ReadOnlySpan<CraftLoad> loads) { foreach (var l in loads) if (ReadyWith(l) > 0) return l; foreach (var l in loads) if (HangsFor(l, false, out _) >= 0) return l; foreach (var l in loads) if (LoadOpen(l)) return l; return loads[0]; /* none to be had: of what is learnt, so the reason is the true one */ }
 
-    /// <summary>A plain click: the way over x, z, of twenty-four: along the most bugs, not over ours, with room to come in on the map, not in or out through a known Rocket bug's ring if it can be helped, and the shortest for the one
-    /// that comes.</summary>
-    private float CrewWay(float x, float z, CraftLoad load)
+    /// <summary>A plain click: the way over x, z, of twenty-four: along the most bugs (smoke: across the way to them), not over ours, with room to come in on the map, not in or out through a known Rocket bug's ring if it can be
+    /// helped, and the shortest for the one that comes. who: which one comes, its place in _craft (-1: the nearest that could).</summary>
+    private float CrewWay(float x, float z, CraftLoad load, int who = -1)
     {
         const int Ways = 24; Span<float> score = stackalloc float[Ways]; score.Clear(); var part = PartLong(load); var wide = MathF.Max(1, LoadRow(load)?.Wide ?? 10) / 2; var danger = wide + StrikeDanger(load); var reach = part / 2 + danger; float ux, uz, cx = _w!.Ship.X, cz = _w.Ship.Z, near = float.MaxValue;
-        for (var k = 0; k < _craft.Length; k++) if (_craft[k].Number != 0 && Dist(_craft[k].X, _craft[k].Z, x, z) is var d && d < near && CanFly(k, load)) { near = d; cx = _craft[k].X; cz = _craft[k].Z; } var come = MathF.Atan2(x - cx, z - cz);
+        if (who >= 0) { cx = _craft[who].X; cz = _craft[who].Z; } else for (var k = 0; k < _craft.Length; k++) if (_craft[k].Number != 0 && Dist(_craft[k].X, _craft[k].Z, x, z) is var d && d < near && CanFly(k, load)) { near = d; cx = _craft[k].X; cz = _craft[k].Z; } var come = MathF.Atan2(x - cx, z - cz);
+        if (load == CraftLoad.Smoke) // a wall of smoke stands between the bugs and ours, not along the way from one to the other
+        {
+            float bx = 0, bz = 0; for (var i = FirstBug; i < _b.Length; i++) { ref readonly var b = ref _b[i]; if (b.Alive && !b.Gone && Dist(b.X, b.Z, x, z) is > 1 and < 250 && Watched(b.X, b.Z)) { bx += b.X - x; bz += b.Z - z; } }
+            if (bx != 0 || bz != 0) { var to = MathF.Atan2(bx, bz); for (var n = 0; n < Ways; n++) score[n] += 10 * MathF.Abs(MathF.Sin(n * MathF.Tau / Ways - to)); }
+        }
         for (var i = 0; i < _b.Length; i++)
         {
-            ref readonly var b = ref _b[i]; float dx = b.X - x, dz = b.Z - z; if (dx * dx + dz * dz > reach * reach || !b.Alive || b.Gone || b.Where == WhereIs.Aircraft || b.Side == Side.Nobody) continue; var bug = b.Side == Side.Bugs; if (bug ? !Watched(b.X, b.Z) : load == CraftLoad.Smoke) continue;
+            ref readonly var b = ref _b[i]; float dx = b.X - x, dz = b.Z - z; if (dx * dx + dz * dz > reach * reach || !b.Alive || b.Gone || b.Where == WhereIs.Aircraft || b.Side == Side.Nobody) continue; var bug = b.Side == Side.Bugs; if (load == CraftLoad.Smoke || bug && !Watched(b.X, b.Z)) continue;
             for (var n = 0; n < Ways; n++) { (ux, uz) = MathF.SinCos(n * MathF.Tau / Ways); var along = MathF.Abs(dx * ux + dz * uz); var off = MathF.Abs(dx * uz - dz * ux); if (bug) { if (along <= part / 2 && off <= wide + 1) score[n] += HardBug(b) ? 10 : 1; } else if (along <= part / 2 + danger && off <= danger) score[n] -= 40; }
         }
         var rings = RingAt(x, z) < 0; var best = 0; for (var n = 0; n < Ways; n++)
@@ -222,7 +232,7 @@ public sealed partial class BattleSim
         _calls[slot] = new CallSlot
         {
             On = true, Stage = (byte)CallStage.Marking, Serial = ++_callSerial, Number = o.What, Marker = p.Marker, By = Math.Max(0, p.Marker), X = p.X, Z = p.Z, ToX = p.ToX, ToZ = p.ToZ, StageAt = now, Asked = now, Lands = now + p.Seconds, Until = now + p.Seconds,
-            Load = p.Load, Waits = true, Known = p.Known, SeeX = p.SeeX, SeeZ = p.SeeZ, Had = Inside(mark, 0, Side.Bugs) > 0 || BugWorksIn(mark, 0), Of = _d.Craft.SmokeLeast,
+            Load = p.Load, Waits = true, Known = p.Known, SeeX = p.SeeX, SeeZ = p.SeeZ, Had = Inside(mark, 0, Side.Bugs) > 0 || BugWorksIn(mark, 0), Of = _d.Craft.SmokeLeast, CrewWay = p.Click, Bug = p.Bug,
         };
         _callSeen[slot] = -1; ref var c = ref _calls[slot]; float len = LineWay(c, out var dx, out var dz), part = len / p.Many; var from = RunStart(c.X, c.Z, dx, dz, c.Load);
         for (var n = 0; n < p.Many; n++)
@@ -244,6 +254,26 @@ public sealed partial class BattleSim
         ref var f = ref _craft[k]; ref var s = ref _strike[k]; if (Aloft(f)) { LetStripGo(f); f.Home = false; f.Why = f.Wait = CraftWhy.None; NoTask(ref f); SendCraft(k, from.X, from.Y); s.Leg = StrikeLeg.Comes; } // on its way home, or kept up
         else { f.Why = CraftWhy.None; if (!SendsOut(k, from.X, from.Y, true)) return false; s.Leg = StrikeLeg.Leaves; }
         s.Since = _tick * Dt; f.Task = CraftTask.Strike; f.TaskX = c.X; f.TaskZ = c.Z; f.TaskToX = c.ToX; f.TaskToZ = c.ToZ; f.TaskReach = 0; f.TaskSquad1 = 0; f.Call = c.Serial; return true;
+    }
+
+    /// <summary>The line of one Sparrow whose way was the crew's choice is laid anew, its middle over x, z: the way that is best now, from where that Sparrow is. Never once something was let go over it, nor with more of ours in
+    /// danger than before, nor where the map leaves it no room. False: it stays as it was.</summary>
+    private bool LaidAnew(ref CallSlot c, float x, float z)
+    {
+        if (!c.CrewWay || c.Begun) return false; var k = -1; for (var n = 0; n < _strike.Length; n++) if (_strike[n].Call == c.Serial) { if (k >= 0) return false; k = n; } if (k < 0 || _strike[k].Let > 0 || _strike[k].Leg >= StrikeLeg.RunsIn) return false;
+        var (dx, dz) = MathF.SinCos(CrewWay(x, z, c.Load, k)); var half = PartLong(c.Load) / 2; float ax = x - dx * half, az = z - dz * half, bx = x + dx * half, bz = z + dz * half, edge = _g.Half - 2;
+        if (MathF.Abs(ax) > edge || MathF.Abs(az) > edge || MathF.Abs(bx) > edge || MathF.Abs(bz) > edge || WayIn(ax, az, dx, dz) < RunLeast) return false; var danger = StrikeDanger(c.Load);
+        if (c.Load != CraftLoad.Smoke && Inside(StrikeMark(c.Load, ax, az, bx, bz), danger, Side.Humans) > Inside(StrikeMark(c.Load, c.X, c.Z, c.ToX, c.ToZ), danger, Side.Humans)) return false;
+        ref var s = ref _strike[k]; ref var f = ref _craft[k]; c.X = s.X = ax; c.Z = s.Z = az; c.ToX = s.ToX = bx; c.ToZ = s.ToZ = bz; if (f.Call == c.Serial) { f.TaskX = ax; f.TaskZ = az; f.TaskToX = bx; f.TaskToZ = bz; } return true;
+    }
+
+    /// <summary>Once a second, for a line the player laid over a Rocket bug's mark, until its run begins: the bug walks on after each missile it fires, so the line goes with it as our side sees or hears it anew. Where the smoke
+    /// stands already only a long way counts: it must be pointed out again there. True: the mark is gone and nothing is left there: the line is over.</summary>
+    private bool Follows(ref CallSlot c, float now)
+    {
+        var m = -1; for (var n = 0; n < _rocketMarks.Length && m < 0; n++) if (_rocketMarks[n].Id == c.Bug && MarkFresh(_rocketMarks[n])) m = n; if (m < 0) { if (!NothingLeft(c)) return false; LineOver(ref c, now, CraftWhy.BugsGone); return true; }
+        float x = _rocketMarks[m].X, z = _rocketMarks[m].Z; if (Dist(x, z, (c.X + c.ToX) / 2, (c.Z + c.ToZ) / 2) < (c.Waits ? 6 : 25) || !LaidAnew(ref c, x, z)) return false;
+        c.Marker = WhoPoints(c.X, c.Z, c.ToX, c.ToZ, out c.SeeX, out c.SeeZ); c.Known = c.Marker < 0; if (c.Marker >= 0) c.By = c.Marker; if (!c.Waits) { c.Stage = (byte)CallStage.Marking; c.Waits = true; c.Mark = 0; } return false;
     }
 
     /// <summary>It was sent and can't leave after all (StaysHere): the line has one fewer; its Task is emptied right after. Cover, lift and asks hear of theirs in a hook of their own.</summary>
@@ -268,6 +298,7 @@ public sealed partial class BattleSim
         }
         if (left == 0 && !c.Begun) { LineOver(ref c, now, CraftWhy.None); return; } // every one of them is lost, hit or called home
         if (left > 0) { var pass = MathF.Max(20, _d.Aircraft[(int)CraftKind.Sparrow].Work); if (!c.Begun) c.Lands = now + MathF.Max(0, first - Before(c.Load) / pass); c.Until = MathF.Max(c.Begun ? c.Until : c.Lands, now + last + PartLong(c.Load) / pass); }
+        if (c.Bug != 0 && !c.Begun && !near && stage != CallStage.Falling && (_tick + j) % ISimView.TicksPerSecond == 0) { if (Follows(ref c, now)) return; stage = (CallStage)c.Stage; }
         switch (stage)
         {
             case CallStage.Marking: PointedOut(j, ref c, now, there); break;
@@ -317,7 +348,7 @@ public sealed partial class BattleSim
     {
         if (_tick % 10 == 4) StrikeCount(); var now = _tick * Dt; for (var k = 0; k < _strike.Length; k++)
         {
-            ref var s = ref _strike[k]; if (s.Call == 0) continue; ref var c = ref _craft[k]; if (c.Number == 0 || Downed(c.Doing)) { s = default; continue; } var aloft = Aloft(c);
+            ref var s = ref _strike[k]; if (s.Call == 0) continue; ref var c = ref _craft[k]; if (c.Number == 0 || Downed(c.Doing)) { if (c.Number != 0 && s.Let > 0 && s.Leg < StrikeLeg.Climbs) PassSpent(ref c, s.Load); /* lost over its line: what it let go doesn't go up with its wreck */ s = default; continue; } var aloft = Aloft(c);
             if (aloft && c.Home) { LeavesLine(k); continue; } // hit, called home, or a Rocket bug: HomeCraft has its reason already
             if (s.Leg == StrikeLeg.Climbs) { if (now - s.Since >= 4) { s = default; HomeCraft(k, HasOn(c, CraftLoad.Crew) ? CraftWhy.None : CraftWhy.Spent); } continue; }
             var j = LineAt(s.Call); if (j < 0 || _calls[j].Stage == (byte)CallStage.Off)
@@ -330,7 +361,7 @@ public sealed partial class BattleSim
                 case StrikeLeg.Hangs:
                 {
                     if ((_tick + k) % ISimView.TicksPerSecond != 0) break; s.Call = 0; var can = CanFly(k, s.Load); s.Call = line.Serial; if (can) { if (!SentTo(k, line, from)) s = default; break; }
-                    var b = BayOf(k); var waited = now - s.Since; if (b < 0 || waited > 5 && !HasOn(c, s.Load) && _bays[b].Want != s.Load || waited > 60 && _bays[b].State == BayState.Waiting || waited > 240) s = default; break; // its hangar is gone, the player fixed another load, or it can't be done
+                    var b = BayOf(k); var waited = now - s.Since; if (b < 0 || waited > 5 && !HasOn(c, s.Load) && _bays[b].Want != s.Load || waited > 60 && _bays[b].State == BayState.Waiting || waited > (_bays[b].State is BayState.Loading or BayState.Mending ? 600 : 240)) s = default; break; // its hangar is gone, the player fixed another load, or it can't be done
                 }
                 case StrikeLeg.Leaves: if (aloft) { s.Leg = StrikeLeg.Comes; s.Since = now; } else if (c.Goes == CraftGoes.Nowhere && c.Doing != CraftDoing.Rolling) { s = default; StaysHere(k, CraftWhy.StripCut); } break; // it stands there with no way to go: the line isn't kept waiting for it
                 case StrikeLeg.Comes:
@@ -354,6 +385,7 @@ public sealed partial class BattleSim
     {
         float x = c.X, z = c.Z, tx = c.ToX, tz = c.ToZ; if (bugs && c.Load == CraftLoad.BigBomb) { LineWay(c, out var dx, out var dz); var half = MathF.Max(20, _d.Craft.Each) / 2; float mx = (x + tx) / 2, mz = (z + tz) / 2; x = mx - dx * half; z = mz - dz * half; tx = mx + dx * half; tz = mz + dz * half; }
         var over = stage == CallStage.Off; var lead = -1; if (!bugs) { var leg = StrikeLeg.None; for (var k = 0; k < _strike.Length; k++) if (_strike[k].Call == c.Serial && _strike[k].Leg > leg) { leg = _strike[k].Leg; lead = _craft[k].Number; } } var marker = !bugs && stage == CallStage.Marking && (uint)c.Marker < (uint)_b.Length ? _b[c.Marker].Id : -1; var a = _d.Aircraft[(int)CraftKind.Sparrow];
-        return new CallNow(c.Serial, c.Number, r.Kind, stage, x, z, tx, tz, over ? 0 : Math.Clamp(c.Lands - now, 0, 999), MathF.Max(0.1f, c.Of), over ? 0 : Math.Clamp(c.Until - now, 0, 999), marker, 0, a.Work, bugs ? a.High : PassHeight(c.Load, a), StrikeMark(bugs ? CraftLoad.Bombs : c.Load, x, z, tx, tz), bugs ? CraftLoad.Crew : c.Load, lead);
+        var may = MayBurst(c); var lands = MathF.Max(c.Lands, may < float.MaxValue ? may : now + WarnFor); // never sooner than the smoke allows
+        return new CallNow(c.Serial, c.Number, r.Kind, stage, x, z, tx, tz, over ? 0 : Math.Clamp(lands - now, 0, 999), MathF.Max(0.1f, c.Of), over ? 0 : Math.Clamp(MathF.Max(c.Until, lands) - now, 0, 999), marker, 0, a.Work, bugs ? a.High : PassHeight(c.Load, a), StrikeMark(bugs ? CraftLoad.Bombs : c.Load, x, z, tx, tz), bugs ? CraftLoad.Crew : c.Load, lead);
     }
 }

@@ -617,7 +617,7 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
   Bombing row, and comes back as a `CallNow` of kind Bombing with Load 8.
 - **Counted apart:** lines of our Sparrows' (`craft.lines`, 8) and calls from the ship (`overhead.most`). They share one list of 16 (`_calls`); no longer than that: `NetHost`, `CallMarks`, `WarMap` and `RoundsPart` hold 16.
 - A far end less than 10 m from the start is a plain click: the crew choose the way, and the line lies over the click. A drag is cut to whole parts of `craft.each` m, one for each Sparrow: what comes back in `CallGuess.Mark` is what is flown. The big bomb
-  has a line of 10 m at its place.
+  has a line of 10 m at its place. A line may move under the same Serial until its run begins: over a marked Rocket bug that walks on, and a plain click's after a dart.
 - `Stage` Marking holds from the order on, also while the load is hung and the Sparrow is on its way: `Lands` is then the rules' estimate. `Of` is the seconds from the smoke to the first burst, never under `craft.smokeLeast`.
 - The bugs' eyes get Load 0, Craft -1, and the width, length and height of a line of plain bombs whatever is flown.
 - **An aircraft's rocket:** its Shot (What 11) and its Blast (What 27) carry the same Body: the aircraft's Number below nought. A cannon's Shots (What 22) too.

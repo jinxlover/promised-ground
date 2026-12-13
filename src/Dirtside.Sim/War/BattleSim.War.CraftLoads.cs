@@ -111,8 +111,13 @@ public sealed partial class BattleSim
     /// <summary>So high over the ground below, and as high as it may need over what is ahead. No levels apart, as on the way: those of one line fly behind each other.</summary>
     private float OverLand(in CraftSlot c, float over) => MathF.Max(_g.Drawn(c.X, c.Z) + over, c.Top + MathF.Min(over, _d.Craft.Clear));
 
-    /// <summary>Bugs stood on the line when it was drawn, and now there is nothing of theirs on it that our side sees or knows. Smoke and fire are for the ground: they fall all the same.</summary>
-    private bool NothingLeft(in CallSlot c) { if (!c.Had || c.Known || c.Load is CraftLoad.Smoke or CraftLoad.FireBombs) return false; var mark = StrikeMark(c.Load, c.X, c.Z, c.ToX, c.ToZ); return Inside(mark, 15, Side.Bugs) == 0 && !BugWorksIn(mark, 4); }
+    /// <summary>Bugs stood on the line when it was drawn, or a Rocket bug's mark, and now there is nothing of theirs on it. The crew look for themselves: that none of our men sees the place any more doesn't make it empty. Smoke
+    /// and fire are for the ground: they fall all the same.</summary>
+    private bool NothingLeft(in CallSlot c)
+    {
+        if (!c.Had && !c.Known && c.Bug == 0 || c.Load is CraftLoad.Smoke or CraftLoad.FireBombs) return false; var mark = StrikeMark(c.Load, c.X, c.Z, c.ToX, c.ToZ); if (BugWorksIn(mark, 4)) return false;
+        for (var i = FirstBug; i < _b.Length; i++) { ref readonly var b = ref _b[i]; if (b.Alive && !b.Gone && !InBuilding(b) && mark.Holds(new(b.X, b.Z), 15)) return false; } return true;
+    }
 
     /// <summary>It leaves its run and comes again from where that begins. What it has let go it has let go: next time it goes on from there. Too often: home.</summary>
     private void RoundAgain(int k)
@@ -122,8 +127,13 @@ public sealed partial class BattleSim
         s.Leg = StrikeLeg.Comes; s.Since = _tick * Dt; ref readonly var line = ref _calls[j]; LineWay(line, out var dx, out var dz); var from = RunStart(line.X, line.Z, dx, dz, line.Load); SendCraft(k, from.X, from.Y);
     }
 
-    /// <summary>It has shaken off a Rocket bug's dart, and a box of clinker is left: round once more.</summary>
-    partial void CraftShookOff(int k) { if (_strike[k].Call != 0 && _strike[k].Leg is StrikeLeg.RunsIn or StrikeLeg.Drops) RoundAgain(k); }
+    /// <summary>It has shaken off a Rocket bug's dart, and a box of clinker is left: round once more, and from another side if the way was the crew's choice (that bug's ring may be known now). The way the player drew stays.</summary>
+    partial void CraftShookOff(int k)
+    {
+        if (_strike[k].Call == 0) return; if (_strike[k].Leg is StrikeLeg.RunsIn or StrikeLeg.Drops) RoundAgain(k);
+        if (_strike[k].Leg != StrikeLeg.Comes || LineAt(_strike[k].Call) is not (var j and >= 0)) return; ref var line = ref _calls[j]; if (line.Stage == (byte)CallStage.Off || !LaidAnew(ref line, (line.X + line.ToX) / 2, (line.Z + line.ToZ) / 2)) return;
+        if (line.Stage == (byte)CallStage.Marking && !line.Known && WhoPoints(line.X, line.Z, line.ToX, line.ToZ, out var x, out var z) is var i and >= 0) { line.Marker = line.By = i; line.SeeX = x; line.SeeZ = z; } // not pointed out yet: a place on the line as it lies now
+    }
 
     /// <summary>One pass of this load is gone.</summary>
     private static void PassSpent(ref CraftSlot c, CraftLoad load)

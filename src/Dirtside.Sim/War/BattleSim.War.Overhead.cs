@@ -16,6 +16,8 @@ internal struct CallSlot
     /// Had: bugs stood on it when it was drawn. Begun: something was let go over it. SeeX, SeeZ: the place on it that is pointed at and where the smoke stands. DueAt: the battle second the pointing began; Unseen: the seconds
     /// nobody has seen that place; SmokeAt: when the smoke stood; Of: the seconds from then to the first burst. Why: what those still flying for it are sent home with once it is over.</summary>
     public CraftLoad Load; public byte Many; public bool Waits, Known, Had, Begun; public float SeeX, SeeZ, DueAt, Unseen, SmokeAt, Of; public CraftWhy Why;
+    /// <summary>CrewWay: a plain click, so the way it is flown was the crew's choice, and may be again. Bug: the Id of the Rocket bug whose mark was clicked (0: none).</summary>
+    public bool CrewWay; public int Bug;
 }
 
 // v0.3.2 (v032-orbit, G01; docs/design/DESIGN.md 14, ARTILLERY.md 5, plan-v032-orbit.md). Calls from the ship in orbit: the player picks a call and draws its shape; the nearest of our men who
