@@ -347,7 +347,7 @@ public sealed partial class BattleSim
     {
         float dx = at.X - q.X, dz = at.Y - q.Z; var far = dx * dx + dz * dz > 45 * 45;
         if (far) { if (q.Order != Order.Reinforce || (q.GoX - at.X) * (q.GoX - at.X) + (q.GoZ - at.Y) * (q.GoZ - at.Y) > 20 * 20) Send(q, Order.Reinforce, at.X, at.Y); }
-        else if (q.Order == Order.Reinforce && q.Truck < 0) Send(q, Order.Hold, at.X, at.Y);
+        else if (q.Order == Order.Reinforce && !q.Carried) Send(q, Order.Hold, at.X, at.Y);
     }
     /// <summary>A team is at its work: within reach of where it gathers.</summary>
     private bool AtWork(Squad q, Structure s) { var at = WorkAt(s, q.X, q.Z); float dx = at.X - q.X, dz = at.Y - q.Z; return dx * dx + dz * dz <= 45 * 45; }

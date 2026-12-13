@@ -35,7 +35,7 @@ public sealed partial class BattleSim
         if (!b.Able || b.Asleep || b.Carrier >= 0) return "The fallen stay where they are";
         if (b.Killer != 0 || b.Move != 0 || b.KnockUntil > _tick || b.Air > 0 || b.VY != 0) return "The fallen stay where they are"; // v0.3.1 (join review): held by a bug, knocked flat or thrown: the kill moves and the thrown list know him by his place
         if (b.Broken) return "He is running";
-        if (b.Within >= 0 || b.Riding || InBuilding(b) || b.Where == 4 || _squads[b.Group].Truck >= 0) return "Get them out first"; // a bunker, a truck, a hospital ward or bed
+        if (b.Within >= 0 || b.Riding || InBuilding(b) || b.Where == 4 || _squads[b.Group].Carried) return "Get them out first"; // a bunker, a truck, a hospital ward or bed
         if (b.Carries >= 0) return "He is carrying a man";
         if (i == _steerI) return "The man you drive stays with his squad";
         return null;
@@ -121,11 +121,11 @@ public sealed partial class BattleSim
         for (var k = 0; k < Infantry; k++)
         {
             if (!_mergeWant[k]) continue; _mergeWant[k] = false; var q = _squads[k]; var able = Standing(q);
-            if (able == 0 || able > Math.Max(0, s.MergeBelow) || !q.Player || q.Aide != 0 || q.Band >= 0 || q.Truck >= 0 || q.Enter >= 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || _steerI >= 0 && q.I == _steerGroup) continue;
+            if (able == 0 || able > Math.Max(0, s.MergeBelow) || !q.Player || q.Aide != 0 || q.Band >= 0 || q.Carried || q.Enter >= 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || _steerI >= 0 && q.I == _steerGroup) continue;
             Squad? into = null; var bd = s.MergeReach * s.MergeReach;
             for (var o = 0; o < Infantry; o++)
             {
-                var r = _squads[o]; if (o == k || r.Trade != q.Trade || !r.Player || r.Aide != 0 || r.Band >= 0 || r.Truck >= 0 || r.Enter >= 0 || Standing(r) == 0 || r.Forced || _steerI >= 0 && o == _steerGroup) continue;
+                var r = _squads[o]; if (o == k || r.Trade != q.Trade || !r.Player || r.Aide != 0 || r.Band >= 0 || r.Carried || r.Enter >= 0 || Standing(r) == 0 || r.Forced || _steerI >= 0 && o == _steerGroup) continue;
                 var d = (r.X - q.X) * (r.X - q.X) + (r.Z - q.Z) * (r.Z - q.Z); if (d >= bd || FreePlaces(r) < able || Standing(r) + able > MostInSquad) continue; bd = d; into = r;
             }
             if (into is null) continue; var n = 0; for (var i = q.First; i < q.First + q.Count && n < _detachTake.Length; i++) if (_b[i].Able && CantDetach(i) is null) _detachTake[n++] = i;
