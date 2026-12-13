@@ -7,9 +7,10 @@ namespace Dirtside.Ground;
 /// </summary>
 public sealed class StripGround
 {
-    /// <summary>One strip, from its home end along DX, DZ. The bits are StripNow's.</summary>
-    public struct Strip { public double X, Z; public float DX, DZ, Long, Piece, Level, Lane; public uint Levelled, Stoned, Laid, Right, Left; }
-    /// <summary>A hangar's ground: its middle, facing S, C (the sine and cosine of its yaw); its apron lies before it. Floor: it is built so far that there is one.</summary>
+    /// <summary>One strip, from its home end along DX, DZ. The bits are StripNow's. Links: planks lead from its lanes onto its first piece (a bug player isn't shown where a strip ends, so to him there are none). Gone: it was
+    /// taken down, and only its bare ground is left.</summary>
+    public struct Strip { public double X, Z; public float DX, DZ, Long, Piece, Level, Lane; public uint Levelled, Stoned, Laid, Right, Left; public bool Links, Gone; }
+    /// <summary>A hangar's ground: its middle, facing S, C (the sine and cosine of its yaw); its apron lies before it. Floor: it is built so far that there is one, and it stands.</summary>
     public struct Lot { public double X, Z; public float S, C, Deep, Apron; public bool Floor; }
 
     /// <summary>The floors as they are now, or null: no strip and no hangar.</summary>
@@ -21,6 +22,9 @@ public sealed class StripGround
     public const int Pieces = 32, Sides = 3;
     /// <summary>Every floor's height over the levelled plane (the models' deckY), and the rolled stone's before the planks lie on it.</summary>
     public const float Deck = 0.12f, Stone = 0.07f;
+    /// <summary>The planks from a lane over the shoulder onto the strip (strip_link): how high, and from where to where along and beside the strip (m). And how much farther from the strip than its lane's middle a lane's planks
+    /// have theirs (strip_lane: z -7 to 5).</summary>
+    private const float Link = 0.165f, LinkFrom = 0.9f, LinkTo = 14.1f, LinkWide = 20.3f; public const float LaneOff = 1;
     /// <summary>The planks' half width on the strip and on a lane; one cell of either; how far from a levelled piece the trees are gone.</summary>
     private const float Half = 12, LaneHalf = 6, Cell = 6, Clear = 12, Beside = 2, LotHalf = 15;
 
@@ -39,15 +43,16 @@ public sealed class StripGround
     {
         for (var k = 0; k < _strips.Length; k++)
         {
-            ref readonly var s = ref _strips[k]; float dx = (float)(x - s.X), dz = (float)(z - s.Z), along = dx * s.DX + dz * s.DZ; if (along < 0 || along >= s.Long) continue; var aside = dx * s.DZ - dz * s.DX; var off = MathF.Abs(aside);
-            var mid = s.Level / 2 + s.Lane / 2; if (off > mid + LaneHalf) continue; var p = Math.Min((int)(along / s.Piece), Pieces - 1); var lz = along - (p + 0.5f) * s.Piece;
+            ref readonly var s = ref _strips[k]; if (s.Gone) continue; float dx = (float)(x - s.X), dz = (float)(z - s.Z), along = dx * s.DX + dz * s.DZ; if (along < 0 || along >= s.Long) continue; var aside = dx * s.DZ - dz * s.DX; var off = MathF.Abs(aside);
+            var mid = s.Level / 2 + s.Lane / 2 + LaneOff; if (off > mid + LaneHalf) continue; var p = Math.Min((int)(along / s.Piece), Pieces - 1); var lz = along - (p + 0.5f) * s.Piece;
             if (off < Half)
             {
                 if ((s.Laid >> p & 1) != 0) return (_open[(k * Sides) * Pieces + p] >> CellAt(aside, lz, 6, 5) & 1) != 0 ? 0 : Deck;
                 return (s.Stoned >> p & 1) != 0 ? Stone : 0;
             }
-            var right = aside > 0; if (MathF.Abs(off - mid) >= LaneHalf || ((right ? s.Right : s.Left) >> p & 1) == 0) return 0;
-            // A lane's own frame (StripDraw.cs): +Z toward the strip, so +X runs away from home on the right and toward it on the left.
+            var right = aside > 0; if (s.Links && along is > LinkFrom and < LinkTo && off < LinkWide && (s.Laid & 1 & (right ? s.Right : s.Left)) != 0) return Link;
+            if (MathF.Abs(off - mid) >= LaneHalf || ((right ? s.Right : s.Left) >> p & 1) == 0) return 0;
+            // A lane's own frame (StripDraw.cs): +Z toward the strip, so +X runs away from home on the right and toward it on the left; its planks' own middle is LaneOff farther out.
             return (_open[(k * Sides + (right ? 1 : 2)) * Pieces + p] >> CellAt(right ? lz : -lz, mid - off, 5, 2) & 1) != 0 ? 0 : Deck;
         }
         foreach (ref readonly var l in _lots.AsSpan())
@@ -58,7 +63,7 @@ public sealed class StripGround
         return 0;
     }
 
-    /// <summary>Whether no tree stands at x, z: on a levelled piece and 12 m round it, on a lane, on a hangar's ground. Any thread.</summary>
+    /// <summary>Whether no tree stands at x, z: on a levelled piece and 12 m round it, on a lane, on a hangar's ground, also when these are gone. Any thread.</summary>
     public bool Bare(double x, double z)
     {
         foreach (ref readonly var s in _strips.AsSpan())

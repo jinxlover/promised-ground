@@ -26,11 +26,14 @@ public sealed partial class PlacesPart
 
     private bool _stripLoaded, _stripSaid; private readonly List<KindDraw> _stripKinds = []; private int _hangarKind = -1; private long _stripTick = long.MinValue, _deckAt = long.MinValue; private ulong _stripMark;
     private readonly KindDraw?[] _sWhole = new KindDraw?[4]; private KindDraw? _sEnd, _sEarth, _sStone, _sLaying, _sBroken, _sLifted, _sMended, _sLamp, _sCrossing, _sLane, _sLink, _sLink2, _sApron, _sApron2;
-    private KindDraw? _cWhole, _cHole, _cTorn, _cTornEnd, _cGone, _cMended, _cMended2, _cLifted, _cSide, _cSideHole, _cBars, _cBars2, _cLine, _cLineA, _cLineB, _sSill; private KindDraw? _hWhole, _hHurt, _hBurnt, _hStage1, _hStage2, _hWinch, _hLamp, _tBombs, _tBig, _tCoal, _tBelts, _tRockets;
+    private KindDraw? _cWhole, _cHole, _cTorn, _cTornEnd, _cGone, _cMended, _cMended2, _cLifted, _cSide, _cSideHole, _cBars, _cBars2, _cLine, _cLineA, _cLineB, _cLane, _sSill, _sLaneSide; private KindDraw? _hWhole, _hHurt, _hBurnt, _hStage1, _hStage2, _hWinch, _hLamp, _tBombs, _tBig, _tCoal, _tBelts;
     private readonly StripNow[] _strips = new StripNow[MostStrips]; private int _stripN; private readonly int[] _stripSlot = new int[MostStrips];
     private readonly int[] _deckOf = new int[MostStrips]; private readonly Vector2[] _deckHome = new Vector2[MostStrips]; private readonly DeckNow[] _decks = new DeckNow[MostStrips * StripSides * StripPieces]; private readonly float[] _boards = new float[MostStrips * StripPieces];
     private readonly HangarNow[] _hangars = new HangarNow[MostHangars]; private int _hangarN;
-    private readonly StripGround.Strip[] _floorStrips = new StripGround.Strip[MostStrips]; private readonly StripGround.Lot[] _floorLots = new StripGround.Lot[MostHangars]; private readonly uint[] _floorOpen = new uint[MostStrips * StripSides * StripPieces];
+    private readonly StripGround.Strip[] _floorStrips = new StripGround.Strip[MostStrips + MostGone]; private readonly StripGround.Lot[] _floorLots = new StripGround.Lot[MostHangars + MostLots]; private readonly uint[] _floorOpen = new uint[(MostStrips + MostGone) * StripSides * StripPieces];
+    /// <summary>Ground that was levelled once in this war stays bare, though the strip was taken down or the hangar fell or is gone: no wood springs up from one moment to the next. StripWas: each strip slot as it was at the last tick; Gone:
+    /// those that are no more; Lots: every hangar's ground that was ever begun. The picture's own memory: full, the oldest goes; an older save begins anew.</summary>
+    private const int MostGone = 32, MostLots = 64; private readonly StripGround.Strip[] _stripWas = new StripGround.Strip[MostStrips], _stripsGone = new StripGround.Strip[MostGone]; private readonly StripGround.Lot[] _lotsEver = new StripGround.Lot[MostLots]; private int _goneN, _lotsN;
     // The sockets, as the art wrote them in the files' heads; these numbers stand when a head has none.
     private readonly Vector3[] _lampsAt = [new(-12.85f, 0.05f, 0), new(12.85f, 0.05f, 0)], _crossingAt = [new(-17.3f, 0, 6), new(17.3f, 0, 6)], _winchAt = [new(-7.3f, 0.12f, -7.6f), new(7.3f, 0.12f, -7.6f)], _bayLampAt = [new(-7.3f, 8.483f, 4.3f), new(7.3f, 8.483f, 4.3f)];
 
@@ -41,9 +44,9 @@ public sealed partial class PlacesPart
         for (var i = 0; i < 4; i++) _sWhole[i] = Get("strip_" + (char)('a' + i)); _sEnd = Get("strip_end"); _sEarth = Get("strip_earth"); _sStone = Get("strip_stone"); _sLaying = Get("strip_laying"); _sBroken = Get("strip_broken"); _sLifted = Get("strip_lifted"); _sMended = Get("strip_mended");
         _sLamp = Get("strip_lamp"); _sCrossing = Get("strip_crossing"); _sLane = Get("strip_lane"); _sLink = Get("strip_link"); _sLink2 = Get("strip_link_2"); _sApron = Get("strip_apron"); _sApron2 = Get("strip_apron_2");
         _cWhole = Get("strip_cell"); _cHole = Get("strip_cell_hole"); _cTorn = Get("strip_cell_torn"); _cTornEnd = Get("strip_cell_torn_end"); _cGone = Get("strip_cell_gone"); _cMended = Get("strip_cell_mended"); _cMended2 = Get("strip_cell_mended_2") ?? _cMended; _cLifted = Get("strip_cell_lifted"); _cSide = Get("strip_side"); _cSideHole = Get("strip_side_hole");
-        _cBars = Get("strip_cell_bars"); _cBars2 = Get("strip_cell_bars_2"); _cLine = Get("strip_cell_line"); _cLineA = Get("strip_cell_line_a"); _cLineB = Get("strip_cell_line_b"); _sSill = Get("strip_sill");
+        _cBars = Get("strip_cell_bars"); _cBars2 = Get("strip_cell_bars_2"); _cLine = Get("strip_cell_line"); _cLineA = Get("strip_cell_line_a"); _cLineB = Get("strip_cell_line_b"); _sSill = Get("strip_sill"); _cLane = Get("strip_cell_lane"); _sLaneSide = Get("strip_lane_side");
         _hWhole = Get("hangar"); _hHurt = Get("hangar_hurt") ?? _hWhole; _hBurnt = Get("hangar_burnt"); _hStage1 = Get("hangar_stage_1"); _hStage2 = Get("hangar_stage_2"); _hWinch = Get("hangar_winch"); _hLamp = Get("hangar_lamp");
-        _tBombs = Get("hangar_trolley_bombs"); _tBig = Get("hangar_trolley_bigbomb"); _tCoal = Get("hangar_trolley_coal"); _tBelts = Get("hangar_trolley_belts"); _tRockets = Get("hangar_trolley_rockets"); foreach (var k in (ReadOnlySpan<KindDraw?>)[_tBombs, _tBig, _tCoal, _tBelts, _tRockets]) if (k is not null) Twin(k); // they roll: drawn as moving (HangarWork.cs)
+        _tBombs = Get("hangar_trolley_bombs"); _tBig = Get("hangar_trolley_bigbomb"); _tCoal = Get("hangar_trolley_coal"); _tBelts = Get("hangar_trolley_belts"); foreach (var k in (ReadOnlySpan<KindDraw?>)[_tBombs, _tBig, _tCoal, _tBelts]) if (k is not null) Twin(k); // they roll: drawn as moving (HangarWork.cs)
         Sockets("strip_a", ("lampsAt", _lampsAt), ("crossingAt", _crossingAt)); Sockets("hangar", ("winchAt", _winchAt), ("lampAt", _bayLampAt)); HangarSockets();
     }
 
@@ -73,7 +76,7 @@ public sealed partial class PlacesPart
     private void StripsTick(LiveContext c, BattleData d)
     {
         var tick = c.Sim.Tick; if (tick == _stripTick) return; var back = tick < _stripTick; var ticks = back || _stripTick == long.MinValue ? 64 /* the first look (a save or a war already going on): the boards stand as they should at once; the difference would run over a long */ : Math.Min(tick - _stripTick, 64); _stripTick = tick;
-        if (back) { Array.Clear(_deckOf); Array.Clear(_decks); Array.Clear(_boards); _deckAt = long.MinValue; } // an older save: start again
+        if (back) { Array.Clear(_deckOf); Array.Clear(_decks); Array.Clear(_boards); Array.Clear(_stripWas); _goneN = _lotsN = 0; _deckAt = long.MinValue; } // an older save: start again
         _stripN = _war!.CopyStrips(_strips); _hangarN = _war.CopyHangars(_hangars); WorkTick(c, d, ticks, back); Span<bool> here = stackalloc bool[MostStrips];
         for (var i = 0; i < _stripN; i++)
         {
@@ -86,14 +89,14 @@ public sealed partial class PlacesPart
             }
             _stripSlot[i] = k; here[k] = true; var ease = 1 - MathF.Exp(-ticks / (0.25f * ISimView.TicksPerSecond)); for (var p = 0; p < StripPieces; p++) { ref var b = ref _boards[k * StripPieces + p]; b += ((s.RedPieces >> p & 1) - b) * ease; if (b < 0.001f) b = 0; }
         }
-        for (var k = 0; k < MostStrips; k++) if (_deckOf[k] != 0 && !here[k]) FreeDeck(k); // it is gone, or out of a bug player's knowledge
+        for (var k = 0; k < MostStrips; k++) if (_deckOf[k] != 0 && !here[k]) { if ((_stripWas[k].Levelled | _stripWas[k].Right | _stripWas[k].Left) != 0) Kept(_stripsGone, ref _goneN, _stripWas[k] with { Laid = 0, Stoned = 0, Gone = true }); FreeDeck(k); } // it is gone, or out of a bug player's knowledge
         var look = _deckAt == long.MinValue || tick - _deckAt >= ISimView.TicksPerSecond / 2; if (look) _deckAt = tick;
         for (var i = 0; i < _stripN; i++) if (_stripSlot[i] >= 0) Decks(c, d, _strips[i], _stripSlot[i], look);
-        Floors(d);
+        Floors(d, !BugUi.Playing(c.Sim));
     }
 
     /// <summary>A strip's slot, with all that is kept of its pieces, is free again.</summary>
-    private void FreeDeck(int k) { _deckOf[k] = 0; _deckHome[k] = default; Array.Clear(_decks, k * StripSides * StripPieces, StripSides * StripPieces); Array.Clear(_boards, k * StripPieces, StripPieces); }
+    private void FreeDeck(int k) { _deckOf[k] = 0; _deckHome[k] = default; _stripWas[k] = default; Array.Clear(_decks, k * StripSides * StripPieces, StripSides * StripPieces); Array.Clear(_boards, k * StripPieces, StripPieces); }
     private static void Shift<T>(Span<T> row, int by)
     {
         if (Math.Abs(by) >= row.Length) { row.Clear(); return; } if (by > 0) { row[..^by].CopyTo(row[by..]); row[..by].Clear(); } else { row[-by..].CopyTo(row); row[(row.Length + by)..].Clear(); }
@@ -124,7 +127,7 @@ public sealed partial class PlacesPart
                 if (k.Broken && !look) continue; k.Broken = true; uint open = 0, big = 0; var (sin, cos) = MathF.SinCos(yaw); var (rx, rz) = Rises(StripRise(s), yaw - s.Yaw);
                 for (var i = 0; i < nx * nz; i++)
                 {
-                    float lx = (i % nx - (nx - 1) / 2f) * StripCell, lz = (i / nx - (nz - 1) / 2f) * StripCell; var low = 0;
+                    float lx = (i % nx - (nx - 1) / 2f) * StripCell, lz = (i / nx - (nz - 1) / 2f) * StripCell - (side == 0 ? 0 : StripGround.LaneOff); var low = 0;
                     for (var q = 0; q < 5; q++)
                     {
                         float ax = lx + (q is 1 ? 1.8f : q is 2 ? -1.8f : 0), az = lz + (q is 3 ? 1.8f : q is 4 ? -1.8f : 0); if (y + ax * rx + az * rz - c.Sim.Ground(x + ax * cos + az * sin, z - ax * sin + az * cos) > 0.18f) low++;
@@ -142,23 +145,31 @@ public sealed partial class PlacesPart
         var h = SpotHash(x, z); var cells = 0u; var edge = nx == 6 ? 1 : 0; for (var i = 0; i < 3; i++) { h = StripMix(h + 77); cells |= 1u << (int)(h >> 8) % nz * nx + edge + (int)(h & 255) % (nx - edge * 2); } return cells;
     }
 
+    /// <summary>Puts one more on a list; on a full one the oldest makes room.</summary>
+    private static void Kept<T>(T[] list, ref int n, in T one) { if (n == list.Length) { Array.Copy(list, 1, list, 0, n - 1); n--; } list[n++] = one; }
+
     /// <summary>The floors for what stands on them, and the bare ground for the trees: made again only when something of it changed.</summary>
-    private void Floors(BattleData d)
+    private void Floors(BattleData d, bool links)
     {
-        ulong mark = 17, trees = 17; int strips = 0, lots = 0; void Mark(ulong v) => mark = Dice.Mix(mark ^ v); void Tree(ulong v) { trees = Dice.Mix(trees ^ v); Mark(v); }
+        ulong mark = 17, trees = 17; int strips = 0, lots = 0; void Mark(ulong v) => mark = Dice.Mix(mark ^ v); static ulong At(double x, double z) => BitConverter.SingleToUInt32Bits((float)x) | (ulong)BitConverter.SingleToUInt32Bits((float)z) << 32;
+        // The trees' mark is a sum, each strip and lot for itself: one that is gone but still bare changes nothing.
+        static ulong Bared(in StripGround.Strip s) => Dice.Mix(At(s.X, s.Z) ^ Dice.Mix(At(s.DX, s.DZ) ^ Dice.Mix(s.Levelled ^ Dice.Mix(s.Right | (ulong)s.Left << 32))));
         for (var i = 0; i < _stripN; i++)
         {
-            if (_stripSlot[i] < 0) continue; ref readonly var s = ref _strips[i]; _floorStrips[strips] = new StripGround.Strip { X = s.X, Z = s.Z, DX = MathF.Sin(s.Yaw), DZ = MathF.Cos(s.Yaw), Long = StripLong(s), Piece = MathF.Max(1, s.PieceLong), Level = d.Airstrip.Level, Lane = d.Hangar.Lane, Levelled = s.Levelled, Stoned = s.Stoned, Laid = s.Laid, Right = s.Right, Left = s.Left };
-            Tree(BitConverter.SingleToUInt32Bits(s.X) | (ulong)BitConverter.SingleToUInt32Bits(s.Z) << 32); Tree(BitConverter.SingleToUInt32Bits(s.ToX) | (ulong)BitConverter.SingleToUInt32Bits(s.ToZ) << 32); Tree(s.Levelled); Tree(s.Right | (ulong)s.Left << 32); Mark(s.Stoned | (ulong)s.Laid << 32);
+            if (_stripSlot[i] < 0) continue; ref readonly var s = ref _strips[i]; var now = new StripGround.Strip { X = s.X, Z = s.Z, DX = MathF.Sin(s.Yaw), DZ = MathF.Cos(s.Yaw), Long = StripLong(s), Piece = MathF.Max(1, s.PieceLong), Level = d.Airstrip.Level, Lane = d.Hangar.Lane, Levelled = s.Levelled, Stoned = s.Stoned, Laid = s.Laid, Right = s.Right, Left = s.Left, Links = links };
+            _floorStrips[strips] = _stripWas[_stripSlot[i]] = now; trees += Bared(now); Mark(At(s.ToX, s.ToZ)); Mark(s.Stoned | (ulong)s.Laid << 32);
             for (var p = 0; p < StripSides * StripPieces; p++) { var open = _decks[_stripSlot[i] * StripSides * StripPieces + p].Open; _floorOpen[strips * StripSides * StripPieces + p] = open; if (open != 0) Mark(open | (ulong)p << 32); }
             strips++;
         }
+        for (var i = 0; i < _goneN; i++) { _floorStrips[strips] = _stripsGone[i]; trees += Bared(_stripsGone[i]); Array.Clear(_floorOpen, strips * StripSides * StripPieces, StripSides * StripPieces); strips++; }
         if (_hangarKind >= 0) for (var i = 0; i < _count && lots < MostHangars; i++)
         {
-            ref readonly var v = ref _view[i]; if (v.Kind != _hangarKind || v.Built <= 0 || v.Health <= 0.001f && v.Built >= 1) continue; var floor = v.Built >= 0.5f;
-            _floorLots[lots++] = new StripGround.Lot { X = v.X, Z = v.Z, S = MathF.Sin(v.Yaw), C = MathF.Cos(v.Yaw), Deep = d.Hangar.Deep, Apron = d.Hangar.Apron, Floor = floor }; Mark((ulong)v.Id * 2 + (floor ? 1u : 0)); Tree(BitConverter.SingleToUInt32Bits((float)v.X) | (ulong)BitConverter.SingleToUInt32Bits((float)v.Z) << 32);
+            ref readonly var v = ref _view[i]; if (v.Kind != _hangarKind || v.Built <= 0) continue; var floor = v.Built >= 0.5f && !(v.Health <= 0.001f && v.Built >= 1); /* one that fell is a ruin on bare ground */
+            var lot = new StripGround.Lot { X = v.X, Z = v.Z, S = MathF.Sin(v.Yaw), C = MathF.Cos(v.Yaw), Deep = d.Hangar.Deep, Apron = d.Hangar.Apron }; var known = false; for (var o = 0; o < _lotsN && !known; o++) known = _lotsEver[o].X == lot.X && _lotsEver[o].Z == lot.Z && _lotsEver[o].S == lot.S; if (!known) Kept(_lotsEver, ref _lotsN, lot);
+            if (floor) { _floorLots[lots++] = lot with { Floor = true }; Mark((ulong)v.Id); }
         }
-        if (mark == _stripMark) return; _stripMark = mark; StripGround.Now = strips + lots == 0 ? null : new StripGround(_floorStrips.AsSpan(0, strips), _floorLots.AsSpan(0, lots), _floorOpen.AsSpan(0, strips * StripSides * StripPieces), trees);
+        for (var i = 0; i < _lotsN; i++) { _floorLots[lots++] = _lotsEver[i]; trees += Dice.Mix(At(_lotsEver[i].X, _lotsEver[i].Z) ^ 77); }
+        Mark(trees); if (mark == _stripMark) return; _stripMark = mark; StripGround.Now = strips + lots == 0 ? null : new StripGround(_floorStrips.AsSpan(0, strips), _floorLots.AsSpan(0, lots), _floorOpen.AsSpan(0, strips * StripSides * StripPieces), trees);
     }
 
     // ---- The picture, each frame
@@ -236,22 +247,23 @@ public sealed partial class PlacesPart
         if (end == 0 && at is not (1 or -1) || end != 0 && iz != (far ? 1 : nz - 2)) { half = false; return _cWhole; } return at < 0 != right ? _cLineA : _cLineB;
     }
 
-    /// <summary>A hurt or patched floor, cell by cell. done: how far its mending is. end: 1 the strip's home end, 2 its far end.</summary>
+    /// <summary>A hurt or patched floor, cell by cell. A lane's planks lie across it, so there every cell is a quarter turn round, and the edge toward the strip is drawn with it. done: how far its mending is. end: 1 the strip's home end, 2 its far end.</summary>
     private void Cells(LiveContext c, Vector3 at, float yaw, float turned, float rise, int nx, int nz, in DeckNow k, float done, uint hash, int end)
     {
         var edged = nx == 6; var (rx, rz) = Rises(rise, turned); var lifted = k.Broken && k.Lifted ? LiftedCells(at.X + c.OriginX, at.Z + c.OriginZ, nx, nz) : 0; var work = k.Broken ? k.Lifted ? lifted : k.Holes & ~k.Open : 0; var most = BitOperations.PopCount(work); var patched = 0; var gone = k.Open & k.Big;
         for (var i = 0; i < nx * nz; i++)
         {
-            int ix = i % nx, iz = i / nx; var bit = 1u << i; var cell = StripMix(hash + (uint)i * 131); var half = false; KindDraw? m;
+            int ix = i % nx, iz = i / nx; var bit = 1u << i; var cell = StripMix(hash + (uint)i * 131); var half = false; KindDraw? m; var x = (ix - (nx - 1) / 2f) * StripCell; var by = 0f;
+            if (!edged && iz == nz - 1 && (k.Open & bit) == 0) Put(c, _sLaneSide, OnPlane(Local(at, yaw, rx, rz, new Vector3(x, 0, 0)), yaw, turned, rise, cell));
             if (edged && (ix == 0 || ix == nx - 1)) { m = (k.Open & bit) != 0 ? _cSideHole : _cSide; half = ix == 0; }
             else if ((k.Open & bit) != 0) { if ((gone & bit) != 0) continue; /* the crater itself shows */ m = _cHole; }
             else if ((work & bit) != 0) m = patched++ < (int)(done * most) ? (cell & 1) == 0 ? _cMended : _cMended2 : k.Lifted ? _cLifted : _cGone;
-            else if (iz + 1 < nz && (gone >> (i + nx) & 1) != 0) m = _cTorn;
-            else if (iz > 0 && (gone >> (i - nx) & 1) != 0) { m = _cTorn; half = true; }
-            else if (ix + 1 < nx && (gone >> (i + 1) & 1) != 0) m = _cTornEnd;
-            else if (ix > 0 && (gone >> (i - 1) & 1) != 0) { m = _cTornEnd; half = true; }
-            else m = (k.Patched & bit) != 0 ? (cell & 1) == 0 ? _cMended : _cMended2 : edged ? Painted(ix, iz, nz, end, ref half) ?? _cWhole : _cWhole;
-            var spot = Local(at, yaw, rx, rz, new Vector3((ix - (nx - 1) / 2f) * StripCell, 0, (iz - (nz - 1) / 2f) * StripCell)); var by = half ? MathF.PI : 0; Put(c, m, OnPlane(spot, yaw + by, turned + by, rise, cell));
+            else if (iz + 1 < nz && (gone >> (i + nx) & 1) != 0) { m = edged ? _cTorn : _cTornEnd; half = !edged; }
+            else if (iz > 0 && (gone >> (i - nx) & 1) != 0) { m = edged ? _cTorn : _cTornEnd; half = edged; }
+            else if (ix + 1 < nx && (gone >> (i + 1) & 1) != 0) m = edged ? _cTornEnd : _cTorn;
+            else if (ix > 0 && (gone >> (i - 1) & 1) != 0) { m = edged ? _cTornEnd : _cTorn; half = true; }
+            else m = (k.Patched & bit) != 0 ? (cell & 1) == 0 ? _cMended : _cMended2 : (edged ? Painted(ix, iz, nz, end, ref half) : iz == nz - 1 ? _cLane : null) ?? _cWhole;
+            var spot = Local(at, yaw, rx, rz, new Vector3(x, 0, (iz - (nz - 1) / 2f) * StripCell - (edged ? 0 : StripGround.LaneOff))); by = (half ? MathF.PI : 0) + (edged ? 0 : MathF.PI / 2); Put(c, m, OnPlane(spot, yaw + by, turned + by, rise, cell));
         }
     }
 

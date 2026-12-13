@@ -1933,6 +1933,7 @@ assets/places/strip_cell_bars.place
 assets/places/strip_cell_bars_2.place
 assets/places/strip_cell_gone.place
 assets/places/strip_cell_hole.place
+assets/places/strip_cell_lane.place
 assets/places/strip_cell_lifted.place
 assets/places/strip_cell_line.place
 assets/places/strip_cell_line_a.place
@@ -1947,6 +1948,7 @@ assets/places/strip_earth.place
 assets/places/strip_end.place
 assets/places/strip_lamp.place
 assets/places/strip_lane.place
+assets/places/strip_lane_side.place
 assets/places/strip_laying.place
 assets/places/strip_lifted.place
 assets/places/strip_link.place
