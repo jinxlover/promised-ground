@@ -72,10 +72,10 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
     public void Steer(PlayContext c, PlayInput input)
     {
         var dt = Math.Clamp(input.Dt, 0, 0.1f); if (_saidFor > 0) _saidFor -= dt; if (_tremble > 0) _tremble = MathF.Max(0, _tremble - dt * 3); if (_hit > 0) _hit -= dt; if (_kill > 0) _kill -= dt; if (_flung > 0) _flung -= dt; _mouse = input.Mouse;
-        if (Hand is { } hand) hand.Grabbing = false; var key = c.Map["direct"];
+        if (Hand is { } hand) hand.Grabbing = false; var key = c.Map["direct"]; if (AirHeld(c, input, key, dt)) return; // v0.3.10 (v0310-hand, DirectPart.Air.cs): an aircraft's gun in hand
         if (_view == DirectView.None)
         {
-            if (!c.BugsPlayed /* v0.2.1: no direct control of bugs */ && !input.Ctrl && !input.Alt && !c.BarOpen && !c.MakeLetters /* v0.3.4 (v034-hand, B29): a making building in hand makes on T */ && input.Pressed.Contains(key)) { input.Take(key); Enter(c, input); }
+            if (!c.BugsPlayed /* v0.2.1: no direct control of bugs */ && !input.Ctrl && !input.Alt && !c.BarOpen && !c.MakeLetters /* v0.3.4 (v034-hand, B29): a making building in hand makes on T */ && input.Pressed.Contains(key)) { input.Take(key); if (!AirEnter(c, input)) /* v0.3.10 (v0310-hand) */ Enter(c, input); }
             if (_view == DirectView.None) return;
         }
         _now = c.Battle.Steering();
@@ -144,7 +144,7 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
     /// <summary>After the rules have stepped this frame: the camera at the body (predicted, eased), the lens, his own body hidden in first person. Blend: how far the picture is between the last two ticks.</summary>
     public void Place(PlayContext c, float blend, float dt)
     {
-        var hand = Hand; Crowd.CrowdPart.HiddenBody = -1; Crowd.HeldView.Hands.On = false; _eyepiece = 0; if (hand is null) return;
+        var hand = Hand; Crowd.CrowdPart.HiddenBody = -1; Crowd.HeldView.Hands.On = false; _eyepiece = 0; Flight.AirPart.HiddenCraft = 0; if (hand is null) return; if (AirPlace(c, hand, blend, dt)) return; // v0.3.10 (v0310-hand)
         if (_view == DirectView.None || _body < 0) { if (_placed) { hand.LetGo(); _placed = false; } return; }
         var st = Data(c); dt = Math.Clamp(dt, 0, 0.1f);
         if (_taken >= 0 && TakenView(c, hand, blend, dt)) return; // v0.1.2 (kills W3)
@@ -250,7 +250,7 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
 
     public void Draw(PlayContext c, IUi ui)
     {
-        _hud.Labels = c.Labels; /* v0.3.10 (comments-bubble) */ if (_view == DirectView.None) { DirectHud.Said(ui, _said, _saidFor, c.Labels); return; }
+        _hud.Labels = c.Labels; /* v0.3.10 (comments-bubble) */ if (_view == DirectView.None) { DirectHud.Said(ui, _said, _saidFor, c.Labels); return; } if (AirHud(c, ui)) return; // v0.3.10 (v0310-hand)
         if (_view == DirectView.Aim) c.Labels.Hush(_mouse + new Vector2(14, 6), new Vector2(320, 80)); // v0.3.10 (comments-talk): DirectAim's words beside the mouse: no comment on them
         switch (_ride)
         {
@@ -294,7 +294,7 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
     /// <summary>After each step: a hit mark when his rounds struck a bug; his squad's men (every half second).</summary>
     public void OnTick(PlayContext c)
     {
-        if (_view == DirectView.None) return; var by = _ride == Ride.Truck && _gunner >= 0 ? _gunner : _body; var held = Data(c).Held ?? Held0; _struckN = 0; var his = false;
+        if (AirTick(c)) return; /* v0.3.10 (v0310-hand) */ if (_view == DirectView.None) return; var by = _ride == Ride.Truck && _gunner >= 0 ? _gunner : _body; var held = Data(c).Held ?? Held0; _struckN = 0; var his = false;
         foreach (ref readonly var h in c.Battle.Happenings)
         {
             if (Struck(in h, by, _body, ref his)) { _hit = MathF.Max(_hit, held.HitMark); if (_struckN < _struck.Length) _struck[_struckN++] = h.Body; }
@@ -313,7 +313,7 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
         if (++_refresh >= 10) { _refresh = 0; Roster(c); }
     }
 
-    public void Dispose() { Crowd.CrowdPart.HiddenBody = -1; Crowd.HeldView.Hands.On = false; }
+    public void Dispose() { Flight.AirPart.HiddenCraft = 0; /* v0.3.10 (v0310-hand) */ Crowd.CrowdPart.HiddenBody = -1; Crowd.HeldView.Hands.On = false; }
 
     /// <summary>Build 5 (the Sower), once a tick: whether any of ours (on foot) stand inside the landing oval or within rocketTruck.dangerClose of it, and whether any stand in the
     /// back-blast behind the truck (weapons.json salvo backCone, backHurt). For the marks only: the rules decide who is hurt.</summary>

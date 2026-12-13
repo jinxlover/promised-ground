@@ -143,6 +143,8 @@ public interface IMarks
     void Within(Vector2 a, Vector2 b, List<int> groups);
     /// <summary>v0.1.3 (orders, #3): the transports (body Ids, no group's) the sign under a place on the window stands for are added to the list; how many.</summary>
     int TrucksUnder(Vector2 at, List<int> bodies) => 0;
+    /// <summary>v0.3.10 (v0310-hand): the Number of our aircraft whose sign stands under a place on the window, 0 none. Whoever draws those signs answers it (picture, issue 89).</summary>
+    int CraftUnder(Vector2 at) => 0;
 }
 
 /// <summary>What a new battle is made from. Data: a folder of changed battle files, or null for the game's own.</summary>

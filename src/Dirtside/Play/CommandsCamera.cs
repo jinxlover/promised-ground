@@ -46,7 +46,7 @@ public sealed partial class Commands
     /// <summary>The middle of what is in hand, or null. Over the groups, the men and the buildings: no garbage.</summary>
     private Vector2? HandMiddle(PlayContext c)
     {
-        var sum = Vector2.Zero; var n = 0;
+        if (_airHand != 0 && CraftSpot(c, _airHand) is { } air) return air; /* v0.3.10 (v0310-hand) */ var sum = Vector2.Zero; var n = 0;
         if (_menN > 0 || _truckN > 0) foreach (ref readonly var b in c.Battle.Bodies) if (b.Act != Act.Dead && (ManAt(b.Id) >= 0 || _truckN > 0 && Array.IndexOf(_trucks, b.Id, 0, _truckN) >= 0)) { sum += new Vector2((float)b.X, (float)b.Z); n++; }
         for (var i = 0; i < _n; i++) if (_chosen.Contains(_g[i].Number) && !Partial(_g[i].Number)) { sum += new Vector2(_g[i].X, _g[i].Z); n++; }
         if (n == 0 && c.War is { } w) { if (c.ChosenBuildings.Count > 0) foreach (var h in c.ChosenBuildings) { if (w.Building(h, out var b)) { sum += new Vector2(b.X, b.Z); n++; } } else if (c.ChosenBuilding >= 0 && w.Building(c.ChosenBuilding, out var one)) { sum = new Vector2(one.X, one.Z); n = 1; } }
@@ -57,7 +57,7 @@ public sealed partial class Commands
     private void FollowHand(PlayContext c)
     {
         if (Following) { StopFollow(); Say("Stopped following"); return; }
-        if (_menN > 0) { FollowBody(c, ChosenMan()); return; } foreach (var k in _chosen) { FollowGroup(c, k); return; }
+        if (_airHand != 0) { FollowCraft(c, _airHand); return; } /* v0.3.10 (v0310-hand) */ if (_menN > 0) { FollowBody(c, ChosenMan()); return; } foreach (var k in _chosen) { FollowGroup(c, k); return; }
         Say("Nobody selected");
     }
 
@@ -75,7 +75,7 @@ public sealed partial class Commands
     /// every other number; plain: pick it (twice: look at it).</summary>
     private void NumberKey(PlayContext c, PlayInput input, int k)
     {
-        if (input.Ctrl && input.Alt) return;
+        if (input.Ctrl && input.Alt) return; if (_airHand != 0 && (input.Ctrl || input.Alt || input.Shift)) { Say("No numbers for aircraft"); return; } // v0.3.10 (v0310-hand): and the number keeps what is on it
         if (input.Alt) { Steal(c, k); return; }
         if (input.Ctrl)
         {
