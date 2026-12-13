@@ -22,7 +22,7 @@ public sealed partial class WarMap
     partial void CallRings(PlayContext c, IUi ui, IWar war, float k)
     {
         if (k <= 1) { var aim = CallAim.Of(c); aim.MapAt = _at; aim.MapSize = _size; aim.MapFrame = (int)(_now * 60); }
-        AirMarks(c, ui, war, k); if (k > 1) CallKey(c, ui, war); // v0.3.10 (v0310-hand, WarMap.Air.cs): our aircraft's work, and the aim; the big map: the calls' key, bottom left
+        AirMarks(c, ui, war, k); CraftPoints(c, ui, war, k); /* v0.3.10 (v0310-picture, WarMap.Craft.cs) */ if (k > 1) CallKey(c, ui, war); // v0.3.10 (v0310-hand, WarMap.Air.cs): our aircraft's work, and the aim; the big map: the calls' key, bottom left
         var n = war.CopyCalls(_callsOnMap); for (var i = 0; i < n; i++)
         {
             ref readonly var call = ref _callsOnMap[i]; if (call.Stage == CallStage.Off || call.Stage == CallStage.Landing && call.Until <= 0) continue; var ink = CallInk with { W = call.Stage == CallStage.Marking ? 0.5f : 0.7f + 0.3f * MathF.Sin(_now * 5) };
