@@ -72,7 +72,7 @@ BODY_BUDGET = {"bug_hurrier": _SMALL, "bug_porter": _SMALL, "bug_biter": _SMALL,
                "bug_mason": _SMALL, "bug_taper": _BUS, "bug_guard": _BUS, "bug_chrism": _SMALL,
                "bug_lych": _BUS, "bug_mourner": _BUS, "bug_snuffer": _HOUSE}  # v0.3.10: the Rocket bug; v0.1.2 bugart: the Builder bug, the Flame bug, the Hive guard; v0.3.1: the Medbug; v0.3.3 (v033-pit): the Lych; v0.3.3 (v033-bomber): the Bomber bug
 BODY_LODS = ("LOD0", "LOD1", "LOD2")
-CROWD_MEN = {"soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", "soldier_officer", "worker"}  # v0.1.2 humans: drawn by the crowd, three levels
+CROWD_MEN = {"soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", "soldier_officer", "worker", "worker_hangar", "soldier_flyer"}  # v0.1.2 humans: drawn by the crowd, three levels
 
 
 def body_of(name):

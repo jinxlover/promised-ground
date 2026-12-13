@@ -22,6 +22,7 @@ G2B = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # game 
 # LOD1: what is kept, and about how many triangles of it.
 MIDDLE = {"jacket": 300, "trousers": 110, "boots": 110, "hands": 110, "face": 90, "coat": 190, "helmet": 100, "browband": 14, "chestL": 34, "chestR": 34, "band1": 36, "band2": 28, "back": 48, "collar": 28, "shoulderL": 40, "shoulderR": 40, "stripL": 14, "stripR": 14,
           "kneeLeft": 24, "kneeRight": 24, "shinLeft": 26, "shinRight": 26, "belly": 28, "pouches": 44, "bag": 12, "roll": 30, "drum": 50, "flask": 44, "apron": 46, "visor": 24, "board": 12, "staff": 8, "cleaver": 10, "gun": 120, "stock": 56, "sleeve": 22, "bayonet": 10, "gunbelt": 60, "extra0": 12, "extra1": 12, "bracer": 14, "belt": 24, "strap1": 12, "strap-1": 12,
+          "mitts": 190, "cuffL": 64, "cuffR": 64, "wristL": 60, "wristR": 60, "padLeft": 34, "padRight": 34, "markF": 30, "markB": 30, "flaps": 20, "chestpad": 20, "ring": 40, "thighLeft": 60, "thighRight": 60,  # v0.3.10: the hangar crew, the flyers
           "smock": 300, "cap": 140, "tool": 30, "toolstraps": 12,
           "bars": 24, "comb": 12, "binos": 40, "binostrap": 16, "mapcase": 12, "holster": 12}  # v0.1.2 humans: the officer  # Build 4: the worker
 
@@ -80,13 +81,16 @@ def far_body(P, root):
     else:  # the worker's round knit cap: his head is the first thing that tells him from a soldier
         hull("far.cap", verts("cap"), 24, one("Head"), "cap")
     hull("far.face", [v for v in verts("face") if v.x > .05 and 1.53 < v.z < 1.70], 8, one("Head"), "face")
-    hull("far.torso", [V(v.co) for v, a in zip(P["jacket"].data.vertices, arm) if not a and v.co.z < 1.50] + verts("band1", "back", "smock"), 26, torso, "band1" if "band1" in P else "smock")
+    hull("far.torso", [V(v.co) for v, a in zip(P["jacket"].data.vertices, arm) if not a and v.co.z < 1.50] + verts("band1", "back", "smock"), 26, torso, "band1" if "band1" in P else "smock" if "smock" in P else "jacket")
     if "chestL" in P:
         hull("far.chest", verts("chestL", "chestR"), 14, torso, "chestL")
     hull("far.coatL", [v for v in verts("coat") if v.y > -.01], 14, like("coat"), "coat"); hull("far.coatR", [v for v in verts("coat") if v.y < .01], 14, like("coat"), "coat")
+    for k in ("markF", "markB"):  # v0.3.10: the hangar man's square, the thing he is seen by
+        if k in P: hull("far." + k, verts(k), 10, torso, k)
     for k in ("shoulderL", "shoulderR"):
-        hull("far." + k, verts(k), 10, like(k), k)
-    job = [k for k in ("drum", "flask", "roll", "tool", "mapcase") if k in P][0]; hull("far.job", verts(job), 14, like(job), job)
+        if k in P: hull("far." + k, verts(k), 10, like(k), k)
+    job = [k for k in ("drum", "flask", "roll", "tool", "mapcase") if k in P]  # v0.3.10: a flyer has none
+    if job: hull("far.job", verts(job[0]), 14, like(job[0]), job[0])
     if "gun" in P:  # the worker has none
         hull("far.gun", verts("gun", "sleeve"), 14, one("Rifle"), "gun"); hull("far.stock", verts("stock"), 6, one("Rifle"), "stock")
     for k, n in (("board", 8), ("apron", 10)):
@@ -94,10 +98,12 @@ def far_body(P, root):
             hull("far." + k, verts(k), n, like(k), k)
     J = {"s": (-.006, .166, 1.407), "e": (0, .309, 1.145), "h": (.085, .41, .88), "k": (.0, .125, .60), "f": (-.067, .181, .02)}
     for s, side in ((1, "Left"), (-1, "Right")):
-        for a, b, ra, rb, bone, lk in (("s", "e", .075, .062, "Arm", "jacket"), ("e", "h", .064, .046, "ForeArm", "jacket"), ("k", "f", .095, .075, "Leg", "shin" + side if "shin" + side in P else "trousers")):
+        for a, b, ra, rb, bone, lk in (("s", "e", .075, .062, "Arm", "jacket"), ("e", "h", *((.078, .060) if "cuffL" in P else (.064, .046)), "ForeArm", "cuff" + side[0] if "cuffL" in P else "jacket"), ("k", "f", .095, .075, "Leg", "shin" + side if "shin" + side in P else "trousers")):
             A, B = (V((J[n][0], J[n][1] * s, J[n][2])) for n in (a, b)); d = (B - A).normalized(); u = d.cross(V((1, 0, 0))).normalized(); q = d.cross(u)
             pts = [c + (u * math.cos(t) + q * math.sin(t)) * r for c, r in ((A, ra), (B, rb)) for t in (0, 2.1, 4.2)] + ([B + V((.16, .02 * s, .005)), B + V((.16, -.03 * s, .005))] if bone == "Leg" else [])
             hull(f"far.{side}{bone}", pts, 10, lambda p, n=side + bone, sd=side: {n: 1.0} if p.z < .50 or "Leg" not in n else {sd + "UpLeg": 1.0}, lk)
+        if min(v.z for v in verts("coat")) > .70:  # v0.3.10: a coat cut off at the hip hides no thighs
+            hull(f"far.{side}UpLeg", [V((x, y * s, z)) for x, y, z in ((.08, .02, .87), (-.10, .02, .87), (.07, .15, .87), (-.09, .15, .87), (.09, .055, .57), (-.08, .055, .57), (.09, .19, .57), (-.08, .19, .57))], 10, one(side + "UpLeg"), "trousers")
     o = join(objs, "LOD2", root)
     for x in objs:
         bpy.data.objects.remove(x)
@@ -148,7 +154,7 @@ def base_head(coll):
     with bpy.data.libraries.load(BASE, link=False) as (_, z):
         z.objects = ["GEO-body_male_realistic"]
     o = z.objects[0]; co = [V((-v.co.y, v.co.x, v.co.z)) * 1.05 for v in o.data.vertices]; me = bpy.data.meshes.new("head")
-    me.from_pydata(co, [], [tuple(p.vertices) for p in o.data.polygons if all(co[i].z > 1.47 and abs(co[i].y) < .10 and co[i].z < 1.735 for i in p.vertices) and not all(1.56 < co[i].z < 1.606 and abs(co[i].y) < .030 and co[i].x < .137 for i in p.vertices)]); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS"); bm.to_mesh(me); bm.free()
+    me.from_pydata(co, [], [tuple(p.vertices) for p in o.data.polygons if all(co[i].z > 1.47 and abs(co[i].y) < .10 and co[i].z < 1.735 for i in p.vertices) and not all(1.56 < co[i].z < 1.606 and abs(co[i].y) < .030 and 0 < co[i].x < .137 for i in p.vertices)]); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS"); bm.to_mesh(me); bm.free()
     head = bpy.data.objects.new("head", me); coll.objects.link(head); bpy.data.objects.remove(o); share = [min(1, max(0, (v.co.z - 1.47) / .09)) for v in me.vertices]; S.set_weights(head, [{"Head": s, "Neck": 1 - s} if s < 1 else {"Head": 1.0} for s in share]); return head
 
 
@@ -169,6 +175,7 @@ def main():
             if n not in P: continue
             d = P[n].data.uv_layers.active.data; a = np.zeros(len(d) * 2, np.float32); d.foreach_get("uv", a); d.foreach_set("uv", a * k)
         S.repack(parts, [P[n] for n in order if n.endswith("in") or n.startswith("sole")], .3); lod0 = join(parts, "LOD0", root); common.texel_density([lod0], model, size=size)
+        if common.triangle_count(lod0) > BUDGET[0]: raise RuntimeError(f"{model}: {common.triangle_count(lod0)} triangles, budget {BUDGET[0]}")  # v0.3.10: before its maps are painted over, or they fit the old file no more
         if "--no-bake" not in args:
             mats, tmp = [], []
             for n in order:
@@ -182,7 +189,7 @@ def main():
         few = []
         for n in order:
             if n in MIDDLE:
-                c = P[n].copy(); c.data = P[n].data.copy(); root.objects.link(c); weld(c, .006 if n not in ("face", "hands") else .003); few.append(decimate(c, MIDDLE[n]))
+                c = P[n].copy(); c.data = P[n].data.copy(); root.objects.link(c); weld(c, .006 if n not in ("face", "hands") else .003); few.append(decimate(c, 72 if n == "belt" and "mitts" in P else MIDDLE[n]))  # v0.3.10: his belt lies close on a pale smock
         lod1 = join(few, "LOD1", root); want = 1780
         for x in few:
             bpy.data.objects.remove(x)
@@ -201,7 +208,7 @@ def main():
             o.name = f"{model}.{i}"
     if "--no-review" in args:
         sys.stdout.flush(); os._exit(0)
-    arm.hide_render = shell.hide_render = True; suit_paint.review(arm, finals, out, ["rest", "dig@0.0", "dig@0.2", "dig@0.6", "run@0.3", "idle@0.2", "cover@0.5", "die@1.0"] if "worker" in finals else ["rest", "aim@0.3", "run@0.3", "idle@0.2", "cover@0.5", "die@1.0"]); sys.stdout.flush(); os._exit(0)
+    arm.hide_render = shell.hide_render = True; suit_paint.review(arm, finals, out, ["rest", "pilot@0.2", "gun_seat@0.2", "door_gun@0.2", "door_gun_low@0.2", "idle@0.2"] if "soldier_flyer" in finals else ["rest", "bomb_hang@0.1", "bomb_hang@0.5", "trolley_push@0.2", "winch@0.1", "winch@0.6", "work@0.3"] if "worker_hangar" in finals else ["rest", "dig@0.0", "dig@0.2", "dig@0.6", "run@0.3", "idle@0.2", "cover@0.5", "die@1.0"] if "worker" in finals else ["rest", "aim@0.3", "run@0.3", "idle@0.2", "cover@0.5", "die@1.0"]); sys.stdout.flush(); os._exit(0)
 
 
 if __name__ == "__main__":
