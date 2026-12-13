@@ -551,14 +551,16 @@ public sealed partial class PlayApp : IKeysHost
         foreach (ref readonly var h in _sim!.Happenings) if (h.Kind is HappeningKind.Death or HappeningKind.Hit || h.Kind == HappeningKind.Shot && h.Size < 60) { int x = (int)(h.X / Cell + Side / 2), z = (int)(h.Z / Cell + Side / 2); if (x is >= 0 and < Side && z is >= 0 and < Side) _heat[z * Side + x]++; }
     }
 
+    /// <summary>The body under the mouse: the one whose middle is nearest, within reach. v0.3.9: with none so near, a big body anywhere on it (a Shield bug is far wider than the reach close up).</summary>
     private int Pick(Vector2 at, float reach)
     {
-        if (_ui.Busy || _menu.Open) return -1; var best = -1; var least = reach * reach; var under = _view!.Under(at); var far = 30 + reach * 8 * _camera!.Camera.ViewWidthMetres / _ui.Size.X; // most bodies are nowhere near: no need to ask for their ground
+        if (_ui.Busy || _menu.Open) return -1; var best = -1; var least = reach * reach; var big = -1; var bigLeast = 1f; var metre = _ui.Size.X / MathF.Max(1, _camera!.Camera.ViewWidthMetres); var under = _view!.Under(at); var far = 30 + reach * 8 * _camera!.Camera.ViewWidthMetres / _ui.Size.X; // most bodies are nowhere near: no need to ask for their ground
         foreach (ref readonly var b in _c!.Battle.Bodies)
         {
             if (b.Act == Act.Dead || under is { } u && Math.Abs(b.X - u.X) + Math.Abs(b.Z - u.Y) > far * 1.5 || !_view!.Project(_picture!.Live.Place(b.X, b.Z, b.Lift + _sim!.Kinds[b.Kind].Height * 0.5f), out var p)) continue; var d = Vector2.DistanceSquared(p, at); if (d < least) { least = d; best = b.Id; }
+            var k = _sim.Kinds[b.Kind]; var half = MathF.Max(k.Radius, k.Height * 0.5f) * metre; if (half > reach && d < half * half * bigLeast) { bigLeast = d / (half * half); big = b.Id; }
         }
-        return best;
+        return best >= 0 ? best : big;
     }
 
     // ---- What the window itself says
