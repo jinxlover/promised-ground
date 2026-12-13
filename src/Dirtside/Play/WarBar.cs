@@ -622,7 +622,7 @@ public sealed partial class WarBar : IPlayPart
         if (_at is not { } here) return; var line = k.Does.IsLine(); var a = _from ?? here;
         if (!line) { FreeGhost(c, ui, k, a, here); GhostIcon(c, ui, k, here); return; }
         var o = _from is null ? Plan(k, a, here) : LinePlan(k, a, here);
-        var key = $"{o.X:0.0} {o.Z:0.0} {o.ToX:0.0} {o.ToZ:0.0} {k.Number}"; if (key != _guessKey || _war!.Tick % 10 == 0) { _guessKey = key; _guess = _war!.CanBuild(o); Words(k, a, here, line); }
+        var key = $"{o.X:0.0} {o.Z:0.0} {o.ToX:0.0} {o.ToZ:0.0} {k.Number}"; if (key != _guessKey || c.Live.Due(_war!.Tick, 10)) { _guessKey = key; _guess = _war!.CanBuild(o); Words(k, a, here, line); }
         var ink = InkOf(_guess);
         Places.GhostHand.Add(k.Number, o.X, o.Z, o.ToX, o.ToZ, 0, LookOf(_guess));
         ui.Line(a, here, ink, 4); if (_from is null) ui.Ring(here, 1.5f, ink, 2); if (_endSnap != SnapTo.None) ui.Ring(here, 2.2f, Ui.Bone, 2.5f); // the snap: a ring where it joins
@@ -669,7 +669,7 @@ public sealed partial class WarBar : IPlayPart
     private void FreeGhost(PlayContext c, IUi ui, in BuildingInfo k, Vector2 a, Vector2 here)
     {
         var p = here; var yaw = Yaw; var key = $"{p.X:0.0} {p.Y:0.0} {yaw:0.00} {k.Number}";
-        if (key != _guessKey || _war!.Tick % 10 == 0) { _guessKey = key; _guess = _war!.CanBuild(Plan(k, p, p + Ahead(yaw) * 10)); Words(k, p, p, false); if (k.Does == Purpose.Hangar) HangarWords(c, k); /* v0.3.10 (v0310-hand) */ }
+        if (key != _guessKey || c.Live.Due(_war!.Tick, 10)) { _guessKey = key; _guess = _war!.CanBuild(Plan(k, p, p + Ahead(yaw) * 10)); Words(k, p, p, false); if (k.Does == Purpose.Hangar) HangarWords(c, k); /* v0.3.10 (v0310-hand) */ }
         if (_guess.Snapped && (Bugs || k.OnWall == 0)) /* v0.3.10 (v0310-hand): and whatever the rules move to its place, a hangar beside its strip */ { p = new Vector2(_guess.SnapX, _guess.SnapZ); yaw = _guess.SnapYaw; } // v0.3.4 (v034-hand for v034-hive, B15): grown on a husk of its kind: the ghost stands on it
         var fw = Ahead(yaw); var r = new Vector2(fw.Y, -fw.X); float w = MathF.Max(1, k.HalfWide), d = MathF.Max(1, k.HalfDeep); Span<Vector2> q = stackalloc Vector2[4]; var ink = InkOf(_guess);
         Places.GhostHand.Add(k.Number, p.X, p.Y, p.X, p.Y, yaw, LookOf(_guess));

@@ -29,7 +29,12 @@ internal sealed class Sight(float half, int nests)
     public void See(float x, float z, float far)
     {
         float cell = 2 * half / Side, ci = (x + half) / cell, cj = (z + half) / cell, r = far / cell; int i0 = Math.Max(0, (int)(ci - r)), i1 = Math.Min(Side - 1, (int)(ci + r)), j0 = Math.Max(0, (int)(cj - r)), j1 = Math.Min(Side - 1, (int)(cj + r));
-        for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) { var d = MathF.Sqrt((i + 0.5f - ci) * (i + 0.5f - ci) + (j + 0.5f - cj) * (j + 0.5f - cj)); var v = (byte)(Math.Clamp((r - d) / 1.5f + 0.4f, 0, 1) * 255); ref var s = ref Seen[j * Side + i]; if (v > s) { s = v; Version++; } }
+        if (i1 < i0) return; for (var j = j0; j <= j1; j++)
+        {
+            // v0.3.11 (frame): what is wholly seen (255) can't be seen better: passed over a row at a time. Every eye worked out every square round it twice a second, 2 to 3 ms in one tick.
+            var row = Seen.AsSpan(j * Side + i0, i1 - i0 + 1); for (var at = row.IndexOfAnyExcept((byte)255); at >= 0;) { See(j, i0 + at); if (++at >= row.Length) break; var next = row[at..].IndexOfAnyExcept((byte)255); if (next < 0) break; at += next; }
+        }
+        void See(int j, int i) { var d = MathF.Sqrt((i + 0.5f - ci) * (i + 0.5f - ci) + (j + 0.5f - cj) * (j + 0.5f - cj)); var v = (byte)(Math.Clamp((r - d) / 1.5f + 0.4f, 0, 1) * 255); ref var s = ref Seen[j * Side + i]; if (v > s) { s = v; Version++; } }
     }
     public bool SeenAt(float x, float z) { int i = (int)((x / half + 1) * Side / 2), j = (int)((z / half + 1) * Side / 2); return (uint)i < Side && (uint)j < Side && Seen[j * Side + i] > 100; }
 }

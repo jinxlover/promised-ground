@@ -59,7 +59,7 @@ public sealed class LandMap
     /// starts: our landing and the circle orbit saw the Hive in (the Hive itself only when orbit gave no circle). Nothing is made per frame.</summary>
     public void Keep(IWar war)
     {
-        Current = this; if (!_making.IsCompleted || !war.AtWar) return; var now = war.War;
+        Current = this; if (!_making.IsCompleted || !war.AtWar) return; if (_shipKnown && _districtsN >= 0 && war.InfluenceVersion == _influence) return; /* v0.3.11 (frame): IWar.War counts every body there is: asked each frame, it was most of what "Finding" took */ var now = war.War;
         // v0.2.1: the glow starts at the ship's landing whoever plays: War.Ours is the player's headquarters (the Hive in a war played as the bugs), so the ship is the humans' one of the two.
         var bugView = war.Building(now.Ours, out var first) && first.Side == Dirtside.Sim.Side.Bugs; var shipNumber = bugView ? now.Theirs : now.Ours;
         if (!_shipKnown && bugView && now.GuessR > 0) { _starts[0] = new GlowField.Start(now.GuessX, now.GuessZ, now.GuessR); _shipKnown = true; } /* v0.2.1: seen by the bugs, the ship only as the circle they guess it in, as the Hive is to the humans */

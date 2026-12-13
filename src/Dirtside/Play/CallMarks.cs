@@ -38,7 +38,7 @@ public sealed partial class CallMarks : IPlayPart
     private const string CalledOff = "Called off", SkyKey = "sky.ring", SkyWords = "Fire falls here";
     private static readonly string[] KeyNumbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
-    private readonly CallNow[] _now = new CallNow[16]; private int _nowN; private int _frame; private float _clock; private int _over = -1;
+    private readonly CallNow[] _now = new CallNow[16]; private int _nowN, _markerAt; private int _frame; private float _clock; private int _over = -1;
     private readonly string[] _tips = new string[8]; private readonly int[] _tipKey = new int[8];
     // v0.3.3 (v033-panel, P3): the names fitted to their cells, kept once made; the label "Calls (Y)" made again only when the key changes; the stores for the red price numbers.
     private readonly string[] _names = new string[8], _namesOf = new string[8]; private readonly float[] _nameSize = new float[8]; private string _label = "", _labelKey = ""; private readonly CostCard.Stock _have = new();
@@ -101,7 +101,7 @@ public sealed partial class CallMarks : IPlayPart
             case CallStage.Marking:
             {
                 Commands.CallMark(ui, n.Mark, Orange with { W = 0.6f }, 2, true); var pulse = 0.5f + 0.5f * MathF.Sin(_clock * 6);
-                if (n.Marker >= 0) foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == n.Marker && b.Act != Act.Dead) { ui.Ring(new Vector2((float)b.X, (float)b.Z), 0.9f + 0.4f * pulse, Orange with { W = 0.5f + 0.5f * pulse }, 2.5f); break; }
+                if (n.Marker >= 0 && PlaceOf(c.Battle.Bodies, n.Marker) is >= 0 and var man) { ref readonly var b = ref c.Battle.Bodies[man]; if (b.Act != Act.Dead) ui.Ring(new Vector2((float)b.X, (float)b.Z), 0.9f + 0.4f * pulse, Orange with { W = 0.5f + 0.5f * pulse }, 2.5f); } // v0.3.11 (frame): looked for where he was last
                 if (Line(n.Kind)) Arrow(ui, n, Orange with { W = 0.5f }); return;
             }
         }
@@ -111,6 +111,9 @@ public sealed partial class CallMarks : IPlayPart
         if (n.Stage != CallStage.Landing) ui.Word(mid, 1, Commands.AimWords(MathF.Ceiling(n.Lands), true, false), Orange, 22);
         if (bugs) ui.Word(mid, 5 * up, BugNames.Shown(SkyKey, SkyWords), Orange, 16);
     }
+
+    /// <summary>Where this body is in the list, -1: gone. Each keeps its place for many ticks.</summary>
+    private int PlaceOf(ReadOnlySpan<BodyView> all, int id) { if ((uint)_markerAt < (uint)all.Length && all[_markerAt].Id == id) return _markerAt; for (var i = 0; i < all.Length; i++) if (all[i].Id == id) return _markerAt = i; return -1; }
 
     /// <summary>A call that is flown along a line.</summary>
     internal static bool Line(CallKind kind) => kind is CallKind.Bombing or CallKind.Strike;
