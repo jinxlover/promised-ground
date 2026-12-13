@@ -1,5 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using Dirtside.Sim.Battle;
 using Dirtside.Sim.Save;
 
@@ -35,6 +37,12 @@ public sealed class Liquid
         [Made("scratch of one step")] internal readonly float[] Out = new float[Cells * 4], WasShare = new float[Cells], WasAge = new float[Cells];
         [Made("linked again every step")] internal Tile? E, W, N, S; [Made("linked again every step")] internal SoilTile? Soil;
         [Made("scratch of one step")] internal readonly int[] Hot = new int[8]; [Made("scratch of one step")] internal int HotN;
+        /// <summary>v0.3.11 (liquid): a bit for each square of 8 x 8 cells (x from the lowest bit, then z) whose ground, soil and water are taken. The rest is worked out the first time liquid
+        /// comes near: a whole tile of ground cost 2 ms, and most of a tile never gets wet.</summary>
+        [Made("worked out again as liquid comes near")] internal ushort Ready;
+        /// <summary>v0.3.11 (liquid): a bit for each cell, a number for each row. Lies: liquid lay there when the step began; Gets: there or beside it, so something may lie there after it;
+        /// Gave: Out holds what it gave in the last step. Lying: any bit of Lies.</summary>
+        [Made("scratch of one step")] internal readonly uint[] Lies = new uint[Side], Gets = new uint[Side], Gave = new uint[Side]; [Made("scratch of one step")] internal bool Lying, Gave1;
         [Made("scratch of one step")] internal double Dried, Soaked, River, RiverX, RiverZ, RiverJuice; [Made("scratch of one step")] internal bool Any;
     }
 
@@ -58,7 +66,7 @@ public sealed class Liquid
     [Made("from the data: whoever steps it sets it")] private BattleData.LiquidData _rules = new();
     /// <summary>Whether a building stands on a point (the battle's Footing.Stuck): nothing soaks in under it. Set by whoever steps it; null: nothing stands anywhere.</summary>
     [Made("set by the battle each step")] internal Func<float, float, bool>? Built;
-    [Made("a method")] private readonly Action<int, int> _flow, _settle; [Made("scratch of one step")] private float _dt;
+    [Made("a method")] private readonly Action<int, int> _look, _ground, _flow, _settle; [Made("true inside a step")] private bool _stepping; [Made("scratch of one step")] private float _dt;
 
     /// <summary>Counts in m3 since the war began: poured out of bodies, soaked into the soil, dried into stains, run into rivers, taken by <see cref="Take"/>, and lost because every tile was in use.</summary>
     public double Poured, Soaked, Dried, ToRiver, Taken, Lost;
@@ -66,7 +74,7 @@ public sealed class Liquid
     public int Steps { get; private set; }
     public double Seconds { get; private set; }
 
-    public Liquid(Earth earth) { _earth = earth; _flow = FlowPiece; _settle = SettlePiece; }
+    public Liquid(Earth earth) { _earth = earth; _look = LookPiece; _ground = GroundPiece; _flow = FlowPiece; _settle = SettlePiece; }
     /// <summary>For the loader only.</summary>
     private Liquid() : this(null!) { }
 
@@ -76,6 +84,9 @@ public sealed class Liquid
     public IReadOnlyList<Tile> Wet => _live;
     /// <summary>The soil tiles: soaked soil and dried stains.</summary>
     public IReadOnlyList<SoilTile> Soils => _soils;
+    /// <summary>v0.3.11 (liquid): the wet tile and the soil tile with this index (x, z of 32 m), or null (read between steps).</summary>
+    public Tile? WetAt(int tx, int tz) => _wet.TryGetValue(Key(tx, tz), out var t) ? t : null;
+    public SoilTile? SoilTileAt(int tx, int tz) => _soil.TryGetValue(Key(tx, tz), out var s) ? s : null;
     /// <summary>True while anything at all is wet.</summary>
     public bool Any => _live.Count > 0;
     /// <summary>Bodies pouring now.</summary>
@@ -161,6 +172,7 @@ public sealed class Liquid
     private void Add(float x, float z, float m3, byte kind)
     {
         int cx = CellOf(x), cz = CellOf(z); var t = TileFor(cx >> 5, cz >> 5); if (t is null) { Lost += m3; return; } var i = (cz & 31) << 5 | cx & 31; t.Touch(); Poured += m3; AddTo(t, i, m3, kind == Juice ? 1 : 0, 0);
+        if (!_stepping && (t.Ready >> GroupOf(i) & 1) == 0) TakeGround(t, GroupOf(i)); // v0.3.11: whoever asks before the next step finds its ground; inside a step GroundPiece does it
     }
 
     private static void AddTo(Tile t, int i, float m3, float share, float age)
@@ -177,7 +189,7 @@ public sealed class Liquid
     {
         if (_wet.TryGetValue(Key(tx, tz), out var t)) return t; if (_wet.Count >= Math.Max(1, _rules.MostTiles)) return null;
         t = _spare.Count > 0 ? _spare.Pop() : new Tile(); t.Touch(); t.X = tx; t.Z = tz; t.DryFor = 0; t.Edge = false; Array.Clear(t.Volume); Array.Clear(t.Share); Array.Clear(t.Age); Array.Clear(t.Kind);
-        Ground(t, 0, 0, Side - 1, Side - 1); _wet.Add(Key(tx, tz), t); _live.Add(t); t.Soil = SoilFor(tx, tz); return t;
+        t.Ready = 0; /* v0.3.11: its ground is taken where liquid comes near (GroundPiece) */ _wet.Add(Key(tx, tz), t); _live.Add(t); t.Soil = SoilFor(tx, tz); return t;
     }
 
     private SoilTile SoilFor(int tx, int tz)
@@ -185,6 +197,13 @@ public sealed class Liquid
         if (_soil.TryGetValue(Key(tx, tz), out var s)) return s; s = _spareSoil.Count > 0 ? _spareSoil.Pop() : new SoilTile(); s.Touch(); s.X = tx; s.Z = tz; s.Last = Steps; Array.Clear(s.Soaked); Array.Clear(s.Stain); Array.Clear(s.StainShare);
         _soil.Add(Key(tx, tz), s); _soils.Add(s); return s;
     }
+
+    private const int GroupCells = 8;
+    /// <summary>The square of 8 x 8 cells a cell lies in (0..15).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)] private static int GroupOf(int i) => i >> 8 << 2 | (i & 31) >> 3;
+    /// <summary>v0.3.11 (liquid): takes the ground of one square of 8 x 8 cells. Writes only this tile, so any thread may, each its own tile.</summary>
+    private void TakeGround(Tile t, int g) { int x0 = (g & 3) * GroupCells, z0 = (g >> 2) * GroupCells; Ground(t, x0, z0, x0 + GroupCells - 1, z0 + GroupCells - 1); t.Ready |= (ushort)(1 << g); }
+    private static bool LiesIn(Tile t, int g) { var at = ((g >> 2) << 5 | g & 3) << 3; for (var z = 0; z < GroupCells; z++, at += Side) if (t.Volume.AsSpan(at, GroupCells).ContainsAnyExcept(0f)) return true; return false; }
 
     /// <summary>Takes the ground of cells x0..x1, z0..z1 of a tile from the Earth: four heights, how readily the soil soaks, and whether water takes it.</summary>
     private void Ground(Tile t, int x0, int z0, int x1, int z1)
@@ -206,7 +225,13 @@ public sealed class Liquid
         if (_live.Count == 0) return; int cx0 = CellOf(x - reach), cx1 = CellOf(x + reach), cz0 = CellOf(z - reach), cz1 = CellOf(z + reach);
         for (var tz = cz0 >> 5; tz <= cz1 >> 5; tz++) for (var tx = cx0 >> 5; tx <= cx1 >> 5; tx++)
         {
-            if (!_wet.TryGetValue(Key(tx, tz), out var t)) continue; t.Touch(); Ground(t, Math.Max(0, cx0 - tx * Side), Math.Max(0, cz0 - tz * Side), Math.Min(Side - 1, cx1 - tx * Side), Math.Min(Side - 1, cz1 - tz * Side));
+            if (!_wet.TryGetValue(Key(tx, tz), out var t)) continue; t.Touch(); int x0 = Math.Max(0, cx0 - tx * Side), z0 = Math.Max(0, cz0 - tz * Side), x1 = Math.Min(Side - 1, cx1 - tx * Side), z1 = Math.Min(Side - 1, cz1 - tz * Side);
+            // v0.3.11 (liquid): at once only where liquid lies (somebody may ask how deep it is); the rest when liquid next comes near.
+            for (var gz = z0 >> 3; gz <= z1 >> 3; gz++) for (var gx = x0 >> 3; gx <= x1 >> 3; gx++)
+            {
+                var g = gz << 2 | gx; if (!LiesIn(t, g)) { t.Ready &= (ushort)~(1 << g); continue; } if ((t.Ready >> g & 1) == 0) { TakeGround(t, g); continue; }
+                Ground(t, Math.Max(x0, gx * GroupCells), Math.Max(z0, gz * GroupCells), Math.Min(x1, gx * GroupCells + GroupCells - 1), Math.Min(z1, gz * GroupCells + GroupCells - 1));
+            }
         }
     }
 
@@ -244,18 +269,22 @@ public sealed class Liquid
     /// <summary>One step of dt seconds (liquid.stepEvery ticks): spills and pourers poured, the liquid run, soaked, dried, run into rivers; tiles long dry let go.</summary>
     internal void Step(float dt, Crew? crew)
     {
-        _dt = dt; Steps++; Seconds += dt; Spills();
+        _dt = dt; Steps++; Seconds += dt; _stepping = true; Spills();
         for (var k = 0; k < _pourN; k++) { ref var p = ref _pour[k]; var much = p.Rate * MathF.Min(dt, p.Left); p.Left -= dt; Add(p.X, p.Z, much / 1000, p.Kind); if (p.Left <= 0) { _pour[k--] = _pour[--_pourN]; } }
-        if (_live.Count == 0) { Sweep(); return; }
-        // Neighbours where something can run over an edge; then everybody linked, touched before it changes, and the fires that reach it found.
-        for (var k = 0; k < _live.Count; k++) { var t = _live[k]; if (!t.Edge) continue; TileFor(t.X + 1, t.Z); TileFor(t.X - 1, t.Z); TileFor(t.X, t.Z + 1); TileFor(t.X, t.Z - 1); }
+        if (_live.Count == 0) { _stepping = false; Sweep(); return; }
+        // Neighbours where something can run over an edge (v0.3.11: over that edge, more than the film that stays where it is); then everybody linked, touched before it changes, and the fires that reach it found.
+        var film = _rules.Film / 1000;
+        for (var k = 0; k < _live.Count; k++)
+        {
+            var t = _live[k]; if (!t.Edge) continue; var v = t.Volume; bool e = false, w = false, n = false, s = false; for (var i = 0; i < Side; i++) { e |= v[i << 5 | 31] > film; w |= v[i << 5] > film; n |= v[31 << 5 | i] > film; s |= v[i] > film; }
+            if (e) TileFor(t.X + 1, t.Z); if (w) TileFor(t.X - 1, t.Z); if (n) TileFor(t.X, t.Z + 1); if (s) TileFor(t.X, t.Z - 1);
+        }
         foreach (var t in _live)
         {
             t.Touch(); t.Soil ??= SoilFor(t.X, t.Z); t.Soil.Touch(); t.E = Find(t.X + 1, t.Z); t.W = Find(t.X - 1, t.Z); t.N = Find(t.X, t.Z + 1); t.S = Find(t.X, t.Z - 1); t.HotN = 0;
             float x0 = t.X * Side, z0 = t.Z * Side; for (var h = 0; h < _hotN && t.HotN < t.Hot.Length; h++) { var f = _hot[h]; if (f.X >= x0 - f.Z && f.X <= x0 + Side + f.Z && f.Y >= z0 - f.Z && f.Y <= z0 + Side + f.Z) t.Hot[t.HotN++] = h; }
         }
-        if (crew is null) { for (var k = 0; k < _live.Count; k++) FlowPiece(k, 0); for (var k = 0; k < _live.Count; k++) SettlePiece(k, 0); }
-        else { crew.Run(_flow, _live.Count); crew.Run(_settle, _live.Count); }
+        All(_look, crew); All(_ground, crew); All(_flow, crew); All(_settle, crew); _stepping = false;
         var keep = MathF.Max(1, 60 / dt); // a tile dry for a minute is let go
         for (var k = _live.Count - 1; k >= 0; k--)
         {
@@ -264,6 +293,44 @@ public sealed class Liquid
             _wet.Remove(Key(t.X, t.Z)); _live[k] = _live[^1]; _live.RemoveAt(_live.Count - 1); t.Touch(); t.E = t.W = t.N = t.S = null; t.Soil = null; _spare.Push(t);
         }
         Sweep();
+    }
+
+    /// <summary>v0.3.11 (liquid): tiles a thread takes at a time.</summary>
+    private const int PieceTiles = 4;
+    private void All(Action<int, int> job, Crew? crew) { var n = (_live.Count + PieceTiles - 1) / PieceTiles; if (crew is not null) crew.Run(job, n); else for (var k = 0; k < n; k++) job(k, 0); }
+    private Span<Tile> Piece(int k) => CollectionsMarshal.AsSpan(_live).Slice(k * PieceTiles, Math.Min(PieceTiles, _live.Count - k * PieceTiles));
+
+    /// <summary>v0.3.11 (liquid): before a step, where liquid lies in each tile. A battlefield's tiles are dry but for a few metres: the rest of the step looks only there.</summary>
+    private void LookPiece(int piece, int worker)
+    {
+        foreach (var t in Piece(piece))
+        {
+            if (t.DryFor > 0) { if (t.Lying) { Array.Clear(t.Lies); t.Lying = false; } continue; } // nothing lay there after the last step, and nothing was poured since
+            var any = 0u; ref var v = ref MemoryMarshal.GetArrayDataReference(t.Volume);
+            for (var z = 0; z < Side; z++)
+            {
+                var m = 0u; for (var x = 0; x < Side; x += 8) m |= Vector256.GreaterThan(Vector256.LoadUnsafe(ref v, (nuint)(z * Side + x)), Vector256<float>.Zero).ExtractMostSignificantBits() << x;
+                t.Lies[z] = m; any |= m;
+            }
+            t.Lying = any != 0;
+        }
+    }
+
+    /// <summary>v0.3.11 (liquid): the cells of a tile something may lie on after this step (it lies there now, or beside it, also over the tile's edge), their ground taken where it wasn't yet.
+    /// Writes only this tile.</summary>
+    private void GroundPiece(int piece, int worker)
+    {
+        foreach (var t in Piece(piece))
+        {
+            Tile? e = t.E is { Lying: true } a ? a : null, w = t.W is { Lying: true } b ? b : null, n = t.N is { Lying: true } c ? c : null, s = t.S is { Lying: true } d ? d : null; t.Any = false; if (!t.Lying && e is null && w is null && n is null && s is null) continue;
+            var need = 0; var l = t.Lies;
+            for (var z = 0; z < Side; z++)
+            {
+                var m = l[z]; m |= m << 1 | m >> 1 | (z > 0 ? l[z - 1] : s is not null ? s.Lies[Side - 1] : 0) | (z < Side - 1 ? l[z + 1] : n is not null ? n.Lies[0] : 0); if (e is not null) m |= e.Lies[z] << 31; if (w is not null) m |= w.Lies[z] >> 31;
+                t.Gets[z] = m; if (m == 0) continue; t.Any = true; var row = z >> 3 << 2; if ((m & 0xFF) != 0) need |= 1 << row; if ((m & 0xFF00) != 0) need |= 2 << row; if ((m & 0xFF0000) != 0) need |= 4 << row; if (m >> 24 != 0) need |= 8 << row;
+            }
+            for (need &= ~t.Ready; need != 0; need &= need - 1) TakeGround(t, BitOperations.TrailingZeroCount(need));
+        }
     }
 
     private Tile? Find(int tx, int tz) => _wet.TryGetValue(Key(tx, tz), out var t) ? t : null;
@@ -284,30 +351,41 @@ public sealed class Liquid
 
     /// <summary>First half of a step, one tile: how much each cell gives each lower neighbour. Liquid runs from the higher top to the lower, at most a quarter of the difference to each
     /// (so it never rings), slower as it thickens; a film of liquid.film mm stays where it is. Writes only this tile's scratch.</summary>
-    private void FlowPiece(int k, int worker)
+    private void FlowPiece(int piece, int worker) { foreach (var t in Piece(piece)) Flow(t); }
+    private void Flow(Tile t)
     {
-        var t = _live[k]; var r = _rules; var v = t.Volume; var o = t.Out; var film = r.Film / 1000; var c0 = 0.25f * MathF.Min(1, MathF.Max(0, r.Pipe) * Pull * _dt); float from = r.SetsFrom, after = MathF.Max(r.SetsFrom + 0.01f, r.SetsAfter);
-        Array.Copy(t.Share, t.WasShare, Cells); Array.Copy(t.Age, t.WasAge, Cells); Span<float> f = stackalloc float[4];
-        for (var i = 0; i < Cells; i++)
+        // v0.3.11 (liquid): only cells where liquid lies can give; what others gave in the last step is wiped. The outcome is the same as looking at all of them.
+        if (!t.Lying && !t.Gave1) return; var r = _rules; var v = t.Volume; var o = t.Out; var film = r.Film / 1000; var c0 = 0.25f * MathF.Min(1, MathF.Max(0, r.Pipe) * Pull * _dt); float from = r.SetsFrom, after = MathF.Max(r.SetsFrom + 0.01f, r.SetsAfter);
+        Span<float> f = stackalloc float[4]; t.Gave1 = t.Lying;
+        for (var z = 0; z < Side; z++)
         {
-            var at = i * 4; o[at] = o[at + 1] = o[at + 2] = o[at + 3] = 0; var vol = v[i]; if (vol <= film) continue;
-            var top = LevelOf(t.Ground, i, vol, out var wa); var age = t.Age[i]; var thick = age <= from ? 1 : age >= after ? r.SetFlow : 1 + (r.SetFlow - 1) * (age - from) / (after - from); var c = c0 * thick; var sum = 0f;
-            for (var d = 0; d < 4; d++)
+            var lies = t.Lies[z]; for (var wipe = t.Gave[z] & ~lies; wipe != 0; wipe &= wipe - 1) { var at = (z << 5 | BitOperations.TrailingZeroCount(wipe)) * 4; o[at] = o[at + 1] = o[at + 2] = o[at + 3] = 0; }
+            t.Gave[z] = lies;
+            for (; lies != 0; lies &= lies - 1)
             {
-                f[d] = 0; var n = Next(t, i, d, out var j); if (n is null) continue; var low = LevelOf(n.Ground, j, n.Volume[j], out var wb); if (low >= top) continue; f[d] = c * (top - low) * MathF.Min(wa, wb); sum += f[d];
+                var i = z << 5 | BitOperations.TrailingZeroCount(lies); t.WasShare[i] = t.Share[i]; t.WasAge[i] = t.Age[i];
+                var at = i * 4; o[at] = o[at + 1] = o[at + 2] = o[at + 3] = 0; var vol = v[i]; if (vol <= film) continue;
+                var top = LevelOf(t.Ground, i, vol, out var wa); var age = t.Age[i]; var thick = age <= from ? 1 : age >= after ? r.SetFlow : 1 + (r.SetFlow - 1) * (age - from) / (after - from); var c = c0 * thick; var sum = 0f;
+                for (var d = 0; d < 4; d++)
+                {
+                    f[d] = 0; var n = Next(t, i, d, out var j); if (n is null) continue; var low = LevelOf(n.Ground, j, n.Volume[j], out var wb); if (low >= top) continue; f[d] = c * (top - low) * MathF.Min(wa, wb); sum += f[d];
+                }
+                if (sum <= 0) continue; var scale = MathF.Min(1, (vol - film) / sum); for (var d = 0; d < 4; d++) o[at + d] = f[d] * scale;
             }
-            if (sum <= 0) continue; var scale = MathF.Min(1, (vol - film) / sum); for (var d = 0; d < 4; d++) o[at + d] = f[d] * scale;
         }
     }
 
     /// <summary>Second half, one tile: what came in and went out, mixed by volume; then soaking, drying (faster for a film, and in fire) and rivers. Writes only this tile and its soil.</summary>
-    private void SettlePiece(int k, int worker)
+    private void SettlePiece(int piece, int worker) { foreach (var t in Piece(piece)) Settle(t); }
+    private void Settle(Tile t)
     {
-        var t = _live[k]; var r = _rules; var s = t.Soil!; var v = t.Volume; var o = t.Out; float film = r.Film / 1000, hours = _dt / 3600, minutes = _dt / 60; double dried = 0, soaked = 0, river = 0, rx = 0, rz = 0, rj = 0; bool any = false, edge = false;
-        for (var i = 0; i < Cells; i++)
+        if (!t.Any) /* v0.3.11 (liquid): nothing lies here and nothing comes in (GroundPiece) */ { t.Dried = t.Soaked = t.River = t.RiverX = t.RiverZ = t.RiverJuice = 0; t.Edge = false; return; } var r = _rules; var s = t.Soil!; var v = t.Volume; var o = t.Out; float film = r.Film / 1000, hours = _dt / 3600, minutes = _dt / 60; double dried = 0, soaked = 0, river = 0, rx = 0, rz = 0, rj = 0; bool any = false, edge = false;
+        for (var line = 0; line < Side; line++) for (var gets = t.Gets[line]; gets != 0; gets &= gets - 1)
         {
-            var at = i * 4; var keep = MathF.Max(0, v[i] - (o[at] + o[at + 1] + o[at + 2] + o[at + 3])); float inV = 0, inS = 0, inA = 0;
-            for (var d = 0; d < 4; d++) { var n = Next(t, i, d, out var j); if (n is null) continue; var q = n.Out[j * 4 + (d ^ 1)]; if (q <= 0) continue; inV += q; inS += q * n.WasShare[j]; inA += q * n.WasAge[j]; }
+            var i = line << 5 | BitOperations.TrailingZeroCount(gets); var at = i * 4; var keep = MathF.Max(0, v[i] - (o[at] + o[at + 1] + o[at + 2] + o[at + 3])); float inV = 0, inS = 0, inA = 0;
+            // What the four neighbours gave it: +x, -x, +z, -z, each by its opposite way out (v0.3.11: without asking for the tile where the neighbour is in this one).
+            int x = i & 31; if (x < 31) In(t, i + 1, 1, ref inV, ref inS, ref inA); else if (t.E is { } e) In(e, i - 31, 1, ref inV, ref inS, ref inA); if (x > 0) In(t, i - 1, 0, ref inV, ref inS, ref inA); else if (t.W is { } w) In(w, i + 31, 0, ref inV, ref inS, ref inA);
+            if (line < 31) In(t, i + Side, 3, ref inV, ref inS, ref inA); else if (t.N is { } n) In(n, i - Side * 31, 3, ref inV, ref inS, ref inA); if (line > 0) In(t, i - Side, 2, ref inV, ref inS, ref inA); else if (t.S is { } b) In(b, i + Side * 31, 2, ref inV, ref inS, ref inA);
             var nv = keep + inV; if (nv <= 0) { v[i] = 0; continue; }
             var share = (keep * t.WasShare[i] + inS) / nv; var age = (keep * t.WasAge[i] + inA) / nv + minutes;
             if (t.Water[i] != 0) { river += nv; rx += nv * (t.X * Side + (i & 31) + 0.5); rz += nv * (t.Z * Side + (i >> 5) + 0.5); rj += nv * share; v[i] = 0; continue; }
@@ -318,10 +396,13 @@ public sealed class Liquid
             var dry = MathF.Min(nv, r.Dry * (nv < film ? 5 : 1) * hot * hours / 1000); if (nv - dry < 1e-7f) dry = nv;
             if (dry > 0) { ref var stain = ref s.Stain[i]; var add = dry * 1000; s.StainShare[i] = (stain * s.StainShare[i] + add * share) / (stain + add); stain += add; nv -= dry; dried += dry; }
             v[i] = nv; t.Share[i] = share; t.Age[i] = age; t.Kind[i] = share >= 0.5f ? Juice : Blood;
-            if (nv > 0) { any = true; if (nv > film) { int x = i & 31, z = i >> 5; if (x == 0 || x == 31 || z == 0 || z == 31) edge = true; } }
+            if (nv > 0) { any = true; if (nv > film && (x == 0 || x == 31 || line == 0 || line == 31)) edge = true; }
         }
         t.Dried = dried; t.Soaked = soaked; t.River = river; t.RiverX = rx; t.RiverZ = rz; t.RiverJuice = rj; t.Any = any; t.Edge = edge;
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void In(Tile n, int j, int way, ref float v, ref float s, ref float a) { var q = n.Out[j * 4 + way]; if (q <= 0) return; v += q; s += q * n.WasShare[j]; a += q * n.WasAge[j]; }
 
     /// <summary>A few soil tiles a step: soaked soil dries back (liquid.soilDries mm an hour), stains fade over liquid.stainFades hours; clean soil with nothing wet on it is let go.</summary>
     private void Sweep()
