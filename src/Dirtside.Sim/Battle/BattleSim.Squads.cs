@@ -146,7 +146,8 @@ public sealed partial class BattleSim
             ref var b = ref _b[i]; ref var t = ref _task[i];
             if (!b.Able || b.Broken) { if (war && t.Duty == Duty.Help && b.Down && (uint)t.Other < (uint)_rescueBan.Length) _rescueBan[t.Other] = (int)_tick; /* M-g: his rescuer went down */ t.Duty = Duty.Hold; t.Other = -1; continue; }
             if (AloneTask(i, ref b, ref t, q)) continue; // v0.1.1 (A3.1): told alone, his own order (BattleSim.Orders.cs)
-            if (t.Duty == Duty.Help && !forced)
+            if (_w is not null) { if (!forced && (uint)i < (uint)_medicJob.Length && _medicJob[i] != MedFree && _medicFor[i] >= 0 && t.Duty == Duty.Help) continue; } // v0.3.9 (v039-medics): a medic at a job keeps it; who gets one is decided for all squads at once (War/BattleSim.War.Rescue.cs)
+            else if (t.Duty == Duty.Help && !forced)
             {
                 ref var v = ref _b[t.Other];
                 if (v.Down && !v.Stable && v.Act != Act.Dead && (b.Carries == t.Other || CountNear(v.X, v.Z, 7, Side.Bugs) == 0) && helpers < most)
@@ -184,7 +185,7 @@ public sealed partial class BattleSim
         var walled = q.Enter >= 0 && _w is not null; // in a bunker (Build 4, item 13): bugs near the walls don't stop the runner, only bugs attacking the bunker itself (BattleSim.War.Garrison.cs)
         var gunFires = false; if (q.SeenN > 0) for (var i = q.First; i < q.First + q.Count && !gunFires; i++) gunFires = _b[i].Able && !_b[i].Broken && _b[i].Role == Role.Gunner && _b[i].Rounds + _b[i].Mags > 0; // H8 step 8: then his mate stays with the gun
         if (q.Fetcher < 0 && !moving && (_w is null ? _dump > 0 : CanFetch(q)) && q.Ammo < s.LowAmmo && q.Able > 2 && (walled ? RunnerMayGo(q) : _w is null ? q.Inside == 0 : !InMelee(q))) { var best = -1; var rank = int.MaxValue; for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (!b.Able || b.Broken || b.Role is Role.Gunner or Role.Leader || _task[i].Duty == Duty.Help || b.Carries >= 0 || IsAlone(i) || gunFires && b.Role == Role.Assistant) continue; if (walled) { var r = RunnerRank(q, b); if (r < rank) { rank = r; best = i; } continue; } if (best < 0 || b.Role == Role.Assistant) best = i; } if (best >= 0) { q.Fetcher = best; _task[best].Duty = Duty.Fetch; fx.Decide(best, false, Choice.FetchAmmunition, Why.LowAmmunition, _dumpX, _dumpZ); } }
-        if (moving && q.Near > 0 || forced || q.Inside > 2 || helpers >= most) return; var reach = _d.People.RescueReach;
+        if (_w is not null || moving && q.Near > 0 || forced || q.Inside > 2 || helpers >= most) return; /* v0.3.9 (v039-medics): in a war each squad chose by itself here, so one man left without his squad drew a helper from every squad within 30 m */ var reach = _d.People.RescueReach;
         for (var v = 0; v < FirstBug && helpers < most; v++)
         {
             // Their own first of all, and others near by whose squad has nobody left to go.

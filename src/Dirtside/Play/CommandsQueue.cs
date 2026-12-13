@@ -56,7 +56,7 @@ public sealed partial class Commands
         if (_qN == 0) return; Array.Clear(_qSeen, 0, _qN); var wn = WarNow(c); var dt = Math.Max(0, wn - _qTickAt); _qTickAt = wn;
         foreach (ref readonly var b in c.Battle.Bodies)
         {
-            var k = QueueAt(b.Id); if (k < 0) continue; if (b.Act is Act.Dead or Act.Wounded || b.Broken || c.Battle.GroupOf(b.Id) is not (>= 0 and var g)) continue; _qSeen[k] = true; _qGroup[k] = g;
+            var k = QueueAt(b.Id); if (k < 0) continue; if ((b.Act == Act.Dead || b.Downed) || b.Broken || c.Battle.GroupOf(b.Id) is not (>= 0 and var g)) continue; _qSeen[k] = true; _qGroup[k] = g;
             var at = new Vector2((float)b.X, (float)b.Z); _qStill[k] = float.IsNaN(_qLast[k].X) || Vector2.Distance(at, _qLast[k]) > 0.05f ? 0 : _qStill[k] + dt; _qLast[k] = at;
             ref readonly var now = ref _qNow[k]; if (Endless(now.Kind)) continue;
             var there = !Walks(now.Kind) || now.Kind != OrderKind.Back && Vector2.Distance(at, new Vector2(now.X, now.Z)) < Arrived || _qStill[k] > StillFor && wn - _qSince[k] > StillFor;

@@ -697,6 +697,8 @@ PLACE_CLASS.update({k: "medium" for k in ("wall_crib_plated", "wall_crib_plated_
 PLACE_PIECES |= {"wall_crib_plated", "wall_crib_plated_dented", "wall_crib_plated_breached"}
 # v0.3.5 (v035-raid, tools/blender/war/build_crate.py cradle): the cradle (a young taken alive) and its ruin
 PLACE_CLASS.update({"cradle": "medium"})
+# v0.3.9 (v039-medics, tools/blender/war/build_crate.py stretcher): carried between two medics, drawn on its own (a piece: no ruin)
+PLACE_CLASS.update({"stretcher": "small"}); PLACE_PIECES |= {"stretcher"}
 WAR_JSON = os.path.join(PROJECT, "data", "battle", "war.json")
 
 

@@ -58,7 +58,7 @@ public sealed partial class Commands
         if (!signs && (_chosen.Count > 0 || _over >= 0 || _stripOver >= 0 || _handsN > 0)) foreach (ref readonly var b in c.Battle.Bodies)
         {
             // Item 24: a whole group's men, or only the men in hand; broken men have no circle (they can't be ordered until they steady).
-            if (b.Side != _me && !_bugs || b.Act == Act.Dead || b.Broken) continue; if (_handsN > 0 && b.Role == RoleHand) { if (HandAt(b.Id) >= 0) Halo(c, ui, b, 0.55f, White, 2.2f); continue; } /* v0.3.2 (v032-workers): the labourers in hand */ var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g) && (!Partial(g) || ManAt(b.Id) >= 0); if (!mine && g != _over && g != _stripOver) continue; var ring = Halo(c, ui, b, 0.55f, b.Act == Act.Wounded ? Red with { W = 0.6f } : mine ? White : Quiet, mine ? 2.2f : 1.5f);
+            if (b.Side != _me && !_bugs || b.Act == Act.Dead || b.Broken) continue; if (_handsN > 0 && b.Role == RoleHand) { if (HandAt(b.Id) >= 0) Halo(c, ui, b, 0.55f, White, 2.2f); continue; } /* v0.3.2 (v032-workers): the labourers in hand */ var g = c.Battle.GroupOf(b.Id); var mine = _chosen.Contains(g) && (!Partial(g) || ManAt(b.Id) >= 0); if (!mine && g != _over && g != _stripOver) continue; var ring = Halo(c, ui, b, 0.55f, b.Downed ? Red with { W = 0.6f } : mine ? White : Quiet, mine ? 2.2f : 1.5f);
             if (mine && (uint)g < (uint)_footN.Length && float.IsFinite(ring.Y)) { _footN[g]++; _footX[g] += ring.X; _footY[g] = MathF.Max(_footY[g], ring.Y); } // v0.1.4 (note 3): the health bar stands under the rings
             if (mine && (uint)g < (uint)_headN.Length && Head(c, b) is { } head) { _headN[g]++; _headX[g] += head.X; _headY[g] = MathF.Min(_headY[g], head.Y); } // v0.1.1b (note 37): the label stands over the heads
         }
@@ -93,16 +93,16 @@ public sealed partial class Commands
     }
     /// <summary>Experience and officer, as the rules tell them (Steady.cs). Only for soldiers in a war (the old battle has none of it); guns and bugs say nothing.</summary>
     private bool _atWar;
-    private string Grade(in GroupInfo g) => !_atWar || g.Kind is not (GroupKind.Squad or GroupKind.Engineers or GroupKind.Vehicle) || g.Side != Side.Humans ? "" : (g.Skill >= 0.67f ? ", veterans" : g.Skill >= 0.34f ? ", seasoned" : ", green") + (g.Officer ? ", officer" : "");
+    private string Grade(in GroupInfo g) => !_atWar || g.Kind is not (GroupKind.Squad or GroupKind.Engineers or GroupKind.Medics or GroupKind.Vehicle) || g.Side != Side.Humans ? "" : (g.Skill >= 0.67f ? ", veterans" : g.Skill >= 0.34f ? ", seasoned" : ", green") + (g.Officer ? ", officer" : "");
     /// <summary>With many in hand the labels would lie over each other: only the number and what they do. The strip has the rest.</summary>
     /// v0.1.3 (#18, #39; the owner: no text for what the player sees at a glance): no count of men in any tag; the men are there to see, the card's bar says how many still stand.
     private string Short(int i) { ref var g = ref _g[i]; ref var l = ref _shorts[i]; if (l.Text is null || l.Doing != g.Doing || l.Number != g.Number) l = (g.Doing, g.Number, $"{NameOf(g)}: {g.Doing}"); /* v0.1.8 (ui, item 2): "Squad 1: Firing", not a bare "1:" */ return l.Text; }
     private readonly (string Doing, int Number, string Text)[] _shorts = new (string, int, string)[512];
-    private string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Nest", GroupKind.Vehicle => $"Vehicle {g.Number + 1}", GroupKind.Plough => Pick(PloughNames, g.Number), GroupKind.Engineers => g.Team is > 0 and var t ? Pick(TeamNames, t - 1) : "Engineer team", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
+    private string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Nest", GroupKind.Vehicle => $"Vehicle {g.Number + 1}", GroupKind.Plough => Pick(PloughNames, g.Number), GroupKind.Engineers => g.Team is > 0 and var t ? Pick(TeamNames, t - 1) : "Engineer team", GroupKind.Medics => g.Team is > 0 and var mt ? Pick(MedicNames, mt - 1) : "Medic team", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
 
     // ---- Note 10 (v0.1.1): "Engineer team N". N is the rules' own (GroupInfo.Team, given once when the team is raised, saved with the war): if team 2 falls, team 3 stays team 3,
     // and after a load every team keeps its number (owed-rules). 0: not a team.
-    private static readonly string[] TeamNames = Enumerable.Range(1, 512).Select(n => $"Engineer team {n}").ToArray(), TeamShort = Enumerable.Range(1, 512).Select(n => $"E{n}").ToArray();
+    private static readonly string[] TeamNames = Enumerable.Range(1, 512).Select(n => $"Engineer team {n}").ToArray(), TeamShort = Enumerable.Range(1, 512).Select(n => $"E{n}").ToArray(), MedicNames = Enumerable.Range(1, 512).Select(n => $"Medic team {n}").ToArray(), MedicShort = Enumerable.Range(1, 512).Select(n => $"M{n}").ToArray(); // v0.3.9 (v039-medics)
     private static readonly string[] SquadNames = Enumerable.Range(1, 256).Select(n => $"Squad {n}").ToArray(), Numbers = Enumerable.Range(0, 1000).Select(n => n.ToString()).ToArray();
     private static string Num(int n) => (uint)n < 1000 ? Numbers[n] : n.ToString();
 
@@ -269,7 +269,7 @@ public sealed partial class Commands
     private void Card(IUi ui, in GroupInfo g, Vector2 at, Vector2 size, string picture = "")
     {
         var mine = _chosen.Contains(g.Number); if (mine) ui.Box(at - new Vector2(2, 2), size + new Vector2(4, 4), Partial(g.Number) ? Quiet : White, 4); /* men of it in hand: a faint frame */ ui.Box(at, size, mine ? new Vector4(0.03f, 0.028f, 0.025f, 1) : g.Number == _stripOver ? new Vector4(0.06f, 0.06f, 0.06f, 0.85f) : Dark, 3);
-        ui.Box(at, new Vector2(size.X, 3), State(g)); var name = Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : g.Kind == GroupKind.Vehicle ? Pick(GtNames, g.Number) : g.Kind == GroupKind.Plough ? Pick(PlNames, g.Number) : g.Kind == GroupKind.Engineers && g.Team > 0 ? Pick(TeamShort, g.Team - 1) : g.Kind == GroupKind.Household ? Num(g.Number - _firstNest + 1) /* v0.2.1: a nest's own count from 1 */ : Num(g.Number + 1);
+        ui.Box(at, new Vector2(size.X, 3), State(g)); var name = Guns(g) ? g.Kind == GroupKind.Howitzers ? "Guns" : "Mort" : g.Kind == GroupKind.Vehicle ? Pick(GtNames, g.Number) : g.Kind == GroupKind.Plough ? Pick(PlNames, g.Number) : g.Kind == GroupKind.Engineers && g.Team > 0 ? Pick(TeamShort, g.Team - 1) : g.Kind == GroupKind.Medics && g.Team > 0 ? Pick(MedicShort, g.Team - 1) : g.Kind == GroupKind.Household ? Num(g.Number - _firstNest + 1) /* v0.2.1: a nest's own count from 1 */ : Num(g.Number + 1);
         var real = ui as Ui; var x = 4f; if (real is not null && picture != "" && real.HasIcon(picture)) { real.Icon(picture, at + new Vector2(2, 3), 16); x = 20; }
         ui.TextAt(at + new Vector2(x, 4), name, g.Player && _me == Side.Humans ? Orange : White, 13); /* v0.2.1: every nest of a war is the cheat's "Player"; the bug player's are simply theirs */ var count = Num(g.Able); var countAt = size.X - 4 - (real?.Measure(count, 13) ?? count.Length * 7.5f); ui.TextAt(at + new Vector2(countAt, 4), count, White, 13);
         // v011b note 38: the number key it is on (Ctrl+1 makes "Squad 14", on key 1), in amber between its name and its count, where it fits.
@@ -286,7 +286,7 @@ public sealed partial class Commands
     /// <summary>v0.1.1b (note 3): a group's picture on the icon sheet: the rifleman for a rifle squad (the owner: one rifleman), the Engineers, the Construction Vehicle, each vehicle its own, a gun.</summary>
     private string KindPicture(PlayContext c, in GroupInfo g) => g.Kind switch
     {
-        GroupKind.Squad => "card.make.squad", GroupKind.Household => "card.bug.hurrier" /* v0.2.1: the bug player's nests */, GroupKind.Engineers => "card.make.engineers", GroupKind.Plough => "card.make.plough", GroupKind.Howitzers => "good.howitzer", GroupKind.Mortars => "good.mortar",
+        GroupKind.Squad => "card.make.squad", GroupKind.Household => "card.bug.hurrier" /* v0.2.1: the bug player's nests */, GroupKind.Engineers => "card.make.engineers", GroupKind.Medics => "card.make.medics", GroupKind.Plough => "card.make.plough", GroupKind.Howitzers => "good.howitzer", GroupKind.Mortars => "good.mortar",
         GroupKind.Vehicle => VehicleOf(c, g.Number) switch { 1 => "card.recipe.gun_truck", 2 => "card.recipe.gun_tank", 3 => "card.recipe.ox", 4 => "card.recipe.thatch" /* v0.3.4 (v034-thatch) */, _ => "card.make.transport" }, _ => "",
     };
     private static readonly string[] GtNames = Enumerable.Range(1, 256).Select(n => $"GT{n}").ToArray(), PlNames = Enumerable.Range(1, 256).Select(n => $"CV{n}").ToArray(), Times = Enumerable.Range(0, 129).Select(n => $"x{n}").ToArray(), PloughNames = Enumerable.Range(1, 256).Select(n => $"Construction Vehicle {n}").ToArray();

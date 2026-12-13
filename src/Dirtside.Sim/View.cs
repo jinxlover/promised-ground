@@ -160,6 +160,8 @@ public struct BodyView
     /// <summary>v039-medics: what is seen on him (<see cref="BodyMarks"/>). Helper, Helper2: the bodies that drag or carry him, -1 none; they mean something only while Marks says Dragged or
     /// OnStretcher.</summary>
     public BodyMarks Marks; public int Helper, Helper2;
+    /// <summary>v0.3.9 (v039-medics): a man who is down, whatever he does there (lying, crawling, calling, bandaging himself, dragged or carried).</summary>
+    public readonly bool Downed => Act is Act.Wounded or Act.CallMedic or Act.Dragged or Act.OnStretcher || (Marks & (BodyMarks.CallsMedic | BodyMarks.Dragged | BodyMarks.OnStretcher)) != 0;
     /// <summary>v039-temper: the rank he has earned, 0 none (his veterancy is <see cref="Level"/>).</summary>
     public byte Rank;
 }

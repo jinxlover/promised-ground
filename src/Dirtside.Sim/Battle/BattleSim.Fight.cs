@@ -22,9 +22,9 @@ public sealed partial class BattleSim
                 case FxKind.Burst: Blast(f.X, f.Z, f.Y, Rocket, f.A, f.B, f.At); break;
                 case FxKind.Spray: Lob(f); break;
                 case FxKind.Flame: Gout(f); break;
-                case FxKind.Pick: { ref var v = ref _b[f.B]; if (v.Carrier < 0 && !v.Gone && OnTheGround(v) && _b[f.A].Able && _b[f.A].Carries < 0) { v.Carrier = f.A; _b[f.A].Carries = f.B; v.InTrench = false; } break; }
+                case FxKind.Pick: { ref var v = ref _b[f.B]; if (v.Carrier < 0 && !v.Gone && OnTheGround(v) && _b[f.A].Able && _b[f.A].Carries < 0) { v.Carrier = f.A; _b[f.A].Carries = f.B; v.InTrench = false; if (_b[f.A].Side == Side.Humans) v.Helper = f.A + 1; /* v0.3.9 (v039-medics): who has him by the collar */ } break; }
                 case FxKind.Put: Put(f.A); break;
-                case FxKind.Heal: { ref var v = ref _b[f.B]; if (v.Down && !v.Stable && v.Killer == 0) { v.Stable = true; v.Work = 0; v.Hp = 30; Tally.Bandaged++; Fear(v.Group, v.X, v.Z, -5); } break; }
+                case FxKind.Heal: { ref var v = ref _b[f.B]; if (v.Down && !v.Stable && v.Killer == 0) { v.Stable = true; v.Work = 0; v.Hp = 30; v.Marks |= BodyMarks.Bandaged; /* v0.3.9 (v039-medics): it stays on him */ Tally.Bandaged++; Fear(v.Group, v.X, v.Z, -5); } break; }
                 case FxKind.Bank: GroundMound(f.X, f.Z, f.P, f.Q, _b[f.A].Side); _h.Add(new Happening(HappeningKind.Ground, 0.5f, _b[f.A].Id, -1, (ushort)GroundShape.Mound, f.X, f.Z, f.Q, default, f.P)); break;
                 case FxKind.Home: { ref var b = ref _b[f.A]; if (b.Carries >= 0) { if (_b[b.Carries].Side == Side.Humans) Tally.PeopleCarried++; if (_w is not null) { BroughtHome(f.A, b.Carries); CarriedDanger(b.Carries); /* v0.3.1 (v031-bugmove, 03 B.1): the carried dead teach the living */ } _b[b.Carries].Gone = true; _b[b.Carries].Carrier = -1; b.Carries = -1; b.Load = 0; Tally.CarriedHome++; } if (f.W == 1) { b.Gone = true; b.Under = (int)f.P; b.VX = b.VZ = 0; } break; }
                 case FxKind.Box: if (_w is not null) { TakeBox(f.A); break; } if (_dump > 0 && _b[f.A].Load == 0) { _dump--; _b[f.A].Load = 1; _places[_tubes.Length].Full = _dump / (float)_d.Squads.DumpLoads; _places[_tubes.Length].Holds = new Cargo(1, (ushort)_dump); } break;
@@ -43,7 +43,7 @@ public sealed partial class BattleSim
         }
     }
 
-    private void Put(int carrier) { ref var c = ref _b[carrier]; if (c.Carries < 0) return; ref var v = ref _b[c.Carries]; v.Carrier = -1; var node = _g.NodeOn(v.X, v.Z); if (v.Act != Act.Dead && node != Footing.Nowhere && c.InTrench) { v.InTrench = true; v.Node = node; } c.Carries = -1; c.Load = 0; if (v.Act != Act.Dead) Tally.Rescued++; }
+    private void Put(int carrier) { ref var c = ref _b[carrier]; if (c.Carries < 0) return; ref var v = ref _b[c.Carries]; v.Carrier = -1; v.Helper = v.Helper2 = 0; var node = _g.NodeOn(v.X, v.Z); if (v.Act != Act.Dead && node != Footing.Nowhere && c.InTrench) { v.InTrench = true; v.Node = node; } c.Carries = -1; c.Load = 0; if (v.Act != Act.Dead) Tally.Rescued++; }
 
     private static float Plates(in Body b, int part) => part is >= 6 and <= 10 && (b.PartsLost & 1 << part) != 0 ? 0.3f : 1;
 
@@ -126,7 +126,7 @@ public sealed partial class BattleSim
     {
         HarmIs(i, harm); ref var b = ref _b[i]; if (harm is LossCause.Bites or LossCause.BugFire or LossCause.BugSpit && b.Side == Side.Humans && (uint)b.Group < (uint)_squads.Length) _squads[b.Group].HurtAt = (int)_tick; /* v0.3.9 (v039-orders) */ if (_on != 0) { if (On(CheatKind.OursLive)) { b.Hurt = 1; return; } if (On(CheatKind.OneHit)) { Kill(i, push, torn, at, cause); return; } }
         var fresh = b.Hurt <= 0 && _w is not null; if (b.Kit != 0 || b.Level > 0) damage /= 1 + ArmourOf(b, push); /* shell plate, the veteran's slabs, front and sides (BattleSim.War.Kit.cs) */ b.Hp -= damage; b.Hurt = 1; b.Nerve -= damage * 0.15f; Spilled(b, damage); /* Build 5: the wound spills (BattleSim.Liquid.cs) */
-        if (b.Hp > 0) { if (fresh) b.Xp += _d.Veterancy.Wound; return; } /* a wound lived through (not one within a second of the last) */ if (b.Role == Role.Driver) { Kill(i, push, 1, at, cause); return; }
+        if (b.Hp > 0) { if (fresh) { b.Xp += _d.Veterancy.Wound; if (_w is not null && b.Leg != 1 && b.Side == Side.Humans && b.Role is not (Role.Driver or Role.Hand) && b.Dice.Chance(_d.Medics.LegShare)) b.Leg = 1; /* v0.3.9 (v039-medics): in the leg */ } return; } /* a wound lived through (not one within a second of the last) */ if (b.Role == Role.Driver) { Kill(i, push, 1, at, cause); return; }
         if (b.Down) { Tally.DownKilled++; Kill(i, push, torn, at, cause); return; }
         if (b.Downs >= 2 || !b.Dice.Chance(downShare) || damage > b.Full * 2.2f) { Kill(i, push, torn, at, cause); return; }
         if (fresh) b.Xp += _d.Veterancy.Wound; b.Heavy = !b.Dice.Chance(_d.Medics.Light); /* Build 5 (C0, C2): the wound roll, light or heavy; the men track builds what follows */ b.Hp = 50; b.Bleed = _d.People.Bleed * b.Dice.Range(0.7f, 1.3f); GoesDown(i, ref b);
@@ -135,7 +135,7 @@ public sealed partial class BattleSim
     /// <summary>A man goes down (from HurtPerson, and v031-melee: a limb torn off): down, counted, his squad afraid, what he carried put down. No die-instead roll here.</summary>
     private void GoesDown(int i, ref Body b)
     {
-        b.Down = true; b.Downs++; Tally.WentDown++; b.Stable = false; b.Up = false; b.Work = 0; Do(ref b, Act.Wounded); b.VX = b.VZ = 0; if (b.Carries >= 0) Put(i); b.Load = 0; Fear(b.Group, b.X, b.Z, b.Role == Role.Leader ? _d.People.LeaderDown * 0.7f : _d.People.MateDown * 0.8f);
+        if (_w is not null) { if (b.Leg == 0 && b.Dice.Chance(_d.Medics.LegShare)) b.Leg = 1; b.Crawl = 0; if ((uint)i < (uint)_sgSelf.Length) _sgSelf[i] = 0; } /* v0.3.9 (v039-medics) */ b.Down = true; b.Downs++; Tally.WentDown++; b.Stable = false; b.Up = false; b.Work = 0; Do(ref b, Act.Wounded); b.VX = b.VZ = 0; if (b.Carries >= 0) Put(i); b.Load = 0; Fear(b.Group, b.X, b.Z, b.Role == Role.Leader ? _d.People.LeaderDown * 0.7f : _d.People.MateDown * 0.8f);
     }
 
     // ---- v031-melee (plan 07 B): small bugs' own weapons, torn limbs on the living, the snapped weapon, the stagger; the charge's bow wave.

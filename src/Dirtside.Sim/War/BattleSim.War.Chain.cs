@@ -148,7 +148,7 @@ public sealed partial class BattleSim
     /// <summary>The last soldier of his squad on his feet comes out of hospital: back to his group when a sergeant leads it, else he forms up in the yard (then the nearest sergeant, or a reserve).</summary>
     private void FormUp(Squad q, Structure s)
     {
-        ChainSize(); if (q.Band >= 0 && GroupLed(q)) { var (x, z) = MidOf(_squads[q.Band] is var g && Standing(g) > 0 && g != q ? g : q); if (g != q) { WalkTo(q, x, z, false); return; } } ToYard(q, s.Stands ? s : null, false);
+        ChainSize(); if (q.Band >= 0 && GroupLed(q)) { var (x, z) = MidOf(_squads[q.Band] is var g && Standing(g) > 0 && g != q ? g : q); if (g != q) { WalkTo(q, x, z, false); return; } } ToYard(q, s.Stands && KindOf(s).Does == Purpose.Hospital ? s : null, false);
     }
 
     // ---- the hooks of an order and of the card

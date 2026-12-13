@@ -232,6 +232,21 @@ def make_engineers():
     make_labourers(); _shovel((0.45, 0, -0.75)); _pick((0.35, 0, 0.9))
 
 
+def make_medics():
+    """v0.3.9 (v039-medics): the Medic team: two of them, and between them a stretcher stood upright, its two poles above their heads and the white square with the
+    orange open hand on it (GAME_BIBLE 8.3)."""
+    load("soldier_rifle", (0.0, 0, -0.78), yaw=-8); load("soldier_rifle", (0.0, 0, 0.78), yaw=8)
+    ash, sack, iron = paint("ash", (0.20, 0.11, 0.045)), paint("sacking", (0.20, 0.14, 0.075), 0.95), paint("feet", (0.2, 0.2, 0.21), 0.45, 0.6); x, z = -0.05, 0.0
+    for s in (-1, 1): rod((x, 0.0, z + s * 0.28), (x - 0.12, 2.6, z + s * 0.28), 0.024, ash)
+    for y in (0.42, 2.2): rod((x - 0.046 * y, y, z - 0.28), (x - 0.046 * y, y, z + 0.28), 0.013, iron)
+    sheet = box((x - 0.06, 1.31, z), (0.008, 0.92, 0.27), sack); sheet.rotation_euler = (0, -math.radians(2.64), 0)
+    white, orange = paint("square", (0.82, 0.80, 0.72), 0.9), paint("hand", (0.80, 0.22, 0.02), 0.8); f = x - 0.035
+    box((f, 1.62, z), (0.012, 0.25, 0.25), white); f += 0.02
+    box((f, 1.55, z), (0.008, 0.085, 0.09), orange)
+    for i in range(4): box((f, 1.70 + (0.012 if i in (1, 2) else 0), z - 0.069 + i * 0.046), (0.008, 0.075, 0.016), orange)
+    t = box((f, 1.585, z + 0.125), (0.008, 0.062, 0.018), orange); t.rotation_euler = (math.radians(-40), 0, 0)
+
+
 def wheels(v, hull, flat=()):
     """v0.1.2 (vehiclelook): a truck's or the Sower's wheels, their own pieces now (the sidecar's wheel_pieces): the left model at each wheel, turned half round on the right."""
     w = v.get("wheel_pieces")
@@ -257,7 +272,7 @@ EARTH = (0.24, 0.17, 0.10)
 STEEL, YELLOW, SOOT = (0.33, 0.34, 0.36), (0.85, 0.62, 0.05), (0.06, 0.055, 0.05)
 
 
-PICTURES = {f.__name__.replace("_", ".", 1): f for f in [make_squad, make_engineers, make_labourers, make_officer, recipe_gun_truck, recipe_ox]}
+PICTURES = {f.__name__.replace("_", ".", 1): f for f in [make_squad, make_engineers, make_medics, make_labourers, make_officer, recipe_gun_truck, recipe_ox]}
 
 
 def v012_cards():

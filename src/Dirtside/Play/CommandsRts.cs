@@ -19,7 +19,7 @@ public sealed partial class Commands
     private readonly int[] _rideG = new int[128], _rideId = new int[128]; private int _rideN;
     private readonly Vector2[] _barAt = new Vector2[512]; private readonly float[] _barShare = new float[512]; private readonly int[] _barOrder = new int[512];
 
-    private static bool Barred(in GroupInfo g) => g.Side == _me && g.Able > 0 && (g.Kind is GroupKind.Squad or GroupKind.Engineers or GroupKind.Vehicle or GroupKind.Howitzers or GroupKind.Mortars or GroupKind.Plough || g.Kind == GroupKind.Household && _me == Side.Bugs); // v0.2.1: the bug player's nests too
+    private static bool Barred(in GroupInfo g) => g.Side == _me && g.Able > 0 && (g.Kind is GroupKind.Squad or GroupKind.Engineers or GroupKind.Medics or GroupKind.Vehicle or GroupKind.Howitzers or GroupKind.Mortars or GroupKind.Plough || g.Kind == GroupKind.Household && _me == Side.Bugs); // v0.2.1: the bug player's nests too
     /// <summary>v0.1.4 (note 3): a group's health bar shows only while Alt is held and only when the group is in hand.</summary>
     public static bool BarShows(bool alt, bool inHand, in GroupInfo g) => alt && inHand && Barred(g);
 

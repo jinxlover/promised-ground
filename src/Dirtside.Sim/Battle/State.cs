@@ -63,6 +63,9 @@ internal struct Body
     public BodyMarks Marks; public int Helper, Helper2;
     /// <summary>v039-temper: the rank he has earned and his temper, 0 none given yet. v039-think: why he made his last choice.</summary>
     public byte Rank, Temper; public Why Because; /* v039-think: what that choice was, and its tick */ public Choice Did; public int DidAt;
+    /// <summary>v039-medics. Leg: 0 sound, 1 wounded and not bound, 2 bound and limping until LimpUntil (a tick). Crawl: since he went down 0 not looked for cover yet, 1 crawling to CoverX, CoverZ,
+    /// 2 there or none. ActsMedic: he has the kit only while the squad's medic is away in a bed; RoleWas: his job before.</summary>
+    public byte Leg, Crawl; public int LimpUntil; public float CoverX, CoverZ; public bool ActsMedic; public Role RoleWas;
     public int Node; public float X, Z, VX, VZ, Yaw, AimYaw, ActTime, Hp, Full, Pace, Skill, WX, WZ; public ushort PartsLost; public Dice Dice;
     /// <summary>Build 4, thrown by a blast: speed upwards (m/s) and height above the ground (m); 0 when on the ground (the blast-rules track). AimPitch: the gun's or rifle's elevation while driven by hand.</summary>
     public float VY, Air, AimPitch;

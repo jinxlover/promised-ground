@@ -112,6 +112,8 @@ internal sealed class WarState(WarSetup setup, Planet planet, Footing g, ILand l
     public readonly Wreck[] Wrecks = new Wreck[MostWrecks]; public int WreckCount, NextWreck = 1; public const int MostWrecks = 256;
     /// <summary>v0.1.1 (owed-rules): Engineers teams raised in this war so far; the next is "Engineer team TeamsMade + 1". Saved, so numbers go on after a load.</summary>
     public int TeamsMade;
+    /// <summary>v0.3.9 (v039-medics): the same for Medic teams, with their own numbers.</summary>
+    public int MedicTeamsMade;
     // ---- v0.3.2 (contract). Each owned by the track named. Saved.
     /// <summary>v032-workers (G20): each research's progress (0..1) and whether its price was paid, by make number, kept when it is moved behind another. Sized to the makes on first use
     /// (an old save: empty until then).</summary>
@@ -187,10 +189,11 @@ public sealed partial class BattleSim
     private int FreeHouse() { for (var pass = 0; pass < 2; pass++) foreach (var h in _houses) if (pass == 0 ? h.Used == 0 : Empty(h.First, h.Count)) { h.Used = h.Start = 0; return h.I; } return -1; }
 
     /// <summary>New soldiers or Engineers stand at a place, armed and ready. The squad's number, or -1: no room. This is how the ship delivers.</summary>
+    private int TeamNumber(Trade trade) => _w is null ? 0 : trade == Trade.Engineers ? ++_w.TeamsMade : trade == Trade.Medics ? ++_w.MedicTeamsMade : 0;
     private int RaiseSquad(Trade trade, int many, float x, float z)
     {
-        var k = FreeSquad(); if (k < 0) return -1; var q = _squads[k]; LeaveBand(q); many = Math.Min(many, q.Count); q.Trade = trade; q.Team = trade == Trade.Engineers && _w is not null ? ++_w.TeamsMade : 0; /* owed-rules: a team's number, kept after a load */ q.Site = -1; q.Way = q.Kills = 0; q.HoldFire = false; q.Shape = Formation.Line; q.Fetcher = -1; q.Player = true; q.SeenN = q.Able = q.Fit = 0; Fresh039(q); FreshMind(q); MenIn(q, MixedMen, 0, many, x, z);
-        for (var m = 0; m < many; m++) if (trade == Trade.Engineers || m == 5) _b[q.First + m].Role = Role.Engineer; q.Order = Order.Hold; return k;
+        var k = FreeSquad(); if (k < 0) return -1; var q = _squads[k]; LeaveBand(q); many = Math.Min(many, q.Count); q.Trade = trade; q.Team = TeamNumber(trade); /* owed-rules: a team's number, kept after a load */ q.Site = -1; q.Way = q.Kills = 0; q.HoldFire = false; q.Shape = Formation.Line; q.Fetcher = -1; q.Player = true; q.SeenN = q.Able = q.Fit = 0; Fresh039(q); FreshMind(q); MenIn(q, MixedMen, 0, many, x, z);
+        for (var m = 0; m < many; m++) if (trade == Trade.Medics) Become(ref _b[q.First + m], Role.Medic); /* v0.3.9 (v039-medics): a Medic team is medics only */ else if (trade == Trade.Engineers || m == 5) _b[q.First + m].Role = Role.Engineer; q.Order = Order.Hold; return k;
     }
 
     /// <summary>A whole household stands at a place and waits there. Its number, or -1: no room. This is how the Hive delivers. Seam: its shell (<see cref="BattleData.Shells"/>).

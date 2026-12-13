@@ -250,7 +250,7 @@ public sealed partial class BattleSim
     /// AI commander or the computer player runs is sent back by the commander (its seat), which keeps the rest of its line.</summary>
     private void Hopeless(Squad q)
     {
-        var sc = _d.SelfCare; if (sc is null || q.Able == 0 || q.Holds || q.Forced || q.Enter >= 0 || q.Truck >= 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers) || _w is null && !q.Player) return; // the first battle's own commander keeps its squads
+        var sc = _d.SelfCare; if (sc is null || q.Able == 0 || q.Holds || q.Forced || q.Enter >= 0 || q.Truck >= 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || _w is null && !q.Player) return; // the first battle's own commander keeps its squads
         if (q.WantsBack && q.Order != Order.FallBack && _tick - _fellAt[q.I] >= sc.Rest * ISimView.TicksPerSecond) { q.WantsBack = false; AideBack(q.I, 0); } // the commander may use it again
         if (q.Band >= 0 && q.Band != q.I || q.Order is Order.Reinforce or Order.Counter or Order.FallBack || _tick - _fellAt[q.I] < sc.Rest * ISimView.TicksPerSecond) return;
         if (_steerI >= 0 && (q.I == _steerGroup || q.Band >= 0 && _steerGroup >= 0 && _squads[_steerGroup].Band == q.Band)) return;

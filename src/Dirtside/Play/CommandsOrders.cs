@@ -124,7 +124,7 @@ public sealed partial class Commands
     {
         if (!Loose(c)) return; _shape = shape == _shape ? null : shape; c.Deeds.Did("formation " + (_shape is { } f ? f.ToString().ToLowerInvariant() : "auto")); Say(_shape is { } s ? $"Formation: {s.ToString().ToLowerInvariant()}" : "Formation: Auto");
         if (_hand is Hand.Right or Hand.Armed) return; _planN = 0;
-        foreach (var k in _chosen) if (Find(k) is >= 0 and var i && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers && (_g[i].Doing is "Holding" or "Firing" or "Digging in" || FightsInPlace(_g[i].Doing)) && _planN < _plan.Length) _plan[_planN++] = new Order(OrderKind.Move, k, _g[i].X, _g[i].Z, Shape: ShapeNow); // v0.3.2 (join review): the sergeant's drill words for a squad fighting where it stands stand in for "Firing"
+        foreach (var k in _chosen) if (Find(k) is >= 0 and var i && _g[i].Kind is GroupKind.Squad or GroupKind.Engineers or GroupKind.Medics && (_g[i].Doing is "Holding" or "Firing" or "Digging in" || FightsInPlace(_g[i].Doing)) && _planN < _plan.Length) _plan[_planN++] = new Order(OrderKind.Move, k, _g[i].X, _g[i].Z, Shape: ShapeNow); // v0.3.2 (join review): the sergeant's drill words for a squad fighting where it stands stand in for "Firing"
         if (_planN > 0) { Ghosts(c); SendPlan(c, quiet: true); }
     }
 
@@ -190,7 +190,7 @@ public sealed partial class Commands
         var again = _now - _rightAt < ForceWindow(c) && Vector2.Distance(input.Mouse, _rightPos) <= ForcePixels(c); /* v0.3.9 (v039-orders): two quick clicks on two places are two orders */ _rightAt = _now; _rightPos = input.Mouse; if (!Loose(c)) return; _force = again; // item 24: loose men split off now; a double right-click forces the order, the new squad's if they were just split (0.35 s)
         if (_menN == 0 && _now - _splitAt < ForceWindow(c)) Hover(c, input.Mouse, true); // the new squad is in hand: what the click does is asked again
         _rPress = input.Mouse; _rAt = _at; _rHeld = 0; _then = input.Shift; _swallow = false; _planN = _ghostN = 0; _points = false;
-        _rBug = _want == Want.Attack ? _wantBug : -1; _faceMode = _want == Want.Face; _rFollow = _want == Want.Follow ? _wantUnder : -1; _rEnter = _want == Want.Enter; _rWant = _want is Want.Mend or Want.Repair or Want.Wrench or Want.Clear or Want.Labour or Want.FireHere /* v0.3.5 (v035-orders) */ ? _want : Want.None; _rDir = _wantDir; _rWhat = _wantWhat; /* v0.3.2 (v032-workers): labourers sent */ _rMend = _wantHouse; _rBody = _wantBody; _rWantAt = _wantAt; /* Build 5 (C5): the intent, as decided now */
+        _rBug = _want == Want.Attack ? _wantBug : -1; _faceMode = _want == Want.Face; _rFollow = _want == Want.Follow ? _wantUnder : -1; _rEnter = _want == Want.Enter; _rWant = _want is Want.Mend or Want.Repair or Want.Wrench or Want.Clear or Want.Labour or Want.FireHere /* v0.3.5 (v035-orders) */ or Want.Tend /* v0.3.9 (v039-medics) */ ? _want : Want.None; _rDir = _wantDir; _rWhat = _wantWhat; /* v0.3.2 (v032-workers): labourers sent */ _rMend = _wantHouse; _rBody = _wantBody; _rWantAt = _wantAt; /* Build 5 (C5): the intent, as decided now */
         if (_want != Want.None && (_rBug >= 0 || _faceMode || _rFollow >= 0 || _rAt is not null)) _hand = Hand.Right;
     }
 
@@ -235,7 +235,7 @@ public sealed partial class Commands
         if (BodyAt(c, _rBug) is not { } at) return;
         for (var i = 0; i < _n; i++)
         {
-            if (!_chosen.Contains(_g[i].Number) || Guns(_g[i])) continue; var k = _g[i].Number; var squad = _g[i].Kind is GroupKind.Squad or GroupKind.Engineers && _g[i].Side == Side.Humans;
+            if (!_chosen.Contains(_g[i].Number) || Guns(_g[i])) continue; var k = _g[i].Number; var squad = _g[i].Kind is GroupKind.Squad or GroupKind.Engineers or GroupKind.Medics && _g[i].Side == Side.Humans;
             if (squad) _chase.Remove(k); else _chase[k] = (_rBug, Vector2.Zero, _force); Give(c, new Order(OrderKind.Attack, k, at.X, at.Y, What: squad ? -10 - _rBug : 0, Then: _then, Force: _force));
         }
         c.Deeds.Did("order engage"); _sent = at; _sentAt = _now; _sentWar = true; if (_force && !_forceSaid) { _forceSaid = true; Say(ForceHint); } // v0.3.1 (plan 06 B.3): the hint on a double right-click on a man too, once

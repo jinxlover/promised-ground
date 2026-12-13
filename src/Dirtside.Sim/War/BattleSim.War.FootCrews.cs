@@ -101,7 +101,7 @@ public sealed partial class BattleSim
             if (b.Able && !b.Broken && (uint)v < (uint)_b.Length && _b[v].Down && !_b[v].Stable && _b[v].Act != Act.Dead && (b.Carries == v || _b[v].Carrier < 0)) { helpers++; continue; }
             if (b.Carries >= 0) continue; tk.Duty = Duty.Hold; tk.Other = -1; tk.X = b.X; tk.Z = b.Z; tk.Node = -1;
         }
-        var gc = _d.GunCrew; var calm = !busy && !broken && _tick - bugAt > gc.RescueCalm * ISimView.TicksPerSecond; if (!calm || helpers > 0) return;
+        if (_w is not null) return; /* v0.3.9 (v039-medics): only medics drag and treat: a crewman is a job on their list as anybody is */ var gc = _d.GunCrew; var calm = !busy && !broken && _tick - bugAt > gc.RescueCalm * ISimView.TicksPerSecond; if (!calm || helpers > 0) return;
         for (var v = q.First; v < q.First + q.Count; v++)
         {
             ref var w = ref _b[v]; if (!w.Down || w.Stable || w.Act == Act.Dead || w.Carrier >= 0 || InDanger(w.X, w.Z)) continue; var best = -1; var bd = float.MaxValue;
