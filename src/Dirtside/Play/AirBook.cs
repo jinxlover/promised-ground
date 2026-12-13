@@ -45,7 +45,7 @@ public sealed class AirBook
         }
     }
     private void Put(int call, Vector2 at, CraftWhy why, long tick) { _notes[_next] = new Note { Call = call, At = at, Why = why, Until = tick + (long)(InterfaceData.Now.Calls.NoteSeconds * ISimView.TicksPerSecond) }; _next = (_next + 1) % _notes.Length; }
-    private static bool ForNothing(CraftWhy why, CraftDoing doing) => why is CraftWhy.Hit or CraftWhy.Unseen or CraftWhy.BugsGone or CraftWhy.OursThere or CraftWhy.RocketBug or CraftWhy.NoLine or (>= CraftWhy.StripShort and <= CraftWhy.NoLoad)
+    private static bool ForNothing(CraftWhy why, CraftDoing doing) => why is CraftWhy.Hit or CraftWhy.Unseen or CraftWhy.BugsGone or CraftWhy.OursThere or CraftWhy.RocketBug or CraftWhy.NoLine or CraftWhy.StripPeople or (>= CraftWhy.StripShort and <= CraftWhy.NoLoad)
         || why is CraftWhy.StripCut or CraftWhy.NoStrip && doing is CraftDoing.Parked or CraftDoing.Readying or CraftDoing.Taxiing or CraftDoing.Landed; // v0310-strike: it never got off; in the air those two say why it isn't down yet
 
     private void Watch(long tick)
@@ -54,15 +54,17 @@ public sealed class AirBook
         for (var k = 0; k < _flown.Length; k++)
         {
             ref var f = ref _flown[k]; if (f.Number == 0) continue; var at = -1; for (var i = 0; i < _n; i++) if (_craft[i].Number == f.Number) { at = i; break; }
-            if (at >= 0 && _craft[at].Call == f.Call) continue; if (at >= 0 && _craft[at].Call == 0 && ForNothing(_craft[at].Why, _craft[at].Doing) && !Noted(f.Call, tick)) Put(f.Call, f.Mid, _craft[at].Why, tick);
+            if (at >= 0 && _craft[at].Call == f.Call) { f.Mid = Middle(_craft[at]); continue; } /* the line may move under it (a Rocket bug that walks on): the words go over where it lies at the end */ if (at >= 0 && _craft[at].Call == 0 && ForNothing(_craft[at].Why, _craft[at].Doing) && !Noted(f.Call, tick)) Put(f.Call, f.Mid, _craft[at].Why, tick);
             f = default; // it flies another line, came home, or is lost
         }
         for (var i = 0; i < _n; i++)
         {
             ref readonly var a = ref _craft[i]; if (a.Call == 0) continue; /* v0310-strike: one whose load is still being hung has its line, and no Task yet */ var free = -1; var had = false; for (var k = 0; k < _flown.Length && !had; k++) if (_flown[k].Number == a.Number) had = true; else if (_flown[k].Number == 0 && free < 0) free = k;
-            if (!had && free >= 0) _flown[free] = new Flown { Number = a.Number, Call = a.Call, Mid = new Vector2(a.TaskX + a.TaskToX, a.TaskZ + a.TaskToZ) / 2 };
+            if (!had && free >= 0) _flown[free] = new Flown { Number = a.Number, Call = a.Call, Mid = Middle(a) };
         }
     }
+
+    private static Vector2 Middle(in CraftView a) => new Vector2(a.TaskX + a.TaskToX, a.TaskZ + a.TaskToZ) / 2;
 
     /// <summary>A reason stands over this call's line now.</summary>
     public bool Noted(int call, long tick) { foreach (ref readonly var n in _notes.AsSpan()) if (n.Call == call && call != 0 && n.Until > tick) return true; return false; }

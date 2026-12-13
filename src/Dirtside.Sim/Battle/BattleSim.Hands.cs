@@ -32,7 +32,7 @@ public sealed partial class BattleSim
         if (o.Kind == OrderKind.Post) { Posted(q, o); return true; }
         if (o.What == 2 && o.Kind is OrderKind.Move or OrderKind.Attack && _w is not null && Enter(q, o)) { q.Holds = false; q.Forced = o.Force; NotFellBack(q); return true; } // into a bunker or a truck (BattleSim.War.Garrison.cs); else an ordinary move. A new order: Hold (H) is over
         if (!Walks(o.Kind)) return false;
-        if (o.Then && (Busy(q) || BuildBusy(q)))
+        if (o.Then && (Busy(q) || BuildBusy(q)) && !KeptNow(q, o) /* v0310-fix-lift: into a building with Shift is done at once, in the air too */)
         {
             if (q.QueueN >= QueueMost) { Unpost(q); return true; } var k = q.QueueN++; q.Queue[k] = o; q.QHas[k] = 0; var size = q.PostX.Length;
             for (var i = 0; i < q.Count; i++) if (q.PendAt[i] == _tick) { q.QX[k * size + i] = q.PendX[i]; q.QZ[k * size + i] = q.PendZ[i]; q.QYaw[k * size + i] = q.PendYaw[i]; q.QHas[k] |= 1UL << i; }
@@ -139,7 +139,7 @@ public sealed partial class BattleSim
         {
             var q = _squads[k]; if (q.QueueN == 0 && !q.Patrols && q.Follows < 0 && !q.Suspended) continue; if (q.Able == 0 && Standing(q) == 0) { q.QueueN = 0; q.Patrols = q.Suspended = false; q.Follows = -1; continue; }
             if (q.Follows >= 0) { if (_tick - q.FollowAt >= 40) FollowOn(q); if (q.Follows >= 0 || q.Order is Order.Reinforce) continue; }
-            if (q.Order is Order.Reinforce or Order.Counter or Order.FallBack || BuildBusy(q)) continue; q.Suspended = false; // v0.1.2: Engineers finish the job they are on first
+            if (q.Order is Order.Reinforce or Order.Counter or Order.FallBack || BuildBusy(q) || KeptInto(k) /* v0310-fix-lift: into the building first, when all are out of the aircraft */) continue; q.Suspended = false; // v0.1.2: Engineers finish the job they are on first
             if (q.QueueN > 0)
             {
                 var o = q.Queue[0]; var has = q.QHas[0]; var size = q.PostX.Length; for (var i = 0; i < q.Count; i++) if ((has >> i & 1) != 0) { q.PendX[i] = q.QX[i]; q.PendZ[i] = q.QZ[i]; q.PendYaw[i] = q.QYaw[i]; q.PendAt[i] = _tick; }

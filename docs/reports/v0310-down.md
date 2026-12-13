@@ -7,7 +7,7 @@ An aircraft is hurt, sets down, or is lost. Plan: `docs/v0310/20-aircraft-plan.m
 | When | What |
 |---|---|
 | Hurt below `hurtHome` (60 %), in the air | An engine is out, it lets its load go, it turns for home ("Hit, going home"). A Sparrow has one engine: lit again, at half speed (`relit`) |
-| A Billygoat or Lifter Mach 1 below `setDown` (30 %) | Comes down on the nearest ground with no building and nobody on it, within 160 m (`setDownReach`) ("Hit, setting down"). Nobody is lost. No such ground: it goes on home, and looks again when it is next hit after 5 s (`setDownAgain`), never at every hit |
+| A Billygoat or Lifter Mach 1 below `setDown` (30 %) | Comes down on the nearest level, dry ground with no building, wall, strip, lane, wreck, tree or other aircraft and nobody on it, within 160 m (`setDownReach`) ("Hit, setting down"). Nobody is lost. No such ground: it goes on home, and looks again when it is next hit after 5 s (`setDownAgain`), never at every hit |
 | No health left, in the air | About one in three spirals in (`spirals`); the rest glide 4 m for each metre of height, toward the place with the fewest of ours and no building |
 | It strikes | **Everybody aboard dies**, the ordinary way a man dies. Three patches of ground along its way are crushed and torn (one for a spiral), ours too. Then it is a wreck |
 | No health left, standing on the ground | Those aboard get out beside it with 40 % of their health gone, never killed by it, and hold there. Then it is a wreck |

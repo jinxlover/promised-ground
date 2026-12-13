@@ -139,6 +139,7 @@ public sealed partial class BattleSim
     {
         if (!IsVehicle(i)) return false; var t = i - FirstTruck; ref var d = ref _drive[t]; if (d.Id != b.Id) DriveFresh(t, b.Id); var lift = _w!.Rides[t].Lift; ref var task = ref _task[i];
         if (d.Unload || lift == Lift.Boarding) { DriveHold(i, ref b); Do(ref b, Act.Idle); b.Job = BodyJob.Waiting; return true; }
+        if (_stripRed != 0 && DrivesOffPlate(i, b, task, out var off)) { if (DriveTo(i, ref b, off.X, off.Y, DriveNear)) { Do(ref b, Act.Idle); if (b.Job != BodyJob.Stuck) b.Job = BodyJob.Idle; } else Do(ref b, Act.Run); return true; } // v0.3.10: off an airstrip whose lamps are red
         if (task.Duty == Duty.Go)
         {
             var near = lift == Lift.Coming ? 8 : lift != Lift.None ? 5 : 3;

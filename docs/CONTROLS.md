@@ -150,7 +150,7 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
 **Selecting**
 | Do | Happens |
 |---|---|
-| **Click or box** riflemen or Engineers | Only those men. Shift adds or takes out. A squad's card or map icon takes the whole squad. Broken (running) men have no white circle and can't be picked |
+| **Click or box** riflemen or Engineers | Only those men. Never those inside an aircraft (v0.3.10): they are taken by their card, number or own sign. Shift adds or takes out. A squad's card or map icon takes the whole squad. Broken (running) men have no white circle and can't be picked |
 | **Any order to loose men** | *v0.1.1: no longer; the man ordered stays in his squad (1e).* Build 5: they split off first as a new squad ("3 men split off as Squad 14"); their old squad keeps its orders. Men in a bunker, truck or hospital: "Get them out first" |
 | **Ctrl+number** on loose men | A new squad on that number. Over 9 men: several squads joined as one band. Riflemen and Engineers together: two squads on the same number. On whole squads it still saves a group |
 | **Ctrl+click** a man | Every man of that job on screen (riflemen, gunners, Engineers ...). **Shift+Ctrl+click** adds them. On a gun, truck or Construction Vehicle: every one of that kind on screen |
@@ -708,7 +708,7 @@ Under the tile: "2 ready", "Hanging, 25 s" or "None ready". Each load in the row
 | **Cover, click the ground** (drag: wider or narrower, 40 to 90 m) | A Billygoat stays over that circle, goes home to reload and comes back, until you stop it |
 | **Cover, click one of your squads** | The circle goes with the squad. Split: with those who stay. Joined to another: with them. Nobody left: "Squad gone", and it goes home |
 | **Lift:** **1** Land, **2** Ropes | How they get down. The last one used stays lit |
-| **Lift with squads in hand, click** | A Lifter Mach 1 fetches them where they stand and takes them there. More than twelve: "2 trips" |
+| **Lift with squads in hand, click** | A Lifter Mach 1 fetches them where they stand and takes them there. More than twelve: "2 trips". A man you have in direct control isn't waited for: walk him to the foot of the ramp and he gets in, and you are back to commanding |
 | **Lift with nobody in hand, click** | A supply route: ammunition out, wounded back, until you stop it (**Come home** on its Lifter Mach 1). One route for each Lifter Mach 1. With Ropes lit, crates only |
 | **Cover or Lift, left click on a map** | The same there: a circle of the first size, or where they go |
 

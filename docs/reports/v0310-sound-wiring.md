@@ -58,7 +58,7 @@ Our aircraft, what they drop, the strip, the hangars, the Rocket bug and the rad
 | unanswered | `radio_close` | The line goes off the air while it is on the screen |
 
 ## Limits
-- **The nearest three aircraft are heard whole.** Of the rest one of each kind, its far sound only. At most four missiles, four aircraft rockets, two hangars, two breathing bugs, two of each pass.
+- **The nearest three aircraft are heard whole.** Of the rest one of each kind, its far sound only. At most four missiles, four aircraft rockets, two hangars, two breathing bugs, four of each Sparrow pass, two of the others'. What gives way to another while it goes along with something fades.
 - **At 4x and faster:** no passes and no small sounds. Engines, guns and bursts as today's trucks and shells; from 8x no engines either. Zoomed out past 600 m: the same.
 - **Pause:** the mixer stands still with all it plays. Only the radio is heard, as the line is used there.
 - **Fairness:** everything comes from what the viewer's side is shown. Aircraft: `CopyCraft`, which shows the bugs only those they see. Happenings: after `Hides`. Missiles: only where somebody watches, as they are drawn. An aircraft that leaves the bugs' sight goes without a crash.
@@ -91,6 +91,11 @@ Main was merged in (asks, picture, medics' lifter). `PlayRadioSound.cs` was read
 | A paused guest hears "refused" | Fixed: only when the war itself went on for 2 s |
 | A crashed aircraft's fire tells the bug player where | Fixed in `Hides`: a fire that is nobody's (a wreck, a burning building, fallen clinker) is hidden from the bugs' side where no bug watches. Not with `ours: true`: that would also wake nests and burn their works as an attack of ours. As with fire bombs, bugs that come there later don't see flames that began before |
 
+## After the review of the whole release
+- **A pass ends when its aircraft turns** (`passes.turned`, degrees) or its moment slips by more than `passes.slips` seconds: braking for a drop doesn't end it. When the mixer ends one by itself, its aircraft hears of it (`Sounding`) and its steady engine comes up again.
+- **Aircraft on fans begin no pass while they brake or land,** and one that will stop before its nearest point takes its pass back.
+- **A tin's hiss ends when an aircraft's fans blow its cloud away.**
+
 ## Every kept array, and the line that clears it
 All of them are emptied by `PlayAirSound.Forget`, which `Hearing.StopAll` calls when the battle is another one (asked by reference each tick, also for a save that is further on) or its clock went back. And before that:
 
@@ -107,6 +112,7 @@ All of them are emptied by `PlayAirSound.Forget`, which `Hearing.StopAll` calls 
 | `_near`, `_breathing` and what goes with them, `_marks` (16) | one tick | filled again each tick |
 | `_marksSeen`, `_looked`, `_jumped` | alone | `Forget` |
 | `_fireIs`, `_fireMany` (`PlaySound`, beside the old fires) | a fire's place | `AddFire` writes both; `StopAll` |
+| `_tins` (64, `PlaySound`) | a tin's place and time; names a fire's place | `BlownAway`; `AddFire` when that fire's place is used again; the oldest is written over; `StopAll` |
 | `_rocketFrom` (was `_rocketSower`) | a rocket's place | `Rocket` writes it; read only while `_rocketOn` |
 | `_number`, `_said`, `_refused`, `_shown`, `_pressed`, `_sending`, `_sentAt` (`PlayRadioSound`) | the request | `Frame`: another battle |
 | The four `LoopSet`s | aircraft, missile, bug, hangar | `LoopSet.End`: not wanted this tick |

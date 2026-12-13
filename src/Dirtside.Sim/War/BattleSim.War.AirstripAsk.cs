@@ -95,7 +95,7 @@ public sealed partial class BattleSim
         {
             StripFrom(t, c.AimX, c.AimZ, out from, out _, out _); StripFrom(t, c.AimToX, c.AimToZ, out to, out _, out _); var left = TouchesIn(c, a); var says = look && left <= lamp ? PlateHolds(s, c.Number, MathF.Min(from, to), MathF.Max(from, to)) : StripSays.Fine; if (says == StripSays.People && left > lamp / 3) says = StripSays.Fine;
             if (says == StripSays.Fine && StripSound(s, from, to)) return StripTaken(s, c.Number, true, now + left, from, to, now + left + RollsOut(c, a));
-            if (says == StripSays.Fine) says = StripSays.Cut; t.Says = says; t.SaysAt = now; c.Wait = says == StripSays.Cut ? CraftWhy.StripCut : CraftWhy.StripBusy; return false;
+            if (says == StripSays.Fine) says = StripSays.Cut; t.Says = says; t.SaysAt = now; c.Wait = says == StripSays.Cut ? CraftWhy.StripCut : says == StripSays.People ? CraftWhy.StripPeople : CraftWhy.StripBusy; return false;
         }
         if (!look) return false;
         for (var ways = 3; ways > 0; ways -= 2) // toward the home end if that end is the open one; the other way if the map's edge is too near there

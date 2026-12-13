@@ -92,7 +92,7 @@ public sealed partial class BattleSim
     private bool IdleNow(Squad q)
     {
         // v0.3.1 (plan 01 section 3): the sergeant's squads look too, as a whole squad, inside the area they were sent to (IdleCover); then he settles each man a short way.
-        if (q.Manning || q.ManPost >= 0) return false; // v0.3.9 (v039-posts): it mans a defence
+        if (q.Manning || q.ManPost >= 0 /* v0.3.9 (v039-posts): it mans a defence */ || WaitsForLift(q) /* v0310-fix-lift: where it stands a lifter comes for it */) return false;
         if (q.Order != Order.Hold || q.Holds || q.Aide != 0 || q.Enter >= 0 || q.SeenN > 0 || q.Near + q.Inside > 0 || q.QueueN > 0 || q.Patrols || q.Follows >= 0 || q.Spare && q.Used == 0) return false;
         if (Site(q) is not null || q.Site >= RepairBase || HasFox(q.I) || (q.Trade == Trade.Engineers ? q.Hand == 2 : q.Trade != Trade.Soldiers)) return false; // at work on a site: Engineers, or a squad's own engineer helping dig field works near it (Squadwork)
         for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (b.Alive && (b.Riding || b.Within >= 0 || b.Asleep)) return false; }

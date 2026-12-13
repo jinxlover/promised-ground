@@ -241,9 +241,9 @@ public sealed partial class BattleSim
                 var i = _hashAt[e].I; ref var b = ref _b[i]; if (b.Side != Side.Bugs || !b.Alive || b.Gone || b.Riding || b.Air > Mo.FlameReach /* v0.3.3 (v033-bomber): a fire on the ground can't reach a flyer */) continue; float dx = b.X - k.X, dz = b.Z - k.Z, reach = r + _d.Kinds[b.Kind].Radius * 0.5f; if (dx * dx + dz * dz > reach * reach) continue;
                 var hot = k.Hot * b.Dice.Range(0.7f, 1.3f); b.Hurt = 1; if (_w is not null && (by >= 0 || k.Ours)) Stung(_houses[b.Group], by);
                 _h.Add(new Happening(HappeningKind.Hit, 0.5f, b.Id, by >= 0 ? _b[by].Id : -1, 255, b.X, b.Z, 0.5f, new Vector3(0, 1, 0), MathF.Min(1, hot / b.Full))); b.Hp -= Mighty(hot, b.Hp);
-                if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByBlast++; FireKill(false); /* v0.1.2 (app): records */ if (_w is not null && by >= 0) Earned(by, b.Kind); Kill(i, new Vector3(0, 1, 0), 0.3f, 0.5f); Ash(i); }
+                if (b.Hp <= 0 && !Spared(ref b)) { Tally.ByBlast++; FireKill(false); /* v0.1.2 (app): records */ if (_w is not null && by >= 0) Earned(by, b.Kind); Kill(i, new Vector3(0, 1, 0), 0.3f, 0.5f); if (_w is not null && k.Ours) { _hive.FarLost++; AirStruck(b); } /* v0.3.10: burnt from the air is bombed from the air (FarKilled) */ Ash(i); }
             } }
-        if (_w is null) return; _unpointed = by < 0 && k.Ours; /* v0.3.10 (v0310-strike): no man stands behind it: 0 is only a body of our side */ FlameWorks(k.X, k.Z, r, k.Hot * MathF.Max(0, _d.Flamer.VsBuildings), by < 0 && k.Ours ? 0 : by, 0.5f); _unpointed = false; /* v0.1.1: the bug works in it burn, once a second (BattleSim.War.BugRules.cs) */ var m = HashSide - 1; int x0 = HashAxis(k.X - r, half), x2 = Math.Min(HashAxis(k.X + r, half), x0 + m), z0 = HashAxis(k.Z - r, half), z1 = Math.Min(HashAxis(k.Z + r, half), z0 + m);
+        if (_w is null) return; _unpointed = by < 0 && k.Ours; /* v0.3.10 (v0310-strike): no man stands behind it: 0 is only a body of our side */ _fromCraft = k.Ours; /* an aircraft's: craft.vsHeart of it on a headquarters (OnHeart), and its load's own vsBuildings */ FlameWorks(k.X, k.Z, r, k.Hot * MathF.Max(0, k.Ours && LoadRow(CraftLoad.FireBombs) is { } can ? can.VsBuildings : _d.Flamer.VsBuildings), by < 0 && k.Ours ? 0 : by, 0.5f); _unpointed = _fromCraft = false; /* v0.1.1: the bug works in it burn, once a second (BattleSim.War.BugRules.cs) */ var m = HashSide - 1; int x0 = HashAxis(k.X - r, half), x2 = Math.Min(HashAxis(k.X + r, half), x0 + m), z0 = HashAxis(k.Z - r, half), z1 = Math.Min(HashAxis(k.Z + r, half), z0 + m);
         for (var cz = z0; cz <= z1; cz++)
             for (var cx = x0; cx <= x2; cx++)
                 for (var j = _lieHead[(cz & m) * HashSide + (cx & m)]; j >= 0;)
@@ -334,5 +334,5 @@ public sealed partial class BattleSim
 }
 
 /// <summary>A fire on the ground left by a Flame bug, or (Build 5) by one of the Sower's rockets: All, it burns bugs as well as men; By, the truck whose rocket lit it.
-/// Ours (v0.3.10, v0310-strike): our side's, whoever By is (LeaveFire).</summary>
+/// Ours (v0.3.10, v0310-strike): an aircraft's of our side, whoever By is (LeaveFire). Only a fire can's.</summary>
 internal struct Blaze { public float X, Z, R, Until, Hot; public bool All; public int By; public bool Ours; }

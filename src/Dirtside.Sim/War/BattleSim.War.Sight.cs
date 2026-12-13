@@ -128,7 +128,7 @@ public sealed partial class BattleSim
     public bool Hides(in Happening h)
     {
         if (_w is null || ShowAllNow || ViewSight.Watched((float)h.X, (float)h.Z)) return false;
-        if (h.Kind is HappeningKind.Smoke or HappeningKind.Gas && h.Other == Happening.BlownAway) return true; // v0.3.10 (v0310-cover): a cloud blown away by an aircraft's fans: for either side only where it watches
+        if (h.Kind is HappeningKind.Smoke or HappeningKind.Gas && h.Other == Happening.BlownAway || h.Kind == HappeningKind.Fire && h.Other == Happening.PutOut) return true; // v0.3.10 (v0310-cover): a cloud blown away by an aircraft's fans, a fire put out by a missile: for either side only where it watches
         if (BugEyes) return h.Kind switch // v0.2.1: seen by the bugs, what our men do where no bug watches is hidden; the bugs' own never
         {
             HappeningKind.Heave or HappeningKind.Spray or HappeningKind.Gas or HappeningKind.Moulted or HappeningKind.Ground => false,
@@ -138,6 +138,7 @@ public sealed partial class BattleSim
             _ => ManBody(h.Body) || ManBody(h.Other) || h.Body <= -FirstCraft, // v0.3.10 (v0310-strike): a shot or a burst of an aircraft's carries its Number, below nought
         };
         if (h.Kind is HappeningKind.Shot or HappeningKind.Bolt or HappeningKind.Blast && h.Body <= -FirstCraft) return false; // v0.3.10 (v0310-cover): what our own aircraft fire, whichever bug it is meant for; and the burst of its rocket (v0310-strike), or that would fly on in the picture
+        if (h.Kind == HappeningKind.Blast && h.What == SnufferDart && h.Body < 0) return true; // v0.3.10: a Rocket bug boils over as it dies, where nobody of ours watches: it would tell of a kill nobody saw (RocketDied)
         if (h.Kind == HappeningKind.Blast && h.What == SnufferDart && h.Body >= 0 && h.Lift > 3 && InOurs(h)) return false; // v0.3.10 (sound wiring): a missile into an aircraft of ours: its crew know, whoever watches the ground under it
         switch (h.Kind)
         {

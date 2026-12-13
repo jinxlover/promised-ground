@@ -9,8 +9,9 @@ internal struct AirHit { public int At, Lost; public float X, Z; }
 internal struct CraftTrack { public bool On; public float X, Z, DX, DZ; }
 /// <summary>A strip an attack has been at, by its Number (never used again), and the tick + 1 it left.</summary>
 internal struct StripVisit { public int Number, At; }
-/// <summary>The household that went for planks. Nest1: its place + 1 (0: none is out). Sent, Came: ticks + 1 (0: not yet). X, Z: where it waits.</summary>
-internal struct PlankParty { public int Nest1, Sent, Came, Next; public float X, Z; }
+/// <summary>The household that went for planks. Nest1: its place + 1 (0: none is out). Sent, Came: ticks + 1 (0: not yet). X, Z: where it waits. Went: the tick + 1 its order
+/// reached it, by messenger most often (0: not yet); Far: metres it had to go then.</summary>
+internal struct PlankParty { public int Nest1, Sent, Came, Next; public float X, Z; public int Went; public float Far; }
 /// <summary>The attack the Hive runs now, as far as our aircraft matter to it. Attack: its number + 1. Waits: the tick + 1 from which it waits for the dark. Target, Came: the strip it is at, and since when (tick + 1).</summary>
 internal struct AirPush { public int Attack, Waits, Target, Came; }
 /// <summary>A place the bugs had better not be seen at now: a marked line (Long, Wide, its way DX, DZ) or the ground round a Billygoat (Long 0).</summary>
@@ -32,7 +33,7 @@ public sealed partial class BattleSim
     private PlankParty _planks; private AirPush _push;
     /// <summary>The way the last aircraft flew out of their sight: where, which way (radians), and the tick + 1 (0: none).</summary>
     private float _trailX, _trailZ, _trailYaw; private int _trailAt;
-    /// <summary>The tick + 1 from which it saves up for a Rocket bug (0: not yet).</summary>
+    /// <summary>The tick + 1 of the bombing it saves up for a Rocket bug after (0: none yet). It starts at SavesFrom.</summary>
     private int _airSaves;
     /// <summary>By household: the hole it hides in (a pair's place * 2 + its end, + 1; 0: none), and the tick until which it stays down; with no hole: until which it doesn't hide again, because an order brought it up.</summary>
     private int[] _hideHole = [], _hideUntil = [];
@@ -42,7 +43,7 @@ public sealed partial class BattleSim
     partial void MindClears(KeptBy what, int at, int from)
     {
         if (what == KeptBy.Craft) { if ((uint)at < (uint)_craftTrack.Length) _craftTrack[at] = default; if ((uint)at < (uint)_humans.CalmAt.Length) _humans.CalmAt[at] = 0; }
-        if (what != KeptBy.House) return; if ((uint)at < (uint)_hideHole.Length) _hideHole[at] = _hideUntil[at] = 0; if (_planks.Nest1 == at + 1) _planks = new PlankParty { Next = _planks.Next };
+        if (what != KeptBy.House) return; DropMail(at, true); /* the dead nest's letters */ if ((uint)at < (uint)_hideHole.Length) _hideHole[at] = _hideUntil[at] = 0; if (_planks.Nest1 == at + 1) _planks = new PlankParty { Next = _planks.Next };
     }
 
     private int AirTicks(float seconds) => (int)(MathF.Max(0, seconds) * ISimView.TicksPerSecond);
@@ -64,18 +65,26 @@ public sealed partial class BattleSim
         for (var k = 0; k < _airHits.Length; k++) { if (_airHits[k].At > 0 && Dist(_airHits[k].X, _airHits[k].Z, b.X, b.Z) < near) { at = k; break; } if (_airHits[k].At < _airHits[old].At) old = k; }
         if (at < 0) _airHits[at = old] = new AirHit { X = b.X, Z = b.Z }; ref var h = ref _airHits[at]; h.At = now; h.Lost++;
         if (!_airSeen) { _airSeen = true; _airSince = now; _airX = b.X; _airZ = b.Z; } // it needn't have seen the aircraft to know there is one
-        if (_airSaves == 0 || _snufferRaised > _airSaves || (now - _airSaves) * Dt > Sn.Every) _airSaves = now;
+        if (_airSaves == 0 || _snufferRaised > _airSaves || (now - SavesFrom()) * Dt > Sn.Every) _airSaves = now;
     }
 
     /// <summary>It was bombed within near metres of x, z lately.</summary>
     private bool BombedLately(float x, float z, float near) { foreach (ref readonly var h in _airHits.AsSpan()) if (AirLately(h.At, Ha.Remember) && Dist(h.X, h.Z, x, z) < near) return true; return false; }
     private bool BombedLately() { foreach (ref readonly var h in _airHits.AsSpan()) if (AirLately(h.At, Ha.Remember)) return true; return false; }
 
-    /// <summary>GrowHive: an ordinary nest would take what it saves for a Rocket bug. Only for a while after a bombing, and never while it couldn't grow one anyway: it can't starve on it.</summary>
+    /// <summary>The tick + 1 from which it saves: the bombing, or when the next Rocket bug may be grown, if that is later (the first some time after an aircraft was first seen, the others snuffer.every after the last). Counted from the bombing
+    /// alone, the time to save was over before there was anything to save for.</summary>
+    private int SavesFrom()
+    {
+        var from = _airSaves; if (_snufferRaised > 0) from = Math.Max(from, _snufferRaised + AirTicks(Sn.Every)); return NestMakeOf(NestSnuffer) is { } make ? Math.Max(from, _airSince + AirTicks(make.Seconds)) : from;
+    }
+
+    /// <summary>GrowHive: an ordinary nest would take what it saves for a Rocket bug. Only for a while (SavesFrom), only if it was bombed since it grew the last one, never while it couldn't grow one
+    /// anyway for another reason than goods (SnufferMay), and only for goods an ordinary nest takes: what that doesn't cost isn't saved by holding it back.</summary>
     private bool SnufferSaves(in Cost nest)
     {
-        if (!AirLately(_airSaves, Ha.Saves) || SnufferKind < 0 || _snufferRaised > 0 && (_tick + 1 - _snufferRaised) * Dt < Sn.Every || NestMakeOf(NestSnuffer) is not { } make || SnufferMakeWhy(0).Length > 0) return false;
-        var c = make.Cost; return !CanPay(Side.Bugs, new Cost(nest.Iron + c.Iron, nest.Copper + c.Copper, nest.Coal + c.Coal, nest.Food + c.Food));
+        if (_airSaves == 0 || _snufferRaised > _airSaves || !AirLately(SavesFrom(), Ha.Saves) || !SnufferMay(out var make)) return false;
+        var c = make.Cost; for (var g = 1; g < WarState.Goods; g++) if (nest[(Good)g] > 0 && c[(Good)g] > 0 && Stored(Side.Bugs, (Good)g) < nest[(Good)g] + c[(Good)g]) return true; return false;
     }
 
     /// <summary>Twice a second: the way each aircraft flies while they see it; one that leaves their sight on its way off leaves that way behind.</summary>
@@ -191,7 +200,7 @@ public sealed partial class BattleSim
         if (p.Nest1 > 0)
         {
             var h = _houses[p.Nest1 - 1]; if (h.Used == 0 || h.Able == 0 && !Held(h.I) || m.Doing[h.I] != HiveMind.Robbing) { p.Nest1 = 0; p.Next = now + AirTicks(Ha.PlankEvery); return; } // dead, or the Hive or a fight has given it other work
-            if (h.Able == 0) return; /* all of it underground, on its way or hiding: once it is up */ if (p.Came == 0 && Dist(h.X, h.Z, p.X, p.Z) < Ha.AimNear) p.Came = now; var over = p.Came > 0 ? !AirLately(p.Came, Ha.PlankStay) : !AirLately(p.Sent, Ha.PlankWalk); if (!over && !(h.StungAt > 0 && _tick - h.StungAt < 2 * ISimView.TicksPerSecond)) return;
+            if (h.Able == 0) return; /* all of it underground, on its way or hiding: once it is up */ if (p.Came == 0 && Dist(h.X, h.Z, p.X, p.Z) < Ha.AimNear) p.Came = now; var over = p.Came > 0 ? !AirLately(p.Came, Ha.PlankStay) : p.Went > 0 ? !AirLately(p.Went, MathF.Max(Ha.PlankWalk, p.Far / MathF.Max(1, h.March) * 1.5f)) : !AirLately(p.Sent, Ha.PlankOrder) || !OrderOut(h.I); /* not off yet: its messenger was killed, or never came */ if (!over && !(h.StungAt > 0 && _tick - h.StungAt < 2 * ISimView.TicksPerSecond)) return;
             GoHome(h, true); p.Nest1 = 0; p.Next = now + AirTicks(Ha.PlankEvery); return;
         }
         if (now < p.Next) return; p.Next = now + AirTicks(Ha.PlankEvery) / 10; float x = 0, z = 0; var found = false; foreach (var k in m.Mind.Buildings) if (!k.Gone && _d.Buildings[k.Kind].Does == Purpose.Airstrip && MenNear(k.X, k.Z, Ha.PlankClear, Stale, out _, out _) == 0) { x = k.X; z = k.Z; found = true; break; } if (!found) return;
@@ -203,6 +212,9 @@ public sealed partial class BattleSim
         SetDoing(pick.I, HiveMind.Robbing); Decide(pick, new Told(OrderKind.Move, 0, p.X, p.Z)); Think("A nest goes for the planks of their airstrip", x, z);
     }
 
+    /// <summary>GiveNest: the nest that is to go for planks has its order now: its time on the way counts from here, not from when the Hive decided.</summary>
+    private void PlanksGo(Household h, in Told o) { ref var p = ref _planks; if (p.Nest1 == h.I + 1 && p.Went == 0 && o.Kind == OrderKind.Move && o.X == p.X && o.Z == p.Z) { p.Went = (int)_tick + 1; p.Far = Dist(h.X, h.Z, p.X, p.Z); } }
+
     // ---- Under a marked line, or a Billygoat
 
     /// <summary>Once a second: the lines whose orange smoke stands, and the Billygoats they see in the air.</summary>
@@ -210,8 +222,8 @@ public sealed partial class BattleSim
     {
         _airDangerN = _airGoats = 0; var now = _tick * Dt; for (var j = 0; j < _calls.Length && _airDangerN < _airDanger.Length; j++)
         {
-            ref readonly var c = ref _calls[j]; if (!c.On || !OurLine(c) || c.Load == CraftLoad.Smoke || c.Stage is not ((byte)CallStage.Coming or (byte)CallStage.Landing) || now > c.Until) continue; var len = LineWay(c, out var dx, out var dz);
-            _airDanger[_airDangerN++] = new AirDanger { X = (c.X + c.ToX) / 2, Z = (c.Z + c.ToZ) / 2, DX = dx, DZ = dz, Long = len / 2 + Ha.LineNear, Wide = MathF.Max(1, LoadRow(CraftLoad.Bombs)?.Wide ?? 1) / 2 + Ha.LineNear }; // a line is a line to them: they can't tell what will fall
+            ref readonly var c = ref _calls[j]; if (!c.On || !OurLine(c) || c.Stage is not ((byte)CallStage.Coming or (byte)CallStage.Landing) || now > c.Until) continue; var len = LineWay(c, out var dx, out var dz);
+            _airDanger[_airDangerN++] = new AirDanger { X = (c.X + c.ToX) / 2, Z = (c.Z + c.ToZ) / 2, DX = dx, DZ = dz, Long = len / 2 + Ha.LineNear, Wide = MathF.Max(1, LoadRow(CraftLoad.Bombs)?.Wide ?? 1) / 2 + Ha.LineNear }; // a line is a line to them, smoke too: they can't tell what will fall, and what a nest does must not tell the person who plays them
         }
         for (var k = 0; k < _craft.Length && _airDangerN < _airDanger.Length; k++) { ref readonly var c = ref _craft[k]; if (c.Number == 0 || c.Kind != CraftKind.Billygoat || !Aloft(c) || c.Doing == CraftDoing.Falling || !CraftKnown(k)) continue; _airDanger[_airDangerN++] = new AirDanger { Goat = true, X = c.X, Z = c.Z, Wide = Cv.Circle + Ha.LineNear }; _airGoats++; }
     }
@@ -276,7 +288,7 @@ public sealed partial class BattleSim
             var (hx, hz) = HoleXZ(leg); var at = k * m.Inside; for (var i = h.First; i < h.First + h.Used; i++)
             {
                 ref var b = ref _b[i]; if (!b.Able || b.Riding || b.Where != 0) continue; var e = Errand(i); if (e is not (ErrandNone or ErrandIn)) continue; var d = Dist(b.X, b.Z, hx, hz);
-                if (e == ErrandNone) { if (d < Ha.HoleNear && b.Climb <= 0 && b.Threat < 0 && b.Carries < 0) _errand[i] = ErrandIn; continue; } if (d > mouth || m.InN[k] >= m.Inside) continue;
+                if (e == ErrandNone) { if (d < Ha.HoleNear && b.Climb <= 0 && b.Threat < 0 && b.Carries < 0 && !(b.Role == Role.Bier && BierBusy(i)) /* chosen for a tunnel, its order on the way: underground it would be taken for gone (TunnelGoes) */) _errand[i] = ErrandIn; continue; } if (d > mouth || m.InN[k] >= m.Inside) continue;
                 b.InTrench = false; b.Threat = -1; b.VX = b.VZ = 0; b.Gone = true; b.Under = -1; b.Climb = 0; _errand[i] = ErrandInside; var due = Math.Max(_hideUntil[n], m.InLast[leg] + gap); m.InLast[leg] = due;
                 m.InBody[at + m.InN[k]] = i; m.InDue[at + m.InN[k]] = due; m.InOut[at + m.InN[k]] = (byte)(leg % 2); m.InN[k]++; Inside(i, 1);
             }

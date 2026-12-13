@@ -56,6 +56,8 @@ public sealed class PackR
     public string Text() => Str() ?? "";
     /// <summary>A string list as PackW.Strs writes it (null when it was null).</summary>
     public string[]? Strs() { var n = Count(Wire.MostListItems + 1); if (n == 0) return null; n--; if (n == 0) return []; var a = new string[n]; for (var i = 0; i < n; i++) a[i] = Text(); return a; }
+    /// <summary>A list of goods as PackW.Goods writes it (null when it was null).</summary>
+    public Good[]? Goods() { var n = Count(Wire.MostListItems + 1); if (n == 0) return null; var a = new Good[n - 1]; for (var i = 0; i < a.Length; i++) a[i] = (Good)U8(); return a; }
     /// <summary>An int list as PackW.Ints writes it (null when it was null).</summary>
     public int[]? Ints() { var n = Count(Wire.MostListItems + 1); if (n == 0) return null; n--; if (n == 0) return []; var a = new int[n]; for (var i = 0; i < n; i++) a[i] = VarI32(); return a; }
     /// <summary>A plain int list: varint count, then zigzag varints.</summary>

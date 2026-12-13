@@ -32,7 +32,7 @@ public sealed partial class CommentPart
 
     public void OnTick(PlayContext c)
     {
-        if (!_on || c.War is not { } war || c.Sight is not { } sight) return; var k = Numbers(c); var far = (_direct ? k.DirectMetres : c.Camera.ViewWidthMetres * 1.2f) + 60; var far2 = far * far; int hit = -1, by = -1, shell = -1; float plugX = float.NaN, plugZ = float.NaN; AirStep();
+        if (!_on || c.War is not { } war || c.Sight is not { } sight) return; var k = Numbers(c); var far = (_direct ? k.DirectMetres : c.Camera.ViewWidthMetres * 1.2f) + 60; var far2 = far * far; int hit = -1, by = -1, shell = -1; var shellAt = Vector2.Zero; var shellFar = 0f; float plugX = float.NaN, plugZ = float.NaN; AirStep();
         foreach (ref readonly var h in c.Battle.Happenings)
         {
             AirTick(c, h); if (h.Kind is not (HappeningKind.Hit or HappeningKind.Death or HappeningKind.Blast or HappeningKind.Shot or HappeningKind.Fire or HappeningKind.Gas or HappeningKind.Spray or HappeningKind.Heave or HappeningKind.Wrecked)) continue;
@@ -41,14 +41,15 @@ public sealed partial class CommentPart
             {
                 case HappeningKind.Shot: if (h.What == 2 && _watch.ById(h.Body) is >= 0 and var fires) Thinks(Talk.Throws, _watch.Men[fires].Born, _watch.Men[fires].Squad, x, z, Bit(TalkWhen.Rocket), k); break; // his rocket left the tube
                 case HappeningKind.Blast:
-                    shell = h.Body; if (h.What == Plug) { plugX = x; plugZ = z; } if (h.What is 0 or 1 or 10 or 14 or 15 or Plug or >= 23 and <= 25 or 27 or 28 && c.Battle is IChanging { Data.Burst: { } burst }) Thinks(Talk.OwnFire, 0, -1, x, z, 0, k, near: burst.Far * MathF.Cbrt(MathF.Max(0, h.Size))); break; // our howitzers, mortars, Sowers, the ship's shells, bombs and bore charge, our aircraft's (BattleSim's munitions)
+                    // Whose it was. What comes from the sky is nobody's on the ground, nor is a mine (13) or our Magazine going up (20): such a burst names only who pointed there, or whoever holds the list's first place. And only within its reach: what burns or is shot elsewhere in this tick is not his either.
+                    shell = h.What is >= 13 and <= 15 or 20 or Plug or >= 22 and <= 28 ? -1 : h.Body; shellAt = new(x, z); shellFar = c.Battle is IChanging { Data.Burst: { } reach } ? 4 + reach.Far * MathF.Cbrt(MathF.Max(0, h.Size)) : 16; if (h.What == Plug) { plugX = x; plugZ = z; } if (h.What is 0 or 1 or 10 or 14 or 15 or Plug or >= 23 and <= 25 or 27 or 28 && c.Battle is IChanging { Data.Burst: { } burst }) Thinks(Talk.OwnFire, 0, -1, x, z, 0, k, near: burst.Far * MathF.Cbrt(MathF.Max(0, h.Size))); break; // our howitzers, mortars, Sowers, the ship's shells, bombs and bore charge, our aircraft's (BattleSim's munitions)
                 case HappeningKind.Hit:
                 {
-                    var m = _watch.ById(h.Body); hit = h.Body; by = h.Other >= 0 ? h.Other : shell; if (m < 0) break; _hitAt = _fightAt = _now; ref var man = ref _watch.Men[m]; _watch.Squads[man.Squad].Fought = true;
+                    var m = _watch.ById(h.Body); hit = h.Body; by = h.Other >= 0 ? h.Other : Vector2.DistanceSquared(shellAt, new(x, z)) <= shellFar * shellFar ? shell : -1; if (m < 0) break; _hitAt = _fightAt = _now; ref var man = ref _watch.Men[m]; _watch.Squads[man.Squad].Fought = true;
                     Thinks(Talk.Hit, man.Born, man.Squad, x, z, h.Size <= k.SmallHit ? Bit(TalkWhen.SmallHit) : 0, k, other: h.Other); break;
                 }
                 case HappeningKind.Death: Died(h, hit == h.Body && !war.Hides(h) ? by : -1, x, z, k); break; // a bug that died where nobody looks: nobody knows
-                case HappeningKind.Fire: if (!war.Hides(h)) Thinks(Talk.BurnOrGas, 0, -1, x, z, Bit(TalkWhen.Fire), k, near: h.Size / 2); break;
+                case HappeningKind.Fire: if (h.Other != Happening.PutOut && !war.Hides(h)) Thinks(Talk.BurnOrGas, 0, -1, x, z, Bit(TalkWhen.Fire), k, near: h.Size / 2); break;
                 case HappeningKind.Gas: if (h.Other != Happening.BlownAway /* v0.3.10 (v0310-cover) */ && !war.Hides(h)) Thinks(Talk.BurnOrGas, 0, -2, x, z, Bit(TalkWhen.Gas), k, near: h.Size); break;
                 case HappeningKind.Spray: if (!war.Hides(h)) Thinks(Talk.BurnOrGas, 0, -3, x, z, 0, k, near: h.Size); break;
                 case HappeningKind.Heave: if (MathF.Abs(x - plugX) + MathF.Abs(z - plugZ) < 1) break; /* our own bore charge, told just before it: nobody is under them */ if (!war.Hides(h)) Thinks(Talk.GroundMoves, 0, -1, x, z, 0, k, near: h.Size); break;

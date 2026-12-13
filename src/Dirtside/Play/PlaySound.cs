@@ -135,7 +135,8 @@ public sealed class Hearing
     // Fires burning: where and until when (battle seconds).
     private readonly double[] _fireX = new double[64], _fireZ = new double[64], _fireUntil = new double[64]; private int _fireNext;
     /// <summary>v0.3.10 (issue 92): what burns there, and how many of one drop are counted together as one sound.</summary>
-    private enum Burns : byte { Fire, Strip, Tins, Wreck } private readonly Burns[] _fireIs = new Burns[64]; private readonly int[] _fireMany = new int[64]; private double _canX = double.NaN, _canZ;
+    private struct Tin { public double X, Z, Until; public int Fire; } /* an aircraft's smoke tin whose cloud stands: its place, until when, and which of the fires is its hiss (many share one). Until 0: a free place */
+    private enum Burns : byte { Fire, Strip, Tins, Wreck } private readonly Burns[] _fireIs = new Burns[64]; private readonly int[] _fireMany = new int[64]; private readonly Tin[] _tins = new Tin[64]; private int _tinNext; private double _canX = double.NaN, _canZ;
     private readonly int[] _fireIdx; private readonly float[] _fireD; private int _fireN;
     // Rockets in flight (a launcher's, or a Sower's howling).
     private const int RocketSlots = 48;
@@ -259,9 +260,10 @@ public sealed class Hearing
                 case HappeningKind.Death: anyDeath = true; Offer(_deaths, sim, tickTime, h, _humanDeath, need: Need.Death); break;
                 case HappeningKind.Built: Offer(_misc, sim, tickTime, h, SideOf(war, atWar, kinds, h.What) == Side.Bugs ? _builtTheirs : _builtOurs); break;
                 case HappeningKind.Wrecked: Offer(_misc, sim, tickTime, h, _wrecked); break;
+                case HappeningKind.Fire when h.Other == Happening.PutOut: FirePutOut(h, tickTime); break; // v0.3.10: a missile came down on it
                 case HappeningKind.Fire: AddFire(h, tickTime, Math.Abs(h.X - _canX) + Math.Abs(h.Z - _canZ) < 1 ? Burns.Strip : _air.AtWreck(h) ? Burns.Wreck : Burns.Fire); break; // v0.3.10 (issue 92): which fire
                 case HappeningKind.Spray: Offer(_misc, sim, tickTime, h, _glueSplash); break;
-                case HappeningKind.Smoke or HappeningKind.Gas when h.Other == Happening.BlownAway: break; // v0.3.10 (v0310-cover): a cloud blown away, nothing burst
+                case HappeningKind.Smoke or HappeningKind.Gas when h.Other == Happening.BlownAway: if (h.Kind == HappeningKind.Smoke) BlownAway(h, tickTime); break; // v0.3.10 (v0310-cover): a cloud blown away, nothing burst; its tin hisses no longer than it stands
                 case HappeningKind.Smoke when _air.FromCan(h): Offer(_misc, sim, tickTime, h, _air.SmokePop); AddFire(h, tickTime, Burns.Tins); break; // v0.3.10 (issue 92): a tin an aircraft dropped opens, and hisses as long as its cloud stands
                 case HappeningKind.Smoke: Offer(_misc, sim, tickTime, h, _smoke); break; // a smoke shell bursts
                 case HappeningKind.Gas: Offer(_misc, sim, tickTime, h, _gas); break; // the bugs' gas: low and patient
@@ -624,10 +626,31 @@ public sealed class Hearing
             var join = AudioData.Current.Air.FireJoin; for (k = 0; k < _fireX.Length; k++)
             {
                 if (_fireIs[k] != what || _fireUntil[k] <= tickTime || Math.Abs(_fireUntil[k] - until) > 4) continue; double dx = _fireX[k] - h.X, dz = _fireZ[k] - h.Z; if (dx * dx + dz * dz > join * join) continue;
-                var n = ++_fireMany[k]; _fireX[k] -= dx / n; _fireZ[k] -= dz / n; _fireUntil[k] = Math.Max(_fireUntil[k], until); return;
+                var n = ++_fireMany[k]; _fireX[k] -= dx / n; _fireZ[k] -= dz / n; _fireUntil[k] = Math.Max(_fireUntil[k], until); if (what == Burns.Tins) Hisses(h, until, k); return;
             }
         }
         k = _fireNext++ % _fireX.Length; _fireX[k] = h.X; _fireZ[k] = h.Z; _fireUntil[k] = until; _fireIs[k] = what; _fireMany[k] = 1;
+        for (var i = 0; i < _tins.Length; i++) if (_tins[i].Fire == k) _tins[i] = default; /* this place was another's */ if (what == Burns.Tins) Hisses(h, until, k);
+    }
+    private void Hisses(in Happening h, double until, int fire) { _tins[_tinNext] = new Tin { X = h.X, Z = h.Z, Until = until, Fire = fire }; _tinNext = (_tinNext + 1) % _tins.Length; }
+
+    /// <summary>An aircraft's fans blew this tin's cloud away: it is gone in h.What seconds, long before its time. The hiss it shares ends then too, once no other tin of it still stands. A shell's cloud has no tin and no hiss.</summary>
+    private void BlownAway(in Happening h, double tickTime)
+    {
+        for (var i = 0; i < _tins.Length; i++)
+        {
+            if (_tins[i].Until <= tickTime || Math.Abs(_tins[i].X - h.X) + Math.Abs(_tins[i].Z - h.Z) > 1) continue; var k = _tins[i].Fire; _tins[i] = default;
+            foreach (ref readonly var t in _tins.AsSpan()) if (t.Fire == k && t.Until > tickTime) return; _fireUntil[k] = Math.Min(_fireUntil[k], tickTime + Math.Max(1, (int)h.What)); return;
+        }
+    }
+    /// <summary>v0.3.10: the fire there was put out: its crackle ends. Those of one drop sound as one in their middle: that ends with the last of them.</summary>
+    private void FirePutOut(in Happening h, double tickTime)
+    {
+        var join = AudioData.Current.Air.FireJoin; var k = -1; var best = double.MaxValue; for (var i = 0; i < _fireX.Length; i++)
+        {
+            if (_fireUntil[i] <= tickTime || _fireIs[i] == Burns.Tins) continue; double dx = _fireX[i] - h.X, dz = _fireZ[i] - h.Z, d = dx * dx + dz * dz, most = _fireIs[i] == Burns.Fire ? 2 : join; if (d > most * most || d >= best) continue; best = d; k = i;
+        }
+        if (k >= 0 && --_fireMany[k] <= 0) _fireUntil[k] = tickTime;
     }
     private SoundDef FireSound(Burns what) => what switch { Burns.Strip => _air.FireStrip, Burns.Tins => _air.SmokeRun, Burns.Wreck => _air.WreckBurns, _ => _fire };
 
@@ -787,5 +810,5 @@ public sealed class Hearing
     }
 
     /// <summary>Every loop fades out (a new battle).</summary>
-    public void StopAll() { _bugs.StopAll(); _air.StopAll(); _engines.StopAll(_out); _machines.StopAll(_out); _fires.StopAll(_out); _far.StopAll(_out); _rocketLoops.StopAll(_out); _ploughLoops.StopAll(_out); _heaveLoops.StopAll(_out); Array.Clear(_rocketOn); Array.Clear(_fireUntil); Array.Clear(_fireIs); Array.Clear(_fireMany); Array.Fill(_plId, -1); Array.Clear(_hvUntil); Array.Fill(_sowerId, -1); Array.Fill(_sowerAt, double.NegativeInfinity); }
+    public void StopAll() { _bugs.StopAll(); _air.StopAll(); _engines.StopAll(_out); _machines.StopAll(_out); _fires.StopAll(_out); _far.StopAll(_out); _rocketLoops.StopAll(_out); _ploughLoops.StopAll(_out); _heaveLoops.StopAll(_out); Array.Clear(_rocketOn); Array.Clear(_fireUntil); Array.Clear(_fireIs); Array.Clear(_fireMany); Array.Clear(_tins); Array.Fill(_plId, -1); Array.Clear(_hvUntil); Array.Fill(_sowerId, -1); Array.Fill(_sowerAt, double.NegativeInfinity); }
 }

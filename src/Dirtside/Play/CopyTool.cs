@@ -51,7 +51,7 @@ public sealed class CopyTool
         if (Boxing)
         {
             _here = ground ?? _here; if (input.LeftPressed && ground is { } a) { input.LeftPressed = false; _from = a; }
-            if (_from is { } f && (input.LeftReleased || !input.LeftDown)) { input.LeftReleased = false; _from = null; var n = Copy(war, kinds, f, _here ?? f, Most(c)); Boxing = false; say(n == 0 ? "Nothing of ours there" : $"Copied: {n}"); if (n > 0) c.Deeds.Did("copy"); }
+            if (input.LeftGone) _from = null; /* v0.3.10: taken away, not let go */ if (_from is { } f && input.LeftReleased) { input.LeftReleased = false; _from = null; var n = Copy(war, kinds, f, _here ?? f, Most(c)); Boxing = false; say(n == 0 ? "Nothing of ours there" : $"Copied: {n}"); if (n > 0) c.Deeds.Did("copy"); }
             if (input.LeftDown) input.LeftDown = false; return true;
         }
         if (_handN == 0) return false;

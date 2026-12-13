@@ -292,6 +292,8 @@ public readonly record struct Happening(HappeningKind Kind, float At, int Body, 
 {
     /// <summary>Other of a Smoke or Gas (v0310-cover): an aircraft's fans blew that cloud away. Nothing new has burst.</summary>
     public const int BlownAway = -2;
+    /// <summary>Other of a Fire (v0.3.10): the fire on the ground there was put out (a Rocket bug's missile came down). It dies down in What seconds. Nothing new burns.</summary>
+    public const int PutOut = -3;
 }
 
 /// <summary>What a kind of body or place is called and how big it is; models and clips are found by <see cref="Name"/>.</summary>

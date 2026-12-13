@@ -592,7 +592,8 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
   yet: medics' lifter (16.2).
 - `CraftView`, at its very end (hand): Rounds (u16), Rockets (u8): what a Billygoat's gun and pods hold; Passes (u8): for how many passes a Sparrow still has its Load; Belts (u8): for how many its cannon has shells. All 0 for the bugs.
 - A Smoke or Gas happening with Other -2 (`BattleSim.Blown`): no new cloud; the one that stands there ends in What seconds (an aircraft's wind). Either side gets it only where it watches (`Hides`), and none starts where none is drawn.
-- A Shot or a Bolt with a Body below 0 comes from an aircraft (its Number below nought). The bugs' eyes get it only where they watch (`Hides`).
+- A Fire happening with Other -3 (`Happening.PutOut`): nothing new burns; the fire that stands there dies down in What seconds (a Rocket bug's missile came down on it). Either side gets it only where it watches.
+- A Shot or a Bolt with a Body below 0 comes from an aircraft (its Number below nought). The bugs' eyes get it only where they watch (`Hides`). So does a Blast of an aircraft's load that no man of ours pointed out, or of a load that goes up in its wreck.
 
 **A lifter's work** (v0310-lift; the ship's guest only, but for the men on the ground).
 - A `Call` of kind Lift is never in the calls' list (no `CallNow`, no smoke, no man who points). `group` a squad, or the head of squads that go together: they are fetched, always by landing, and set down (`dir` 0) or roped down (`dir` 1);
@@ -613,7 +614,7 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
 - Off: `CraftDo` medics out, or any order to the team: done at once while none of it is aboard or at work round the aircraft, else the next time that stands at home. `CraftView.Medics` is the team while one of it is aboard or it works round its aircraft; a team on its way there isn't named yet. `CraftDo` medics out without a team: nothing.
 - `CraftView` on its own flight: Task 6. TaskX, TaskZ where the wounded lie; TaskToX, TaskToZ where it is going now: there, then to the beds. TaskReach: how many are still to be brought in (no circle), 0 once it has left them.
   Wounded: how many are aboard. No new field.
-- `CraftWhy`, at its end: TooFar (32), BugsNearThem (33), RocketNearThem (34), OurFireThere (35): why it goes home, waits over them, or (in its bay, with a team) leaves wounded men alone for now.
+- `CraftWhy`, at its end: TooFar (32), BugsNearThem (33), RocketNearThem (34), OurFireThere (35): why it goes home, waits over them, or (in its bay, with a team) leaves wounded men alone for now. After them StripPeople (36): people of ours stay on the airstrip though its lamps are red.
 - `Act` BearWait, StretcherOnLow, StretcherOnHigh, StretcherOffLow, StretcherOffHigh and StretcherHeld are sent now: two of the team and the man on the stretcher, at a rack. All three have `Where` 7 from the foot of the ramp on.
   Their stretcher is in the stretchers' list, with Front and Back the one toward the nose and the one toward the tail.
 - A `Tend` order to a team that is aboard or at work round its aircraft: that goes for the man next, however light his wound.
@@ -634,6 +635,8 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
   a Blast, below.
 - `Purpose` Airstrip, Hangar. `Made` Craft (war.json `makes`: sparrow, billygoat, lifter_mach_1). `BodyJob` LayingStrip (41), LoadingAircraft (42), Roping (43: in an aircraft's door or on its rope); `Act` PinPlank while planks are pinned, HangBomb, PushTrolley and TurnWinch
   in a hangar. `MakeInfo.Side` Nobody: a row nobody may see yet (war.json `hidden`); it keeps its place, as orders name makes by place.
+- 19 Wrecks: a bug player (here or online) gets only wrecks his bugs have looked at or saw come down (`Wreck.BugSaw`), and goes on seeing those. At the end of `WreckView`: Fell (i64, the tick it was made): one found late doesn't smoke or throw its pieces as a new one.
+- Frame section 2 Places gives a bug guest an airstrip as 42 Strips does: the middle, direction and share of the pieces he has seen, and a Version made from those.
 - `WreckKind` Sparrow, Billygoat, LifterMach1. `GroundOpKind` Level (section 11). `BugInfo.Doing` 22 growing (20 feeling was there).
 - **What** of a Shot or a Blast: 22 the cannon (a Billygoat's gun too), 23 a 12 kg bomb, 24 a small bomb, 25 a fire can, 26 a smoke can, 27 a rocket, 28 the big bomb, 29 a dart, 30 clinker. 31 is the next free.
   **An aircraft's rocket is two numbers:** a Shot with What 11 (the Sower's: only 2 and 11 are drawn flying) and a Blast with What 27 (its own harm, and no fire left, as the Sower's 10 leaves).
@@ -713,7 +716,7 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 
 ### 16.3 Rules worth keeping
 
-**Never to a bug guest:** loads, how many are ready, requests, hangars' bays, who has medics or wounded aboard, what a strip can carry, who is in an aircraft (neither the men nor their squad), what an aircraft is told to do. He gets
+**Never to a bug guest:** loads, how many are ready, requests, hangars' bays, who has medics or wounded aboard, what a strip can carry, who is in an aircraft (neither the men nor their squad: `ShowBodies` and, for the squad's sign in 13 KnownBugs, `StepBugSight`), what an aircraft is told to do. He gets
 an aircraft only while his bugs see or feel it, and a strike only from the smoke on.
 
 **No strike without a click.** One `Call` or one `AskSend` is one strike. No order and no field makes one that flies later, again or by itself. `AskSend` flies the rules' own line, never one sent by the guest, and the rules look again

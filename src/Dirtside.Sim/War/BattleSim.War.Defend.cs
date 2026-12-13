@@ -84,12 +84,13 @@ public sealed partial class BattleSim
     /// <summary>Whether a squad may go to the base's defence by itself now.</summary>
     private bool MayDefend(Squad q) => !q.HoldFire /* v0.3.9 (contract): told Hold fire, even while it answers an attack */ && !q.Manning && q.ManPost < 0 /* v0.3.9 (v039-posts): it mans a defence */ && OwnWill(q);
 
-    /// <summary>The person's own foot soldiers, not told Hold, not forced, not in or on their way to anything, with no orders waiting and nobody driving them: they may act by themselves.</summary>
+    /// <summary>The person's own foot soldiers, not told Hold, not forced, not in or on their way to anything, with no orders waiting and nobody driving them: they may act by themselves.
+    /// v0310-fix-lift: not while they wait for their Lift: they shoot from where it comes for them.</summary>
     private bool OwnWill(Squad q)
     {
         if (q.Able == 0 || q.Aide != 0 || q.Trade != Trade.Soldiers || q.Holds || q.Forced || q.Enter >= 0 || q.Carried || q.Band >= 0 && q.Band != q.I) return false;
         if (Steered(q)) return false;
-        if (q.QueueN > 0 || q.Patrols || q.Follows >= 0 || LiftOfSquad(q.I) >= 0) return false; return true;
+        if (q.QueueN > 0 || q.Patrols || q.Follows >= 0 || LiftOfSquad(q.I) >= 0) return false; return !WaitsForLift(q);
     }
 
     private void Defend(Squad q, BattleData.SelfCareData sc)
@@ -112,6 +113,12 @@ public sealed partial class BattleSim
     /// <summary>Some man of the squad has a bug in his sights.</summary>
     private bool AnyAiming(Squad q) { for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (b.Able && b.Target >= 0) return true; } return false; }
 
-    /// <summary>The order as the player's would be given: to the band when it heads one.</summary>
-    private void DefendOrder(Squad q, in Told o) { if (q.Band >= 0) GiveToBand(q, o); else GiveSquad(q, o); }
+    /// <summary>An order a squad gives itself, as the player's would be given: to the band when it heads one. v0310-fix-lift: not to those of the band who are in an aircraft, nor to those who still wait for their Lift when the head
+    /// itself doesn't: what it sees is not where they are, and their lifter comes for them where they stand. So the shape is laid for those who go alone: the others are out of the band until the order is given.</summary>
+    private void DefendOrder(Squad q, in Told o)
+    {
+        if (q.Band < 0) { GiveSquad(q, o); return; } var waits = WaitsForLift(q); Span<bool> stays = stackalloc bool[Infantry]; stays.Clear();
+        for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m == q || m.Band != q.I || m.InCraft == 0 && (waits || !WaitsForLift(m))) continue; stays[k] = true; m.Band = -1; }
+        try { GiveToBand(q, o); } finally { for (var k = 0; k < Infantry; k++) if (stays[k]) _squads[k].Band = q.I; }
+    }
 }

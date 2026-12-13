@@ -13,6 +13,8 @@ public interface ISoundOut
     LoopHandle Ride(Cue c);
     void MoveLoop(LoopHandle h, Vector3 position, float gainDb, float pitch, Vector3 velocity = default, float at = float.NaN);
     void StopLoop(LoopHandle h);
+    /// <summary>It is still to come or is heard. False once it has ended, also when the mixer ended it by itself (<see cref="Mixer.Sounding"/>).</summary>
+    bool Sounding(LoopHandle h);
     /// <summary>An interface sound now (a click, an order's answer), heard through a pause.</summary>
     bool Ui(SoundDef def, float extraDb = 0f);
 }
@@ -24,6 +26,7 @@ public sealed class LiveOut(LiveAudio audio) : ISoundOut
     public LoopHandle Ride(Cue c) => audio.Ride(c);
     public void MoveLoop(LoopHandle h, Vector3 position, float gainDb, float pitch, Vector3 velocity = default, float at = float.NaN) => audio.MoveLoop(h, position, gainDb, pitch, velocity, at);
     public void StopLoop(LoopHandle h) => audio.StopLoop(h);
+    public bool Sounding(LoopHandle h) => audio.Sounding(h);
     public bool Ui(SoundDef def, float extraDb = 0f) => audio.Ui(def, extraDb);
 }
 
@@ -39,6 +42,7 @@ public sealed class MixerOut(Mixer mixer) : ISoundOut
     public LoopHandle Ride(Cue c) => mixer.Ride(c);
     public void MoveLoop(LoopHandle h, Vector3 position, float gainDb, float pitch, Vector3 velocity = default, float at = float.NaN) => mixer.MoveLoop(h, position, gainDb, pitch, velocity, at);
     public void StopLoop(LoopHandle h) => mixer.StopLoop(h);
+    public bool Sounding(LoopHandle h) => mixer.Sounding(h);
     public bool Ui(SoundDef def, float extraDb = 0f) { UiSounds++; return true; }
 }
 

@@ -26,10 +26,12 @@ public sealed partial class BattleSim
     /// <summary>By squad of a trip: what it was told while it was aboard. SaysElse: another order, which it does once it is out. SaysAgain: to Lift somewhere else, when it was too late to turn: it is fetched again from where it gets out
     /// (TripSlot.NextX, NextZ).</summary>
     private byte[] _tripSays = []; private const byte SaysNothing = 0, SaysElse = 1, SaysAgain = 2;
+    /// <summary>By squad: the order into a bunker or another building of ours or theirs that it was given while it was aboard an aircraft (What 2; else nothing is kept here). It is carried out when the last of them is out (GoesInNow).</summary>
+    private Dirtside.Sim.Order[] _tripInto = [];
     /// <summary>Where a lifter comes down now, or stands: our men keep off it.</summary>
     [Save.Made("gathered again each tick")] private readonly Vector2[] _padAt = new Vector2[8]; [Save.Made("how many")] private int _padN;
 
-    private void TripSize() { if (_tripMan.Length != FirstBug) Array.Resize(ref _tripMan, FirstBug); if (_tripOf.Length != _squads.Length) Array.Resize(ref _tripOf, _squads.Length); if (_tripSays.Length != _squads.Length) Array.Resize(ref _tripSays, _squads.Length); } // what is in them stays
+    private void TripSize() { if (_tripMan.Length != FirstBug) Array.Resize(ref _tripMan, FirstBug); if (_tripOf.Length != _squads.Length) Array.Resize(ref _tripOf, _squads.Length); if (_tripSays.Length != _squads.Length) Array.Resize(ref _tripSays, _squads.Length); if (_tripInto.Length != _squads.Length) Array.Resize(ref _tripInto, _squads.Length); } // what is in them stays
 
     // ---- The aircraft's places, in its own frame: X forward, Y up from its skids, Z to its right
 
@@ -149,10 +151,10 @@ public sealed partial class BattleSim
     /// <summary>One whose squad is being fetched: to his place behind the ramp when it stands open. Those left for the next flight wait where they were to be fetched.</summary>
     private bool Fetched(int i, ref Body b, Squad q, ref Task t)
     {
-        if ((uint)q.I >= (uint)_tripOf.Length || _tripOf[q.I] == 0 || _tripMan[i].There) return false; var n = TripAt(_tripOf[q.I]); if (n < 0) return false; ref readonly var p = ref _trips[n]; if (_tripSays[q.I] != SaysNothing && p.Stage != TripStage.Boards) return false; var run = _d.Kinds[b.Kind].Run * b.Pace;
+        if ((uint)q.I >= (uint)_tripOf.Length || _tripOf[q.I] == 0 || _tripMan[i].There || IsAlone(i) /* told alone since: he does that */) return false; var n = TripAt(_tripOf[q.I]); if (n < 0) return false; ref readonly var p = ref _trips[n]; if (_tripSays[q.I] != SaysNothing && p.Stage != TripStage.Boards) return false; var run = _d.Kinds[b.Kind].Run * b.Pace;
         if (p.Stage == TripStage.Boards && CraftAt(p.Craft) is var k and >= 0)
         {
-            ref readonly var c = ref _craft[k]; var place = 0; for (var o = 0; o < Infantry; o++) { if (_tripOf[o] != p.Number) continue; var sq = _squads[o]; for (var j = sq.First; j < sq.First + sq.Count && !(o == q.I && j >= i); j++) if (CanBoard(j, _b[j])) place++; if (o == q.I) break; }
+            ref readonly var c = ref _craft[k]; var place = 0; for (var o = 0; o < Infantry; o++) { if (_tripOf[o] != p.Number) continue; var sq = _squads[o]; for (var j = sq.First; j < sq.First + sq.Count && !(o == q.I && j >= i); j++) if (CanBoard(j, _b[j]) && !IsAlone(j)) place++; if (o == q.I) break; }
             Queues(i, ref b, c, place, run); return true;
         }
         if (p.Runs > 0) Waits(ref t, p, _d.Lifting); return false;
@@ -166,7 +168,11 @@ public sealed partial class BattleSim
     }
 
     /// <summary>He could go aboard now: on his feet, steady, on the ground, held by nothing, not told by hand.</summary>
-    private bool CanBoard(int i, in Body b) => b.Able && !b.Broken && !b.Asleep && b.Where != WhereIs.Aircraft && !b.Riding && b.Within < 0 && b.Killer == 0 && b.Role is not (Role.Driver or Role.Hand) && i != _steerI && (uint)i < (uint)_tripMan.Length && !_tripMan[i].There;
+    private bool CanBoard(int i, in Body b) => i != _steerI && MayBoard(i, b);
+    private bool MayBoard(int i, in Body b) => b.Able && !b.Broken && !b.Asleep && b.Where != WhereIs.Aircraft && !b.Riding && b.Within < 0 && b.Killer == 0 && b.Role is not (Role.Driver or Role.Hand) && (uint)i < (uint)_tripMan.Length && !_tripMan[i].There;
+    /// <summary>The man in the player's hands isn't waited for and isn't sent to the queue, but walked to the foot of the ramp he goes in like the others, and the hand lets go of him (HandSeated).</summary>
+    private bool HandBoards(int i, in Body b) => i == _steerI && _steerMode == SteerMode.Man && MayBoard(i, b);
+    private void HandSeated(int i) { if (i == _steerI) LetGo("Aboard Lifter Mach 1"); }
 
     // ---- In and out (one thread)
 
@@ -234,8 +240,8 @@ public sealed partial class BattleSim
         switch (what)
         {
             case KeptBy.Body: if ((uint)at < (uint)_tripMan.Length) _tripMan[at] = (uint)from < (uint)_tripMan.Length ? _tripMan[from] : default; break;
-            case KeptBy.Squad: if ((uint)at < (uint)_tripOf.Length) { var n = _tripOf[at]; _tripOf[at] = 0; if ((uint)at < (uint)_tripSays.Length) _tripSays[at] = SaysNothing; if (TripAt(n) is var t and >= 0 && _trips[t].Squad1 == at + 1) _trips[t].Squad1 = 0; } break;
-            case KeptBy.Craft: break; // a trip names its aircraft by its Number, which is never used again: StepTrips sees that it is gone
+            case KeptBy.Squad: if ((uint)at < (uint)_tripOf.Length) { var n = _tripOf[at]; _tripOf[at] = 0; if ((uint)at < (uint)_tripSays.Length) _tripSays[at] = SaysNothing; if ((uint)at < (uint)_tripInto.Length) _tripInto[at] = default; if (TripAt(n) is var t and >= 0 && _trips[t].Squad1 == at + 1) _trips[t].Squad1 = 0; } break;
+            case KeptBy.Craft: for (var i = 0; i < _medicWard.Length; i++) if (_medicWard[i] == LifterRamp - at) _medicWard[i] = -1; break; // whoever carried a man to its ramp stands until StepCare finds another bed, within the second. A trip names its aircraft by its Number, which is never used again: StepTrips sees that it is gone
         }
     }
 }

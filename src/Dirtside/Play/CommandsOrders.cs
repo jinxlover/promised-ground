@@ -165,6 +165,7 @@ public sealed partial class Commands
 
     private void ArmedHeld(PlayContext c, PlayInput input)
     {
+        if (input.LeftGone) { _hand = Hand.Move; _swallow = false; _ghostN = _planN = 0; return; } // v0.3.10: the button was taken away (F10, another tool, another program): nothing is ordered, the order stays armed
         if (_armedKind == OrderKind.FireMission) { if (input.LeftDown && !input.LeftReleased) return; Take(input); _hand = Hand.Free; if (_holdAt is { } f) SendFireMission(c, f, Vector2.Distance(_press, input.Mouse) >= DragPixels && _at is { } t ? t : f); return; } // the Sower: a spot, or a line to walk the salvo
         _held += input.Dt; var drag = Vector2.Distance(_press, input.Mouse) >= DragPixels && _armedKind is not (OrderKind.Patrol or OrderKind.Fetch or OrderKind.Unload or OrderKind.TakeAlive); // v0.1.2 (crates W2): a crate's click is one spot (v0.3.5, v035-raid: Take alive's too)
         if (drag && _holdAt is { } a && _at is { } b) LinePlan(c, _armedKind, a, b, _press, input.Mouse, _then);

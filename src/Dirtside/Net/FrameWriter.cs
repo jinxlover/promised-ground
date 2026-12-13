@@ -49,6 +49,8 @@ public sealed class PackW
     public void Strs(IReadOnlyList<string>? list) { if (list is null) { VarU(0); return; } var n = Math.Min(list.Count, Wire.MostListItems); VarU((ulong)n + 1); for (var i = 0; i < n; i++) Str(list[i] ?? ""); }
     /// <summary>An int list: varint count + 1 (0: null), then each as a zigzag varint.</summary>
     public void Ints(IReadOnlyList<int>? list) { if (list is null) { VarU(0); return; } var n = Math.Min(list.Count, Wire.MostListItems); VarU((ulong)n + 1); for (var i = 0; i < n; i++) VarI32(list[i]); }
+    /// <summary>A list of goods (BuildingInfo.Digs): varint count + 1 (0: null), then a byte each.</summary>
+    public void Goods(Good[]? list) { if (list is null) { VarU(0); return; } var n = Math.Min(list.Length, Wire.MostListItems); VarU((ulong)n + 1); for (var i = 0; i < n; i++) U8((byte)list[i]); }
     public void Bytes(ReadOnlySpan<byte> b) => b.CopyTo(Take(b.Length));
     /// <summary>Room for a u32 to be filled later with <see cref="EndLength"/> (a section's length).</summary>
     public int BeginLength() { var at = Length; Take(4); return at; }
@@ -119,6 +121,7 @@ internal static class PackerMake
         if (mt == typeof(string)) return Call(w, nameof(PackW.Str), value);
         if (mt == typeof(string[]) || mt == typeof(IReadOnlyList<string>)) return Call(w, nameof(PackW.Strs), Expression.Convert(value, typeof(IReadOnlyList<string>)));
         if (mt == typeof(int[]) || mt == typeof(IReadOnlyList<int>)) return Call(w, nameof(PackW.Ints), Expression.Convert(value, typeof(IReadOnlyList<int>)));
+        if (mt == typeof(Good[])) return Call(w, nameof(PackW.Goods), value);
         if (mt.IsValueType || mt.IsClass) return Expression.Call(typeof(Packer<>).MakeGenericType(mt).GetMethod("Write")!, w, value);
         throw new NotSupportedException($"A {mt.Name} can't go on the wire.");
     }
@@ -142,6 +145,7 @@ internal static class PackerMake
         if (mt == typeof(string)) return M(nameof(PackR.Str));
         if (mt == typeof(string[]) || mt == typeof(IReadOnlyList<string>)) return Expression.Convert(M(nameof(PackR.Strs)), mt);
         if (mt == typeof(int[]) || mt == typeof(IReadOnlyList<int>)) return Expression.Convert(M(nameof(PackR.Ints)), mt);
+        if (mt == typeof(Good[])) return M(nameof(PackR.Goods));
         if (mt.IsValueType || mt.IsClass) return Expression.Call(typeof(Packer<>).MakeGenericType(mt).GetMethod("Read")!, r);
         throw new NotSupportedException($"A {mt.Name} can't come off the wire.");
     }

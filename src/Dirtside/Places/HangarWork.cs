@@ -24,7 +24,7 @@ public sealed partial class PlacesPart
     private struct Crank { public float A, B, Drawn; }
     private struct HangarMan { public int Id; public float X, Z, Yaw, Time; public Act Act; }
 
-    private const int BayCarts = 4, CartWing = 0, CartBelts = 1, CartCoal = 2, CartBig = 3, MostMen = 64; // the wing's takes whatever hangs under a wing, and the big bomb has its own, so none is ever put in another's place before anybody's eyes
+    private const int BayCarts = 4, CartWing = 0, CartBelts = 1, CartCoal = 2, CartBig = 3, MostMen = 384; // the wing's takes whatever hangs under a wing, and the big bomb has its own, so none is ever put in another's place before anybody's eyes
     private readonly int[] _workOf = new int[MostHangars]; private readonly Cart[] _carts = new Cart[MostHangars * 2 * BayCarts]; private readonly Crank[] _cranks = new Crank[MostHangars * 2]; private readonly HangarMan[] _men = new HangarMan[MostMen]; private int _menN;
     private readonly (int Id, float Yaw)[] _drawers = new (int, float)[MostMen]; private int _drawersN;
 
@@ -51,7 +51,8 @@ public sealed partial class PlacesPart
     {
         _drawersN = 0; if (back) { Array.Clear(_workOf); Array.Clear(_carts); Array.Clear(_cranks); } if (_hangarN == 0 && Array.TrueForAll(_workOf, static n => n == 0)) return;
         for (var k = 0; k < MostHangars; k++) { if (_workOf[k] == 0) continue; var here = false; for (var i = 0; i < _hangarN && !here; i++) here = _hangars[i].Number == _workOf[k]; if (!here) FreeWork(k); }
-        _menN = 0; foreach (ref readonly var b in c.Sim.Bodies) if (b.Job == (byte)BodyJob.LoadingAircraft && b.Act != Act.Dead && _menN < MostMen) _men[_menN++] = new HangarMan { Id = b.Id + 1, X = (float)b.X, Z = (float)b.Z, Yaw = b.Yaw, Act = b.Act, Time = b.ActTime };
+        // Only those the picture needs: at the most three at each of 64 bays and two at each winch, and whoever had a trolley last. One who waits or stands ready takes no place, however large the crews are.
+        _menN = 0; foreach (ref readonly var b in c.Sim.Bodies) if (b.Job == (byte)BodyJob.LoadingAircraft && b.Act != Act.Dead && _menN < MostMen && (b.Act is Act.PushTrolley or Act.HangBomb or Act.TurnWinch || HadCart(b.Id + 1))) _men[_menN++] = new HangarMan { Id = b.Id + 1, X = (float)b.X, Z = (float)b.Z, Yaw = b.Yaw, Act = b.Act, Time = b.ActTime };
         var dt = Math.Min(ticks, 20) / (float)ISimView.TicksPerSecond; var eye = c.Camera.Position(c.Aspect); var near = d.Look.Strip.Trolleys;
         for (var i = 0; i < _hangarN; i++)
         {
@@ -72,6 +73,9 @@ public sealed partial class PlacesPart
             }
         }
     }
+
+    /// <summary>One of the trolleys was last in this man's hands (his body's Id + 1).</summary>
+    private bool HadCart(int man) { for (var i = 0; i < _carts.Length; i++) if (_carts[i].Man == man) return true; return false; }
 
     /// <summary>Where the big bomb's trolley stands under the bay and behind it, along the hangar's own Z.</summary>
     private const float UnderBay = 1.75f, BehindBay = -0.1f;

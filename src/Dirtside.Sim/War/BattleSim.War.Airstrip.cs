@@ -219,11 +219,12 @@ public sealed partial class BattleSim
         bool On(in StripSlot t, float x, float z, float r) { StripFrom(t, x, z, out var at, out var aside, out _); return at > from - r && at < to + r && MathF.Abs(aside) < wide + r; }
     }
 
-    /// <summary>Once a second: a wreck on the laid plate is marked to be cleared, so labourers take it off by themselves, as they mend a hole.</summary>
+    /// <summary>Once a second: a wreck on the laid plate, or on either shoulder where an aircraft may have to stand clear of it (AsidePlace, BesidePlace), is marked to be cleared, so labourers take it off by themselves, as they mend a hole.
+    /// A fallen building of ours only on the plate itself.</summary>
     private void StripWrecks(int k)
     {
-        ref readonly var t = ref _strips[k]; if (t.Laid == 0 || _w!.WreckCount == 0) return; var list = _w.Wrecks; var wide = _d.Airstrip.Wide / 2;
-        for (var r = 0; r < list.Length; r++) { if (!list[r].Used || list[r].Doomed) continue; StripFrom(t, list[r].X, list[r].Z, out var at, out var aside, out var length); if (at > -2 && at < length + 2 && MathF.Abs(aside) < wide + MathF.Max(2, CarcassHalf(r))) list[r].Doomed = true; }
+        ref readonly var t = ref _strips[k]; if (t.Laid == 0 || _w!.WreckCount == 0) return; var list = _w.Wrecks; var wide = _d.Airstrip.Wide / 2; var most = 0f; foreach (var a in _d.Aircraft) most = MathF.Max(most, a.Long);
+        for (var r = 0; r < list.Length; r++) { if (!list[r].Used || list[r].Doomed) continue; StripFrom(t, list[r].X, list[r].Z, out var at, out var aside, out var length); var half = MathF.Max(2, LiesHalf(r)); if (at > -half && at < length + half && MathF.Abs(aside) < wide + half + (list[r].Kind == WreckKind.Ruin ? 0 : most + 1)) list[r].Doomed = true; }
     }
 
     // ---- Crossing it, and the ways
@@ -289,7 +290,7 @@ public sealed partial class BattleSim
         for (var p = 0; p < StripPieces; p++) { if ((t.Levelled >> p & 1) != 0) StripWays(t, p, 0); if ((t.Right >> p & 1) != 0) StripWays(t, p, 1); if ((t.Left >> p & 1) != 0) StripWays(t, p, -1); }
     }
 
-    partial void StripClears(KeptBy what, int at, int from) { if (what == KeptBy.Strip) { Array.Clear(_stripEarth, at * StripPieces, StripPieces); _stripRed &= ~(1 << at); PlanksMoved(at, 0); } }
+    partial void StripClears(KeptBy what, int at, int from) { if (what == KeptBy.Strip) { Array.Clear(_stripEarth, at * StripPieces, StripPieces); _stripStays[at] = 0; _stripRed &= ~(1 << at); PlanksMoved(at, 0); } }
 
     /// <summary>The bugs' eyes get what docs/ONLINE.md 16 says and no more: each piece as they last saw it (StripSeen), never its state, its work or who rolls.</summary>
     partial void StripsOut(Span<StripNow> into, ref int n)

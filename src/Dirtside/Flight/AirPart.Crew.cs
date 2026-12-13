@@ -108,7 +108,7 @@ public sealed partial class AirPart
     /// the Lifter Mach 1's two door gunners. No more than its row says it carries (craft.json crew): its fourth seat, beside the pilot, is empty with a crew of three.</summary>
     private void Crew(in Flown f, int k, AirModel m, Vector3 at, Quaternion turn, Vector3 was, Quaternion turnWas)
     {
-        if (!Manned || m.Crew.Length == 0 || f.Number == HiddenCraft || f.V.Doing == CraftDoing.Parked || !_pass!.Near(at + Vector3.Transform(m.Middle, turn), Wide(m), !f.Low)) return; var number = f.Number; var people = Row(_c, f.V.Kind)?.Crew ?? 3;
+        if (!Manned || m.Crew.Length == 0 || f.Number == HiddenCraft || f.V.Doing is CraftDoing.Parked or CraftDoing.Readying || !_pass!.Near(at + Vector3.Transform(m.Middle, turn), Wide(m), !f.Low)) return; var number = f.Number; var people = Row(_c, f.V.Kind)?.Crew ?? 3;
         void Sits(int seat, Act act, Vector3 p, Vector3 face) { if (people-- <= 0) return; /* nobody the rules don't count */ var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-face.Z, face.X)); Man(act, at + Vector3.Transform(p, turn), turn * q, was + Vector3.Transform(p, turnWas), turnWas * q, number * 4 + seat); }
         for (var i = 0; i < m.Crew.Length; i++)
         {

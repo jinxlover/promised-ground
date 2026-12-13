@@ -279,7 +279,7 @@ public sealed partial class BattleSim
         else
         {
             _fellAt[q.I] = _tick; var o = new Dirtside.Sim.Order(OrderKind.Back, q.I);
-            if (q.Band >= 0) { GiveToBand(q, o); for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band) { _fellAt[k] = _tick; _fellBack[k] = _squads[k].Order == Order.FallBack; _squads[k].CoverUntil = cover; } if (_w is not null) FellBackAlone(q.Band >= 0 ? _squads[q.Band] : q); /* v0.3.9 (contract; v039-orders): once, with the head */ }
+            if (q.Band >= 0) { DefendOrder(q, o); /* v0310-fix-lift: not those of the band who wait for a Lift elsewhere, or fly */ for (var k = 0; k < Infantry; k++) if (_squads[k].Band == q.Band && _squads[k].Since == _tick) { _fellAt[k] = _tick; _fellBack[k] = _squads[k].Order == Order.FallBack; _squads[k].CoverUntil = cover; } if (_w is not null) FellBackAlone(q.Band >= 0 ? _squads[q.Band] : q); /* v0.3.9 (contract; v039-orders): once, with the head */ }
             else { GiveSquad(q, o); _fellBack[q.I] = q.Order == Order.FallBack; q.CoverUntil = cover; if (_w is not null) FellBackAlone(q); } // after the order (Obey clears the mark): on arrival they hold there
         }
         Log(q.I, true, Side.Humans, Choice.FallBack, why == "overrun" ? Why.Crowded : why == "out of ammo" ? Why.Empty : why == "shaken" ? Why.Afraid : why == "early" ? Why.OthersAgree : why == "pinned" ? Why.Pinned /* v0.3.2 (contract; v032-field) */ : Why.Losses, q.X, q.Z, -1);
