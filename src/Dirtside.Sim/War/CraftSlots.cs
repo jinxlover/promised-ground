@@ -19,6 +19,8 @@ internal struct CraftSlot
     public float High, Round, Rise, Top;
     /// <summary>Home: it is on its way home; Why: the reason; Wait: why it isn't down yet.</summary>
     public bool Home; public CraftWhy Why, Wait;
+    /// <summary>v0310-down: how it falls (Doing Falling); Aim is then where its glide ends.</summary>
+    public CraftFall Fall;
 }
 
 /// <summary>One strip (v0310-strip). Number: its building's (0: free). Height, ToHeight: the levelled plane at its two ends, metres above sea level. Laid, Broken: a bit for each piece from X, Z on.

@@ -8,7 +8,7 @@ namespace Dirtside.Sim.Battle;
 internal enum CraftAim : byte { Stay, Taxi, Roll, Go, Circle, Hover, Land }
 
 /// <summary>Why an aircraft goes home, or waits before it lands (<see cref="BattleSim.CraftWord"/>). Kept in saves: append only.</summary>
-internal enum CraftWhy : byte { None, Told, Spent, Hit, Unseen, BugsGone, OursThere, RocketBug, StripCut, StripBusy, NoStrip, NoWayIn }
+internal enum CraftWhy : byte { None, Told, Spent, Hit, Unseen, BugsGone, OursThere, RocketBug, StripCut, StripBusy, NoStrip, NoWayIn, SetDown }
 
 // v0.3.10 (v0310-craft, issue 75): the aircraft in the rules: raised, hurt, lost, sent home and why, and the men aboard. How one flies: BattleSim.War.CraftFly.cs. Plan 20, sections 2 and 7.1.
 // For the tracks that come after. All of it on the one thread of StepWar, unless it says otherwise:
@@ -49,7 +49,7 @@ public sealed partial class BattleSim
     private void HurtCraft(int k, float damage)
     {
         if ((uint)k >= (uint)_craft.Length || damage <= 0) return; ref var c = ref _craft[k]; if (c.Number == 0 || c.Hp <= 0) return; c.Hp = MathF.Max(0, c.Hp - damage);
-        if (c.Hp > 0 && c.Hp < CraftKindOf(c).Health * _d.Craft.HurtHome) HomeCraft(k, CraftWhy.Hit);
+        if (c.Hp > 0 && c.Hp < CraftKindOf(c).Health * _d.Craft.HurtHome) HomeCraft(k, CraftWhy.Hit); if (c.Hp > 0 && Aloft(c)) CraftHurt(k);
     }
 
     /// <summary>Blast: what bursts near an aircraft on the ground hurts it, in full up to near, down to nothing at far, measured from its hull. One in the air isn't hurt from the ground.</summary>
@@ -111,7 +111,7 @@ public sealed partial class BattleSim
     internal static string CraftWord(CraftWhy why) => why switch
     {
         CraftWhy.Told => "Called home", CraftWhy.Spent => "Nothing left to drop", CraftWhy.Hit => "Hit, going home", CraftWhy.Unseen => "Nobody could see it", CraftWhy.BugsGone => "Bugs gone", CraftWhy.OursThere => "Ours were there",
-        CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", CraftWhy.NoWayIn => "Too near the edge", _ => ""
+        CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", CraftWhy.NoWayIn => "Too near the edge", CraftWhy.SetDown => "Hit, setting down", _ => ""
     };
 
     // ---- The men aboard. Where 7, Within the aircraft's Number, Port his seat, Riding; Carrier and his squad's Truck stay -1: an aircraft is nobody's body. Riding and Within keep the other rules off him.
@@ -179,6 +179,8 @@ public sealed partial class BattleSim
     }
 
     // ---- Hooks for the tracks that come after, each implemented once, in that track's own file (empty until then).
+    /// <summary>v0310-down: it was hit in the air and still flies.</summary>
+    partial void CraftHurt(int k);
     /// <summary>v0310-down: it can fly no more. took: the track has it now (Doing Falling or Burning; StepDown moves it and frees the slot).</summary>
     partial void CraftLost(int k, ref bool took);
     /// <summary>v0310-hangar: it stands again after landing (Doing Landed): where to now?</summary>

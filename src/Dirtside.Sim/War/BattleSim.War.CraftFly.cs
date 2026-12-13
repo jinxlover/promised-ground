@@ -17,7 +17,7 @@ public sealed partial class BattleSim
     /// <summary>The run it needs to stop after touching down (craft.landRoll times its run up).</summary>
     private float LandRoll(in CraftSlot c, BattleData.AircraftData a) => RunOf(c, a) * _d.Craft.LandRoll;
     /// <summary>This speed with the engines it has left.</summary>
-    private float WithEngines(in CraftSlot c, float speed) => speed * MathF.Max(_d.Craft.EngineLeast, 1 - _d.Craft.EngineLost * BitOperations.PopCount(c.EnginesOut));
+    private float WithEngines(in CraftSlot c, float speed) => c.EnginesOut != 0 && CraftKindOf(c).Engines <= 1 ? speed * _d.Craft.Relit /* v0.3.10 (v0310-down): its only engine, lit again at part power */ : speed * MathF.Max(_d.Craft.EngineLeast, 1 - _d.Craft.EngineLost * BitOperations.PopCount(c.EnginesOut));
     /// <summary>The tightest turn it flies at full speed (m, its radius).</summary>
     private static float TurnOf(BattleData.AircraftData a) => a.Speed / MathF.Max(0.1f, a.Turn);
 
