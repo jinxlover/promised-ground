@@ -26,7 +26,7 @@ Before, the last wave came at 8.5 minutes, the stores ran dry, and a lost line s
 - **A lull:** under 130 riflemen the bugs draw off, squads come out of the ship, and the same nests come back when 280 stand there, or after 4 minutes.
 - **Kept up:** goods for ship and hangars, the ship's walls (so the battle never ends), labourers, Engineers, lost tanks and gun pits. Our ruins more than 60 m behind the line are marked for labourers to clear, or nothing could be built there again; meanwhile a pit goes into a new row right behind.
 - **Aircraft:** a lost one is made again in its hangar, a fallen hangar is ordered again, by the player's own orders; with no place for the hangar the aircraft are made all the same. One that has stood outside its bay with nothing to do for 4 minutes isn't counted any more, so another is made in the empty bay. Later there is a strike every 100 s, a lift every 150 s.
-- **Nothing grows:** every list is as long as before or fixed; nests' entries are used again; dead bugs rot after 4 minutes, so there is always room for the next wave.
+- **Nothing grows:** every list is as long as before or fixed; nests' entries are used again; dead bugs rot after 4 minutes. One thing lies longer: the one dead Tunnel bug of each mixed nest is a wall for up to 20 minutes (`carcass.lies`) and keeps its nest's place so long. That is some 90 places of about 175 at the most, so the next wave has room.
 
 ## Chosen here
 - **Five hangars.** Landings come one after the other, about a minute each, so three Sparrows can't fly six loads in five minutes (worked out on paper). Before, three more came as guests and vanished at the map's edge; but aircraft live in hangars (the owner), so now all six live here, and all six are in the air at the start. One of the ten bays is empty.
@@ -88,6 +88,18 @@ The second review (pull request 136):
 | Each strike went through all bodies and buildings | The bugs and our buildings are counted once in a second, for all strikes, and only in a second in which one looks for a place. A step is looked at in a tick of its own, and a strike tries one place a tick, so the rules are asked twice in a tick at the most. A line may be given up to a second later than before |
 
 Found while at it: a squad whose trip had just ended, or a Rocket bug's nest just after its death, could have been taken anew before it was cleared up. A Medic team aboard its lifter was told again each time its men were all in bed; a team of another aircraft could be taken. Now an aircraft that has a team is left alone.
+
+## The review of the whole release
+The script was followed for thirty minutes of battle, with everything that can be lost being lost: strip, hangars, aircraft, nests, the line, the ship. Read only, never run.
+
+| Finding | |
+|---|---|
+| A nest that hides in a hole from our aircraft counts nobody for a while, and the script took it for dead | Real, seldom. It would have stood where it came out for the rest of the battle: never sent on, never drawn off, not counted. `SceneNest` keeps it now, for the waves, the lull and the Rocket bug's nest |
+| A wave's nest raised in the very second its place became free was still the Hive's own, or wild | Real, seldom. The script let go of it at once. `SceneRaised` clears what the Hive kept of the last nest there |
+| For each aircraft that stands in its hangar the window made the whole list of building kinds twice in every frame (the mouse over the land), and for each labourer near a hangar whenever the ground crew may speak | Real: time and garbage, in every war, more with each aircraft. It reads the list `WarSight` keeps (`CraftHand.Roofed`, `CommentAir.Roofed`) |
+| A labourer killed while he drew his trolley spun half round in one tick as he fell | Real. He falls the way he was turned (`CrowdTrolley`) |
+| Strip gone: no more aircraft | Not real: nothing but the player takes a strip down. It is holed and mended |
+| Lists that fill: aircraft, wrecks, rounds, darts, smoke, voices, labels, notes, log, recording | Not real: each is fixed or has an end, and says so when something finds no room |
 
 ## Checked
 Release build, whole: 0 errors, the 18 old warnings. Number check: the same 266 old faults; `spectate.json` reads. Save check: the one old fault (`s_postsFull`). **Not run:** tests, the game, the steps, the strip's look on the real map.

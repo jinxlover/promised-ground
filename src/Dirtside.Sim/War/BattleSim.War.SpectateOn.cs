@@ -43,6 +43,12 @@ public sealed partial class BattleSim
             GiveHouse(h, new Told(OrderKind.Move, 0, at.X, at.Y)); h.Because = Why.PlanOrdered;
         }
     }
+    /// <summary>A nest of the script's was raised in this place: what the Hive kept of the last one there is gone. CountHive clears it too, but only once a second: raised in that very second it would be the Hive's own, or wild, and the script would
+    /// let go of it at once.</summary>
+    private void SceneRaised(int k)
+    {
+        var m = _hive; if ((uint)k >= (uint)m.PlaceOf.Length) return; LeaveAttack(k); m.Seat.Forget(k); m.PlaceOf[k] = m.Cut[k] = -1; m.Doing[k] = HiveMind.Home; m.Wild[k] = false; if (k < m.RegroupTo.Length) m.RegroupTo[k] = -1;
+    }
     /// <summary>The nest of entry n; null, and the entry is free, when it is dead or its place is a nest of the Hive's own now. One that hides in a hole from our aircraft (HideNests) counts nobody (Able) and is alive all the same: it is kept, and an order
     /// brings it up (HideEnds). Let go here, it would stand where it comes out for the rest of the battle.</summary>
     private Household? SceneNest(SpectateStage st, int n)

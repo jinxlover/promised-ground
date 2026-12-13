@@ -252,7 +252,7 @@ public sealed partial class BattleSim
             if (SceneRocketAt(a) is var i and >= 0) { if (_houses[_b[i].Group] is { } h) GiveHouse(h, new Told(OrderKind.Move, 0, at.X, at.Y)); }
             else
             {
-                var k = RaiseHouse(r.Size, SeamOf(_dice.Below(64)), at.X, at.Y, -1, NestSnuffer); if (k < 0) return false; var h = _houses[k]; h.Awake = true; i = SnufferOf(h); if (i < 0) { if (SceneJoins(st, k) is var plain and >= 0) SceneAtLine(st, plain); return true; } a.Rocket = _b[i].Id; a.Nest = k; GiveHouse(h, new Told(OrderKind.Move, 0, at.X, at.Y)); h.Because = Why.PlanOrdered;
+                var k = RaiseHouse(r.Size, SeamOf(_dice.Below(64)), at.X, at.Y, -1, NestSnuffer); if (k < 0) return false; SceneRaised(k); var h = _houses[k]; h.Awake = true; i = SnufferOf(h); if (i < 0) { if (SceneJoins(st, k) is var plain and >= 0) SceneAtLine(st, plain); return true; } a.Rocket = _b[i].Id; a.Nest = k; GiveHouse(h, new Told(OrderKind.Move, 0, at.X, at.Y)); h.Because = Why.PlanOrdered;
             }
             a.Home = a.Fell = false; a.Worn = 0; a.Until = _tick + Ticks(r.Stays); a.Grows = 0; a.WornAt = _tick; if (goat >= 0) SceneGoesFor(a, goat); return true;
         }
