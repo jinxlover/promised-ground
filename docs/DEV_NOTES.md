@@ -103,3 +103,4 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - Wide views still cost the card 0.35 to 0.5 ms more for the ground than v0.3.7 did.
 - Hillside puddles may show on steep bare slopes: the owner hasn't said whether they mind.
 - Old fault in the full play-through script: six checks fail and it stops at `PlaySmoke.Commands.cs`. Same on v0.3.7.
+- Floors drawn above the rules' ground (airstrip, hangar: 12 cm) are in `Ground/StripGround.cs`: whatever is stood on the ground by `Sim.Ground` in the picture must add `Lift`.

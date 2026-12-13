@@ -566,13 +566,15 @@ public enum CraftLoad : byte { Crew, Cannon, Bombs, SmallBombs, FireBombs, Smoke
 /// <summary>What an aircraft does now. Ropes: it hangs over the spot with the ropes out. Falling: shot down and coming down; Burning: it lies and burns.</summary>
 public enum CraftDoing : byte { Parked, Readying, Taxiing, Rolling, Climbing, Flying, Circling, Attacking, Hovering, Ropes, Landing, Landed, Falling, Burning }
 /// <summary>v0.3.10 (issue 102): what an aircraft was told to do (None: nothing, or it is on its way home). CircleAt: over a place; CircleOver: over a squad (TaskGroup); Wounded: to fetch them;
-/// KeptUp: a Sparrow that circles until it is called. Goes into saves and over the wire: append only.</summary>
+/// KeptUp: a Sparrow that circles until it is called. Goes into saves and over the wire: append only.
+/// Wounded (v0310-medics-lifter): TaskX, TaskZ where they lie; TaskToX, TaskToZ where it is going now, there or to the beds; TaskReach how many are still to be brought in, 0 once it has left; CraftView.Wounded how many are aboard.</summary>
 public enum CraftTask : byte { None, Strike, CircleAt, CircleOver, Lift, Route, Wounded, KeptUp }
 /// <summary>Why an aircraft goes home, or waits before it lands (BattleSim.CraftWord has the words). Goes into saves and over the wire: append only.</summary>
 public enum CraftWhy : byte { None, Told, Spent, Hit, Unseen, BugsGone, OursThere, RocketBug, StripCut, StripBusy, NoStrip, NoWayIn, SetDown,
     StripShort, StripShut, StripBugs, StripTaken, NoHands, NoShells, NoCoal, NoRockets, NoIron, OnFire, NoLoad, NoLine /* v0310-strike */,
     /* v0310-cover: a Billygoat goes home to be filled, and comes back */ Reload, /* v0310-cover: nobody is left of the squad it covered */ SquadGone,
-    /* v0310-lift */ BugsThere, NoRoom, NobodyCame, NoGoods, NoMedics }
+    /* v0310-lift */ BugsThere, NoRoom, NobodyCame, NoGoods, NoMedics,
+    /* v0310-medics-lifter: why a medics' lifter leaves wounded men alone for now */ TooFar, BugsNearThem, RocketNearThem, OurFireThere }
 public enum StripState : byte { Levelling, Laying, Light, Full, Broken }
 /// <summary>v0310-strip: what a strip last answered an aircraft. Fine: it may. NoStrip: there is none. Short: not enough of it is laid ("Strip too short"); Cut: holes or lost planks ("Strip cut"). Blocked:
 /// something tall before both ends ("Block in the way"). Bugs, People: on the plate ("Bugs on the strip"). Taken: another aircraft has it. Wreck: one lies on the plate ("Wreck on the strip"); labourers clear it by themselves.</summary>
@@ -591,7 +593,7 @@ public enum AskState : byte { None, Asking, Sent, Answered, Over }
 public readonly record struct CraftView(int Number, CraftKind Kind, float X, float Y, float Z, float ToX, float ToY, float ToZ, float Speed, float Yaw, float Nose, float Roll, CraftDoing Doing, float Health,
     byte EnginesOut = 0, float Wheels = 1, float Doors = 0, bool Firing = false, CraftLoad Load = CraftLoad.Crew, int Boxes = 0, int Medics = -1, int Wounded = 0,
     CraftTask Task = CraftTask.None, float TaskX = 0, float TaskZ = 0, float TaskToX = 0, float TaskToZ = 0, float TaskReach = 0, int TaskGroup = -1, int Call = 0, bool Ropes = false, float GunYaw = 0, float GunPitch = 0,
-    CraftWhy Why = CraftWhy.None,
+    CraftWhy Why = CraftWhy.None, ushort Packed = 0, // v0310-picture: Packed: how full the crates aboard are, five bits each (0 to 31): cartridges, shells, rockets. Not for the bugs
     float DoorYaw = 0, float DoorPitch = 0, // v0310-cover: where a Billygoat's manned door gun points, as GunYaw and GunPitch: to the left the left one, to the right the right one, 0 neither. Not for the bugs
     byte Crates = 0, float Hook = 0, // v0310-lift: ammunition crates aboard a Lifter Mach 1; how far down its hook is (m), the next crate on it. Neither is shown to the bugs' side
     ushort Rounds = 0, byte Rockets = 0, byte Passes = 0, byte Belts = 0); // v0310-hand: what a Billygoat's gun and pods hold; for how many passes a Sparrow has its Load, and shells for its cannon. Not for the bugs' side

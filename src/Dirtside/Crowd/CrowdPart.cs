@@ -40,6 +40,10 @@ public sealed unsafe partial class CrowdPart : ILivePart
         public int Holder; public byte MoveWas; public float MoveT;
         /// <summary>v0.1.2 (cutaway W3): in a room of a building (BodyView.Where 6): which (its Number) and his Lift. Drawn on its floor; not drawn above its cut (Places/CutAway.cs).</summary>
         public bool InRoom; public int RoomOf; public float RoomLift;
+        /// <summary>v0.3.10 (v0310-picture, CrowdAboard.cs): the Number of the aircraft he is aboard, 0 none. Set every tick.</summary>
+        public int Flies;
+        /// <summary>v0.3.10 (v0310-picture, CrowdTrolley.cs): how far he is turned from the way the rules have him face, his trolley's bar in his hands; 0 for everybody else.</summary>
+        public float Swung;
         /// <summary>v0.1.2 (B11): his pose last tick, and the move between stances he is playing (its clip, seconds left).</summary>
         /// <summary>v0.3.9 (v039-motions, CrowdMotions.cs): his ground speed whichever way he goes, how much of it is ahead and to his right, how fast he turns (radians a second), which step he is in
         /// (0 ahead, 1 back, 2 left, 3 right), whether a crawl is played crouched, and whether he steps round on the spot.</summary>
@@ -541,7 +545,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     private void Update(int chunk)
     {
-        var end = Math.Min(_bodyCount, (chunk + 1) * Chunk); for (var i = chunk * Chunk; i < end; i++) Step(ref _slots[_slotOfBody[i]], in _bodies[i]);
+        var end = Math.Min(_bodyCount, (chunk + 1) * Chunk); var trolleys = Dirtside.Places.PlacesPart.Current is { TrolleysDrawn: true };
+        for (var i = chunk * Chunk; i < end; i++) { ref var s = ref _slots[_slotOfBody[i]]; if (s.Swung != 0 || trolleys && _bodies[i].Job == (byte)BodyJob.LoadingAircraft) StepDrawing(ref s, in _bodies[i]); else Step(ref s, in _bodies[i]); } // v0.3.10 (v0310-picture, CrowdTrolley.cs)
     }
 
     private void Step(ref Slot s, in BodyView b)
@@ -571,7 +576,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         else if (human && b.Act == Act.Idle && !b.Asleep && kind.Poses is not null && b.Role is not (RoleCrew or RoleHand or RoleDriver))
         {
             var row = b.Where == 5 && b.By >= 0 && _rowOf is { } rows && b.By < rows.Length ? rows[b.By] : _idles.Row(b.Where, null, null);
-            var pick = IdleLooks.Pick(_idles, row, s.Born, b.Slot, _c.Sim.Tick, s.Scout); pose = (int)pick.Pose; s.Glasses = pick.Glasses; s.Drift = fresh ? pick.Yaw : s.Drift + (pick.Yaw - s.Drift) * 0.06f;
+            var pick = IdleLooks.Pick(_idles, row, s.Born, b.Slot, _c.Sim.Tick, s.Scout); pose = (int)pick.Pose; s.Glasses = pick.Glasses; var (off, soon) = LooksAfter(b, pick); s.Drift = fresh ? pick.Yaw : s.Drift + (off - s.Drift) * soon; /* v0.3.10 (v0310-picture): after an aircraft that flies by (CrowdAboard.cs) */
         }
         else s.Drift *= 0.8f;
         // Where it stands.
@@ -705,21 +710,28 @@ public sealed unsafe partial class CrowdPart : ILivePart
     /// <summary>Whether the ground under a still body changed this tick.</summary>
     private bool Stirred(double x, double z, float radius) { for (var i = 0; i < _stirredCount; i++) { ref var g = ref _stirred[i]; double dx = x - g.X, dz = z - g.Z, r = g.R + radius; if (dx * dx + dz * dz < r * r) return true; } return false; }
 
+    /// <summary>v0.3.10 (v0310-picture): an airstrip's or hangar's planks over the ground there: what stands on them is not up to its ankles in them.</summary>
+    private static float Floor(in BodyView b) => Dirtside.Ground.StripGround.Over(b.X, b.Z);
+
+    /// <summary>The ground with those planks on it: what the fallen lie on.</summary>
+    private float Under(double x, double z) => _c.Sim.Ground(x, z) + Dirtside.Ground.StripGround.Over(x, z);
+
     /// <summary>Asking for the ground's height is the dearest thing in a tick. A small body asks three times every other tick (every fourth when
     /// nothing shows it) and walks on along that slope in between; a large one asks five times a tick.</summary>
     private void Stand(ref Slot s, in BodyView b, KindInfo info, bool dead, bool human, bool fresh)
     {
+        s.Flies = b.Where == 7 && !dead ? b.Within : 0; if (s.Flies != 0) { Aboard(ref s, b); return; } // v0.3.10 (v0310-picture): aboard an aircraft (CrowdAboard.cs)
         var sim = _c.Sim; var small = info.Radius <= 1; var soft = b.Act == Act.OnStretcher ? 0 /* v0.3.9 (v039-medics): the stretcher is held level */ : human && !dead && b.Act is not (Act.Crawl or Act.Wounded or Act.Dragged or Act.CallMedic) ? 0.12f : 0.9f; float y; var up = s.Up1; Vector2 slope;
         if (small)
         {
             if (!fresh && !dead && !_c.Due(sim.Tick + b.Id, s.Shown ? 2 : 4)) y = /* v0.3.3 (v033-perf 4a): asked again on time over a 2x/4x batch too */ s.Ground + s.Slope.X * (float)(b.X - s.AskedX) + s.Slope.Y * (float)(b.Z - s.AskedZ);
-            else { const float reach = 0.5f; y = s.Ground = sim.Ground(b.X, b.Z); s.AskedX = b.X; s.AskedZ = b.Z; s.Slope = new Vector2(sim.Ground(b.X + reach, b.Z) - y, sim.Ground(b.X, b.Z + reach) - y) / reach; }
+            else { const float reach = 0.5f; y = sim.Ground(b.X, b.Z); s.Ground = y + Floor(b); s.AskedX = b.X; s.AskedZ = b.Z; s.Slope = new Vector2(sim.Ground(b.X + reach, b.Z) - y, sim.Ground(b.X, b.Z + reach) - y) / reach; y = s.Ground; }
             slope = s.Slope;
         }
         else
         {
             var reach = info.Radius * 0.7f; y = sim.Ground(b.X, b.Z); float e = sim.Ground(b.X + reach, b.Z), w = sim.Ground(b.X - reach, b.Z), n = sim.Ground(b.X, b.Z - reach), o = sim.Ground(b.X, b.Z + reach);
-            slope = new Vector2(e - w, o - n) / (2 * reach); y = MathF.Min(y + 0.15f * reach, (e + w + n + o) * 0.2f + y * 0.2f); if (!fresh) y = s.Ground + (y - s.Ground) * (1 - MathF.Exp(-Dt / (0.06f * info.Radius))); s.Ground = y;
+            slope = new Vector2(e - w, o - n) / (2 * reach); y = MathF.Min(y + 0.15f * reach, (e + w + n + o) * 0.2f + y * 0.2f) + Floor(b); if (!fresh) y = s.Ground + (y - s.Ground) * (1 - MathF.Exp(-Dt / (0.06f * info.Radius))); s.Ground = y;
         }
         slope *= soft; if (slope.Length() > 1.2f) slope *= 1.2f / slope.Length();
         var target = Vector3.Normalize(new Vector3(-slope.X, 1, -slope.Y)); up = fresh ? target : Vector3.Normalize(Vector3.Lerp(up, target, 1 - MathF.Exp(-Dt / (0.07f + 0.13f * info.Radius))));
@@ -966,7 +978,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         ref var s = ref _slots[i]; var legs = HeldView.Hands.On && s.Id == HeldView.Hands.Body && s.Act != Act.Dead;
         if (s.Seen == 0 || s.Kind == ushort.MaxValue || s.Id == HiddenBody && !legs || HidesTorn(s.Torn, s.Act == Act.Dead, s.Carrier >= 0, _goreLevel)
-            || s.InRoom && Dirtside.Places.CutAway.Room(s.RoomOf, s.RoomLift, out _, out var aboveCut) && aboveCut || s.Carrier >= 0 && Inside(s.Carrier) && !ShownInside(in s) /* v0.3.4 (v034-thatch): the gunner, the Thatch's spotter */) { _pass.Skip(i); return; } // v0.1.6 (crews): inside the Ox, out of sight // v0.1.2 (cutaway W3): above a building's cut, not drawn
+            || s.InRoom && Dirtside.Places.CutAway.Room(s.RoomOf, s.RoomLift, out _, out var aboveCut) && aboveCut || s.Carrier >= 0 && Inside(s.Carrier) && !ShownInside(in s) /* v0.3.4 (v034-thatch): the gunner, the Thatch's spotter */ || Thinned(in s) /* v0.3.10 (v0310-picture) */) { _pass.Skip(i); return; } // v0.1.6 (crews): inside the Ox, out of sight // v0.1.2 (cutaway W3): above a building's cut, not drawn
         if ((s.Carrier >= 0 || s.Holder >= 0) && !riders) return; // after those they ride (v0.1.2: or the bug that holds him)
         var kind = _kinds[s.Kind]; var b = _blend; var (at, turn) = Where(ref s); var pose = PoseOf(kind, in s, b);
         if (s.Carrier >= 0) (at, turn) = Riding(ref s, turn);
@@ -1017,7 +1029,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         var b = _blend; var at = new Vector3((float)(s.X0 + (s.X1 - s.X0) * b - _c.OriginX), s.Y0 + (s.Y1 - s.Y0) * b, (float)(s.Z0 + (s.Z1 - s.Z0) * b - _c.OriginZ)); var up = Vector3.Normalize(Vector3.Lerp(s.Up0, s.Up1, b));
         if (s.Drop != 0 && s.Live == 0 && s.Still == 0) { var t = Math.Clamp((s.DeadFor - s.Moved + (b - 1) * Dt) / 0.7f, 0, 1); at.Y -= s.Drop * t * t; } // v0.3.1: a live ragdoll or a still lies as physics left it
-        var turn = Tilt(up) * Facing(s.Yaw0 + (s.Yaw1 - s.Yaw0) * b);
+        var turn = Tilt(up) * Facing(s.Yaw0 + (s.Yaw1 - s.Yaw0) * b); if (s.Flies != 0) Carried(in s, ref at, ref turn); /* v0.3.10 (v0310-picture): as his aircraft carries him (CrowdAboard.cs) */
         if (_kinds[s.Kind].Human && s.Act is Act.Aim or Act.Fire or Act.Reload or Act.TakeCover) { at.Y += (Hash(s.Born, 14) - 0.65f) * 0.20f; turn = Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitY, (Hash(s.Born, 15) - 0.5f) * 0.30f) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, (Hash(s.Born, 16) - 0.5f) * 0.16f)); }
         // No two fall alike: each rolls a little further or less far over, and comes to rest at its own slant.
         if (s.Act == Act.Dead && !_kinds[s.Kind].Human && _kinds[s.Kind].Acts[(int)Act.Dead].Length > 0 && s.Live == 0 && s.Still == 0) // v0.3.2 (v032-ragdoll): a falling or frozen bug lies as physics left it

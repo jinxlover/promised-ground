@@ -552,7 +552,8 @@ A strip and a hangar are named by their building's Number. **A body's Id can be 
 **Frame section 11 Craft** (`Sec.Craft`). A packer list of `CraftView` at the frame's tick, **whole, in every frame while there is one;** no section: no aircraft. At most 64 (the rules' list).
 A section and not a panel, because panels go at most `match.panelsPerSecond` times a second: 40 m apart for what flies 120 m/s.
 - `CraftView`: Number; Kind (0 Sparrow, 1 Billygoat, 2 Lifter Mach 1); X, Y, Z to ToX, ToY, ToZ (its middle at the start and the end of the tick, Y metres above sea level); Speed; Yaw; Nose; Roll
-  (to its right); Doing; Health (0..1); EnginesOut (a bit each); Wheels; Doors (0..1); Firing; Load; Boxes (of clinker left); Medics (the team's group, -1 none); Wounded.
+  (to its right); Doing; Health (0..1); EnginesOut (a bit each); Wheels; Doors (0..1); Firing; Load; Boxes (of clinker left); Medics (the team's group, -1 none); Wounded. After Why, Packed (v0310-picture):
+  how full the crates aboard are, five bits each from the low end (31 full): cartridges, shells, rockets. The picture also reads Rockets and Passes, at the record's very end: what hangs outside. All 0 for the bugs.
 - Doing (`CraftDoing`): 0 Parked, 1 Readying, 2 Taxiing, 3 Rolling, 4 Climbing, 5 Flying, 6 Circling, 7 Attacking, 8 Hovering, 9 Ropes, 10 Landing, 11 Landed, 12 Falling, 13 Burning.
 - The ship's guest gets all of them. A bug guest gets those where his side watches, with Boxes 0, Medics -1 and Wounded 0.
 - The ship's own bombing craft are never in this list. They are drawn from `CallNow`, as before.
@@ -605,6 +606,18 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
   Wounded in its racks are in the stretchers' list (Front and Back -1) while it stands.
 - `CraftDo` move its route: toX, toZ the far end (x, z if those are 0); refused for an aircraft without one. `CraftDo` come home: in the air it turns with whoever is aboard; on the ground they get out; a route is over wherever its aircraft is, also when it was on its way home already.
 - `Why` StripBusy ("Waiting to land") also while another lifter has the only landing place; RocketBug or NoRoom on one in its bay: a Lift waits or was given up for that.
+
+**A lifter with a Medic team** (v0310-medics-lifter; the ship's guest only, but for the men on the ground).
+- Aboard: `Move` with `what` 2 at the aircraft's own place, of a Medic team; also while it flies (the place it has at that moment). Ask 4 CanEnter answers for it: `EnterGuess.Craft` (at the record's end) is the aircraft's Number in every answer
+  about one, refusals too, and 0 in all others. Can: they go aboard. Why not: "Use Lift" (any other squad, on one that stands), "Has a Medic team", "They are aboard", "Get them out first", "Nobody left to go in".
+- Off: `CraftDo` medics out, or any order to the team: done at once while none of it is aboard or at work round the aircraft, else the next time that stands at home. `CraftView.Medics` is the team while one of it is aboard or it works round its aircraft; a team on its way there isn't named yet. `CraftDo` medics out without a team: nothing.
+- `CraftView` on its own flight: Task 6. TaskX, TaskZ where the wounded lie; TaskToX, TaskToZ where it is going now: there, then to the beds. TaskReach: how many are still to be brought in (no circle), 0 once it has left them.
+  Wounded: how many are aboard. No new field.
+- `CraftWhy`, at its end: TooFar (32), BugsNearThem (33), RocketNearThem (34), OurFireThere (35): why it goes home, waits over them, or (in its bay, with a team) leaves wounded men alone for now.
+- `Act` BearWait, StretcherOnLow, StretcherOnHigh, StretcherOffLow, StretcherOffHigh and StretcherHeld are sent now: two of the team and the man on the stretcher, at a rack. All three have `Where` 7 from the foot of the ramp on.
+  Their stretcher is in the stretchers' list, with Front and Back the one toward the nose and the one toward the tail.
+- A `Tend` order to a team that is aboard or at work round its aircraft: that goes for the man next, however light his wound.
+- `CraftDo` come home with wounded aboard: it brings them to their beds first (Task 6 goes on, `Why` is Told), and goes home then. Once its team is gone it is an ordinary lifter again.
 
 **A sergeant's request, and Sparrows kept up** (v0310-asks; the ship's guest only).
 - `AskNow`: the rules move its line while he asks, as the bugs move; Load may change with it. X, Z and ToX, ToZ the same: a place, or a click on a known Rocket bug (the strike's line is then in the answer below). Until is the radio line's end (25 s); the
@@ -678,14 +691,7 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 
 **lift (82):** nothing more on the wire. (16.1.)
 
-**medics' lifter (83)**
-- Going aboard is found in one place, `EnterAt` (`War/BattleSim.War.Garrison.cs`), which knows bunkers, buildings with rooms and trucks: teach **it** the Lifter Mach 1. Teach only `CanEnter` and the pointer says "Medics aboard" while the
-  order becomes a plain walk.
-- **Fault to avoid:** whoever asks `EnterAt` takes "no truck" to mean a building and reads it unasked. An aircraft needs its own answer and its own branch in `Enter` (the order), `EnterPosts` (the ghosts), `CanEnter` (ask 4, so a guest
-  gets the words too) and `EnterTarget`. For a Medic team only; any other squad gets its refusal.
-- **Every answer about an aircraft carries its Number in `EnterGuess.Craft`** (hand, 16.1), also a refusal ("Use Lift"): until it does, the window shows nothing of going aboard and a right click there stays a plain walk. The order is one
-  `Move` with `what` 2 for one Medic team, x, z the aircraft's own place at that moment (ToX, ToZ of its `CraftView`), also when it is in the air. "Medics out" shows on its panel as soon as `CraftView.Medics` names a team.
-- `Act` for a stretcher at the ramp. Fills Medics, Wounded and Task 6.
+**medics' lifter (83):** nothing more on the wire. (16.1.)
 
 **asks (84): in the code**, both halves: the rules, and the window's line, marks and Keep up (hand). Nothing more on the wire. (16.1.)
 

@@ -14,7 +14,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     /// <summary>Where smoke comes out just now, for whoever wants to draw better smoke than <see cref="PlaceSmokePass"/> (world metres, picture space).</summary>
     public readonly record struct SmokeAsk(Vector3 At, float Radius, float Strength, float Soot, int Place);
 
-    private sealed class KindDraw { public PlaceModel? Model; public int Index, Ghost = -1; public PlaceInstance[] Items = new PlaceInstance[16]; public int Count; public bool StillChanged; public float Idle; }
+    private sealed class KindDraw { public PlaceModel? Model; public int Index, Ghost = -1; public PlaceInstance[] Items = new PlaceInstance[16]; public int Count; public bool StillChanged; public float Idle; public ulong Shape, ShapeWas; /* v0.3.10 (v0310-picture): what is drawn of it, strips and hangars only (StripDraw.cs) */ }
     private struct Held { public int Id, Version, Seen, Age; public ushort Kind; public float Busy, Full, OldBusy, OldFull, WantBusy, WantFull, Phase, OldPhase, DrawnPhase, Seed, Y; public bool New; public GrownLook.Growth Grow; }
 
     private static readonly (string Word, Vector3 Colour)[] Looks = [("coal", new(0.20f, 0.20f, 0.23f)), ("copper", new(0.75f, 0.85f, 0.70f)), ("iron", new(0.95f, 0.46f, 0.28f)), ("stone", new(1.6f, 1.55f, 1.45f)), ("slag", new(0.5f, 0.45f, 0.42f)), ("sulph", new(1.9f, 1.6f, 0.5f)), ("salt", new(2.4f, 2.4f, 2.4f)), ("clay", new(1.3f, 0.8f, 0.5f)), ("sand", new(1.9f, 1.6f, 1.2f))];
@@ -38,7 +38,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     {
         using (var names = JsonDocument.Parse(File.ReadAllText(PlaceModel.PathOf("x").Replace("x.place", "names.json")))) foreach (var n in names.RootElement.GetProperty("stands").EnumerateObject()) _stands[n.Name] = (n.Value[0].GetString()!, n.Value[1].GetSingle());
         var r = c.Renderer; _pass = new PlacePass(c.Gpu, r.Lighting, new LayerTextures(c.Gpu)) { NearPixels = c.Quality.LodPixels * 0.85f }; _smoke = new PlaceSmokePass(c.Gpu, r.Lighting);
-        r.Casters.Add(_pass); r.Casters.Add(_pass.Moving); r.Moving.Add(_pass.Moving); r.Opaque.Add(_pass); r.Opaque.Add(_smoke); r.Lights.Add(this); _scaffold = Find("bastion_scaffold"); _rubble = Find("bastion_rubble"); Current = this;
+        r.Casters.Add(_pass); r.Casters.Add(_pass.Moving); r.Moving.Add(_pass.Moving); r.Opaque.Add(_pass); r.Opaque.Add(_smoke); r.Lights.Add(this); _scaffold = Find("bastion_scaffold"); _rubble = Find("bastion_rubble"); Current = this; Dirtside.Ground.StripGround.Now = null; /* v0.3.10 (v0310-picture): no strip of an earlier battle */
         if (c.Sim is IWar { AtWar: true }) { _beams = new Effects.FxBeams(c.Gpu, r.Lighting); Effects.ParticleChain.Add(r, _beams); } // v0.1.2 (defences W3): the spotlights' beams
         var glow = GrownLook.GlowModel(); _glow = new KindDraw { Model = glow, Index = _pass.Add(glow) }; _kinds.Add(_glow);
         // Build 5 (item 9, b5-ghosts): the ghosts of what is in hand and what is ordered, drawn over the finished picture.
@@ -155,7 +155,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         {
             ref var h = ref _held[i]; ref var v = ref _view[i]; var k = Pick(v.Kind < _ofSim.Count ? _ofSim[v.Kind] : null, v.Kind, v.Id); if (k is null) continue;
             var age = (int)(v.RuinAge * 64); // Build 5 (buildings-wire W4): a ruin sinks and crumbles in steps of a 64th of ruins.fade
-            if (h.New || h.Version != v.Version || h.Age != age) { h.Version = v.Version; h.Age = age; h.New = false; k.StillChanged = true; _extrasChanged = true; h.Y = c.Sim.Ground(v.X, v.Z); if (_ruinOf[v.Kind] is { } r) r.StillChanged = true; if (_roofOf[v.Kind] is { } f) f.StillChanged = true; if (_twoRuinOf[v.Kind] is { } r2) r2.StillChanged = true; }
+            if (h.New || h.Version != v.Version || h.Age != age) { h.Version = v.Version; h.Age = age; h.New = false; k.StillChanged = true; _extrasChanged = true; h.Y = c.Sim.Ground(v.X, v.Z) + (v.Kind == _hangarKind ? 0 : Ground.StripGround.Over(v.X, v.Z)) /* v0.3.10 (v0310-picture): a crate on an airstrip's planks */; if (_ruinOf[v.Kind] is { } r) r.StillChanged = true; if (_roofOf[v.Kind] is { } f) f.StillChanged = true; if (_twoRuinOf[v.Kind] is { } r2) r2.StillChanged = true; }
             if (k.Model is { Grown: true } && GrownLook.Step(ref h.Grow, v.Built, _span)) k.StillChanged = true; // v0.1.1 (bugwire W1): a grown work's growth, eased between the twentieths
             h.OldBusy = h.Busy; h.OldFull = h.Full; h.OldPhase = h.Phase; h.Busy += (v.Busy - h.Busy) * _busyEase; h.Full += (v.Full - h.Full) * _fullEase; h.Phase += v.Built >= 1 && v.Health > 0.3f ? MathF.Max(h.Busy, k.Idle) * _span / ISimView.TicksPerSecond : 0; // v0.3.3 (v033-perf 4a): over a 2x/4x batch's ticks
         }
@@ -175,6 +175,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         var dayLook = (c.Sim as Dirtside.Sim.Battle.IChanging)?.Data.Look.Day; var dark = c.Renderer.Day?.Night ?? 0; var lampsLit = dark * MathF.Max(0, dayLook?.OurLamps ?? 0); _slots = Math.Clamp(dayLook?.LampSlots ?? 2, 0, FrameLighting.MaxPointLights);
         if (dark > 0.01f && dayLook is { Headlamps: > 0 }) Headlamps(c, dark * dayLook.Headlamps);
         Defences(c, dark); // v0.1.2 (defences W3): wire, traps, the spotlights' heads, pools and beams (DefenceDraw.cs)
+        Strips(c, eye, dark); // v0.3.10 (v0310-picture): the airstrips, their lanes and crossing boards (StripDraw.cs)
         Mounts(c); // v0.3.4 (contract; v034-sky: Places/MountDraw.cs): the turning gun mounts (IWar.CopyMounts)
         GroundItems(c); // v0.1.2 (sergeant W5): men's things lying on the ground (GroundItemsDraw.cs)
         for (var i = 0; i < _count; i++)
@@ -184,6 +185,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
             if (v.Health <= 0.001f && v.Built >= 1) { CutFallen(v.Id); Ruin(c, k, m, h, v); continue; } // Build 5 (buildings-wire W4): its own ruin, fading
             var cut = CutOf(v.Id, out var cutAt); if (cutAt >= 0) _cut.Items[cutAt].Foot = h.Y; // v0.1.2 (cutaway W3): cut away when close, in sight, with our men inside or picked
             if (m.Grown) { GrownWork(c, k, m, ref h, v, eye, night, look, cut); RoomPiecesDraw(cutAt, v, new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ)), h.Seed, ref piecesHash); continue; }
+            if (v.Kind == _hangarKind && Hangar(c, h, v, eye, dark, lampsLit)) continue; /* v0.3.10 (v0310-picture): a hangar's stages, apron, lamps, winches, trolleys (StripDraw.cs) */
             if (StandingCrate(c, ref h, v)) continue; // v0.1.2 (crates W2): an ammo crate, bay by bay (Crowd/CrateDraw.cs) // v0.1.1 (bugwire W1, W4): a bug work grows, mists and glows; no scaffold, rubble, lamps or smoke
             var busy = float.Lerp(h.OldBusy, h.Busy, c.Between); var phase = float.Lerp(h.OldPhase, h.Phase, c.Between); var works = v.Built >= 1 && v.Health > 0.25f ? 1f : 0f; var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ));
             if (c.Time == c.PreviousTime) h.DrawnPhase = phase;
@@ -205,6 +207,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         if (glowHash != _glowHash) { _glowHash = glowHash; _glow.StillChanged = true; }
         foreach (var (k, item) in _extras) Add(k, item);
         if (_extrasChanged) { if (_scaffold is not null) _scaffold.StillChanged = true; if (_rubble is not null) _rubble.StillChanged = true; _extrasChanged = false; }
+        StripsSettle(); // v0.3.10 (v0310-picture)
         foreach (var k in _kinds) { _pass.Set(k.Index, k.Items.AsSpan(0, k.Count), k.StillChanged); k.StillChanged = false; }
         if (_ghosts is not null) DrawGhosts(c);
     }
@@ -213,7 +216,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     private void DrawGhosts(LiveContext c)
     {
         var batch = _ghosts!.Batch; batch.Clear(); var look = InterfaceData.Now.Ghost; var queued = GhostLook.Of(look.Queued); var waiting = GhostLook.Of(look.Waiting);
-        if (c.Sim.Tick - _queuedAt >= 10 || c.Sim.Tick < _queuedAt) Queue(c);
+        if (c.Sim.Tick - _queuedAt >= 10 || c.Sim.Tick < _queuedAt) Queue(c); StripGhosts(c, batch, queued); /* v0.3.10 (v0310-picture) */
         foreach (var (lot, _, built, seed, wait) in _queued) batch.AddLot(lot, c.OriginX, c.OriginZ, wait ? waiting : queued, built, seed);
         foreach (var q in _queuedModels) Model(c, q.Kind, q.X, q.Z, q.Yaw, q.Waiting ? waiting : queued, q.Built, q.Seed);
         // What the hand holds (WarBar writes it): green where it may go, red where not, amber where it would wait for goods.
@@ -257,7 +260,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
         if (_war is null) return; var n = _war.CopyBuildings(_all); var step = 10f; var least = 6f; var fox = 2f; if (c.Sim is Dirtside.Sim.Battle.IChanging { Data: { } d2 }) { step = MathF.Max(1, d2.Builders.LineStep); least = d2.Builders.StretchLeast; fox = MathF.Max(0.5f, d2.DigIn.Foxhole); }
         for (var i = 0; i < n; i++)
         {
-            ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != Side.Humans || mine != Side.Humans || (uint)b.Kind >= (uint)_buildings.Length) continue; var k = _buildings[b.Kind]; if (!k.Does.IsLine() || k.Does == Purpose.Airstrip /* v0.3.10 (v0310-hand): its outline is StripTool.Marks */) continue;
+            ref var b = ref _all[i]; if (b.Long <= 0 || b.Built >= 1 || b.Ruin || b.Side != Side.Humans || mine != Side.Humans || (uint)b.Kind >= (uint)_buildings.Length) continue; var k = _buildings[b.Kind]; if (!k.Does.IsLine() || k.Does == Purpose.Airstrip && _sWhole[0] is { Model: not null } /* v0.3.10 (v0310-picture): piece by piece, StripGhosts; its outline is StripTool.Marks. Without the pieces' models this ghost stays, so what is ordered always shows */) continue;
             if (k.Does == Purpose.Trench && b.Built > 0 && b.Long <= fox + 0.01f) continue; // v0.1.8 (round 2, item 10): a foxhole being dug shows as its own hole going down (BattleSim Deepen); its ghost stood beside it, outlined
             var dir = new Vector2(MathF.Sin(b.Yaw), MathF.Cos(b.Yaw)); var a = new Vector2(b.X, b.Z) - dir * (b.Long / 2); var stretches = Dirtside.Sim.Battle.LineStretches.Count(b.Long, step, least);
             if (stretches <= 0) { Uncut(k, b, a, dir, 0, b.Long); continue; }
@@ -292,7 +295,7 @@ public sealed partial class PlacesPart : ILivePart, IFrameLights
     private void Ruin(LiveContext c, KindDraw k, PlaceModel m, in Held h, in PlaceView v)
     {
         if (v.Closed == HoleClosed.Filled && v.Kind < _filledOf.Count && _filledOf[v.Kind] is { Model: { } fm } shut) { Filled(c, shut, fm, h, v); return; } // owed-rules: our Engineers filled it
-        var own = (v.Id & 1) == 1 && v.Kind < _twoRuinOf.Count && _twoRuinOf[v.Kind] is { Model: not null } tr ? tr : v.Kind < _ruinOf.Count ? _ruinOf[v.Kind] : null; var draw = own?.Model is not null ? own : k; /* v0.1.2 (warrenart): a second Warren's own ruin */ var look = PlaceFiles.Ruin(v.RuinAge, own?.Model is not null, draw.Model!.Max.Y); if (look.Gone) return;
+        var own = v.Charred && v.Kind == _hangarKind && _hBurnt is { Model: not null } /* v0.3.10 (v0310-picture): a hangar that fell burning */ ? _hBurnt : (v.Id & 1) == 1 && v.Kind < _twoRuinOf.Count && _twoRuinOf[v.Kind] is { Model: not null } tr ? tr : v.Kind < _ruinOf.Count ? _ruinOf[v.Kind] : null; var draw = own?.Model is not null ? own : k; /* v0.1.2 (warrenart): a second Warren's own ruin */ var look = PlaceFiles.Ruin(v.RuinAge, own?.Model is not null, draw.Model!.Max.Y); if (look.Gone) return; if (draw == _hBurnt && _hBurnt is not null) draw.Shape = Dice.Mix(draw.Shape ^ (uint)v.Id ^ (ulong)(look.Health * 128) << 32); /* v0.3.10: its kept shadow sinks with it, in the same 64 steps as every ruin's (OnTick): its sinking goes with its crumbling */
         var size = v.Kind < _sizes.Count ? _sizes[v.Kind] : 1; var at = new Vector3((float)(v.X - c.OriginX), h.Y - look.Sink, (float)(v.Z - c.OriginZ));
         if (draw.Model.Grown || m.Grown) { Add(draw, GrownLook.Fallen(at, v.Yaw, v.RuinAge, own?.Model is not null, h.Seed, size)); return; } // v0.1.1 (bugwire W1): a bug work's ruin loses its growth in reverse, no rubble
         Add(draw, new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(1, look.Health, 0, 0), Move = new Vector4(0, 0, h.Seed, 0), Tint = new Vector4(0.9f, 0.8f, 0.7f, 0), Light = new Vector4(0, 0, size, 0), Cut = new Vector4(0, 0, 0, v.Side == Side.Humans ? v.Charred ? 2 : 0 : 1) }); // v0.3.5 (v035-siege, C13): cut.w 2, ours fallen burning: charred (place.frag)

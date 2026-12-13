@@ -19,13 +19,13 @@ public sealed partial class WarPanels
     {
         if (a.Doing is CraftDoing.Falling or CraftDoing.Burning) return ("Shot down", Red); var why = BattleSim.CraftWord(a.Why);
         if (a.Doing is CraftDoing.Parked or CraftDoing.Readying && CraftHand.Bay(c, war, a.Number, out _, out var y) && y.State != BayState.Out)
-            return y.State switch { BayState.Mending => ("Mending", Ui.Bone), BayState.Loading => (Job(y), Ui.Bone), _ => y.Why is { Length: > 0 } held ? (held, Amber) : a.Task != CraftTask.None && why != "" ? (why, Amber) : y.State == BayState.Ready ? ("Ready", Green) : ("Waiting", Amber) }; // the reason of its last flight stays with it until the next: the panel says that by itself
+            return y.State switch { BayState.Ready when a.Task == CraftTask.None && StaysFor(a) => (why, Amber) /* v0310-medics-lifter */, BayState.Mending => ("Mending", Ui.Bone), BayState.Loading => (Job(y), Ui.Bone), _ => y.Why is { Length: > 0 } held ? (held, Amber) : a.Task != CraftTask.None && why != "" ? (why, Amber) : y.State == BayState.Ready ? ("Ready", Green) : ("Waiting", Amber) }; // the reason of its last flight stays with it until the next: the panel says that by itself
         if (why != "" && a.Doing is not (CraftDoing.Taxiing or CraftDoing.Rolling)) return (why, Amber); return (a.Doing == CraftDoing.Ropes ? "Ropes out" : a.Task == CraftTask.None && a.Doing is CraftDoing.Parked or CraftDoing.Readying or CraftDoing.Landed ? "On the ground" : OutWords(a), Ui.Bone);
     }
     private static string Job(in BayNow y) => y.Job switch { BayJob.Mend => "Mending", BayJob.Coal => "Coaling", BayJob.Box => "Filling clinker boxes", BayJob.Belts => "Loading the cannon", BayJob.Rounds => "Loading its gun", BayJob.Hang => "Hanging its load", BayJob.TakeOff => "Taking its load off", _ => "Loading" };
 
     /// <summary>What it was told to do, whatever keeps it from that now; "" nothing.</summary>
-    private static string Told(in CraftView a) => a.Task switch { CraftTask.Strike => "Strike", CraftTask.CircleAt or CraftTask.CircleOver => "Cover", CraftTask.Lift => "Lift", CraftTask.Route => "Supply route", CraftTask.Wounded => "Fetching wounded", CraftTask.KeptUp => "Kept up", _ => a.Call != 0 ? "Strike" : "" };
+    private static string Told(in CraftView a) => a.Task switch { CraftTask.Strike => "Strike", CraftTask.CircleAt or CraftTask.CircleOver => "Cover", CraftTask.Lift => "Lift", CraftTask.Route => "Supply route", CraftTask.Wounded => MedicWords(a) /* v0310-medics-lifter */, CraftTask.KeptUp => "Kept up", _ => a.Call != 0 ? "Strike" : "" };
 
     /// <summary>The panel, where a building's stands. False: no aircraft in hand.</summary>
     private bool CraftPanel(PlayContext c, IUi ui, Vector2 at)
