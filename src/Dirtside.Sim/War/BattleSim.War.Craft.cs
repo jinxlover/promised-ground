@@ -166,10 +166,10 @@ public sealed partial class BattleSim
 
     partial void CraftDoOrder(in Told o)
     {
-        if (!CraftDoes(o)) return; if (o.What == (int)CraftJob.KeepUp) { CraftKeepUp(StripAt(o.Group), o); return; }
+        if (!CraftDoes(o)) return; if (o.What == (int)CraftJob.KeepUp) { CraftKeepUp(StripAt(o.Group), o); return; } if (o.What == (int)CraftJob.ComeHome) CoverStops(CraftAt(o.Group)); // v0310-cover: its circle is over, on the ground too
         var k = CraftAt(o.Group); switch ((CraftJob)o.What)
         {
-            case CraftJob.ComeHome: CoverStops(k); /* v0310-cover: its circle is over, on the ground too */ HomeCraft(k, CraftWhy.Told); break;
+            case CraftJob.ComeHome: HomeCraft(k, CraftWhy.Told); break;
             case CraftJob.FixLoad: CraftFixLoad(k, o); break;
             case CraftJob.MoveCircle: CraftMoveCircle(k, o); break;
             case CraftJob.MoveRoute: CraftMoveRoute(k, o); break;
