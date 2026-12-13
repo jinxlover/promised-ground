@@ -167,6 +167,7 @@ public sealed partial class WarMap : IPlayPart
             var ink = Ink(line.State); for (var i = 1; i < way.Length; i++) Stroke(ui, OnWindow(way[i - 1]), OnWindow(way[i]), ink with { W = line.State == LineState.Quiet ? 0.6f : 0.95f }, big ? 2.4f : 1.5f);
             if (line.State == LineState.Cut) { var q = OnWindow(new(line.X, line.Z)); if (Inside(q, 6)) { ui.Line2(q - new Vector2(5 * k), q + new Vector2(5 * k), Red, 3); ui.Line2(q + new Vector2(-5 * k, 5 * k), q + new Vector2(5 * k, -5 * k), Red, 3); } }
         }
+        StripLines(c, ui, war, big, k); // v0.3.10 (v0310-hand, WarMap.Strip.cs)
         // v0.3.3 (v033-playtest, P4): what the camera sees is drawn under the marks, so the view box never hides the base under it.
         c.Corners(_corners, (float)s.Half * 4); { var (at, size) = (_at, _size); var h = (float)s.Half; var lo = Vector2.Max(at, OnWindow(new(-h))); var hi = Vector2.Min(at + size, OnWindow(new(h))); var ends = _ends; for (var i = 0; i < 4; i++) ends[i] = OnWindow(_corners[i]); (_at, _size) = (lo, hi - lo); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], new Vector4(0, 0, 0, 0.8f), ViewWidth(0) + (big ? 0.6f : 0)); for (var i = 0; i < 4; i++) Stroke(ui, ends[i], ends[(i + 1) & 3], ViewInk, ViewWidth(1) + (big ? 0.6f : 0)); (_at, _size) = (at, size); } // v0.1.1b (tutorial-run note 2): what the camera sees, bright white on a dark edge
         if (c.Camera.ViewWidthMetres / _scale < 14) { var q = OnWindow(c.At); if (Inside(q, 0)) Brackets(ui, q, 8 * k); } // too small to read: four white corners round it
@@ -338,6 +339,7 @@ public sealed partial class WarMap : IPlayPart
     private string Under(IWar war, WarSight s, Vector2 m)
     {
         var reach = 9 * _scale; foreach (ref readonly var b in s.Buildings) if (Vector2.Distance(new(b.X, b.Z), m) < reach && b.Kind < s.Kinds.Count && !b.Ruin && b.Known && !s.Kinds[b.Kind].Does.IsLine()) return $"{(Bugs && b.Side == _me ? BugUi.Building(s.Kinds[b.Kind].Name, s.Kinds[b.Kind].Shown) : s.Kinds[b.Kind].Shown)}{(b.Built < 1 ? $", {(Bugs ? "growing" : "being built")}: {WarBar.Done(b.Built)}%" : b.Why != "" ? ". " + b.Why : "")}";
+        if (StripWords(war, m) is { } strip) return strip; // v0.3.10 (v0310-hand)
         for (var i = 0; i < _tremorsN; i++) if (Vector2.Distance(new(_tremors[i].X, _tremors[i].Z), m) < MathF.Max(reach, _tremors[i].Radius)) return Bugs ? BugUi.Word("map.tunnel", "Our tunnel") : _tremors[i].Strength >= 1 ? "Digging heard underground" : "Bugs digging below";
         for (var i = 0; i < _heardN; i++) if (Vector2.Distance(new(_heard[i].X, _heard[i].Z), m) < reach) return _heard[i].Kind == 1 ? "Heard: a colony" : _heard[i].Kind == 2 ? "Heard: a Psybug" : "Heard: bugs";
         var now = war.War; if (now.GuessR > 0 && !now.HiveFound && Vector2.Distance(new(now.GuessX, now.GuessZ), m) < now.GuessR) return Bugs ? BugUi.Word("map.guessunder", "The ship is somewhere in this circle") : "The Hive is somewhere in this circle";

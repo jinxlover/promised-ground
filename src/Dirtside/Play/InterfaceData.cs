@@ -37,6 +37,8 @@ public sealed class InterfaceData
     public RingsLook Rings { get; init; } = new();
     // v0.3.10 (comments-bubble): what the men say (Labels.Speech.cs).
     public SpeechLook Speech { get; init; } = new();
+    // v0.3.10 (v0310-hand): the airstrip in hand, on the land, on the maps and in its panel (StripTool.cs).
+    public AirstripLook Airstrip { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -230,4 +232,13 @@ public sealed class SpeechLook
 {
     public float Least { get; init; } = 60; public float Pad { get; init; } = 11; public float Tall { get; init; } = 1.55f; public float Tail { get; init; } = 0.3f; public float Aside { get; init; } = 0.5f;
     public float TailWide { get; init; } = 8; public float TailLine { get; init; } = 2; public float Under { get; init; } = 0.33f; public float Clear { get; init; } = 3; public float[] Sight { get; init; } = [240, 160];
+}
+
+/// <summary>v0.3.10 (v0310-hand): the airstrip on the window. Turn: degrees a drawn strip turns by. Asks: questions about where it may lie, a second. Grab: metres round an end in which a press takes hold of it. Plank,
+/// PlankGap, PlankThick: the ghost's planks (m). Planned: alpha of the outline of what is ordered and not begun. Chosen: of the one in hand. Ends: of the clear air wanted before an end. Line: points wide. Bar: the
+/// panel's bar, points high. Map, BigMap: least width of a strip on the small and the big map (points).</summary>
+public sealed class AirstripLook
+{
+    public float Turn { get; init; } = 1; public float Asks { get; init; } = 8; public float Grab { get; init; } = 14; public float Plank { get; init; } = 2.5f; public float PlankGap { get; init; } = 0.3f; public float PlankThick { get; init; } = 0.14f;
+    public float Planned { get; init; } = 0.4f; public float Chosen { get; init; } = 0.85f; public float Ends { get; init; } = 0.4f; public float Line { get; init; } = 2; public float Bar { get; init; } = 26; public float Map { get; init; } = 2.4f; public float BigMap { get; init; } = 4;
 }

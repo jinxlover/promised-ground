@@ -241,6 +241,7 @@ public sealed partial class WarPanels : IPlayPart
     {
         if (!ui.Panel("building", k.Shown, at, new Vector2(Wide, Tall(ui, at)), false)) { ui.EndPanel(); return; }
         var many = ChosenCount(c); if (many > 1) ui.Text(Count(many), Ui.Glow, 15); // v0.1.2 (ui-build W4): several of one kind
+        if (k.Does == Purpose.Airstrip) { Airstrip(c, ui, b, k); ui.EndPanel(); return; } // v0.3.10 (v0310-hand, WarPanels.Strip.cs)
         if (k.Does is Purpose.Depot or Purpose.Crate or Purpose.Magazine /* v0.3.4 (contract; v034-stores) */) { Holder(c, ui, b, k); ui.EndPanel(); return; } // v0.1.1 (A2, the owner): a supply depot or an ammo crate only shows what it holds
         if (k.Means != "") ui.Text(k.Means, Ui.Dim, 14); // v0.1.3 (#35, the owner: "Trench should be very simple"): the trench says nothing more than its name
         BurningLine(ui, b); // v0.3.5 (contract; v035-siege, C13): "Burning" while it burns (Play/WarPanels.V035.cs)

@@ -86,7 +86,7 @@ public sealed partial class Commands
     {
         _want = Want.None; _wantBug = _wantHouse = _wantBody = -1; _wantUnder = Under(c, mouse, out _); var at = c.Ground(mouse);
         if (_workers) { if (at is { } h) HandsWant(c, h); return; } // Build 5: workers in hand: dig a line, clear a wreck
-        if (_chosen.Count == 0) { if (at is { } r && c.ChosenBuilding >= 0 && SendsTroops(c, c.ChosenBuilding)) { _want = Want.Rally; _wantHouse = House(c, r); _wantWords = RallyWords(c); } return; }
+        if (_chosen.Count == 0) { if (at is { } r && c.ChosenBuilding >= 0 && SendsTroops(c, c.ChosenBuilding)) { _want = Want.Rally; _wantHouse = StripBook.NotStrip(c, House(c, r)); /* v0.3.10 (v0310-hand): on a finished strip the spot, not its middle */ _wantWords = RallyWords(c); } return; }
         if (WantCraft(c, mouse)) return; // v0.3.10 (v0310-bugs-touched)
         var bug = BugAt(c, mouse); if (bug >= 0) { _want = Want.Attack; _wantBug = bug; return; }
         if (_ctrl && _me == Side.Humans && at is { } fire && RiflesInHand()) { _want = Want.FireHere; _wantAt = fire; _wantWords = FireHereWords; return; } // v0.3.5 (v035-orders, C10): Ctrl+right-click on the ground: Fire here
@@ -115,7 +115,7 @@ public sealed partial class Commands
     {
         if (Job(c, q, false) is { } b)
         {
-            if (b.Built < 1) { _want = Want.Mend; _wantHouse = b.Number; _wantAt = q; _wantWords = "Build this"; return true; }
+            if (b.Built < 1) { _want = Want.Mend; _wantHouse = b.Number; _wantAt = q; _wantWords = StripBook.Mends(c, b.Number) /* v0.3.10 (v0310-hand) */ ? "Mend this" : "Build this"; return true; }
             if (b.HealthFull > 0 && b.Health < b.HealthFull * 0.98f) { _want = Want.Mend; _wantHouse = b.Number; _wantAt = q; _wantWords = "Mend this"; return true; }
         }
         return false;
@@ -132,7 +132,7 @@ public sealed partial class Commands
         {
             var k = s.Kinds[x.Kind]; _wantHouse = x.Number; _wantDir = 0; _wantWhat = x.Number;
             if (x.Doomed) { _wantHammer = true; _wantWords = "Take it down"; return; }
-            if (x.Built < 1) { _wantHammer = true; _wantWords = k.Does.IsDug() ? "Dig this" : "Build this"; return; }
+            if (x.Built < 1) { _wantHammer = true; _wantWords = k.Does.IsDug() ? "Dig this" : StripBook.Mends(c, x.Number) /* v0.3.10 (v0310-hand) */ ? "Mend this" : "Build this"; return; }
             if (!k.Does.IsLine() && x.HealthFull > 0 && x.Health < x.HealthFull * (c.Battle is Dirtside.Sim.Battle.IChanging { Data: { } d } ? d.Builders.Hurt : 0.98f)) { _wantHammer = true; _wantWords = "Mend this"; return; } // v0.3.4 (v034-stores, B28): labourers mend a hurt building (Labour Dir 0), under the rules' builders.hurt
             if (k.Does is Purpose.Mine or Purpose.Farm or Purpose.HandFurnace or Purpose.AdvancedFurnace or Purpose.Works) { _wantWords = "Work here"; return; }
             if (k.Does is Purpose.Headquarters or Purpose.Depot or Purpose.RepairDepot or Purpose.Magazine /* v0.3.4 (v034-stores) */) { _wantWords = "Carry here"; return; }
