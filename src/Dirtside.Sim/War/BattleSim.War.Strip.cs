@@ -15,30 +15,43 @@ public sealed partial class BattleSim
     private void StripErrands()
     {
         var w = _w!; if (_errand.Length != _b.Length) return; if (_strip.Length != _b.Length) { var was = _strip; _strip = new int[_b.Length]; Array.Copy(was, _strip, Math.Min(was.Length, _strip.Length)); }
-        var list = w.Wrecks; if (_stripTaken.Length != list.Length) _stripTaken = new bool[list.Length]; Array.Clear(_stripTaken); var sd = _d.Strip; var calm = MathF.Max(0, sd.Calm); var busy = 0;
+        var list = w.Wrecks; if (_stripTaken.Length != list.Length) _stripTaken = new bool[list.Length]; Array.Clear(_stripTaken); Array.Clear(_plankTaken); var sd = _d.Strip; var calm = MathF.Max(0, sd.Calm); var busy = 0;
         for (var i = FirstBug; i < _b.Length; i++)
         {
             if (_errand[i] != ErrandStrip) continue; ref var b = ref _b[i]; if (!b.Able || b.Gone || InRoom(b)) { EndStrip(i); continue; } busy++; if (b.Load != 0) continue; // carrying it home
-            var r = _strip[i] - 1; if ((uint)r >= (uint)list.Length || !list[r].Used || list[r].IronBack <= 0 || calm > 0 && CountNear(list[r].X, list[r].Z, calm, Side.Humans) > 0 || (uint)b.Group < (uint)_houses.Length && SalvageBarred(_houses[b.Group])) { EndStrip(i); busy--; continue; }
+            var r = _strip[i] - 1; if (r >= PlankBase) { if (!PlankGoesOn(r - PlankBase, calm) || (uint)b.Group < (uint)_houses.Length && PlankBarred(_houses[b.Group]) /* v0310-minds: in an attack on the strip too */) { EndStrip(i); busy--; } continue; } // v0310-strip: the planks of an airstrip (BattleSim.War.AirstripHurt.cs)
+            if ((uint)r >= (uint)list.Length || !list[r].Used || list[r].IronBack <= 0 || calm > 0 && CountNear(list[r].X, list[r].Z, calm, Side.Humans) > 0 || (uint)b.Group < (uint)_houses.Length && SalvageBarred(_houses[b.Group])) { EndStrip(i); busy--; continue; }
             _stripTaken[r] = true;
         }
         var reach = MathF.Max(0, sd.Reach); var most = Math.Max(0, sd.Most); if (reach <= 0 || busy >= most) return;
         for (var r = 0; r < list.Length && busy < most; r++)
         {
             if (!list[r].Used || list[r].IronBack <= 0 || _stripTaken[r]) continue; float x = list[r].X, z = list[r].Z; if (calm > 0 && CountNear(x, z, calm, Side.Humans) > 0) continue;
-            var best = -1; var bd = reach * reach;
-            for (var n = 0; n < _houses.Length; n++)
-            {
-                var h = _houses[n]; if (h.Used == 0 || h.Able == 0 || SalvageBarred(h) || (uint)n < (uint)_box.Length && _box[n].Far(x, z, reach)) continue;
-                for (var i = h.First; i < h.First + h.Used; i++)
-                {
-                    ref readonly var b = ref _b[i]; if (b.Role != Role.Biter || !b.Able || b.Gone || b.Riding || InRoom(b) || b.Load != 0 || b.Carries >= 0 || b.Threat >= 0 || b.Target >= 0 || Errand(i) != ErrandNone) continue;
-                    var d = (b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z); if (d < bd) { bd = d; best = i; }
-                }
-            }
-            if (best < 0) continue; Stir(best); ref var c = ref _b[best]; _errand[best] = ErrandStrip; _strip[best] = r + 1; _stripTaken[r] = true; busy++; c.Job = BodyJob.Salvaging; c.Wait = 0; if (c.InTrench) { c.InTrench = false; c.Node = -1; }
-            _task[best] = new Task { Duty = Duty.Scout, X = x, Z = z, Node = -1, Other = -1 }; Think(list[r].Kind == WreckKind.Ruin ? "A Biter is sent to strip one of their ruins" : list[r].Kind == WreckKind.Carcass ? "A Biter is sent to strip one of the big dead" /* v0.3.5 (v035-bugs, C15) */ : "A Biter is sent to strip one of their wrecks", x, z);
+            var best = FreeBiter(x, z, reach); if (best < 0) continue; SendStripper(best, r, x, z); _stripTaken[r] = true; busy++; Think(list[r].Kind == WreckKind.Ruin ? "A Biter is sent to strip one of their ruins" : list[r].Kind == WreckKind.Carcass ? "A Biter is sent to strip one of the big dead" /* v0.3.5 (v035-bugs, C15) */ : "A Biter is sent to strip one of their wrecks", x, z);
         }
+        PlankErrands(reach, calm, most, ref busy); // v0310-strip: and the planks of our airstrips
+    }
+
+    /// <summary>The free Biter nearest x, z, within reach of it. -1: none.</summary>
+    private int FreeBiter(float x, float z, float reach, bool planks = false)
+    {
+        var best = -1; var bd = reach * reach;
+        for (var n = 0; n < _houses.Length; n++)
+        {
+            var h = _houses[n]; if (h.Used == 0 || h.Able == 0 || (planks ? PlankBarred(h) : SalvageBarred(h)) || (uint)n < (uint)_box.Length && _box[n].Far(x, z, reach)) continue;
+            for (var i = h.First; i < h.First + h.Used; i++)
+            {
+                ref readonly var b = ref _b[i]; if (b.Role != Role.Biter || !b.Able || b.Gone || b.Riding || InRoom(b) || b.Load != 0 || b.Carries >= 0 || b.Threat >= 0 || b.Target >= 0 || Errand(i) != ErrandNone) continue;
+                var d = (b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z); if (d < bd) { bd = d; best = i; }
+            }
+        }
+        return best;
+    }
+
+    /// <summary>That Biter is sent to strip what stands at x, z. place: in the wreck list, or (from PlankBase on) a piece of an airstrip.</summary>
+    private void SendStripper(int i, int place, float x, float z)
+    {
+        Stir(i); ref var c = ref _b[i]; _errand[i] = ErrandStrip; _strip[i] = place + 1; c.Job = BodyJob.Salvaging; c.Wait = 0; if (c.InTrench) { c.InTrench = false; c.Node = -1; } _task[i] = new Task { Duty = Duty.Scout, X = x, Z = z, Node = -1, Other = -1 };
     }
 
     /// <summary>A Biter's strip errand ends: it stands and goes back to its household's orders (a load it holds still goes home with it as a basket's would not: it keeps it until it is home).</summary>
@@ -59,10 +72,10 @@ public sealed partial class BattleSim
             if (!WalkTo(i, ref b, tx, tz, 2, k.Walk * pace * MathF.Max(0.1f, Mnd.CarryPace), Act.Carry)) return;
             if (b.Wait <= 0) { fx.Add(FxKind.Toil, i, -1); b.Wait = 1; } if (b.Act != Act.Idle) Do(ref b, Act.Idle); return;
         }
-        var r = _strip[i] - 1; if ((uint)r >= (uint)w.Wrecks.Length || !w.Wrecks[r].Used || w.Wrecks[r].IronBack <= 0) { Move(i, ref b, 0, 0, false); if (b.Act != Act.Idle) Do(ref b, Act.Idle); return; } // StripErrands ends it
-        ref readonly var wr = ref w.Wrecks[r]; var edge = wr.Kind is WreckKind.Ruin or WreckKind.Carcass ? WreckEdge(r) : 2.5f; // a ruin: its longer half and a step, as the labourers' gangs (reachable from every face); v0.3.5 (v035-bugs, C15): a big dead bug's block too
-        if (!WalkTo(i, ref b, wr.X, wr.Z, edge + k.Radius, k.Walk * pace, Act.Walk)) return;
-        b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(wr.X - b.X, wr.Z - b.Z), k.Turn * Dt);
+        var r = _strip[i] - 1; float wx = 0, wz = 0, edge = 1; var plank = r >= PlankBase; if (plank ? !PlankAt(r - PlankBase, out wx, out wz) : (uint)r >= (uint)w.Wrecks.Length || !w.Wrecks[r].Used || w.Wrecks[r].IronBack <= 0) { Move(i, ref b, 0, 0, false); if (b.Act != Act.Idle) Do(ref b, Act.Idle); return; } // StripErrands ends it
+        if (!plank) { ref readonly var wr = ref w.Wrecks[r]; wx = wr.X; wz = wr.Z; edge = wr.Kind is WreckKind.Ruin or WreckKind.Carcass ? WreckEdge(r) : 2.5f; } // a ruin: its longer half and a step, as the labourers' gangs (reachable from every face); v0.3.5 (v035-bugs, C15): a big dead bug's block too
+        if (!WalkTo(i, ref b, wx, wz, edge + k.Radius, k.Walk * pace, Act.Walk)) return;
+        b.Yaw = b.AimYaw = Turn(b.Yaw, MathF.Atan2(wx - b.X, wz - b.Z), k.Turn * Dt);
         if (b.Act != Act.Work) { Do(ref b, Act.Work); b.Work = 0; b.Wait = MathF.Max(0.5f, _d.Strip.Seconds) * b.Dice.Range(0.85f, 1.15f); return; } // cuts it loose (a Work with no Work left: never a mound)
         b.Work = 0; if (b.Wait > 0) return; fx.Add(FxKind.Toil, i, -2 - r); b.Wait = 1;
     }
@@ -70,7 +83,7 @@ public sealed partial class BattleSim
     /// <summary>Toiled (one thread): the Biter at its wreck lifts strip.trip iron (or what is left). A ruin sinks; a wreck or ruin stripped bare is gone, no pile.</summary>
     private void StripLift(int i, ref Body b, int r)
     {
-        var w = _w!; if (Errand(i) != ErrandStrip || b.Load != 0 || (uint)r >= (uint)w.Wrecks.Length || !w.Wrecks[r].Used || w.Wrecks[r].IronBack <= 0) return; ref var wr = ref w.Wrecks[r];
+        var w = _w!; if (Errand(i) != ErrandStrip || b.Load != 0) return; if (r >= PlankBase) { PlankLift(i, ref b, r - PlankBase); return; } /* v0310-strip: planks off an airstrip */ if ((uint)r >= (uint)w.Wrecks.Length || !w.Wrecks[r].Used || w.Wrecks[r].IronBack <= 0) return; ref var wr = ref w.Wrecks[r];
         var n = Math.Min(Math.Max(1, _d.Strip.Trip), wr.IronBack); wr.IronBack -= n; b.Load = (byte)Good.Iron; b.Many = (ushort)n; b.Wait = 0; Do(ref b, Act.Carry);
         if (wr.Kind == WreckKind.Ruin && RuinOfShadow(r) is { } ruin && (uint)ruin.Slot < (uint)_sunk.Length) { _sunk[ruin.Slot] = Sunk(wr); ruin.Version++; }
         if (wr.IronBack <= 0) { var was = wr; wr = default; w.WreckCount--; ShadowGone(was); w.CoverVersion++; }

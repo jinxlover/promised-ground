@@ -24,9 +24,9 @@ public readonly record struct LabelLine(string Text, Vector4 Ink, float Size = 1
 /// <summary>
 /// The one place that decides where words stand on the battlefield. Parts say what they want written over what, each frame, in any order; nothing is drawn until all have spoken.
 /// Then: one label for each thing (the same key twice gives one label with both's lines), a dark plate behind it, nothing over another label or under a panel. Who finds no room moves
-/// aside; who still finds none goes, the least important first.
+/// aside; who still finds none goes, the least important first. v0.3.10: last of all, in what room is left, what the men say (Labels.Speech.cs).
 /// </summary>
-public sealed class Labels
+public sealed partial class Labels
 {
     /// <summary>How important a label is. Within the same, the nearer to the cursor the more.
     /// Reading: the developer's Thoughts readout, over all.</summary>
@@ -58,6 +58,12 @@ public sealed class Labels
     /// <summary>Nothing is written here in this frame: a strip, a map in the corner.</summary>
     public void Keep(Vector2 at, Vector2 size) => _shut.Add(new Vector4(at, at.X + size.X, at.Y + size.Y));
 
+    /// <summary>v0.3.10 (comments-bubble): the same for loose words that are drawn there (<see cref="IUi.TextAt"/>; middle: as there).</summary>
+    public void KeepWords(IUi paper, Vector2 at, string text, float size, bool middle = false)
+    {
+        if (paper is not Ui ui || text == "") return; var wide = ui.Measure(text, size); if (middle) at -= new Vector2(wide / 2, Ui.MiddleLift(size)); Keep(at - new Vector2(4, 2), new Vector2(wide + 8, size * 1.2f + 4));
+    }
+
     // v0.1.2 (rtsui; 3-hour run issue 13): more places to try, further out, each a label's size plus interface.json rts.labelStep apart, so a blocked label moves clear of the
     // one in its way instead of a few points; a label moved off its place is tied to it by a clear leader line ending in a dot.
     private static readonly Vector2[] Ways = [new(0, 0), new(0, -1), new(0.55f, -0.5f), new(-0.55f, -0.5f), new(0, 1), new(1.05f, 0), new(-1.05f, 0), new(0, -2), new(0.55f, -1.5f), new(-0.55f, -1.5f),
@@ -65,7 +71,7 @@ public sealed class Labels
     private static readonly Vector4 Leader = Ui.Bone with { W = 0.8f };
 
     /// <summary>Nothing is drawn in this frame (the interface is hidden, F10): what was asked is let go.</summary>
-    public void Skip() { _now.Clear(); _shut.Clear(); _frame++; }
+    public void Skip() { _now.Clear(); _shut.Clear(); Silence(); _frame++; }
 
     /// <summary>The window calls this once a frame, after all parts.</summary>
     public void Draw(Ui ui, Vector2 mouse)
@@ -93,6 +99,7 @@ public sealed class Labels
             ui.Box(corner, size, Plate with { W = (o.Weight >= Reading ? UiStyle.Glass.W : Plate.W) * o.Fade }, UiStyle.Round); Edge(ui, corner, size, Hairline with { W = Hairline.W * o.Fade }); if (o.Edge.W > 0) ui.Box(corner, new Vector2(3, size.Y), o.Edge with { W = o.Edge.W * o.Fade }); var y = 2f; foreach (var l in o.Lines) { l.Draw(ui, corner + new Vector2(9, y), o.Fade, ui.Measurer, ui.Holds); y += l.Size * 1.2f; }
             if (o.Bar < 0) continue; var full = size.X - 18; ui.Box(corner + new Vector2(9, size.Y - 7), new Vector2(full, 4), new Vector4(0.12f, 0.11f, 0.10f, o.Fade)); ui.Box(corner + new Vector2(9, size.Y - 7), new Vector2(full * Math.Clamp(o.Bar, 0, 1), 4), Palette.Share(o.Bar) with { W = o.Fade } /* v0.1.2 (app): the colour set */);
         }
+        Speak(ui, mouse); // v0.3.10 (comments-bubble): the men's words last, where there is room
         _now.Clear(); _shut.Clear(); if (++_frame % 600 == 0) foreach (var (k, o) in _by) if (_frame - o.Frame > 600) _by.Remove(k);
     }
     private static void Edge(Ui ui, Vector2 at, Vector2 size, Vector4 ink) { var e = UiStyle.Edge; ui.Box(at, new Vector2(size.X, e), ink); ui.Box(at + new Vector2(0, size.Y - e), new Vector2(size.X, e), ink); ui.Box(at, new Vector2(e, size.Y), ink); ui.Box(at + new Vector2(size.X - e, 0), new Vector2(e, size.Y), ink); }

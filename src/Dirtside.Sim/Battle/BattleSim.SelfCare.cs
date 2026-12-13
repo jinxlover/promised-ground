@@ -61,7 +61,7 @@ public sealed partial class BattleSim
         _dangerN = 0; var now = _tick * Dt; var most = Math.Clamp(_d.SelfCare?.Dangers ?? 128, 1, _dangerX.Length); var bu = _d.Burst;
         for (var k = 0; k < _flyN && _dangerN < most; k++)
         {
-            ref var f = ref _fly[k]; if (f.What is SmokeShell or BugSmoke or Resin or MarkerCan or DropCase) continue; /* v0.3.2 (contract; v032-orbit): the marker canister and a drop make no blast (CallDangers rings a call) */ var gas = f.What == BugGas; var kg = f.What switch { Howitzer => f.At > 0 ? f.At : _d.Howitzer.Kg, Mortar => _d.Mortar.Kg, Grenade => _d.Grenade.Kg, Rocket => _d.Launcher.Kg, _ => MathF.Max(0.2f, f.At) };
+            ref var f = ref _fly[k]; if (f.What is SmokeShell or BugSmoke or Resin or MarkerCan or DropCase or CraftSmokeCan /* v0.3.10 (v0310-strike) */) continue; /* v0.3.2 (contract; v032-orbit): the marker canister and a drop make no blast (CallDangers rings a call) */ var gas = f.What == BugGas; var kg = f.What switch { Howitzer => f.At > 0 ? f.At : _d.Howitzer.Kg, Mortar => _d.Mortar.Kg, Grenade => _d.Grenade.Kg, Rocket => _d.Launcher.Kg, _ => MathF.Max(0.2f, f.At) };
             var root = MathF.Cbrt(kg); if (gas) { var r = MathF.Max(1, _d.Spray.GasWide * 0.5f); Danger(f.X, f.Z, r, r, f.Due, f.Due + 4, DangerGas); } else { Danger(f.X, f.Z, bu.Far * root, bu.Near * root, f.Due, f.Due + 0.4f, DangerBlast); if (_w is not null && f.Due - now < 1) NoteBlast(f.X, f.Z); } // 05 M-k: the squads near it remember it
         }
         for (var k = 0; k < _fireN && _dangerN < most; k++) if (_fires[k].Until > now) Danger(_fires[k].X, _fires[k].Z, _fires[k].R, _fires[k].R, now, _fires[k].Until, DangerFire);
@@ -165,9 +165,9 @@ public sealed partial class BattleSim
         x = t.X; z = t.Z; duck = false; var sc = _d.SelfCare; if (sc is null || (uint)i >= (uint)_careX.Length) return false;
         var now = _tick * Dt; duck = _duckUntil[i] > now;
         // Who may not be moved by self-care: Hold means hold, a forced order runs until they arrive, a squad on the move goes where it is sent, and jobs of their own.
-        var free = !q.Holds && !q.Forced && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack) && t.Duty == Duty.Hold && q.Enter < 0 && q.Truck < 0 && i != _steerI;
+        var free = !q.Holds && !q.Forced && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack) && t.Duty == Duty.Hold && q.Enter < 0 && !q.Carried && i != _steerI;
         // v0.3.1 (plan 05 L9): the halted half of a bounding squad still steps out of our own lanes of fire (never a man on the move: a column would zigzag).
-        var halted = _w is not null && !free && !q.Holds && !q.Forced && q.Order is Order.Reinforce or Order.Counter && t.Duty == Duty.Hold && q.Enter < 0 && q.Truck < 0 && i != _steerI && !IsAlone(i);
+        var halted = _w is not null && !free && !q.Holds && !q.Forced && q.Order is Order.Reinforce or Order.Counter && t.Duty == Duty.Hold && q.Enter < 0 && !q.Carried && i != _steerI && !IsAlone(i);
         if (!free && !halted) { _careKind[i] = CareNone; _duckUntil[i] = 0; duck = false; return false; }
         if (halted && _careKind[i] is not (CareNone or CareLane)) _careKind[i] = CareNone;
         if (_careKind[i] != CareNone && (_careFor[i] != q.Since || _careKind[i] is CareDanger or CareLane && _careUntil[i] < now)) _careKind[i] = CareNone; // a new order, or the danger is over: back to his post
@@ -250,7 +250,7 @@ public sealed partial class BattleSim
     /// AI commander or the computer player runs is sent back by the commander (its seat), which keeps the rest of its line.</summary>
     private void Hopeless(Squad q)
     {
-        var sc = _d.SelfCare; if (sc is null || q.Able == 0 || q.Holds || q.Forced || q.Enter >= 0 || q.Truck >= 0 || q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || _w is null && !q.Player) return; // the first battle's own commander keeps its squads
+        var sc = _d.SelfCare; if (sc is null || q.Able == 0 || q.Holds || q.Forced || q.Enter >= 0 || q.Carried || q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || _w is null && !q.Player) return; // the first battle's own commander keeps its squads
         if (q.WantsBack && q.Order != Order.FallBack && _tick - _fellAt[q.I] >= sc.Rest * ISimView.TicksPerSecond) { q.WantsBack = false; AideBack(q.I, 0); } // the commander may use it again
         if (q.Band >= 0 && q.Band != q.I || q.Order is Order.Reinforce or Order.Counter or Order.FallBack || _tick - _fellAt[q.I] < sc.Rest * ISimView.TicksPerSecond) return;
         if (_steerI >= 0 && (q.I == _steerGroup || q.Band >= 0 && _steerGroup >= 0 && _squads[_steerGroup].Band == q.Band)) return;
@@ -320,7 +320,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A neighbour for the early leave: on foot, standing, within selfCare.agreeReach, seeing bugs.</summary>
-    private bool AgreeNear(Squad q, Squad o) { var r = _d.SelfCare?.AgreeReach ?? 60; return o.Able > 0 && o.Trade is Trade.Soldiers or Trade.Engineers && o.Enter < 0 && o.Truck < 0 && o.SeenN > 0 && (o.X - q.X) * (o.X - q.X) + (o.Z - q.Z) * (o.Z - q.Z) < r * r; }
+    private bool AgreeNear(Squad q, Squad o) { var r = _d.SelfCare?.AgreeReach ?? 60; return o.Able > 0 && o.Trade is Trade.Soldiers or Trade.Engineers && o.Enter < 0 && !o.Carried && o.SeenN > 0 && (o.X - q.X) * (o.X - q.X) + (o.Z - q.Z) * (o.Z - q.Z) < r * r; }
     /// <summary>Its seen bugs within its opening range over selfCare.outnumber to its able men, the nearest still past selfCare.leaveBy; clear: the way back passes no bug it sees (the costly look
     /// last). A band counts its head's bugs against all its able men.</summary>
     private bool Judges(Squad q, int able, out bool clear)

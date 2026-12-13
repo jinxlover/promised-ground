@@ -199,6 +199,54 @@
   },
   "Fidget2": {
    "clip": "fidget_b"
+  },
+  "Pilot": {
+   "clip": "pilot"
+  },
+  "GunSeat": {
+   "clip": "gun_seat"
+  },
+  "DoorGun": {
+   "clip": "door_gun"
+  },
+  "DoorGunFire": {
+   "clip": "door_gun_fire"
+  },
+  "DoorGunLow": {
+   "clip": "door_gun_low"
+  },
+  "DoorGunLowFire": {
+   "clip": "door_gun_low_fire"
+  },
+  "PinPlank": {
+   "clip": "plank_pin"
+  },
+  "RopeOut": {
+   "clip": "rope_out"
+  },
+  "RopeSlide": {
+   "clip": "rope_slide"
+  },
+  "RopeLand": {
+   "clip": "rope_land"
+  },
+  "BearWait": {
+   "clip": "bear_wait"
+  },
+  "StretcherOnLow": {
+   "clip": "stretcher_on_low"
+  },
+  "StretcherOnHigh": {
+   "clip": "stretcher_on_high"
+  },
+  "StretcherOffLow": {
+   "clip": "stretcher_off_low"
+  },
+  "StretcherOffHigh": {
+   "clip": "stretcher_off_high"
+  },
+  "StretcherHeld": {
+   "clip": "stretcher_held"
   }
  },
  "parts": [

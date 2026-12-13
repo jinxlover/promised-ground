@@ -30,7 +30,7 @@ public static class GhostHand
     public static int Count;
     /// <summary>Where our base lies (the ship): a trench's spoil heap goes on the side toward it. Written by <see cref="PlacesPart"/>.</summary>
     public static Vector2 Base;
-    public static void Clear() => Count = 0;
+    public static void Clear() { Count = 0; StripGhost.Clear(); /* v0.3.10 (v0310-hand) */ }
     public static void Add(int kind, float x, float z, float toX, float toZ, float yaw, Look state) { if (Count < Most) Items[Count++] = new Item { Kind = kind, X = x, Z = z, ToX = toX, ToZ = toZ, Yaw = yaw, State = state }; }
 }
 

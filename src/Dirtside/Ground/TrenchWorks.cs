@@ -220,13 +220,15 @@ public sealed class GroundDressing
 {
     private readonly MeshPass _meshes; private readonly GroundPass _ground; private readonly Model[] _walls, _trees; private readonly Model _board; private readonly List<Matrix4x4>[] _wallAt; private readonly List<Matrix4x4> _boardAt = [];
     private long _timber = -1; private (int, int, int) _wood = (int.MinValue, 0, 0);
+    /// <summary>v0.3.10 (v0310-bugs-seen): how many of the models stand in a living wood; those after them are the dead trunks of a burnt one (none where the living wood is dead trees already).</summary>
+    private readonly int _live; private readonly BurntWood[] _burntNow = new BurntWood[1024]; private HashSet<(int, int)> _burnt = []; private ulong _burntMark; private int _burntWait;
     /// <summary>The wood last planted, by the origin it was planted at; and the ground's height version it stands on.</summary>
     private (List<Matrix4x4>[] At, double X, double Z)? _planted; private long _stoodOn = -1; private int _sinceGround;
 
     public GroundDressing(MeshPass meshes, GroundPass ground)
     {
         _meshes = meshes; _ground = ground; var folder = Path.Combine(AssetFolder.Find(), "models"); Model Load(string n) => GlbLoader.Load(Path.Combine(folder, n + ".glb"));
-        _walls = [Load("revet_a"), Load("revet_b"), Load("revet_c")]; _board = Load("duckboard"); _trees = TreeNames(folder).Select(Load).ToArray();
+        _walls = [Load("revet_a"), Load("revet_b"), Load("revet_c")]; _board = Load("duckboard"); var standing = TreeNames(folder); _live = standing.Length; var dead = standing == Spires ? DeadTrees.Where(n => File.Exists(Path.Combine(folder, n + ".glb"))).ToArray() : []; _trees = standing.Concat(dead).Select(Load).ToArray();
         _wallAt = _walls.Select(_ => new List<Matrix4x4>()).ToArray();
     }
 
@@ -243,6 +245,14 @@ public sealed class GroundDressing
     public double WorstMs { get; set; }
     private int _since;
     public int Trees { get; private set; }
+
+    /// <summary>v0.3.10 (v0310-bugs-seen): dead trunks stand in the squares of wood that burned down (IWar.CopyBurntWoods, v0310-bugs). Looked at twice a second; when one is new the wood round the camera is planted
+    /// again. The set is never changed, only replaced: the planting reads it on another thread.</summary>
+    public void Burnt(IWar? war)
+    {
+        if (war is null || _live == _trees.Length || _burntWait-- > 0) return; _burntWait = 30; var n = war.CopyBurntWoods(_burntNow); var mark = (ulong)n; for (var i = 0; i < n; i++) mark = Dice.Mix(mark ^ (uint)_burntNow[i].CellX ^ (ulong)(uint)_burntNow[i].CellZ << 32);
+        if (mark == _burntMark) return; _burntMark = mark; var set = new HashSet<(int, int)>(n); for (var i = 0; i < n; i++) set.Add((_burntNow[i].CellX, _burntNow[i].CellZ)); _burnt = set; _wood = (int.MinValue, 0, 0);
+    }
 
     /// <summary>Before each frame: lays timber again if a trench changed, and moves the wood along with the camera.</summary>
     /// <param name="reach">How far round the focus trees are wanted, in metres.</param>
@@ -285,8 +295,8 @@ public sealed class GroundDressing
     /// <param name="now">The ground may be asked as it is now; otherwise, beside the rules, only the untouched land.</param>
     private (List<Matrix4x4>[] At, double X, double Z) Wood(int cellX, int cellZ, int ring, int eighths, double ox, double oz, bool now)
     {
-        var earth = _ground.Earth; var all = _trees.Select(_ => new List<Matrix4x4>()).ToArray(); var found = new List<LandTree>(); if (ring > 0) for (var z = -ring; z < ring + 4; z++) for (var x = -ring; x < ring + 4; x++) earth.Land.Trees(cellX + x, cellZ + z, found);
-        foreach (var t in found) if (eighths == 8 || ((int)(t.X * 7.3 + t.Z * 13.7) & 7) < eighths) all[t.Kind % all.Length].Add(Matrix4x4.CreateScale(t.Scale) * Matrix4x4.CreateRotationY(t.Yaw) * Matrix4x4.CreateTranslation((float)(t.X - ox), (now ? earth.Roofed(t.X, t.Z) : earth.Land.Height(t.X, t.Z)) - 0.1f, (float)(t.Z - oz)));
+        var burnt = _burnt; var earth = _ground.Earth; var all = _trees.Select(_ => new List<Matrix4x4>()).ToArray(); var found = new List<LandTree>(); if (ring > 0) for (var z = -ring; z < ring + 4; z++) for (var x = -ring; x < ring + 4; x++) earth.Land.Trees(cellX + x, cellZ + z, found);
+        foreach (var t in found) if (eighths == 8 || ((int)(t.X * 7.3 + t.Z * 13.7) & 7) < eighths) all[burnt.Count > 0 && burnt.Contains(((int)Math.Floor(t.X / ILand.TreeCell), (int)Math.Floor(t.Z / ILand.TreeCell))) ? _live + t.Kind % (all.Length - _live) : t.Kind % _live].Add(Matrix4x4.CreateScale(t.Scale) * Matrix4x4.CreateRotationY(t.Yaw) * Matrix4x4.CreateTranslation((float)(t.X - ox), (now ? earth.Roofed(t.X, t.Z) : earth.Land.Height(t.X, t.Z)) - 0.1f, (float)(t.Z - oz)));
         return (all, ox, oz);
     }
 }

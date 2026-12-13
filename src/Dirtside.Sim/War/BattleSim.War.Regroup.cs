@@ -131,7 +131,7 @@ public sealed partial class BattleSim
         foreach (var t in _houses)
         {
             if (t == h || !MayRegroup(t) || within is not null && !within.Nests.Contains(t.I)) continue; var d = (t.X - h.X) * (t.X - h.X) + (t.Z - h.Z) * (t.Z - h.Z); if (d > bd) continue;
-            if (m.Doing[t.I] is HiveMind.Watching or HiveMind.Looking or HiveMind.Patrolling or HiveMind.Answering /* v0.3.2 (v032-bugs) */ || OwnMembers(t) == 0) continue;
+            if (m.Doing[t.I] is HiveMind.Watching or HiveMind.Looking or HiveMind.Patrolling or HiveMind.Answering /* v0.3.2 (v032-bugs) */ or HiveMind.Robbing /* v0.3.10 (v0310-minds) */ || OwnMembers(t) == 0) continue;
             var all = Members(t, out _); if (all + need <= at * Math.Min(t.Count, t.Start + need)) continue; // two weak ones may make a good one; a weak one never feeds another weak one
             if (Room(t) - Owed(t, h) < need) continue; bd = d; best = t.I;
         }
@@ -176,7 +176,7 @@ public sealed partial class BattleSim
     private bool Movable(int i)
     {
         ref readonly var b = ref _b[i]; if (!b.Able || b.Riding || b.Carries >= 0 || b.Carrier >= 0 || b.Climb > 0 || b.Under != 0 || b.Move != 0 || b.Act == Act.Climb || b.Where == WhereIs.Room) return false;
-        if (Errand(i) is not (ErrandNone or ErrandJoin or ErrandRegroup)) return false; if (b.Role == Role.Bier && BierBusy(i)) return false; if (b.Role is Role.Verger or Role.Mourner) return false; // v0.3.3 (contract): a Verger or a Mourner never changes household
+        if (Errand(i) is not (ErrandNone or ErrandJoin or ErrandRegroup)) return false; if (b.Role == Role.Bier && BierBusy(i)) return false; if (b.Role is Role.Verger or Role.Mourner or Role.Snuffer /* v0.3.10 (contract) */) return false; // v0.3.3 (contract): a Verger or a Mourner never changes household
         if ((uint)i < (uint)_rmAt.Length && _rmAt[i] != 0) return false; for (var k = 0; k < _climbingN; k++) if (_climbing[k] == i) return false;
         if ((uint)i < (uint)_killState.Length && _killState[i].Phase != (byte)ChargePhase.None) return false; if (InKill(i)) return false;
         return !(_task[i].Duty == Duty.Fetch && b.Load != 0);
@@ -235,7 +235,7 @@ public sealed partial class BattleSim
     /// <summary>The place a bug left, with no corpse to take it: nobody there.</summary>
     private void Vacate(Household src, int i)
     {
-        _b[i] = Nobody(_b[i].Id, src.I, i - src.First, Side.Bugs); _s[i].Alive = false; _s[i].Gone = true; _hashCell[i] = -1; _aside[i] = 0; _task[i] = new Task { Node = -1, Other = -1 }; _errand[i] = ErrandNone;
+        FreeBody0310(i); /* v0.3.10 (contract) */ _b[i] = Nobody(_b[i].Id, src.I, i - src.First, Side.Bugs); _s[i].Alive = false; _s[i].Gone = true; _hashCell[i] = -1; _aside[i] = 0; _task[i] = new Task { Node = -1, Other = -1 }; _errand[i] = ErrandNone;
         if ((uint)i < (uint)_joinWay.Length) _joinWay[i] = 0; if ((uint)i < (uint)_killState.Length) _killState[i] = new KillState { Target = -1 }; Clean(i);
         if ((uint)i < (uint)_deadSeen.Length) _deadSeen[i] = false; if ((uint)i < (uint)_farDeadSeen.Length) _farDeadSeen[i] = false;
     }

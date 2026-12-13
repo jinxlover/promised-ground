@@ -418,7 +418,7 @@ The call tiles stand against the small map's right edge (only for the side playi
 | **1** to **4** while the bar is lit | Picks a call (the group keys don't see them then). *v0.3.3: 1 to 9, as many as there are calls; the other numbers stay groups* |
 | Click a tile | Picks that call, lit or not |
 | Left click on the ground | Calls it there. Orbital shelling, Ammunition drop, Weapon drop: a click |
-| Press and drag | Bombing run: press where the run starts, drag the way it goes (a short drag: away from the ship) |
+| Press and drag | Bombing run: press where the run starts, drag the way it goes (a short drag: away from the ship). *v0.3.10: the tile becomes **Strike** with your first Sparrow (1n)* |
 | **Shift** with the click | Keeps the call in hand |
 | Right click or **Esc** | Puts the call away. **G** (artillery) also does |
 
@@ -682,6 +682,93 @@ What the orders mean once v0.3.9 is in (`docs/v039-contract.md`). No new key.
 - **Squads low on ammunition** fetch a crate by themselves when the way is safe.
 - **F12:** the developer panel, in Spectate too (there without its cheats). Tick Thoughts at its top, then point at a unit to read what it is thinking; it stays on when the panel is closed.
 
+## 1n. v0.3.10
+Human aircraft. What they are and why: `docs/v0310/20-aircraft-plan.md` 3 to 6. **No new key.** *Built by the track "hand" as each thing is merged: the Airstrip, the Hangar with its panel, Strike, Cover and Lift, an aircraft in hand, a Billygoat's gun by hand and a sergeant's line are in. Cover and Lift are on the bar from the start, grey with why not. Nobody asks yet: the sergeants learn it with the track "asks", Keep up too; "Medics aboard" shows once the rules answer it.*
+**No aircraft strikes without your click, every time.** There is no order that keeps striking a place by itself.
+
+**Strike (the second call tile; it was Bombing run until you have your first Sparrow)**
+| Do | What happens |
+|---|---|
+| **Y** (Classic) or **Caps Lock** (W A S D), then **2**. Or click the tile | Strike is in hand. A slim row of loads shows beside the bar, each with how many Sparrows have it hung |
+| **Press, drag, let go** | The line, flown the way you drag. One Sparrow for each 80 m, up to four and up to what is ready |
+| **A plain click** | One Sparrow. The crew choose the way in |
+| **A plain click on a known Rocket bug** | The line goes over it, with rockets if any are hung. Nobody has to see it: its own trail shows where it stands. If it walks on, the line goes with it until the Sparrow runs in |
+| **1 to 8** while Strike is in hand | The load: 1 Cannon, 2 Bombs, 3 Small bombs, 4 Fire bombs, 5 Smoke, 6 Rockets, 7 Big bomb, 8 From the ship (the Bombing run, with its own five minutes). The same number again: the crew choose |
+| **Shift** as you let go | Keeps Strike in hand for the next line |
+| **Right click** or **Esc** | Puts it away |
+| The big map opened with the button still down | The line goes, nothing is sent. Strike stays in hand |
+| Left click on the small or the big map | The same, the crew's way in. Refused with "Ours are there" if any of ours is inside. The mouse on the map shows the line first, with the seconds or why not (over the loads, or in the big map's corner) |
+
+The ground shows the line at its true width with an arrow, the man who will point, bugs inside, **ours inside in red rings,** and the seconds, or why not: "Nobody sees it", "No Sparrow ready", "No shells", "Strip cut", "Bugs on the strip", "No labourers". A thin red dashed edge shows how far it is dangerous to ours. A known Rocket bug near turns the line's edge amber. You may still send it.
+Under the tile: "2 ready", "Hanging, 25 s" or "None ready". Each load in the row has the same: a number, seconds, or 0; one that isn't known yet says which research it needs. The load goes back to the crew's choice when Strike is put away. A strike flown for nothing says why over its line for a few seconds: "Bugs gone", "Nobody could see it", "Strip cut", "No shells", "Couldn't line up". Come home on a Sparrow that is rolling already: it takes off, lets the line be and comes round to land.
+
+**Cover (Y, 6) and Lift (Y, 7)**
+| Do | What happens |
+|---|---|
+| **Cover, click the ground** (drag: wider or narrower, 40 to 90 m) | A Billygoat stays over that circle, goes home to reload and comes back, until you stop it |
+| **Cover, click one of your squads** | The circle goes with the squad. Split: with those who stay. Joined to another: with them. Nobody left: "Squad gone", and it goes home |
+| **Lift:** **1** Land, **2** Ropes | How they get down. The last one used stays lit |
+| **Lift with squads in hand, click** | A Lifter Mach 1 fetches them where they stand and takes them there. More than twelve: "2 trips" |
+| **Lift with nobody in hand, click** | A supply route: ammunition out, wounded back, until you stop it (**Come home** on its Lifter Mach 1). One route for each Lifter Mach 1. With Ropes lit, crates only |
+| **Cover or Lift, left click on a map** | The same there: a circle of the first size, or where they go |
+
+As above, **Shift** keeps it in hand, **right click** or **Esc** puts it away. What was told stays on the ground and on both maps, faint: the circle, the square (Land) or ring (Ropes), the route's two ends. A lift that came to nothing says why over its place for a few seconds: "Bugs at the landing place", "No room to land", "Nobody came"; a circle whose squad is gone: "Squad gone".
+Guns or vehicles in hand and no squad: "Squads only".
+
+**A sergeant asks** (his bubble up close, and one radio line over the small map at any zoom: who asks for what, where by the nearest building or from the ship, Look, Send with the seconds)
+| Do | What happens |
+|---|---|
+| Click the line's words, **Look** or the mark on a map, or **Y, 9** (Caps Lock, 9) | The view goes there and his line lies on the ground, with the bugs and ours in it, until the request is over. The mouse on the line shows it too |
+| Click **Send**, or **Y, 0** (Caps Lock, 0) | It flies exactly that line. If ours have walked in, Send is red, "Ours are there", and takes you there instead. Can't be flown now: it says why |
+| Draw your own line | Yours counts, and answers him |
+| Nothing | Fine. The line goes after 25 s, the mark after a minute. Until then **Y** (Caps Lock) brings the line back |
+
+The line stands above the compass and the calls; the Commander's panel and the online chat make room for it. Not in fast time (16x, 64x), with the big map, the research tree or the menu open, by hand, or with the interface hidden. The big map has the mark, and its key names it.
+
+**Building (Build list, page 4: Aircraft)**
+| Do | What happens |
+|---|---|
+| **Airstrip: press at the home end, drag, let go** (or click at the home end, then click where it ends) | Laid in pieces of 30 m. Its planks show on the finished ground. The length shows: "420 m: light loads", "600 m: full loads"; shorter: "no Sparrows". Then price, time and earth. Red pieces with a cross won't do, and the words say why. Green edges show where a hangar will fit. The air before each end shows faint, red while something tall stands in it; what is in the way is outlined and named |
+| **Shift** as you let go | Keeps the Airstrip in hand |
+| **Airstrip in hand, press on either end of a strip, drag on** | Makes it longer, straight on. The ends are ringed. **Longer** on the strip's panel takes the Airstrip in hand |
+| **Right click or Esc** | First the line goes, then the Airstrip is put away |
+| **Engineers in hand, right click on a strip** | "Build this", or "Mend this" where it has holes. Holes are mended without being told too |
+| **Deconstruct** (its panel, or the tool) | Takes the strip down. "Hangar on it": take the hangar down first. Before any ground is levelled: **Cancel**, or Ctrl+Z |
+| **Hangar** (T on the Aircraft page) | Needs the research Flying, as the strip does. Snaps to a long side of the strip, either side, one to a piece of 30 m. Its ghost has the outline of its apron and lane, and "12 s to the home end", or why not: "Put it beside an airstrip", "Lay the airstrip here first", "Too steep", "Ore here", "Hangar in the way" |
+| **Click the strip** | Its panel: the strip as a bar, how many aircraft are ready, then two rows for each hangar beside it: the bay, the aircraft, its load, what is done to it or what it waits for, seconds, health (one line, "Hangar, being built 40%", until it is finished). The mouse on a row rings that hangar; a click takes it in hand. *Later:* **Keep up: 0, 1, 2** Sparrows circling over the ship |
+| **Click a hangar** | Its panel: the same bar (**Airstrip** takes the strip in hand), its two bays, Make, its labourers (- and +), its store. Deconstruct is grey while an aircraft is in it, on its way in or out, or being made: "Aircraft inside" |
+| A strip or a hangar in hand | The strip's sign on the land: "2 ready". With nothing of it in hand there is none |
+| **Make tiles** on a hangar | Sparrow, Billygoat, Lifter Mach 1. The twelve letters, Shift for five and the right click (keep making, or take the last back) as at any building that makes. Both bays full: it waits, "No empty bay" |
+| **Click a Sparrow's row** in the hangar's panel | Opens its loads, each with the price of one pass. One of them fixes that bay to it (its name turns orange); **Crew's choice** leaves it to the ground crew, who mix them. One not known yet is grey: "Needs rocketry" |
+| **Click a Billygoat's or Lifter Mach 1's row**, or the row of a Sparrow that is out | Takes that aircraft in hand, below |
+
+**An aircraft in hand**
+| Do | What happens |
+|---|---|
+| **Click it, its sign, the edge of its circle or the end of its route** | It is in hand: a ring round it, its name and what it does, its circle or route stronger. Its panel: what it does or why not, health, engines out, load, rounds and rockets, clinker boxes, who is aboard, **Come home, Hangar**; a Sparrow's loads too. Under its hangar's roof the hangar answers the click: take it by its row. From far off a click near it is enough, but not on a man, a gun or a building of yours: those come first |
+| **Right click on the ground or a map** | A Billygoat's circle goes there, as wide as it was (one that went with a squad stays there from now on); a supply route's far end goes there. Also in a pause. "No room there", "Off the map": it stayed. While its Lifter Mach 1 still unloads at the old place the mark stands at the new one already. With the guns' aim open (**G**) the clicks are the aim's. One with neither: "Use Cover", "Use Lift", "Use Strike" |
+| **Click it twice**, or the Follow key | The view goes with it. Esc ends it |
+| **Medic team in hand, right click on a Lifter Mach 1**, its sign, or the hangar it stands in | "Medics aboard". From then on that one goes for the wounded by itself. Any other squad: "Use Lift" |
+| **Medics out** on its panel, or any order to the team | They get down the next time it stands at home |
+| **T** with the mouse on a Billygoat, or with one in hand | Its gun by hand; the crew go on flying. The mouse aims, hold left: fire, right: sight. The cross stands where its rounds land, the dot is where the gun is turning to. T again: from behind. T again or Esc: back. It ends by itself when it lands or is shot down. A Sparrow, a Lifter Mach 1: "No gun to take". **Online,** T on anybody, a man or a vehicle too, waits for the host's answer, 2 s at most; Esc ends the wait |
+
+Aircraft can't be boxed, and take no group number ("No numbers for aircraft"; the number keeps what is on it). Order keys: "Not for aircraft".
+
+**Playing the bugs:** Make tile **Snuffer** on the Great Comb's page ("Needs a Hearth", 3 at most). Right click sends it; it settles, feels and fires by itself. Right click on an aircraft in sight: that one first. Its ring shows while it is in hand.
+With its household in hand its missiles' reach shows as a dashed ring, on the land and on both maps; an aircraft under the mouse gets an orange ring and "That one first".
+**Playing the men:** a known Rocket bug stands on both maps with its picture and a dashed ring, fainter as it gets older, gone after three minutes. Only heard, its ring has fewer dashes and the big map says "near here".
+**F12, Thoughts:** on a Rocket bug also its stage, its missiles, and what it would fire at. On an aircraft (in Spectate too): what it was told and how far it is with it, its way, why it goes home or waits, its bay, what it goes for, what it has left.
+**F12, Cheats, Aircraft:** "Airstrip, hangars and aircraft here", then a click near the base: a finished strip that way round where it fits, two hangars, two Sparrows, a Billygoat and a Lifter Mach 1 ready in them, and the research for them and their loads.
+**Field book:** the three aircraft, the Airstrip and the Hangar, each load of a Sparrow, and, once seen, the Rocket bug.
+
+**Why nothing clashes**
+| Key | Its other meaning | Why it holds |
+|---|---|---|
+| 1 to 8 | Groups | Only with Strike in hand, and the loads row is lit while that holds. Ctrl or Shift with a number is always groups |
+| 1, 2 | Groups | Only with Lift in hand |
+| 9, 0 with the bar lit | Groups | Only while a sergeant's line shows. With Shift, Ctrl or Alt they are always groups |
+| T | Direct control | The same meaning |
+
 ## 2. Two layouts, and no clashes
 **The first start asks** under "Camera control:", with two key pictures to click: the four arrow keys, or W A S D (v0.1.1). The game doesn't choose for you.
 
@@ -707,7 +794,7 @@ What the orders mean once v0.3.9 is in (`docs/v039-contract.md`). No new key.
 - **Placing a building.** The bar's letters are off. R turns it a quarter, Shift+R back; hold right and drag to aim it, Shift+click to place more (v0.1.1, no rows). A left click always belongs to placing while a building is in hand (v0.3.2): it never selects or lets the selection go.
 - **Aiming guns.** Z field, C walk, V hold line pick the shape while aiming (v0.3.2); Shift+G is smoke. O still means fall back and drops the aim. *v0.3.3:* with only guns in hand and nothing aimed, **C** opens their aim as a Walk and **V** as a Hold line (as G then C or V); with only Sowers and howitzer tanks, **V** arms their Hold line. With any squad, Engineers, the Construction Vehicle, loose men, labourers or a transport in hand, C and V stay formations.
 - **ARTILLERY.md must change in the same build.** Its keys 1 to 4, T for next shell, Space for again and Shift for keeping a point all clash. *Again* and *keep this point* become small buttons by the cursor.
-- **Numbers** are always groups.
+- **Numbers** are always groups, but for the few moments when a call is being picked or is in hand (1h.5, 1n).
 - **Shift** on a click or order means *next*, on a number *add*. It also speeds up the camera keys, which disturbs nothing.
 - **Space** stays pause (exists; CoH3). In direct control Space vaults and P pauses. In SC2, WC3, AoE4 and RA2 it goes to the last alert. Ours is Home.
 - **F1** balance, **hold F2** compare, **F11** windowed and back to the full-screen kind chosen on the Graphics page (Borderless or Full screen), **F12** developer panel, **Ctrl+F12** report: all stay. So idle Engineers and the army are not on F1 and F2 as in SC2.

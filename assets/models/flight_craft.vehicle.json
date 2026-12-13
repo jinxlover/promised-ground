@@ -1,0 +1,97 @@
+{
+ "_": "The ship's bombing craft (v0.3.10, tools/blender/air_ship.py; GAME_BIBLE 8.35, 8.58). Its axes are a round's, not an aircraft's: Z front, Y up, X its left; metres; origin in the middle of the hull. The doors are modelled shut with their origin on their hinge ('at', in the hull's frame); turns about 'axis', right-handed, in degrees.",
+ "kind": "ship",
+ "size": {
+  "long": 9.0,
+  "wide": 6.0,
+  "high": 3.65
+ },
+ "pieces": {
+  "Hull": "flight_craft"
+ },
+ "moving": {
+  "door_l": {
+   "piece": "flight_craft_door_l",
+   "at": [
+    0.55,
+    -1.0,
+    0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": 0,
+   "to": 96,
+   "_": "down and out"
+  },
+  "door_r": {
+   "piece": "flight_craft_door_r",
+   "at": [
+    -0.55,
+    -1.0,
+    0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": 0,
+   "to": -96,
+   "_": "down and out"
+  }
+ },
+ "bombs": {
+  "piece": "round_flight_bomb",
+  "at": [
+   [
+    0.24,
+    -0.06,
+    0.13
+   ],
+   [
+    -0.24,
+    -0.06,
+    0.13
+   ],
+   [
+    0.24,
+    -0.06,
+    -1.11
+   ],
+   [
+    -0.24,
+    -0.06,
+    -1.11
+   ]
+  ],
+  "_": "the middles of the four bombs as they hang, in the order they go"
+ },
+ "lets_go": {
+  "at": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "_": "where the rules let a bomb go from: its nose stands here then, its middle 0.475 m behind, between the four hooks; it falls straight out of the open bay"
+ },
+ "triangles": {
+  "flight_craft": [
+   10786,
+   3491,
+   560
+  ],
+  "flight_craft_door_l": [
+   236,
+   170,
+   23
+  ],
+  "flight_craft_door_r": [
+   236,
+   170,
+   23
+  ]
+ }
+}

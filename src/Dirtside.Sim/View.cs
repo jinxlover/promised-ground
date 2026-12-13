@@ -58,6 +58,15 @@ public enum Act : byte
     /// <summary>v039-signs (N7): a sergeant's hand signal; looking over his weapon; an idle fidget; up over low cover to look or fire; firing over the top blind; leaning out at a
     /// corner, to his left or right.</summary>
     Signal, CheckWeapon, Fidget, PopUp, BlindFire, LeanLeft, LeanRight,
+    // ---- v0.3.10 (v0310-clips, docs/reports/v0310-clips.md). Appended; the rules never set them until the track named fills its part. Chains for kinds with no clip: CrowdKind.cs.
+    /// <summary>craft: flying it; a gunner in his seat; a man standing bent at a door gun, watching and firing; the same down on one knee at a low one.</summary>
+    Pilot, GunSeat, DoorGun, DoorGunFire, DoorGunLow, DoorGunLowFire,
+    /// <summary>hangar: one of two men hanging a bomb under a wing; pushing a trolley; turning the winch's crank. strip: spiking a plank down.</summary>
+    HangBomb, PushTrolley, TurnWinch, PinPlank,
+    /// <summary>lift: out of the door onto the rope; down it; off it onto the ground.</summary>
+    RopeOut, RopeSlide, RopeLand,
+    /// <summary>lift, medics' lifter: standing with a stretcher; a man at each end, facing over it, putting it on the low or the high rack and taking it off; the man on it while it is moved.</summary>
+    BearWait, StretcherOnLow, StretcherOnHigh, StretcherOffLow, StretcherOffHigh, StretcherHeld,
 }
 
 /// <summary>v0.1.2 (C0): what a body is doing, for the hover's job label (rts-ui W4 draws it; data/interface.json "jobs" holds the words). Every track sets
@@ -74,6 +83,12 @@ public enum BodyJob : byte
     Bombing,
     // ---- v0.3.9 (contract two), appended (data/interface.json jobs, by the name with a small first letter). v039-medics: the first four; v039-temper: going round a flank.
     Bandaging, CarryingStretcher, CrawlingToCover, CallingMedic, Flanking,
+    // ---- v0.3.10, appended. v0310-strip: levelling, stoning and planking an airstrip, or mending it.
+    LayingStrip,
+    // v0310-hangar: loading, coaling and winching an aircraft in its hangar.
+    LoadingAircraft,
+    // v0310-lift: standing in an aircraft's door and going down its rope.
+    Roping,
 }
 
 /// <summary>v0.3.9 (contract two): what can be seen on a man besides his act. v039-medics sets them all: a leg wound not yet healed; a bandage on; he calls for a medic; a medic drags him
@@ -273,7 +288,11 @@ public enum GroundShape : byte
 
 /// <summary>Something that happened in one tick: what effects and sound are made from.</summary>
 public readonly record struct Happening(HappeningKind Kind, float At, int Body, int Other, ushort What, double X, double Z, float Lift,
-    Vector3 From, float Size);
+    Vector3 From, float Size)
+{
+    /// <summary>Other of a Smoke or Gas (v0310-cover): an aircraft's fans blew that cloud away. Nothing new has burst.</summary>
+    public const int BlownAway = -2;
+}
 
 /// <summary>What a kind of body or place is called and how big it is; models and clips are found by <see cref="Name"/>.</summary>
 public sealed record KindInfo(string Name, Side Side, bool IsPlace, float Radius, float Height, IReadOnlyList<string> Looks, IReadOnlyList<string> Parts)
@@ -315,7 +334,7 @@ public readonly record struct Moved(int Was, int Now);
 /// (smoke, gas, crude for a blast, resin thrown at a spotlight). None: not a round anyone sees in flight (a hand grenade, a bug bursting, a cheat).
 /// v0.3.2 (contract; v032-orbit, G01), appended after the bugs' pods (Pod..PodResin are the bugs' and only those): OrbitShell, the ship's shell from orbit; FlightBomb, a bombing craft's
 /// bomb; Marker, the orange marker canister; DropCrate and KitCrate, an ammunition drop and a weapon drop falling.</summary>
-public enum RoundKind : byte { None, Shell, ShellSmoke, Bomb, BombSmoke, Pod, PodGas, PodCrude, PodResin, OrbitShell, FlightBomb, Marker, DropCrate, KitCrate, /* v0.3.3 (contract; v033-bomber): a Mourner's stone falling */ Stone, /* v0.3.4 (contract; v034-sky): a 30 mm sky round (a Sky gun's, a Thatch's): a tracer streak only, no model */ Sky, /* v0.3.5 (contract; v035-orders, C12): the Plug's bore charge falling from orbit */ Plug }
+public enum RoundKind : byte { None, Shell, ShellSmoke, Bomb, BombSmoke, Pod, PodGas, PodCrude, PodResin, OrbitShell, FlightBomb, Marker, DropCrate, KitCrate, /* v0.3.3 (contract; v033-bomber): a Mourner's stone falling */ Stone, /* v0.3.4 (contract; v034-sky): a 30 mm sky round (a Sky gun's, a Thatch's): a tracer streak only, no model */ Sky, /* v0.3.5 (contract; v035-orders, C12): the Plug's bore charge falling from orbit */ Plug, /* v0.3.10 (contract): what our aircraft fire and drop (v0310-strike; a Sparrow's plain bombs are FlightBomb, its rockets the Sower's), a Rocket bug's dart (the bugs', as the pods and the stone are) and an aircraft's hot clinker (v0310-rocket-bug) */ CraftCannon, SmallBomb, FireCan, SmokeCan, BigBomb, Dart, Clinker }
 
 /// <summary>v0.1.6 (shells): one artillery round in the air (<see cref="ISimView.CopyRounds"/>). It left the muzzle at From (Y: metres above sea level, as the ground) at Left
 /// (seconds of battle: a happening's moment, tick - 1 plus its At, over 20) and bursts at To at Lands, the moment and place of its Blast, puff or splash. Between, it flies

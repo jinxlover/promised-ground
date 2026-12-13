@@ -103,13 +103,18 @@ public enum Purpose : byte
     Cistern,
     /// <summary>v0.3.5 (contract; v035-raid, C17): a young of the Hive taken alive, in a cradle our men carry (as a crate, never a store of goods). Never built: made by the take.</summary>
     Cradle,
+    // ---- v0.3.10
+    /// <summary>v0310-strip: an airstrip, drawn by OrderKind.StripDraw (never Build): a line of 30 m pieces on one levelled plane (<see cref="StripNow"/>, <see cref="StripGuess"/>).</summary>
+    Airstrip,
+    /// <summary>v0310-hangar: a shed for two aircraft. Placed with Build: it snaps to the long side of an airstrip, one to a piece (<see cref="BuildGuess.Snapped"/>), and its line makes the aircraft (<see cref="HangarNow"/>).</summary>
+    Hangar,
 }
 
 /// <summary>What kinds of building are lines and which are dug, so tools and rules ask one place instead of naming Bank and Trench.</summary>
 public static class Purposes
 {
     /// <summary>Drawn along a line with the line tool: banks and trenches; v0.1.2 (defences W3): barbed wire and tank traps.</summary>
-    public static bool IsLine(this Purpose p) => p is Purpose.Bank or Purpose.Trench or Purpose.Wire or Purpose.Traps or Purpose.Mines or Purpose.Wall or Purpose.Ridge; // v0.3.2 (contract; v032-field): land mines. v0.3.4 (contract; v034-walls): walls and ridges
+    public static bool IsLine(this Purpose p) => p is Purpose.Bank or Purpose.Trench or Purpose.Wire or Purpose.Traps or Purpose.Mines or Purpose.Wall or Purpose.Ridge or Purpose.Airstrip; // v0.3.2 (contract; v032-field): land mines. v0.3.4 (contract; v034-walls): walls and ridges. v0310-strip: the airstrip
     /// <summary>Dug into the ground (cover, labour only): banks and trenches.</summary>
     public static bool IsDug(this Purpose p) => p is Purpose.Bank or Purpose.Trench;
     /// <summary>v0.3.4 (contract; v034-walls): a line whose standing pieces are blocks in the ground grid (the wall's cribs). The Ridge is raised earth, not a block (LineBlocks covers its wheels).</summary>
@@ -159,7 +164,9 @@ public enum Made : byte { Squad, Engineers, Labourers, Transport, Research, Nest
     /// <summary>v0.1.2 (C0; economy makes it, rooms uses it): the Clearing squad of eight (a sergeant, five short guns, two riflemen with grenade baskets).</summary>
     ClearingSquad,
     /// <summary>v0.3.9 (contract two; v039-medics, N5): a Medic team. No row of war.json makes it until that track adds one.</summary>
-    MedicTeam }
+    MedicTeam,
+    /// <summary>v0310-hangar: an aircraft, put together in an empty bay of a hangar. Its row in war.json makes has the name of its row in craft.json.</summary>
+    Craft }
 
 /// <summary>One thing a headquarters can make: people, trucks, research. Number: what <see cref="OrderKind.Make"/> calls it. Why: "" or why it can't be ordered now.
 /// Needs (Build 4): the names of what must be researched first, all of them (empty: nothing). Icon: the picture's name for the research tree's card ("" none yet).</summary>
@@ -258,7 +265,7 @@ public readonly record struct TremorView(float X, float Z, float Radius, float S
 public readonly record struct HeaveView(float X, float Z, float Size, float Direction, float Strength = 1);
 
 /// <summary>What a wreck was (C11).</summary>
-public enum WreckKind : byte { Truck, Sower, Plough, Ox, HowitzerTank, /* v0.3.4 (contract): v034-thatch's Thatch; v034-hive's Ruin, the shadow of one of our fallen buildings (never drawn as a wreck) */ Thatch, Ruin, /* v0.3.5 (contract; v035-bugs, C15): the shadow of a big dead bug lying as cover (never drawn as a wreck: the body is) */ Carcass } // v0.1.2 (C0): Belt and Inserter went with the belts; armour W4: the Ox and the howitzer tank leave wrecks
+public enum WreckKind : byte { Truck, Sower, Plough, Ox, HowitzerTank, /* v0.3.4 (contract): v034-thatch's Thatch; v034-hive's Ruin, the shadow of one of our fallen buildings (never drawn as a wreck) */ Thatch, Ruin, /* v0.3.5 (contract; v035-bugs, C15): the shadow of a big dead bug lying as cover (never drawn as a wreck: the body is) */ Carcass, /* v0.3.10 (contract; v0310-down): our aircraft, in the order of CraftKind */ Sparrow, Billygoat, LifterMach1 } // v0.1.2 (C0): Belt and Inserter went with the belts; armour W4: the Ox and the howitzer tank leave wrecks
 
 /// <summary>A wreck that stays until it is cleared (Deconstruct or workers): where, its facing, what it was, and the iron clearing it gives back. Not cover; it blocks nobody; never mended.
 /// v0.3.1 (contract; v031-melee, plan 07 A.8): Lies: how the vehicle lay when it was wrecked (0 on its wheels, 1 on its side, 2 on its roof), so the wreck is drawn lying so.</summary>
@@ -375,6 +382,22 @@ public interface IWar : ICommanded
     int CopyLifts(Span<LiftNow> into) => 0;
     /// <summary>v0.3.9 (contract two; v039-medics): the stretchers out now, to draw them between their bearers.</summary>
     int CopyStretchers(Span<StretcherView> into) => 0;
+    // ---- v0.3.10 (contract), each filled by the track named; nothing until then.
+    /// <summary>v0310-craft: our aircraft (the bugs' eyes: only those they see).</summary>
+    int CopyCraft(Span<CraftView> into) => 0;
+    /// <summary>v0310-strip: the airstrips (the bugs' eyes: only those they know).</summary>
+    int CopyStrips(Span<StripNow> into) => 0;
+    /// <summary>v0310-strip: what a StripDraw order would do if given now: the strip as it would lie, which pieces, hangar places and ends are good, and why not. Asking changes nothing. It looks
+    /// at much ground: ask when the line has moved by a piece, not each frame.</summary>
+    StripGuess GuessStrip(in Order draw) => default;
+    /// <summary>v0310-hangar: the hangars' bays (our own eyes only).</summary>
+    int CopyHangars(Span<HangarNow> into) => 0;
+    /// <summary>v0310-asks: the request there is, or none (our own eyes only).</summary>
+    int CopyAsks(Span<AskNow> into) => 0;
+    /// <summary>v0310-bugs: the squares of wood that burned down (both sides see it: no fog).</summary>
+    int CopyBurntWoods(Span<BurntWood> into) => 0;
+    /// <summary>v0310-rocket-bug: the Rocket bugs our side knows of, for the maps' marks and rings (our own eyes only).</summary>
+    int CopyRocketMarks(Span<RocketMarkNow> into) => 0;
     /// <summary>crates W2: the crate a squad (or band) carries could be set down at x, z (Unload's aim is red where not). True when it carries none.</summary>
     bool CrateStands(int squad, float x, float z) => true;
     /// <summary>v0.1.3 (orders, playtest #15): why the last Get crate (OrderKind.Fetch) was refused ("Depot empty"), or "" when a team went for it.</summary>
@@ -434,20 +457,36 @@ public readonly record struct AgeNow(byte Age, int Next, byte Stage, int Kind, f
 // ---- v0.3.2 views (contract). Each is answered by the track named; until then the Copy calls return nothing.
 
 /// <summary>v032-orbit (G01): what a call from orbit is: heavy shells on a circle, a bombing run along a line, an ammunition crate, a weapon drop.</summary>
-public enum CallKind : byte { Shelling, Bombing, Supply, Weapons, /* v0.3.5 (contract; v035-orders, C12): a bore charge that shuts the bug holes and tunnels under its circle */ Plug }
+public enum CallKind : byte { Shelling, Bombing, Supply, Weapons, /* v0.3.5 (contract; v035-orders, C12): a bore charge that shuts the bug holes and tunnels under its circle */ Plug, /* v0.3.10 (contract): our own aircraft: a Sparrow along a line (v0310-strike; the order's Dir: the load), a Billygoat over a place or the squad in Group (v0310-cover), a Lifter Mach 1 for the squad in Group (v0310-lift; Dir 0 land, 1 ropes) */ Strike, Cover, Lift }
 /// <summary>v032-orbit: where a call is in its life: a man points it out (Marking), the marker canister falls (Falling), the smoke stands (Coming), it lands (Landing); Off: called off
 /// (the man who pointed was lost and nobody else sees the spot), shown "Called off" a short while.</summary>
 public enum CallStage : byte { Marking, Falling, Coming, Landing, Off }
 /// <summary>v032-orbit: one call from orbit as the ship's player sees it: its number (OrderKind.Call's What), war.json name, the shown name and its words, kind, price, cooldown (s), seconds
 /// until it is ready again (0: ready), why it can't be called now ("": it can), and the seconds of smoke before it lands.</summary>
-public readonly record struct CallInfo(int Number, string Name, string Shown, string Means, CallKind Kind, Cost Cost, float Cooldown, float Left, string Why, float Delay);
+public readonly record struct CallInfo(int Number, string Name, string Shown, string Means, CallKind Kind, Cost Cost, float Cooldown, float Left, string Why, float Delay,
+    ulong Ready = 0, // v0.3.10 (contract; v0310-strike): how many Sparrows are ready with each load, a byte each
+    ulong Hanging = 0) // v0.3.10 (v0310-hand, for v0310-strike to fill): seconds until a Sparrow has each load hung, a byte each: 0 not told, 255 none can
+{
+    /// <summary>v0.3.10: how many Sparrows hang this load and are ready (Crew: any load).</summary>
+    public int ReadyWith(CraftLoad load) => load <= CraftLoad.BigBomb ? (int)(Ready >> (int)load * 8 & 255) : 0;
+    /// <summary>v0.3.10: the seconds until the next Sparrow has this load hung: 0 not told, 255 none can have it (its research, no Sparrow at home, no goods).</summary>
+    public int HangsIn(CraftLoad load) => load <= CraftLoad.BigBomb ? (int)(Hanging >> (int)load * 8 & 255) : 0;
+}
 /// <summary>v032-orbit: one call on its way. Serial: never reused in one war. X, Z to ToX, ToZ: its stroke. Lands: seconds to the first landing, out of Of (the smoke's delay); Until: seconds
-/// to the last. Marker: the body Id of the man who points it out, or -1. Over: the battle second the lead craft is over the run's start (bombing); Speed, Height: the craft's (m/s, m).
+/// to the last. Marker: the body Id of the man who points it out, or -1. Over: the battle second the lead craft is over the run's start (bombing); Speed: the craft's (m/s); Height: the one level on the map they all bomb from (m, as Ground), Fall: how
+/// long their bombs fall (s; v0.3.10): both 0 until the smoke stands.
 /// Mark: where it lands.</summary>
-public readonly record struct CallNow(int Serial, int Number, CallKind Kind, CallStage Stage, float X, float Z, float ToX, float ToZ, float Lands, float Of, float Until, int Marker, double Over, float Speed, float Height, LandMark Mark);
+public readonly record struct CallNow(int Serial, int Number, CallKind Kind, CallStage Stage, float X, float Z, float ToX, float ToZ, float Lands, float Of, float Until, int Marker, double Over, float Speed, float Height, LandMark Mark,
+    CraftLoad Load = CraftLoad.Crew, int Craft = -1, float Fall = 0); // v0.3.10 (contract): what it drops, and the Number of the aircraft that flies it (-1: the ship's own, or none yet)
+/// <summary>v0.3.10 (v0310-art-ship): a bombing run of the ship's, what the rules (BattleSim.War.Overhead.cs RunLevel) and the picture (Flight/AirPart.Ship.cs) must hold alike.</summary>
+public static class BombRun
+{
+    /// <summary>The craft are at their level this many metres before the first bomb can leave, and keep it as far past the line's end.</summary>
+    public const float Ease = 40;
+}
 /// <summary>v032-orbit: what a Call would do if given now: whether it can, why not, the man who would point it out (body Id, -1 none), the seconds until it lands, bugs seen and ours inside,
-/// where it lands and the danger reach round it (m).</summary>
-public readonly record struct CallGuess(bool Can, string Why, int Marker, float Seconds, int Enemies, int Ours, LandMark Mark = default, float Danger = 0);
+/// where it lands and the danger reach round it (m). v0.3.10 (v0310-hand; strike and lift fill them): Load, what would be dropped (the crew's choice told); Sparrows, how many come; Trips, how often a Lifter Mach 1 flies (0 not told).</summary>
+public readonly record struct CallGuess(bool Can, string Why, int Marker, float Seconds, int Enemies, int Ours, LandMark Mark = default, float Danger = 0, CraftLoad Load = CraftLoad.Crew, int Sparrows = 0, int Trips = 0);
 /// <summary>v032-orbit: one kind of kit left in a weapon drop: the kit's number (<see cref="KitInfo.Number"/>) and how many sets.</summary>
 public readonly record struct KitLeftNow(int Kit, int Left);
 /// <summary>v032-field (G16): one flare in the sky: where (Y metres above the ground), the share of its burning left (1 new .. 0 out), and whether it is still rising.</summary>
@@ -517,3 +556,86 @@ public sealed record WarSetup(float Half = 1200, float Apart = 1600, int Squads 
     /// <summary>The ordinary war: a planet of 32 km, the headquarters 15 to 22 km apart, the ship with its people, its crates and the starter kit (v0.1.1, item 14).</summary>
     public static WarSetup Standard => new(16000, 0);
 }
+
+// ---- v0.3.10 views (contract). Append to these, never renumber: they travel online and stand in saves.
+
+/// <summary>Our aircraft, in the order of craft.json aircraft.</summary>
+public enum CraftKind : byte { Sparrow, Billygoat, LifterMach1 }
+/// <summary>What a Sparrow hangs: 1 to 7 in the order of craft.json craftLoads. Crew: nothing fixed, the crew choose. Ship: no Sparrow, the ship's own Bombing run. An order carries it in Dir.</summary>
+public enum CraftLoad : byte { Crew, Cannon, Bombs, SmallBombs, FireBombs, Smoke, Rockets, BigBomb, Ship }
+/// <summary>What an aircraft does now. Ropes: it hangs over the spot with the ropes out. Falling: shot down and coming down; Burning: it lies and burns.</summary>
+public enum CraftDoing : byte { Parked, Readying, Taxiing, Rolling, Climbing, Flying, Circling, Attacking, Hovering, Ropes, Landing, Landed, Falling, Burning }
+/// <summary>v0.3.10 (issue 102): what an aircraft was told to do (None: nothing, or it is on its way home). CircleAt: over a place; CircleOver: over a squad (TaskGroup); Wounded: to fetch them;
+/// KeptUp: a Sparrow that circles until it is called. Goes into saves and over the wire: append only.</summary>
+public enum CraftTask : byte { None, Strike, CircleAt, CircleOver, Lift, Route, Wounded, KeptUp }
+/// <summary>Why an aircraft goes home, or waits before it lands (BattleSim.CraftWord has the words). Goes into saves and over the wire: append only.</summary>
+public enum CraftWhy : byte { None, Told, Spent, Hit, Unseen, BugsGone, OursThere, RocketBug, StripCut, StripBusy, NoStrip, NoWayIn, SetDown,
+    StripShort, StripShut, StripBugs, StripTaken, NoHands, NoShells, NoCoal, NoRockets, NoIron, OnFire, NoLoad, NoLine /* v0310-strike */,
+    /* v0310-cover: a Billygoat goes home to be filled, and comes back */ Reload, /* v0310-cover: nobody is left of the squad it covered */ SquadGone,
+    /* v0310-lift */ BugsThere, NoRoom, NobodyCame, NoGoods, NoMedics }
+public enum StripState : byte { Levelling, Laying, Light, Full, Broken }
+/// <summary>v0310-strip: what a strip last answered an aircraft. Fine: it may. NoStrip: there is none. Short: not enough of it is laid ("Strip too short"); Cut: holes or lost planks ("Strip cut"). Blocked:
+/// something tall before both ends ("Block in the way"). Bugs, People: on the plate ("Bugs on the strip"). Taken: another aircraft has it. Wreck: one lies on the plate ("Wreck on the strip"); labourers clear it by themselves.</summary>
+public enum StripSays : byte { Fine, NoStrip, Short, Cut, Blocked, Bugs, People, Taken, Wreck }
+public enum BayState : byte { Empty, Building, Ready, Out, Loading, Mending, Waiting }
+/// <summary>v0310-hangar: what is done to an aircraft in its bay: mended, coal tipped in, a box of clinker filled, the cannon's belts for one pass, one pass of its load hung, one taken off, a Billygoat's gun and pods filled.</summary>
+public enum BayJob : byte { None, Mend, Coal, Box, Belts, Hang, TakeOff, Rounds }
+public enum AskWhat : byte { Bombs, Smoke, Billygoat, Wounded, Rounds }
+public enum AskState : byte { None, Asking, Sent, Answered, Over }
+
+/// <summary>v0310-craft: one aircraft. X, Y, Z to ToX, ToY, ToZ: its middle at the start and the end of this tick, Y metres above sea level. Yaw: its facing (as PlaceView.Yaw); Nose: raised (radians);
+/// Roll: to its right (radians); Speed m/s; Health 0..1; EnginesOut: a bit for each engine that is out; Wheels, Doors: 0 in or shut, 1 out or open; Boxes: boxes left. Medics: the Medic team
+/// aboard (its group, -1 none); Wounded: how many lie or sit aboard. Task: what it was told to do, at TaskX, TaskZ (to TaskToX, TaskToZ: a line's or a route's other end), TaskReach m round it, over
+/// TaskGroup (-1 none). Call: the Serial of the CallNow it flies (0 none): up to four Sparrows share one. Ropes: they hang out. GunYaw, GunPitch: where its gun points (radians, from its own nose).
+/// Why: why it waits to land, else why it went home. Ropes: its men go down by rope; they hang out while Doing is Ropes. The bugs' side is shown none of Load, Boxes, Medics, Wounded, Task to Ropes, and Why.</summary>
+public readonly record struct CraftView(int Number, CraftKind Kind, float X, float Y, float Z, float ToX, float ToY, float ToZ, float Speed, float Yaw, float Nose, float Roll, CraftDoing Doing, float Health,
+    byte EnginesOut = 0, float Wheels = 1, float Doors = 0, bool Firing = false, CraftLoad Load = CraftLoad.Crew, int Boxes = 0, int Medics = -1, int Wounded = 0,
+    CraftTask Task = CraftTask.None, float TaskX = 0, float TaskZ = 0, float TaskToX = 0, float TaskToZ = 0, float TaskReach = 0, int TaskGroup = -1, int Call = 0, bool Ropes = false, float GunYaw = 0, float GunPitch = 0,
+    CraftWhy Why = CraftWhy.None,
+    float DoorYaw = 0, float DoorPitch = 0, // v0310-cover: where a Billygoat's manned door gun points, as GunYaw and GunPitch: to the left the left one, to the right the right one, 0 neither. Not for the bugs
+    byte Crates = 0, float Hook = 0, // v0310-lift: ammunition crates aboard a Lifter Mach 1; how far down its hook is (m), the next crate on it. Neither is shown to the bugs' side
+    ushort Rounds = 0, byte Rockets = 0, byte Passes = 0, byte Belts = 0); // v0310-hand: what a Billygoat's gun and pods hold; for how many passes a Sparrow has its Load, and shells for its cannon. Not for the bugs' side
+
+/// <summary>v0310-strip: one strip. Number: its building's. X, Z (the home end) to ToX, ToZ, facing Yaw; Height, ToHeight: the levelled ground at the two ends (metres above sea level). Laid, Broken: a
+/// bit for each piece from the home end; Longest: its longest sound run (m). Rolls: the Number of the aircraft that has it now (-1 none); KeepUp: how many Sparrows are kept circling.
+/// Levelled, Stoned: a bit for each piece whose ground is levelled, whose stone lies. PieceLong: one piece (m). Red: the crossing lamps are red. Work0 to Work3: how far each piece is, a byte
+/// each (<see cref="Piece"/>). The trees on a levelled piece, and 12 m beside it, are gone. Right, Left: a bit for each piece with a lane beside it on that side (looking from the home end);
+/// RightHoles, LeftHoles: with a hole in it. Says: why no aircraft can use it now (Fine: none asked, or it can). RedPieces: a bit for each piece whose
+/// crossing lamp is red. Through the bugs' eyes X, Z to ToX, ToZ is only the part they have seen, its first piece bit 0, and nothing about state, work, lamps or who rolls.</summary>
+public readonly record struct StripNow(int Number, float X, float Z, float ToX, float ToZ, float Yaw, float Height, float ToHeight, uint Laid, uint Broken, float Longest, StripState State, int Rolls = -1, byte KeepUp = 0,
+    uint Levelled = 0, uint Stoned = 0, float PieceLong = 30, bool Red = false, ulong Work0 = 0, ulong Work1 = 0, ulong Work2 = 0, ulong Work3 = 0,
+    uint Right = 0, uint Left = 0, uint RightHoles = 0, uint LeftHoles = 0, StripSays Says = StripSays.Fine, uint RedPieces = 0, /* v0310-hand: it can't be taken down now: a hangar stands beside it, or an aircraft stands at it or comes home to it */ bool Held = false)
+{
+    /// <summary>Piece k from the home end: the stage it is at (0 levelling, 1 stone, 2 planks, 3 laid) and how far that stage is (0..1). With its Broken bit set: stage 0, how far its mending is.</summary>
+    public (int Stage, float Done) Piece(int k)
+    {
+        if ((uint)k >= 32) return (0, 0); var b = (int)((k >> 3) switch { 0 => Work0, 1 => Work1, 2 => Work2, _ => Work3 } >> (k & 7) * 8 & 255); return b == 255 ? (3, 1) : (b / 85, b % 85 / 84f);
+    }
+}
+
+/// <summary>v0310-strip: what a StripDraw order would lay. Why: what is wrong with the first bad piece (or with the whole), "" when it Can. The strip as a whole, made longer or new: X, Z (the home
+/// end) to ToX, ToZ, its plane's height at both (metres above sea level), Long metres in so many Pieces; a bit for each piece from the home end: New, what this order adds; Good, its ground
+/// will do; Right, Left, a hangar will fit beside it on that side (looking from the home end). HomeOpen, FarOpen: the air before that end is clear; Blocker: the building in the way (-1 none).
+/// Price and Seconds (of one team): the new pieces. Outside: refused because the home end is outside our influence: then nothing else was looked at (Good, the
+/// sides and the ends stay empty). Right and Left are worked out only when it Can. Waiting (online): the host's answer to this very line is still on its way; what is here is the last one, or nothing. Ask again next frame.</summary>
+public readonly record struct StripGuess(bool Can, string Why, int Pieces, uint New, uint Good, uint Right, uint Left, bool HomeOpen, bool FarOpen, float X, float Z, float ToX, float ToZ, float Height, float ToHeight, float Long,
+    Cost Price, float Seconds, bool CanPay, int Blocker = -1, bool Outside = false, bool Waiting = false);
+
+/// <summary>v0310-hangar: one bay: which kind lives in it and its Number (-1 none), its load, the seconds until it is ready, and why it waits ("": it doesn't).
+/// Fixed: the load the player fixed for it (Crew: the crew choose). While one is built there Kind says which, and Craft is -1. Job: what is done to it now, and Part, how far that is (0..1).</summary>
+public readonly record struct BayNow(BayState State, CraftKind Kind = CraftKind.Sparrow, int Craft = -1, CraftLoad Load = CraftLoad.Crew, float Seconds = 0, string Why = "",
+    CraftLoad Fixed = CraftLoad.Crew, BayJob Job = BayJob.None, float Part = 0, /* v0310-hand: the load Hang hangs and TakeOff takes off (Crew: no such work) */ CraftLoad Hangs = CraftLoad.Crew);
+/// <summary>v0310-hangar: a hangar (its building's Number), the strip it stands at (-1 none) and its two bays (Left: the one with one bar on its roof, at -X of its model).
+/// Held (v0310-hand): it can't be taken down now: an aircraft is in it, on its way in or out, or being made there.</summary>
+public readonly record struct HangarNow(int Number, int Strip, BayNow Left, BayNow Right, bool Held = false);
+
+/// <summary>v0310-asks: what a sergeant asks for. Squad: his group; Who: the sergeant's first number (BodyView.Born, or his Id when that is 0). X, Z to ToX, ToZ: where he wants it. Since, Until: battle seconds.
+/// Load (v0310-hand, for asks to fill): what he wants dropped, the cannon when bugs are too near for bombs; Crew: the crew choose.</summary>
+public readonly record struct AskNow(int Number, int Squad, int Who, AskWhat What, float X, float Z, float ToX, float ToZ, float Since, float Until, AskState State, CraftLoad Load = CraftLoad.Crew);
+
+/// <summary>v0310-bugs: one square of wood that burned down: its place in the grid of ILand.TreeCell (64 m): x / 64 and z / 64, rounded down.</summary>
+public readonly record struct BurntWood(int CellX, int CellZ);
+
+/// <summary>v0.3.10 (issue 80): a Rocket bug our side knows of. Ring: how far its missiles reach (m). Seen: the battle second it was last seen or heard there; Lasts: the mark is gone so many seconds later (the picture
+/// dims it till then). Rough: only heard, so it stands somewhere near. Goes over the wire: append only.</summary>
+public readonly record struct RocketMarkNow(float X, float Z, float Ring, float Seen, float Lasts, bool Rough = false);

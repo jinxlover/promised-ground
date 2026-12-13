@@ -33,7 +33,7 @@ public sealed partial class WarPanels
         var look = InterfaceData.Now.MakeBar; var tile = MathF.Max(16, look.Tile); var gap = MathF.Max(0, look.Gap); var split = MathF.Max(0, look.Split);
         // what goes on it: the ship's makes (only while the ship stands), then our standing gun works by number
         var ship = -1; var queued = 0; if (w.Building(w.War.Ours, out var s) && !s.Ruin && s.Built >= 1) { ship = s.Number; queued = w.CopyQueue(ship, _barQueue); }
-        _barMakesN = 0; if (ship >= 0) for (var i = 0; i < _makes.Count && _barMakesN < _barMakes.Length; i++) { var m = _makes[i]; if (m.Side == Side.Humans && m.Made != Made.Research && m.Why != NeedsResearch) _barMakes[_barMakesN++] = i; }
+        _barMakesN = 0; if (ship >= 0) for (var i = 0; i < _makes.Count && _barMakesN < _barMakes.Length; i++) { var m = _makes[i]; if (m.Side == Side.Humans && m.Made is not (Made.Research or Made.Craft /* v0.3.10 (v0310-hand) */) && m.Why != NeedsResearch) _barMakes[_barMakesN++] = i; }
         _barWorksN = 0; for (var i = 0; i < _allN && _barWorksN < _barWorks.Length; i++) { ref var b = ref _all[i]; if (b.Side == Side.Humans && !b.Ruin && b.Built >= 1 && KindOf(b) is { Name: "gun_works" }) _barWorks[_barWorksN++] = i; }
         _barLinesN = 0; for (var i = 0; i < _allN && _barLinesN < _barLines.Length; i++) { ref var b = ref _all[i]; if (b.Side == Side.Humans && !b.Ruin && b.Built >= 1 && KindOf(b) is { } lk && LineKind(lk)) _barLines[_barLinesN++] = i; } // v0.3.4 (v034-garrison, B10): the Muster halls and the Quarters
         var n = _barMakesN + _barWorksN + _barLinesN; if (n == 0 || n > _barAt.Length) return;

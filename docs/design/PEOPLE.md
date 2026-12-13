@@ -158,7 +158,7 @@ The centre of the whole design, so it must be **heavy but never a punishment loo
 
 **It can be added to,** by Engineers, against its sides: a **second warming room** (five more a day), a **bunk wing** (24 beds), a **tool yard** (Engineers in half the time, their carts mended).
 
-**Other colonies get their people from it,** as a promise: *keep 50 people at Far Pit.* They walk, or go by Mule, coach or Dray, and the road is as safe as you made it. A town may build a **receiving house:** a stove, 20 beds and a name board, for those who have just arrived. It wakes nobody. There is one headquarters on the planet, and every road is measured from it.
+**Other colonies get their people from it,** as a promise: *keep 50 people at Far Pit.* They walk, or go by Mule, coach or Lifter Mach 1, and the road is as safe as you made it. A town may build a **receiving house:** a stove, 20 beds and a name board, for those who have just arrived. It wakes nobody. There is one headquarters on the planet, and every road is measured from it.
 
 **Lose the headquarters and you lose the game** ✔ *(the user, 4 December 2026: "Losing headquarters is a defeat and should be difficult, a very high HP structure, part of balnace")*.
 - It is **the toughest thing on the planet** by a long way. One bad night can't take it. It falls to a siege you failed to answer.

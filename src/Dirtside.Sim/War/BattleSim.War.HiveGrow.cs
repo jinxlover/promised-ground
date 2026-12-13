@@ -20,7 +20,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Home to its own spot. Here (v0.1.2): the nest or its colony decides it, no messenger needed; otherwise the Hive's word, carried by a Psybug out of its circle.</summary>
-    private void GoHome(Household h, bool here = false) { if (h.Able == 0) return; var (x, z) = HomeSpot(h); DecideAs(h, new Told(OrderKind.Move, 0, x, z), here); SetDoing(h.I, HiveMind.Home); }
+    private void GoHome(Household h, bool here = false) { if (h.Able == 0 && !Hides(h.I)) return; var (x, z) = HomeSpot(h); DecideAs(h, new Told(OrderKind.Move, 0, x, z), here); SetDoing(h.I, HiveMind.Home); }
     private void SetDoing(int i, byte doing) { _hive.Doing[i] = doing; _hive.Since[i] = _tick; _houses[i].Because = WhyDoing(doing); /* v039-think */ }
 
     /// <summary>The first tick of a war: the Hive's own place with what stands round it, and every nest belongs to it.</summary>
@@ -47,7 +47,7 @@ public sealed partial class BattleSim
             if (h.Used == 0 || h.Able == 0) { if (m.PlaceOf[i] >= 0 && h.Used == 0 || h.Able == 0 && Empty(h.First, h.Count)) { LeaveAttack(i); m.PlaceOf[i] = -1; m.Doing[i] = HiveMind.Home; m.Wild[i] = false; m.Cut[i] = -1; if (i < m.Held.Length) m.Held[i] = false; if (i < m.RegroupTo.Length) m.RegroupTo[i] = -1; /* v0.3.1 (v031-regroup) */ } continue; }
             // A nest without a place was put down by a cheat: it isn't the Hive's to command. One whose place was lost goes to the nearest other.
             if (m.PlaceOf[i] >= 0 && m.Places[m.PlaceOf[i]].State == HivePlace.Lost) { m.PlaceOf[i] = NearestPlace(h.X, h.Z); if (m.Doing[i] == HiveMind.Home && m.PlaceOf[i] >= 0 && !SwarmLeaves(h)) GoHome(h, true); }
-            if (m.PlaceOf[i] >= 0) { var p = m.Places[m.PlaceOf[i]]; p.Bugs += h.Able; if (m.Doing[i] != HiveMind.Watching) p.Nests++; } // v0.1.1: its watchers out on the hills don't hold a place
+            if (m.PlaceOf[i] >= 0) { var p = m.Places[m.PlaceOf[i]]; p.Bugs += h.Able + BelowIn(i); /* v0.3.10 (v0310-minds): and those of it that are in a hole */ if (m.Doing[i] != HiveMind.Watching) p.Nests++; } // v0.1.1: its watchers out on the hills don't hold a place
             m.Deep[i] = !h.Awake && h.Plan == Plan.Mass && MessengersOf(i) == 0 && m.InTunnel[i] == 0 /* v0.1.2: one of it is out running, or in a tunnel */ && !m.Wild[i] && (_tick - h.Since) * Dt > 30 && _tick - h.StungAt > 600 && (h.X - h.MassX) * (h.X - h.MassX) + (h.Z - h.MassZ) * (h.Z - h.MassZ) < 40 * 40 && m.Doing[i] == HiveMind.Home && !OursWithin(h.X, h.Z, 3);
             if (m.Deep[i] && AllAsleep(h)) { _still[i] = true; for (var j = h.First; j < h.First + h.Count; j++) _hashCell[j] = -1; } // v0.3.7 (pace, S1): out of the table from now, as the snapshot would have put them
         }
@@ -99,11 +99,11 @@ public sealed partial class BattleSim
         if (_tick % 12000 == 9 && !PersonBugs) Lean(); // v0.2.1: the person picks shells
         var total = 0; foreach (var p in m.Places) if (p.State == HivePlace.Standing) total += p.Bugs;
         if (PersonBugs) { RaiseQueued(total, size, nest); return; } // v0.2.1: only what the person asked for, at once (War/BattleSim.War.BugHand.cs); no spreading of its own
-        { var raised = false; HillGrow(0, ref raised); if (raised) { Spread(total, size); return; } } // v0.3.3 (contract; v033-hill): a Verger household at the Great Comb, before the ordinary raise
+        { var raised = false; HillGrow(0, ref raised); if (raised || SnufferGrow() /* v0.3.10 (v0310-rocket-bug) */) { Spread(total, size); return; } } // v0.3.3 (contract; v033-hill): a Verger household at the Great Comb, before the ordinary raise
         // One nest a second at most, the places in turn; a new place only once its burrow stands. Each raise is a decision: it waits hive.delay once it could be made.
         var n = m.Places.Count; var from = (int)(_tick / 20 % n); for (var j = 0; j < n; j++)
         {
-            var k = (from + j) % n; var p = m.Places[k]; var can = p.State == HivePlace.Standing && (k == 0 || p.Den is { Stands: true }) && p.Bugs + size <= p.Room && total + size <= hd.Most && (_tick - p.LastRaise) * Dt >= nest.Seconds && CanPay(Side.Bugs, nest.Cost);
+            var k = (from + j) % n; var p = m.Places[k]; var can = p.State == HivePlace.Standing && (k == 0 || p.Den is { Stands: true }) && p.Bugs + size <= p.Room && total + size <= hd.Most && (_tick - p.LastRaise) * Dt >= nest.Seconds && CanPay(Side.Bugs, nest.Cost) && !SnufferSaves(nest.Cost) /* v0.3.10 (v0310-minds): bombed, it saves for a Rocket bug a while */;
             if (!Noticed(RaiseClock + k, can)) continue;
             var at = FreeHouse(); if (at < 0) break; var spot = SpotFor(k, at); Pay(Side.Bugs, nest.Cost); var seam = SeamFor(); var got = RaiseNest(size, seam, spot.X, spot.Y, k == 0 ? -1 : p.Burrow); if (got < 0) { PayBack(Side.Bugs, nest.Cost); break; }
             var h = _houses[got]; m.Seat.Forget(got); m.PlaceOf[got] = k; // an order decided for the dead nest that had this slot is not this one's
@@ -155,7 +155,7 @@ public sealed partial class BattleSim
     /// <summary>A party has come to its field: burrow, dig, psy tower and gardens, as far as the Hive can pay. Then its nest lives there.</summary>
     private void Found(HivePlace p, int index)
     {
-        var w = _w!; var m = _hive; var h = _houses[p.Party]; if (h.Able == 0 || m.PlaceOf[h.I] < 0 || m.Wild[h.I]) { p.State = HivePlace.Lost; Think("The nest that went to raise a new place was lost on the way", p.X, p.Z); return; }
+        var w = _w!; var m = _hive; var h = _houses[p.Party]; if (h.Able == 0 && h.Used > 0 && Held(h.I)) return; /* v0.3.10 (v0310-minds): underground, not lost */ if (h.Able == 0 || m.PlaceOf[h.I] < 0 || m.Wild[h.I]) { p.State = HivePlace.Lost; Think("The nest that went to raise a new place was lost on the way", p.X, p.Z); return; }
         // There, or as near as it gets: it stood still for two minutes within 400 m. Stuck further off (a river, a cliff), the field is given up.
         if ((h.X - p.PartyX) * (h.X - p.PartyX) + (h.Z - p.PartyZ) * (h.Z - p.PartyZ) > 30 * 30 || p.PartyAt == 0) { p.PartyX = h.X; p.PartyZ = h.Z; p.PartyAt = _tick; }
         var far = Vector2.Distance(new(h.X, h.Z), new(p.X, p.Z)); var still = (_tick - p.PartyAt) * Dt > 120;

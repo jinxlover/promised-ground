@@ -637,7 +637,7 @@ def to_mesh(k, name, mats, at_=(0, 0, 0), yaw=0.0):
         if uv is None:
             ax = max(range(3), key=lambda i: abs(n[i])); uv = [(p.x, p.z) if ax == 1 else ((-p.z if n.x > 0 else p.z), -p.y) if ax == 0 else ((p.x if n.z > 0 else -p.x), -p.y) for p in pts]
             if turn: uv = [(-v, u) for u, v in uv]
-        b = len(vs); vs += [(p.x * c + p.z * s + at_[0], -(-p.x * s + p.z * c + at_[2]), p.y + at_[1]) for p in pts]; fs.append(range(b, len(vs))); uvs += uv; cols += [(0, soot, wear)] * len(pts); ms.append((layer, normals))
+        b = len(vs); vs += [(p.x * c + p.z * s + at_[0], -(-p.x * s + p.z * c + at_[2]), p.y + at_[1]) for p in pts]; fs.append(range(b, len(vs))); uvs += uv; cols += [(0, s_, wear) for s_ in (soot if isinstance(soot, (list, tuple)) else [soot] * len(pts))]; ms.append((layer, normals))
     me = bpy.data.meshes.new(name); me.from_pydata(vs, [], fs); me.uv_layers.new(name="UVMap"); me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER"); ul, cl = me.uv_layers["UVMap"], me.color_attributes["Col"]
     for m in mats: me.materials.append(m)
     for p, (la, nn) in zip(me.polygons, ms): p.material_index = la

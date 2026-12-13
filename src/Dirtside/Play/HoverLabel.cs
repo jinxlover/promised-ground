@@ -57,7 +57,8 @@ public sealed class HoverLabel : IPlayPart
         Calls(c, real, project);
         if (_under >= 0 && Find(c, _under, out var b))
         {
-            if (b.Side == Side.Humans && b.Act != Act.Dead && c.Me == Side.Humans /* v0.2.1: what a man is doing is read only by his own side */) { var words = JobOf(c, b, out var group); c.HoverJob = words; if (words == "" || group >= 0 && (c.Chosen.Contains(group) || c.Tagged?.Invoke(group) == true) || words == DiggingIn && c.DigLabel) words = "";
+            if (b.Where == 7 && CraftHand.Of(c).Over == b.Within) { c.HoverJob = ""; } // v0.3.10 (v0310-hand): aboard the aircraft under the mouse: its own label says what it does
+            else if (b.Side == Side.Humans && b.Act != Act.Dead && c.Me == Side.Humans /* v0.2.1: what a man is doing is read only by his own side */) { var words = JobOf(c, b, out var group); c.HoverJob = words; if (words == "" || group >= 0 && (c.Chosen.Contains(group) || c.Tagged?.Invoke(group) == true) || words == DiggingIn && c.DigLabel) words = "";
                 var thought = b.Role is RoleHand or RoleDriver ? "" : Thinks(c, b.Id); if (thought == words) thought = ""; // v0.3.9 (v039-signs): and what is on his mind, a man in hand too
                 if ((words != "" || thought != "") && project(Where(b), b.Lift + 2.3f, out var at)) { _lines.Clear(); if (words != "") _lines.Add(new LabelLine(words, Bone, 14)); if (thought != "") _lines.Add(new LabelLine(thought, words == "" ? Bone : Dim, 13)); c.Labels.Say("hover job", at, Labels.Chosen + 10, CollectionsMarshal.AsSpan(_lines)); } } // v0.1.8 (ui, item 2): a man of a group in hand says nothing more: its tag says what they do
             else if (b.Side == Side.Bugs && shown == _under && _under != _pinned) Bug(c, project, b, false);
@@ -96,7 +97,7 @@ public sealed class HoverLabel : IPlayPart
     }
 
     /// <summary>What a bug does, as the rules' code says it (BattleSim.InspectBug): plain words.</summary>
-    public static string Doing(byte code) => code switch { 1 => "Attacking", 2 => "Falling back", 3 => "Carrying", 4 => "Carries orders", 5 => "Burrowing", 6 => "Building", 7 => "Coming up", 8 => "At work", 9 => "Fighting", 10 => "Treating", 11 => "Summoning", 12 => "Patrolling", /* v0.3.3 (contract): v033-pit, v033-hill, v033-bomber (BattleSim.V033.cs BugDigsIn..BugFlies) */ 13 => "Digging in", 14 => "Spent", 15 => "Filling in", 16 => "Bombing", 17 => "Flying", /* v0.3.4 (contract; v034-hive: BattleSim.V034.cs BugStrips..BugFeels) */ 18 => "Stripping", 19 => "Mending", 20 => "Feeling", /* v0.3.5 (contract; v035-bugs: BattleSim.V035.cs BugHeals) */ 21 => "Healing", _ => "Resting" }; // v0.3.1 (v031-medbug): 10 a Medbug at its patient; v0.3.2 (v032-bugs): 11 a Psybug summoning, 12 a patrol's bug
+    public static string Doing(byte code) => code switch { 1 => "Attacking", 2 => "Falling back", 3 => "Carrying", 4 => "Carries orders", 5 => "Burrowing", 6 => "Building", 7 => "Coming up", 8 => "At work", 9 => "Fighting", 10 => "Treating", 11 => "Summoning", 12 => "Patrolling", /* v0.3.3 (contract): v033-pit, v033-hill, v033-bomber (BattleSim.V033.cs BugDigsIn..BugFlies) */ 13 => "Digging in", 14 => "Spent", 15 => "Filling in", 16 => "Bombing", 17 => "Flying", /* v0.3.4 (contract; v034-hive: BattleSim.V034.cs BugStrips..BugFeels) */ 18 => "Stripping", 19 => "Mending", 20 => "Feeling", /* v0.3.5 (contract; v035-bugs: BattleSim.V035.cs BugHeals) */ 21 => "Healing", /* v0.3.10 (contract; v0310-rocket-bug: BattleSim.V0310.cs BugGrows) */ 22 => "Growing", _ => "Resting" }; // v0.3.1 (v031-medbug): 10 a Medbug at its patient; v0.3.2 (v032-bugs): 11 a Psybug summoning, 12 a patrol's bug
 
     private string BugName(PlayContext c, int kind)
     {

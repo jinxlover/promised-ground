@@ -152,9 +152,9 @@ public sealed partial class BattleSim
             if (h.WorksAt[u] != s.Number)
             {
                 if (HandCarries(u)) DropCarry(u); if (_handDigs[u] != -1) LetGo(u); var d = KindOf(s); var at = h.Crew[s.Slot]++; h.WorksAt[u] = s.Number; h.WorksSlot[u] = s.Slot;
-                var a = at * MathF.Tau / MathF.Max(1, d.Crew) + s.Yaw; var r = MathF.Max(d.HalfWide, d.HalfDeep) + 2.5f; Toward(i, s.X + r * MathF.Sin(a), s.Z + r * MathF.Cos(a)); continue;
+                var a = at * MathF.Tau / MathF.Max(1, d.Crew) + s.Yaw; var r = MathF.Max(d.HalfWide, d.HalfDeep) + 2.5f; if (IsHangar(d)) { var stand = HangarStand(s, at); Toward(i, stand.X, stand.Y); continue; } /* v0310-hangar */ Toward(i, s.X + r * MathF.Sin(a), s.Z + r * MathF.Cos(a)); continue;
             }
-            h.WorksSlot[u] = s.Slot; h.Crew[s.Slot]++; ref var t = ref _task[i]; float dx = t.X - b.X, dz = t.Z - b.Z; if (dx * dx + dz * dz < 4 * 4) s.Crew++; else if ((_tick / 20 + u) % 5 == 0) Toward(i, t.X, t.Z); // the way, asked again every 5 s
+            h.WorksSlot[u] = s.Slot; h.Crew[s.Slot]++; ref var t = ref _task[i]; float dx = t.X - b.X, dz = t.Z - b.Z; if (dx * dx + dz * dz < 4 * 4 || InYard(s, b.X, b.Z) /* v0310-hangar */) s.Crew++; else if ((_tick / 20 + u) % 5 == 0) Toward(i, t.X, t.Z); // the way, asked again every 5 s
         }
     }
 
@@ -191,7 +191,7 @@ public sealed partial class BattleSim
         var n = StretchCount(s); for (var j = 0; j < n; j++) if (!StretchDone(s, j) && s.Claims[j] == -1 && HandsOnStretch(s.Number, j) < gang) return j;
         ref var b = ref _b[FirstWorker + u]; var k = FreeStretch(s, b.X, b.Z);
         if (k >= 0) { s.Claims[k] = -1; var (a, e) = StretchSpan(s, k); if (s.Got![k] <= 0) { if (Vector2.DistanceSquared(LinePoint(s, e, 0), new(b.X, b.Z)) < Vector2.DistanceSquared(LinePoint(s, a, 0), new(b.X, b.Z))) s.FromEnd |= 1UL << k; else s.FromEnd &= ~(1UL << k); } return k; }
-        var best = -1; var bd = float.MaxValue; for (var j = 0; j < n; j++) { if (StretchDone(s, j)) continue; var d = Vector2.DistanceSquared(LinePoint(s, StretchFront(s, j, out _), 0), new(b.X, b.Z)); if (d < bd) { bd = d; best = j; } }
+        var best = -1; var bd = float.MaxValue; for (var j = 0; j < n; j++) { if (StretchDone(s, j) || StripNotNow(s, j) /* v0310-strip */) continue; var d = Vector2.DistanceSquared(LinePoint(s, StretchFront(s, j, out _), 0), new(b.X, b.Z)); if (d < bd) { bd = d; best = j; } }
         return best;
     }
 

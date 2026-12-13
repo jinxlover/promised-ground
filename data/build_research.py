@@ -88,8 +88,8 @@ Laminated armour|War|F260 W260 L260 I260|Shell plate;Heavy ore|Tank plate;Tank s
 Great engines|Making|F260 W260 L260 I260|Engines;Fine parts;Alloys|Heavy engine
 Battle tanks|War|F260 W260 L260 I260|Laminated armour;Great engines;Radio;Gun sights|Ox
 Light metal|Making|F260 W260 L260 I260|Alloys;Acid;Resin fuel;Watch balloons|Air alloy;Lift fuel
-Transport aircraft|Moving|F260 W260 L260 I260|Light metal;Great engines;Motors;Radio|Dray;*Pads, hops and air routes
-Gunships|War|F260 W260 L260 I260|Transport aircraft;Gun sights|Billhook
+Transport aircraft|Moving|F260 W260 L260 I260|Light metal;Great engines;Motors;Radio|Lifter Mach 1;*Pads, hops and air routes
+Gunships|War|F260 W260 L260 I260|Transport aircraft;Gun sights|Billygoat
 Wards|War|F260 W260 L260 I260|Ledger boards;Optics;Heavy ore;Crystal growing|Ward
 Supplying orbit|War|F260 W260 L260 I260|Light metal;Ledger boards;Tarred track;Heavy ore|Tender shell;Lift charge;*Launch lift
 Deep bores|Great Works|F500 W500 L500 I500 H500|Great engines;Motors|Bore section

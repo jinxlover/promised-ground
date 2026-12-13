@@ -55,7 +55,7 @@ public sealed partial class CrowdPart
         var plan = new List<(string, int[], int, float, float, bool)>(); var seen = new Dictionary<string, List<int>>();
         for (var k = 0; k < _kinds.Length && k < _heap; k++)
         {
-            var kind = _kinds[k]; if (kind.Human || kind.Source.Painted || !BugRagdoll.Fits(kind.Source.Model.Skeleton) || kind.Lods.Length == 0) continue;
+            var kind = _kinds[k]; if (kind.Human || kind.Stems /* v0.3.10 (v0310-bugs-seen): a Rocket bug dies by its clips: its four stalks fall by them, no ragdoll body carries them */ || kind.Source.Painted || !BugRagdoll.Fits(kind.Source.Model.Skeleton) || kind.Lods.Length == 0) continue;
             var path = kind.Source.Model.Path; if (!seen.TryGetValue(path, out var list)) seen[path] = list = []; list.Add(k);
         }
         foreach (var (path, kinds) in seen)
@@ -219,7 +219,7 @@ public sealed partial class CrowdPart
         live.StartBug(r, start, prev, OneTick, at + new Vector3((float)_c.OriginX, 0, (float)_c.OriginZ), turn, push);
         // The curl: toward the pose its death clip holds, where PoseOf holds it.
         var n = RagdollNumbers(_c); var ways = kind.Acts[(int)Act.Dead];
-        if (ways.Length > 0 && ways[(int)(Hash(s.Born, 4) * ways.Length) % ways.Length].Clip is var dc && dc < kind.Source.Clips.Length)
+        if (ways.Length > 0 && ways[Way(kind, s, Act.Dead, ways.Length)].Clip is var dc && dc < kind.Source.Clips.Length)
         {
             var held = kind.Clips[dc].Length * (kind.Centre.Y < 1.1f ? 0.68f + 0.32f * Hash(s.Born, 12) : 1f); Dirtside.Anim.Pose.Sample(kind.Source.Clips[dc], held, _bugAim[pool]);
             live.CurlBug(r, _bugAim[pool], MathF.Max(0, n.BugCurl) * (s.Charred || s.PendCharred ? Math.Clamp(n.BugCharCurl, 1, 5) : 1));

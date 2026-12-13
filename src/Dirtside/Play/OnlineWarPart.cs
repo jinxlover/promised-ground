@@ -112,6 +112,22 @@ public sealed class OnlineWarPart
         Chat(ui, now);
     }
 
+    /// <summary>v0.3.10 (comments-bubble): before the labels are placed: where everything <see cref="Draw"/> writes will stand, so that no label and no man's words lie under it.</summary>
+    public void Keep(Labels labels, Ui ui, double now)
+    {
+        var state = _link.State; var notice = UiStyle.NoticeY + 12; var middle = ui.Size.X / 2; labels.KeepWords(ui, new Vector2(middle, notice), StandsLine(state), 20, middle: true);
+        if (state == MatchState.Paused) labels.KeepWords(ui, new Vector2(middle, notice + 26), Pauses(), UiStyle.TextSmall, middle: true);
+        else if (now < _backUntil) labels.KeepWords(ui, new Vector2(middle, notice), _back, 18, middle: true);
+        if (_startedAt >= 0 && now - _startedAt < Math.Max(0, _o.War.StartLineSeconds))
+        {
+            var top = ui.Size.Y * 0.26f; labels.KeepWords(ui, new Vector2(middle, top), _startLine, 24, middle: true); labels.KeepWords(ui, new Vector2(middle, top + 32), _runsLine, 16, middle: true);
+        }
+        ReadChat(); var bottom = ChatBottom(ui); var y = bottom - ChatRow * _chatN; var fadeAfter = Math.Max(0.5, _o.Chat.WarFadeSeconds);
+        if (_open) { labels.Keep(new Vector2(ChatX - 6, y - 4), ChatBox(ui)); labels.KeepWords(ui, new Vector2(ChatX, bottom + 2), _boxCaret, UiStyle.TextSmall); labels.KeepWords(ui, new Vector2(ChatX, bottom + ChatRow + 4), _said, UiStyle.TextSmall); }
+        else if (state is not (MatchState.Over or MatchState.Closed)) labels.KeepWords(ui, new Vector2(ChatX, bottom + 2), ChatHint(), UiStyle.TextSmall);
+        for (var i = 0; i < _chatN; i++, y += ChatRow) if (_open || now - _chatLines[i].At < fadeAfter) labels.KeepWords(ui, new Vector2(ChatX, y), _chatShown[i], UiStyle.TextSmall);
+    }
+
     /// <summary>What changed since the last frame: the war has begun (the start line), the other came back, our connection came back.</summary>
     private void Moved(MatchState state)
     {
@@ -155,13 +171,8 @@ public sealed class OnlineWarPart
     /// <summary>The chat strip and its box, at the left above the order buttons and the small map.</summary>
     private void Chat(IUi ui, double now)
     {
-        if (_link.ChatVersion != _chatVersion)
-        {
-            _chatVersion = _link.ChatVersion; var n = Math.Clamp(_link.CopyChat(_chat), 0, _chat.Length); var keep = Math.Min(n, _chatShown.Length); _chatN = keep;
-            for (var i = 0; i < keep; i++) { var l = _chat[n - keep + i]; _chatLines[i] = l; _chatShown[i] = $"{(l.Mine ? "You" : l.Name)}: {l.Text}"; }
-        }
-        const float row = 19, x = 14; var bottom = MathF.Max(UiStyle.TopBar + 120, ui.Size.Y - 500); var fadeAfter = Math.Max(0.5, _o.Chat.WarFadeSeconds); var y = bottom - row * _chatN;
-        if (_open) ui.Box(new Vector2(x - 6, y - 4), new Vector2(MathF.Min(520, ui.Size.X - 2 * x), row * _chatN + row + 12), Ui.Black with { W = 0.55f }, 4);
+        ReadChat(); const float row = ChatRow, x = ChatX; var bottom = ChatBottom(ui); var fadeAfter = Math.Max(0.5, _o.Chat.WarFadeSeconds); var y = bottom - row * _chatN;
+        if (_open) ui.Box(new Vector2(x - 6, y - 4), ChatBox(ui), Ui.Black with { W = 0.55f }, 4);
         for (var i = 0; i < _chatN; i++, y += row)
         {
             var age = now - _chatLines[i].At; var a = _open ? 1f : (float)Math.Clamp(fadeAfter - age, 0, 1); if (a <= 0) continue;
@@ -174,8 +185,20 @@ public sealed class OnlineWarPart
             return;
         }
         if (_link.State is MatchState.Over or MatchState.Closed) return;
-        var key = _keyShown; if (!ReferenceEquals(key, _hintKey)) { _hintKey = key; _hint = KeyMap.Shown(key) + ": chat"; }
-        ui.TextAt(new Vector2(x, bottom + 2), _hint, Ui.Dim with { W = 0.6f }, UiStyle.TextSmall);
+        ui.TextAt(new Vector2(x, bottom + 2), ChatHint(), Ui.Dim with { W = 0.6f }, UiStyle.TextSmall);
+    }
+    private const float ChatRow = 19, ChatX = 14;
+    /// <summary>v0.3.10 (v0310-hand): the top of a sergeant's request over the small map (RadioLine.cs), which the chat stands above; nothing there: as low as it ever goes. PlayApp says it each frame, before <see cref="Keep"/>.</summary>
+    public float Above { get; set; } = float.MaxValue;
+    private float ChatBottom(IUi ui) => MathF.Max(UiStyle.TopBar + 120, MathF.Min(ui.Size.Y - 500, Above - 2 * ChatRow - 10));
+    private Vector2 ChatBox(IUi ui) => new(MathF.Min(520, ui.Size.X - 2 * ChatX), ChatRow * _chatN + ChatRow + 12);
+    private string ChatHint() { var key = _keyShown; if (!ReferenceEquals(key, _hintKey)) { _hintKey = key; _hint = KeyMap.Shown(key) + ": chat"; } return _hint; }
+    /// <summary>The last lines said, made into words only when there is a new one.</summary>
+    private void ReadChat()
+    {
+        if (_link.ChatVersion == _chatVersion) return;
+        _chatVersion = _link.ChatVersion; var n = Math.Clamp(_link.CopyChat(_chat), 0, _chat.Length); var keep = Math.Min(n, _chatShown.Length); _chatN = keep;
+        for (var i = 0; i < keep; i++) { var l = _chat[n - keep + i]; _chatLines[i] = l; _chatShown[i] = $"{(l.Mine ? "You" : l.Name)}: {l.Text}"; }
     }
 
     /// <summary>The chat key as the player set it (the Keys page), for the hint under the strip.</summary>

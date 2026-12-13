@@ -31,18 +31,19 @@ public sealed partial class BattleSim
     {
         _litN = _poolN = 0; if (_w is null || Book is not { } bk) return; var most = Math.Clamp(Nd.MostLit, 0, MostLitCap); var pool = MathF.Max(1, Ld.Pool) * 0.5f;
         for (var k = 0; k < DefenceBook.Places && _litN < most; k++) if (bk.LightOwner[k] != 0 && bk.Shines[k]) Lit(bk.PoolX[k], bk.PoolZ[k], pool, LitPool);
-        _poolN = _litN; if (_dark <= 0.001f) return; // by day nothing else is needed: everybody sees his whole reach
+        CoverLit(most); /* v0.3.10 (v0310-cover): a Billygoat's crew over their circle, by night its lamp (BattleSim.War.CraftCoverGuns.cs) */ _poolN = _litN; if (_dark <= 0.001f) return; // by day nothing else is needed: everybody sees his whole reach
         var now = _tick * Dt; var times = MathF.Max(0, Nd.FireLights); for (var c = 0; c < _fireN && _litN < most; c++) if (_fires[c].Until > now) Lit(_fires[c].X, _fires[c].Z, _fires[c].R * times, LitFire);
         for (var f = 0; f < DefenceBook.MostFlashes && _litN < most; f++) if (bk.FlashUntil[f] > _tick) Lit(bk.FlashX[f], bk.FlashZ[f], bk.FlashR[f], LitFlash);
         FlareLit(most); // v0.3.2 (v032-field, G16)
+        StripLit(most); // v0310-strip: the lamps along an airstrip something rolls on (BattleSim.War.AirstripAsk.cs)
     }
     private void Lit(float x, float z, float r, byte kind) { if (r <= 0) return; _litX[_litN] = x; _litZ[_litN] = z; _litR[_litN] = r; _litKind[_litN++] = kind; }
 
     /// <summary>Whether light falls on x, z now (a pool, a fire, a flash). Any thread: reads only.</summary>
-    private bool LitAt(float x, float z) { for (var c = 0; c < _litN; c++) { float dx = x - _litX[c], dz = z - _litZ[c]; if (dx * dx + dz * dz <= _litR[c] * _litR[c]) return true; } return false; }
+    private bool LitAt(float x, float z) { for (var c = 0; c < _litN; c++) { float dx = x - _litX[c], dz = z - _litZ[c]; if (dx * dx + dz * dz <= _litR[c] * _litR[c] && _litKind[c] != LitCrew /* v0310-cover: eyes, no light */) return true; } return false; }
 
     /// <summary>Whether a shining spotlight's pool lights x, z now: an eye of our own there. Any thread: reads only.</summary>
-    private bool InPool(float x, float z) { for (var c = 0; c < _poolN; c++) { float dx = x - _litX[c], dz = z - _litZ[c]; if (dx * dx + dz * dz <= _litR[c] * _litR[c]) return true; } return false; }
+    private bool InPool(float x, float z) { for (var c = 0; c < _poolN; c++) { float dx = x - _litX[c], dz = z - _litZ[c]; if (dx * dx + dz * dz <= _litR[c] * _litR[c] && !CrewBlind(c, x, z) /* v0310-cover */) return true; } return false; }
 
     /// <summary>Whether a man of ours at distance d sees what stands at x, z, as far as the dark goes (line of sight is asked apart): within his reach now, or in light.</summary>
     private bool NightSees(float d, float daySight, float x, float z) => _w is null || _dark <= 0.001f || d <= daySight * _sightNow || LitAt(x, z);

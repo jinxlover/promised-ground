@@ -93,6 +93,6 @@ public sealed partial class PlayApp
 
     private void SaveWords(Ui ui)
     {
-        if (_tellFor > 0) ui.TextAt(new Vector2(ui.Size.X / 2, ui.Size.Y - 150), _tell, _tellBad ? Ui.Glow : Ui.Bone, _tellBad ? 18 : 15, middle: true); else if (Saving) ui.TextAt(new Vector2(ui.Size.X / 2, ui.Size.Y - 150), "Saving...", Ui.Dim, 15, middle: true);
+        if (_tellFor > 0) ui.TextAt(SavedAt(ui), _tell, _tellBad ? Ui.Glow : Ui.Bone, _tellBad ? 18 : 15, middle: true); else if (Saving) ui.TextAt(SavedAt(ui), SavingWords, Ui.Dim, 15, middle: true);
     }
 }

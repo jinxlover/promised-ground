@@ -5,19 +5,17 @@ using Dirtside.Sim;
 namespace Dirtside.Play;
 
 /// <summary>v0.3.2 (v032-orbit, G01): what the call bar, the hands (CommandsCalls.cs) and the small map (WarMap.Calls.cs) share in one battle. Made once per battle.</summary>
-public sealed class CallAim
+public sealed partial class CallAim // v0.3.10 (v0310-hand): what is in hand, its place on the bar and its orders are in CallAim.Air.cs
 {
     private static readonly ConditionalWeakTable<PlayContext, CallAim> Each = new();
     public static CallAim Of(PlayContext c) => Each.GetOrCreateValue(c);
 
     /// <summary>The bar is lit (the calls key): 1 to 9 pick a call. v0.3.3 (v033-panel, P2): for one pick; LitFor: seconds left before it goes out by itself (counted by CallMarks).</summary>
     public bool Bar; public float LitFor;
-    /// <summary>The call in hand (its number), -1 none; where its stroke began (a bombing run's drag), null none.</summary>
-    public int InHand = -1; public Vector2? From;
-    /// <summary>A tile clicked this frame: the hands pick it up (-1 none).</summary>
+    /// <summary>A tile clicked this frame, its place on the bar: the hands pick it up (-1 none).</summary>
     public int Want = -1;
-    /// <summary>The calls as the ship's player sees them now.</summary>
-    public readonly CallInfo[] Infos = new CallInfo[8]; public int InfoN;
+    /// <summary>The calls as the ship's player sees them now, in the bar's order (Read).</summary>
+    public readonly CallInfo[] Infos = new CallInfo[12]; public int InfoN;
     /// <summary>The small map's frame on the window (WarMap.Calls.cs, each frame it is drawn), and the frame number it was last seen.</summary>
     public Vector2 MapAt, MapSize; public int MapFrame = -1;
     public CallKind Kind(int n) => (uint)n < (uint)InfoN ? Infos[n].Kind : CallKind.Shelling;
@@ -27,7 +25,7 @@ public sealed class CallAim
 /// number, tip with price and reason. v0.3.3 (v033-panel, P2, P3): each call a cell (its tile, its name and its price under it), in columns down the small map's right edge; a "Calls (Y)"
 /// label over them; lit (the calls key, one pick): an orange frame on every tile, the numbers orange and larger, the label orange. The aim of a call in hand. Each call on its way on the ground, for both sides: the mark, the man pointing it out (ours only), the ring filling while
 /// the orange smoke stands and the seconds; "Called off". The bug player reads it in the bugs' words. Draws only; the hands are in CommandsCalls.cs.</summary>
-public sealed class CallMarks : IPlayPart
+public sealed partial class CallMarks : IPlayPart
 {
     public string Name => "Calls from orbit";
     /// <summary>Before the hands (Commands, 60), so a click on a tile is never a box on the ground. v0.3.3 (v033-panel): 48, before the build bar (50) too, so a click on a tile with a
@@ -40,7 +38,7 @@ public sealed class CallMarks : IPlayPart
     private const string CalledOff = "Called off", SkyKey = "sky.ring", SkyWords = "Fire falls here";
     private static readonly string[] KeyNumbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
-    private readonly CallNow[] _now = new CallNow[16]; private int _nowN; private int _frame; private float _clock; private Vector2? _at; private int _over = -1;
+    private readonly CallNow[] _now = new CallNow[16]; private int _nowN; private int _frame; private float _clock; private int _over = -1;
     private readonly string[] _tips = new string[8]; private readonly int[] _tipKey = new int[8];
     // v0.3.3 (v033-panel, P3): the names fitted to their cells, kept once made; the label "Calls (Y)" made again only when the key changes; the stores for the red price numbers.
     private readonly string[] _names = new string[8], _namesOf = new string[8]; private readonly float[] _nameSize = new float[8]; private string _label = "", _labelKey = ""; private readonly CostCard.Stock _have = new();
@@ -70,9 +68,11 @@ public sealed class CallMarks : IPlayPart
 
     public void Update(PlayContext c, PlayInput input)
     {
-        _clock += input.Dt; var aim = CallAim.Of(c); aim.InfoN = c.War is { } war && c.Me == Side.Humans ? war.CopyCallInfos(aim.Infos) : 0; _at = input.OverPanel ? null : c.Ground(input.Mouse); _over = -1;
+        _clock += input.Dt; var aim = CallAim.Of(c); aim.Read(c.Me == Side.Humans ? c.War : null); _over = _rowOver = -1;
+        if (RadioHit(c, input)) return; // v0.3.10 (v0310-hand, RadioLine.cs): a sergeant's request
         if (!BarShown(c, aim)) { aim.Bar = false; aim.LitFor = 0; return; } // v0.3.3 (v033-panel, P2): lit only while it can be seen
         if (aim.Bar && InterfaceData.Now.Calls.LitSeconds > 0) { aim.LitFor -= input.Dt; if (aim.LitFor <= 0) { aim.Bar = false; aim.LitFor = 0; } } // no pick in time: it goes out by itself
+        if (RowHit(input, aim)) return; // v0.3.10 (v0310-hand): the loads, land or ropes
         var size = new Vector2(CellWide, CellTall - TileGap);
         for (var k = 0; k < Shown(aim); k++)
         {
@@ -85,8 +85,9 @@ public sealed class CallMarks : IPlayPart
     {
         _frame++; if (c.War is not { } war) return; var aim = CallAim.Of(c); var bugs = c.Me == Side.Bugs;
         _nowN = war.CopyCalls(_now); for (var k = 0; k < _nowN; k++) OnGround(c, ui, _now[k], bugs);
-        if (!bugs && aim.InHand >= 0 && c.Direct == DirectView.None) Aim(c, ui, war, aim);
-        if (BarShown(c, aim)) { _have.Refresh(war); Bar(c, ui, aim); }
+        if (!bugs && c.Direct == DirectView.None && !c.MapOpen) Told(c, ui, war); // v0.3.10 (v0310-hand, CallMarks.Air.cs)
+        if (!bugs && aim.InHand >= 0 && c.Direct == DirectView.None) if (aim.Flies) AimAir(c, ui, war, aim); else Aim(c, ui, war, aim);
+        if (BarShown(c, aim)) { _have.Refresh(war); Bar(c, ui, aim); Row(c, ui, aim); MapLine(c, ui, war, aim); Radio(c, ui, war, aim); /* v0.3.10 (v0310-hand, RadioLine.cs) */ } aim.OnMap = null; // the map says it anew each frame it is drawn
     }
 
     // ---- On the ground
@@ -96,22 +97,24 @@ public sealed class CallMarks : IPlayPart
         var mid = n.Mark.Mid; var r = MathF.Max(3.5f, c.Camera.ViewWidthMetres / 40); var up = MathF.Max(1, c.Camera.ViewWidthMetres / 75);
         switch (n.Stage)
         {
-            case CallStage.Off: Commands.CallMark(ui, n.Mark, Grey, 2, true); ui.Word(mid, 3 * up, CalledOff, Grey, 16); return;
+            case CallStage.Off: Commands.CallMark(ui, n.Mark, Grey, 2, true); if (!bugs && c.War is { } w && AirBook.Of(c).Noted(n.Serial, w.Tick)) return; /* v0.3.10: the reason stands there already */ ui.Word(mid, 3 * up, CalledOff, Grey, 16); return;
             case CallStage.Marking:
             {
                 Commands.CallMark(ui, n.Mark, Orange with { W = 0.6f }, 2, true); var pulse = 0.5f + 0.5f * MathF.Sin(_clock * 6);
                 if (n.Marker >= 0) foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == n.Marker && b.Act != Act.Dead) { ui.Ring(new Vector2((float)b.X, (float)b.Z), 0.9f + 0.4f * pulse, Orange with { W = 0.5f + 0.5f * pulse }, 2.5f); break; }
-                if (n.Kind == CallKind.Bombing) Arrow(ui, n, Orange with { W = 0.5f }); return;
+                if (Line(n.Kind)) Arrow(ui, n, Orange with { W = 0.5f }); return;
             }
         }
         if (n.Stage == CallStage.Landing && n.Until <= 0) return; // all landed (a run's craft still climbing out)
-        Commands.CallMark(ui, n.Mark, Orange, 2.5f, false); if (n.Kind == CallKind.Bombing) Arrow(ui, n, Orange);
+        Commands.CallMark(ui, n.Mark, Orange, 2.5f, false); if (Line(n.Kind)) Arrow(ui, n, Orange);
         var part = n.Stage == CallStage.Falling ? 0 : Math.Clamp(1 - n.Lands / MathF.Max(0.1f, n.Of), 0, 1); ui.Ring(mid, r, Orange with { W = 0.35f }, 3); ui.Ring(mid, r, Orange, 5, part);
         if (n.Stage != CallStage.Landing) ui.Word(mid, 1, Commands.AimWords(MathF.Ceiling(n.Lands), true, false), Orange, 22);
         if (bugs) ui.Word(mid, 5 * up, BugNames.Shown(SkyKey, SkyWords), Orange, 16);
     }
 
-    /// <summary>A bombing run's way: a line from its start to its end and a head at the end.</summary>
+    /// <summary>A call that is flown along a line.</summary>
+    internal static bool Line(CallKind kind) => kind is CallKind.Bombing or CallKind.Strike;
+    /// <summary>Its way: a line from its start to its end and a head at the end.</summary>
     private static void Arrow(IUi ui, in CallNow n, Vector4 colour)
     {
         Vector2 a = new(n.X, n.Z), b = new(n.ToX, n.ToZ); var d = b - a; var len = d.Length(); if (len < 1) return; d /= len; var side = new Vector2(-d.Y, d.X); var head = MathF.Min(8, len * 0.2f);
@@ -122,9 +125,8 @@ public sealed class CallMarks : IPlayPart
 
     private void Aim(PlayContext c, IUi ui, IWar war, CallAim aim)
     {
-        if (_at is not { } at && aim.From is null) return; var from = aim.From ?? _at!.Value; var to = aim.Kind(aim.InHand) == CallKind.Bombing && _at is { } end ? end : from;
-        var g = war.GuessCall(new Sim.Order(OrderKind.Call, -1, from.X, from.Y, to.X, to.Y, What: aim.InHand));
-        if (!g.Can && string.IsNullOrEmpty(g.Why)) return; // an online guest: no answer from the host yet for this stroke (it comes in a frame or two)
+        if (aim.At is null) return; var g = aim.Ask(war, out _); // v0.3.10 (v0310-hand): the one place it is asked (CallAim.Air.cs)
+        if (CallAim.Unanswered(g)) return; // an online guest: no answer from the host yet for this stroke (it comes in a frame or two)
         var colour = g.Can ? Orange : Grey; Commands.CallMark(ui, g.Mark, colour, 2.5f, false);
         if (aim.Kind(aim.InHand) == CallKind.Bombing && g.Mark.Deep > 0) { var a = g.Mark.Mid - g.Mark.Along * (g.Mark.Deep / 2); var b = g.Mark.Mid + g.Mark.Along * (g.Mark.Deep / 2); Arrow(ui, new CallNow { X = a.X, Z = a.Y, ToX = b.X, ToZ = b.Y }, colour); }
         var up = MathF.Max(1, c.Camera.ViewWidthMetres / 75); var mid = g.Mark.Mid;
@@ -147,16 +149,17 @@ public sealed class CallMarks : IPlayPart
         var labelSize = MathF.Max(8, InterfaceData.Now.Calls.Label); var first = CellAt(aim, 0); ui.TextAt(new Vector2(first.X + 2, first.Y - labelSize * 1.3f - 2), _label, lit ? Orange : Bone, labelSize); if (Shown(aim) > 0) c.Labels.Keep(new Vector2(first.X, first.Y - labelSize * 1.3f - 2), new Vector2(CellWide, labelSize * 1.3f + 2)); // v0.3.9: no label over the bar
         for (var k = 0; k < Shown(aim); k++)
         {
-            ref readonly var info = ref aim.Infos[k]; var cell = CellAt(aim, k); var at = TileAt(aim, k); var can = info.Why == ""; var held = aim.InHand == k;
+            ref readonly var info = ref aim.Infos[k]; var cell = CellAt(aim, k); var at = TileAt(aim, k); var strike = info.Kind == CallKind.Strike; var can = info.Why == "" || strike && aim.HasShip && aim.Ship.Why == "" /* v0.3.10 (v0310-hand): the ship's run is load 8 */; var held = aim.InHand == k;
             var frame = held ? lit ? Bone : Orange : lit ? Orange : new Vector4(0, 0, 0, 0.9f); var edge = held || lit ? 2f : 1.5f; c.Labels.Keep(cell, new Vector2(CellWide, CellTall - TileGap));
             ui.Box(at - new Vector2(edge), size + new Vector2(2 * edge), frame, 3); ui.Box(at, size, Dark, 3);
             ui.Icon(IconOf(k, info.Name), at + new Vector2(pad), TileSize - 2 * pad, can ? null : Grey);
-            if (info.Left > 0 && info.Cooldown > 0) { var share = Math.Clamp(info.Left / info.Cooldown, 0, 1); ui.Box(at + new Vector2(0, size.Y * (1 - share)), new Vector2(size.X, size.Y * share), Shade, 0); ui.TextAt(at + new Vector2(size.X / 2, size.Y / 2 - 8), Clock(info.Left), Bone, 14, middle: true); }
+            if (info.Left > 0 && info.Cooldown > 0 && !strike /* no wait shades the Sparrows out */) { var share = Math.Clamp(info.Left / info.Cooldown, 0, 1); ui.Box(at + new Vector2(0, size.Y * (1 - share)), new Vector2(size.X, size.Y * share), Shade, 0); ui.TextAt(at + new Vector2(size.X / 2, size.Y / 2 - 8), Clock(info.Left), Bone, 14, middle: true); }
             ui.TextAt(at + new Vector2(3, 1), KeyNumbers[k], lit ? Orange : Bone with { W = 0.8f }, lit ? 15 : 12);
             // v0.3.3 (v033-panel, P3): its name under the tile (shrunk a little, then cut, to fit its column), then its price (red where the stores are short)
             var name = NameOf(k, info.Shown, measure, out var nameSize); var y = at.Y + size.Y + 2;
             var nameWide = measure?.Invoke(name, nameSize) ?? name.Length * nameSize * 0.55f; ui.TextAt(new Vector2(cell.X + (CellWide - nameWide) / 2, y), name, can ? Bone : Ui.Dim, nameSize); y += NameSize * 1.25f;
-            if (!CostCard.Free(info.Cost))
+            if (strike) { var says = StrikeWords(aim, info); ui.TextAt(new Vector2(cell.X + (CellWide - (measure?.Invoke(says, PriceSize) ?? says.Length * PriceSize * 0.55f)) / 2, y), says, info.Why == "" ? Bone : Ui.Dim, PriceSize); } // v0.3.10 (v0310-hand): its loads were paid for when they were hung
+            else if (!CostCard.Free(info.Cost))
             {
                 var price = PriceSize; var wide = CostCard.RowWide(info.Cost, price, 0, 0, measure, has); if (wide > CellWide && wide > 0) { price *= CellWide / wide; wide = CellWide; }
                 CostCard.Row(ui, new Vector2(cell.X + (CellWide - wide) / 2, y), info.Cost, price, _have.Have, 0, 0, measure, has, can ? null : Ui.Dim);
@@ -176,8 +179,9 @@ public sealed class CallMarks : IPlayPart
     /// <summary>The tile's tip: its name, its price, and Ready, Ready in 3:20 or why not. Made again only when one of them changes.</summary>
     private string Tip(int k, in CallInfo info)
     {
-        var left = (int)MathF.Ceiling(info.Left); var key = HashCode.Combine(left, info.Why, info.Cost); if (_tips[k] is { } had && _tipKey[k] == key) return had; _tipKey[k] = key;
+        var strike = info.Kind == CallKind.Strike; var left = strike ? 0 : (int)MathF.Ceiling(info.Left); var key = HashCode.Combine(left, info.Why, info.Cost, info.Number, info.ReadyWith(CraftLoad.Crew)); if (_tips[k] is { } had && _tipKey[k] == key) return had; _tipKey[k] = key;
         var state = info.Why != "" && info.Why != "Not ready" ? info.Why : left > 0 ? "Ready in " + Clock(info.Left) : "Ready";
+        if (strike) return _tips[k] = info.Why != "" ? $"{info.Shown}\n{info.Why}" : $"{info.Shown}\n{Pick(ReadyWords, info.ReadyWith(CraftLoad.Crew))}"; if (CostCard.Free(info.Cost)) return _tips[k] = $"{info.Shown}\n{state}"; // v0.3.10 (v0310-hand)
         return _tips[k] = $"{info.Shown}\n{Fallback.Price(info.Cost)}\n{state}";
     }
 

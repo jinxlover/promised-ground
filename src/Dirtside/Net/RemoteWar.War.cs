@@ -23,6 +23,7 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     private TremorView[] _cracks = []; // v0.3.3 (protocol 4; contract)
     private MountView[] _mounts = []; private SkyRingNow[] _skyRings = []; // v0.3.4 (protocol 5; contract)
     private StretcherView[] _stretchers = []; // v0.3.9 (protocol 8; contract two)
+    private StripNow[] _strips = []; private HangarNow[] _hangars = []; private AskNow[] _asks = []; private BurntWood[] _burntWoods = []; private RocketMarkNow[] _rocketMarks = []; // v0.3.10 (protocol 9; contract)
     private string _bugWhy = "", _fetchWhy = "", _detachWhy = ""; private int[] _made = [], _joined = []; private int _answerVersion;
     private readonly Queue<Order> _outOrders = new(); private Steer? _steerWant; private uint _orderSeq, _steerSeq; private double _outTokens, _outAt, _lastSteer;
 
@@ -103,6 +104,11 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
             case Panel.Mounts: _mounts = Arr<MountView>(r); break; // v0.3.4 (protocol 5; contract)
             case Panel.SkyRings: _skyRings = Arr<SkyRingNow>(r); break;
             case Panel.Stretchers: _stretchers = Arr<StretcherView>(r); break; // v0.3.9 (protocol 8; contract two)
+            case Panel.Strips: _strips = Arr<StripNow>(r); break; // v0.3.10 (protocol 9; contract)
+            case Panel.Hangars: _hangars = Arr<HangarNow>(r); break;
+            case Panel.Asks: _asks = Arr<AskNow>(r); break;
+            case Panel.BurntWoods: _burntWoods = Arr<BurntWood>(r); break;
+            case Panel.RocketMarks: _rocketMarks = Arr<RocketMarkNow>(r); break;
             default: break; // a panel this build doesn't know
         }
     }
@@ -201,7 +207,7 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     {
         lock (Gate)
         {
-            if (IsOver) return; var s = steer; if (_steerWant is { } was && was.Body == s.Body) s = s with { Keys = s.Keys | was.Keys }; _steerWant = s; SendOut();
+            if (IsOver) return; var s = steer; if (_steerWant is { } was && was.Body == s.Body && was.Craft == s.Craft /* v0.3.10 (v0310-hand) */) s = s with { Keys = s.Keys | was.Keys }; _steerWant = s; SendOut();
         }
     }
     public SteerNow Steering() => _steer;
@@ -216,6 +222,9 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
         var w = _ask.Begin(AskMore.Thought); w.I32(body); var r = _ask.Answer(Clock); thought = default; if (r is null) return false;
         try { if (!r.Bool()) return false; thought = r.One<ThoughtNow>(); return true; } catch (BrokenFrame) { return false; }
     }
+    /// <summary>v0.3.10 (comments-talk): the link's clock, and when the answer last read (a man, his thought) came, so a reader can tell an old one.</summary>
+    public double LinkTime => Clock;
+    public double AnsweredAt => _ask.Came;
     public int CopyMade(Span<int> into) { lock (Gate) return Copy(_made, into); }
     public string DetachWhy { get { lock (Gate) return _detachWhy; } }
     public bool ManHoldsFire(int body) { var w = _ask.Begin(AskMore.HoldsFire); w.I32(body); return Read(_ask.Answer(Clock), static r => r.Bool(), false); }
@@ -317,6 +326,21 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     public int CopyMounts(Span<MountView> into) => Copy(_mounts, into); // v0.3.4 (protocol 5; contract)
     public int CopySkyRings(Span<SkyRingNow> into) => Copy(_skyRings, into);
     public int CopyStretchers(Span<StretcherView> into) => Copy(_stretchers, into); // v0.3.9 (protocol 8; contract two)
+    // v0.3.10 (protocol 9; contract)
+    public int CopyCraft(Span<CraftView> into) { var n = Math.Min(_vcn, into.Length); _vc.AsSpan(0, n).CopyTo(into); return n; }
+    public int CopyStrips(Span<StripNow> into) => Copy(_strips, into);
+    /// <summary>v0310-strip: while the answer to this very line is on its way (Waiting), the last one for the same stroke, so the ghost trails the mouse and doesn't flicker; with none yet: can't, with no words.</summary>
+    public StripGuess GuessStrip(in Order draw)
+    {
+        var w = _ask.Begin(AskMore.GuessStrip); FrameWriter.OrderBody(w, draw); var g = Read(_ask.Answer(Clock), static r => r.One<StripGuess>(), NoStripYet);
+        if (!g.Waiting) { _stripLast = g; _stripFor = (draw.What, draw.X, draw.Z); return g; } return _stripFor == (draw.What, draw.X, draw.Z) ? _stripLast with { Waiting = true } : g;
+    }
+    private StripGuess _stripLast; private (int What, float X, float Z) _stripFor = (int.MinValue, 0, 0);
+    private static readonly StripGuess NoStripYet = new(false, "", 0, 0, 0, 0, 0, false, false, 0, 0, 0, 0, 0, 0, 0, default, 0, false, Waiting: true);
+    public int CopyHangars(Span<HangarNow> into) => Copy(_hangars, into);
+    public int CopyAsks(Span<AskNow> into) => Copy(_asks, into);
+    public int CopyBurntWoods(Span<BurntWood> into) => Copy(_burntWoods, into);
+    public int CopyRocketMarks(Span<RocketMarkNow> into) => Copy(_rocketMarks, into);
     public AgeNow Ages => _head.Ages;
     public CallGuess GuessCall(in Order call) { var w = _ask.Begin(AskMore.GuessCall); FrameWriter.OrderBody(w, call); return Read(_ask.Answer(Clock), static r => r.One<CallGuess>(), NotAnswered); }
     /// <summary>No answer from the host yet for this stroke: can't, with no words (the hand gives the call to the host, which weighs it; the aim waits for the answer).</summary>

@@ -218,7 +218,7 @@ public sealed partial class BattleSim
     private void TakeUpAgain(ref CradleOut c, Structure s)
     {
         if ((uint)c.Squad >= (uint)Infantry) { c.Squad = -1; return; } var q = _squads[c.Squad]; if (q.Used == 0 || q.Trade != Trade.Soldiers || Standing(q) == 0) { c.Squad = -1; return; }
-        if (Claimed(s) || LiftOfSquad(q.I) >= 0 || q.Enter >= 0 || q.Truck >= 0 || q.Band >= 0 && q.Band != q.I) return; var again = MathF.Max(0, Rad.Again);
+        if (Claimed(s) || LiftOfSquad(q.I) >= 0 || q.Enter >= 0 || q.Carried || q.Band >= 0 && q.Band != q.I) return; var again = MathF.Max(0, Rad.Again);
         if ((q.X - s.X) * (q.X - s.X) + (q.Z - s.Z) * (q.Z - s.Z) > again * again) return; var why = _fetchWhy; FetchOrder(new Told(OrderKind.Fetch, q.I, 0, What: s.Number)); _fetchWhy = why;
     }
 
@@ -346,13 +346,13 @@ public sealed partial class BattleSim
         if (warren is null) return; int raider = -1, escort = -1; float rd = float.MaxValue, ed = float.MaxValue;
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Used == 0 || q.Aide != 2 || q.Trade != Trade.Soldiers || q.Band >= 0 || q.Truck >= 0 || q.Enter >= 0 || OnErrand(k) || LiftOfSquad(k) >= 0 || !Clearing(n, q) || Standing(q) <= CrateTeam) continue;
+            var q = _squads[k]; if (q.Used == 0 || q.Aide != 2 || q.Trade != Trade.Soldiers || q.Band >= 0 || q.Carried || q.Enter >= 0 || OnErrand(k) || LiftOfSquad(k) >= 0 || !Clearing(n, q) || Standing(q) <= CrateTeam) continue;
             var d = (q.X - warren.X) * (q.X - warren.X) + (q.Z - warren.Z) * (q.Z - warren.Z); if (d < rd) { rd = d; raider = k; }
         }
         if (raider < 0) return; var rq = _squads[raider];
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (k == raider || q.Used == 0 || q.Aide != 2 || q.Trade != Trade.Soldiers || q.Band >= 0 || q.Truck >= 0 || OnErrand(k) || Standing(q) == 0) continue;
+            var q = _squads[k]; if (k == raider || q.Used == 0 || q.Aide != 2 || q.Trade != Trade.Soldiers || q.Band >= 0 || q.Carried || OnErrand(k) || Standing(q) == 0) continue;
             var d = (q.X - rq.X) * (q.X - rq.X) + (q.Z - rq.Z) * (q.Z - rq.Z); if (d < ed) { ed = d; escort = k; }
         }
         if (escort < 0) return;

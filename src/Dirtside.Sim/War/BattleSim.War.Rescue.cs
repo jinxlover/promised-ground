@@ -111,7 +111,7 @@ public sealed partial class BattleSim
         }
         s.Helper = i + 1; if (j < 0) s.Helper2 = 0; else if (s.Helper2 != j + 1) { if (Within2(_b[j], s.X, s.Z, 2.5f)) s.Helper2 = j + 1; else s.Helper2 = 0; } else if (!Within2(_b[j], b.X, b.Z, gap + 2.5f)) s.Helper2 = 0; // he fell behind, or a bug has him
         var (x, z) = CareDoor(to); if (!Within2(b, x, z, 3.5f)) return true;
-        if (to == ShipBay) { Put(i); LayInBay(v, ref s); } else if (Admit(_w!.Buildings[to], v)) { b.Carries = -1; b.Load = 0; } // no bed after all: laid down at the door, fetched again
+        if (to <= LifterRamp) { if (!WoundedIn(i, LifterRamp - to)) return true; } /* v0310-lift: up a lifter's ramp; not open yet: he waits by it */ else if (to == ShipBay) { Put(i); LayInBay(v, ref s); } else if (Admit(_w!.Buildings[to], v)) { b.Carries = -1; b.Load = 0; } // no bed after all: laid down at the door, fetched again
         if (j >= 0) DropCare(j); DropCare(i); return true;
     }
     private static bool Within2(in Body b, float x, float z, float r) => (b.X - x) * (b.X - x) + (b.Z - z) * (b.Z - z) < r * r;
@@ -120,10 +120,10 @@ public sealed partial class BattleSim
     /// medics.shipReach of it, so no squad loses him for long). -1: nowhere.</summary>
     private int CareTo(int now, bool team, float x, float z, bool beds)
     {
-        if (beds && WardFor(now, x, z) is { } ward) return ward.Slot; var ship = _w!.Ship; if (ship.Ruin) return -1; var (sx, sz) = CareDoor(ShipBay);
+        if (RampFor(now, x, z) is var ramp && ramp != 0) return ramp; /* v0310-lift: a lifter that takes wounded here is the nearest way to a bed */ if (beds && WardFor(now, x, z) is { } ward) return ward.Slot; var ship = _w!.Ship; if (ship.Ruin) return -1; var (sx, sz) = CareDoor(ShipBay);
         return now == ShipBay || team || (sx - x) * (sx - x) + (sz - z) * (sz - z) < _d.Medics.ShipReach * _d.Medics.ShipReach ? ShipBay : -1;
     }
-    private (float X, float Z) CareDoor(int to) { var w = _w!; if (to >= 0 && to < w.Buildings.Count) return DoorOf(w.Buildings[to]); return BaySpot(0, 0); }
+    private (float X, float Z) CareDoor(int to) { var w = _w!; if (to <= LifterRamp) { var r = RampDoor(LifterRamp - to); return (r.X, r.Y); } /* v0310-lift */ if (to >= 0 && to < w.Buildings.Count) return DoorOf(w.Buildings[to]); return BaySpot(0, 0); }
 
     /// <summary>A spot in the ship's bay: medics.bayOut m out from the ship towards its meeting point and medics.bayAside m to one side, so clear of the squads that gather there; then so many
     /// metres along the row and rows further out. Only the way to the meeting point counts, not how far it is: the player may set it anywhere. Kept inside the map.</summary>
@@ -140,7 +140,7 @@ public sealed partial class BattleSim
     {
         if (b.Role != Role.Medic || b.Side != Side.Humans || !b.Able || b.Broken || b.Riding || b.Within >= 0 || b.Carries >= 0 || b.Load != 0 || b.Press > 0.5f || b.KnockUntil > _tick || b.Killer != 0 || (uint)b.Group >= (uint)Infantry || IsAlone(i) || i == _steerI) return false;
         if (_medicFor[i] >= 0 && !(bind && _medicJob[i] >= MedBear && (_medicJob[i] != MedBack || _b[_medicFor[i]].Helper2 != i + 1)) || _task[i].Duty is Duty.Fetch or Duty.Build or Duty.Carry) return false;
-        var q = _squads[b.Group]; return !Hurried(q) && q.Truck < 0 && q.Enter < 0 && q.Inside <= 2 && !(q.Near > 0 && OnTheMove(q));
+        var q = _squads[b.Group]; return !Hurried(q) && !q.Carried && q.Enter < 0 && q.Inside <= 2 && !(q.Near > 0 && OnTheMove(q));
     }
 
     /// <summary>How far this medic is from the man if he may go to him, else a very large number. A Medic team works round the place it was sent to, its own order first; a squad's medic stays near.</summary>
@@ -346,6 +346,7 @@ public sealed partial class BattleSim
 
     partial void StretchersOut(Span<StretcherView> into, ref int n)
     {
+        TripStretchers(into, ref n); // v0310-lift: those in a lifter's racks
         for (var i = 0; i < _medicJob.Length && n < into.Length; i++)
         {
             if (_medicJob[i] != MedBear) continue; var v = _b[i].Carries; if (v < 0 || v != _medicFor[i]) continue; ref readonly var s = ref _b[v]; var j = s.Helper2 - 1; if (j < 0 || s.Act != Act.OnStretcher) continue;

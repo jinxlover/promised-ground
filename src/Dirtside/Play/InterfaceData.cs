@@ -35,6 +35,14 @@ public sealed class InterfaceData
     public NewGameLook NewGame { get; init; } = new(); public MakeBarLook MakeBar { get; init; } = new(); public CommandPanelLook CommandPanel { get; init; } = new(); public AgesLook Ages { get; init; } = new();
     // v0.3.4 (v034-hand, B18): the reach rings while placing.
     public RingsLook Rings { get; init; } = new();
+    // v0.3.10 (comments-bubble): what the men say (Labels.Speech.cs).
+    public SpeechLook Speech { get; init; } = new();
+    // v0.3.10 (v0310-hand): the airstrip in hand, on the land, on the maps and in its panel (StripTool.cs).
+    public AirstripLook Airstrip { get; init; } = new();
+    /// <summary>v0.3.10 (v0310-hand): the hangar in hand and in its panel (WarBar.Hangar.cs, WarPanels.Hangar.cs).</summary>
+    public HangarLook Hangar { get; init; } = new();
+    public CraftHandLook Craft { get; init; } = new();
+    public RadioLook Radio { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -191,7 +199,32 @@ public sealed class RtsLook
 public sealed class CallsLook { public float Tile { get; init; } = 52; public float Gap { get; init; } = 6;
     /// <summary>v0.3.3 (contract; v033-panel, P2, P3): Cell: a call's column (the tile centred in it); Name, Price: the sizes of its name and price under the tile; Label: the "Calls (Y)" label's size;
     /// LitSeconds: seconds the lit bar waits for a pick before it goes out (0: never by time).</summary>
-    public float Cell { get; init; } = 86; public float Name { get; init; } = 11; public float Price { get; init; } = 11; public float Label { get; init; } = 12; public float LitSeconds { get; init; } = 6; }
+    public float Cell { get; init; } = 86; public float Name { get; init; } = 11; public float Price { get; init; } = 11; public float Label { get; init; } = 12; public float LitSeconds { get; init; } = 6;
+    /// <summary>v0.3.10 (v0310-hand): Row, RowWide: one line of the row beside the tiles (the loads; land and ropes); Standing: alpha of what aircraft were told, on the ground and the maps; NoteSeconds: how long the reason stands
+    /// over a line that was flown for nothing.</summary>
+    public float Row { get; init; } = 24; public float RowWide { get; init; } = 160; public float Standing { get; init; } = 0.45f; public float NoteSeconds { get; init; } = 5; }
+
+/// <summary>v0.3.10 (v0310-hand): a hangar. Row, Craft, Mark, Health: a bay's row in the panel, the aircraft's picture, the sign of what is going on, the line of its health (points high); Lot: alpha of the outline of the apron and
+/// lane a hangar in hand will have.</summary>
+public sealed class HangarLook { public float Row { get; init; } = 50; public float Craft { get; init; } = 38; public float Mark { get; init; } = 17; public float Health { get; init; } = 3; public float Lot { get; init; } = 0.45f; }
+
+/// <summary>v0.3.10 (v0310-hand): an aircraft in hand. Grab: the mouse this near its hull is on it (points), Hull: half its width (m); Near: with nobody else under the mouse, this near its middle (points). Edge: the mouse this
+/// near its circle's edge or its route's end takes it (m). Ring: the least ring round it (points). Answer: seconds the rules have to move a circle or a route before "No room there" is said. Picture, Bar: its picture and its
+/// health in the panel (points). By hand: Ask, seconds to wait for the host's answer; Back, Up: how far behind and above it the second view stands (m); Cross: a stroke of the gun's cross (points).</summary>
+public sealed class CraftHandLook
+{
+    public float Grab { get; init; } = 7; public float Hull { get; init; } = 1.6f; public float Near { get; init; } = 16; public float Edge { get; init; } = 2.5f; public float Ring { get; init; } = 15; public float Answer { get; init; } = 2;
+    public float Picture { get; init; } = 40; public float Bar { get; init; } = 5; public float Ask { get; init; } = 2; public float Back { get; init; } = 17; public float Up { get; init; } = 4; public float Cross { get; init; } = 9;
+}
+
+/// <summary>v0.3.10 (v0310-hand): a sergeant's request, one line over the small map. Words, Small: its letters; Pad: between its parts; Look, Send: its two buttons; Line: the line of the time it has left (points); Widest: longer words
+/// are written smaller. Near: a building this near names the place (m), else it is told from the ship. View: how wide the view is at least and at most after Look (m). Speed: nothing is shown in a faster game than this. Answer:
+/// seconds the rules have to answer Send.</summary>
+public sealed class RadioLook
+{
+    public float Words { get; init; } = 15; public float Small { get; init; } = 13; public float Pad { get; init; } = 7; public float Look { get; init; } = 58; public float Send { get; init; } = 78; public float Line { get; init; } = 2; public float Widest { get; init; } = 466;
+    public float Near { get; init; } = 60; public float[] View { get; init; } = [120, 400]; public float Speed { get; init; } = 8; public float Answer { get; init; } = 2;
+}
 
 /// <summary>v0.3.3 (contract; v033-playtest, P1 + H11): the New Game page's ready-made war shapes, in order (data/interface.json newGame.presets).</summary>
 public sealed class NewGameLook { public NewGamePreset[] Presets { get; init; } = []; }
@@ -220,3 +253,21 @@ public sealed class AgesLook { public string[] Names { get; init; } = ["Age 1", 
 /// <summary>v0.3.4 (v034-hand, B18): the reach rings with a building in hand. Ghost: the ring's alpha on the ghost itself; Owned: on every one of that kind already ours; Width: points;
 /// Dashes: in a dashed ring (a sky gun's); Least: a gun's least range (dashed, inside its reach) at this share of the ring's alpha.</summary>
 public sealed class RingsLook { public float Ghost { get; init; } = 0.55f; public float Owned { get; init; } = 0.22f; public float Width { get; init; } = 1.5f; public int Dashes { get; init; } = 48; public float Least { get; init; } = 0.7f; }
+
+/// <summary>v0.3.10 (comments-bubble): the bubble a man's words stand in. Least: its narrowest (points); Pad: beside the words; Tall: its height, times the letters'. Tail, Aside: how far over his head it
+/// stands, and how far up and to the side in its other two places, as shares of planet.json look.comments.reach; TailWide, TailLine: the tail's root and strokes. Under: how much is left of it under
+/// the mouse. Clear: points a new one keeps clear of everything. Sight: no bubble this near a sight by hand (wide, high). Size, reach and the times are in look.comments.</summary>
+public sealed class SpeechLook
+{
+    public float Least { get; init; } = 60; public float Pad { get; init; } = 11; public float Tall { get; init; } = 1.55f; public float Tail { get; init; } = 0.3f; public float Aside { get; init; } = 0.5f;
+    public float TailWide { get; init; } = 8; public float TailLine { get; init; } = 2; public float Under { get; init; } = 0.33f; public float Clear { get; init; } = 3; public float[] Sight { get; init; } = [240, 160];
+}
+
+/// <summary>v0.3.10 (v0310-hand): the airstrip on the window. Turn: degrees a drawn strip turns by. Asks: questions about where it may lie, a second. Grab: metres round an end in which a press takes hold of it. Plank,
+/// PlankGap, PlankThick: the ghost's planks (m). Planned: alpha of the outline of what is ordered and not begun. Chosen: of the one in hand. Ends: of the clear air wanted before an end. Line: points wide. Bar: the
+/// panel's bar, points high. Map, BigMap: least width of a strip on the small and the big map (points).</summary>
+public sealed class AirstripLook
+{
+    public float Turn { get; init; } = 1; public float Asks { get; init; } = 8; public float Grab { get; init; } = 14; public float Plank { get; init; } = 2.5f; public float PlankGap { get; init; } = 0.3f; public float PlankThick { get; init; } = 0.14f;
+    public float Planned { get; init; } = 0.4f; public float Chosen { get; init; } = 0.85f; public float Ends { get; init; } = 0.4f; public float Line { get; init; } = 2; public float Bar { get; init; } = 26; public float Map { get; init; } = 2.4f; public float BigMap { get; init; } = 4;
+}

@@ -18,8 +18,9 @@ public sealed partial class BattleSim : ICheatable
         ("Flamers", "soldier_flame", Side.Humans), ("Marksmen", "soldier_marksman", Side.Humans), ("Short guns", "soldier_shortgun", Side.Humans), // v0.1.5 (fp): the kit soldiers, so each can be put and looked at; none stand at the start of a war
         ("Medbugs", "bug_chrism", Side.Bugs), // v0.3.1 (v031-medbug): the bugs' Chrism
         ("Pit bugs", "bug_lych", Side.Bugs), ("Hill bugs", "bug_verger", Side.Bugs), ("Bomber bugs", "bug_mourner", Side.Bugs), // v0.3.3 (contract): v033-pit, v033-hill, v033-bomber
+        ("Rocket bugs", "bug_snuffer", Side.Bugs), // v0.3.10 (contract; v0310-rocket-bug)
     ];
-    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper, Role.Biter, Role.Flamer, Role.Marksman, Role.Shortgun, Role.Chrism, Role.Lych, Role.Verger, Role.Mourner]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
+    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper, Role.Biter, Role.Flamer, Role.Marksman, Role.Shortgun, Role.Chrism, Role.Lych, Role.Verger, Role.Mourner, Role.Snuffer]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
 
     /// <summary>Asked before anything from outside is let in.</summary>
     public IDoor? Door { get => _door; set => _door = _stage is { } st ? Behind(st, value) : value; }
@@ -48,6 +49,7 @@ public sealed partial class BattleSim : ICheatable
             case CheatKind.ClearDead: { var n = 0; foreach (ref var b in _b.AsSpan()) { if (b.Gone || b.Act != Act.Dead) continue; if (b.Carrier >= 0) { _b[b.Carrier].Carries = -1; _b[b.Carrier].Load = 0; b.Carrier = -1; } b.Gone = true; n++; } return $"{n} dead taken away"; }
             case CheatKind.Teach: return Teach(c.What);
             case CheatKind.AgeUp or CheatKind.HiveGrows: { var said = ""; AgesCheat(c.Kind, ref said); return said.Length > 0 ? said : "Not built yet"; } // v0.3.3 (contract; v033-ages, BattleSim.V033.cs)
+            case CheatKind.Airfield: return AirfieldCheat(c.X, c.Z); // v0.3.10 (v0310-hand)
             case CheatKind.Win: _called = BattleEnd.SaidWon; return "Won"; case CheatKind.Lose: _called = BattleEnd.SaidLost; return "Lost"; // v0.1.2 (app): a cheat end has its own value, never the real war-won one
         }
         return "Nothing like that";
@@ -108,7 +110,7 @@ public sealed partial class BattleSim : ICheatable
     /// <summary>A body stands somewhere else, knowing nothing of the way.</summary>
     private void Stand(ref Body b, float x, float z, int node)
     {
-        var edge = _g.Half - 4; b.X = b.LastX = Math.Clamp(x, -edge, edge); b.Z = b.LastZ = Math.Clamp(z, -edge, edge); b.VX = b.VZ = b.Climb = b.SinceMoved = b.Held = b.Stuck = 0; b.Node = node; b.InTrench = node >= 0; if (b.Riding && b.Side == Side.Humans) { b.Riding = false; b.Carrier = -1; } b.Target = b.Threat = -1;
+        var edge = _g.Half - 4; b.X = b.LastX = Math.Clamp(x, -edge, edge); b.Z = b.LastZ = Math.Clamp(z, -edge, edge); b.VX = b.VZ = b.Climb = b.SinceMoved = b.Held = b.Stuck = 0; b.Node = node; b.InTrench = node >= 0; if (b.Where == WhereIs.Aircraft) OffCraft(ref b); /* v0.3.10 (v0310-craft) */ if (b.Riding && b.Side == Side.Humans) { b.Riding = false; b.Carrier = -1; } b.Target = b.Threat = -1;
     }
 
     private string BringTo(int group, float x, float z)
@@ -202,7 +204,7 @@ public sealed partial class BattleSim : ICheatable
 
     private void GiveHouse(Household h, in Told o)
     {
-        Charged(h, o); /* v0.3.1 (v031-medbug, plan 06 B.2): a double right-click on a Move or Attack is a charge; every other order ends it (War/BattleSim.War.Chrism.cs) */ Muster(h); if (h.Able == 0) return; var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); if (h.Target < 0 && _w is null) h.Target = NearLookout(h.X, h.Z, 0); if (o.Kind is OrderKind.Hold or OrderKind.Stop) { x = h.X; z = h.Z; } /* v0.2.1: Stop is Hold for bugs */
+        HideEnds(h.I); /* v0.3.10 (v0310-minds): one that hides from our aircraft comes up for it (War/BattleSim.War.HiveAir.cs) */ Charged(h, o); /* v0.3.1 (v031-medbug, plan 06 B.2): a double right-click on a Move or Attack is a charge; every other order ends it (War/BattleSim.War.Chrism.cs) */ Muster(h); if (h.Able == 0) return; var edge = _g.Half - 6; float x = Math.Clamp(o.X, -edge, edge), z = Math.Clamp(o.Z, -edge, edge); if (h.Target < 0 && _w is null) h.Target = NearLookout(h.X, h.Z, 0); if (o.Kind is OrderKind.Hold or OrderKind.Stop) { x = h.X; z = h.Z; } /* v0.2.1: Stop is Hold for bugs */
         switch (o.Kind)
         {
             case OrderKind.Move or OrderKind.Hold or OrderKind.Stop: h.Player = true; h.GoX = h.MassX = x; h.GoZ = h.MassZ = z; NewGoal(h, _g.CellAt(x, z)); Set(h, Plan.Mass, null, 0, 0); Log(h.I, true, Side.Bugs, Choice.Mass, Why.Ordered, x, z, -1); break;

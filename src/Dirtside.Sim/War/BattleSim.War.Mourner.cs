@@ -310,12 +310,12 @@ public sealed partial class BattleSim
             if (_portAt[p] < since || _portAt[p] == 0 || round && InSkyRing(_portX[p], _portZ[p])) continue; float dx = _portX[p] - b.X, dz = _portZ[p] - b.Z; if (dx * dx + dz * dz > sight2 || !_g.Clear(b.X, eye, b.Z, _portX[p], _g.Walk(_portX[p], _portZ[p]) + 2, _portZ[p])) continue;
             w.Target = -2 - _portNumber[p]; w.TargetX = _portX[p]; w.TargetZ = _portZ[p]; return true;
         }
-        if (!atPoint) return false;
+        if (_craftDownN > 0 && ParkedMark(b.X, eye, b.Z, sight2, round, ref w)) return true; /* v0.3.10 (v0310-minds): an aircraft on the ground */ if (!atPoint) return false;
         // Nothing firing: a gun of ours the Hive knows near the point, if it sees it.
         var known = _hive.Mind.Buildings; var reach = mo.SeekMost * mo.SeekMost; var bd = float.MaxValue; var pick = -1;
         for (var q = 0; q < known.Count; q++)
         {
-            var kn = known[q]; if (kn.Gone || (uint)kn.Kind >= (uint)_d.Buildings.Length || !IsGunPost(_d.Buildings[kn.Kind].Does) /* v0.3.4 (contract; v034-sky) */) continue; float ex = kn.X - f.X, ez = kn.Z - f.Z; if (ex * ex + ez * ez > reach || round && InSkyRing(kn.X, kn.Z)) continue;
+            var kn = known[q]; if (kn.Gone || (uint)kn.Kind >= (uint)_d.Buildings.Length || !IsGunPost(_d.Buildings[kn.Kind].Does) /* v0.3.4 (contract; v034-sky) */ && !AirMark(kn.Kind) /* v0.3.10 (v0310-minds): or a hangar, or a strip */) continue; float ex = kn.X - f.X, ez = kn.Z - f.Z; if (ex * ex + ez * ez > reach || round && InSkyRing(kn.X, kn.Z)) continue;
             float dx = kn.X - b.X, dz = kn.Z - b.Z, d2 = dx * dx + dz * dz; if (d2 > sight2 || d2 >= bd || !_g.Clear(b.X, eye, b.Z, kn.X, _g.Walk(kn.X, kn.Z) + 1.5f, kn.Z)) continue; bd = d2; pick = q;
         }
         if (pick < 0) return false; w.Target = -2 - known[pick].Number; w.TargetX = known[pick].X; w.TargetZ = known[pick].Z; return true;
@@ -403,8 +403,8 @@ public sealed partial class BattleSim
     /// <summary>One of its bugs killed by a burst of ours fired from further than mourner.farFrom (or from orbit): what teaches it "sky".</summary>
     partial void FarKilled(int i, in BurstAt u)
     {
-        if (_w is null || (uint)i >= (uint)_b.Length || _b[i].Side != Side.Bugs || (uint)u.By >= (uint)_b.Length || !OursBurst(u.What, u.By) || u.What is MineBlast or MagazineBlast) return; // v0.3.4 (v034-stores): nor a Magazine going up
-        if (u.What is OrbitShell or FlightBomb) { _hive.FarLost++; return; } ref readonly var o = ref _b[u.By]; if (Dist(o.X, o.Z, _b[i].X, _b[i].Z) > Mo.FarFrom) _hive.FarLost++;
+        if (_w is null || (uint)i >= (uint)_b.Length || _b[i].Side != Side.Bugs || (uint)u.By >= (uint)_b.Length || !OursBurst(u.What, u.By) || Nobodys(u.What) && !_unpointed /* v0.3.10 (v0310-strike): nobody pointed, but it did come from the sky */) return; // v0.3.4 (v034-stores): nor a Magazine going up
+        if (u.What is OrbitShell or FlightBomb || FromCraft(u.What) /* v0.3.10 (contract) */) { _hive.FarLost++; if (FromCraft(u.What)) AirStruck(_b[i]); /* v0.3.10 (v0310-minds) */ return; } ref readonly var o = ref _b[u.By]; if (Dist(o.X, o.Z, _b[i].X, _b[i].Z) > Mo.FarFrom) _hive.FarLost++;
     }
 
     /// <summary>Kill (Act.Dead and the carried body let go already): killed aloft it falls from its height (the thrown fall, its death at height); the body it carried falls too.</summary>

@@ -282,7 +282,7 @@ public sealed partial class BattleSim
                 if (lead < 0) continue; dx = l.X - _b[lead].X; dz = l.Z - _b[lead].Z; if (dx * dx + dz * dz <= near) UnloadOne(new Told(OrderKind.Unload, i, l.X, l.Z)); continue;
             }
             if (_crateSelf[i] != 0 && ((uint)i >= (uint)_crateBack.Length || _crateBack[i] != _crateSelf[i])) _crateSelf[i] = 0; else if (_crateSelf[i] != 0) continue; // set down for danger: CratesAgain takes it up
-            if (!calm || q.Aide != 0 || q.Order != Order.Hold || q.Forced || q.QueueN > 0 || q.Patrols || q.Follows >= 0 || q.Truck >= 0 || q.Enter >= 0 || q.Band >= 0 && q.Band != q.I || q.Ammo >= _d.Squads.LowAmmo || _tick - q.Quiet < back
+            if (!calm || q.Aide != 0 || q.Order != Order.Hold || q.Forced || q.QueueN > 0 || q.Patrols || q.Follows >= 0 || q.Carried || q.Enter >= 0 || q.Band >= 0 && q.Band != q.I || q.Ammo >= _d.Squads.LowAmmo || _tick - q.Quiet < back
                 || i == SteeredSquad || q.Manning || q.LineState != 0 || q.RoutLeg != 0 || OnErrand(i) || (uint)i < (uint)_crateBack.Length && _crateBack[i] != 0 || (uint)i < (uint)_crateWait.Length && _tick < _crateWait[i] || Standing(q) == 0 || CanFetch(q)) continue;
             Structure? best = null; var bd = from * from; for (var n = 0; n < w.Buildings.Count; n++)
             {
@@ -311,10 +311,10 @@ public sealed partial class BattleSim
         if (l.Stage == LiftToStore)
         {
             var store = l.Crate >= 0 ? crate : (uint)l.StoreSlot < (uint)_w!.Buildings.Count && _w.Buildings[l.StoreSlot].Number == l.Store ? _w.Buildings[l.StoreSlot] : Find(l.Store);
-            if (store is null || !store.Stands || store.Side != Side.Humans || store.Doomed && l.Crate < 0 || l.Crate >= 0 && Lifted(store) || q.Enter >= 0 || q.Truck >= 0) { Cancel(k); return; }
+            if (store is null || !store.Stands || store.Side != Side.Humans || store.Doomed && l.Crate < 0 || l.Crate >= 0 && Lifted(store) || q.Enter >= 0 || q.Carried) { Cancel(k); return; }
             if (l.Crate >= 0) { l.X = store.X; l.Z = store.Z; l.Yaw = store.Yaw; }
         }
-        else if (l.Stage is LiftLifting or LiftCarrying or LiftToSpot && (q.Enter >= 0 || q.Truck >= 0) && !l.Unload) AtTheDoor(ref l, q, k); // into a building or onto a transport: set down at the door or the tailgate
+        else if (l.Stage is LiftLifting or LiftCarrying or LiftToSpot && (q.Enter >= 0 || q.Carried) && !l.Unload) AtTheDoor(ref l, q, k); // into a building or onto a transport: set down at the door or the tailgate
         var lead = SlotOf(l.Man0);
         switch (l.Stage)
         {
@@ -343,13 +343,16 @@ public sealed partial class BattleSim
     }
 
     /// <summary>v0.3.9: on the way to the store the team walks the war's long way, asked again every 5 s while one of them is far, as the leader does with the crate (Walked): before, they went
-    /// straight at it and stood at the first wall or river. Near it (LongWay's 60 m, less the crate's own size) the fine way leads them.</summary>
+    /// straight at it and stood at the first wall or river. Near it (LongWay's 60 m, less the crate's own size) the fine way leads them, once it gets there (v0.3.10, issue 66).</summary>
     private void AskThere(ref CrateLift l, int lead)
     {
         if (lead < 0 || _tick - l.AskedAt < 100) return; l.AskedAt = _tick; var far = false;
-        for (var p = 0; p < 4 && !far; p++) { var s = SlotOf(ManOf(l, p)); if (s < 0) continue; float dx = l.X - _b[s].X, dz = l.Z - _b[s].Z; far = dx * dx + dz * dz >= 55 * 55; }
+        for (var p = 0; p < 4 && !far; p++) { var s = SlotOf(ManOf(l, p)); if (s < 0) continue; float dx = l.X - _b[s].X, dz = l.Z - _b[s].Z; far = dx * dx + dz * dz >= 55 * 55 || NoNearWay(_b[s]); }
         l.Way = far ? 1 + CrateWay(l.X, l.Z, _b[lead].X, _b[lead].Z) : 0;
     }
+
+    /// <summary>v0.3.10: he looked for his way a moment ago, and the near finder didn't get there (LongWay): he still needs the long way, however near he is.</summary>
+    private bool NoNearWay(in Body b) => b.WayAt > 0 && _tick - b.WayAt < 20 && !b.WayFine;
 
     /// <summary>v0.3.9: the leader came nearer: the count of his way round starts again from here.</summary>
     private void Nearer(ref CrateLift l, int lead, float d) { l.StillX = d; l.MarkX = _b[lead].X; l.MarkZ = _b[lead].Z; l.Round = 0; }
@@ -406,7 +409,7 @@ public sealed partial class BattleSim
         // the middle is behind and right of the leader's handle
         var (along, across) = Hands; var (fx, fz, rx, rz) = CrateFrame(l.Yaw); l.X = b.X - fx * along + rx * across; l.Z = b.Z - fz * along + rz * across;
         // the long way, asked again every 5 s when it is far
-        if (_tick - l.AskedAt >= 100) { l.AskedAt = _tick; float wx = gx - b.X, wz = gz - b.Z; l.Way = wx * wx + wz * wz < 55 * 55 ? 0 : 1 + CrateWay(gx, gz, b.X, b.Z); } // v0.3.9: from 55 m (was 80, so from 60 to 80 m he went blind)
+        if (_tick - l.AskedAt >= 100) { l.AskedAt = _tick; float wx = gx - b.X, wz = gz - b.Z; l.Way = wx * wx + wz * wz < 55 * 55 && !NoNearWay(b) ? 0 : 1 + CrateWay(gx, gz, b.X, b.Z); } // v0.3.9: from 55 m (was 80, so from 60 to 80 m he went blind)
     }
     private int CrateWay(float x, float z, float fromX, float fromZ) { var was = GC.GetAllocatedBytesForCurrentThread(); var way = _w!.Ways.Ask(x, z, _tick, fromX, fromZ); _crateBytes -= GC.GetAllocatedBytesForCurrentThread() - was; return way; }
 

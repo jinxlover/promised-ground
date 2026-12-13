@@ -58,13 +58,13 @@ public sealed partial class BattleSim
     }
 
     /// <summary>A team it may send: idle (no site, nothing queued), on an outline it did not lay (the commander's trench ring is not Asked), or on an outline of its own that can't be paid
-    /// now (short of goods, or waiting for beds). Never one on an outline of its own that can be paid, nor one mending, nor one righting or mending a vehicle.</summary>
+    /// now (short of goods, or waiting for beds), or on its airstrip beside another team of its own (HumanStripSpares). Never one on an outline of its own that can be paid, nor one mending, nor one righting or mending a vehicle.</summary>
     private bool BuildersFree(Squad q)
     {
         if (q.Site < 0) return true; if (Site(q) is not { } s) return false; // a vehicle it rights or mends (RepairBase): left to finish
         if (s.Built >= 1) return false; // mending: left to finish
         if (!s.Asked) return true; // the commander's line
-        return s.Waiting && (s.Short != Good.None || NoBeds(s));
+        return s.Waiting && (s.Short != Good.None || NoBeds(s)) || HumanStripSpares(q, s); // v0.3.10 (v0310-minds)
     }
 
     /// <summary>The war-log line for a kind, made once.</summary>

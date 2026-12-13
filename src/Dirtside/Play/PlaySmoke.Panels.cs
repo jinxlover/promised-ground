@@ -45,7 +45,7 @@ public sealed partial class PlaySmoke
 
         // ---- Every panel's buttons, once.
         Do(2, () => C.ChosenBuilding = -1); ClickBuilding(() => { var s = Ship(); return s with { X = s.X + 6, Z = s.Z + 10 }; });
-        Do(5, () => { foreach (var m in W.Makes) if (m.Side == Side.Humans && m.Made != Made.Research) _names.Add("make." + m.Name); });
+        Do(5, () => { foreach (var m in W.Makes) if (m.Side == Side.Humans && m.Made is not (Made.Research or Made.Craft)) _names.Add("make." + m.Name); });
         PressAll(); ClickName("panel.research"); ClickName("research.artillery"); ClickName("research.add"); ClickName("research.next"); Picture("research_tree.png", 10); ClickName("panel.research"); /* Build 4: the research tree */ ClickName("queue.make.0"); ClickName("rally"); Mouse(() => Seen(new Vector2(Ship().X + 60, Ship().Z)), 3); Button(0); Do(10, () => Check(Ship().RallyX != 0 || Ship().RallyZ != 0, "the meeting point wasn't set"));
         Picture("panel_ship.png", 10);
         ClickName("panel.supply"); Picture("panel_side.png", 10); ClickName("panel.supply"); /* shut again: they would lie over the buildings clicked below */

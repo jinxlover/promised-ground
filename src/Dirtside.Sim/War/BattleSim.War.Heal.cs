@@ -30,6 +30,7 @@ public sealed partial class BattleSim
     private bool Healable(int c)
     {
         var w = _w!; if (w.CraterAt[c] < 0) return false; float x = w.CraterX[c], z = w.CraterZ[c], r = w.CraterR[c]; if (!QuietAt(x, z) || InInfluence(x, z)) return false;
+        for (var k = 0; k < _strips.Length; k++) if (_strips[k].Number != 0 && StripTouched(k, x, z, r * 1.15f + 2, out _, out _, out _)) return false; // v0310-strip: never a hole in an airstrip of ours
         foreach (var s in w.Buildings)
         {
             if (s.Ruin && !s.Lies || s.Long > 0) continue; var d = KindOf(s); var e = r * 1.15f + MathF.Max(d.HalfWide, d.HalfDeep) + 2; if ((s.X - x) * (s.X - x) + (s.Z - z) * (s.Z - z) < e * e) return false;
