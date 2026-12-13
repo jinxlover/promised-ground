@@ -33,12 +33,12 @@ public sealed partial class CrowdPart
         }
     }
 
-    /// <summary>Whether this labourer wears the hangar's things: at work on an aircraft, or a hangar's own man between two jobs. Once dead he keeps what he had on.</summary>
+    /// <summary>Whether this labourer wears the hangar's things: at work on an aircraft, or a hangar's own man between two jobs or on the run. Once dead he keeps what he had on.</summary>
     private bool Hangs(in Slot s, in BodyView b) => b.Act == Act.Dead ? !s.Fresh && s.Kind == _hangarKind : b.Job switch
     {
         (byte)BodyJob.LoadingAircraft => true,
         (byte)BodyJob.Crew => _hangarOf >= 0 && b.JobOf == _hangarOf,
-        (byte)BodyJob.Mending => !s.Fresh && s.Kind == _hangarKind, // mending an aircraft is the same job by another name
+        (byte)BodyJob.Mending or (byte)BodyJob.Running => !s.Fresh && s.Kind == _hangarKind, // mending an aircraft is the same job by another name; a man who runs for his life doesn't change first
         _ => false,
     };
 

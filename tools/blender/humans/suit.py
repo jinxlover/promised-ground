@@ -329,6 +329,7 @@ def build(model, shell_parts, head, src, root, gunmat):
 
     # Under the plates: sleeves and body of the coat, trousers, boots, bare hands, an open face.
     jacket = keep("jacket", "coat", 1500 if flyer else 1150); S.smooth_torso(jacket); smooth_arms(jacket); S.inflate(jacket, .014, .030); trousers = keep("trousers", "trousers", 560); drop_scraps(trousers, .12); boots = keep("boots", "boots", 460); S.delete_faces(boots, lambda c, dom, zs: min(zs) > .225)
+    if hangar or flyer: C.no_scraps(jacket); src = C.steady(src, jacket)
     for v in boots.data.vertices:  # a blunt working boot: the toe comes down
         v.co.z = .045 + (v.co.z - .045) * (.76 if v.co.x > .02 else .76 + .24 * min(1, (.02 - v.co.x) / .07)) if v.co.z > .045 and v.co.z < .16 else v.co.z
     hands = keep("gloves", "gloves" if job == "flame" or flyer else "skin", 560 if job == "rifle" else 420, "hands")
@@ -337,14 +338,21 @@ def build(model, shell_parts, head, src, root, gunmat):
     S.delete_faces(jacket, lambda c, dom, zs: max(zs) < z_top - .03 and not any(d in S.ARM_BONES for d in dom)); S.delete_faces(trousers, (lambda c, dom, zs: min(zs) > .985) if flyer or hangar else (lambda c, dom, zs: max(zs) > .93))
     for o in list(P.values()):
         S.finish(o)
-    h = head.copy(); h.data = head.data.copy(); h.name = model + ".face"; h.hide_render = h.hide_viewport = False; coll.objects.link(h); add("face", "skin", like_smooth(S.finish(decimate(h, 1200 if job == "rifle" else 950)), head)); add("eyes", "eyes", lump(coll, model + ".eyes", lambda g: [g.sphere((.1062, y, 1.6535), .0126, S.SET, n=8, rings=5) for y in (-.0325, .0325)], src, bone="Head"))
+    h = head.copy(); h.data = head.data.copy(); h.name = model + ".face"; h.hide_render = h.hide_viewport = False; coll.objects.link(h)
+    if not hangar:  # v0.3.10: base_head now gives whole ears; under a helmet only what lies inside it stays, as before
+        bm = bmesh.new(); bm.from_mesh(h.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if abs(v.co.y) >= .10], context="VERTS"); bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS"); bm.to_mesh(h.data); bm.free()
+    if hangar or flyer:  # v0.3.10: the neck's lower end, inside the coat's collar, cut off and drawn in, so it doesn't come through the coat's back when he bends
+        S.delete_faces(h, lambda c, dom, zs: max(zs) < 1.522)
+        for v in h.data.vertices:
+            t = min(1, max(0, (1.525 - v.co.z) / .03)) * .020; n = math.hypot(v.co.x - .014, v.co.y); v.co.x -= (v.co.x - .014) / n * t; v.co.y -= v.co.y / n * t
+    add("face", "skin", like_smooth(S.finish(decimate(h, 1200 if job == "rifle" else 950)), head)); add("eyes", "eyes", lump(coll, model + ".eyes", lambda g: [g.sphere((.1062, y, 1.6535), .0126, S.SET, n=8, rings=5) for y in (-.0325, .0325)], src, bone="Head"))
     body = S.bvh_of([jacket, trousers, P["boots"]]); legs = S.bvh_of([trousers, P["boots"]]); limb = S.bvh_of([jacket], skip_arms=False); tails, tails_in = (C.closed_coat(sys.modules[__name__], coll, model, S.bvh_of([jacket, trousers]), z_top, z_hem) if flyer or hangar else coat_tails(coll, model, S.bvh_of([jacket, trousers]), z_top, z_hem))
     for o, k, l in ((tails, "coat", "smock" if worker else "coat"), (tails_in, "coatin", "smock" if worker else "lining")):
         tail_weights(o, z_top, z_hem); add(k, l, o)
     coat = S.bvh_of([jacket, tails])
     if worker:  # Build 4 (items 11, 12): no helmet but a close knit cap; a pale canvas smock over the coat, front and back (its own paint zone); the sleeves stay the coat's
         sm = jacket.copy(); sm.data = jacket.data.copy(); sm.name = model + ".smock"; coll.objects.link(sm); hangar or S.delete_faces(sm, lambda c, dom, zs: all(d in S.ARM_BONES for d in dom) or min(zs) > 1.47)
-        S.inflate(sm, .012, .006); hangar and C.cut_smock(sm); add("smock", "smock", S.finish(sm))
+        S.inflate(sm, .012, .012 if hangar else .006); hangar and C.cut_smock(sm, jacket); add("smock", "smock", S.finish(sm))
         top = [v.co for v in h.data.vertices if 1.66 < v.co.z < 1.735]; cx = sum(v.x for v in top) / len(top); R = max(math.hypot(v.x - cx, v.y) for v in top) + .010; S.log("cap", round(cx, 3), round(R, 3))
         add("cap", "knit", lump(coll, model + ".cap", lambda g: (g.lathe([(R + .004, 0), (R + .007, .05), (R * .99, .08), (R * .91, .118), (R * .72, .150), (R * .40, .171), (0, .178)], (cx, 0, 1.662), (-.22, 0, 1), S.SET, n=16),
                                                               g.ring_band((cx - .005, 0, 1.684), (-.22, 0, 1), R + .004, R + .010, .044, S.SET, n=16)), src, bone="Head"))
@@ -438,14 +446,14 @@ def build(model, shell_parts, head, src, root, gunmat):
     if not bare: kit("pouches", "pouch", [x for t in ((-58, -36, 36, 58) if job != "gunner" else (-54, 54)) for x in ((frame_at(bv, z_b, deg(t), .028), (.080, .050, .112), (0, 0, -.022), .007), (frame_at(bv, z_b, deg(t), .030), (.084, .056, .040), (0, 0, .020), .005))], front_)
     kit("buckle", "steel", [(frame_at(bv, z_b, 0, .006), (.072, .012, .054), (0, 0, 0), .004)], front_)
     if not bare: kit("bag", "pouch", [(frame_at(coat, z_b - .12, deg(-112), .044), (.19, .085, .19), (0, 0, 0), .014), (frame_at(coat, z_b - .12, deg(-112), .050), (.195, .090, .07), (0, 0, .065), .010)], (-.06, -.15, z_b - .06))
-    if not flyer: add("bottle", "blanket", lump(coll, model + ".bottle", lambda g: g.lathe([(0, 0), (.046, 0), (.054, .014), (.054, .13), (.034, .165), (.020, .17), (.020, .195), (0, .195)], (-.130, .178, .800), (0, 0, 1), S.SET, n=8), src, anchor=(-.06, .15, z_b - .06)))
+    if not flyer: add("bottle", "blanket", lump(coll, model + ".bottle", lambda g: g.lathe([(0, 0), (.046, 0), (.054, .014), (.054, .13), (.034, .165), (.020, .17), (.020, .195), (0, .195)], (-.130, .178, .800), (0, 0, 1), S.SET, n=8), src, anchor=(-.06, .15, .915 if hangar else z_b - .06)))
     torso = S.bvh_of([jacket] + [P[k] for k in ("chestL", "chestR", "back") if k in P])
     for side in ((1, -1) if not bare else ()):
         s = S.strap(f"{model}.strap{side}", coll, torso, [(.212, .088 * side, 1.378), (.185, .089 * side, 1.418), (.125, .094 * side, 1.450), (.03, .100 * side, 1.505), (-.08, .098 * side, 1.47), (-.145, .092 * side, 1.415)], .046, thick=.010, offset=.009, step=.04); S.weights_nearest(s, src); add(f"strap{side}", "web", s)
     px = min(ray_x(body, y, 1.08, -1) or 0 for y in (-.1, 0, .1)) - .066; bx0 = min(v.co.x for v in P["back"].data.vertices) if "back" in P else 0
     if worker:  # the tool roll on his right hip (canvas round his small tools), two straps
-        add("tool", "blanket", lump(coll, model + ".tool", lambda g: g.lathe([(0, 0), (.040, 0), (.047, .012), (.047, .248), (.040, .26), (0, .26)], (-.13, -.235, .915), (1, 0, 0), S.SET, n=10), src, anchor=(0, -.17, .95)))
-        add("toolstraps", "web", lump(coll, model + ".toolstraps", lambda g: [g.ring_band((x, -.235, .915), (1, 0, 0), .046, .052, .024, S.SET, n=10) for x in (-.06, .07)], src, anchor=(0, -.17, .95)))
+        add("tool", "blanket", lump(coll, model + ".tool", lambda g: g.lathe([(0, 0), (.040, 0), (.047, .012), (.047, .248), (.040, .26), (0, .26)], (-.13, -.235, .915), (1, 0, 0), S.SET, n=10), src, anchor=(0, -.17, .915 if hangar else .95)))
+        add("toolstraps", "web", lump(coll, model + ".toolstraps", lambda g: [g.ring_band((x, -.235, .915), (1, 0, 0), .046, .052, .024, S.SET, n=10) for x in (-.06, .07)], src, anchor=(0, -.17, .915 if hangar else .95)))
     elif job != "flame" and not flyer:  # the blanket roll with his pick under it
         add("roll", "blanket", lump(coll, model + ".roll", lambda g: g.lathe([(0, 0), (.045, 0), (.060, .012), (.060, .358), (.045, .37), (0, .37)], (px, -.185, 1.065), (0, 1, 0), S.SET, n=10), src, anchor=back_))
     if job in ("rifle", "sergeant"):
@@ -490,8 +498,8 @@ def build(model, shell_parts, head, src, root, gunmat):
         for v in o.data.vertices:
             at.data[v.index].vector = v.co
         o.data.transform(gunmat); o.data.update(); add(key, look, o)
-    if flyer: C.flyer(sys.modules[__name__], coll, model, P, add, near, on, src, jacket, trousers, body)
-    if hangar: C.hangar(sys.modules[__name__], coll, model, P, add, near, on, src, jacket, P["smock"], limb, legs)
+    if flyer: C.flyer(sys.modules[__name__], coll, model, P, add, near, on, src, jacket, trousers, z_hem)
+    if hangar: C.hangar(sys.modules[__name__], coll, model, P, add, near, on, src, jacket, P["smock"], legs, z_hem)
     for k in ("jacket", "coat") + (("collar",) if flyer else ()):
         quilt_frame(P[k])
     return P
