@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Dirtside.Sim.Battle;
 
 // v0.3.9 (v039-fix-sites): nobody is walled in when a building's block stands up round him (BattleSim.War.cs Rise, as soon as work on an outline begins, and Finish). A body may always walk out of
-// a block and never in (Move), so it is enough to move the places people keep: a squad's posts, a lone man's spot, an idle labourer's, a resting bug's, each straight out through the nearer wall.
+// a block and never in (Move), so it is enough to move the places people keep: a squad's posts, a man's own cover spot (given up), a lone man's spot, an idle labourer's, a resting bug's, each straight out through the nearer wall.
 // Everybody walks there on his own feet. A man who lies wounded inside can't walk: those who come for him may step in (LetIn), and so may Engineers who come to a vehicle that can't drive out, and the crew of a
 // packed gun.
 public sealed partial class BattleSim
@@ -22,13 +22,15 @@ public sealed partial class BattleSim
             var q = _squads[k]; if (q.Spare && q.Used == 0 || q.Enter >= 0 || q.Truck >= 0) continue; var moved = false; // inside a building, or riding: their posts are not where they stand
             for (var m = 0; m < q.Count; m++)
             {
-                var i = q.First + m; ref var t = ref _task[i];
+                var i = q.First + m; ref var t = ref _task[i]; var went = false;
                 if (In(q.PostX[m], q.PostZ[m]) && OutBeside(s, q.PostX[m], q.PostZ[m], OutMan, OpenGap(q), q, i, out var to))
                 {
-                    q.PostX[m] = to.X; q.PostZ[m] = to.Y; q.PostNode[m] = -1; moved = true; if (!IsAlone(i)) Moved(i, ref t, In(t.X, t.Z), to);
+                    q.PostX[m] = to.X; q.PostZ[m] = to.Y; q.PostNode[m] = -1; moved = true; if (!IsAlone(i)) { went = true; Moved(i, ref t, In(t.X, t.Z), to); }
                 }
+                // His own cover or dry spot (BattleSim.SelfCare.cs CareSpot) goes before his post and lasts until a new order: inside the block, or kept for a place that was moved, he gives it up and walks to his place.
+                if ((uint)i < (uint)_careKind.Length && _careKind[i] != CareNone && (went || In(_careX[i], _careZ[i]))) { _careKind[i] = CareNone; moved = true; if ((uint)i < (uint)_walk.Length) _walk[i].Last = 0; }
                 if (!IsAlone(i)) continue; ref var a = ref _alone[i];
-                if (In(a.X, a.Z) && OutBeside(s, a.X, a.Z, OutMan, OpenGap(q), null, i, out to)) { a.X = to.X; a.Z = to.Y; a.Node = -1; Moved(i, ref t, In(t.X, t.Z), to); }
+                if (In(a.X, a.Z) && OutBeside(s, a.X, a.Z, OutMan, OpenGap(q), null, i, out to)) { a.X = to.X; a.Z = to.Y; a.Node = -1; Moved(i, ref t, In(t.X, t.Z), to); if ((uint)i < (uint)_careKind.Length) _careKind[i] = CareNone; }
                 if (a.Patrol && In(a.FromX, a.FromZ) && OutBeside(s, a.FromX, a.FromZ, OutMan, OpenGap(q), null, i, out to)) { a.FromX = to.X; a.FromZ = to.Y; }
             }
             if (moved) PostsFresh(q);
