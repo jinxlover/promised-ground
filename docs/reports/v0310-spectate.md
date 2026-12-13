@@ -35,7 +35,7 @@ Before, the last wave came at 8.5 minutes, the stores ran dry, and a lost line s
 - The fires, the lamp and flares are what our men see by at night. By dark the script's lines lie nearer, or nobody could point.
 
 ## Where the strip lies
-Read from the map's own heights and ore with a small program of mine: no battle was made, nothing stepped. Of 14,265 places and ways, 277 take a full strip with three hangars and leave room to land. With eight buildings put at random round the ship there was always a place in 400 tries. The look in the game is finer and takes the real buildings. If none fits well inside the map it takes one nearer the edge; if none fits at all, the battle has no aircraft.
+Read from the map's own heights and ore with a small program of mine: no battle was made, nothing stepped. Of 14,265 places and ways, 822 take a full strip with three hangars and leave room to land, 277 of them well inside the map. With eight buildings put at random round the ship one of the 822 was always free in 400 tries, and one of the 277 in 97 of 100. So the script looks well inside the map first, then nearer the edge; with the real buildings, and in the same steps. If none fits at all, the battle has no aircraft.
 
 ## Every new array, and the line that clears it
 All of it belongs to the script (`SpectateStage`), which is made with the battle, ends with it, and is never saved.
@@ -60,7 +60,7 @@ Built once more in a throwaway copy with medics, asks, minds and picture as they
 
 ## Left
 - Nothing of it was seen. Most likely to be off: how soon the first bursts fall after the smoke, whether 130 and 280 riflemen are the right marks for a lull, and whether the Billygoat really falls (two missiles, each a little better than even).
-- An aircraft that set down hurt in the field and can't get home keeps its bay and isn't replaced.
+- An aircraft that set down hurt in the field is patched by its crew and flies home, as in any war. If it never can, it keeps its bay and isn't replaced.
 - Guests vanish at the map's edge: a watcher who follows one there sees it go.
 
 ## For DEV_NOTES
