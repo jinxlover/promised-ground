@@ -8,7 +8,8 @@ namespace Dirtside.Sim.Battle;
 //   crew's own choice of load, if nobody of ours is inside for that one too. On a Rocket bug: a click on its mark, as the player would give it, so that the line goes with it.
 // - Smoke: a wall between his men, where they will be by then, and those behind them. A Billygoat: the circle round his place. A Lifter Mach 1: one flight to where the wounded lie, or to where he stands.
 // - What is shown and what flies is one question: GuessCall with an order of kind AskSend (What: the request's Number; Dir: another load, 0 his own) answers for the aim, AskSendOrder asks the very same and then
-//   gives it. Nothing is sent with ours inside ("Ours are there").
+//   gives it. Nothing is sent with ours inside ("Ours are there"). He who asked points it out, if he sees the place.
+// - It is looked for a look at a time (AskLook): each look asks GuessCall once at the most, as that goes through all bodies.
 // - For wounded and for rounds it is ONE flight: a supply route that the rules end as soon as its lifter is in the air (TripSlot.Ends: it does what it set out for, comes home and stays there). It goes for wounded
 //   only with a medic there who can bring them to its ramp, as every route does.
 // One thread (StepWar), or a question between two steps. Nothing is made.
@@ -23,64 +24,69 @@ public sealed partial class BattleSim
 
     // ---- What he would like
 
-    /// <summary>Fills what he asks for and where (What, X, Z to ToX, ToZ, Load). first: he hasn't asked yet, so what comes there already is looked at too. False: nothing could help now.</summary>
-    private bool LayAsk(Squad q, ref AskSlot a, float now, bool first)
+    /// <summary>One look: fills what he asks for and where (What, X, Z to ToX, ToZ, Load). l.First: he hasn't asked yet, so what comes there already is looked at too.</summary>
+    private AskFound LayAsk(Squad q, ref AskSlot a, ref AskLook l, float now)
     {
-        var ok = false; a.Load = CraftLoad.Crew; Vector2 mid; float wide; switch (a.For)
+        var found = AskFound.Nothing; a.Load = CraftLoad.Crew; Vector2 mid; float wide; switch (a.For)
         {
             case AskFor.Pressed:
-            {
-                if (first ? PressedTwice(q.X, q.Z, now) : _ask.What == AskWhat.Billygoat) { a.What = AskWhat.Billygoat; a.X = a.ToX = q.X; a.Z = a.ToZ = q.Z; if (!first) return true; if (CoverSoon(a) && HelpAt(a, true) == 0) return true; }
-                a.What = AskWhat.Bombs; ok = Upon(q, out mid, out wide) > 0 && LayStrike(q, mid, wide, false, ref a); break;
-            }
-            case AskFor.Chased: a.What = AskWhat.Smoke; ok = LaySmoke(q, ref a); break;
-            case AskFor.Hurt: a.What = AskWhat.Wounded; ok = HurtMiddle(q, out a.X, out a.Z) && LayLift(ref a); break;
+                if (l.First ? !l.Goat && PressedTwice(q.X, q.Z, now) : _ask.What == AskWhat.Billygoat) { a.What = AskWhat.Billygoat; a.X = a.ToX = q.X; a.Z = a.ToZ = q.Z; if (!l.First) return AskFound.This; l.Goat = true; return CoverSoon(a) && HelpAt(a, true) == 0 ? AskFound.This : AskFound.GoesOn; }
+                a.What = AskWhat.Bombs; if (Upon(q, out mid, out wide) > 0) found = LayStrike(q, mid, wide, false, ref a, ref l); break;
+            case AskFor.Chased: a.What = AskWhat.Smoke; found = LaySmoke(q, ref a, ref l); break;
+            case AskFor.Hurt: a.What = AskWhat.Wounded; if (HurtMiddle(q, out a.X, out a.Z) && LayLift(ref a)) found = AskFound.This; break;
             case AskFor.Hard:
             {
-                a.What = AskWhat.Bombs; if (!HardBy(q, out var h)) return false; a.Of = h.Of; if (!h.Rocket) { ok = LayStrike(q, new(h.X, h.Z), 0, true, ref a); break; }
-                a.X = a.ToX = h.X; a.Z = a.ToZ = h.Z; var g = GuessCall(AskOrder(a, 0)); a.Load = g.Load; ok = g.Can && g.Ours == 0 && LoadSoon(g.Load); break;
+                a.What = AskWhat.Bombs; if (!HardBy(q, out var h)) break; a.Of = h.Of; if (!h.Rocket) { found = LayStrike(q, new(h.X, h.Z), 0, true, ref a, ref l); break; }
+                a.X = a.ToX = h.X; a.Z = a.ToZ = h.Z; var g = GuessCall(AskOrder(a, 0)); a.Load = g.Load; if (g.Can && g.Ours == 0 && LoadSoon(g.Load)) found = AskFound.This; break;
             }
-            case AskFor.Crowd: a.What = AskWhat.Bombs; ok = CrowdBy(q, out mid, out wide) > 0 && LayStrike(q, mid, wide, false, ref a); break;
-            case AskFor.Dry: a.What = AskWhat.Rounds; a.X = q.X; a.Z = q.Z; ok = LayLift(ref a); break;
+            case AskFor.Crowd: a.What = AskWhat.Bombs; if (CrowdBy(q, out mid, out wide) > 0) found = LayStrike(q, mid, wide, false, ref a, ref l); break;
+            case AskFor.Dry: a.What = AskWhat.Rounds; a.X = q.X; a.Z = q.Z; if (LayLift(ref a)) found = AskFound.This; break;
         }
-        if (!ok || !first) return ok; a.Covered = a.What == AskWhat.Bombs && Circled(a); return HelpAt(a, true) == 0;
+        if (found != AskFound.This || !l.First) return found; a.Covered = a.What == AskWhat.Bombs && Circled(a); return HelpAt(a, true) == 0 ? AskFound.This : AskFound.Nothing;
     }
 
     /// <summary>The order his request stands for (strikes and circles). load: another one than his (0: his own).</summary>
     private Told AskOrder(in AskSlot a, byte load) => a.What == AskWhat.Billygoat ? new Told(OrderKind.Call, -1, a.X, a.Z, a.X, a.Z, What: CallNumber(CallKind.Cover))
         : new Told(OrderKind.Call, -1, a.X, a.Z, a.ToX, a.ToZ, What: CallNumber(CallKind.Strike), Dir: load != 0 ? load : (byte)a.Load);
 
-    /// <summary>A line across the way to mid. one: it is for what stands there, so it lies over that and nowhere else. False: none would hit them and spare ours, or nobody could fly it in time.</summary>
-    private bool LayStrike(Squad q, Vector2 mid, float wide, bool one, ref AskSlot a)
+    /// <summary>A line across the way to mid. one: it is for what stands there, so it lies over that and nowhere else. One way of it each look (l.Step): where bombs fit, with the crew's own choice of load, then with bombs;
+    /// where the cannon fits; then the same three for one Sparrow alone. With fewer Sparrows for that load than the line is laid for it is laid again, shorter, about the same middle. Nothing: none would hit them and spare ours, or
+    /// nobody could fly it in time.</summary>
+    private AskFound LayStrike(Squad q, Vector2 mid, float wide, bool one, ref AskSlot a, ref AskLook l)
     {
-        if (CallNumber(CallKind.Strike) is not (>= 0 and var row)) return false; var side = SideOf(q, mid, out var way); var each = MathF.Max(20, _d.Craft.Each); var most = Math.Min(Math.Clamp(_d.Craft.LineMost, 1, 8), Math.Max(1, ReadyWith(CraftLoad.Crew)));
-        for (var many = Math.Clamp((int)MathF.Ceiling(wide / each), 1, most); ; many = 1)
+        const int Ways = 3; if (CallNumber(CallKind.Strike) is not (>= 0 and var row)) return AskFound.Nothing; var side = SideOf(q, mid, out var way); var each = MathF.Max(20, _d.Craft.Each); var crew = l.Step % Ways == 0; var load = l.Step % Ways == Ways - 1 ? CraftLoad.Cannon : CraftLoad.Bombs;
+        var many = l.Step >= Ways ? 1 : Math.Clamp((int)MathF.Ceiling(wide / each), 1, Math.Min(Math.Clamp(_d.Craft.LineMost, 1, 8), Math.Max(1, ReadyWith(crew ? CraftLoad.Crew : load)))); if (l.Many > 0) many = Math.Min(many, l.Many);
+        var half = side * (each * many / 2); if (RowOver(load, mid, way, half, one) is >= 0 and var t)
         {
-            for (var load = CraftLoad.Bombs; load >= CraftLoad.Cannon; load--)
-            {
-                var half = side * (each * many / 2); var best = 0; var at = mid; for (var t = 0; t < (one ? 1 : Math.Max(1, Ak.Tries)); t++)
-                {
-                    var p = mid + way * (t * MathF.Max(1, Ak.Step)); var mark = StrikeMark(load, p.X - half.X, p.Y - half.Y, p.X + half.X, p.Y + half.Y); if (Inside(mark, StrikeDanger(load), Side.Humans) > 0) continue;
-                    var n = one ? 1 : Inside(mark, 0, Side.Bugs); if (n > best) { best = n; at = p; }
-                }
-                if (best == 0) continue; for (var pick = load == CraftLoad.Bombs ? 0 : 1; pick < 2; pick++) // the crew's own choice first, else this one
-                {
-                    var g = GuessCall(new Told(OrderKind.Call, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: row, Dir: pick == 0 ? (byte)0 : (byte)load)); if (!g.Can || g.Ours > 0 || !one && g.Enemies == 0 || !LoadSoon(g.Load)) continue; AsMarked(ref a, g); return true;
-                }
-            }
-            if (many == 1) return false;
+            var at = mid + way * (t * MathF.Max(1, Ak.Step)); var g = GuessCall(new Told(OrderKind.Call, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: row, Dir: crew ? (byte)0 : (byte)load));
+            if (g.Can && g.Sparrows < many) { l.Many = (byte)Math.Max(1, g.Sparrows); if (many > 1) return AskFound.GoesOn; } // what is left of a line that is too long is one end of it
+            if (g.Can && g.Ours == 0 && (one || g.Enemies > 0) && LoadSoon(g.Load)) { AsMarked(ref a, g); return AskFound.This; }
         }
+        l.Many = 0; l.Step++; return l.Step < (wide > each ? Ways * 2 : Ways) ? AskFound.GoesOn : AskFound.Nothing;
+    }
+    /// <summary>Which row, each asks.step metres farther out than the one before, has the most bugs on it that our side sees, and none of ours in danger: -1 none. All of them in one walk over the bodies, counted as Inside does.</summary>
+    private int RowOver(CraftLoad load, Vector2 mid, Vector2 way, Vector2 half, bool one)
+    {
+        var rows = one ? 1 : Math.Clamp(Ak.Tries, 1, 16); var step = MathF.Max(1, Ak.Step); var danger = StrikeDanger(load); Span<LandMark> at = stackalloc LandMark[rows]; Span<int> on = stackalloc int[rows]; on.Clear();
+        for (var t = 0; t < rows; t++) { var p = mid + way * (t * step); at[t] = StrikeMark(load, p.X - half.X, p.Y - half.Y, p.X + half.X, p.Y + half.Y); }
+        var deep = step * (rows - 1) / 2; var middle = mid + way * deep; var far = half.Length() + deep + at[0].Wide + danger; far *= far; for (var i = 0; i < _b.Length; i++)
+        {
+            ref readonly var b = ref _b[i]; var p = new Vector2(b.X, b.Z); if (Vector2.DistanceSquared(p, middle) > far || !b.Alive || b.Gone || FlyingOver(b)) continue; var ours = i < FirstBug; if (!ours && (one || !Watched(b.X, b.Z))) continue;
+            for (var t = 0; t < rows; t++) if (on[t] >= 0 && at[t].Holds(p, ours ? danger : 0)) on[t] = ours ? -1 : on[t] + 1;
+        }
+        var best = -1; for (var t = 0; t < rows; t++) if (on[t] >= (one ? 0 : 1) && (best < 0 || on[t] > on[best])) best = t; return best;
     }
     /// <summary>The line as it would truly be flown.</summary>
     private static void AsMarked(ref AskSlot a, in CallGuess g) { var half = g.Mark.Along * (g.Mark.Deep / 2); a.X = g.Mark.Mid.X - half.X; a.Z = g.Mark.Mid.Y - half.Y; a.ToX = g.Mark.Mid.X + half.X; a.ToZ = g.Mark.Mid.Y + half.Y; a.Load = g.Load; }
 
-    /// <summary>A wall of smoke across their way back, asks.behind metres behind where they will be when it stands; if they are there by then, before that place.</summary>
-    private bool LaySmoke(Squad q, ref AskSlot a)
+    /// <summary>A wall of smoke across their way back, asks.behind metres behind where they will be when it stands; if they are there by then, before that place. The first look asks how long that takes, the second lays it.</summary>
+    private AskFound LaySmoke(Squad q, ref AskSlot a, ref AskLook l)
     {
-        if (CallNumber(CallKind.Strike) is not (>= 0 and var row)) return false; var here = new Vector2(q.X, q.Z); var way = new Vector2(q.GoX, q.GoZ) - here; var left = way.Length();
-        if (left > 1) way /= left; else { if (Upon(q, out var mid, out _) == 0) return false; SideOf(q, mid, out way); way = -way; left = 0; } // nearly there: away from the bugs
-        var half = new Vector2(-way.Y, way.X) * (MathF.Max(20, _d.Craft.Each) / 2); var g = Laid(here); if (!g.Can) return false; g = Laid(here + way * (MathF.Min(left, g.Seconds * _d.Kinds[Rifleman].Run) - Ak.Behind)); if (!g.Can || !LoadSoon(CraftLoad.Smoke)) return false; AsMarked(ref a, g); return true;
-        CallGuess Laid(Vector2 p) => GuessCall(new Told(OrderKind.Call, -1, p.X - half.X, p.Y - half.Y, p.X + half.X, p.Y + half.Y, What: row, Dir: (byte)CraftLoad.Smoke));
+        if (CallNumber(CallKind.Strike) is not (>= 0 and var row)) return AskFound.Nothing; var at = new Vector2(q.X, q.Z); var way = new Vector2(q.GoX, q.GoZ) - at; var left = way.Length();
+        if (left > 1) way /= left; else { if (Upon(q, out var mid, out _) == 0) return AskFound.Nothing; SideOf(q, mid, out way); way = -way; left = 0; } // nearly there: away from the bugs
+        var half = new Vector2(-way.Y, way.X) * (MathF.Max(20, _d.Craft.Each) / 2); if (l.Step > 0) at += way * (MathF.Min(left, l.Seconds * _d.Kinds[Rifleman].Run) - Ak.Behind);
+        var g = GuessCall(new Told(OrderKind.Call, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: row, Dir: (byte)CraftLoad.Smoke)); if (!g.Can) return AskFound.Nothing; if (l.Step == 0) { l.Seconds = g.Seconds; l.Step = 1; return AskFound.GoesOn; }
+        if (!LoadSoon(CraftLoad.Smoke)) return AskFound.Nothing; AsMarked(ref a, g); return AskFound.This;
     }
 
     /// <summary>A Sparrow with this load, or one that can be given it, is off the ground within asks.leaves seconds.</summary>
@@ -105,7 +111,8 @@ public sealed partial class BattleSim
 
     // ---- What comes there already
 
-    /// <summary>Something of ours that answers this request: 0 nothing, 1 on its way, 2 it is there. first: he hasn't asked yet.</summary>
+    /// <summary>Something of ours that answers this request: 0 nothing, 1 on its way, 2 it is there. first: he hasn't asked yet. A lifter counts only if it can help: one that brings or fetches a squad takes no wounded and has no
+    /// crates; one that lowers crates on its ropes takes no wounded.</summary>
     private int HelpAt(in AskSlot a, bool first)
     {
         float r = Ak.Apart, x = (a.X + a.ToX) / 2, z = (a.Z + a.ToZ) / 2; var there = 0; var lift = a.What is AskWhat.Wounded or AskWhat.Rounds;
@@ -117,9 +124,9 @@ public sealed partial class BattleSim
         if (a.What == AskWhat.Billygoat || a.What == AskWhat.Bombs && !first && !a.Covered) for (var k = 0; k < _cover.Length; k++) if (_cover[k].On && Dist(_cover[k].X, _cover[k].Z, x, z) < r) { if (!_cover[k].Near) return 1; there = 2; }
         if (!lift) return there; for (var t = 0; t < _trips.Length; t++)
         {
-            ref readonly var p = ref _trips[t]; if (p.Number == 0 || Dist(p.X, p.Z, x, z) >= r && (p.Kind != TripKind.Fetch || p.Craft == 0 || Dist(p.FromX, p.FromZ, x, z) >= r)) continue; if (p.Stage < TripStage.Puts) return 1; there = 2;
+            ref readonly var p = ref _trips[t]; if (p.Number == 0 || p.Kind != TripKind.Route || p.Ropes && a.What == AskWhat.Wounded || Dist(p.X, p.Z, x, z) >= r) continue; if (p.Stage < TripStage.Puts) return 1; there = 2;
         }
-        for (var k = 0; k < _craft.Length; k++) { ref readonly var c = ref _craft[k]; if (c.Number != 0 && c.Task == CraftTask.Wounded && (Dist(c.TaskX, c.TaskZ, x, z) < r || Dist(c.TaskToX, c.TaskToZ, x, z) < r)) return 1; } return there; // one with medics aboard goes for them by itself
+        if (a.What == AskWhat.Wounded) for (var k = 0; k < _craft.Length; k++) { ref readonly var c = ref _craft[k]; if (c.Number != 0 && c.Task == CraftTask.Wounded && (Dist(c.TaskX, c.TaskZ, x, z) < r || Dist(c.TaskToX, c.TaskToZ, x, z) < r)) return 1; } return there; // one with medics aboard goes for them by itself
     }
     /// <summary>A Billygoat's circle lies there already.</summary>
     private bool Circled(in AskSlot a) { for (var k = 0; k < _cover.Length; k++) if (_cover[k].On && Dist(_cover[k].X, _cover[k].Z, (a.X + a.ToX) / 2, (a.Z + a.ToZ) / 2) < Ak.Apart) return true; return false; }
@@ -178,7 +185,8 @@ public sealed partial class BattleSim
     private CallGuess GuessAsk(in Told o)
     {
         if (_w is null || BugEyes) return new CallGuess(false, _w is null ? CallOnlyWar : CallNotOurs, -1, 0, 0, 0); if (_ask.State != AskState.Asking || (o.Group > 0 ? o.Group : o.What) != _ask.Number) return new CallGuess(false, AskGone, -1, 0, 0, 0);
-        if (_ask.What is AskWhat.Wounded or AskWhat.Rounds) { AskLift(_ask, false, out var lift, out _); return lift; } var g = GuessCall(AskOrder(_ask, o.Dir)); return _ask.What != AskWhat.Billygoat && g.Can && g.Ours > 0 ? g with { Can = false, Why = AskOurs } : g;
+        if (_ask.What is AskWhat.Wounded or AskWhat.Rounds) { AskLift(_ask, false, out var lift, out _); return lift; } var g = GuessCall(AskOrder(_ask, o.Dir)); if (_ask.What == AskWhat.Billygoat) return g;
+        if (g.Marker >= 0 && g.Load != CraftLoad.Ship && Asker() is >= 0 and var he && StillSignals(he, g.Mark.Mid.X, g.Mark.Mid.Y)) g = g with { Marker = _b[he].Id }; return g.Can && g.Ours > 0 ? g with { Can = false, Why = AskOurs } : g;
     }
 
     /// <summary>The click on Send. It flies the rules' own line (the order's places aren't read), and whether ours are inside is looked at again here.</summary>
@@ -187,8 +195,10 @@ public sealed partial class BattleSim
         if (_w is null) return; var was = Through(Side.Humans);
         try
         {
-            var g = GuessAsk(o); _callWhy = g.Why; if (!g.Can) return; if (_ask.What is AskWhat.Wounded or AskWhat.Rounds) _callWhy = AskLift(_ask, true, out _, out _); else CallOrder(AskOrder(_ask, o.Dir)); if (_callWhy != "") return; _askIgnored = 0; AskEnds(AskState.Sent);
+            var g = GuessAsk(o); _callWhy = g.Why; if (!g.Can) return; if (_ask.What is AskWhat.Wounded or AskWhat.Rounds) _callWhy = AskLift(_ask, true, out _, out _); else { var last = _callSerial; CallOrder(AskOrder(_ask, o.Dir)); if (_callWhy == "" && _callSerial != last) HePoints(LineAt(_callSerial)); } if (_callWhy != "") return; _askIgnored = 0; AskEnds(AskState.Sent);
         }
         finally { _viewAs = was; }
     }
+    /// <summary>Who asked for this line points it out himself, if he sees the place. If he falls or loses sight of it, the next man does (PointedOut).</summary>
+    private void HePoints(int line) { if (line < 0 || Asker() is not (>= 0 and var he)) return; ref var c = ref _calls[line]; if (StillSignals(he, c.SeeX, c.SeeZ)) { c.Marker = c.By = he; c.Known = false; } }
 }

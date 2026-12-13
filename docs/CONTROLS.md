@@ -720,7 +720,7 @@ Guns or vehicles in hand and no squad: "Squads only".
 |---|---|
 | Click the line's words or the mark on a map, or **Y, 9** (Caps Lock, 9) | The view goes there and his line lies on the ground |
 | Click **Send**, or **Y, 0** (Caps Lock, 0) | It flies exactly that line. If ours have walked in, Send is red: look first |
-| Draw your own line (or send a Billygoat, or a Lifter Mach 1 there yourself) | Yours counts, and answers him |
+| Draw your own line (or send a Billygoat, or give a Lifter Mach 1 a supply route there) | Yours counts, and answers him |
 | Nothing | Fine. It goes away by itself: the mark after a minute, sooner when the trouble is over or your own guns fire there. Let three pass and they ask less often, until you answer one |
 
 He asks for bombs (or the cannon, with ours close), smoke, a Billygoat, or a Lifter Mach 1 for his wounded or with rounds. A Lifter Mach 1 sent this way makes one flight; it isn't a route. *In the rules; the line and the marks are the hand's.*

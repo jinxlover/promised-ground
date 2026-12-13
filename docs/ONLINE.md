@@ -328,7 +328,7 @@ questions a second (every one is answered by one host message). `GuessStrip` rea
 | 21 HoldsFire | i32 body (seen) | u8 |
 | 22 LineWay | `LineNow` (both ends known buildings) | list `Vector2` |
 | 23 RoundsNear | f32 x, z, reach | zigzag varint |
-| 24 GuessCall | order as in frame 6 (kind `Call`) | `CallGuess` (v0.3.2; the ship's guest only, a bug guest gets the default) |
+| 24 GuessCall | order as in frame 6 (kind `Call`, or `AskSend`: what Send would do, 16.1) | `CallGuess` (v0.3.2; the ship's guest only, a bug guest gets the default) |
 | 25 Thought | i32 body (seen, of one of the guest's own groups) | u8 has, then `ThoughtNow` if has (v0.3.9) |
 | 26 GuessStrip | order as in frame 6 (kind `StripDraw`) | `StripGuess` (v0.3.10; the ship's guest only, a bug guest gets the default) |
 
@@ -604,7 +604,7 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
 
 **A sergeant's request, and Sparrows kept up** (v0310-asks; the ship's guest only).
 - `AskNow`: the rules move its line while he asks, as the bugs move. X, Z and ToX, ToZ the same: a place, or a click on a known Rocket bug (the strike's line is then in the answer below). Until is the radio line's end (25 s); the
-  mark's is Since + `craft.asks.marked` (60 s), and until then it can be sent. Asking becomes Sent (it was sent), Answered (a strike, a circle or a lifter of the player's own comes there) or Over.
+  mark's is Since + `craft.asks.marked` (60 s), and until then it can be sent. Asking becomes Sent (it was sent), Answered (a strike, a circle or a supply route of the player's own comes there, or a lifter with medics) or Over.
 - **What Send would do now** is ask 24 GuessCall with an order of kind `AskSend`: `what` the request's Number (`group` stays -1, or the gate drops the question), `dir` another load, 0 his own. The answer is a `CallGuess` as for the same
   call drawn by hand: Mark, Danger, Seconds, Enemies, Ours, Load, Sparrows, Marker, or why not ("Ours are there", "Not needed now", "Every Lifter Mach 1 is out" and the calls' own words).
 - `AskSend` (`group` the Number, `dir` as above) asks the rules the very same again and then flies it. The order's places aren't read. For wounded and rounds it is one flight of a Lifter Mach 1 and then over: `CraftView` Task 5, as a route.

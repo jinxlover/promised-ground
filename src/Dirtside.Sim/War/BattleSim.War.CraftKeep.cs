@@ -27,7 +27,8 @@ public sealed partial class BattleSim
     /// <summary>CraftDo, keep up: how many Sparrows this strip keeps in the air (o.Dir). More than craft.keepMost: refused, as the gate lets any number up to 8 through.</summary>
     partial void CraftKeepUp(int strip, in Told o)
     {
-        if ((uint)strip >= (uint)_strips.Length || _strips[strip].Number == 0 || o.Dir > KeepMost) return; ref var t = ref _strips[strip]; t.KeepUp = o.Dir; var have = 0; for (var k = 0; k < _kept.Length; k++) if (_kept[k].Strip == t.Number) have++;
+        if ((uint)strip >= (uint)_strips.Length || _strips[strip].Number == 0 || o.Dir > KeepMost) return; ref var t = ref _strips[strip]; t.KeepUp = o.Dir; var have = 0;
+        for (var k = 0; k < _kept.Length; k++) { ref var v = ref _kept[k]; if (v.Strip != t.Number) continue; if (_craft[k].Task == CraftTask.KeptUp) have++; else { v.Strip = 0; v.Raid = v.Up = false; } } // a line has that one since the last tick, or it goes home: it is left alone
         for (var up = 0; up < 2; up++) for (var k = 0; k < _kept.Length && have > o.Dir; k++) // fewer: those still on the ground first. One that rolls can't stop: it is called home from the air (KeepStep)
         {
             if (_kept[k].Strip != t.Number || Aloft(_craft[k]) != (up == 1) || _craft[k].Doing == CraftDoing.Rolling) continue; if (up == 1) HomeCraft(k, CraftWhy.Told); else StaysHere(k, CraftWhy.Told); _kept[k].Strip = 0; _kept[k].Up = false; _kept[k].Again = 0; have--;
@@ -67,11 +68,18 @@ public sealed partial class BattleSim
     {
         ref readonly var t = ref _strips[s]; var want = Math.Min(t.KeepUp, KeepMost); var up = 0; var oldest = -1; for (var k = 0; k < _kept.Length; k++) if (_kept[k].Strip == t.Number && _kept[k].Up) { up++; if (oldest < 0 || _kept[k].Since < _kept[oldest].Since) oldest = k; }
         if (up > want) HomeCraft(oldest, CraftWhy.None); if (want == 0 || StripWhy(s) != CraftWhy.None || KeptRing()) return;
-        var best = -1; var soonest = float.MaxValue; for (var k = 0; k < _craft.Length; k++) if (_craft[k].Strip == t.Number && MayKeep(k, now) && LeavesIn(k) is var leaves && leaves < soonest) { soonest = leaves; best = k; } if (best < 0) return;
+        var best = -1; var poor = -1; float soonest = float.MaxValue, later = float.MaxValue; for (var k = 0; k < _craft.Length; k++) // the soonest of those whose own hangar has the coal
+        {
+            if (_craft[k].Strip != t.Number || !MayKeep(k, now) || HangarOf(HangarAt(_craft[k].Hangar)) is not { } at) continue; var leaves = LeavesIn(k); if (ShortOf(at, (0, KeepNeeds(_kept[k]), 0, 0)) != BayWait.None) { if (leaves < later) { later = leaves; poor = k; } continue; }
+            if (_craft[k].Why == CraftWhy.NoCoal) _craft[k].Why = CraftWhy.None; if (leaves < soonest) { soonest = leaves; best = k; }
+        }
+        if (best < 0) { best = poor; soonest = later; } if (best < 0) return;
         var have = 0; for (var k = 0; k < _kept.Length; k++) { ref readonly var v = ref _kept[k]; if (v.Strip == t.Number && (!v.Up || KeptLeft(v, now) > soonest)) have++; } if (have >= want || HangarOf(HangarAt(_craft[best].Hangar)) is not { } store) return;
-        ref var c = ref _craft[best]; ref var w = ref _kept[best]; var need = Math.Max(0, Math.Min((int)MathF.Ceiling(_d.Craft.KeepCoal * _d.Craft.KeepFor / 60 - w.Coal), Math.Max(1, HangarRoom(Good.Coal) / 2))); /* never more than half of what a full store holds */ if (ShortOf(store, (0, need, 0, 0)) != BayWait.None) { c.Why = CraftWhy.NoCoal; return; }
+        ref var c = ref _craft[best]; ref var w = ref _kept[best]; var need = KeepNeeds(w); if (best == poor) { c.Why = CraftWhy.NoCoal; return; } // none of them has it
         var ship = _w!.Ship; if (!SendsOut(best, ship.X, ship.Z, false)) { w.Again = now + _d.Craft.Before; return; } GoodsMove(store, (0, need, 0, 0), 1); store.Version++; w.Coal += need; w.Strip = t.Number; w.Raid = w.Up = false; KeptTask(ref c, ship.X, ship.Z, KeptRound(CraftKindOf(c)));
     }
+    /// <summary>The coal it takes along for its whole time up there, less what it has left of the last one. Never more than half of what a full store holds.</summary>
+    private int KeepNeeds(in KeptSlot v) => Math.Max(0, Math.Min((int)MathF.Ceiling(_d.Craft.KeepCoal * _d.Craft.KeepFor / 60 - v.Coal), Math.Max(1, HangarRoom(Good.Coal) / 2)));
     /// <summary>Sparrow k is ready in its bay or beside its strip, with something hung or its cannon full, and nobody wants it.</summary>
     private bool MayKeep(int k, float now)
     {
@@ -99,6 +107,7 @@ public sealed partial class BattleSim
         var any = false; for (var k = 0; k < _craft.Length && !any; k++) any = _craft[k].Number != 0; if (!any) return;
         for (var s = 0; s < _strips.Length; s++) { ref readonly var t = ref _strips[s]; if (t.Number == 0 || !BombersNear(t.X, t.Z)) continue; _raidAt = now; for (var k = 0; k < _craft.Length; k++) if (_craft[k].Number != 0 && _craft[k].Strip == t.Number) RaidLeaves(k); }
         for (var k = 0; k < _kept.Length; k++) { ref readonly var v = ref _kept[k]; if (v.Raid && v.Up && Aloft(_craft[k]) && (now - _raidAt > _d.Craft.RaidCalm || now - v.Since > _d.Craft.Hold || IsLifter(_craft[k]) && LifterWanted())) HomeCraft(k, CraftWhy.None); } // on its way home it can be given a trip (FreeLifter)
+        if (now - _raidAt > _d.Craft.RaidCalm) for (var k = 0; k < _kept.Length; k++) if (_kept[k].Raid && !Aloft(_craft[k]) && _craft[k].Doing != CraftDoing.Rolling) { StaysHere(k, CraftWhy.None); _kept[k].Again = 0; } // they are gone before it was off the ground: back into its bay. One that rolls can't stop
     }
     /// <summary>The player told somebody to be fetched, and no lifter has that trip yet.</summary>
     private bool LifterWanted() { for (var t = 0; t < _trips.Length; t++) if (_trips[t].Number != 0 && _trips[t].Kind == TripKind.Fetch && _trips[t].Craft == 0 && !_trips[t].Ends) return true; return false; }

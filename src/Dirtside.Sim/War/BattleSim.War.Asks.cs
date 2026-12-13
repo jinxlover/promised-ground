@@ -8,15 +8,21 @@ internal enum AskFor : byte { None, Pressed, Chased, Hurt, Hard, Crowd, Dry }
 /// <summary>A squad's troubles (v0310-asks), by its place in the list of squads: for how many seconds without a break each has lasted. NextAt: the battle second from which its sergeant may ask (again).</summary>
 internal struct AskWatch { public int Pressed, Chased, Hurt, Hard, Crowd, Dry; public float NextAt; }
 
+/// <summary>What would help one squad is being looked for (v0310-asks), one look at a time. Own1: the squad's place in the list, + 1 (0: nothing is looked for). First: it hasn't asked yet; else its request stands and the line is laid
+/// afresh. Goat: a Billygoat was thought of. Step, Many: how far the search for a line is (LayStrike, LaySmoke). Seconds: how long smoke would take.</summary>
+internal struct AskLook { public int Own1; public AskFor For; public bool First, Goat; public byte Step, Many; public float Seconds; }
+/// <summary>What one look found: nothing helps; it goes on at the next look; this does.</summary>
+internal enum AskFound : byte { Nothing, GoesOn, This }
+
 /// <summary>A place where bugs pressed one of our squads (v0310-asks). Last: the battle second they last did (0: nothing here). Times: how often, with a calm between. It names nobody, and goes by its age.</summary>
 internal struct PressedPlace { public float X, Z, Last; public int Times; }
 
 // v0.3.10 (v0310-asks, issue 84; docs/v0310/20-aircraft-plan.md 5.2): a sergeant in trouble ASKS the player for an aircraft. He never sends one: nothing here gives an order but AskSendOrder, which is the
 // player's own click on this very request (or the computer player's, where it plays our side).
 // - Who: the squad's sergeant, or whoever took over. Riflemen only; not while they ride or fly.
-// - What troubles them is counted once a second (AskFor). It must last craft.asks.lasts seconds without a break (wounded: woundedFor). Bugs count only when the squad or our side sees them.
-// - One request at a time. The worst off is heard: overrun or chased, then wounded, then what they can't deal with, then a crowd, then ammunition. The rest are dropped, never kept for later.
-// - Only what can be done: the rules are asked the same question as by the player's own aim (GuessCall), nobody of ours may be inside, and an aircraft must be able to leave within asks.leaves seconds.
+// - What troubles them is counted once a second (AskFor), an eighth of the squads each look. It must last craft.asks.lasts seconds without a break (wounded: woundedFor). Bugs count only when the squad or our side sees them.
+// - One request at a time. The worst off is heard: overrun or chased, then wounded, then what they can't deal with, then a crowd, then ammunition. The rest are dropped, never kept for later. A trouble that nothing can help lets the squad's next one be heard.
+// - Only what can be done: the rules are asked the same question as by the player's own aim (GuessCall), nobody of ours may be inside, and an aircraft must be able to leave within asks.leaves seconds. One such question a look.
 // - It ends by itself: the trouble is over, the sergeant is down, something of ours comes or lands there, or asks.marked seconds are gone. Then it is quiet; from the asks.ignored-th request let pass on, each doubles that.
 // The line he lays and the answer: BattleSim.War.AsksLay.cs. Keep up, and leaving the ground before a raid: BattleSim.War.CraftKeep.cs. One thread (StepWar). Nothing is made while the war runs.
 public sealed partial class BattleSim
@@ -25,6 +31,9 @@ public sealed partial class BattleSim
 
     /// <summary>By squad. Emptied in AskClears when that place is used again.</summary>
     private AskWatch[] _askWatch = [];
+    /// <summary>By squad, AskKinds each: the battle second from which this trouble of theirs is looked at again, after nothing could help it. Emptied with _askWatch.</summary>
+    private float[] _askAgain = []; private const int AskKinds = (int)AskFor.Dry + 1;
+    private AskLook _askLook;
     private readonly PressedPlace[] _pressedAt = new PressedPlace[16];
     /// <summary>The battle second from which anybody may ask again; how many requests on end the player let pass.</summary>
     private float _askNext; private int _askIgnored;
@@ -39,18 +48,29 @@ public sealed partial class BattleSim
     partial void AskClears(KeptBy what, int at, int from)
     {
         if (what == KeptBy.Craft) { if ((uint)at < (uint)_kept.Length) _kept[at] = default; return; } /* CraftKeep.cs */ if (what != KeptBy.Squad) return;
-        if ((uint)at < (uint)_askWatch.Length) _askWatch[at] = default; if (_ask.Own1 != at + 1) return; if (_ask.State == AskState.Asking) AskEnds(AskState.Over); _ask.Own1 = 0; // the next squad in that place never asked
+        if ((uint)at < (uint)_askWatch.Length) _askWatch[at] = default; if ((uint)(at * AskKinds) < (uint)_askAgain.Length) Array.Clear(_askAgain, at * AskKinds, AskKinds); if (_askLook.Own1 == at + 1) _askLook = default; if (_ask.Own1 != at + 1) return; if (_ask.State == AskState.Asking) AskEnds(AskState.Over); _ask.Own1 = 0; // the next squad in that place never asked
     }
 
+    /// <summary>A second is shared out over its ticks (tick % 20), so that no tick has all of it: 0, 2 to 14 an eighth of the squads each, and one look for what would help; 15 the request there is; 16 and 18 what the squads are
+    /// measured by.</summary>
     partial void StepAsks()
     {
-        if (_w is null) return; StepKept(); if (_tick % ISimView.TicksPerSecond != 15) return; OnceTrips(); if (_askWatch.Length != _squads.Length) Array.Resize(ref _askWatch, _squads.Length);
-        var any = false; for (var k = 0; k < _craft.Length && !any; k++) any = _craft[k].Number != 0; if (!any && _ask.State is AskState.None or AskState.Over) return; // no aircraft, no such talk
-        var was = Through(Side.Humans);
+        if (_w is null) return; StepKept(); var part = _tick % ISimView.TicksPerSecond; if (part != 15 && ((part & 1) != 0 || part > 18)) return;
+        if (part == 15) { OnceTrips(); if (_askWatch.Length != _squads.Length) { Array.Resize(ref _askWatch, _squads.Length); Array.Resize(ref _askAgain, _squads.Length * AskKinds); } }
+        var any = false; for (var k = 0; k < _craft.Length && !any; k++) any = _craft[k].Number != 0;
+        if (!any) { if (part != 15) return; _askLook = default; Array.Clear(_askWatch); if (_ask.State == AskState.Asking) AskEnds(AskState.Over); if (_ask.State is AskState.None or AskState.Over) return; } // no aircraft, no such talk
+        if (part < 15 && (_askWatch.Length != _squads.Length || _hurtNear.Length != _squads.Length)) return; /* just begun or loaded: nothing is counted yet */ var was = Through(Side.Humans);
         try
         {
-            var now = _tick * Dt; FindHards(); HurtCount(); for (var k = 0; k < Infantry; k++) Troubles(_squads[k], ref _askWatch[k], now);
-            if (_ask.Number != 0) AskStands(now); if (_ask.State != AskState.Asking && now >= _askNext) AskNext(now);
+            var now = _tick * Dt; switch (part)
+            {
+                case 15: if (_ask.Number != 0) AskStands(now); break;
+                case 16: FindHards(); break;
+                case 18: HurtCount(); break;
+                default:
+                    for (var k = part / 2; k < Infantry; k += 8) Troubles(_squads[k], ref _askWatch[k], now);
+                    if (_askLook.Own1 == 0 && _ask.State != AskState.Asking && now >= _askNext) AskNext(now); if (_askLook.Own1 != 0) AskLooks(now); break;
+            }
         }
         finally { _viewAs = was; }
     }
@@ -95,12 +115,12 @@ public sealed partial class BattleSim
     }
     private bool OneCrowd(Squad q, int a, int b) => Dist(q.Told[a].X, q.Told[a].Z, q.Told[b].X, q.Told[b].Z) <= Ak.Together;
 
-    /// <summary>Once a second: the Rocket bugs our side has marked, the Hill bugs and Tunnel bugs our men see now, and the Warrens we know of that nobody has cleared.</summary>
+    /// <summary>Once a second: the Rocket bugs our side has marked, the Hill bugs and Tunnel bugs, and the Warrens we know of that nobody has cleared: those a squad of ours sees now, as somebody must point them out.</summary>
     private void FindHards()
     {
         _hardN = 0; for (var k = 0; k < _rocketMarks.Length; k++) if (MarkFresh(_rocketMarks[k])) Add(_rocketMarks[k].X, _rocketMarks[k].Z, true, true, 0);
-        for (var i = FirstBug; i < _b.Length && _hardN < _hards.Length; i++) { ref readonly var b = ref _b[i]; if (b.Role is Role.Verger or Role.Bier && b.Alive && !b.Gone && b.Where == 0 && b.Under == 0 && OursWatch(b.X, b.Z)) Add(b.X, b.Z, false, b.Role == Role.Bier, 0); }
-        var list = _w!.Buildings; for (var n = 0; n < list.Count && _hardN < _hards.Length; n++) { var s = list[n]; if (KnownBugWork(s) && !s.Ruin && s.SecuredBy < 0 && KindOf(s).Does == Purpose.Warren && Array.IndexOf(_letStand, s.Number) < 0) Add(s.X, s.Z, false, false, s.Number); }
+        for (var i = FirstBug; i < _b.Length && _hardN < _hards.Length; i++) { ref readonly var b = ref _b[i]; if (b.Role is Role.Verger or Role.Bier && b.Alive && !b.Gone && b.Where == 0 && b.Under == 0 && OursWatch(b.X, b.Z) && Signaller(b.X, b.Z, -1) >= 0) Add(b.X, b.Z, false, b.Role == Role.Bier, 0); }
+        var list = _w!.Buildings; for (var n = 0; n < list.Count && _hardN < _hards.Length; n++) { var s = list[n]; if (KnownBugWork(s) && !s.Ruin && s.SecuredBy < 0 && KindOf(s).Does == Purpose.Warren && Array.IndexOf(_letStand, s.Number) < 0 && Signaller(s.X, s.Z, -1) >= 0) Add(s.X, s.Z, false, false, s.Number); }
         void Add(float x, float z, bool rocket, bool shot, int of) { if (_hardN < _hards.Length) _hards[_hardN++] = new HardThing { X = x, Z = z, Rocket = rocket, Shot = shot, Of = of }; }
     }
     /// <summary>The nearest of them within asks.hardNear. A Rocket bug or a Tunnel bug in reach of a launcher of theirs with a rocket left is his to deal with.</summary>
@@ -143,18 +163,28 @@ public sealed partial class BattleSim
 
     // ---- The one request
 
-    /// <summary>Nobody asks now: the worst off does, if something could help him. Whoever can't be helped is looked at again asks.again seconds later, so that the next one is heard.</summary>
+    /// <summary>Nobody asks now: what would help the worst off is looked for. A trouble that nothing could help is passed over for asks.again seconds, so that the squad's next one, and the next squad, are heard.</summary>
     private void AskNext(float now)
     {
         var best = -1; var what = AskFor.None; var since = 0; for (var k = 0; k < Infantry; k++)
         {
-            ref readonly var w = ref _askWatch[k]; if (now < w.NextAt || AskMan(_squads[k]) < 0) continue; var v = AskFor.None; for (var a = AskFor.Pressed; a <= AskFor.Dry && v == AskFor.None; a++) if (Troubled(w, a)) v = a;
+            ref readonly var w = ref _askWatch[k]; if (now < w.NextAt || AskMan(_squads[k]) < 0) continue; var v = AskFor.None; for (var a = AskFor.Pressed; a <= AskFor.Dry && v == AskFor.None; a++) if (Troubled(w, a) && now >= _askAgain[k * AskKinds + (int)a]) v = a;
             if (v == AskFor.None || best >= 0 && (Rank(v) > Rank(what) || Rank(v) == Rank(what) && TroubleFor(w, v) <= since)) continue; best = k; what = v; since = TroubleFor(w, v); // two alike: the one who has had it longer
         }
-        if (best < 0) return; var q = _squads[best]; var man = AskMan(q); var laid = new AskSlot { For = what }; if (!LayAsk(q, ref laid, now, true)) { _askWatch[best].NextAt = now + Ak.Again; return; }
-        TakeAsk(HeadOf(q), BornOf(_b[man]), laid.What); _ask.Own1 = best + 1; _ask.For = what; _ask.Covered = laid.Covered; AskLine(laid); _ask.Until = now + Ak.Shown; _askWatch[best].NextAt = now + Ak.Squad;
-        Log(_b[man].Id, false, Side.Humans, Choice.Report, what switch { AskFor.Pressed or AskFor.Chased => Why.Crowded, AskFor.Hurt => Why.ManyDown, AskFor.Hard => Why.Dangerous, AskFor.Crowd => Why.Crowd, _ => Why.LowAmmunition }, _ask.X, _ask.Z, -1);
+        if (best >= 0) _askLook = new AskLook { Own1 = best + 1, For = what, First = true };
         static int Rank(AskFor f) => f == AskFor.Chased ? (int)AskFor.Pressed : (int)f;
+    }
+
+    /// <summary>One look more for what would help the squad in _askLook. Found: its sergeant asks, or the line he asked for is moved with the bugs.</summary>
+    private void AskLooks(float now)
+    {
+        ref var l = ref _askLook; var own = l.Own1 - 1; if ((uint)own >= (uint)Infantry) { l = default; return; } var q = _squads[own]; var man = AskMan(q);
+        if (man < 0 || (l.First ? !Troubled(_askWatch[own], l.For) : _ask.State != AskState.Asking || _ask.Own1 != l.Own1 || _ask.For != l.For)) { l = default; return; }
+        var laid = new AskSlot { For = l.For }; var found = LayAsk(q, ref laid, ref l, now); if (found == AskFound.GoesOn) return; var first = l.First; var what = l.For; l = default;
+        if (!first) { if (found == AskFound.This && laid.What == _ask.What) AskLine(laid); return; } if (found == AskFound.Nothing) { _askAgain[own * AskKinds + (int)what] = now + Ak.Again; return; }
+        TakeAsk(HeadOf(q), BornOf(_b[man]), laid.What); _ask.Own1 = own + 1; _ask.For = what; _ask.Covered = laid.Covered; AskLine(laid); _ask.Until = now + Ak.Shown;
+        for (var k = 0; k < Infantry; k++) if (HeadOf(_squads[k]) == HeadOf(q)) _askWatch[k].NextAt = now + Ak.Squad; // those joined with it are one squad to the player
+        Log(_b[man].Id, false, Side.Humans, Choice.Report, what switch { AskFor.Pressed or AskFor.Chased => Why.Crowded, AskFor.Hurt => Why.ManyDown, AskFor.Hard => Why.Dangerous, AskFor.Crowd => Why.Crowd, _ => Why.LowAmmunition }, _ask.X, _ask.Z, -1);
     }
     private void AskLine(in AskSlot a) { _ask.X = a.X; _ask.Z = a.Z; _ask.ToX = a.ToX; _ask.ToZ = a.ToZ; _ask.Load = a.Load; _ask.Of = a.Of; }
 
@@ -166,11 +196,13 @@ public sealed partial class BattleSim
         if (HelpAt(_ask, false) != 0) { _askIgnored = 0; AskEnds(AskState.Answered); return; } if (GunsThere()) { AskEnds(AskState.Over); return; }
         if (TroubleFor(_askWatch[own], _ask.For) > 0) _ask.Calm = 0; else if (++_ask.Calm >= MathF.Max(1, Ak.Lasts)) { AskEnds(AskState.Over); return; }
         if (now >= _ask.Since + MathF.Max(Ak.Shown, Ak.Marked)) { _askIgnored = Math.Min(_askIgnored + 1, 1000); if (_ask.Of != 0) _letStand[_letStandN++ % _letStand.Length] = _ask.Of; AskEnds(AskState.Over); return; } // let pass
-        if (_ask.Calm != 0) return; var laid = new AskSlot { For = _ask.For }; if (LayAsk(q, ref laid, now, false) && laid.What == _ask.What) AskLine(laid); // the bugs move, and his line with them
+        if (_ask.Calm == 0 && _askLook.Own1 == 0) _askLook = new AskLook { Own1 = own + 1, For = _ask.For }; // the bugs move, and his line with them
     }
 
     /// <summary>The man who asked leads this squad still, on his feet.</summary>
     private bool StillAsks(Squad q) => AskMan(q) is >= 0 and var i && BornOf(_b[i]) == _ask.Who;
+    /// <summary>His place in the list, while he can ask still; -1.</summary>
+    private int Asker() => _ask.Own1 - 1 is var own && (uint)own < (uint)Infantry && StillAsks(_squads[own]) ? AskMan(_squads[own]) : -1;
 
     /// <summary>Nobody asks any more, and it is quiet for a while (asks.quiet): from the asks.ignored-th request let pass on end each doubles that, up to asks.quietMost.</summary>
     private void AskEnds(AskState state)
