@@ -444,19 +444,55 @@ public sealed unsafe class GpuContext : IDisposable
         WhileWaiting?.Invoke();
     }
 
+    // v0.3.11 (card): one-off work handed over with the next submit instead of waited for (Soon).
+    private readonly List<(Action<CommandBuffer> Record, Action After)> _soon = []; private long _soonBytes;
+    /// <summary>The most bytes <see cref="Soon"/> keeps waiting for the next submit; more than that (loading) is done at once, so it never piles up.</summary>
+    private const long MostSoon = 16L << 20;
+
+    /// <summary>
+    /// v0.3.11 (card): one-off work that fills something new (a model first seen in the middle of a war: its points, its ray meshes). With a frame on the card it is recorded
+    /// at the front of the next submit, after that submit's uploads and before everything that frame draws, so whatever is submitted from now on sees it done, and nobody
+    /// waits: before, the processor stood until the card had finished both frames it held, once for the first buffer and once more for each after it.
+    /// With nothing on the card, or much waiting already (loading), it is done and waited for at once, as it was.
+    /// </summary>
+    /// <param name="bytes">Roughly how much memory the work keeps until it is done.</param>
+    /// <param name="after">Frees what only the work needed; called once the card has finished it.</param>
+    public void Soon(long bytes, Action<CommandBuffer> record, Action after)
+    {
+        if (!AnyInFlight || _recordingFrame || _recordingOneOff || _soonBytes + bytes > MostSoon)
+        {
+            try { SubmitAndWait(record); } finally { after(); }
+            return;
+        }
+        _soon.Add((record, after)); _soonBytes += bytes;
+    }
+
+    /// <summary>v0.3.11 (card): what <see cref="Soon"/> still holds is done now. Before anything it may fill is thrown away.</summary>
+    public void FinishSoon() { if (_soon.Count > 0 && !_recordingFrame && !_recordingOneOff) SubmitAndWait(_ => { }); }
+
+    /// <summary>The waiting work into the submit's first commands (<see cref="Uploads.Record"/>, after its copies). What it needed goes when that submit has finished.</summary>
+    internal void RecordSoon(CommandBuffer commands)
+    {
+        if (_soon.Count == 0) return;
+        foreach (var (record, after) in _soon) { record(commands); Later(after); }
+        _soon.Clear(); _soonBytes = 0;
+        Sync.Memory(commands, VkPipelineStageFlags.AllCommandsBit, VkPipelineStageFlags.AllCommandsBit, VkAccessFlags.MemoryWriteBit, VkAccessFlags.MemoryReadBit | VkAccessFlags.MemoryWriteBit);
+    }
+
     /// <summary>Records one-off commands (loading, uploads, read-backs), submits them and blocks until the GPU has finished them. Every
     /// frame still on the card is finished first, so the work may touch anything a frame uses.</summary>
-    public void SubmitAndWait(Action<CommandBuffer> record) => SubmitAndWait(record, null);
+    /// <remarks>v0.3.11 (card): who asked is in the log when it holds up a frame (<see cref="Settle"/>); it said only "SubmitAndWait".</remarks>
+    public void SubmitAndWait(Action<CommandBuffer> record, [CallerFilePath] string file = "", [CallerMemberName] string member = "") => SubmitAndWait(record, null, file, member);
 
     /// <summary>
     /// Same as <see cref="SubmitAndWait(Action{CommandBuffer})"/>, but the submit also waits for
     /// <see cref="PresentSync.Wait"/> (a swapchain image being ready) and signals <see cref="PresentSync.Signal"/>
     /// (the image may be presented).
     /// </summary>
-    public void SubmitAndWait(Action<CommandBuffer> record, PresentSync? sync)
+    public void SubmitAndWait(Action<CommandBuffer> record, PresentSync? sync, [CallerFilePath] string file = "", [CallerMemberName] string member = "")
     {
         var began = System.Diagnostics.Stopwatch.GetTimestamp();
-        Settle(); // v0.2 (frames): one-off work never runs beside a frame, and its upload space is the current slot's (free once settled)
+        Settle(file, member); // v0.2 (frames): one-off work never runs beside a frame, and its upload space is the current slot's (free once settled)
         _commandBuffer.Reset();
         _commandBuffer.Begin(VkCommandBufferUsageFlags.OneTimeSubmitBit);
         _recordingOneOff = true;
@@ -493,6 +529,8 @@ public sealed unsafe class GpuContext : IDisposable
             // A lost device: keep tearing down so the error that caused it is the one reported.
             Console.Error.WriteLine($"GPU teardown: {e.Message}");
         }
+        foreach (var (_, after) in _soon) after(); // v0.3.11 (card): never recorded: only what it needed is freed
+        _soon.Clear();
         while (_later.Count > 0) _later.Dequeue().Free();
         _uploads.Dispose();
         Device.DestroyFence(_fence, null);

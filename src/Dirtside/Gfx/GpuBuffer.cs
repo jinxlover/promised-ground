@@ -23,8 +23,8 @@ public sealed unsafe class GpuBuffer : IDisposable
     }
 
     /// <summary>
-    /// Creates a device-local buffer holding <paramref name="data"/>. The copy has finished, and is visible to
-    /// vertex input and index reads, when this returns.
+    /// Creates a device-local buffer holding <paramref name="data"/>. Vertex input and index reads submitted after this returns see it
+    /// (v0.3.11: with a frame on the card the copy goes with the next submit, ahead of everything in it; <see cref="GpuContext.Soon"/>).
     /// </summary>
     public static GpuBuffer CreateStatic<T>(GpuContext gpu, ReadOnlySpan<T> data, VkBufferUsageFlags usage)
         where T : unmanaged
@@ -48,30 +48,28 @@ public sealed unsafe class GpuBuffer : IDisposable
                     Flags = VmaAllocationCreateFlags.HostAccessSequentialWriteBit | VmaAllocationCreateFlags.MappedBit,
                 },
                 out var staging, out var stagingAllocation, out var stagingInfo), "staging buffer");
+            void Free() => gpu.Allocator.DestroyBuffer(staging, stagingAllocation);
             try
             {
                 data.CopyTo(new Span<T>((void*)stagingInfo.PMappedData, data.Length));
                 Check(gpu.Allocator.FlushAllocation(stagingAllocation, ByteSize.Zero, size), "staging flush");
-
-                gpu.SubmitAndWait(commands =>
-                {
-                    commands.CopyBuffer(staging, buffer, size);
-                    commands.PipelineBarrier(
-                        VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.VertexInputBit, VkDependencyFlags.None,
-                        [
-                            new VkMemoryBarrier
-                            {
-                                SrcAccessMask = VkAccessFlags.TransferWriteBit,
-                                DstAccessMask = VkAccessFlags.VertexAttributeReadBit | VkAccessFlags.IndexReadBit,
-                            },
-                        ],
-                        [], []);
-                });
             }
-            finally
+            catch { Free(); throw; }
+            // v0.3.11 (card): in the middle of a war the copy goes with the next frame and nobody waits (GpuContext.Soon).
+            gpu.Soon((long)size.Value, commands =>
             {
-                gpu.Allocator.DestroyBuffer(staging, stagingAllocation);
-            }
+                commands.CopyBuffer(staging, buffer, size);
+                commands.PipelineBarrier(
+                    VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.VertexInputBit, VkDependencyFlags.None,
+                    [
+                        new VkMemoryBarrier
+                        {
+                            SrcAccessMask = VkAccessFlags.TransferWriteBit,
+                            DstAccessMask = VkAccessFlags.VertexAttributeReadBit | VkAccessFlags.IndexReadBit,
+                        },
+                    ],
+                    [], []);
+            }, Free);
         }
         catch
         {
@@ -88,5 +86,5 @@ public sealed unsafe class GpuBuffer : IDisposable
             throw new InvalidOperationException($"Could not create the {what}: {result}");
     }
 
-    public void Dispose() { _gpu.Settle(); _gpu.Allocator.DestroyBuffer(Buffer, _allocation); } // v0.2 (frames): a frame on the card may still use it
+    public void Dispose() { _gpu.FinishSoon(); _gpu.Settle(); _gpu.Allocator.DestroyBuffer(Buffer, _allocation); } // v0.2 (frames): a frame on the card may still use it
 }
