@@ -100,7 +100,7 @@ public sealed class Mixer
     private readonly List<float> _pitchOf = [], _jitterOf = [];
     // v0.3.10: where in its take a live loop begins (0..1); where a live one-shot was made; and a pass's nearest moment as heard (scene time), its metres then and the ears it was worked out for.
     private readonly List<float> _beginOf = [], _heardOf = [], _nearestOf = [];
-    private readonly List<Vector3> _madeAt = [], _earsOf = [];
+    private readonly List<Vector3> _madeAt = [], _earsOf = [], _wayOf = []; // _wayOf: how a pass flew when it began
     private readonly List<int> _loopStarts = [];
     private bool _begun;
     private readonly List<Voice> _voices = [];
@@ -212,7 +212,7 @@ public sealed class Mixer
 
     private void Grow(int i)
     {
-        while (_refs.Count <= i) { _refs.Add(0); _gen.Add(1); _variant.Add(0); _pitchOf.Add(1); _jitterOf.Add(0); _beginOf.Add(0); _heardOf.Add(0); _nearestOf.Add(0); _madeAt.Add(default); _earsOf.Add(default); }
+        while (_refs.Count <= i) { _refs.Add(0); _gen.Add(1); _variant.Add(0); _pitchOf.Add(1); _jitterOf.Add(0); _beginOf.Add(0); _heardOf.Add(0); _nearestOf.Add(0); _madeAt.Add(default); _earsOf.Add(default); _wayOf.Add(default); }
     }
 
     /// <summary>The take, pitch and level of the cue at <paramref name="index"/>: drawn once, when it comes.</summary>
@@ -384,7 +384,10 @@ public sealed class Mixer
         return (c.At + after + Spatial.Delay(metres), metres);
     }
 
-    /// <summary>True while the loop is starting or sounding.</summary>
+    /// <summary>v0.3.10: something that flew one way flies another now, further off it than passes.turned (degrees). One that stands still has turned nowhere.</summary>
+    private bool TurnedOff(Vector3 was, Vector3 now) => Vector3.Dot(was, now) < MathF.Cos(Math.Clamp(_data.Passes.Turned, 1f, 180f) * (MathF.PI / 180f)) * was.Length() * now.Length();
+
+    /// <summary>True while the loop is starting or sounding; of a one-shot that rides (<see cref="Ride"/>): while it is still to come or is heard.</summary>
     public bool Sounding(LoopHandle h) => Holds(h);
 
     private void Release(int index)
@@ -617,6 +620,7 @@ public sealed class Mixer
                 // its way: that is worked out afresh each block until it starts. The recording runs at its own speed whatever the game's, so it starts later in a faster game.
                 (_heardOf[index], _nearestOf[index]) = Nearest(c, l.Position);
                 _earsOf[index] = l.Position;
+                _wayOf[index] = c.Velocity;
                 var (take, pitch, _) = VariationOf(index);
                 arrival = _heardOf[index] - _bank.Get(c.Def.Group, take).PeakAt / pitch * rate;
                 if (rate >= _data.Passes.MostRate)
@@ -758,13 +762,13 @@ public sealed class Mixer
         {
             Array.Clear(_copies);
             foreach (var v in _voices)
-                if (!v.Stopping && v.Layer == 0 && !v.Cue.Def.Loop)
+                if (!Ending(v) && v.Layer == 0 && !v.Cue.Def.Loop)
                     _copies[v.GroupId]++;
             loudness /= 1f + _data.Rarity * _copies[mine];
         }
         foreach (var v in _voices)
         {
-            if (v.Stopping || v.Layer != 0 || v.Cue.Def.Loop)
+            if (Ending(v) || v.Layer != 0 || v.Cue.Def.Loop)
                 continue;
             if (group && v.Cue.Def.Group != def.Group)
                 continue;
@@ -787,10 +791,21 @@ public sealed class Mixer
         var gives = same is not null && sameLeast <= loudness ? same : lower;
         if (gives is null)
             return false;
-        gives.Stopping = true;
+        // v0.3.10: what goes along with something (a pass, a fall) is long and in the middle of it: it fades, as when its craft turns. Anything else is gone within the block.
+        if (gives.Cue.Rides)
+        {
+            foreach (var v in _voices)
+                if (v.CueIndex == gives.CueIndex)
+                    v.FadeTo = 0f;
+        }
+        else
+            gives.Stopping = true;
         Stats.Stolen++;
         return true;
     }
+
+    /// <summary>v0.3.10: it is on its way out, and takes nobody's room any more: it stops in this block, or it fades (a ride that was stopped or gave way).</summary>
+    private static bool Ending(Voice v) => v.Stopping || v.FadeTo <= 0f;
 
     // ---- The ducking bus
 
@@ -860,8 +875,9 @@ public sealed class Mixer
         if (pass && v.Layer == 0)
         {
             var heard = _heardOf[v.CueIndex];
-            // Turned away before it got here? Asked of the ears as they were when it started, so moving the camera never ends a pass.
-            if (t0 < heard && MathF.Abs(Nearest(c, _earsOf[v.CueIndex]).Heard - heard) > _data.Passes.Turned)
+            // Turned away before it got here? Asked of the way it flies, not of the clock: one that brakes for its drop is late and still goes by. Only when it is so late that the recording
+            // doesn't fit any more does that end it too, asked of the ears as they were when it started, so moving the camera never ends a pass.
+            if (t0 < heard && (TurnedOff(_wayOf[v.CueIndex], c.Velocity) || MathF.Abs(Nearest(c, _earsOf[v.CueIndex]).Heard - heard) > _data.Passes.Slips))
                 v.FadeTo = 0f;
             if (v.FadeTo > 0f && distance <= _data.Duck.Within && MathF.Abs(t0 - heard) <= _data.Passes.DuckAround && (AircraftLevel > 0f || c.Def.Category != SoundCategory.Aircraft)) // never for a pass the player has turned off
                 HoldDucks();

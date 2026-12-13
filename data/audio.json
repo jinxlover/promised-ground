@@ -25,9 +25,10 @@
     "pitchMost": 1.5
   },
   "passes": {
-    "_": "v0.3.10. A sound with \"pass\" is a whole recording of something going by. It starts early, so its loudest moment meets the moment the craft's nearest point is heard. fade: seconds it fades over when the craft turns away or is hit, or when it joins late. turned: if the nearest moment slips by more than this many seconds, the craft has turned away. mostRate: from this game speed on none are played. duckAround: seconds before and after the nearest moment in which the battle steps back for it (\"duck\", when it passes within duck.within).",
+    "_": "v0.3.10. A sound with \"pass\" is a whole recording of something going by. It starts early, so its loudest moment meets the moment the craft's nearest point is heard. fade: seconds it fades over when the craft turns away or is hit, or when it joins late. turned: the craft has turned away once it flies this many degrees off the way it flew when its recording began. slips: if its nearest moment comes this many seconds earlier or later than it was begun for (it brakes, or speeds up), the recording ends too. mostRate: from this game speed on none are played. duckAround: seconds before and after the nearest moment in which the battle steps back for it (\"duck\", when it passes within duck.within).",
     "fade": 0.3,
-    "turned": 0.5,
+    "turned": 35,
+    "slips": 1.5,
     "mostRate": 4,
     "duckAround": 1
   },
@@ -777,8 +778,8 @@
     "sparrow_idle": {"takes": "sparrow_idle", "cat": "aircraft", "db": -18, "ref": 25, "loop": true},
     "sparrow_start": {"takes": "sparrow_start", "cat": "aircraft", "db": -18, "ref": 25, "pitch": 0.5, "vol": 1.0, "max": 4, "class": 2},
     "sparrow_takeoff": {"takes": "sparrow_takeoff", "cat": "aircraft", "db": -20, "ref": 60, "pitch": 0.5, "vol": 1.0, "max": 4, "class": 1},
-    "sparrow_pass_low": {"takes": "sparrow_pass_low", "cat": "aircraft", "db": -14, "ref": 90, "pitch": 0.5, "vol": 1.0, "max": 2, "class": 1, "pass": true},
-    "sparrow_pass_high": {"takes": "sparrow_pass_high", "cat": "aircraft", "db": -15, "ref": 90, "pitch": 0.5, "vol": 1.0, "max": 2, "class": 1, "pass": true},
+    "sparrow_pass_low": {"takes": "sparrow_pass_low", "cat": "aircraft", "db": -14, "ref": 90, "pitch": 0.5, "vol": 1.0, "max": 4, "class": 1, "pass": true},
+    "sparrow_pass_high": {"takes": "sparrow_pass_high", "cat": "aircraft", "db": -15, "ref": 90, "pitch": 0.5, "vol": 1.0, "max": 4, "class": 1, "pass": true},
     "sparrow_climb": {"takes": "sparrow_climb", "cat": "aircraft", "db": -15, "ref": 90, "pitch": 0.5, "vol": 1.0, "max": 4, "class": 1},
     "sparrow_land": {"takes": "sparrow_land", "cat": "aircraft", "db": -14, "ref": 40, "pitch": 0.5, "vol": 1.0, "max": 4, "class": 2},
     "sparrow_stop": {"takes": "sparrow_stop", "cat": "aircraft", "db": -15, "ref": 25, "pitch": 0.5, "vol": 1.0, "max": 4, "class": 2},
