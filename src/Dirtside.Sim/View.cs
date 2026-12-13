@@ -148,7 +148,9 @@ public struct BodyView
     /// <summary>Build 5 (C0): broken, running in panic: no selection circle under him, and he can't be selected, split off or ordered until he steadies.</summary>
     public bool Broken;
     /// <summary>Build 5 (the Sower; sower W3): on a Sower's truck (<see cref="Look"/> 1), the rockets in its rack and how far its legs are down (0 up .. 255 down, as they move).
-    /// The rack's turn and elevation are <see cref="AimYaw"/> and <see cref="AimPitch"/>. 0 on every other body.</summary>
+    /// The rack's turn and elevation are <see cref="AimYaw"/> and <see cref="AimPitch"/>.
+    /// v0.3.10, a Rocket bug (Role.Snuffer): Rockets is its missiles: the low three bits how many it has, the other five how far the next has grown (0: none is growing, else 1 to 31).
+    /// Legs is the stem that fires (0 to 3), or, dead, 1 when it died with its stems up. 0 on every other body.</summary>
     public byte Rockets, Legs;
 
     // ---- v0.1.2 (C0). Defaults change nothing; the track named fills each.

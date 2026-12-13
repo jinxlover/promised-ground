@@ -236,7 +236,7 @@ G, R and SSE numbers are files in the USC Gold, Red and Sunset libraries. File n
 | `fire_bomb_near` | 5 | 5 | A | Burst that turns into a rolling whoof | Real: SSE Napalm bomb explosion, R29-26; model for more |
 | `fire_bomb_far` | 3 | 5 | A | The same, far | Real: as above |
 | `fire_strip` | 2 | 24 loop | C | The burning line | Real: Red Fire, SSE FIRE, napalm burning |
-| `smoke_pop` | 4 | 1.5 | D | Each smoke tin opens | Real: SSE carbon dioxide blasts |
+| `smoke_load_pop` (planned as `smoke_pop`, which is an older sound of ours) | 4 | 1.5 | D | Each smoke tin opens | Real: SSE carbon dioxide blasts |
 | `clinker_drop` (critic, new) | 4 | 1.5 | B | Any aircraft throws out hot clinker: flap, a rattle of iron, a breath of fire | Real: Red METAL, SSE metal clicks, R28-07 big blasts of air |
 | `smoke_run` | 2 | 20 loop | E | The tins hissing | Real: SSE acetylene hiss, R17-35 |
 | `rocket_leave` | 5 | 1.8 | B | A rocket leaves the rail (Sparrow and Billygoat) | Real: Freesound 854476, 840511, SSE small rocket launch |
