@@ -21,10 +21,9 @@
 - **The soft white mark, 3 m wide, round a spent missile,** and one where it fired: the ground has no white layer to paint. The salt that is seen is the model's own.
 - **The act `Work`** (treading salt into the ash at home) is made, but the rules never ask for it. It lies in wait or grows missiles instead.
 - **The seven loads of our aircraft** in `FxRounds.ModelOf` are picture's (89). Their models aren't in `assets` yet.
-- **A missile turns onto its way at once** as it leaves (at least 34 degrees up), though its stalk stands at 85. Letting it rise first and then turn would change what it can hit, so the owner should see it first.
 
 ## Changed in the rules
-A missile now leaves from the tip of the stalk that fires (`StalkTip`). Before, it left from the bug's middle, 5 m up. Three new numbers in `tactics.json` (`tipBack`, `tipUp`, `tipApart`), measured on the launch clips at 0.8 s: the nose is 0.8 m behind the middle, 4.5 m up, the stalks half a metre apart. Its speed, way and turning are as they were.
+A missile now leaves from the tip of the stalk that fires (`StalkTip`). Before, it left from the bug's middle, 5 m up. Three new numbers in `tactics.json` (`tipBack`, `tipUp`, `tipApart`), measured on the launch clips at 0.8 s: the nose is 0.8 m behind the middle, 4.5 m up, the stalks half a metre apart. It leaves along the stalk and bends over at its own turn rate: see "Where the numbers fight" in `v0310-rocket-bug.md`.
 
 ## Changed in shared files
 `FxRounds.cs` (hooks, the model), `EffectsPart.cs` (partial, two cases), `CrowdPart.cs` (two models, one call, `Prop` takes a scale), `CrowdLive.Bugs.cs` (one test), `TrenchWorks.cs` (`Burnt`), `Picture.cs` (one call), `BattleSim.War.Snuffer.cs` (`SnufferView`), `BattleSim.War.Darts.cs` (`LetGo`), `V0310Data.cs`, `tactics.json`, `RoundsLookData.cs`, `planet.json`, `settings.json`.
