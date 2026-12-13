@@ -16,7 +16,7 @@ Branch `upstairs/v0311-load`. The owner: *"the game i checked it out is laggin a
 **Grown since v0.3.8:** models' pictures 514 to 664 MB, models 188 to 226, sounds 495 files to 803, clips 660 to 893; clips a soldier 136 to 187 (204 for a rifleman).
 
 ## What changed (same picture, nothing left out)
-- **Spheres** (`Crowd/BodySpan.cs`): many points at once. Compared with the old sums on 61 kinds: no difference (for five of the first-person bodies 40 clips each).
+- **Spheres** (`Crowd/BodySpan.cs`): many points at once. Compared with the old sums on 61 kinds: no difference (for six of the eight first-person bodies only their first 40 clips).
 - **Bodies** made beside the land (`CrowdAhead`). A clip is read once. Bodies with the same poses share them: 221 MB instead of 593, here and on the card.
 - **Pictures** unpacked on every thread while the main one sends them, four sets a submit (`PicturesAhead`, `MeshPass.LoadSets`). Own PNG reader (`PngFast`), twice as fast as stb: the same pixels on all 930 pictures; what it doesn't know goes to stb.
 - **Kept on the card between battles:** materials and models' sets (`Gfx/CardKeep.cs`). What the new battle didn't ask for goes once it stands, or sooner if memory runs short.
