@@ -6,7 +6,7 @@ Plan: `docs/v0310/20-aircraft-plan.md` section 6. Files: `War/BattleSim.War.Snuf
 ## What happens
 | When | What |
 |---|---|
-| Grown | At the Great Comb only, 480 s, 80 iron, 120 copper, 80 coal, 500 food, while a Hearth stands, three alive at most. With an ordinary household. The computer Hive grows its first once its bugs have seen an aircraft, the next after 600 s |
+| Grown | At the Great Comb only, 480 s, 80 iron, 120 copper, 80 coal, 500 food, while a Hearth stands, three alive at most. With an ordinary household. The computer Hive grows its first 480 s after its bugs first saw an aircraft, the next after 600 s |
 | Sent | The computer puts it 225 m behind the nearest of ours it knows, on the side of the place nearest to where aircraft passed most, never out of its psy reach. Its household is in no attack, scouting or founding, and goes by no tunnel |
 | Told to attack | It stays 225 m behind its household's goal, or where it is |
 | It stands still | Digs in, listens. Feels an engine within 900 m (1,200 at night), not one under 15 m that is further than 250 m off, nor one behind a hill. Stems up; it fires within 700 m, not under 60 m |
@@ -52,4 +52,4 @@ Known Rocket bugs and launches on our maps (panel 46 RocketMarks, the Mast hears
 
 ## Checked
 Release build: 0 errors, 18 warnings, as on main. The number check names the same old faults as main. `Dirtside.Tool save --faults` names the one old fault (`s_postsFull`). **Not run:** tests, the game, saving and loading with a dart in the air, anything online.
-**Cost a tick:** nothing without a Rocket bug but a look twice a second through the aircraft in the air. With three: each looks at 64 aircraft five times a second; each dart at 64 aircraft a tick, and at the fires and the ground between five times a second.
+**Cost a tick:** nothing without a Rocket bug but a look twice a second through the aircraft in the air. With three: each looks at 64 aircraft five times a second; each dart at 64 aircraft a tick, and at the fires and the ground between five times a second. Lower than the tallest building, a dart also looks at every building, about four times a tick; higher up at none.

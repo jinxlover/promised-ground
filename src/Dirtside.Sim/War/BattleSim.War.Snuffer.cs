@@ -29,13 +29,12 @@ public sealed partial class BattleSim
 {
     private SnuffState[] _snuff = [];
     private readonly ScaldSpot[] _scald = new ScaldSpot[8];
-    /// <summary>The living Rocket bugs' bodies.</summary>
-    [Save.Made("found again from the bodies every second")] private readonly int[] _snuffers = new int[32];
-    [Save.Made("found again with them")] private int _snufferN;
+    /// <summary>The living Rocket bugs' bodies: found again once a second (StepDarts) and when one is raised (RaiseHouse).</summary>
+    private readonly int[] _snuffers = new int[32]; private int _snufferN;
     /// <summary>By aircraft: the tick + 1 at which the bugs last saw or felt it in the air (0: never).</summary>
     private readonly int[] _craftSeen = new int[MostCraft];
-    /// <summary>What the Hive knows of our sky: where it has seen aircraft, the later the heavier; and when it last grew a Rocket bug (tick + 1, 0 never).</summary>
-    private bool _airSeen; private float _airX, _airZ; private int _snufferRaised;
+    /// <summary>What the Hive knows of our sky: where it has seen aircraft, the later the heavier; when it first did, and when it last grew a Rocket bug (ticks + 1, 0 never).</summary>
+    private bool _airSeen; private float _airX, _airZ; private int _airSince, _snufferRaised;
 
     private BattleData.SnufferData Sn => _d.Snuffer;
 
@@ -60,7 +59,7 @@ public sealed partial class BattleSim
     /// <summary>Rocket bugs alive now, with those waiting in every place's queue.</summary>
     private int SnuffersAlive()
     {
-        FindSnuffers(); var n = _snufferN; foreach (var p in _hive.Places) for (var q = 0; q < p.QueueN && q < p.Queue.Length; q++) if (p.Queue[q] / 1000 == NestSnuffer) n++; return n;
+        var n = 0; for (var k = 0; k < _snufferN; k++) if (SnufferLives(_snuffers[k])) n++; foreach (var p in _hive.Places) for (var q = 0; q < p.QueueN && q < p.Queue.Length; q++) if (p.Queue[q] / 1000 == NestSnuffer) n++; return n;
     }
 
     // ---- Growing one
@@ -76,7 +75,7 @@ public sealed partial class BattleSim
     {
         var m = _hive; var w = _w!; if (!_airSeen || SnufferKind < 0 || m.Places.Count == 0 || _snufferRaised > 0 && (_tick + 1 - _snufferRaised) * Dt < Sn.Every || NestMakeOf(NestSnuffer) is not { } make || !CanPay(Side.Bugs, make.Cost)) return false;
         var p = m.Places[0]; var size = _d.Household.Size; var total = 0; foreach (var q in m.Places) if (q.State == HivePlace.Standing) total += q.Bugs;
-        if (p.State != HivePlace.Standing || w.Hive.Ruin || (_tick - p.LastRaise) * Dt < make.Seconds || p.Bugs + size > p.Room || total + size > _d.Hive.Most || SnufferMakeWhy(0).Length > 0) return false;
+        if (p.State != HivePlace.Standing || w.Hive.Ruin || (_tick + 1 - _airSince) * Dt < make.Seconds /* its first is grown from when an aircraft was first seen: the ordinary households start the place's own clock (LastRaise) again long before this */ || p.Bugs + size > p.Room || total + size > _d.Hive.Most || SnufferMakeWhy(0).Length > 0) return false;
         var at = FreeHouse(); if (at < 0) return false; var spot = SpotFor(0, at); Pay(Side.Bugs, make.Cost); var got = RaiseNest(size, SeamFor(), spot.X, spot.Y, -1, NestSnuffer); if (got < 0) { PayBack(Side.Bugs, make.Cost); return false; }
         var h = _houses[got]; m.Seat.Forget(got); m.PlaceOf[got] = 0; SetDoing(got, HiveMind.Home); m.Wild[got] = false; m.Cut[got] = -1; if (PlaceAwake(got)) h.Awake = true;
         p.LastRaise = _tick; p.Bugs += h.Able; p.Nests++; m.Raised++; m.PaidNests++; for (var i = h.First; i < h.First + h.Used; i++) m.Grown[_b[i].Shell]++;
@@ -107,7 +106,7 @@ public sealed partial class BattleSim
             ref readonly var c = ref _craft[k]; if (c.Number == 0 || !Aloft(c)) continue; var reach = Bp.SeesCraft * (LitAt(c.X, c.Z) ? 1 : 1 + (Math.Clamp(Bp.SeesCraftNight, 0, 1) - 1) * _dark); var seen = false;
             for (var n = 0; n < _snufferN && !seen; n++) { var i = _snuffers[n]; seen = SnufferLives(i) && Linked(_houses[_b[i].Group]) && Feels(_b[i].X, _b[i].Z, c); }
             foreach (var h in _houses) { if (seen) break; if (h.Used == 0 || h.Able == 0 || !Linked(h) || Dist(h.X, h.Z, c.X, c.Z) > reach) continue; seen = !HillBetween(h.X, _g.Drawn(h.X, h.Z) + 2, h.Z, c.X, c.Y, c.Z); }
-            if (!seen) continue; _craftSeen[k] = (int)_tick + 1; if (!_airSeen) { _airSeen = true; _airX = c.X; _airZ = c.Z; } else { _airX += (c.X - _airX) * 0.02f; _airZ += (c.Z - _airZ) * 0.02f; }
+            if (!seen) continue; _craftSeen[k] = (int)_tick + 1; if (!_airSeen) { _airSeen = true; _airSince = (int)_tick + 1; _airX = c.X; _airZ = c.Z; } else { _airX += (c.X - _airX) * 0.02f; _airZ += (c.Z - _airZ) * 0.02f; }
         }
     }
     private bool Linked(Household h) => (uint)h.I < (uint)_hive.Cut.Length && _hive.Cut[h.I] < 0 && !_hive.Wild[h.I];

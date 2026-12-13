@@ -75,12 +75,16 @@ public sealed partial class BattleSim
         }
     }
 
+    /// <summary>The height of the tallest kind of building: a dart above it looks at none of them.</summary>
+    private float Tallest { get { if (_tallest == 0) foreach (var d in _d.Buildings) _tallest = MathF.Max(_tallest, d.Height); return _tallest; } }
+    [Save.Made("worked out from the data when first asked")] private float _tallest;
+
     /// <summary>Whether its way, up to part of it, goes into the ground or a building, and where.</summary>
     private bool Lands(Vector3 from, Vector3 to, float part, out Vector3 at)
     {
         var n = Math.Max(1, (int)(Vector3.Distance(from, to) / 3)); var list = _w!.Buildings; for (var j = 1; j <= n; j++)
         {
-            var t = part * j / n; at = from + (to - from) * t; var floor = _g.Drawn(at.X, at.Z); if (at.Y <= floor) { at.Y = floor; return true; }
+            var t = part * j / n; at = from + (to - from) * t; var floor = _g.Drawn(at.X, at.Z); if (at.Y <= floor) { at.Y = floor; return true; } if (at.Y - floor > Tallest) continue;
             for (var s = 0; s < list.Count; s++) { var o = list[s]; if (o.Ruin || o.Built <= 0) continue; var kind = KindOf(o); var r = MathF.Min(kind.HalfWide, kind.HalfDeep); if (MathF.Abs(o.X - at.X) < r && MathF.Abs(o.Z - at.Z) < r && at.Y < floor + kind.Height) return true; }
         }
         at = to; return false;
