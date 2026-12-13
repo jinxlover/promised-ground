@@ -12,8 +12,8 @@ namespace Dirtside.Play;
 // Online the host has to answer first: T waits for it (interface.json craft.ask), and the view changes only when the gun is really in hand. Nothing is allocated in a frame: the words are made when a number changes.
 public sealed partial class DirectPart
 {
-    /// <summary>The Number of the aircraft whose gun is in hand, and of the one asked for and not answered yet (0 none); how long it may still take, and what the rules said last before it was asked.</summary>
-    private int _air, _airAsk; private float _airTill; private string _airOld = "";
+    /// <summary>The Number of the aircraft whose gun is in hand, and of the one asked for and not answered yet (0 none).</summary>
+    private int _air, _airAsk;
     private Vector3 _airTurnA, _airTurnB; // its yaw, nose and roll a tick ago and now: the picture turns it between the two
     private const int Cannon = 22; // a happening's What: a round of the 30 mm (docs/ONLINE.md 16.1)
 
@@ -24,35 +24,34 @@ public sealed partial class DirectPart
         {
             if (hand.Chosen == 0 || c.Pick(input.Mouse, 18) is >= 0 and var under && Find(c, under, out var b) && b.Side == Side.Humans || !input.OverPanel && c.Ground(input.Mouse) is { } ground && GunOrNestAt(c, ground) >= 0) return false; number = hand.Chosen; // a man or a gun of ours under the mouse goes first
         }
-        _airAsk = number; _airTill = MathF.Max(0.5f, InterfaceData.Now.Craft.Ask); _airOld = c.Battle.Steering().Why; AirAsks(c, 0); return true;
+        _airAsk = number; Asks(c); AirAsks(c, 0); return true;
     }
 
     /// <summary>Asks for the gun, each frame until the rules have answered: at once here, after a round trip online.</summary>
     private void AirAsks(PlayContext c, float dt)
     {
         if (c.War is not { } war || !CraftHand.Find(c, war, _airAsk, out var a)) { AirNot(c, "Nobody there"); return; }
-        _yaw = Wrap(a.Yaw + a.GunYaw); _pitch = AirPitch(a.GunPitch); c.Battle.Steer(new Sim.Steer(-1, Vector2.Zero, _yaw, _pitch, SteerKeys.None, a.ToX, a.ToZ, 1, _airAsk)); var now = c.Battle.Steering(); _airTill -= dt;
-        if (now.Craft == _airAsk)
+        _yaw = Wrap(a.Yaw + a.GunYaw); _pitch = AirPitch(a.GunPitch); c.Battle.Steer(new Sim.Steer(-1, Vector2.Zero, _yaw, _pitch, SteerKeys.None, a.ToX, a.ToZ, 1, _airAsk)); var now = c.Battle.Steering();
+        if (now.Craft == _airAsk && _old <= 0)
         {
             _now = now; _air = _airAsk; _airAsk = 0; _view = DirectView.First; c.Direct = _view; c.DirectBody = -1; _tremble = _hit = _kill = 0; Scoped = false; _airTurnA = _airTurnB = new(a.Yaw, a.Nose, a.Roll); c.Deeds.Did("direct"); return;
         }
-        var fresh = c.Battle is not Net.RemoteWar || now.Why != _airOld || _airTill < InterfaceData.Now.Craft.Ask / 2; /* online the words may still be those of the last time */ if (now.Why is { Length: > 0 } why && fresh) AirNot(c, why); else if (_airTill <= 0) AirNot(c, "No answer");
+        if (Refused(c, now, dt) is { } why) AirNot(c, why);
     }
-    private void AirNot(PlayContext c, string why) { _airAsk = 0; c.Battle.Steer(new Sim.Steer(-1, Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 0)); Say(why); }
-    private void AirLeave(PlayContext c, string why) { _air = 0; Flight.AirPart.HiddenCraft = 0; Leave(c, why); }
+    private void AirNot(PlayContext c, string why) { _airAsk = 0; NotTaken(c, why); }
     private static float AirPitch(float pitch) => float.IsFinite(pitch) ? Math.Clamp(pitch, -1.4f, 0.5f) : -0.3f;
 
     /// <summary>Steer, first, once a frame: the gun in hand takes the mouse and every key but the game's own. False: no aircraft is in hand, or asked for, and the rest of Steer goes on.</summary>
     private bool AirHeld(PlayContext c, PlayInput input, string key, float dt)
     {
         if (_air == 0) { if (_airAsk == 0) return false; if (input.Take("Escape")) { AirNot(c, "Cancelled"); return false; } AirAsks(c, dt); return _air != 0; }
-        _now = c.Battle.Steering(); if (_now.Craft != _air) { AirLeave(c, _now.Why is { Length: > 0 } why ? why : "Left direct control"); return true; }
-        if (input.Take(key)) { if (_view == DirectView.Shoulder) { AirLeave(c, ""); return true; } _view = DirectView.Shoulder; c.Direct = _view; Hand?.Camera.MarkCut(); } if (input.Take("Escape")) { AirLeave(c, ""); return true; }
+        _now = c.Battle.Steering(); if (_now.Craft != _air) { Leave(c, _now.Why is { Length: > 0 } why ? why : "Left direct control"); return true; }
+        if (input.Take(key)) { if (_view == DirectView.Shoulder) { Leave(c, ""); return true; } _view = DirectView.Shoulder; c.Direct = _view; Hand?.Camera.MarkCut(); } if (input.Take("Escape")) { Leave(c, ""); return true; }
         var st = Data(c); Keys(c.Map); var per = st.Mouse * MathF.PI / 180 * _fov / MathF.Max(1, st.Fov) * (c.Prefs is { } pf ? pf.LookSpeed / 100 : 1); _yaw = Wrap(_yaw - input.MouseMoved.X * per); _pitch = AirPitch(_pitch - input.MouseMoved.Y * per * (c.Prefs is { InvertLook: true } ? -1 : 1));
         Scoped = input.RightDown; var keys = (input.LeftDown ? SteerKeys.Fire : SteerKeys.None) | (Scoped ? SteerKeys.Scope : SteerKeys.None);
         input.LeftPressed = input.LeftReleased = input.RightPressed = input.RightReleased = false; input.Wheel = 0; input.MiddleDown = false; input.OverPanel = true; input.Held.Remove(_kForward); input.Held.Remove(_kLeft); input.Held.Remove(_kBack); input.Held.Remove(_kRight);
         var p = input.Pressed; var hide = c.Map["hide"]; for (var i = p.Count - 1; i >= 0; i--) if (Array.IndexOf(Through, p[i]) < 0 && p[i] != hide) p.RemoveAt(i);
-        c.Battle.Steer(new Sim.Steer(-1, Vector2.Zero, _yaw, _pitch, keys, _now.LandX, _now.LandZ, (byte)_view, _air)); _now = c.Battle.Steering(); if (_now.Craft != _air) AirLeave(c, _now.Why is { Length: > 0 } ended ? ended : "Left direct control"); return true;
+        c.Battle.Steer(new Sim.Steer(-1, Vector2.Zero, _yaw, _pitch, keys, _now.LandX, _now.LandZ, (byte)_view, _air)); _now = c.Battle.Steering(); if (_now.Craft != _air) Leave(c, _now.Why is { Length: > 0 } ended ? ended : "Left direct control"); return true;
     }
 
     /// <summary>Place: the camera over the gun's ball, looking where he looks, the aircraft itself not drawn (its shadow is); or behind and above it, turning with the look. On the aircraft as it is drawn now, between two ticks.</summary>

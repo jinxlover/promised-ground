@@ -72,10 +72,10 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
     public void Steer(PlayContext c, PlayInput input)
     {
         var dt = Math.Clamp(input.Dt, 0, 0.1f); if (_saidFor > 0) _saidFor -= dt; if (_tremble > 0) _tremble = MathF.Max(0, _tremble - dt * 3); if (_hit > 0) _hit -= dt; if (_kill > 0) _kill -= dt; if (_flung > 0) _flung -= dt; _mouse = input.Mouse;
-        if (Hand is { } hand) hand.Grabbing = false; var key = c.Map["direct"]; if (AirHeld(c, input, key, dt)) return; // v0.3.10 (v0310-hand, DirectPart.Air.cs): an aircraft's gun in hand
+        if (Hand is { } hand) hand.Grabbing = false; var key = c.Map["direct"]; AnswersAge(c, dt); if (AirHeld(c, input, key, dt)) return; // v0.3.10 (v0310-hand, DirectPart.Ask.cs, DirectPart.Air.cs): an aircraft's gun in hand
         if (_view == DirectView.None)
         {
-            if (!c.BugsPlayed /* v0.2.1: no direct control of bugs */ && !input.Ctrl && !input.Alt && !c.BarOpen && !c.MakeLetters /* v0.3.4 (v034-hand, B29): a making building in hand makes on T */ && input.Pressed.Contains(key)) { input.Take(key); if (!AirEnter(c, input)) /* v0.3.10 (v0310-hand) */ Enter(c, input); }
+            if (!c.BugsPlayed /* v0.2.1: no direct control of bugs */ && !input.Ctrl && !input.Alt && !c.BarOpen && !c.MakeLetters /* v0.3.4 (v034-hand, B29): a making building in hand makes on T */ && input.Pressed.Contains(key)) { input.Take(key); if (_airAsk != 0 || _manAsk >= 0 || AirEnter(c, input)) return; /* v0.3.10 (v0310-hand): still asking, or it is an aircraft's: AirHeld goes on with it */ Enter(c, input); } else ManHeld(c, input, dt); // v0.3.10 (v0310-hand): online: whom he pressed T on, until the host has answered
             if (_view == DirectView.None) return;
         }
         _now = c.Battle.Steering();
@@ -342,8 +342,14 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
         if (id < 0 && c.ChosenMan >= 0 && Find(c, c.ChosenMan, out var man) && man.Side == Side.Humans) id = c.ChosenMan; // Build 5 (gaps; item 24): loose men in hand: T takes one of them
         if (id < 0) foreach (var g in c.Chosen) { id = Member(c, g); if (id >= 0) break; }
         if (id < 0) { Say("Select a man, squad or vehicle"); return; }
+        if (c.Battle is Net.RemoteWar) { ManAsk(c, id); return; } // v0.3.10 (v0310-hand, DirectPart.Ask.cs): the host answers later
         c.Battle.Steer(new Sim.Steer(id, Vector2.Zero, Find(c, id, out var b) ? b.Yaw : 0, 0, SteerKeys.None, (float)b.X, (float)b.Z, 1)); var now = c.Battle.Steering();
-        if (now.Body < 0) { Say(now.Why.Length > 0 ? now.Why : "He can't be driven"); return; }
+        if (now.Body < 0) { Say(now.Why.Length > 0 ? now.Why : "He can't be driven"); return; } TakenInHand(c, now);
+    }
+
+    /// <summary>The rules gave him this body: the view goes to it.</summary>
+    private void TakenInHand(PlayContext c, in SteerNow now)
+    {
         _now = now; Adopt(c, now.Body, false); _view = _ride is Ride.GunTank or Ride.Truck or Ride.Pit ? DirectView.Aim : DirectView.First; _tremble = 0; c.Direct = _view; c.DirectBody = _body; c.Deeds.Did("direct");
         if (_view == DirectView.Aim) { _aim = _eye + new Vector2(MathF.Sin(_yaw), MathF.Cos(_yaw)) * MathF.Max(now.Least * 1.5f, 200); c.Go(_eye, Math.Clamp(now.Reach * 2.4f, 300, 2200)); }
     }
@@ -358,7 +364,7 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
     /// <summary>Back to commanding: the rules let go, the camera goes back to the commander's view looking at where the body was.</summary>
     private void Leave(PlayContext c, string why)
     {
-        Unshake(); _tremble = 0; if (_body >= 0 || _view != DirectView.None) c.Battle.Steer(new Sim.Steer(-1, Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 0));
+        Unshake(); _tremble = 0; if (_body >= 0 || _view != DirectView.None) c.Battle.Steer(new Sim.Steer(-1, Vector2.Zero, 0, 0, SteerKeys.None, 0, 0, 0)); _air = _airAsk = 0; _manAsk = -1; Flight.AirPart.HiddenCraft = 0; LetGoOnline(c, false); // v0.3.10 (v0310-hand)
         _view = DirectView.None; _body = _index = _group = _gunner = _thrown = _taken = -1; _menN = _ghostN = 0; _ordering = _crouch = _prone = false; Scoped = false; _eyepiece = 0; _at = default; _fov = Data(c).Fov; _edge = SteerKeys.None; _now = SteerNow.Nobody;
         c.Direct = DirectView.None; c.DirectBody = -1; Crowd.CrowdPart.HiddenBody = -1; Crowd.HeldView.Hands.On = false; _kick = _shake = default; _eyeH = float.NaN; _kill = 0; if (why.Length > 0) Say(why);
     }
