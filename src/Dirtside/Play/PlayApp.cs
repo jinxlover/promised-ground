@@ -209,7 +209,7 @@ public sealed partial class PlayApp : IKeysHost
             GameLog.Say(Area.Game, $"Settings: {System.Text.Json.JsonSerializer.Serialize(Settings)}"); GameLog.Say(Area.Game, $"Battle: {Setup}"); _want = Setup; _first = Setup with { Replay = null }; var watch = _clock; watch.Restart(); var last = 0.0; _script?.Attach(this, _window);
             while (!_window.ShouldClose)
             {
-                Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = _frameBegan = now; _realDt = Math.Clamp(real, 0, 0.5f); _dt = _script is null or { Long: true } or { RealTime: true } ? Math.Clamp(real, 0, 0.1f) : 1 / 60f; _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
+                Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = _frameBegan = now; if (_gaveAt > 0) { _tail += (Math.Clamp(now - _gaveAt - _aside, 0, 0.034) - _tail) * 0.1; _gaveAt = 0; } /* v0.3.11 (frame): up to this very reading, the window's messages with it */ _realDt = Math.Clamp(real, 0, 0.5f); _dt = _script is null or { Long: true } or { RealTime: true } ? Math.Clamp(real, 0, 0.1f) : 1 / 60f; _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
                 if (_script is not null) Wait(); // v0.1.3 (perf): a script reads the battle; never while fast time steps it beside the card
                 if (_c is not null && _script is not null && !_script.Before()) break; var size = _script?.Size ?? _window.FramebufferSize;
                 if (size.X <= 0 || size.Y <= 0 || _script is null && _window.IsIconified)
@@ -218,7 +218,7 @@ public sealed partial class PlayApp : IKeysHost
                     lock (_warLock) { Wait(); FrameOnline(); if (_c is { } c) _sound?.Frame(_time, 0, true, c.Camera, 1.6f); } if (_swapchain.IsUsable) _swapchain.Rebuild(0, 0); _script?.Skipped(); if (_script is null) Glfw.WaitEventsTimeout(0.1); last = watch.Elapsed.TotalSeconds; continue;
                 }
                 if ((!_swapchain.IsUsable || _swapchain.Width != size.X || _swapchain.Height != size.Y) && !_swapchain.Rebuild(size.X, size.Y)) { Glfw.WaitEventsTimeout(0.05); continue; }
-                lock (_warLock) { Work(); Worked(); } if (_script is not null) { Wait(); _script.After(); } /* v0.3.6 (contract, D02): the script reads the war only after the step ahead is done */ if (_script is null) { if (_gaveAt > 0) { _tail += (Math.Clamp(watch.Elapsed.TotalSeconds - _gaveAt, 0, 0.034) - _tail) * 0.1; _gaveAt = 0; } Limit(watch); }
+                lock (_warLock) { Work(); Worked(); } var idle = watch.Elapsed.TotalSeconds; if (_script is not null) { Wait(); _script.After(); } /* v0.3.6 (contract, D02): the script reads the war only after the step ahead is done */ if (_script is null) Limit(watch); _aside = watch.Elapsed.TotalSeconds - idle; /* v0.3.11 (frame): the limit's wait, or a script's for the rules */
             }
             lock (_warLock) { Wait(); LeaveWar(); } return _script?.Result(_gpu) ?? (_gpu.ValidationErrorCount > 0 ? 1 : 0);
         }
@@ -342,8 +342,8 @@ public sealed partial class PlayApp : IKeysHost
     /// <remarks>v0.3.7 (pace, F03): first it tells the rules the picture waits, so a batch stepped beside the card ends at the next tick once its time is up (BattleSim.StopAt).</remarks>
     private void Wait(bool quiet = false) { if (Real is { } r) r.PictureWaits = true; try { _ahead?.GetAwaiter().GetResult(); } catch when (quiet) { } _ahead = null; }
     private static long Need(double t) => (long)Math.Floor(t / Tick + 1e-9) + 1;
-    /// <summary>v0.3.11 (frame): when this frame began, when the card got its work, and what usually follows that (the window, seconds).</summary>
-    private double _frameBegan, _gaveAt, _tail;
+    /// <summary>v0.3.11 (frame): when this frame began, when the card got its work, what usually follows that until the next one begins (the window, seconds), and what of it was only waiting for the frame limit or a script.</summary>
+    private double _frameBegan, _gaveAt, _tail, _aside;
     /// <summary>v0.3.11 (frame): how long this frame will have lasted when the next one begins: the time the next frame moves on by. Nearly all of it has passed by now, so it is known, not
     /// guessed. The length of the frame before was used, and after every long or short frame the tick was either not ready (the next frame stepped it itself, 5 ms in a frame that
     /// was late already) or ready too soon (<see cref="Ahead"/>).</summary>

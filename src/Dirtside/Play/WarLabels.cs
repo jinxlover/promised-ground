@@ -32,7 +32,7 @@ public sealed class WarLabels : IPlayPart
     public void Draw(PlayContext c, IUi ui)
     {
         var w = c.Camera.ViewWidthMetres; if (c.War is not { } war || c.Sight is not { } s || w > Far || c.MapOpen || (ui as Ui)?.Project is not { } project) { _hover.Step(-1, _dt); return; }
-        var middle = c.At; var reach = w * 1.1f; _seen.Clear(); if (war.Tick % 20 == 0 || _patchesN == 0) _patchesN = war.CopyPatches(_patches);
+        var middle = c.At; var reach = w * 1.1f; _seen.Clear(); if (c.Live.Due(war.Tick, 20) || _patchesN == 0) _patchesN = war.CopyPatches(_patches);
         // What the mouse is on: a building's footprint first, else the nearest place its label would stand, else a field of ore we found.
         var under = -1; var underFar = _nearLabel * _nearLabel; var onFoot = false;
         _me = c.Me; /* v0.2.1: "ours" is the player's side */ var all = s.Buildings; for (var i = 0; i < all.Length; i++)

@@ -345,10 +345,10 @@ public sealed class Hearing
     /// so a longer battle with more of them made each hit dearer.</summary>
     private int PlaceOf(ReadOnlySpan<BodyView> bodies, int id)
     {
-        if (_placesOf != _tick) { _placesOf = _tick; for (var i = bodies.Length - 1; i >= 0; i--) { var n = bodies[i].Id; if ((uint)n >= MostIds) continue; if (n >= _places.Length) Array.Resize(ref _places, Math.Max(n + 1, _places.Length * 2)); _places[n] = i; } }
-        var at = (uint)id < (uint)_places.Length ? _places[id] : -1; return (uint)at < (uint)bodies.Length && bodies[at].Id == id ? at : -1;
+        if (_placesOf != _tick) { _placesOf = _tick; for (var i = bodies.Length - 1; i >= 0; i--) _places[bodies[i].Id & 0xFFFF] = i; }
+        var at = _places[id & 0xFFFF]; return (uint)at < (uint)bodies.Length && bodies[at].Id == id ? at : -1;
     }
-    private int[] _places = new int[16384]; private long _placesOf = -1; private const int MostIds = 1 << 22;
+    private readonly int[] _places = new int[65536]; private long _placesOf = -1; // by the Id's low half: in a war an Id is its place in the rules with the times it was used above bit 16 (BattleSim.NewId), so no two in the list share it
 
     /// <summary>A laser man pulls his cartridge to reload (his reload starting): the empty's clack. Nothing while the takes wait.</summary>
     private void Reloads(ISimView sim, double tickTime, in BodyView b)

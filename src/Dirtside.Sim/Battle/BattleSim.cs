@@ -169,7 +169,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
 
     private void Show()
     {
-        var shown = System.Diagnostics.Stopwatch.GetTimestamp(); // v0.3.7 (pace, F19; F03): Show's own clock, apart from the ticks
+        _headsAt = 0; /* v0.3.11 (frame): a commander may have asked in the middle of the tick (IWar.War): the picture counts anew */ var shown = System.Diagnostics.Stopwatch.GetTimestamp(); // v0.3.7 (pace, F19; F03): Show's own clock, apart from the ticks
         var n = ShowBodies(_out, ref _deadX, ref _deadZ, ref _deadSeen, true, out var bugs, out var men, out var down, out var inside); /* v0.3: the far side's own view (ShowFor) makes the same list into its own buffers */
         if (_w is not null) _w.ShownN = ShowWar(_w.Shown, true); _outN = n; Tally.Bugs = bugs; Tally.Men = men; Tally.Down = down; Tally.Inside = inside;
         var took = System.Diagnostics.Stopwatch.GetTimestamp() - shown; _meter[MShow] += took; _showN++; ShowMs = took * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
