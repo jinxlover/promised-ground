@@ -19,6 +19,15 @@ layout(set = 1, binding = 9, rgba32f) uniform writeonly image2D marchDepth;
 // Per 16x16 pixel tile: one bit per volume that may be seen in it (VolumePass.FinishPrepare).
 layout(std430, set = 1, binding = 24) readonly buffer Tiles { uint mask[]; } tiles;
 
+// v0.3.11 (card): where the files hold nothing (Render/VolumeBlocks.cs): for every block of 4 voxels a side of every frame, the most density a read in it can give, a byte for
+// each pair of mips a read may mix (0 and 1, 1 and 2, 2 and 3, then 0 alone). of: each slot's first block, then its blocks along X, Y and Z.
+layout(std430, set = 1, binding = 29) readonly buffer Blocks
+{
+    vec4 noiseMost; // x the detail noise's largest green, y its largest green or blue: no read of it is above
+    uvec4 of[16];
+    uint most[];
+} blocks;
+
 layout(push_constant) uniform Push
 {
     vec4 params; // x divisor, y active volume count, z step scale (1 = normal), w tiles across
@@ -49,14 +58,46 @@ float darkSigma = 0.0;
 // How big a pixel is at 1 m (m): 2 tan(9 deg) / 1080 lines at the commander's lens, scaled by the march's own resolution. The density is
 // read from a coarser mip where a pixel covers more than a voxel: the detail there can't be seen, and coarse reads are cheaper.
 float pixelAtOne = 0.000293;
+// v0.3.11 (card): what depends on the ray alone, worked out once a ray instead of at every step (they were the same each time): the ray against the sun, the sun's
+// scattering, the multiple-scattering fill's, and the sun's and fill's common factor.
+float raySun = 0.0, raySunPhase = 1.0, rayFillPhase = 1.0, rayAhead = 1.0;
+
+// v0.3.11 (card): the most the detail noise can fill in (sampleVolume's sum for the live clouds, every part at its largest).
+float detailMost() { return blocks.noiseMost.x * 0.72 + blocks.noiseMost.y * 0.28; }
+float farLodOf(int i, float camDist) { return max(log2(max(camDist * pixelAtOne / max(vols.v[i].box.w, 1e-3), 1e-3)), 0.0); }
+
+// v0.3.11 (card): whether volume i is sure to be clear in the block round p, whatever the noise and the outline do there: the ray's way out of that block in metres, else 0.
+// Never wrongly clear: the block's numbers are never under what a read gives, and the shaping only takes away (volumeShapeDensity is largest at the fullest
+// noise, inside the outline and at the block's foot).
+float clearAhead(int i, vec3 p, vec3 dir, float camDist)
+{
+    uvec4 of = blocks.of[int(vols.v[i].asset.x) & 15];
+    vec3 sides = vec3(of.yzw), at = (vols.v[i].worldToUnit * vec4(p, 1.0)).xyz * sides, cell = clamp(floor(at), vec3(0.0), sides - 1.0);
+    uint one = of.x + uint(cell.x) + of.y * (uint(cell.y) + of.z * uint(cell.z)), frames_ = of.y * of.z * of.w;
+    vec4 most = max(unpackUnorm4x8(blocks.most[one + frames_ * uint(vols.v[i].frames.x)]), unpackUnorm4x8(blocks.most[one + frames_ * uint(vols.v[i].frames.y)])) * vols.v[i].asset.w;
+    // The same mips sampleVolume reads (volumeRaw takes off what a file made smaller is already coarser by).
+    float fewer = float(int(vols.v[i].asset.x) >> 12), farLod = farLodOf(i, camDist), lod = max(farLod - fewer, 0.0);
+    if ((lod <= 0.0 ? most.w : lod <= 1.0 ? most.x : lod <= 2.0 ? most.y : most.z) >= 0.004)
+    {
+        if (!volumeCarved(i))
+            return 0.0;
+        lod = max(max(volumeLasting(i) ? 0.7 : 1.6, farLod) - fewer, 0.0);
+        if (volumeShapeDensity(i, lod <= 0.0 ? most.w : lod <= 1.0 ? most.x : lod <= 2.0 ? most.y : most.z, 1.0, detailMost(), cell.y / sides.y) >= 0.002)
+            return 0.0;
+    }
+    vec3 d = mat3(vols.v[i].worldToUnit) * dir * sides;
+    d = mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6)));
+    vec3 leave = (cell + step(vec3(0.0), d) - at) / d;
+    return max(min(min(leave.x, leave.y), leave.z), 1e-4);
+}
 
 // Density (extinction per metre) and the source radiance at world point p inside volume i.
 // Returns sigma; adds sigma-weighted scattering colour and emission to src.
-float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
+float sampleVolume(int i, vec3 p, float camDist, inout vec3 src)
 {
     Volume V = vols.v[i];
     vec3 u = (V.worldToUnit * vec4(p, 1.0)).xyz;
-    float farLod = max(log2(max(camDist * pixelAtOne / max(V.box.w, 1e-3), 1e-3)), 0.0);
+    float farLod = farLodOf(i, camDist);
     vec2 raw = volumeRaw(i, u, farLod);
     if (raw.x < 0.004)
         return 0.0;
@@ -70,6 +111,18 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     float scale = V.params.w;
     vec3 box = V.box.xyz;
     vec3 local = u * box / scale; // unscaled metres in the box, so a bigger copy has bigger lumps
+
+    // v0.3.11 (card): the live clouds draw a softened density (a coarser mip, read once here; the same read again where the mip is the same), and the noise can only
+    // carve it away. So where nothing would be left with the noise at its fullest, the cloud is clear without reading the noise at all.
+    bool carved = volumeCarved(i);
+    if (carved)
+    {
+        float soft = max(volumeLasting(i) ? 0.7 : 1.6, farLod);
+        if (soft > farLod)
+            d = volumeRaw(i, u, soft).x;
+        if (volumeShapeDensity(i, d, edge, detailMost(), u.y) < 0.002)
+            return 0.0;
+    }
 
     // Sprays: thin isolated structures (little material at a coarse mip compared with here). Their bead chains are
     // filled from a smoother mip so they read as streaks, and they are lighter, browner dirt.
@@ -95,7 +148,11 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     vec4 n = textureLod(detailNoise, np, 0.0);
     float detail = n.g * 0.62 + n.b * 0.38;
     // By how big a pixel is there (the lens is long: distance alone says nothing). 0.000293 = 2 tan(9 deg) / 1080 lines.
-    float near = volumeCarved(i) ? 1.0 - smoothstep(0.025, 0.07, camDist * 0.000293) : 1.0 - smoothstep(10.0, 45.0, camDist);
+    float near = carved ? 1.0 - smoothstep(0.025, 0.07, camDist * 0.000293) : 1.0 - smoothstep(10.0, 45.0, camDist);
+    float closeUp = carved ? 1.0 - smoothstep(0.006, 0.02, camDist * 0.000293) : 0.0;
+    // v0.3.11 (card): and again with the first noise known and the finer octaves at their fullest, before those are read.
+    if (carved && volumeShapeDensity(i, d, edge, n.g * 0.55 + mix(n.b, blocks.noiseMost.y, 0.55 * closeUp) * 0.28 + blocks.noiseMost.x * 0.17, u.y) < 0.002)
+        return 0.0;
     // White smoke always takes the finer octave too: wispy texture instead of smooth spheres at every zoom.
     if (kind >= 0.5)
         near = max(near, 0.65);
@@ -103,11 +160,8 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     vec4 n2 = near > 0.0 ? textureLod(detailNoise, np * 3.7 + 0.31, 0.0) : vec4(0.6);
     if (near > 0.0)
         detail = mix(detail, detail * 0.7 + n2.a * 0.3, near);
-    bool carved = volumeCarved(i);
     if (carved)
     {
-        d = volumeRaw(i, u, max(volumeLasting(i) ? 0.7 : 1.6, farLod)).x;
-        float closeUp = 1.0 - smoothstep(0.006, 0.02, camDist * 0.000293);
         if (closeUp > 0.0)
             n.b = mix(n.b, textureLod(detailNoise, np * 9.1 + 0.57, 0.0).g, 0.55 * closeUp); // skin on the skin, from a few metres off
         detail = n.g * 0.55 + n.b * 0.28 + n2.g * 0.17;
@@ -167,8 +221,6 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     // snow bounce from below, fire glow from inside.
     vec4 lg = volumeLightScattered(u, i, p); // v0.3.8 (air, G14): a different point within a cell each step and frame, so the grid's cells never show
     float t = lg.r;
-    float c = dot(rayDir, frame.sunDirection.xyz);
-    float phase = mix(hgPhase(c, 0.55), hgPhase(c, -0.2), 0.35);
     // Dark smoke scatters little light onward (low albedo), so its fill is weaker than white smoke's.
     // White smoke's fill was 1.0, which lit its shadowed side almost as bright as its sunlit side (flat cotton wool);
     // less fill shows its own shadow and the falloff of light into it.
@@ -179,8 +231,8 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     float darkFill = mix(mix(0.45, 0.8, smoothstep(1.2, 3.2, age)), mix(0.25, 0.5, smoothstep(1.2, 3.2, age)), sooty);
     float fill = mix(kind < 0.5 ? darkFill : 0.5, 0.32, whiteSmoke);
     // The fill octaves read the blurred optical depth (lg.a), see volume_light.comp.
-    float ms = t * phase + fill * (0.5 * exp(-0.3 * lg.a) * hgPhase(c, 0.25) + 0.25 * exp(-0.09 * lg.a));
-    vec3 sunL = frame.sunColour.rgb * ms * mix(mix(1.0, 1.35, smoothstep(0.5, 2.0, age)), 0.9, whiteSmoke) * (c > 0.0 ? 1.0 - 0.35 * c : 1.0);
+    float ms = t * raySunPhase + fill * (0.5 * exp(-0.3 * lg.a) * rayFillPhase + 0.25 * exp(-0.09 * lg.a));
+    vec3 sunL = frame.sunColour.rgb * ms * mix(mix(1.0, 1.35, smoothstep(0.5, 2.0, age)), 0.9, whiteSmoke) * rayAhead;
     float up = clamp(hm / 8.0, 0.0, 1.0);
     // White smoke: the sky lights its open top and outer lumps; deep inside and underneath it is darker (lg.g, the sky seen from there, and its height in the cloud).
     vec3 amb = frame.skyColour.rgb * mix(volumeCarved(i) ? 0.4 + 0.9 * lg.g : 0.2 + 0.8 * lg.g, (0.12 + 0.88 * lg.g * lg.g) * mix(0.55, 1.0, smoothstep(0.05, 0.6, u.y)), whiteSmoke) * mix(0.6, 1.0, fill)
@@ -189,8 +241,13 @@ float sampleVolume(int i, vec3 p, vec3 rayDir, float camDist, inout vec3 src)
     // strength says how much smoke it came through. Strong light near the flames is orange-yellow, weak light deep in
     // the cloud deep red. Each part of the cloud flickers on its own (noise drifting up through it), not all at once.
     float fireLit = lg.b;
-    vec3 fireColour = blackbody(mix(1250.0, 2350.0, smoothstep(0.015, 0.4, fireLit)));
-    float flick = 0.65 + 0.7 * textureLod(detailNoise, u * V.box.xyz / V.params.w / 2.2 + vec3(0.0, -frame.camera.w * 1.6, frame.camera.w * 0.7), 0.0).r;
+    vec3 fireColour = vec3(0.0);
+    float flick = 1.0;
+    if (fireLit > 0.0) // v0.3.11 (card): most smoke has no fire in reach, and the light below is then 0 whatever its colour and flicker: not worked out
+    {
+        fireColour = blackbody(mix(1250.0, 2350.0, smoothstep(0.015, 0.4, fireLit)));
+        flick = 0.65 + 0.7 * textureLod(detailNoise, u * V.box.xyz / V.params.w / 2.2 + vec3(0.0, -frame.camera.w * 1.6, frame.camera.w * 0.7), 0.0).r;
+    }
     vec3 fire = fireColour * fireLit * 48.0 * flick * mix(1.0, V.look.z, 0.5) * V.tint.w;
     vec3 scatter = max(albedo * (sunL + amb + fire), frame.skyColour.rgb * 0.016); // grey-brown inside, never black
 
@@ -224,6 +281,13 @@ void main()
     ivec2 full = min(px * divisor + ivec2(phase % divisor, phase / divisor), ivec2(frame.screen.xy) - 1);
     vec2 uv = (vec2(full) + 0.5) * frame.screen.zw;
     float depth = texelFetch(sceneDepth, full, 0).r;
+    uint seen = pc.params.y > 0.5 ? tiles.mask[(full.y / 16) * int(pc.params.w) + full.x / 16] : 0u;
+    if (seen == 0u) // v0.3.11 (card): no cloud may be seen here: what the march below would come to
+    {
+        imageStore(marchColour, px, vec4(0.0, 0.0, 0.0, 1.0));
+        imageStore(marchDepth, px, vec4(depth, 0.0, 0.0, 0.0));
+        return;
+    }
 
     vec3 eye = frame.camera.xyz;
     vec4 nearH = frame.invViewProj * vec4(uv * 2.0 - 1.0, 1.0, 1.0);
@@ -242,8 +306,6 @@ void main()
     vec2 hitSpan[MAX_HITS];
     int hits = 0;
     float tStart = 1e9, tEnd = 0.0;
-    int count = int(pc.params.y);
-    uint seen = count > 0 ? tiles.mask[(full.y / 16) * int(pc.params.w) + full.x / 16] : 0u;
     while (seen != 0u && hits < MAX_HITS)
     {
         int i = findLSB(seen);
@@ -256,6 +318,17 @@ void main()
         vec2 s = unitBoxInterval((o - vols.v[i].lo.xyz) / span, d / span);
         s.x = max(s.x, nearDist);
         s.y = min(s.y, sceneDist);
+        // v0.3.11 (card): and only the part inside the rounded outline past which volumeEdgeFade leaves nothing (a hundredth wider, for rounding): the box's corners
+        // were marched step by step through smoke that is never drawn. Measured from the ray's nearest point to the middle, so far clouds lose no precision.
+        vec3 round_ = VOL_ROUND * ((VOL_FADED + 0.5 * volumeSway(i)) * 1.01);
+        vec3 rd = d / round_, ro = (o - VOL_MIDDLE) / round_;
+        float rr = dot(rd, rd), mid = -dot(ro, rd) / rr;
+        vec3 off = ro + rd * mid;
+        float half2 = 1.0 - dot(off, off);
+        if (half2 <= 0.0)
+            continue;
+        float half_ = sqrt(half2 / rr);
+        s = vec2(max(s.x, mid - half_), min(s.y, mid + half_));
         if (s.y > s.x)
         {
             hitIndex[hits] = i;
@@ -272,6 +345,10 @@ void main()
     float darkTrans = 1.0, darkStart = 0.0, darkHalf = 0.0;
     if (hits > 0)
     {
+        raySun = dot(dir, frame.sunDirection.xyz);
+        raySunPhase = mix(hgPhase(raySun, 0.55), hgPhase(raySun, -0.2), 0.35);
+        rayFillPhase = hgPhase(raySun, 0.25);
+        rayAhead = raySun > 0.0 ? 1.0 - 0.35 * raySun : 1.0;
         float baseStep = 0.11 * pc.params.z;
         float jitter = ign(vec2(px));
         // The start is scattered over the longest step any cloud here takes: over less, the steps show as contour lines on thick old smoke.
@@ -286,34 +363,40 @@ void main()
         {
             vec3 p = eye + dir * t;
 
-            // Empty space: every box here is clear at the coarsest mip, so stride ahead by most of one of its cells.
-            bool any_ = false;
-            float mul = 4.0, stride = 1e9;
+            // Empty space. v0.3.11 (card): the clouds here that hold nothing in their block round p are passed over (here_: a bit for each of the others), and where none holds
+            // anything the ray goes on past the nearest of those blocks in one go, by whole steps, so the steps beyond stay scattered from pixel to pixel as they were.
+            // (It read every cloud's coarsest mip at each step, and 11 cm at a time read on through the clear air within a metre or two of any smoke.)
+            uint here_ = 0u;
+            float mul = 4.0, mulClear = 4.0, leave = 1e9;
+            bool within = false;
             framePick = fract(jitter * 7.13 + float(step) * 0.61803399);
             for (int k = 0; k < hits; k++)
             {
-                if (t < hitSpan[k].x || t > hitSpan[k].y)
+                if (t > hitSpan[k].y)
                     continue;
-                vec3 u = (vols.v[hitIndex[k]].worldToUnit * vec4(p, 1.0)).xyz;
-                stride = min(stride, vols.v[hitIndex[k]].box.w * 4.5);
-                if (volumeRaw(hitIndex[k], u, 3.0).x > 0.002)
+                if (t < hitSpan[k].x)
                 {
-                    any_ = true;
-                    mul = min(mul, vols.v[hitIndex[k]].hi.w);
+                    leave = min(leave, hitSpan[k].x - t);
+                    continue;
+                }
+                within = true;
+                float longer = vols.v[hitIndex[k]].hi.w, ahead = clearAhead(hitIndex[k], p, dir, t);
+                if (ahead > 0.0)
+                {
+                    leave = min(leave, ahead);
+                    mulClear = min(mulClear, longer);
+                }
+                else
+                {
+                    here_ |= 1u << k;
+                    mul = min(mul, longer);
                 }
             }
-            if (!any_)
+            if (here_ == 0u)
             {
+                float go = max(baseStep, t * 0.0011 * pc.params.z) * mulClear;
                 // Between boxes: on to the nearest one still ahead.
-                if (stride > 1e8)
-                {
-                    float next = 1e9;
-                    for (int k = 0; k < hits; k++)
-                        if (hitSpan[k].x > t)
-                            next = min(next, hitSpan[k].x);
-                    stride = max(next - t + baseStep * jitter, baseStep);
-                }
-                t += stride;
+                t += within ? go * max(ceil(leave / go), 1.0) : max(leave + baseStep * jitter, baseStep);
                 continue;
             }
             float dt = max(baseStep, t * 0.0011 * pc.params.z) * mul;
@@ -321,11 +404,10 @@ void main()
             float sigma = 0.0;
             vec3 src = vec3(0.0);
             darkSigma = 0.0;
-            for (int k = 0; k < hits; k++)
+            for (; here_ != 0u; here_ &= here_ - 1u)
             {
-                if (t < hitSpan[k].x || t > hitSpan[k].y)
-                    continue;
-                sigma += sampleVolume(hitIndex[k], p, dir, t, src);
+                int k = findLSB(here_);
+                sigma += sampleVolume(hitIndex[k], p, t, src);
             }
             if (sigma > 1e-5 && boltInfo.x > 0u)
             {

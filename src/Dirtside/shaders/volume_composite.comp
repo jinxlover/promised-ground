@@ -21,10 +21,24 @@ layout(set = 1, binding = 26, rgba16f) uniform writeonly image2D historyOut;
 layout(set = 1, binding = 27, r32f) uniform readonly image2D historyDepthIn;     // the scene depth that smoke lay over
 layout(set = 1, binding = 28, r32f) uniform writeonly image2D historyDepthOut;
 
+// Per 16x16 pixel tile: one bit per volume that may be seen in it (VolumePass.FinishPrepare), as the march read it.
+layout(std430, set = 1, binding = 24) readonly buffer Tiles { uint mask[]; } tiles;
+
 layout(push_constant) uniform Push
 {
-    vec4 params; // x divisor, y 1 = no history to build on, z step scale (unused here)
+    vec4 params; // x divisor, y 1 = no history to build on, z step scale (unused here), w tiles across
 } pc;
+
+// v0.3.11 (card): whether any ray this pixel could take smoke from (two march pixels round its own) may have met a cloud.
+bool smokeNear(ivec2 px, ivec2 screen, int divisor)
+{
+    ivec2 reach = ivec2(3 * divisor), a = max(px - reach, ivec2(0)) / 16, b = min(px + reach, screen - 1) / 16;
+    uint seen = 0u;
+    for (int y = a.y; y <= b.y; y++)
+    for (int x = a.x; x <= b.x; x++)
+        seen |= tiles.mask[y * int(pc.params.w) + x];
+    return seen != 0u;
+}
 
 float linearDepth(float d) { return frame.skyColour.w / max(d, 1e-7); }
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
@@ -42,6 +56,17 @@ void main()
     int divisor = int(pc.params.x);
     ivec2 size = (screen + divisor - 1) / divisor;
     float depth = texelFetch(sceneDepth, px, 0).r;
+    if (!smokeNear(px, screen, divisor))
+    {
+        // Every ray round here came back clear, so the box below holds nothing else and the history is held to it: clear, whatever last frame had. What all that
+        // would write, without its thirty reads (volumeDepthOut was cleared to 0 this frame; a pixel some other shader left broken is still mended).
+        imageStore(historyOut, px, vec4(0.0, 0.0, 0.0, 1.0));
+        imageStore(historyDepthOut, px, vec4(depth));
+        vec4 plain = imageLoad(sceneColour, px);
+        if (broken(plain))
+            imageStore(sceneColour, px, vec4(0.0, 0.0, 0.0, plain.a));
+        return;
+    }
     float z = linearDepth(depth);
     // Each march pixel stands for one full pixel of its block, another each frame (volume.comp).
     int phase = int(frame.jitter.z) % (divisor * divisor);

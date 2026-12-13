@@ -53,6 +53,9 @@ public sealed unsafe class VolumeAsset : IDisposable
     public float PeakEmission { get; }
     public GpuVolume Volume { get; }
     public long Bytes => Volume.Bytes;
+    private uint[]? _blocks;
+    /// <summary>v0.3.11 (card): where the file holds nothing (<see cref="VolumeBlocks"/>), frame after frame; given once (the volume pass puts it on the card), then let go.</summary>
+    public uint[] TakeBlocks() { var b = _blocks ?? []; _blocks = null; return b; }
 
     /// <summary>Glow of a temperature in kelvin: 0 below 900 K, 1 from 3100 K (the baked fire peaks near there) (shaders use the same curve).</summary>
     public static float Glow(float kelvin) => kelvin <= 0f ? 0f : MathF.Pow(Math.Clamp((kelvin - 900f) / 2200f, 0f, 1f), 1.4f);
@@ -187,6 +190,7 @@ public sealed unsafe class VolumeAsset : IDisposable
         try
         {
             var first = true;
+            int blocksEach = VolumeBlocks.Count(DimX, DimY, DimZ); var blocks = _blocks = new uint[blocksEach * seq.FrameCount]; // v0.3.11 (card)
             for (int start = 0, count; start < seq.FrameCount; start += count)
             {
                 count = Math.Min(Math.Min(perChunk, seq.FrameCount - start), Stacked - start % Stacked); // never over the end of a stack
@@ -215,6 +219,7 @@ public sealed unsafe class VolumeAsset : IDisposable
                     }
                     for (var l = 0; l < MipCount; l++)
                         levels[l].AsSpan().CopyTo(new Span<byte>(basePtr + levelOffset[l] + f * levelBytes[l], (int)levelBytes[l]));
+                    VolumeBlocks.Fill(levels, texel, DimX, DimY, DimZ, blocks.AsSpan((chunkStart + f) * blocksEach, blocksEach)); // v0.3.11 (card)
                 });
                 Check(_gpu.Allocator.FlushAllocation(stagingAllocation, ByteSize.Zero, new ByteSize((nuint)(frameBytes * count))), "staging flush");
                 var isFirst = first;
