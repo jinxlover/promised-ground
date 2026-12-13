@@ -187,8 +187,22 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
     public int CopyGoing(int group, Span<PostGuess> into) => _more.TryGetValue(group, out var m) ? Copy(m.Going, into) : 0;
     public EnterGuess CanEnter(int group, float x, float z)
     {
-        var w = _ask.Begin(AskKind.CanEnter); w.I32(group); w.F32(x); w.F32(z); return Read(_ask.Answer(Clock), static r => r.One<EnterGuess>(), new EnterGuess(false, 0, ""));
+        if (CraftAt(x, z) is not (not 0 and var craft)) return EnterAsked(group, x, z, out var door) ? door : NoDoor;
+        // v0.3.10: medics sent aboard an aircraft that flies. Its place is another one at each look, and a question about another place is another question: its answer would never be read. So one place is asked
+        // about until its answer is here, then the next; meanwhile the last answer for this team and this aircraft stands. The order itself goes out with the aircraft's place at the click.
+        var now = Clock; if (_aboardOf != (group, craft) || now - _aboardUsed > AboardWait) { _aboardOf = (group, craft); _aboardLast = NoDoor; (_aboardX, _aboardZ, _aboardSince) = (x, z, now); } _aboardUsed = now;
+        if (EnterAsked(group, _aboardX, _aboardZ, out var said)) { _aboardLast = said; if (_aboardX != x || _aboardZ != z) { (_aboardX, _aboardZ, _aboardSince) = (x, z, now); EnterAsked(group, x, z, out _); } } // the next question goes out at once
+        else if (now - _aboardSince > AboardWait) (_aboardX, _aboardZ, _aboardSince) = (x, z, now); // the host gave no answer to that one
+        return _aboardLast;
     }
+    private (int Group, int Craft) _aboardOf; private EnterGuess _aboardLast; private float _aboardX, _aboardZ; private double _aboardSince, _aboardUsed; private const double AboardWait = 1; // s
+    private static readonly EnterGuess NoDoor = new(false, 0, "");
+    private bool EnterAsked(int group, float x, float z, out EnterGuess said)
+    {
+        var w = _ask.Begin(AskKind.CanEnter); w.I32(group); w.F32(x); w.F32(z); var r = _ask.Answer(Clock); said = NoDoor; if (r is null) return false; try { said = r.One<EnterGuess>(); return true; } catch (BrokenFrame) { return false; }
+    }
+    /// <summary>The aircraft shown at exactly this place (the window asks with its ToX, ToZ): its Number, 0 none.</summary>
+    private int CraftAt(float x, float z) { for (var i = 0; i < _vcn; i++) if (_vc[i].ToX == x && _vc[i].ToZ == z) return _vc[i].Number; return 0; }
     public int CopyBand(int group, Span<int> into) => _more.TryGetValue(group, out var m) ? Copy(m.Band, into) : 0;
     public int LineUp(ReadOnlySpan<int> groups, in Order click, Span<Order> into)
     {

@@ -148,7 +148,7 @@ public sealed partial class BattleSim
     {
         ref readonly var c = ref _craft[k]; var d = _d.Craft; float x = c.X, z = c.Z; var kind = (WreckKind)((int)WreckKind.Sparrow + Math.Clamp((int)c.Kind, 0, 2)); var a = CraftKindOf(c); var yaw = c.Yaw; var load = c.Load;
         for (var n = 0; n < 20 && _g.Stuck(x, z); n++) { x = c.X - MathF.Sin(yaw) * (n + 1) * 2; z = c.Z - MathF.Cos(yaw) * (n + 1) * 2; } // never inside a building's walls: back the way it came
-        FreeCraft(k); AddWreck(x, z, yaw, kind, IronBackOf(kind), lies); LeaveFire(x, z, -1, 0.5f, a.Long * 0.35f, d.WreckBurns, d.WreckHot); Cooks(x, z, load);
+        var known = CraftKnown(k); /* v0.3.10: the bugs watched it come down: they know where it lies */ FreeCraft(k); AddWreck(x, z, yaw, kind, IronBackOf(kind), lies, known); LeaveFire(x, z, -1, 0.5f, a.Long * 0.35f, d.WreckBurns, d.WreckHot); Cooks(x, z, load);
     }
 
     private void Cooks(float x, float z, CraftLoad load)

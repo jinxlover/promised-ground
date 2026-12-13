@@ -269,8 +269,12 @@ public enum WreckKind : byte { Truck, Sower, Plough, Ox, HowitzerTank, /* v0.3.4
 
 /// <summary>A wreck that stays until it is cleared (Deconstruct or workers): where, its facing, what it was, and the iron clearing it gives back. Not cover; it blocks nobody; never mended.
 /// v0.3.1 (contract; v031-melee, plan 07 A.8): Lies: how the vehicle lay when it was wrecked (0 on its wheels, 1 on its side, 2 on its roof), so the wreck is drawn lying so.</summary>
-/// <remarks>v0.3.5 (v035-bugs review): Half, a carcass's block half size (m; 0 for every other wreck), so a click anywhere on it finds it.</remarks>
-public readonly record struct WreckView(int Number, float X, float Z, float Yaw, WreckKind Kind, int IronBack, byte Lies = 0, float Half = 0);
+/// <remarks>v0.3.5 (v035-bugs review): Half, a carcass's block half size (m; 0 for every other wreck), so a click anywhere on it finds it. v0.3.10: Fell, the tick it was made (0 not known: long ago): the bug player may first see a wreck long after that, and it must not throw its pieces or smoke as a new one then.</remarks>
+public readonly record struct WreckView(int Number, float X, float Z, float Yaw, WreckKind Kind, int IronBack, byte Lies = 0, float Half = 0, long Fell = 0)
+{
+    /// <summary>Seconds since it fell. Under a second counts as now: the lists come a few times a second.</summary>
+    public double Age(long tick) { if (Fell <= 0) return double.PositiveInfinity; var s = (tick - Fell) / (double)ISimView.TicksPerSecond; return s < 1 ? 0 : s; }
+}
 
 /// <summary>One kind of squad kit, made at a fitting hall. Number: what <see cref="OrderKind.Make"/> calls it there, and its bit in <see cref="GroupInfo.Kits"/>. Locked: "" or what must be researched first.</summary>
 public readonly record struct KitInfo(int Number, string Name, string Shown, string Means, Cost Cost, float Seconds, string Locked);

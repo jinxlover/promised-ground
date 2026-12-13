@@ -283,10 +283,10 @@ public sealed partial class EffectsPart : ILivePart, IFrameLights
         for (var i = 0; i < count; i++)
         {
             ref readonly var w = ref _smokeWrecks[i]; if (!crowd.WreckSmokePoint(w.Kind, out var local) && !Flight.AirPart.WreckSmokePoint(w.Kind, out local) /* v0.3.10 (v0310-picture) */ || kept >= _wreckNum.Length) continue;
-            var since = first ? double.NegativeInfinity : now; for (var j = 0; j < was; j++) if (_wreckNumWas[j] == w.Number) { since = _wreckSinceWas[j]; break; }
+            var since = first ? double.NegativeInfinity : now - w.Age(c.Sim.Tick) /* v0.3.10: one the bugs find late smokes for what is left of its time */; var found = true; for (var j = 0; j < was; j++) if (_wreckNumWas[j] == w.Number) { since = _wreckSinceWas[j]; found = false; break; }
             _wreckNum[kept] = w.Number; _wreckSince[kept++] = since; var age = now - since; if (!(age < looks.WreckSmoke)) continue;
             var off = Vector3.Transform(local, Crowd.CrowdPart.Turned(w.Yaw)); var place = c.Place(w.X + off.X, w.Z + off.Z, MathF.Max(0.5f, off.Y)); if (Vector3.DistanceSquared(place, focus) > seen) continue;
-            if (age == 0) _volumes.Smoke(place, 5, looks.WreckSmoke, true, now, -1, ref _d); // the black column, one slot for its whole minute (it goes on at the same spot)
+            if (found) _volumes.Smoke(place, 5, (float)(looks.WreckSmoke - age), true, now, -1, ref _d); // the black column, one slot for its whole minute (it goes on at the same spot)
             for (var k = 0; k < 3; k++) _particles.Small(2, place + new Vector3(_d.Range(-0.4f, 0.4f), 0, _d.Range(-0.4f, 0.4f)), Vector3.Normalize(new Vector3(_d.Range(-0.2f, 0.2f), 1, _d.Range(-0.2f, 0.2f))),
                 2.0f * _d.Range(0.8f, 1.2f), 5f, 0, new Vector3(0.06f, 0.055f, 0.05f) * _d.Range(0.8f, 1.2f), now + k * 0.15, ref _d);
         }

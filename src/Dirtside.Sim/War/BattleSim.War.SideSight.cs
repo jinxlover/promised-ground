@@ -44,10 +44,11 @@ public sealed partial class BattleSim
             if (b == w.Hive) s.See(b.X, b.Z, _d.Hive.Link); else if (k.Does == Purpose.Tower) s.See(b.X, b.Z, k.Reach);
         }
         foreach (var b in w.Buildings) if (b.Side == Side.Humans && s.Watched(b.X, b.Z) && KindOf(b).Does is not (Purpose.Mines or Purpose.Airstrip /* v0310-strip: piece by piece, StripSeenNow */)) BugSaw(b); // v0.3.2 (v032-field, G10): a mine belt is never seen (only its found mines, CopyPieces)
+        if (w.WreckCount > 0) for (var r = 0; r < w.Wrecks.Length; r++) { ref var wr = ref w.Wrecks[r]; if (wr.Used && !wr.BugSaw && s.Watched(wr.X, wr.Z)) wr.BugSaw = true; } // v0.3.10: a wreck they have looked at stays known until it is cleared (CopyWrecks)
         for (var k = 0; k < Infantry && k < s.Bugs.Length; k++)
         {
             var q = _squads[k]; ref var kb = ref s.Bugs[k]; var seen = 0; float sx = 0, sz = 0;
-            if (q.Used > 0) for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (b.Act == Act.Dead || b.Gone || !s.Watched(b.X, b.Z)) continue; seen++; sx += b.X; sz += b.Z; }
+            if (q.Used > 0) for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; if (b.Act == Act.Dead || b.Gone || b.Where == WhereIs.Aircraft /* v0.3.10: who is in an aircraft is never told (docs/ONLINE.md 16.3): the sign stays where they were last seen on the ground, until that is looked at again */ || !s.Watched(b.X, b.Z)) continue; seen++; sx += b.X; sz += b.Z; }
             if (seen > 0) kb = new KnownBugs(k, seen, sx / seen, sz / seen, _tick, true); else if (kb.Able > 0) { kb = kb with { Now = false }; if (s.Watched(kb.X, kb.Z) || q.Used == 0 || Empty(q.First, q.Count)) kb = default; } // gone or seen gone: forgotten
         }
     }
