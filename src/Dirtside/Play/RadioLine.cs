@@ -81,7 +81,7 @@ public sealed class RadioLine
         // where: by the nearest building of ours that isn't a line or a pile; none near: from the ship
         var at = Mid; var best = Look_.Near; Where = ""; if (c.Sight is { } s) foreach (ref readonly var b in s.Buildings)
         {
-            if (b.Side != Side.Humans || b.Ruin || b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; if (k.Does.IsLine() || k.Does == Purpose.Pile) continue; var d = at - new Vector2(b.X, b.Z); var off = MathF.Max(0, d.Length() - MathF.Max(k.HalfWide, k.HalfDeep)); if (off >= best) continue;
+            if (b.Side != Side.Humans || b.Ruin || b.Built <= 0 /* only drawn */ || b.Kind >= s.Kinds.Count) continue; var k = s.Kinds[b.Kind]; if (k.Does.IsLine() || k.Does == Purpose.Pile) continue; var d = at - new Vector2(b.X, b.Z); var off = MathF.Max(0, d.Length() - MathF.Max(k.HalfWide, k.HalfDeep)); if (off >= best) continue;
             best = off; Where = off < 5 ? k.Shown : $"{k.Shown}, {Way(d)} side";
         }
         if (Where != "" || !war.Building(war.War.Ours, out var ship)) return; var from = at - new Vector2(ship.X, ship.Z); var far = from.Length(); Where = string.Create(CultureInfo.InvariantCulture, $"{(far < 995 ? $"{MathF.Round(far / 10) * 10:0} m" : $"{far / 1000:0.0} km")} {Way(from)} of the ship");

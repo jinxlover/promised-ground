@@ -683,7 +683,7 @@ What the orders mean once v0.3.9 is in (`docs/v039-contract.md`). No new key.
 - **F12:** the developer panel, in Spectate too (there without its cheats). Tick Thoughts at its top, then point at a unit to read what it is thinking; it stays on when the panel is closed.
 
 ## 1n. v0.3.10
-Human aircraft. What they are and why: `docs/v0310/20-aircraft-plan.md` 3 to 6. **No new key.** *Built by the track "hand" as each thing is merged: the Airstrip, the Hangar with its panel, Strike, Cover and Lift, an aircraft in hand and a Billygoat's gun by hand are in. Cover and Lift are on the bar from the start, grey with why not. Not yet: Keep up, a sergeant's request; "Medics aboard" shows once the rules answer it.*
+Human aircraft. What they are and why: `docs/v0310/20-aircraft-plan.md` 3 to 6. **No new key.** *Built by the track "hand" as each thing is merged: the Airstrip, the Hangar with its panel, Strike, Cover and Lift, an aircraft in hand, a Billygoat's gun by hand and a sergeant's line are in. Cover and Lift are on the bar from the start, grey with why not. Nobody asks yet: the sergeants learn it with the track "asks", Keep up too; "Medics aboard" shows once the rules answer it.*
 **No aircraft strikes without your click, every time.** There is no order that keeps striking a place by itself.
 
 **Strike (the second call tile; it was Bombing run until you have your first Sparrow)**
@@ -712,16 +712,18 @@ Under the tile: "2 ready", "Hanging, 25 s" or "None ready". Each load in the row
 | **Lift with nobody in hand, click** | A supply route: ammunition out, wounded back, until you stop it (**Come home** on its Lifter Mach 1). One route for each Lifter Mach 1. With Ropes lit, crates only |
 | **Cover or Lift, left click on a map** | The same there: a circle of the first size, or where they go |
 
-As above, **Shift** keeps it in hand, **right click** or **Esc** puts it away. What was told stays on the ground and on both maps, faint: the circle, the square (Land) or ring (Ropes), the route's two ends.
+As above, **Shift** keeps it in hand, **right click** or **Esc** puts it away. What was told stays on the ground and on both maps, faint: the circle, the square (Land) or ring (Ropes), the route's two ends. A lift that came to nothing says why over its place for a few seconds: "Bugs at the landing place", "No room to land", "Nobody came"; a circle whose squad is gone: "Squad gone".
 Guns or vehicles in hand and no squad: "Squads only".
 
-**A sergeant asks** (his bubble up close, and one radio line over the small map at any zoom)
+**A sergeant asks** (his bubble up close, and one radio line over the small map at any zoom: who asks for what, where by the nearest building or from the ship, Look, Send with the seconds)
 | Do | What happens |
 |---|---|
-| Click the line's words or the mark on a map, or **Y, 9** (Caps Lock, 9) | The view goes there and his line lies on the ground |
-| Click **Send**, or **Y, 0** (Caps Lock, 0) | It flies exactly that line. If ours have walked in, Send is red: look first |
+| Click the line's words, **Look** or the mark on a map, or **Y, 9** (Caps Lock, 9) | The view goes there and his line lies on the ground, with the bugs and ours in it, until the request is over. The mouse on the line shows it too |
+| Click **Send**, or **Y, 0** (Caps Lock, 0) | It flies exactly that line. If ours have walked in, Send is red, "Ours are there", and takes you there instead. Can't be flown now: it says why |
 | Draw your own line | Yours counts, and answers him |
-| Nothing | Fine. It goes away by itself |
+| Nothing | Fine. The line goes after 25 s, the mark after a minute. Until then **Y** (Caps Lock) brings the line back |
+
+The line stands above the compass and the calls; the Commander's panel and the online chat make room for it. Not in fast time (16x, 64x), with the big map, the research tree or the menu open, by hand, or with the interface hidden. The big map has the mark, and its key names it.
 
 **Building (Build list, page 4: Aircraft)**
 | Do | What happens |
@@ -755,14 +757,16 @@ Aircraft can't be boxed, and take no group number ("No numbers for aircraft"; th
 **Playing the bugs:** Make tile **Snuffer** on the Great Comb's page ("Needs a Hearth", 3 at most). Right click sends it; it settles, feels and fires by itself. Right click on an aircraft in sight: that one first. Its ring shows while it is in hand.
 With its household in hand its missiles' reach shows as a dashed ring, on the land and on both maps; an aircraft under the mouse gets an orange ring and "That one first".
 **Playing the men:** a known Rocket bug stands on both maps with its picture and a dashed ring, fainter as it gets older, gone after three minutes. Only heard, its ring has fewer dashes and the big map says "near here".
-**F12, Thoughts:** on a Rocket bug also its stage, its missiles, and what it would fire at.
+**F12, Thoughts:** on a Rocket bug also its stage, its missiles, and what it would fire at. On an aircraft (in Spectate too): what it was told and how far it is with it, its way, why it goes home or waits, its bay, what it goes for, what it has left.
+**F12, Cheats, Aircraft:** "Airstrip, hangars and aircraft here", then a click near the base: a finished strip that way round where it fits, two hangars, two Sparrows, a Billygoat and a Lifter Mach 1 ready in them, and the research for them and their loads.
+**Field book:** the three aircraft, the Airstrip and the Hangar, each load of a Sparrow, and, once seen, the Rocket bug.
 
 **Why nothing clashes**
 | Key | Its other meaning | Why it holds |
 |---|---|---|
 | 1 to 8 | Groups | Only with Strike in hand, and the loads row is lit while that holds. Ctrl or Shift with a number is always groups |
 | 1, 2 | Groups | Only with Lift in hand |
-| 9, 0 with the bar lit | Groups | Only while a sergeant's request stands |
+| 9, 0 with the bar lit | Groups | Only while a sergeant's line shows. With Shift, Ctrl or Alt they are always groups |
 | T | Direct control | The same meaning |
 
 ## 2. Two layouts, and no clashes

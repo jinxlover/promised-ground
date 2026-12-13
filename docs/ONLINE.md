@@ -328,7 +328,7 @@ questions a second (every one is answered by one host message). `GuessStrip` rea
 | 21 HoldsFire | i32 body (seen) | u8 |
 | 22 LineWay | `LineNow` (both ends known buildings) | list `Vector2` |
 | 23 RoundsNear | f32 x, z, reach | zigzag varint |
-| 24 GuessCall | order as in frame 6 (kind `Call`) | `CallGuess` (v0.3.2; the ship's guest only, a bug guest gets the default) |
+| 24 GuessCall | order as in frame 6 (kind `Call`; v0.3.10: or `AskSend`, what Send would do with the request that stands, its Number in `group`) | `CallGuess` (v0.3.2; the ship's guest only, a bug guest gets the default) |
 | 25 Thought | i32 body (seen, of one of the guest's own groups) | u8 has, then `ThoughtNow` if has (v0.3.9) |
 | 26 GuessStrip | order as in frame 6 (kind `StripDraw`) | `StripGuess` (v0.3.10; the ship's guest only, a bug guest gets the default) |
 
@@ -566,7 +566,7 @@ A section and not a panel, because panels go at most `match.panelsPerSecond` tim
 |---|---|---|---|
 | 42 Strips | `StripNow`: Number; X, Z (the home end), ToX, ToZ; Yaw; Height, ToHeight (the plane's two ends); Laid, Broken (u32: a bit for each piece from the home end); Longest (m, its longest sound run); State (0 Levelling, 1 Laying, 2 Light, 3 Full, 4 Broken); Rolls (the aircraft on it, -1 none); KeepUp; Levelled, Stoned (u32: ground levelled, stone in; planks carried off: Stoned and not Laid); PieceLong (m); Red (its crossing lamps are red); Work0 to Work3 (u64: a byte a piece, how far it is: `StripNow.Piece`); Right, Left, RightHoles, LeftHoles (u32: the lanes beside it, and holes in them); Says (`StripSays`: the last answer an aircraft got, for 2 s: 0 Fine, 1 NoStrip, 2 Short, 3 Cut, 4 Blocked, 5 Bugs, 6 People, 7 Taken, 8 Wreck); RedPieces (u32: the pieces whose lamp is red) | all | only what his bugs saw: X, Z to ToX, ToZ from the first to the last piece they know (bit 0 is that first one), each piece as last seen. State, Longest, Red, Work, Says, RedPieces 0, Rolls -1. One that was taken down unseen stays until they look again. Its building (2 Buildings) has the same place and share |
 | 43 Hangars | `HangarNow`: Number; Strip (-1 none); Left, Right, each a `BayNow`: State (0 Empty, 1 Building, 2 Ready, 3 Out, 4 Loading, 5 Mending, 6 Waiting), Kind (also of one being built), Craft (-1 none), Load, Seconds (until it is ready), Why, Fixed (the load the player fixed, 0 the crew choose), Job (`BayJob`: 0 None, 1 Mend, 2 Coal, 3 Box, 4 Belts, 5 Hang, 6 TakeOff, 7 Rounds), Part (how far that is, 0..1), Hangs (the load Hang hangs or TakeOff takes off, else 0). One that waits beside the strip is Ready, with its Why. Then Held: it can't be taken down now (an aircraft is in it, on its way in or out, or being made) | all | empty |
-| 44 Asks | `AskNow`, one or none: Number; Squad; Who (the sergeant's `Born`, or his Id when that is 0); What (0 Bombs, 1 Smoke, 2 Billygoat, 3 Wounded, 4 Rounds); X, Z, ToX, ToZ; Since, Until (battle seconds); State (0 None, 1 Asking, 2 Sent, 3 Answered, 4 Over) | the one | empty |
+| 44 Asks | `AskNow`, one or none: Number; Squad; Who (the sergeant's `Born`, or his Id when that is 0); What (0 Bombs, 1 Smoke, 2 Billygoat, 3 Wounded, 4 Rounds); X, Z, ToX, ToZ; Since, Until (battle seconds); State (0 None, 1 Asking, 2 Sent, 3 Answered, 4 Over); Load (what he wants dropped, 0 the crew choose) | the one | empty |
 | 45 BurntWoods | `BurntWood`: CellX, CellZ (place / 64 m, rounded down), at most 1,024 | all, no fog | the same: everyone sees the smoke |
 
 A hangar's store and what it has in hand to make go in 7 Stores, as any building's.
@@ -679,9 +679,12 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 - `Act` for a stretcher at the ramp. Fills Medics, Wounded and Task 6.
 
 **asks (84)**
-- `AskNow` and `AskSlot`: the load he asks for (the cannon when bugs are too near for bombs), which Send's line and width are drawn with. **It is sent only if `CopyAsks` gives it on:** that stands in `Battle/BattleSim.V0310.cs`, which
-  tracks otherwise leave alone. Adding that one argument there is allowed; say so in the report.
-- Until is the radio line's end; the mark's is Since + `asks.marked`.
+- **The window is ready for it** (hand): the line over the small map, Look and Send, the mark on both maps, his line on the land, Y then 9 and 0. All of it shows while a request's State is Asking, and goes the moment it is anything else.
+- `AskSlot.Load` is there and sent on as `AskNow.Load`: fill it with what he asks for (the cannon when bugs are too near for bombs; Crew: bombs of the crew's choice). What Smoke needs no Load.
+- Until is the radio line's end; the mark's is Since + `asks.marked`. The request must go on standing (Asking) until the mark's end, or Send is gone with the line.
+- **Send must fly what the player was shown.** The window asks `GuessCall` with the `AskSend` itself; `AskCall` (`War/BattleSim.War.AskLine.cs`) makes the call of it: bombs and smoke a Strike along his line, a Billygoat a Cover over the middle of
+  it, wounded and ammunition a Lift with nobody in hand (a supply route). `AskSendOrder` should give that same call; if it must be another one (a single trip, not a route), change `AskCall`, and both follow.
+- It comes at most once for a click, but a guest's may come late or twice: a request that isn't Asking any more flies nothing, nor one with ours inside.
 - **Keep up is this track's:** it answers `CraftDo` 2, and fills `StripNow.KeepUp` and Task 7.
 
 **picture (89)**
@@ -694,6 +697,7 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 - *Done: calls carry the load, or land or ropes, and the squad; the drag's end is kept for Strike and Cover; `what` is the tile's `CallInfo.Number`; Strike has its line and arrow. One place makes every call's order: `CallAim.Orders` (`Play/CallAim.Air.cs`).*
 - A click on a map is given only once the host has answered for that very place (2 s at most), and never with ours inside a strike. On the land the click goes out unanswered, as before: the host weighs it.
 - *Done: an aircraft's gun by hand. Frame 7 carries `Steer.Craft` (16.1).* Only the ship's guest, only an aircraft in the list; when it lands or is lost the rules let go.
+- *Done: a sergeant's request, the window's half (44 Asks, `AskSend`, ask 24).*
 
 **bugs and minds (85), Spectate (93):** nothing more on the wire.
 

@@ -37,6 +37,9 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - **The computer ship's research list is an order, and the next one blocks all after it** (`humanAi.research`, `HumanResearch`). A row taken out of `hidden` is learned from then on: list it only when the computer can use what it opens.
 - **Offline only:** the F12 panel. Never send thoughts online.
 - **New files the game opens** must be listed in `tools/release_needs.txt`, or the publish script can't notice they are missing. `assets/volumes` is not in git: the share has it.
+- **A sergeant's request in the window is `RadioLine.Of(c)`** (read once a frame by the calls, order 48): `Stands`, `Ask`, `Guess`, `Draws` with `At` and `Size` for whatever must stand clear of it. What Send would do is asked with the order itself (`GuessCall` of an `AskSend`), and `AskCall` is the one place that makes a call of it.
+- **What is about to be flown is drawn in one place:** `AirPicture` (`CallMarks.Air.cs`), from a `Flight` and the rules' `CallGuess`. The aim and a request both use it.
+- **A look at aircraft without an hour's war:** F12, Cheats, "Airstrip, hangars and aircraft here" (`BattleSim.War.AirfieldCheat.cs`). `StripWhole` lays a strip at once, `PlaneIn` puts a ready aircraft in a bay; a scene that is set up can use both.
 - **An aircraft is named by its Number** (1,000,000 and up, never used again), not by its place in the list. A body's Id can be that same number: read `Where` before `Within`, and never put an aircraft where a body's Id belongs.
 - **An online guest shows a frame in two ticks.** What is drawn between two ends in a tick (aircraft) must be carried part way in `RemoteWar.One`, as bodies are, or it goes back and jumps.
 - **A row of `makes` at our own building needs `card.make.<name>` at once:** `make_icons.py` stops for everybody until it is there. The ship's panel and the Make bar show every make of ours but `Made.Craft`.
