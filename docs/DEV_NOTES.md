@@ -23,8 +23,22 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - **Work a thing out once a frame**, not inside a loop over pairs (`WarMarks.Apart`).
 - **A new order, view field or message** needs `docs/ONLINE.md` first, `Wire.Protocol`, the same number in `server/src/common.ts`, and one bump for the whole update. An order that needs a `Dir` over 3 gets its line in `MostDir` (`War/BattleSim.War.Online.cs`), or the host drops it without a word.
 - **Panel lists go 3 times a second** (`match.panelsPerSecond`). What moves every tick needs a section in the frame (`Sec`, `Net/FrameWriter.cs`), as rounds and aircraft have.
+- **A round in the picture is a fall, drawn once** (`RoundsPart`, `Effects/FxRounds.cs`): a Serial seen before is skipped, its end is put on the ground each tick (but for Sky), and nothing is drawn before its Left, while the frame drawn is always a tick behind. Anything that steers, sends a new leg or flies into view late (an old Serial) needs its own lines there (`docs/ONLINE.md` 16.3). A new `RoundKind` counts as the ship's until `CopyRounds` names it as the bugs', and is drawn as a Glue bug's pod until `FxRounds.ModelOf` names it.
+- **A guest's 28 Groups holds his own groups only:** `CopyGroups` drops the rest when the far side asks (`FarAsking`), so the branch for the other side's groups in `NetHost.cs` never runs. The men are another matter: a new `Where` is shown to the bugs until `ShowBodies` leaves it out.
+- **A string in a frame section is made new each time it is read** (`PackR.Str`), 10 times a second. Send a number and keep the words in a list; strings belong in panels, which go only when they change.
+- **`CallInfo.Left` shades the whole tile and `_callReady` refuses the whole row.** A wait for one choice inside a row travels another way.
+- **`recipes` are set with `Switch` (one for the building); `makes` are queued and repeated with `Make`.** An order's `what` is a place in one list or the other, and whatever asks a price by name (`RecipeIron`) must look in the right one.
+- **A call's place on the bar is not its row:** `CopyCallInfos` leaves hidden rows out. Send `CallInfo.Number`.
 - **Offline only:** the F12 panel. Never send thoughts online.
 - **New files the game opens** must be listed in `tools/release_needs.txt`, or the publish script can't notice they are missing. `assets/volumes` is not in git: the share has it.
+- **An aircraft is named by its Number** (1,000,000 and up, never used again), not by its place in the list. A body's Id can be that same number: read `Where` before `Within`, and never put an aircraft where a body's Id belongs.
+- **An online guest shows a frame in two ticks.** What is drawn between two ends in a tick (aircraft) must be carried part way in `RemoteWar.One`, as bodies are, or it goes back and jumps.
+- **Who may make things is read from `also`,** not `at`: `HasLine` (`War/BattleSim.War.Muster.cs`) drops a `Make` at a building that no make names in its `also`, without a word.
+- **`Panels` in `NetHost.cs` runs to the last panel by name.** A new one is never sent until that end is moved; the same for asks and `AskMore.Last`.
+
+## Traps in the docs
+- `docs/design/FACTORY_TABLES.md`, `RESEARCH_TABLES.md`, `data/recipes.json` and `data/research.json` are made by `data/build_recipes.py`, then `data/build_research.py`. Change the script and run both.
+- Reason lines in `GAME_BIBLE.md` section 8 for v0.3.10: 8.55 aircraft, 8.56 Rocket bug, 8.57 strip and hangar, 8.58 the list of every model. The next free one is 8.59.
 
 ## How to check without breaking the owner's rules
 - Build: `dotnet build Dirtside.sln -c Release`. On v0.3.9 a full build gives 18 old warnings. A part build shows fewer.

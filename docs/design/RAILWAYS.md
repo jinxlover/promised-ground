@@ -146,7 +146,7 @@ In co-op, each player may run their own colonies. Promises between players are o
 | **Barge** | 300, slow | Anywhere with a river | Early |
 | **Cableway** | A steady trickle | Cliffs, swamps, ground you don't want to hold | Middle |
 | **Pipeline** | Liquids, for ever | Crude | Middle |
-| **Dray aircraft** | 60, fast | Medicine, people, emergencies | Late |
+| **Lifter Mach 1** | 60, fast | Medicine, people, emergencies | Late |
 | *Something after that* | | | **Reserved. Not in yet** |
 
 ---

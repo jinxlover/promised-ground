@@ -1,7 +1,7 @@
 """Travel times on Tilth. Run: python data/distance.py   (a day is 2400 s: 26 min light, 4 dusk, 10 night)"""
 import json
 DAY = 2400; J = json.load(open("data/recipes.json"))
-WAYS = {"On foot, stopping at night": (2, 1600), "Mule, no road": (4, 1600), "Mule, built road": (8, 2400), "Train": (20, 2400), "Dray aircraft (12 km hops)": (40, 2400)}
+WAYS = {"On foot, stopping at night": (2, 1600), "Mule, no road": (4, 1600), "Mule, built road": (8, 2400), "Train": (20, 2400), "Lifter Mach 1 (12 km hops)": (40, 2400)}
 PLACES = {"First hills": 1.5, "Second colony": 9, "The Sextons' great court": 18, "Far side of Tilth": 30}
 def t(km, v, act):
     s = km * 1000 / v
