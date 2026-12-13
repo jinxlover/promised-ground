@@ -1,0 +1,412 @@
+{
+  "_": [
+    "What our soldiers say, in small bubbles close up (v0.3.10; docs/v0310/21-comments-plan.md). Only words: every number is in battle/planet.json look.comments. Change any words here, no code.",
+    "importance: 1 first, 7 last (1 to 3 urgent, 4 to 6 a fight's, 7 quiet talk; 0: asking for aircraft, always said). Answers are as important as what they answer.",
+    "who: who may say it, all of them at once (sergeant, medic, old, green, shaken, steady); left out: anyone. when: what must be true, all of it; left out: any time in that situation.",
+    "rare: kept for longer before it is said again. asks, to: a line and its answers. {way}, {Way}: north, east, south or west. {Bug}: the bug's name.",
+    "At most five words. An empty line with a slot is the owner's to write; it stays silent until he does. slot lines count as rare. evenAfterDeath: may be said near a death.",
+    "A line that can't be read is left out and noted in the log. Without this file the men say nothing."
+  ],
+
+  "mateDown": { "_": "1. A man of his squad goes down, alive", "importance": 1, "lines": [
+    { "say": "Man down!" },
+    { "say": "Medic! Over here!" },
+    { "say": "He's hit! He's hit!", "who": "shaken" },
+    { "say": "Somebody help him!", "who": "green" },
+    { "say": "Get a medic up here.", "who": "sergeant" },
+    { "say": "Stay down. Keep still.", "who": "old" }
+  ] },
+
+  "mateKilled": { "_": "2. A man of his squad is killed", "importance": 1, "lines": [
+    { "say": "He's gone.", "who": "steady" },
+    { "say": "They got him." },
+    { "say": "We lost one.", "who": "sergeant" },
+    { "say": "He's dead. He's dead.", "who": "shaken" },
+    { "say": "No. Get up. Get up.", "who": "green" },
+    { "say": "Another one gone.", "who": "old", "when": "notFirst" },
+    { "say": "Leave him. Keep firing.", "who": "sergeant", "when": "bugsNear", "rare": true }
+  ] },
+
+  "sergeantDown": { "_": "3. The sergeant goes down or is killed", "importance": 1, "lines": [
+    { "say": "Sergeant's down!" },
+    { "say": "We lost the sergeant!", "when": "killed" },
+    { "say": "Sergeant? Sergeant!", "who": "shaken" },
+    { "say": "Who's in charge?", "who": "green" },
+    { "say": "Sergeant's hit. Keep firing.", "who": "old", "when": "bugsNear" }
+  ] },
+
+  "newSergeant": { "_": "4. Another man takes the squad", "importance": 1, "lines": [
+    { "say": "On me now.", "who": "sergeant" },
+    { "say": "I've got the squad.", "who": "sergeant" },
+    { "say": "Listen to me now.", "who": "sergeant" },
+    { "say": "Nothing changes. With me.", "who": "sergeant, old" },
+    { "say": "All right. It's me now.", "who": "sergeant, green" }
+  ] },
+
+  "incoming": { "_": "5. Shells, pods or stones about to land here", "importance": 1, "lines": [
+    { "say": "Incoming!" },
+    { "say": "Get down!" },
+    { "say": "Into cover! Now!", "who": "sergeant" },
+    { "say": "Down, down, down!", "who": "shaken" },
+    { "say": "It's coming right here!", "who": "green" },
+    { "say": "Stones! Heads down!", "when": "stone" }
+  ] },
+
+  "ownFire": { "_": "6. Our own fire lands close", "importance": 1, "lines": [
+    { "say": "That's ours! Too close!" },
+    { "say": "Those are our guns!" },
+    { "say": "Stop! We're here!", "who": "shaken" },
+    { "say": "Get clear of it!", "who": "sergeant" },
+    { "say": "Close. Carry on.", "who": "old", "when": "nobodyHit", "rare": true },
+    { "slot": "a dry remark about the gunners, nobody hurt", "say": "", "when": "nobodyHit" }
+  ] },
+
+  "hit": { "_": "7. Hit, still up", "importance": 2, "lines": [
+    { "say": "I'm hit!" },
+    { "say": "I'm hit. Still here.", "who": "steady" },
+    { "say": "My leg! My leg!", "who": "shaken", "when": "limps" },
+    { "say": "It cut me!", "when": "cut" },
+    { "say": "I'm bleeding!", "who": "green" },
+    { "say": "Just a cut.", "who": "old", "when": "smallHit" },
+    { "say": "I can still shoot.", "who": "steady" }
+  ] },
+
+  "breaks": { "_": "8. He breaks and runs", "importance": 2, "lines": [
+    { "say": "I can't! I can't!" },
+    { "say": "We have to go!" },
+    { "say": "Too many of them!", "when": "manyBugs" },
+    { "say": "I'm not staying here." },
+    { "say": "Run!" },
+    { "say": "Let me out!", "when": "shutIn" }
+  ] },
+
+  "grabbed": { "_": "9. A bug has hold of a man (a mate speaks)", "importance": 2, "lines": [
+    { "say": "It's got him!" },
+    { "say": "Shoot it! Shoot it!" },
+    { "say": "Get it off him!" },
+    { "say": "Let go of him!", "who": "shaken" },
+    { "say": "Hit it, not him.", "who": "sergeant" }
+  ] },
+
+  "burnOrGas": { "_": "10. Fire, gas or glue where he stands", "importance": 2, "lines": [
+    { "say": "Gas! Get out!", "when": "gas" },
+    { "say": "Can't breathe in this.", "who": "shaken", "when": "gas" },
+    { "say": "Fire! Get back!", "when": "fire" },
+    { "say": "It's burning! Move!", "who": "sergeant", "when": "fire" },
+    { "say": "I'm stuck in this.", "when": "stuckInGlue" },
+    { "say": "Glue! Don't step there.", "when": "glueBeside" }
+  ] },
+
+  "groundMoves": { "_": "11. The ground moves", "importance": 3, "lines": [
+    { "say": "The ground's moving!" },
+    { "say": "They're under us!" },
+    { "say": "Something's digging.", "who": "steady" },
+    { "say": "Feel that?", "who": "green" },
+    { "say": "Get off that spot!", "who": "sergeant" },
+    { "say": "Under us. Wait for it.", "who": "old" }
+  ] },
+
+  "bigBug": { "_": "12. A big bug close", "importance": 3, "lines": [
+    { "say": "{Bug}! Close!" },
+    { "say": "{Bug}, coming at us!", "when": "comesHere" },
+    { "say": "{Bug} to the {way}!", "who": "steady" },
+    { "say": "Go round its side.", "who": "sergeant", "when": "roundShield" },
+    { "say": "It's huge. It's huge.", "who": "green" },
+    { "say": "Let it come. Wait.", "who": "old" },
+    { "slot": "a green man's first sight of one", "say": "", "who": "green" }
+  ] },
+
+  "swarmed": { "_": "13. Bugs all over them", "importance": 3, "lines": [
+    { "say": "They're all over us!" },
+    { "say": "Watch your backs!", "who": "sergeant", "when": "bothSides" },
+    { "say": "Keep them off me!", "who": "shaken" },
+    { "say": "They're in the trench!", "when": "inTrench" },
+    { "say": "Use the blade!", "who": "old" },
+    { "say": "Stand still and shoot.", "who": "sergeant, old" }
+  ] },
+
+  "medicArrives": { "_": "14. The medic reaches a man (the medic speaks)", "importance": 4, "lines": [
+    { "say": "I've got you.", "who": "medic" },
+    { "say": "Let me see it.", "who": "medic" },
+    { "say": "Hold still.", "who": "medic" },
+    { "say": "Look at me.", "who": "medic" },
+    { "say": "Press here. Hard.", "who": "medic", "when": "treating" },
+    { "say": "Don't look at it.", "who": "medic", "when": "limbGone" },
+    { "say": "I'm taking you back.", "who": "medic", "when": "dragging" }
+  ] },
+
+  "wounded": { "_": "15. A wounded man being treated or carried", "importance": 4, "lines": [
+    { "say": "Is it bad?" },
+    { "say": "I'm cold.", "when": "badlyHurt" },
+    { "say": "Don't leave me here.", "who": "shaken" },
+    { "say": "Thank you.", "who": "steady" },
+    { "say": "Where's my rifle?", "who": "old", "when": "onStretcher" },
+    { "say": "I can walk. I can.", "who": "green", "when": "onStretcher" },
+    { "slot": "a badly hurt man's message home (rare, serious)", "say": "", "when": "badlyHurt", "evenAfterDeath": true }
+  ] },
+
+  "bugsSeen": { "_": "16. Bugs seen first", "importance": 5, "lines": [
+    { "say": "Bugs to the {way}." },
+    { "say": "Here they come.", "when": "comesHere" },
+    { "say": "Movement, {way}.", "who": "steady", "when": "fewFar" },
+    { "say": "I see them. {Way}." },
+    { "say": "So many of them.", "who": "green", "when": "manyBugs" },
+    { "say": "Let them come closer.", "who": "sergeant", "when": "outOfRange" }
+  ] },
+
+  "pinned": { "_": "17. Pinned", "importance": 5, "lines": [
+    { "say": "Can't move!" },
+    { "say": "Can't get my head up!" },
+    { "say": "Stay down. Stay down.", "who": "sergeant" },
+    { "say": "I'm stuck here!", "who": "green" },
+    { "say": "Somebody shoot back!", "who": "shaken" },
+    { "say": "Wait. It'll ease off.", "who": "old" }
+  ] },
+
+  "rounds": { "_": "18. Out of rounds, or nearly", "importance": 5, "lines": [
+    { "say": "I'm out!", "when": "noRounds" },
+    { "say": "Last magazine.", "when": "lastMagazine" },
+    { "say": "I need rounds here!" },
+    { "say": "Anyone got rounds?", "who": "green" },
+    { "say": "Slow down. Save rounds.", "who": "sergeant", "when": "squadLow" },
+    { "say": "Nothing left. Blades.", "who": "old", "when": "noRounds" }
+  ] },
+
+  "reload": { "_": "19. Reloading", "importance": 6, "lines": [
+    { "say": "Reloading." },
+    { "say": "Empty. Cover me.", "when": "empty, bugsNear" },
+    { "say": "Changing over.", "who": "steady" },
+    { "say": "Come on, come on.", "who": "shaken" },
+    { "say": "One second." },
+    { "say": "Watch my side.", "who": "old", "when": "bugsNear" }
+  ] },
+
+  "throws": { "_": "20. Grenade, rocket or charge", "importance": 6, "lines": [
+    { "say": "Grenade out!", "when": "grenade" },
+    { "say": "Throwing!", "when": "grenade" },
+    { "say": "Down the hole with it.", "when": "grenade, intoHole", "rare": true },
+    { "say": "Clear behind me!", "when": "rocket" },
+    { "say": "Rocket going out!", "when": "rocket" },
+    { "say": "Charge is set. Back!", "when": "charge" }
+  ] },
+
+  "kill": { "_": "21. He brings one down", "importance": 6, "lines": [
+    { "say": "Got it." },
+    { "say": "Got one! I got one!", "who": "green" },
+    { "say": "That one's done.", "who": "steady" },
+    { "say": "Next.", "who": "old", "rare": true },
+    { "say": "Big one's down!", "when": "big" },
+    { "say": "Is it dead? Is it?", "who": "shaken", "when": "big" },
+    { "slot": "a boast", "say": "" }
+  ] },
+
+  "mateInWay": { "_": "22. A mate in his line of fire", "importance": 6, "lines": [
+    { "say": "Move! I can't shoot!" },
+    { "say": "Down in front!" },
+    { "say": "Ours in front. Waiting.", "who": "steady" },
+    { "say": "Get out of the way!", "who": "shaken" },
+    { "say": "Shift over, will you?", "who": "old", "when": "noBugsNear" }
+  ] },
+
+  "holdingFire": { "_": "23. Holding fire with bugs in view", "importance": 6, "lines": [
+    { "say": "Not yet.", "who": "sergeant" },
+    { "say": "Wait for it.", "who": "sergeant" },
+    { "say": "Nobody shoots yet.", "who": "sergeant" },
+    { "say": "I've got one lined up.", "who": "green" },
+    { "say": "Say when.", "who": "steady" },
+    { "say": "They're right there.", "who": "shaken", "when": "bugsNear" }
+  ] },
+
+  "orderPassed": { "_": "24. An order passed on", "importance": 6, "lines": [
+    { "say": "On your feet.", "who": "sergeant", "when": "wereResting" },
+    { "say": "Moving. With me.", "who": "sergeant" },
+    { "say": "Pack up. We're going.", "who": "sergeant" },
+    { "say": "{Way} side. Keep together.", "who": "sergeant", "when": "move" },
+    { "say": "You heard. Move.", "who": "sergeant, old" },
+    { "say": "Dig in here.", "who": "sergeant", "when": "dig" }
+  ] },
+
+  "turns": { "_": "25. Going round the side, or moving up in turns", "importance": 6, "lines": [
+    { "say": "Going round. Cover us.", "who": "sergeant", "when": "roundSide" },
+    { "say": "Stay close behind.", "who": "sergeant", "when": "roundSide" },
+    { "say": "Go. I'm covering.", "when": "halfShoots" },
+    { "say": "Your turn. Go.", "who": "steady", "when": "halfShoots" },
+    { "say": "Wait for me!", "who": "green", "when": "halfMoves" }
+  ] },
+
+  "fallBack": { "_": "26. Falling back", "importance": 5, "lines": [
+    { "say": "Pull back!" },
+    { "say": "Back, back, back!", "who": "shaken" },
+    { "say": "Slowly. Keep shooting.", "who": "sergeant" },
+    { "say": "We can't stay here." },
+    { "say": "Leave it. Come on.", "who": "sergeant, old" }
+  ] },
+
+  "steadies": { "_": "27. He pulls himself together", "importance": 6, "lines": [
+    { "say": "I'm all right." },
+    { "say": "Give me a second." },
+    { "say": "I'm still shaking.", "who": "green" },
+    { "say": "Sorry. I'm back.", "who": "green" },
+    { "say": "Where do you want me?", "who": "old" }
+  ] },
+
+  "bugPlaceGone": { "_": "28. A bug building or hole is gone", "importance": 6, "lines": [
+    { "say": "It's down." },
+    { "say": "Good. Next one.", "who": "sergeant", "when": "anotherNear", "rare": true },
+    { "say": "Burn what's left.", "who": "sergeant", "when": "flamer", "rare": true },
+    { "say": "Nothing moving in there.", "who": "steady", "rare": true },
+    { "say": "Look at it burn.", "who": "green", "when": "burns", "rare": true },
+    { "say": "Fill it in.", "who": "sergeant", "when": "hole, engineers", "rare": true },
+    { "slot": "why it was right to do (what he believes)", "say": "" }
+  ] },
+
+  "clearing": { "_": "29. Clearing a building", "importance": 5, "lines": [
+    { "say": "On the door.", "who": "sergeant", "when": "atDoor" },
+    { "say": "Go. Go.", "who": "sergeant", "when": "atDoor" },
+    { "say": "Watch that corner!", "when": "inside" },
+    { "say": "Room's clear.", "when": "roomClear" },
+    { "say": "Stay off the windows.", "who": "old", "when": "inside" }
+  ] },
+
+  "gunCrew": { "_": "30. A gun crew at work", "importance": 6, "lines": [
+    { "say": "Loaded!", "when": "loader" },
+    { "say": "On target.", "when": "layer" },
+    { "say": "Ears!", "when": "aboutToFire" },
+    { "say": "Same place again.", "who": "sergeant", "when": "sameTarget", "rare": true },
+    { "say": "Keep them coming.", "who": "sergeant", "when": "shellsByGun" },
+    { "say": "Last few shells.", "when": "shellsLow" },
+    { "slot": "a gun's nickname, or what they shout as it fires", "say": "" }
+  ] },
+
+  "digging": { "_": "31. Digging in", "importance": 7, "lines": [
+    { "say": "Deeper here.", "who": "sergeant" },
+    { "say": "This is hard digging." },
+    { "say": "Mind your feet." },
+    { "say": "That'll do.", "who": "sergeant, old", "when": "justDone" },
+    { "say": "Not deep enough yet.", "who": "steady", "when": "notDone" },
+    { "say": "My hands are raw.", "who": "green" },
+    { "slot": "a joke about digging", "say": "" }
+  ] },
+
+  "hauling": { "_": "32. Hauling and building", "importance": 7, "lines": [
+    { "say": "This one's heavy.", "when": "carrying" },
+    { "say": "Coming through.", "when": "carrying, menNear" },
+    { "say": "Hold that end.", "when": "twoCarry" },
+    { "say": "Put it down here.", "when": "justSetDown" },
+    { "say": "Where's this going?", "who": "green", "when": "carrying" },
+    { "say": "Nearly up.", "who": "steady", "when": "almostBuilt" },
+    { "slot": "a labourer's remark about soldiers", "say": "", "when": "labourer" }
+  ] },
+
+  "quiet": { "_": "33. Quiet, nothing to do", "importance": 7, "lines": [
+    { "say": "See anything?", "asks": "seeAnything" },
+    { "say": "Still there?", "asks": "stillThere" },
+    { "say": "Anyone got water?" },
+    { "say": "My boots are finished." },
+    { "say": "Get some rest.", "who": "sergeant" },
+    { "say": "Quiet out there.", "who": "steady" },
+    { "say": "I don't like this.", "who": "green" },
+    { "slot": "a joke between two men who have waited too long", "say": "" },
+    { "slot": "a man talks about home", "say": "" },
+    { "slot": "a grumble about the ship or the Registry", "say": "" },
+    { "slot": "what one man thinks the bugs are", "say": "" }
+  ] },
+
+  "fightOver": { "_": "34. The fight is over", "importance": 6, "lines": [
+    { "say": "Is everyone all right?", "who": "sergeant", "asks": "allRight" },
+    { "say": "Who's hurt?", "who": "medic" },
+    { "say": "Check your rounds.", "who": "sergeant" },
+    { "say": "Is it over?", "who": "green" },
+    { "say": "I need to sit down.", "who": "shaken" },
+    { "say": "I can't see any more.", "who": "steady", "when": "noBugsSeen" },
+    { "say": "Make sure they're dead.", "who": "sergeant", "when": "deadNear", "rare": true },
+    { "slot": "relief, the line that breaks the silence", "say": "" }
+  ] },
+
+  "dayOrBar": { "_": "35. Night falls, day breaks, a bar earned", "importance": 7, "lines": [
+    { "say": "Getting dark.", "when": "dusk" },
+    { "say": "Can't see a thing.", "when": "dark" },
+    { "say": "Eyes open tonight.", "who": "sergeant", "when": "dusk" },
+    { "say": "Sun's coming up.", "when": "dawn" },
+    { "say": "That's the night done.", "when": "dawn, foughtAtNight" },
+    { "say": "You've earned that one.", "who": "sergeant", "when": "mateGotBar" },
+    { "say": "Thank you, Sergeant.", "who": "green", "when": "gotBar" },
+    { "slot": "first light on ground we burned", "say": "", "when": "dawn, burntGround" },
+    { "slot": "his mates tease him", "say": "", "when": "mateGotBar" }
+  ] },
+
+  "answer": { "_": "36. Answers (the second man)", "lines": [
+    { "say": "On my way.", "who": "medic", "when": "medicSetOff", "to": "mateDown" },
+    { "say": "I've got your side.", "when": "shooting", "to": "reload" },
+    { "say": "Here. Take these.", "when": "handingOut", "to": "rounds" },
+    { "say": "Nothing.", "when": "noBugsSeen", "to": "seeAnything" },
+    { "say": "Still here.", "to": "stillThere" },
+    { "say": "All here.", "when": "noneLost", "to": "allRight" },
+    { "say": "Not all of us.", "when": "manLost", "to": "allRight" }
+  ] },
+
+  "strikeComing": { "_": "A1. A strike is coming, our men near the line", "importance": 1, "lines": [
+    { "say": "Smoke's out. Stay back!", "who": "sergeant" },
+    { "say": "Clear the line! Run!", "who": "sergeant", "when": "inStrike" },
+    { "say": "It's going to hit us!", "who": "shaken", "when": "inStrike" },
+    { "say": "Here it comes.", "who": "steady" },
+    { "say": "They're coming in low.", "when": "craftSeen" }
+  ] },
+
+  "askAircraft": { "_": "A2. A squad asks you for a strike", "importance": 0, "lines": [
+    { "say": "We need a strike here!", "who": "sergeant", "when": "askBombs" },
+    { "say": "We need smoke here!", "who": "sergeant", "when": "askSmoke" },
+    { "say": "We need a Billygoat here!", "who": "sergeant", "when": "askBillygoat" },
+    { "say": "Fly our wounded out!", "who": "sergeant", "when": "askWounded" },
+    { "say": "Fly us some rounds!", "who": "sergeant", "when": "askRounds" },
+    { "say": "Ask them for aircraft.", "who": "steady", "when": "asking" },
+    { "say": "They're sending one.", "who": "sergeant", "when": "sent" },
+    { "say": "Right there. All of it.", "who": "old", "when": "sentBombs", "rare": true },
+    { "say": "Hurry up, hurry up.", "who": "shaken", "when": "onItsWay" }
+  ] },
+
+  "afterStrike": { "_": "A3. After a strike", "importance": 6, "lines": [
+    { "say": "Good hit.", "who": "steady", "when": "bugsDied" },
+    { "say": "Nothing left of them.", "when": "noneLeft", "rare": true },
+    { "say": "My ears." },
+    { "say": "Again. Same place.", "who": "sergeant", "when": "someLeft", "rare": true },
+    { "say": "Some of ours were there.", "when": "oursDied" },
+    { "say": "It missed.", "who": "old", "when": "noneDied" },
+    { "slot": "the cheer", "say": "" }
+  ] },
+
+  "gunshipCrew": { "_": "A4. Gunship crew, over the men", "importance": 6, "lines": [
+    { "say": "We're above you.", "when": "arrived" },
+    { "say": "I see them. Firing." },
+    { "say": "Keep low down there." },
+    { "say": "Empty. Going home.", "when": "goesToReload" },
+    { "say": "Back again.", "when": "backAgain" },
+    { "say": "We're hit. Still flying.", "when": "craftHit" },
+    { "slot": "a gunner pleased with his work", "say": "" }
+  ] },
+
+  "lifterCrew": { "_": "A5. Lifter crew, loading and unloading", "importance": 4, "lines": [
+    { "say": "Get in! Get in!", "when": "bugsNear" },
+    { "say": "Doors open. Go!", "when": "setDown" },
+    { "say": "Mind the stretchers.", "when": "woundedAboard" },
+    { "say": "That's all. Going up.", "when": "leaving" },
+    { "say": "One at a time.", "when": "onRopes" },
+    { "slot": "the crew chief's welcome aboard", "say": "" }
+  ] },
+
+  "aircraftFalls": { "_": "A6. An aircraft comes down", "importance": 1, "lines": [
+    { "say": "Hold on!", "when": "falling" },
+    { "say": "We're going down!", "when": "falling" },
+    { "say": "Watch it! Coming down!", "when": "underIt" },
+    { "say": "Nobody got out.", "who": "steady", "when": "nearWreck" },
+    { "say": "Stay clear. It's burning.", "who": "sergeant", "when": "nearWreck" }
+  ] },
+
+  "groundCrew": { "_": "A7. Ground crew at the airstrip", "importance": 7, "lines": [
+    { "say": "That one's loaded.", "when": "loadHung" },
+    { "say": "Clear the runway!", "when": "leaving" },
+    { "say": "Careful with that.", "when": "hangsBombs" },
+    { "say": "Patch that hole first.", "when": "cameHomeHit" },
+    { "say": "Four out, three back.", "who": "old", "when": "oneOfFourLost" }
+  ] }
+}

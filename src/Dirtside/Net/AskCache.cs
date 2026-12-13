@@ -36,6 +36,9 @@ public sealed class AskCache
     /// <summary>Grows each time an answer comes.</summary>
     public int Version { get; private set; }
 
+    /// <summary>When the answer that <see cref="Answer"/> last handed out came; long ago when there was none. It may be an old one: the answer to the question just sent isn't here yet.</summary>
+    public double Came { get; private set; } = -1e9;
+
     /// <summary>Starts a question: write its arguments into the writer returned, then call <see cref="Answer"/>. Holds the cache's lock until Answer returns.</summary>
     public PackW Begin(AskKind kind) { Monitor.Enter(_gate); _key.Clear(); _key.U8((byte)kind); return _key; }
 
@@ -54,7 +57,7 @@ public sealed class AskCache
                 if (e.Seq != 0) _bySeq.Remove(e.Seq); e.Seq = ++_seq == 0 ? ++_seq : _seq; _bySeq[e.Seq] = e; e.Asked = now;
                 FrameWriter.Head(_msg, FrameKind.Ask); _msg.U32(e.Seq); _msg.U8((byte)_side); _msg.Bytes(key); if (_pipe.Send(_msg.Written)) _sent++;
             }
-            if (!e.Has) return null; _r.Reset(e.Answer, 0, e.AnswerLength); return _r;
+            Came = e.Has ? e.Answered : -1e9; if (!e.Has) return null; _r.Reset(e.Answer, 0, e.AnswerLength); return _r;
         }
         finally { Monitor.Exit(_gate); }
     }

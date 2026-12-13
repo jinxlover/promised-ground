@@ -222,6 +222,9 @@ public sealed partial class RemoteWar : ICommanded, IWar, IBugWar, IChanging
         var w = _ask.Begin(AskMore.Thought); w.I32(body); var r = _ask.Answer(Clock); thought = default; if (r is null) return false;
         try { if (!r.Bool()) return false; thought = r.One<ThoughtNow>(); return true; } catch (BrokenFrame) { return false; }
     }
+    /// <summary>v0.3.10 (comments-talk): the link's clock, and when the answer last read (a man, his thought) came, so a reader can tell an old one.</summary>
+    public double LinkTime => Clock;
+    public double AnsweredAt => _ask.Came;
     public int CopyMade(Span<int> into) { lock (Gate) return Copy(_made, into); }
     public string DetachWhy { get { lock (Gate) return _detachWhy; } }
     public bool ManHoldsFire(int body) { var w = _ask.Begin(AskMore.HoldsFire); w.I32(body); return Read(_ask.Answer(Clock), static r => r.Bool(), false); }

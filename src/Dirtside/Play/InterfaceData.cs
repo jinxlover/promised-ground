@@ -35,6 +35,8 @@ public sealed class InterfaceData
     public NewGameLook NewGame { get; init; } = new(); public MakeBarLook MakeBar { get; init; } = new(); public CommandPanelLook CommandPanel { get; init; } = new(); public AgesLook Ages { get; init; } = new();
     // v0.3.4 (v034-hand, B18): the reach rings while placing.
     public RingsLook Rings { get; init; } = new();
+    // v0.3.10 (comments-bubble): what the men say (Labels.Speech.cs).
+    public SpeechLook Speech { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -220,3 +222,12 @@ public sealed class AgesLook { public string[] Names { get; init; } = ["Age 1", 
 /// <summary>v0.3.4 (v034-hand, B18): the reach rings with a building in hand. Ghost: the ring's alpha on the ghost itself; Owned: on every one of that kind already ours; Width: points;
 /// Dashes: in a dashed ring (a sky gun's); Least: a gun's least range (dashed, inside its reach) at this share of the ring's alpha.</summary>
 public sealed class RingsLook { public float Ghost { get; init; } = 0.55f; public float Owned { get; init; } = 0.22f; public float Width { get; init; } = 1.5f; public int Dashes { get; init; } = 48; public float Least { get; init; } = 0.7f; }
+
+/// <summary>v0.3.10 (comments-bubble): the bubble a man's words stand in. Least: its narrowest (points); Pad: beside the words; Tall: its height, times the letters'. Tail, Aside: how far over his head it
+/// stands, and how far up and to the side in its other two places, as shares of planet.json look.comments.reach; TailWide, TailLine: the tail's root and strokes. Under: how much is left of it under
+/// the mouse. Clear: points a new one keeps clear of everything. Sight: no bubble this near a sight by hand (wide, high). Size, reach and the times are in look.comments.</summary>
+public sealed class SpeechLook
+{
+    public float Least { get; init; } = 60; public float Pad { get; init; } = 11; public float Tall { get; init; } = 1.55f; public float Tail { get; init; } = 0.3f; public float Aside { get; init; } = 0.5f;
+    public float TailWide { get; init; } = 8; public float TailLine { get; init; } = 2; public float Under { get; init; } = 0.33f; public float Clear { get; init; } = 3; public float[] Sight { get; init; } = [240, 160];
+}
