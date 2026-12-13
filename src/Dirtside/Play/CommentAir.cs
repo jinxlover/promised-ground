@@ -14,40 +14,42 @@ public sealed partial class CommentPart
 {
     /// <summary>One of our aircraft as it was at the last look. Look: that look (-9: nothing is known since, so nothing about it is news); BayLook: the same for its bay; BombsLook: the last look that saw bombs being hung
     /// under it. Over: the gunship has reached its circle; Reloads: it left LeftX, LeftZ to be filled and comes back. FiredAt: when its guns last fired. Hung: a load was hung since it last stood ready; Mends: its mending
-    /// was seen since it landed.</summary>
+    /// was seen since it landed. OverX, OverZ, OverGroup: the circle it reached, and whose (as TaskGroup); LeftGroup: whose the one was that it left to be filled.</summary>
     private struct Flier
     {
-        public int Number, Look, BayLook, BombsLook, Wounded; public CraftKind Kind; public CraftDoing Doing; public CraftTask Task; public float X, Z, High, Health, Doors, FiredAt, LeftX, LeftZ; public bool Here, Over, Reloads, Hung, Mends;
+        public int Number, Look, BayLook, BombsLook, Wounded, OverGroup, LeftGroup; public CraftKind Kind; public CraftDoing Doing; public CraftTask Task; public float X, Z, High, Health, Doors, FiredAt, LeftX, LeftZ, OverX, OverZ; public bool Here, Over, Reloads, Hung, Mends;
         public BayState Bay; public Throw Fires, Boards, Hangs;
     }
-    /// <summary>A strike on its way or just over, by its call's Serial. Begun: the first burst has fallen; Late: it had when we first looked; Seen: its ground was looked over before that, and Before bugs at most stood on it.
-    /// Died, Ours: who died of it. SmokeSaid, SoonSaid, InSaid: what was said of it. Pointer: the Id of the man who points it out, who says nothing of his own. EndAt: when it was over.</summary>
+    /// <summary>A strike on its way or just over, by its call's Serial. Begun: the first burst has fallen (its stage says so, or the burst itself: a short one can be over between two looks); Late: it had when we first looked; Seen: its ground was looked over before that, and Before bugs at most stood on it.
+    /// Died, Ours: who died of it. SmokeSaid, SoonSaid, InSaid: what was said of it. Pointer: the Id of the man who points it out, who says nothing of his own. EndAt: when it was over. Told: what
+    /// it did is being told; it is kept until that is said or too late, as men are sought along its whole line. Danger: as far round it as ours run clear (m); High: how high it is flown over the ground (m).</summary>
     private struct Strike
     {
-        public int Serial, Pointer, Before, Died, Ours; public CraftLoad Load; public CallStage Stage; public LandMark Mark; public float Lands, EndAt; public bool Here, Begun, Late, Seen, SmokeSaid, SoonSaid, InSaid;
+        public int Serial, Pointer, Before, Died, Ours; public CraftLoad Load; public CallStage Stage; public LandMark Mark; public float Lands, EndAt, Danger, High; public bool Here, Begun, Late, Seen, Told, SmokeSaid, SoonSaid, InSaid;
     }
     private enum AskStep : byte { None, First, Again, Sent, More }
     private enum Whose : byte { Anyone, Sergeants, GroundCrew }
 
-    private const int MostFliers = 64, MostStrikes = 16, MostSorties = 8, Four = 4; private const byte FlightBombBurst = 15, CraftShellBurst = 22, SmokeCanBurst = 26, BigBombBurst = 28; // BattleSim's munitions
+    private const int MostFliers = 64, MostStrikes = 16, MostSorties = 8, Four = 4; private const byte FlightBombBurst = 15, CraftShellBurst = 22, BigBombBurst = 28; // BattleSim's munitions: an aircraft's in the order of CraftLoad
     // Metres. LooksOver: a strike that lies within this of the middle of the view has all its bugs looked over (CommentWatch's squares). CrashReach: a wreck this near where one vanished is its own. InTheAir: higher than that it flew. FetchReach: a lifter this near where it was told to come down has come down there.
     // RoofFront: how far before its middle a hangar's roof ends (its model). Edge: a little past a strike's mark.
-    private const float LooksOver = 250, CrashReach = 80, InTheAir = 5, FetchReach = 20, RoofFront = 4.3f, Edge = 4;
+    // LandsNow (s): a burst of its load on a strike's ground this short before it is to land is its first; before that it is a Billygoat's. LowBy: a Sparrow in its run flies no higher than its height for that load times this.
+    private const float LooksOver = 250, CrashReach = 80, InTheAir = 5, FetchReach = 20, RoofFront = 4.3f, Edge = 4, LandsNow = 2, LowBy = 1.25f; private const int LongestWords = 5;
     private static readonly int Rocketeer = CommentLines.BugOf("bug_snuffer"); private static readonly float[] FirstTall = [3.8f, 3.4f, 4.2f]; private static readonly BattleData.AsksData FirstAsks = new();
 
     private readonly Flier[] _fliers = new Flier[MostFliers]; private readonly Strike[] _strikes = new Strike[MostStrikes]; private readonly CallNow[] _callsNow = new CallNow[MostStrikes]; private readonly WreckView[] _wrecksNow = new WreckView[256];
-    private readonly int[] _sorties = new int[MostSorties], _sortieMen = new int[MostSorties * Four], _named = new int[8]; private int _sortie, _namedN, _farBorn, _airHand, _burst = -1, _burstHit = -1; private float _farFrom;
-    private readonly AskNow[] _askOne = new AskNow[1]; private AskNow _ask; private AskStep _askStep; private int _askLook = -9, _askTimes, _askMan = -1; private float _askSaidAt = Never, _sentAt = Never; private bool _sentSaid, _moreSaid, _askMates, _askBombs;
+    private readonly int[] _sorties = new int[MostSorties], _sortieMen = new int[MostSorties * Four], _named = new int[8]; private int _sortie, _namedN, _farBorn, _farLook, _airHand, _burst = -1, _burstHit = -1; private float _farFrom, _burstFar; private Vector2 _burstAt; private bool _missed;
+    private readonly AskNow[] _askOne = new AskNow[1]; private AskNow _ask; private AskStep _askStep; private int _askLook = -9, _askTimes, _askMan = -1; private float _askSaidAt = Never, _sentAt = Never, _sentTo = Never; private bool _sentSaid, _moreSaid, _askMates, _askBombs;
 
     private static bool Flies(CraftDoing d) => d is CraftDoing.Climbing or CraftDoing.Flying or CraftDoing.Circling or CraftDoing.Attacking or CraftDoing.Hovering or CraftDoing.Ropes or CraftDoing.Landing or CraftDoing.Falling;
     private static bool Bombs(CraftLoad l) => l is CraftLoad.Bombs or CraftLoad.SmallBombs or CraftLoad.FireBombs or CraftLoad.BigBomb or CraftLoad.Ship;
     private static bool Within(float x, float z, float toX, float toZ, float reach) { float dx = x - toX, dz = z - toZ; return dx * dx + dz * dz <= reach * reach; }
 
     /// <summary>Zoomed in, out, or the view jumped: what the next look sees is no news. Kept, as it names things that are never used again: which aircraft is away to be filled, who flew with whom, which Rocket bugs were called
-    /// out, and how often this request was heard.</summary>
+    /// out, and how often this request was heard. Who flew with whom only while one of them is still on that line (Sorties).</summary>
     partial void AirClear()
     {
-        for (var i = 0; i < _fliers.Length; i++) { ref var f = ref _fliers[i]; f.Look = f.BayLook = f.BombsLook = -9; f.Fires = f.Boards = f.Hangs = default; } Array.Clear(_strikes); _askLook = -9; _burst = _burstHit = -1; _askStep = AskStep.None; _askMan = -1; _airHand = 0;
+        for (var i = 0; i < _fliers.Length; i++) { ref var f = ref _fliers[i]; f.Look = f.BayLook = f.BombsLook = -9; f.Fires = f.Boards = f.Hangs = default; } Array.Clear(_strikes); _askLook = -9; _burst = _burstHit = -1; _askStep = AskStep.None; _askMan = -1; _airHand = _farBorn = 0; _missed = true;
     }
 
     // ---- What changed
@@ -68,7 +70,7 @@ public sealed partial class CommentPart
             if (f.Look == look - 1) Thinks(Talk.AircraftFalls, 0, -4, f.X, f.Z, Bit(TalkWhen.NearWreck) | (f.Doing == CraftDoing.Falling || f.High > InTheAir ? Bit(TalkWhen.NobodyOut) : 0), k, near: 0.01f, from: k.WreckAfter, lasts: StillTrue, other: (int)f.Kind); f = default;
         }
         foreach (ref readonly var h in StripBook.Of(c).Hangars(war)) { InBay(h.Left, look, k); InBay(h.Right, look, k); }
-        Sorties(craft, k); Strikes(war, k); Asks(war, craft, look, k);
+        Sorties(craft, k); Strikes(c, war, k); Asks(war, craft, look, k);
     }
     private int FlierOf(int number) { for (var i = 0; i < _fliers.Length; i++) if (_fliers[i].Number == number) return i; return -1; }
 
@@ -84,14 +86,18 @@ public sealed partial class CommentPart
             case CraftKind.Billygoat:
             {
                 var covers = a.Task is CraftTask.CircleAt or CraftTask.CircleOver; if (!covers) f.Reloads = false; if (a.Firing) f.FiredAt = _now;
+                if (f.Over && covers) // sent to other men since it came: it has yet to arrive there. Over a squad the circle goes where they go
+                {
+                    if ((a.Task != CraftTask.CircleOver || a.TaskGroup != f.OverGroup) && !Within(a.TaskX, a.TaskZ, f.OverX, f.OverZ, a.TaskReach)) f.Over = false; else { f.OverGroup = a.TaskGroup; if (a.Task == CraftTask.CircleOver) { f.OverX = a.TaskX; f.OverZ = a.TaskZ; } }
+                }
                 if (news && flies && f.Health - a.Health >= k.CrewHit) Thinks(Talk.GunshipCrew, who, who, a.ToX, a.ToZ, Bit(TalkWhen.CraftHit), k);
                 if (f.Over && covers && flies && a.Why == CraftWhy.Reload)
                 {
-                    f.Reloads = true; f.LeftX = a.TaskX; f.LeftZ = a.TaskZ; if (news && a.Rounds == 0) Thinks(Talk.GunshipCrew, who, who, a.ToX, a.ToZ, Bit(TalkWhen.GoesToReload), k, lasts: StillTrue); // it also goes home with rounds left, when its time is up: that is not "Empty"
+                    f.Reloads = true; f.LeftX = a.TaskX; f.LeftZ = a.TaskZ; f.LeftGroup = a.TaskGroup; if (news && a.Rounds == 0) Thinks(Talk.GunshipCrew, who, who, a.ToX, a.ToZ, Bit(TalkWhen.GoesToReload), k, lasts: StillTrue); // it also goes home with rounds left, when its time is up: that is not "Empty"
                 }
                 if (!covers || !flies || a.Why != CraftWhy.None) { f.Over = false; break; } // while it dodges a missile it is still at its work
                 if (f.Over || a.Doing is not (CraftDoing.Circling or CraftDoing.Attacking or CraftDoing.Hovering) || !Within(a.ToX, a.ToZ, a.TaskX, a.TaskZ, a.TaskReach * 1.1f)) break;
-                var back = f.Reloads && (a.Task == CraftTask.CircleOver || Within(a.TaskX, a.TaskZ, f.LeftX, f.LeftZ, a.TaskReach)); f.Over = true; f.Reloads = false; if (news) Thinks(Talk.GunshipCrew, who, who, a.ToX, a.ToZ, Bit(back ? TalkWhen.BackAgain : TalkWhen.Arrived), k, lasts: StillTrue);
+                var back = f.Reloads && (a.Task == CraftTask.CircleOver && a.TaskGroup == f.LeftGroup || Within(a.TaskX, a.TaskZ, f.LeftX, f.LeftZ, a.TaskReach)); f.Over = true; f.Reloads = false; f.OverX = a.TaskX; f.OverZ = a.TaskZ; f.OverGroup = a.TaskGroup; if (news) Thinks(Talk.GunshipCrew, who, who, a.ToX, a.ToZ, Bit(back ? TalkWhen.BackAgain : TalkWhen.Arrived), k, lasts: StillTrue);
                 break;
             }
             default:
@@ -119,9 +125,11 @@ public sealed partial class CommentPart
         if (b.State == BayState.Mending) f.Mends = true; if (b.State is BayState.Ready or BayState.Out) f.Hung = false; if (b.Job == BayJob.Hang && Bombs(b.Hangs)) f.BombsLook = look; f.Bay = b.State; f.BayLook = look;
     }
 
-    /// <summary>Four Sparrows that flew one line, and three of them stand again while the fourth is gone. Four that all came home, or of which one flies another line now, are forgotten.</summary>
+    /// <summary>Four Sparrows that flew one line, and three of them stand again while the fourth is gone. Four that all came home, or of which one flies another line now, are forgotten. So are those
+    /// nobody watched for a while, unless one of them is still on that line: else the fourth may have been lost on another.</summary>
     private void Sorties(ReadOnlySpan<CraftView> craft, BattleData.CommentsLook k)
     {
+        for (var s = 0; s < MostSorties && _missed; s++) { if (_sorties[s] == 0) continue; var flown = false; foreach (ref readonly var a in craft) flown |= a.Call == _sorties[s]; if (!flown) Scatter(s); } _missed = false;
         foreach (ref readonly var a in craft)
         {
             if (a.Kind != CraftKind.Sparrow || a.Call <= 0 || !Flies(a.Doing)) continue; var at = -1; for (var s = 0; s < MostSorties; s++) { if (_sorties[s] == a.Call) at = s; else if (_sorties[s] != 0 && Flew(s, a.Number)) Scatter(s); }
@@ -140,47 +148,66 @@ public sealed partial class CommentPart
     // ---- Strikes
 
     /// <summary>The lines on their way, our own and the ship's: what is seen on them before, and what is left after. Smoke harms nobody and nobody runs from it, so nobody speaks of it.</summary>
-    private void Strikes(IWar war, BattleData.CommentsLook k)
+    private void Strikes(PlayContext c, IWar war, BattleData.CommentsLook k)
     {
         for (var i = 0; i < _strikes.Length; i++) _strikes[i].Here = false; var n = war.CopyCalls(_callsNow);
         for (var j = 0; j < n; j++)
         {
-            ref readonly var call = ref _callsNow[j]; if (call.Kind is not (CallKind.Strike or CallKind.Bombing) || call.Stage == CallStage.Off || call.Load == CraftLoad.Smoke) continue;
-            var i = StrikeOf(call.Serial); if (i < 0) { i = StrikeOf(0); if (i < 0) continue; _strikes[i] = new Strike { Serial = call.Serial, Pointer = -1, Late = call.Stage == CallStage.Landing }; }
-            ref var s = ref _strikes[i]; s.Here = true; s.Load = call.Load; s.Stage = call.Stage; s.Mark = call.Mark; s.Lands = call.Lands; if (call.Marker >= 0) s.Pointer = call.Marker; if (call.Stage == CallStage.Landing) s.Begun = true;
+            ref readonly var call = ref _callsNow[j]; if (call.Kind is not (CallKind.Strike or CallKind.Bombing) || call.Load == CraftLoad.Smoke) continue;
+            var i = StrikeOf(call.Serial); if (call.Stage == CallStage.Off) { if (i >= 0 && !_strikes[i].Begun) _strikes[i] = default; continue; } /* called off */ if (i < 0) { i = StrikeOf(0); if (i < 0) continue; _strikes[i] = new Strike { Serial = call.Serial, Pointer = -1, Late = call.Stage == CallStage.Landing }; }
+            ref var s = ref _strikes[i]; s.Here = true; s.Load = call.Load; s.Stage = call.Stage; s.Mark = call.Mark; s.Lands = call.Lands; s.High = call.Height; s.Danger = Danger(c, call); if (call.Marker >= 0) s.Pointer = call.Marker; if (call.Stage == CallStage.Landing) s.Begun = true;
             if (!s.Begun && LooksAt(s.Mark)) { s.Seen = true; s.Before = Math.Max(s.Before, BugsOn(s.Mark)); }
         }
         for (var i = 0; i < _strikes.Length; i++)
         {
-            ref var s = ref _strikes[i]; if (s.Serial == 0 || s.Here) continue; if (!s.Begun || s.Late || !s.Seen) { s = default; continue; } /* called off, or not watched from the start */ if (s.EndAt == 0) s.EndAt = _now; if (_now - s.EndAt < k.StrikeAfter) continue;
-            if (LooksAt(s.Mark))
+            ref var s = ref _strikes[i]; if (s.Serial == 0 || s.Here) continue; if (s.Told) { if (!Telling(s.Serial)) s = default; continue; }
+            if (s.Late || !s.Seen) { s = default; continue; } /* not watched from the start */ if (s.EndAt == 0) s.EndAt = _now; if (_now - s.EndAt < k.StrikeAfter) continue; // online its call can be gone before its bursts are shown
+            if (s.Begun && LooksAt(s.Mark))
             {
                 var left = BugsOn(s.Mark); var says = s.Ours > 0 ? Bit(TalkWhen.OursDied) : s.Died > 0 ? Bit(TalkWhen.BugsDied) | Bit(left > 0 ? TalkWhen.SomeLeft : TalkWhen.NoneLeft) : s.Before > 0 && left > 0 ? Bit(TalkWhen.NoneDied) | Bit(TalkWhen.SomeLeft) : 0;
-                Thinks(Talk.AfterStrike, 0, -5, s.Mark.Mid.X, s.Mark.Mid.Y, says, k, near: 0.01f, lasts: StillTrue);
+                Thinks(Talk.AfterStrike, 0, -s.Serial /* its own: two on one place are two */, s.Mark.Mid.X, s.Mark.Mid.Y, says, k, near: 0.01f, lasts: StillTrue, other: s.Serial); s.Told = true; continue;
             }
             s = default;
         }
     }
     private int StrikeOf(int serial) { for (var i = 0; i < _strikes.Length; i++) if (_strikes[i].Serial == serial) return i; return -1; }
+    /// <summary>What that strike did may still be said.</summary>
+    private bool Telling(int serial) { for (var j = 0; j < _thingsN; j++) if (_things[j].Talk == Talk.AfterStrike && _things[j].Other == serial) return true; return false; }
+    /// <summary>As far round it as ours run clear, as the rules have it (BattleSim.War.Overhead.cs CallDangers). The ship's own run has no row among the loads: its bombs' reach.</summary>
+    private static float Danger(PlayContext c, in CallNow call)
+    {
+        if (c.Battle is not IChanging { Data: { } d }) return 0; var clear = MathF.Max(0, d.Overhead.Clear); if (call.Load == CraftLoad.Ship) return (uint)call.Number < (uint)d.Calls.Length ? clear + d.Burst.Far * MathF.Cbrt(MathF.Max(0.2f, d.Calls[call.Number].Kg)) : 0;
+        var row = (int)call.Load - 1; return (uint)row < (uint)d.CraftLoads.Length ? clear + MathF.Max(0, d.CraftLoads[row].Danger) : 0;
+    }
     private bool LooksAt(in LandMark m) { var half = (m.Wide + m.Deep) / 2; return MathF.Abs(m.Mid.X - _at.X) + half < LooksOver && MathF.Abs(m.Mid.Y - _at.Y) + half < LooksOver; }
     private int BugsOn(in LandMark m) { var n = 0; for (var b = 0; b < _watch.BugsN; b++) if (m.Holds(new(_watch.BugX[b], _watch.BugZ[b]), Edge)) n++; return n; }
 
-    /// <summary>Who dies of a strike: the hit just before a death says who was struck, the burst before that by what. Fire kills later, so whoever dies on ground set alight counts too.</summary>
+    /// <summary>A new step: a burst's dead are told right after it, in the same one, so nobody who dies from here on is an older burst's.</summary>
+    partial void AirStep() => _burst = _burstHit = -1;
+    /// <summary>Who dies of a strike: the hit just before a death says who was struck, the burst before that by what, and he lies where it reached. Fire kills later, so whoever dies on ground set alight counts too; one of ours
+    /// only if it was no bug that struck him.</summary>
     partial void AirTick(PlayContext c, in Happening h)
     {
-        switch (h.Kind)
+        float x = (float)h.X, z = (float)h.Z; switch (h.Kind)
         {
             case HappeningKind.Blast:
-                _burst = _burstHit = -1; if (h.What != FlightBombBurst && (h.What is < CraftShellBurst or > BigBombBurst || h.What == SmokeCanBurst)) break;
-                for (var i = 0; i < _strikes.Length && _burst < 0; i++) if (_strikes[i].Serial != 0 && _strikes[i].Mark.Holds(new((float)h.X, (float)h.Z), 5 * Edge)) _burst = i; break;
+                _burstHit = -1; _burst = StrikeBy(h, new(x, z)); if (_burst < 0) break; _strikes[_burst].Begun = true; _burstAt = new(x, z); _burstFar = Edge + (c.Battle is IChanging { Data.Burst: { } reach } ? reach.Far * MathF.Cbrt(MathF.Max(0, h.Size)) : 4 * Edge); break;
             case HappeningKind.Shot: case HappeningKind.Bolt: case HappeningKind.Cannon: _burst = -1; break; // whoever is hit next is hit by somebody else
             case HappeningKind.Hit: _burstHit = h.Other < 0 ? h.Body : -1; break; // a burst names nobody who struck
             case HappeningKind.Death:
             {
-                var by = _burst >= 0 && _burstHit == h.Body ? _burst : -1; for (var i = 0; i < _strikes.Length && by < 0; i++) if (_strikes[i] is { Serial: not 0, Begun: true, Load: CraftLoad.FireBombs } && _strikes[i].Mark.Holds(new((float)h.X, (float)h.Z), Edge)) by = i;
-                if (by < 0) break; ref var s = ref _strikes[by]; if (Ours(c, h.Body)) s.Ours++; else if (!c.War!.Hides(h)) s.Died++; break;
+                var by = _burst >= 0 && _burstHit == h.Body && Within(x, z, _burstAt.X, _burstAt.Y, _burstFar) ? _burst : -1; var burnt = by < 0; for (var i = 0; i < _strikes.Length && by < 0; i++) if (_strikes[i] is { Serial: not 0, Begun: true, Told: false, Load: CraftLoad.FireBombs } && _strikes[i].Mark.Holds(new(x, z), Edge)) by = i;
+                if (by < 0) break; ref var s = ref _strikes[by]; if (Ours(c, h.Body)) { if (!burnt || _burstHit == h.Body) s.Ours++; } else if (!c.War!.Hides(h)) s.Died++; break;
             }
         }
+    }
+    /// <summary>Whose burst that is: of the strikes on whose ground it is and that drop such a thing, the newest one that lands now; -1: none's.</summary>
+    private int StrikeBy(in Happening h, Vector2 at)
+    {
+        var load = h.What == FlightBombBurst ? CraftLoad.Ship : h.What is >= CraftShellBurst and <= BigBombBurst ? (CraftLoad)(h.What - CraftShellBurst + 1) : CraftLoad.Crew; if (load is CraftLoad.Crew or CraftLoad.Smoke) return -1;
+        if (load == CraftLoad.Rockets && h.Body < 0 && FlierOf(-h.Body) is >= 0 and var f && _fliers[f].Kind != CraftKind.Sparrow) return -1; /* a Billygoat's: a rocket's burst carries its aircraft's Number */ var best = -1;
+        for (var i = 0; i < _strikes.Length; i++) { ref var s = ref _strikes[i]; if (s.Serial != 0 && !s.Told && s.Load == load && (s.Begun || s.Lands <= LandsNow) && (best < 0 || s.Serial > _strikes[best].Serial) && s.Mark.Holds(at, 5 * Edge)) best = i; }
+        return best;
     }
     /// <summary>Whether that body is one of ours.</summary>
     private bool Ours(PlayContext c, int id) { if (_watch.ById(id) >= 0) return true; foreach (ref readonly var b in c.Battle.Bodies) if (b.Id == id) return b.Side == Side.Humans; return false; }
@@ -191,12 +218,17 @@ public sealed partial class CommentPart
     private void Asks(IWar war, ReadOnlySpan<CraftView> craft, int look, BattleData.CommentsLook k)
     {
         _askStep = AskStep.None; _askMan = -1; var a = war.CopyAsks(_askOne) > 0 ? _askOne[0] : default; var sent = a.State is AskState.Sent or AskState.Answered;
-        if (a.Number != _ask.Number) { _askTimes = 0; _askSaidAt = _sentAt = Never; _sentSaid = _moreSaid = _askMates = false; } else if (sent && _ask.State == AskState.Asking && _askLook == look - 1) _sentAt = _now; // just now: the player's click, or a line of his own there
+        if (a.Number != _ask.Number) { _askTimes = 0; _askSaidAt = _sentAt = _sentTo = Never; _sentSaid = _moreSaid = _askMates = false; } else if (sent && _ask.State == AskState.Asking && _askLook == look - 1) { _sentAt = _now; _sentTo = _now + k.AskSent; } // just now: the player's click, or a line of his own there
         _ask = a; _askLook = look; if (a.Number == 0 || !sent && a.State != AskState.Asking) return; // None, Over: nothing more is said
         var he = _watch.ByBorn(a.Who); if (he < 0) he = _watch.ById(a.Who); if (he < 0 || _watch.Men[he].Down || _watch.Men[he].Group != a.Squad) return; _askMan = he; var fit = _watch.Men[he].Fit; // not in view, down, or out of the squad: nothing
         if (!sent) { if (_askTimes == 0) { if (fit) _askStep = AskStep.First; } else if (_askTimes == 1 && _now - _askSaidAt >= k.AskAgain) _askStep = AskStep.Again; return; }
-        if (_sentAt == Never) return; if (!_sentSaid && _now - _sentAt <= k.AskSent) { if (fit) _askStep = AskStep.Sent; } else if (!_moreSaid && Coming(war, craft)) _askStep = AskStep.More;
+        if (!_sentSaid && _now <= _sentTo) // he, or a mate of his with something urgent, is still speaking: his answer waits for the end of that, for as long as the longest words show at most
+        { if (Urgent(_watch.Men[he].Squad)) _sentTo = MathF.Max(_sentTo, MathF.Min(_now + 1, _sentAt + k.AskSent + k.Shows(LongestWords))); if (fit) _askStep = AskStep.Sent; }
+        else if (!_moreSaid && Coming(war, craft)) _askStep = AskStep.More;
     }
+
+    /// <summary>One of that squad speaks, and his words give way to nobody.</summary>
+    private bool Urgent(int squad) { for (var i = 0; i < _liveN; i++) if (_live[i] is { Importance: > 0 and < 4, Left: <= 0 } l && l.Squad == squad) return true; return false; }
 
     /// <summary>What was sent is on its way and not there yet: a line near where it was asked for, or the aircraft that was told to go there.</summary>
     private bool Coming(IWar war, ReadOnlySpan<CraftView> craft)
@@ -226,14 +258,15 @@ public sealed partial class CommentPart
         if (_askStep != AskStep.More && he.Fit)
         {
             var says = Bit(_askStep == AskStep.Sent ? TalkWhen.Sent : _ask.What switch { AskWhat.Smoke => TalkWhen.AskSmoke, AskWhat.Billygoat => TalkWhen.AskBillygoat, AskWhat.Wounded => TalkWhen.AskWounded, AskWhat.Rounds => TalkWhen.AskRounds, _ => TalkWhen.AskBombs });
-            if (_askStep == AskStep.Sent) AskEnds(he.Squad); Want(q with { True = says, Must = says, Is = Talker.Sergeant /* also who has only just taken over */ }, _askMan, _askStep == AskStep.Again && _askMates ? 3 : 0, c, k);
+            if (_askStep == AskStep.Sent) AskEnds(he.Squad, he.Born); Want(q with { True = says, Must = says, Is = Talker.Sergeant /* also who has only just taken over */ }, _askMan, _askStep == AskStep.Again && _askMates ? 3 : 0, c, k);
         }
         if (_askStep == AskStep.Again) Men(c, q with { True = Bit(TalkWhen.Asking), Must = Bit(TalkWhen.Asking) }, at, k.AskNear, Whose.Anyone, k, not: he.Id, rank: _askMates ? 0 : 1);
         else if (_askStep == AskStep.More) Men(c, q with { True = Bit(TalkWhen.OnItsWay) | (_askBombs ? Bit(TalkWhen.SentBombs) : 0) }, at, k.AskNear, Whose.Anyone, k, not: he.Id);
     }
 
-    /// <summary>The player sent it while the sergeant was still asking: those words go (after their first second), or the answer would come too late to be said. The bubble goes in the next frame; he is offered again at the next look.</summary>
-    private void AskEnds(int squad) { var n = 0; for (var i = 0; i < _liveN; i++) if (_live[i] is { Importance: 0 } l && l.Squad == squad && _now - l.Since >= Cut) continue; else _live[n++] = _live[i]; Array.Clear(_live, n, _liveN - n); _liveN = n; }
+    /// <summary>The player sent it while the sergeant was still asking, or said something light: those words go (after their first second), or the answer would come too late to be said. The bubble goes in the next frame; he is
+    /// offered again at the next look. A mate's light words give way by themselves (May), urgent ones are waited for (Asks).</summary>
+    private void AskEnds(int squad, int born) { var n = 0; for (var i = 0; i < _liveN; i++) if (_live[i] is var l && l.Squad == squad && (l.Importance == 0 || l.Who == born && l.Importance >= 4) && _now - l.Since >= Cut) continue; else _live[n++] = _live[i]; Array.Clear(_live, n, _liveN - n); _liveN = n; }
 
     /// <summary>Somebody's words show: what may be said once is said.</summary>
     partial void AirSaid(in Cue q)
@@ -257,7 +290,7 @@ public sealed partial class CommentPart
             ref var t = ref _things[j]; if (t.Talk < Talk.StrikeComing || _now < t.From || !Allows(t.Talk, k)) continue; var q = About(t.Talk, k); q.True = t.Is; q.X = t.X; q.Z = t.Z; q.Thing = t.Serial; var at = new Vector2(t.X, t.Z);
             switch (t.Talk)
             {
-                case Talk.AfterStrike: q.Must = t.Is & Bit(TalkWhen.OursDied); Men(c, q, at, k.StrikeSeen, Whose.Anyone, k); break; // one of ours died of it: that, or nothing
+                case Talk.AfterStrike: q.Must = t.Is & Bit(TalkWhen.OursDied); if (StrikeOf(t.Other) is >= 0 and var told) Men(c, q, _strikes[told].Mark, -1, k.StrikeSeen, Whose.Anyone, k, -1); break; // one of ours died of it: that, or nothing
                 case Talk.GunshipCrew: q.Must = t.Is; Crew(c, ui, project, craft, -t.Born, q, k, needsMen: (t.Is & (Bit(TalkWhen.Arrived) | Bit(TalkWhen.BackAgain))) != 0); break;
                 case Talk.LifterCrew: Crew(c, ui, project, craft, -t.Born, q, k); break;
                 case Talk.AircraftFalls: if (!WreckBy(war, at, (CraftKind)t.Other, out var lies)) break; q.X = lies.X; q.Z = lies.Y; Men(c, q, lies, k.WreckNear, Whose.Sergeants, k); if ((t.Is & Bit(TalkWhen.NobodyOut)) != 0) Men(c, q, lies, k.WreckNear, Whose.Anyone, k, rank: 1); break;
@@ -279,14 +312,21 @@ public sealed partial class CommentPart
     /// <summary>A1: from the smoke on. Once each for a line: the sergeant near it, whoever is inside it, and somebody as it comes in.</summary>
     private void UnderStrike(PlayContext c, ReadOnlySpan<CraftView> craft, ref Strike s, BattleData.CommentsLook k)
     {
-        if (!Allows(Talk.StrikeComing, k)) return; var q = About(Talk.StrikeComing, k); q.Building = s.Serial; q.X = s.Mark.Mid.X; q.Z = s.Mark.Mid.Y; var inside = MathF.Max(k.OwnFire, c.Battle is IChanging { Data: { } d } && (int)s.Load - 1 is >= 0 and var row && row < d.CraftLoads.Length ? d.CraftLoads[row].Danger : 0) /* as far as ours run clear of it */; var near = inside + k.StrikeNear;
+        if (!Allows(Talk.StrikeComing, k)) return; var q = About(Talk.StrikeComing, k); q.Building = s.Serial; q.X = s.Mark.Mid.X; q.Z = s.Mark.Mid.Y; var inside = MathF.Max(k.OwnFire, s.Danger); var near = inside + k.StrikeNear;
         if (!s.InSaid) { var run = q with { True = Bit(TalkWhen.InStrike), Must = Bit(TalkWhen.InStrike) }; Men(c, run, s.Mark, -1, inside, Whose.Sergeants, k, s.Pointer); Men(c, run, s.Mark, -1, inside, Whose.Anyone, k, s.Pointer, rank: 3); }
         if (!s.SmokeSaid) Men(c, q, s.Mark, inside, near, Whose.Sergeants, k, s.Pointer); if (s.SoonSaid) return;
-        if (s.Lands <= k.StrikeSoon) Men(c, q with { True = Bit(TalkWhen.StrikeSoon), Must = Bit(TalkWhen.StrikeSoon) }, s.Mark, -1, near, Whose.Anyone, k, s.Pointer);
+        bool soon = s.Lands <= k.StrikeSoon, low = ComesLow(c, craft, s, k); var first = soon && low && _dice.Next(2) == 0; // both are so: now the one, now the other is asked for first
+        for (var n = 0; n < 2; n++) { var its = n == 0 == first; if (its ? !low : !soon) continue; var says = Bit(its ? TalkWhen.CraftSeen : TalkWhen.StrikeSoon); Men(c, q with { True = says, Must = says }, s.Mark, -1, near, Whose.Anyone, k, s.Pointer); }
+    }
+    /// <summary>One of its Sparrows is in its run, near and low: along the line, before anything has burst there.</summary>
+    private static bool ComesLow(PlayContext c, ReadOnlySpan<CraftView> craft, in Strike s, BattleData.CommentsLook k)
+    {
         foreach (ref readonly var a in craft)
         {
-            if (a.Call != s.Serial || a.Doing != CraftDoing.Attacking || !Within(a.ToX, a.ToZ, s.Mark.Mid.X, s.Mark.Mid.Y, k.CraftSeen)) continue; Men(c, q with { True = Bit(TalkWhen.CraftSeen), Must = Bit(TalkWhen.CraftSeen) }, s.Mark, -1, near, Whose.Anyone, k, s.Pointer, rank: 1); break; // in its run it is low
+            if (a.Call != s.Serial || a.Doing is not (CraftDoing.Flying or CraftDoing.Attacking) || !s.Mark.Holds(new(a.ToX, a.ToZ), k.CraftSeen)) continue; var (sin, cos) = MathF.SinCos(a.Yaw);
+            if (sin * s.Mark.Along.X + cos * s.Mark.Along.Y > 0.9f && a.ToY - c.Battle.Ground(a.ToX, a.ToZ) <= s.High * LowBy) return true;
         }
+        return false;
     }
 
     /// <summary>A6: it falls. Its crew speak until it strikes (a Sparrow falls too fast); whoever stands where it comes down shouts a few seconds before.</summary>
@@ -297,13 +337,14 @@ public sealed partial class CommentPart
         var at = new Vector2(a.ToX + (a.ToX - a.X) * ticks, a.ToZ + (a.ToZ - a.Z) * ticks); Men(c, q with { True = Bit(TalkWhen.UnderIt), X = at.X, Z = at.Y }, at, k.FallNear, Whose.Anyone, k);
     }
 
-    /// <summary>A Rocket bug our side sees, further off than the other big ones are called out from: where it is, once for each. Nobody steady by for a few seconds: it isn't said.</summary>
+    /// <summary>A Rocket bug our side sees, further off than the other big ones are called out from: where it is, once for each. Offered for a few seconds on end and nobody steady by: it isn't said.
+    /// Looks at which nobody might speak, or nobody looked, don't count: it wasn't offered then.</summary>
     private void RocketBugs(PlayContext c, BattleData.CommentsLook k)
     {
         if (!Allows(Talk.BigBug, k)) return; for (var i = 0; i < _watch.BigN; i++)
         {
             ref readonly var b = ref _watch.Big[i]; if (b.Kind != Rocketeer || b.Close || Array.IndexOf(_named, b.Born) >= 0) continue; float x = _watch.BugX[b.Bug], z = _watch.BugZ[b.Bug]; if (!MenBy(x, z, k.RocketSeen)) continue;
-            if (_farBorn != b.Born) { _farBorn = b.Born; _farFrom = _now; } else if (_now - _farFrom > StillTrue) { Named(b.Born); continue; }
+            if (_farBorn != b.Born || _farLook != _watch.Look - 1) { _farBorn = b.Born; _farFrom = _now; } else if (_now - _farFrom > StillTrue) { Named(b.Born); continue; } _farLook = _watch.Look;
             Men(c, About(Talk.BigBug, k) with { Bug = b.Bug, Big = b.Kind, X = x, Z = z, Far = true, Building = b.Born }, new(x, z), k.RocketSeen, Whose.Anyone, k); return;
         }
     }

@@ -251,6 +251,8 @@ public sealed partial class CommentPart : IPlayPart
     partial void AirSee(PlayContext c, BattleData.CommentsLook k);
     /// <summary>Where the aircraft is whose gun the player has by hand.</summary>
     partial void AirMine(PlayContext c, ref Vector2 at);
+    /// <summary>Each step, while comments show: before its happenings.</summary>
+    partial void AirStep();
     /// <summary>Each step, while comments show: one happening.</summary>
     partial void AirTick(PlayContext c, in Happening h);
     /// <summary>Whether a line's condition about aircraft holds (what a cue's True doesn't say already).</summary>
