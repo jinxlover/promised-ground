@@ -8,6 +8,7 @@ Everything the player touches of the aircraft, the strip and the requests. Branc
 | **2. The calls: Strike, Cover, Lift** | Done, below (1b). Cover and Lift show since hand3: `canCall` false is out of `war.json` |
 | **3. The hangar** | Done, below (1c), but Keep up: asks (84) makes the rules take it |
 | **4. An aircraft in hand, its gun by hand** | Done, below (1d) |
+| **Review of the last part** | Nine findings, all real (two were the same one): mended, below |
 | 5. Medics aboard | The window's half is done (1d); shows nothing until medics' lifter (83) answers |
 | 6. Radio line | The window's half is done (1e); nobody asks until asks (84) is in. **Keep up** waits for asks |
 | 7. Keys page, Field book, hover words, F12 | Done, below (1f) |
@@ -73,7 +74,7 @@ Drawn here (`tools/icons/v012/v0310hand.py`): `bay.empty`, `.building`, `.ready`
 and the five research cards, which both tracks had drawn: the ones already on main stay, mine are gone. `origin/main` is merged and the sheet made once more: everything has its picture, nothing is missing.
 
 ## 1d. An aircraft in hand: what works
-Files: `Play/CraftHand.cs` (which one is in hand, for everybody), `Play/CommandsCraft.cs` (the hand), `Play/WarPanels.Craft.cs` (the panel), `Play/DirectPart.Air.cs` (the gun).
+Files: `Play/CraftHand.cs` (which one is in hand, for everybody), `Play/CommandsCraft.cs` (the hand), `Play/WarPanels.Craft.cs` (the panel), `Play/DirectPart.Air.cs` (the gun), `Play/DirectPart.Ask.cs` (the host's answer, for men and vehicles too).
 
 - **Taking it:** a click on its hull (before the men aboard it), near it from far off when nobody else is there, on the edge of a Billygoat's circle, on the far end of a route or a lift. In its hangar the hangar answers; there a click on the row of a Billygoat or a Lifter Mach 1 takes it, and on a Sparrow's while it is out. One at a time: taking anything else lets it go. No box, no group number, no order keys.
 - **On the land:** a ring round it at its own height, its name and what it does in one label with its health (through `Labels`), its circle or route stronger than the others', on both maps too. Under the mouse: a quiet ring and the same label.
@@ -117,7 +118,7 @@ Files: `Play/RadioLine.cs` (the request as the window holds it, the line, the ke
 - **medics' lifter (83):** `docs/ONLINE.md` 16.2: fill `EnterGuess.Craft` in every answer about an aircraft, refusals too; the order comes with the aircraft's own place at that moment, also when it flies.
 - **picture (89):** signs: answer `IMarks.CraftUnder` (one line in `PlayPart.cs`, 0 until then) with the Number of the aircraft whose sign is there; the hand does the rest.
 - **asks (84):** an aircraft with Task KeptUp says "Circling", and Come home works on it as on any task.
-- **Seen, not mine, not mended:** an online guest's first T on a man or a vehicle always says "He can't be driven": `DirectPart.Enter` reads `Steering()` in the same frame, before the host can have answered. The second T works. `AirAsks` shows the way.
+- **An old fault, mended too:** an online guest's first T on a man or a vehicle always said "He can't be driven": `DirectPart.Enter` read `Steering()` before the host could have answered. It now waits, as for an aircraft's gun (`DirectPart.Ask.cs`).
 
 ## Left for others, or for this track's later parts
 - **bugs and minds (85): with the computer's own airstrip, put the five back into `humanAi.research`** of `war.json`. They stood there so: `flying` after `rocketry`, `lifters` after `second_launcher`, `gunships` after `age_4`, `ground_crews` after `howitzer_tank`, `heavy_bombs` last.
@@ -178,7 +179,8 @@ Last part (an aircraft in hand):
 | `CommandsCamera.cs`, `CommandsRts.cs`, `CommandsDraw.cs` | Look at, follow, "No numbers for aircraft"; a map's right click; its marks, the hint line; `NameOf` is static, for the panel |
 | `PlayPart.cs` | `IMarks.CraftUnder`, with an answer of its own (0) |
 | `WarPanels.cs`, `WarPanels.Hangar.cs`, `WarMap.Air.cs` | One calling line; the rows that take an aircraft in hand; the stronger circle |
-| `DirectPart.cs` | Five calling lines, one word in `Dispose` |
+| `DirectPart.cs` | Seven calling lines, one word in `Dispose`; the end of `Enter` is `TakenInHand`, for a guest's late answer |
+| `BattleSim.War.CraftLift.cs` (lift's) | `TripTask`: a route that was moved while a trip still ends at the old place shows the new one |
 | `AirPass.cs`, `AirPart.Pieces.cs` (picture's) | One aircraft may be left out of the picture and keep its shadow (`HiddenCraft`) |
 | `docs/ONLINE.md`, `docs/CONTROLS.md`, `docs/DEV_NOTES.md` | What is sent; 1n; four notes |
 
@@ -223,7 +225,9 @@ All are the window's: made anew with each battle or loaded save (`PlayContext`, 
 | `CraftHand.Chosen`, `.Over`, `.Want`, `Commands._airHand`, `_followCraft`, `_airClicked`, `_airToldN` | an aircraft's Number, never used again | `CraftTick`, each frame: lost, or another side played; `ClearAll`; `CraftAlone`; `AirMoved`. A followed one that is gone ends the following |
 | `Commands._aboard` and what it was asked for | an aircraft's Number and a squad in hand | asked again when either changes or the hand does, and after an eighth of a second |
 | `WarPanels._riders` (512) | place in the list of groups | written over each tick while the panel is open; only the first `_ridersN` are read |
-| `DirectPart._air`, `_airAsk`, `_airTurnA`, `_airTurnB` | an aircraft's Number | `AirLeave`, `AirNot`; the turns at each taking |
+| `DirectPart._air`, `_airAsk`, `_airTurnA`, `_airTurnB` | an aircraft's Number | `Leave`, `AirNot`; the turns at each taking |
+| `DirectPart._manAsk`; `_askTill`, `_askOld`, `_old` | a body's Id, 2 s at most; nothing | taken, refused, Esc, `Leave`; set at each ask, `_old` runs out by itself |
+| `Commands._airToldAt` | the order told last | written at each order |
 | `RadioLine._asks` (1), `_groups` (512) | nothing | written over by `Read` each frame, by `Words` once a request |
 | `RadioLine`'s words, `_looked`, `_sent`, `_said` | a request's Number, never used again in a war | made or asked again when the Number is another one; looked at only while `Stands` |
 | `AirBook._went` (64) | an aircraft's Number, never used again | `Trips`, each tick: its task is over, or it is gone from the list; `Forget` when the tick goes back |
@@ -234,7 +238,7 @@ All are the window's: made anew with each battle or loaded save (`PlayContext`, 
 | `Counted`, `PassWords`, `EngineWords` (static) | a number | never: the words for a number stay the same |
 
 ## Checked
-Release build, whole: 0 errors, 18 warnings, as main, after each part. Number check: the same 266 old faults, none about strips, calls or hangars. Save check: the one old fault (`s_postsFull`). **Not run:** tests and the game. The same again after each part of hand3, the radio line and the rest too: 0 errors, 18 warnings, 266 and 1.
+Release build, whole: 0 errors, 18 warnings, as main, after each part. Number check: the same 266 old faults, none about strips, calls or hangars. Save check: the one old fault (`s_postsFull`). **Not run:** tests and the game. The same again after each part of hand3, the radio line, the rest and the review's fixes too: 0 errors, 18 warnings, 266 and 1.
 **Garbage:** none made in a frame by the new files, by reading; words are made when the answer or the state changes.
 
 ## Faults the reviewers found, all seven real and mended
@@ -257,6 +261,18 @@ Then six more in the hangar, all real and mended:
 | Several hangars in hand: a make could go to a full one and wait for good | One with a bay left comes first; one that comes down last |
 | A hangar being built read "None ready", "Empty bay" twice | One line with its per cent; it counts for "ready" only when finished |
 | "Meeting point" stayed armed when a hangar was taken in hand from the Make bar | Let go when what is in hand has none |
+
+Then nine in the last part (one was found twice), all real and mended:
+| Fault | Now |
+|---|---|
+| **T on a Billygoat never gave its gun in a single-player war,** nor to the host: let go in the same frame, "Left direct control" | `DirectPart.Steer` ends there when the press was about an aircraft; `Leave` clears all of it |
+| With an aircraft in hand and the guns' aim open, a click on a map went to the aircraft | The aircraft takes it only with no other tool in hand |
+| A guest who left the gun and pressed T again at once was thrown out: the old answer was taken for a new one | After a let-go no "yes" counts until a frame has named nobody, 1 s at most |
+| The panel made "Vehicle 5" anew each frame | From a table |
+| In a pause a moved circle stayed where it was on the screen, and "Off the map" was said though it was taken | Aircraft are asked afresh after every order; the verdict waits for five ticks too |
+| A route moved while its Lifter Mach 1 unloads, hangs or rolls out: "No room there", though it was taken | The rules show the place told (`TripTask`) |
+| From far off a click or T on a building took an aircraft flying near the mouse | Only when no man, gun or building of ours is under it. On its hull itself it still comes first |
+| Keys page: "1 to 8 (calls lit)" | 1 to 7: there are never more |
 
 Left as it is: in a very small window with the largest letters and many men's cards open, the Commander panel may still touch the Make bar or the orders.
 
