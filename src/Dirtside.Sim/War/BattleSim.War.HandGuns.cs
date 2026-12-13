@@ -167,7 +167,7 @@ public sealed partial class BattleSim
     /// worse, times steer.nest.spread (the gun rests on the slit or the lip).</summary>
     private float NestSpread(int i, BattleData.Weapon w)
     {
-        ref var b = ref _b[i]; var p = _d.People; var st = _d.Steer; var s = w.Spread * 0.001f / MathF.Max(0.2f, b.Skill) * (1 + 1.3f * b.Press) * (b.Nerve < p.Shaken ? 1.8f : 1) * ((_steerHeld & SteerKeys.Scope) != 0 ? st.AdsSpread : st.HipSpread);
+        ref var b = ref _b[i]; var p = _d.People; var st = _d.Steer; var s = w.Spread * 0.001f / MathF.Max(0.2f, b.Skill) * (1 + 1.3f * b.Press) * (b.Nerve < p.Shaken ? 1.8f : 1) * ((_steerHeld & SteerKeys.Scope) != 0 ? st.AdsSpread : st.HipSpread) * Wide(b, true);
         if (_w is not null && (uint)b.Group < (uint)Infantry) s *= Aims(_squads[b.Group]); return s * MathF.Max(0.05f, NestNumbers.Spread);
     }
 

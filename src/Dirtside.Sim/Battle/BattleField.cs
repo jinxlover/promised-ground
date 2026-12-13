@@ -9,6 +9,8 @@ public readonly record struct Block(string Kind, float X, float Z, float Yaw, fl
     public bool Stops { get; init; } = true;
     /// <summary>v0.3.4 (v034-walls): a gate's leaves: they stop bodies while shut, but every way map and vehicle plan sees open ground there (bugs path to gates; ours walk up and so open them).</summary>
     public bool Door { get; init; }
+    /// <summary>v0.3.9 (v039-temper): a low hulk: it stops rounds and sight, but bodies and wheels pass, and every way map sees open ground.</summary>
+    public bool Open { get; init; }
     /// <summary>How far the middle of its box lies before its origin, along its facing.</summary>
     public float Ahead { get; init; }
     public float Busy { get; init; }

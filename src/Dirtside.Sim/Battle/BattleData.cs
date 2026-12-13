@@ -55,6 +55,20 @@ public sealed partial class BattleData
     /// must pass for "Under fire". Duck: a pause between bursts at least this long is spent ducked; Rise: seconds before his next burst at which he comes up. BlindFrom: the share of "pinned" from
     /// which he fires over the top blind; BlindAim: how much wider that goes. Lean: m he leans out at a corner. Signal: seconds of the sergeant's signal. Glance, GlanceFor: every so many
     /// seconds a man looks at his sergeant for so many.</summary>
+    /// <summary>v0.3.9 (v039-temper): how much a man's temper does at its ends. Nerve: courage added to the steadiest, taken from the shakiest; Fear: share less, or more, that fear takes; Pause: share
+    /// longer a patient man's pause between bursts, or shorter a hasty one's; Aim: share truer, or wider, they shoot.</summary>
+    public sealed record TemperData(float Nerve = 8, float Fear = 0.15f, float Pause = 0.12f, float Aim = 0.1f);
+    /// <summary>Ranks earned by fights lived through. Least: seconds in contact that make a fight; Calm: seconds without, after which it is over. One step: Fights: that many in all; Nerve: courage
+    /// added; Aim: times how wide he shoots.</summary>
+    public sealed record RanksData(float Least = 8, float Calm = 20, RankData[]? Steps = null);
+    public sealed record RankData(string Name, int Fights, float Nerve, float Aim);
+    /// <summary>Wrecks as cover. Wide, Long: a vehicle wreck's block, half across and half along, as a share of the vehicle's radius; High: its height (m; 0: no cover; over 1 they can't shoot over it); Off: how far from its side
+    /// men stand; Squad: how far from its middle (m) a squad knows of wrecks, rubble and carcasses.</summary>
+    public sealed record ShelterData(float Wide = 0.6f, float Long = 1.3f, float High = 0.9f, float Off = 1.2f, float Squad = 45);
+    /// <summary>Half a squad round the side. Every: seconds between thoughts of it; Men: able men it needs; Least: men who must be free to go; Per: at most so many bugs in sight a man; Near, Far: the
+    /// bugs at least and at most so far (m); Nerve: share of ordinary courage the squad needs; Out, Ahead: how far to the side and forward (m); Leash: never further than that; Gap: m between them;
+    /// Stay: seconds at most (0: never); Back: they come back when a bug is this near the squad (m).</summary>
+    public sealed record FlankingData(float Every = 6, int Men = 6, int Least = 2, float Per = 1.5f, float Near = 25, float Far = 80, float Nerve = 0.6f, float Out = 24, float Ahead = 10, float Leash = 30, float Gap = 3, float Stay = 25, float Back = 15);
     public sealed record SignsData(float Most = 0.5f, float UnderFire = 0.25f, float Duck = 0.5f, float Rise = 0.35f, float BlindFrom = 0.6f, float BlindAim = 3, float Lean = 0.7f, float Signal = 1.6f, float Glance = 20, float GlanceFor = 2);
 
     public sealed record PeopleData(float Nerve, float Shaken, float Broken, float Mend, float NerveBack, float LeaderBack, float MateDown, float LeaderDown, float Near, float ShellNear, float PressFade, float Pinned, float Down, float DownBlast,
@@ -100,7 +114,7 @@ public sealed partial class BattleData
             Liquid = Or<LiquidData>(r, "war.json", "liquid"), Influence = Or<InfluenceData>(r, "war.json", "influence"), RocketTruck = Or<RocketTruckData>(r, "war.json", "rocketTruck"),
             RepairDepot = Or<RepairDepotData>(r, "war.json", "repairDepot"), Wrecks = Or<WrecksData>(r, "war.json", "wrecks"), Ruins = Or<RuinsData>(r, "war.json", "ruins"), Crews = Or<CrewsData>(r, "war.json", "crews"),
             Detach = Or<DetachData>(r, "war.json", "detach"), DigIn = Or<DigInData>(r, "war.json", "digIn"), Deconstruct = Or<DeconstructData>(r, "war.json", "deconstruct"), VehicleLooks = Or<VehicleLooksData>(r, "war.json", "vehicleLooks"), StarterKit = Or<StarterKitData>(r, "war.json", "starterKit"), Benches = Or<BenchesData>(b, "bodies.json", "benches"),
-            Poses = Or<PosesData>(t, "tactics.json", "poses"), Signs = Or<SignsData>(t, "tactics.json", "signs"), SelfCare = Or<SelfCareData>(t, "tactics.json", "selfCare"), Salvo = Or<SalvoData>(w, "weapons.json", "salvo"), Look = Or<PlanetLook>(p, "planet.json", "look"),
+            Poses = Or<PosesData>(t, "tactics.json", "poses"), Signs = Or<SignsData>(t, "tactics.json", "signs"), Temper = Or<TemperData>(t, "tactics.json", "temper"), Ranks = Or<RanksData>(t, "tactics.json", "ranks"), Shelter = Or<ShelterData>(t, "tactics.json", "shelter"), Flanking = Or<FlankingData>(t, "tactics.json", "flanking"), SelfCare = Or<SelfCareData>(t, "tactics.json", "selfCare"), Salvo = Or<SalvoData>(w, "weapons.json", "salvo"), Look = Or<PlanetLook>(p, "planet.json", "look"),
             // ---- v0.1.2 (War/V012Data.cs)
             Population = Or<PopulationData>(r, "war.json", "population"), Carry = Or<LabourCarryData>(r, "war.json", "carry"), Guns = Or<GunsData>(r, "war.json", "guns"), Night = Or<NightData>(r, "war.json", "night"),
             Light = Or<LightData>(r, "war.json", "light"), Wire = Or<WireData>(r, "war.json", "wire"), Traps = Or<TrapsData>(r, "war.json", "traps"), Defences = Or<DefencesData>(r, "war.json", "defences"),

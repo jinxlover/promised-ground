@@ -249,7 +249,7 @@ public sealed partial class BattleSim
     {
         ref var b = ref _b[i]; var p = _d.People; var st = _d.Steer; var keys = i == _steerI || b.Riding ? _steerHeld : SteerKeys.None; var moving = !b.Riding && b.VX * b.VX + b.VZ * b.VZ > 0.25f;
         var s = w.Spread * 0.001f / MathF.Max(0.2f, b.Skill) * (1 + 1.3f * b.Press) * (b.Nerve < p.Shaken ? 1.8f : 1) * (b.Role == Role.Gunner && !b.InTrench && !b.Riding && (keys & SteerKeys.Prone) == 0 ? 2.5f : 1)
-            * ((keys & SteerKeys.Scope) != 0 ? st.AdsSpread : st.HipSpread) * (moving ? st.MoveSpread : 1);
+            * ((keys & SteerKeys.Scope) != 0 ? st.AdsSpread : st.HipSpread) * (moving ? st.MoveSpread : 1) * Wide(b, true); // v0.3.9 (v039-temper): his rank's aim
         if (_w is not null && b.Group < Infantry) s *= Aims(_squads[b.Group]); return s;
     }
 

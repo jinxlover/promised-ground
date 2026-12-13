@@ -160,7 +160,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The next man takes the lead: the first able rifleman (else a gunner's mate), who keeps his rifle; v0.3.1 (plan 05 M-c) else any able man but the medic, who keeps his own
-    /// job (an Engineer who leads still builds). v0.3.9 (v039-chain): among soldiers the most senior man but the medic (level, then what he has lived through; a rifleman wins a tie), who only
+    /// job (an Engineer who leads still builds). v0.3.9 (v039-chain): among soldiers the most senior man but the medic (v039-temper: rank, then level, then what he has lived through; a rifleman wins a tie), who only
     /// stands in (Body.Acting); Engineers as before.</summary>
     private bool Promote(Squad q, FxList fx)
     {
@@ -169,7 +169,7 @@ public sealed partial class BattleSim
             var best = -1; for (var i = q.First; i < q.First + q.Count; i++)
             {
                 ref var m = ref _b[i]; if (!m.Able || m.Broken || m.Role == Role.Medic) continue; if (best < 0) { best = i; continue; } ref var t = ref _b[best];
-                if (m.Level != t.Level ? m.Level > t.Level : m.Xp != t.Xp ? m.Xp > t.Xp : m.Role == Role.Rifleman && t.Role != Role.Rifleman) best = i;
+                if (m.Rank != t.Rank ? m.Rank > t.Rank /* v0.3.9 (v039-temper): rank first */ : m.Level != t.Level ? m.Level > t.Level : m.Xp != t.Xp ? m.Xp > t.Xp : m.Role == Role.Rifleman && t.Role != Role.Rifleman) best = i;
             }
             if (best < 0) return false; ref var a = ref _b[best]; if (a.Role is Role.Rifleman or Role.Assistant) a.Role = Role.Leader; a.Acting = true; SetLead(q, best); fx.Decide(q.I, true, Choice.TakeLead, Why.LeaderDown, a.X, a.Z, a.Id); return true;
         }

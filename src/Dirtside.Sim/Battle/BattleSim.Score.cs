@@ -13,7 +13,7 @@ public sealed partial class BattleSim
     /// In a war the lip is read from the tops of things (<see cref="Footing.Top"/>), so walls and buildings count as cover as well as banks and the lie of the ground.</summary>
     internal float Score(float x, float z, Vector2 face)
     {
-        var here = _g.Walk(x, z); float ax = x + face.X * 1.4f, az = z + face.Y * 1.4f, bx = x + face.X * 2.6f, bz = z + face.Y * 2.6f;
+        if (_w is not null && _g.InHulk(x, z)) return -1; /* v0.3.9 (v039-temper): behind a wreck, never in it */ var here = _g.Walk(x, z); float ax = x + face.X * 1.4f, az = z + face.Y * 1.4f, bx = x + face.X * 2.6f, bz = z + face.Y * 2.6f;
         var lip = _w is null ? MathF.Max(_g.Walk(ax, az), _g.Walk(bx, bz)) : MathF.Max(MathF.Max(_g.Walk(ax, az), _g.Top(ax, az)), MathF.Max(_g.Walk(bx, bz), _g.Top(bx, bz)));
         var score = MathF.Min(1.1f, lip - here); if (_w is null) { if (_g.NodeOn(x, z) != Footing.Nowhere) score += 0.6f; } else if (IsDug(x, z) && !IsFlooded(x, z)) score += 1.2f; return score; // Build 5 (C3): a flooded trench is no cover
     }

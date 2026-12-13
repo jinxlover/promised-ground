@@ -4,7 +4,7 @@ namespace Dirtside.Sim.Battle;
 
 // Build 5 (C0, critic C11). OWNER: the vehicles-wire track (wave 4); builders (W2) and place-rules (W3) call AddWreck and ClearWreck.
 // A vehicle that is destroyed (truck, Sower, Plough; v0.1.2 armour W4: the Ox and the howitzer tank too) leaves a wreck that stays until it is cleared: by Deconstruct, or by workers sent to it. Wrecks are their own fixed list
-// (WarState.Wrecks), so a wreck never holds one of the 80 truck places. A wreck is not cover, blocks nobody and is never mended (owner, Q4); clearing it gives back war.json
+// (WarState.Wrecks), so a wreck never holds one of the 80 truck places. A wreck blocks nobody and is never mended (owner, Q4), and since v0.3.9 it is low cover (the owner's G17, BattleSim.War.Shelter.cs); clearing it gives back war.json
 // wrecks.ironBack of its price in iron. Nothing here is made while the war runs. One thread.
 public sealed partial class BattleSim
 {

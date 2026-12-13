@@ -105,7 +105,7 @@ internal sealed partial class Footing
     {
         foreach (var (_, _, b) in _standing)
         {
-            if (b.Door) continue; /* v0.3.4 (v034-walls): a gate is open ground to every way map: bugs path to it, ours walk up to it and so open it */ var r = Round(b) + cell; if (b.X + r < x0 || b.X - r > x0 + side * cell || b.Z + r < z0 || b.Z - r > z0 + side * cell) continue; float c = MathF.Cos(b.Yaw), s = MathF.Sin(b.Yaw);
+            if (b.Door || b.Open) continue; /* v0.3.4 (v034-walls): a gate is open ground to every way map: bugs path to it, ours walk up to it and so open it */ var r = Round(b) + cell; if (b.X + r < x0 || b.X - r > x0 + side * cell || b.Z + r < z0 || b.Z - r > z0 + side * cell) continue; float c = MathF.Cos(b.Yaw), s = MathF.Sin(b.Yaw);
             var e = MathF.Sqrt((b.HalfWide + 2.5f) * (b.HalfWide + 2.5f) + (b.HalfThick + 2.5f) * (b.HalfThick + 2.5f)) + cell; // v0.3.4 (v034-walls): only the squares round the block (a wall stands as hundreds of small blocks)
             int ax = Math.Max(0, (int)MathF.Floor((b.X - e - x0) / cell)), bx = Math.Min(side - 1, (int)MathF.Floor((b.X + e - x0) / cell) + 1), az = Math.Max(0, (int)MathF.Floor((b.Z - e - z0) / cell)), bz = Math.Min(side - 1, (int)MathF.Floor((b.Z + e - z0) / cell) + 1);
             for (var z = az; z <= bz; z++) for (var x = ax; x <= bx; x++) { float dx = x0 + (x + 0.5f) * cell - b.X, dz = z0 + (z + 0.5f) * cell - b.Z; if (MathF.Abs(dx * c - dz * s) < b.HalfWide + 2.5f && MathF.Abs(dx * s + dz * c) < b.HalfThick + 2.5f) squares[z * side + x] = 250; }
@@ -118,7 +118,7 @@ internal sealed partial class Footing
     {
         foreach (var (_, _, block) in _standing)
         {
-            if (block.Door) continue; /* v0.3.4 (v034-walls): our vehicles plan through a gate (it opens for them) */ float c = MathF.Cos(block.Yaw), s = MathF.Sin(block.Yaw); var b = block with { X = block.X + block.Ahead * s, Z = block.Z + block.Ahead * c }; var r = Round(b) + clear + cell;
+            if (block.Door || block.Open) continue; /* v0.3.4 (v034-walls): our vehicles plan through a gate (it opens for them) */ float c = MathF.Cos(block.Yaw), s = MathF.Sin(block.Yaw); var b = block with { X = block.X + block.Ahead * s, Z = block.Z + block.Ahead * c }; var r = Round(b) + clear + cell;
             if (b.X + r < x0 || b.X - r > x0 + side * cell || b.Z + r < z0 || b.Z - r > z0 + side * cell) continue;
             int ax = Math.Max(0, (int)((b.X - r - x0) / cell)), bx = Math.Min(side - 1, (int)((b.X + r - x0) / cell)), az = Math.Max(0, (int)((b.Z - r - z0) / cell)), bz = Math.Min(side - 1, (int)((b.Z + r - z0) / cell));
             for (var z = az; z <= bz; z++) for (var x = ax; x <= bx; x++)

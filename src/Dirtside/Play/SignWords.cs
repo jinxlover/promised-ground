@@ -27,7 +27,7 @@ public static class SignWords
             Choice.Fire or Choice.OpenFire => t.Because switch { Why.Leader => "Shooting the one that leads", Why.OpenSide => "Shooting its open side", Why.InMyArc => "Covering this side", _ => "Shooting the nearest" },
             Choice.Reload => "Reloading", Choice.TakeCover or Choice.CoverBound => "Getting into cover", Choice.GetUp => "Getting up", Choice.Grenade => "Throwing a grenade", Choice.Rocket => "Firing a rocket", Choice.Bayonet => "Out of rounds, using the blade",
             Choice.Run => "Running for cover", Choice.Rally => "Steady again", Choice.Help => "Helping a wounded mate", Choice.Drag => "Dragging a mate clear", Choice.Treat => "Treating a wound", Choice.FetchAmmunition => "Fetching ammunition", Choice.HandOut => "Handing out ammunition",
-            Choice.TakeLead => "Taking the lead", Choice.FallBack or Choice.PullBack or Choice.Withdraw => "Falling back", Choice.Bound => "Moving up while the others fire", Choice.CheckFire => "Friends in the way, not shooting", Choice.Scout => "Scouting", Choice.Observe => "Watching",
+            Choice.TakeLead => "Taking the lead", Choice.FallBack or Choice.PullBack or Choice.Withdraw => "Falling back", Choice.Bound => "Moving up while the others fire", Choice.Flank => "Going round their side", Choice.CheckFire => "Friends in the way, not shooting", Choice.Scout => "Scouting", Choice.Observe => "Watching",
             Choice.TakePost => "Going to my post", Choice.ClimbOut => "Climbing out", Choice.DropIn => "Dropping in", Choice.Flare => "Sending up a flare", _ => "",
         };
         if (did != "") return did;
