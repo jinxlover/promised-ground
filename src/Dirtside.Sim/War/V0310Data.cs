@@ -47,7 +47,13 @@ public sealed partial class BattleData
         float CoalTime = 10, float OffTime = 10, float Before = 60, float Dry = 60, float Patch = 5);
     /// <summary>A Billygoat over a place or a squad.</summary>
     public sealed record CoverData(float Circle = 60, float CircleLeast = 40, float CircleMost = 90, float Over = 120, float Reach = 250, int Rounds = 450, int Rockets = 12,
-        float Reload = 60, float Ours = 8, float Wind = 50, /* v0310-hangar: the shells its gun takes when it is empty */ int Shells = 30);
+        float Reload = 60, float Ours = 8, float Wind = 50, /* v0310-hangar: the shells its gun takes when it is empty */ int Shells = 30,
+        /* v0310-cover: how wide it flies inside its circle (share); the share of its rounds it leaves with at least; its crew's look round (s); the chin gun: rounds a second, in a burst, the pause (s), degrees a
+           second it turns, how loose (degrees), metres a second */
+        float Orbit = 0.5f, float Enough = 0.5f, float Look = 0.5f, float Rate = 8, int Burst = 12, float Pause = 1.5f, float GunTurn = 90, float Loose = 0.35f, float Fast = 900,
+        /* v0310-cover: rockets: nearest (m), s between two pairs, how near a burst may come to ours (m). The door gun: reach (m), rounds of it that take one of the chin gun's, s to change sides.
+           The lamp: the ground it lights (m). The wind: s after which a cloud under it is gone */
+        float RocketLeast = 60, float RocketPause = 4, float RocketClear = 10, float DoorReach = 150, int DoorShare = 10, float DoorSwap = 3, float Lamp = 20, float Blows = 6);
     /// <summary>A Lifter Mach 1 on a trip.</summary>
     public sealed record LiftingData(int Seats = 12, int Stretchers = 4, int Sitting = 6, int Crates = 2, float Ground = 20, float Square = 16, float Hole = 6, float RopeUp = 8,
         float RopeTime = 12, int Ropes = 4, int Bugs = 10, float BugsNear = 60, float Wait = 60, float RouteShare = 0.5f, int RouteWounded = 1);

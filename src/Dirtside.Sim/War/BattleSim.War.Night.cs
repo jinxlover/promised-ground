@@ -31,7 +31,7 @@ public sealed partial class BattleSim
     {
         _litN = _poolN = 0; if (_w is null || Book is not { } bk) return; var most = Math.Clamp(Nd.MostLit, 0, MostLitCap); var pool = MathF.Max(1, Ld.Pool) * 0.5f;
         for (var k = 0; k < DefenceBook.Places && _litN < most; k++) if (bk.LightOwner[k] != 0 && bk.Shines[k]) Lit(bk.PoolX[k], bk.PoolZ[k], pool, LitPool);
-        _poolN = _litN; if (_dark <= 0.001f) return; // by day nothing else is needed: everybody sees his whole reach
+        CoverLit(most); /* v0.3.10 (v0310-cover): a Billygoat's crew over their circle, by night its lamp (BattleSim.War.CraftCoverGuns.cs) */ _poolN = _litN; if (_dark <= 0.001f) return; // by day nothing else is needed: everybody sees his whole reach
         var now = _tick * Dt; var times = MathF.Max(0, Nd.FireLights); for (var c = 0; c < _fireN && _litN < most; c++) if (_fires[c].Until > now) Lit(_fires[c].X, _fires[c].Z, _fires[c].R * times, LitFire);
         for (var f = 0; f < DefenceBook.MostFlashes && _litN < most; f++) if (bk.FlashUntil[f] > _tick) Lit(bk.FlashX[f], bk.FlashZ[f], bk.FlashR[f], LitFlash);
         FlareLit(most); // v0.3.2 (v032-field, G16)

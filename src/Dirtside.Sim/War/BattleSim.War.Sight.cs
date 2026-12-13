@@ -131,6 +131,7 @@ public sealed partial class BattleSim
         {
             HappeningKind.Heave or HappeningKind.Spray or HappeningKind.Gas or HappeningKind.Moulted or HappeningKind.Ground => false,
             HappeningKind.Built or HappeningKind.Wrecked => h.What < _d.Buildings.Length && _d.Buildings[h.What].Whose == Side.Humans,
+            HappeningKind.Shot or HappeningKind.Bolt when h.Body < 0 => true, // v0.3.10 (v0310-cover): an aircraft of ours fired it: where no bug watches, nobody tells them
             _ => ManBody(h.Body) || ManBody(h.Other),
         };
         switch (h.Kind)
