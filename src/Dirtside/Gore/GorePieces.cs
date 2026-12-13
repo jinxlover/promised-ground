@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Brutal;
 using Brutal.VulkanApi;
@@ -101,11 +102,21 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
         return (GpuBuffer.CreateStatic<MeshVertex>(_g.Gpu, CollectionsMarshal.AsSpan(Shapes.Vertices), VkBufferUsageFlags.VertexBufferBit), GpuBuffer.CreateStatic<uint>(_g.Gpu, CollectionsMarshal.AsSpan(Shapes.Indices), VkBufferUsageFlags.IndexBufferBit));
     }
 
-    /// <summary>The real pieces of a kind, loaded the first time it bleeds (between frames); null for stand-ins.</summary>
+    /// <summary>v0.3.11 (gore): the real pieces of every kind that can come apart in this battle, read and sent to the card in one go while the picture is made. A man's were read
+    /// at the first limb torn off a man in that body: files, meshes for the rays and a wait for the card in the middle of the fight, 35 to 424 ms each time.</summary>
+    public void LoadAll(IReadOnlyList<(string Kind, IReadOnlyList<string> Parts)> kinds)
+    {
+        Shapes.Read(kinds.Select(k => k.Kind)); var any = false; foreach (var (kind, parts) in kinds) { Shapes.For(kind, parts, _meshes, out var changed); any |= changed; }
+        if (any) Again();
+    }
+
+    private void Again() { var (v, i) = (_vertices, _indices); (_vertices, _indices) = Upload(); v.Dispose(); i.Dispose(); }
+
+    /// <summary>The real pieces of a kind (<see cref="LoadAll"/> has them; one it was not told of is read now, between frames, and the game stands still for it); null for stand-ins.</summary>
     public (int[] Parts, int[] Chunks)? For(string kind, IReadOnlyList<string> parts)
     {
         var found = Shapes.For(kind, parts, _meshes, out var changed);
-        if (changed) { var (v, i) = (_vertices, _indices); (_vertices, _indices) = Upload(); v.Dispose(); i.Dispose(); }
+        if (changed) { Again(); GameLog.Say(Area.Graphics, $"The pieces of {kind} were read mid-play, at its first wound"); }
         return found;
     }
 
@@ -142,6 +153,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
     }
 
     /// <summary>The next piece from <paramref name="from"/> on that is not taken up and lies or flies within the root of <paramref name="r2"/> metres (flat) of a place; -1: none. Eight at a time.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private int Near(int from, float x, float z, float r2)
     {
         var lanes = Vector<float>.Count; var ox = new Vector<float>(x); var oz = new Vector<float>(z); var most = new Vector<float>(r2);
@@ -174,7 +186,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
         }
     }
 
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Tick()
     {
         for (var i = _flying - 1; i >= 0; i--)
@@ -201,7 +213,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
     }
 
     /// <summary>One small step. Returns the hardest strike (m/s).</summary>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private float Step(ref Flying f, PieceShape s, float dt, ref Vector3 where)
     {
         f.Speed.Y -= GoreFluid.Gravity * dt; f.Speed *= 1f - 0.15f * dt; f.At += f.Speed * dt;
@@ -251,6 +263,7 @@ public sealed unsafe class GorePieces : IMovingPass, IOpaquePass, Dirtside.Rende
     private void Mark(int slot) => _changed[slot >> 6] |= 1UL << (slot & 63);
 
     /// <summary>v0.3.11 (gore): the changed records go to the card, in the order of the ring, those side by side (or with one or two between) in one copy.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Send()
     {
         int from = -1, to = -1;

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace Dirtside.Gore;
 
@@ -21,6 +22,7 @@ public sealed class StainList
     private static long Key(int x, int z) => (long)x << 32 | (uint)z;
     private static int Slot(long key) => (int)((ulong)(key * -7046029254386353131L) >> 48);
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private int Find(long key)
     {
         for (var i = Slot(key); ; i = i + 1 & Table - 1) { var c = _table[i]; if (c < 0) return -1; if (_cells[c].Key == key) return c; }
@@ -55,6 +57,7 @@ public sealed class StainList
         _table[hole] = -1;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Keep(in Stamp s)
     {
         var key = Key((int)MathF.Floor(s.X / CellSize), (int)MathF.Floor(s.Z / CellSize)); var c = Find(key); if (c < 0) c = Make(key, s.Birth);
@@ -84,6 +87,7 @@ public sealed class StainList
     }
 
     /// <summary>Stamps that touch the rectangle and are not smaller than <paramref name="least"/>, oldest first. Returns how many.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public int Gather(float x0, float z0, float x1, float z1, float least, Span<Stamp> into)
     {
         var n = 0; var most = Math.Min(into.Length, _found.Length); int a = (int)MathF.Floor((x0 - MaxRadius) / CellSize), b = (int)MathF.Floor((x1 + MaxRadius) / CellSize), p = (int)MathF.Floor((z0 - MaxRadius) / CellSize), q = (int)MathF.Floor((z1 + MaxRadius) / CellSize);
@@ -103,6 +107,7 @@ public sealed class StainList
 
     /// <summary>v0.3.11 (gore): the first <paramref name="n"/> found, oldest first: three passes of eleven bits. A strip of ground newly seen holds up to 130,000 stains, and sorting them
     /// whole by comparing took up to 10 ms in the one frame the camera reached it.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Order(int n)
     {
         if (n < 512) { _found.AsSpan(0, n).Sort(); return; }

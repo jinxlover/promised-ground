@@ -55,12 +55,21 @@ public sealed class PieceShapes
 
     public int Find(string name) { for (var i = 0; i < All.Count; i++) if (All[i].Name == name) return i; return -1; }
 
+    private readonly Dictionary<string, Model> _read = [];
+    /// <summary>v0.3.11 (gore): reads the files of several kinds side by side, for the calls of <see cref="For"/> that follow. One that can't be read is left to For, which says why.</summary>
+    public void Read(IEnumerable<string> kinds)
+    {
+        var folder = Path.Combine(AssetFolder.Find(), "models"); var paths = kinds.Distinct().Where(k => !_kinds.ContainsKey(k)).Select(k => Path.Combine(folder, k + ".gore.glb")).Where(File.Exists).ToArray();
+        var read = new Model?[paths.Length]; Parallel.For(0, paths.Length, i => { try { read[i] = GlbLoader.Load(paths[i]); } catch (AssetException) { } });
+        for (var i = 0; i < paths.Length; i++) if (read[i] is { } m) _read[paths[i]] = m;
+    }
+
     /// <summary>The pieces of a kind: index by breakable part, and loose lumps. Null: no file, use stand-ins.</summary>
     public (int[] Parts, int[] Chunks)? For(string kind, IReadOnlyList<string> parts, MeshPass meshes, out bool changed)
     {
         changed = false; if (_kinds.TryGetValue(kind, out var had)) return had;
         var path = Path.Combine(AssetFolder.Find(), "models", kind + ".gore.glb"); if (!File.Exists(path)) return _kinds[kind] = null;
-        var model = GlbLoader.Load(path); // Pieces wear the textures of the whole animal: own.body is textures/models/<kind>/body.
+        if (!_read.Remove(path, out var model)) model = GlbLoader.Load(path); // Pieces wear the textures of the whole animal: own.body is textures/models/<kind>/body.
         var skin = new Model { Path = Path.Combine(Path.GetDirectoryName(path)!, kind + ".glb"), Materials = model.Materials, Lods = model.Lods }; var found = new Dictionary<string, int>(); var chunks = new List<int>();
         foreach (var node in model.Nodes)
         {
