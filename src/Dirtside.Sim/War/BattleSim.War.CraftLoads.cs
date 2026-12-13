@@ -18,7 +18,7 @@ public sealed partial class BattleSim
 {
     // How a pass is flown: these go with the aircraft and its sight, not with the balance.
     private float CannonFrom => _d.Strike.CannonFrom; private float RocketsFrom => _d.Strike.RocketsFrom; private const float NoseOut = 5;
-    /// <summary>True while a burst of an aircraft's is worked out: against a headquarters it does craft.vsHeart of its harm (BlastWalls).</summary>
+    /// <summary>True while a burst of an aircraft's is worked out: against a headquarters it does craft.vsHeart of its harm (BlastWalls). Its fires' too, while they burn one (BurnBugs, FlameWorks).</summary>
     [Save.Made("only while a burst is worked out")] private bool _fromCraft;
     /// <summary>True while a burst of an aircraft's is worked out that no man of ours pointed out: it stings and is counted as ours, but it points at nobody and is nobody's kill (Nobodys).</summary>
     [Save.Made("only while a burst is worked out")] private bool _unpointed;
@@ -233,22 +233,30 @@ public sealed partial class BattleSim
         if (!FromCraft(f.What) || f.What == CraftRocket) return; took = true; var row = LoadRow((CraftLoad)(f.What - CraftShell + 1)); if (row is null) return; switch (f.What)
         {
             case CraftSmokeCan: { var cloud = f; cloud.By = Math.Max(0, f.By); cloud.At = MathF.Max(1, row.Wide); Puff(cloud, at, MathF.Max(1, row.Seconds)); return; }
-            case CraftFireCan: CraftBurst(f.X, f.Z, 0.1f, f.What, f.By, -1, at, 0); LeaveFire(f.X, f.Z, f.By, at, MathF.Max(0.5f, row.Wide / 2), row.Seconds, _d.Flame.Hot, ours: true); return;
+            case CraftFireCan: CraftBurst(f.X, f.Z, 0.1f, f.What, f.By, -1, at, 0, f.Craft); LeaveFire(f.X, f.Z, f.By, at, MathF.Max(0.5f, row.Wide / 2), row.Seconds, _d.Flame.Hot, ours: true); return;
             case CraftBigBomb when f.Round != RoundKind.None && row.Seconds > 0: // it has buried itself: a small hole, and then the seconds run
             {
                 GroundCrater(f.X, f.Z, 0.8f, Side.Nobody); _h.Add(new Happening(HappeningKind.Ground, at, -1, -1, (ushort)GroundShape.Crater, f.X, f.Z, 0, default, 0.8f)); var was = _flyN; Launch(CraftBigBomb, f.X, f.Z, row.Seconds, f.By, f.At); if (_flyN > was) _fly[was].Craft = f.Craft; return;
             }
         }
-        CraftBurst(f.X, f.Z, 0.1f, f.What, f.By, -1, at, f.At); if (f.What is not (CraftBomb or CraftBigBomb) || _field.Land is not { } earth || Oh.Scorch <= 0) return;
+        CraftBurst(f.X, f.Z, 0.1f, f.What, f.By, -1, at, f.At, f.Craft); if (f.What is not (CraftBomb or CraftBigBomb) || _field.Land is not { } earth || Oh.Scorch <= 0) return;
         var gr = _d.Ground; var hole = MathF.Min(gr.HoleMost, gr.HolePerRoot * MathF.Cbrt(MathF.Max(0.1f, f.At > 0 ? f.At : row.Kg)) + gr.HoleAdd); GroundScorch(earth, f.X, f.Z, MathF.Max(1, hole * Oh.Scorch), Side.Nobody);
     }
 
-    /// <summary>Blast, for anything an aircraft dropped or fired. by below 0: nobody pointed it out (Blast wants a body: it gets 0, and _unpointed).</summary>
-    private void CraftBurst(float x, float z, float up, int what, int by, int struck, float at, float size) { _fromCraft = true; _unpointed = by < 0; Blast(x, z, up, what, Math.Max(0, by), struck, at, size); _fromCraft = _unpointed = false; }
+    /// <summary>Blast, for anything an aircraft dropped or fired. by below 0: nobody pointed it out (Blast wants a body: it gets 0, and _unpointed), so its happening names the aircraft (number), or body 0 would have its hits.</summary>
+    private void CraftBurst(float x, float z, float up, int what, int by, int struck, float at, float size, int number)
+    {
+        var first = _h.Count; _fromCraft = true; _unpointed = by < 0; Blast(x, z, up, what, Math.Max(0, by), struck, at, size); _fromCraft = _unpointed = false; if (by < 0) NamesCraft(first, what, number);
+    }
+    /// <summary>The Blast of this munition told since happening first is an aircraft's, not a man's: its Number below nought (none known any more: the first there can be).</summary>
+    private void NamesCraft(int first, int what, int number)
+    {
+        for (var n = first; n < _h.Count; n++) if (_h[n].Kind == HappeningKind.Blast && _h[n].What == what) { _h[n] = _h[n] with { Body = -Math.Max(FirstCraft, number) }; return; }
+    }
 
     /// <summary>Burst (BattleSim.Rockets.cs), for a rocket of an aircraft's. number: the aircraft's, for the picture.</summary>
     private void CraftRocketBursts(float x, float z, float up, int by, int struck, float at, int number)
     {
-        var first = _h.Count; CraftBurst(x, z, up, CraftRocket, by, struck, at, 0); for (var n = first; n < _h.Count; n++) if (_h[n].Kind == HappeningKind.Blast && _h[n].What == CraftRocket) { _h[n] = _h[n] with { Body = -number }; return; }
+        var first = _h.Count; CraftBurst(x, z, up, CraftRocket, by, struck, at, 0, number); NamesCraft(first, CraftRocket, number);
     }
 }

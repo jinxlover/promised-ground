@@ -48,7 +48,7 @@ public sealed partial class CommentPart
                     Thinks(Talk.Hit, man.Born, man.Squad, x, z, h.Size <= k.SmallHit ? Bit(TalkWhen.SmallHit) : 0, k, other: h.Other); break;
                 }
                 case HappeningKind.Death: Died(h, hit == h.Body && !war.Hides(h) ? by : -1, x, z, k); break; // a bug that died where nobody looks: nobody knows
-                case HappeningKind.Fire: if (!war.Hides(h)) Thinks(Talk.BurnOrGas, 0, -1, x, z, Bit(TalkWhen.Fire), k, near: h.Size / 2); break;
+                case HappeningKind.Fire: if (h.Other != Happening.PutOut && !war.Hides(h)) Thinks(Talk.BurnOrGas, 0, -1, x, z, Bit(TalkWhen.Fire), k, near: h.Size / 2); break;
                 case HappeningKind.Gas: if (h.Other != Happening.BlownAway /* v0.3.10 (v0310-cover) */ && !war.Hides(h)) Thinks(Talk.BurnOrGas, 0, -2, x, z, Bit(TalkWhen.Gas), k, near: h.Size); break;
                 case HappeningKind.Spray: if (!war.Hides(h)) Thinks(Talk.BurnOrGas, 0, -3, x, z, 0, k, near: h.Size); break;
                 case HappeningKind.Heave: if (MathF.Abs(x - plugX) + MathF.Abs(z - plugZ) < 1) break; /* our own bore charge, told just before it: nobody is under them */ if (!war.Hides(h)) Thinks(Talk.GroundMoves, 0, -1, x, z, 0, k, near: h.Size); break;

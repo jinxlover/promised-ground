@@ -188,6 +188,15 @@ public sealed class LiveVolumes : VolumePass.IFeed
         }
     }
 
+    /// <summary>v0.3.10: the fire that burns here was put out: it dies down in so many seconds, if it wasn't out sooner. One that belongs to a body, and smoke that only smoulders, stay. None here: nothing.</summary>
+    public void PutOut(Vector3 at, float seconds, double start)
+    {
+        for (var i = 0; i < _slots.Length; i++)
+        {
+            ref var o = ref _slots[i]; if (!o.Used || o.Play != Play.Loop || o.Asset != _blaze || o.Light <= 0 || o.Owner >= 0 || Vector2.DistanceSquared(new(o.At.X, o.At.Z), new(at.X, at.Z)) >= 4) continue; o.Life = MathF.Min(o.Life, (float)(start - o.Start) + seconds);
+        }
+    }
+
     private bool Lasting(int asset, Vector3 at, float scale, float rate, float seconds, double start, int owner, Vector3 tint, float glow, float kind, float light, float lean, ref Sim.Dice d, float tall = 1, bool haze = true)
     {
         for (var i = 0; i < _slots.Length; i++)

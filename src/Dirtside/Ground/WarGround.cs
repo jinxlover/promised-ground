@@ -117,7 +117,7 @@ public sealed class WarGround : ILivePart
             if (h.Kind == HappeningKind.Ground && (GroundShape)h.What == GroundShape.Crater) Fan(h.X, h.Z, h.Size, c.Sim.Tick <= 1);
             else if (h.Kind == HappeningKind.Death) Tread(h.X, h.Z, 1.5f);
             // Build 5 (item 32): char stays under a lasting fire, and under what fell (a building's ruin fades, a wreck is cleared, the burnt ground stays). Nothing grows back.
-            else if (h.Kind == HappeningKind.Fire) _earth.Scorch(h.X, h.Z, (h.Size > 0 ? h.Size : 2.6f) * 0.6f);
+            else if (h.Kind == HappeningKind.Fire && h.Other != Happening.PutOut) _earth.Scorch(h.X, h.Z, (h.Size > 0 ? h.Size : 2.6f) * 0.6f);
             else if (h.Kind == HappeningKind.Wrecked && !BugWork(c, h.What)) _earth.Scorch(h.X, h.Z, MathF.Max(1.5f, h.Size) * 0.8f); // v0.1.1 (A1 W7, track bugrules): a fallen bug work is charred by the rules only when flame killed it
             else if (h.Kind == HappeningKind.Bolt && h.Other < 0 && (h.What & Sim.Battle.BattleSim.BoltLanded) == 0) Scorches(c, h); // v0.1.2 (lasers W2): a bolt into the ground
         }

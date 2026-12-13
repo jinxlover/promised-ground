@@ -99,10 +99,13 @@ public sealed partial class BattleSim
         at = to; return false;
     }
 
-    /// <summary>It comes down: wet salt, and the fires there go out.</summary>
+    /// <summary>It comes down: wet salt, and the fires there go out. The picture and the sound are told, or they would burn on. A burning building's own is lit again within a second (KeepBlaze).</summary>
     private void DartDown(int k, Vector3 at)
     {
-        var by = SlotOf(_darts[k].From); var up = MathF.Max(0.3f, at.Y - _g.Drawn(at.X, at.Z)); FreeDart(k); var now = _tick * Dt; for (var c = 0; c < _fireN; c++) if (Dist(_fires[c].X, _fires[c].Z, at.X, at.Z) < Sn.Wet + _fires[c].R) _fires[c].Until = MathF.Min(_fires[c].Until, now);
+        var by = SlotOf(_darts[k].From); var up = MathF.Max(0.3f, at.Y - _g.Drawn(at.X, at.Z)); FreeDart(k); var now = _tick * Dt; for (var c = 0; c < _fireN; c++)
+        {
+            ref var f = ref _fires[c]; if (f.Until <= now || Dist(f.X, f.Z, at.X, at.Z) >= Sn.Wet + f.R) continue; f.Until = now; if (!OwnBlaze(f)) _h.Add(new Happening(HappeningKind.Fire, 0.5f, -1, Happening.PutOut, 3, f.X, f.Z, 0, default, f.R * 2));
+        }
         _nobodys = by < 0; Blast(at.X, at.Z, up, SnufferDart, by: by < 0 ? FirstBug : by, struck: -1, at: 0.5f); _nobodys = false; // whoever sent it may be long dead
     }
 
