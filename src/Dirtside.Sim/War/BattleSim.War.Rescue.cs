@@ -341,7 +341,7 @@ public sealed partial class BattleSim
     // ---- the picture
 
     /// <summary>How high the bed is: between the bearers' feet, so it stays level over a dip. BedLift: the same, above the drawn ground under the man on it (an open trench too, so he doesn't dip into it).</summary>
-    private float BedOf(in Body a, in Body k) => (_g.Walk(a.X, a.Z) + _g.Walk(k.X, k.Z)) / 2 + _d.Medics.Bed;
+    private float BedOf(in Body a, in Body k) => (_g.Drawn(a.X, a.Z) + _g.Drawn(k.X, k.Z)) / 2 + _d.Medics.Bed;
     private float BedLift(in Body b) => (uint)b.Carrier < (uint)FirstBug && b.Helper2 - 1 is >= 0 and var k && k < FirstBug ? MathF.Max(0, BedOf(_b[b.Carrier], _b[k]) - _g.Drawn(b.X, b.Z)) : _d.Medics.Bed;
 
     partial void StretchersOut(Span<StretcherView> into, ref int n)
