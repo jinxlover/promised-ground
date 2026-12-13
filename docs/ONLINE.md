@@ -664,7 +664,9 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 
 **picture (89)**
 - `FxRounds` for darts (16.3). `FxRounds.ModelOf` draws every kind it doesn't name as a Glue bug's pod: name the seven new ones.
-- **An aircraft's rocket flies on past its burst:** `EffectsPart.Blast` ends a drawn rocket for What 3 and 10 only. Add 27. The sound is the same: `PlaySound` ends the Sower's rocket on What 10 only (sound track).
+- **An aircraft's rocket flies on past its burst:** `EffectsPart.Blast` ends a drawn rocket for What 3 and 10 only. Add 27.
+
+**sound wiring (92).** `PlaySound` ends the Sower's rocket (Shot 11) on a Blast of What 10 only: add 27.
 
 **hand (90)**
 - Calls are made without `dir` today, in the aim's question and in the order (`CallMarks.cs`, `CommandsCalls.cs`): both must carry the load, or land or ropes, and the squad.
