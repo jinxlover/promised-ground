@@ -9,7 +9,8 @@ namespace Dirtside.Places;
 
 // v0.3.10 (v0310-picture, issue 89, third part; docs/reports/v0310-clips.md, v0310-art-field.md): the work at a hangar's bays, drawn round the labourers who do it. The rules move the men (BattleSim.War.HangarLoads.cs, HandPlace) and
 // say how far each piece of work is (HangarNow: Job, Part); nothing of theirs says where a trolley is. So:
-// - A trolley is held by the man who pushes it: its bar is in his fists, and it goes where he goes, its wheels rolling by the metres. When he walks back to the store for more he draws it after him by the same bar.
+// - A trolley is held by the man who pushes it: its bar is in his fists, and it goes where he goes, its wheels rolling by the metres. When he walks back to the store for more he draws it after him by the same bar, going
+//   backwards, both hands on it (DrawsTrolley; Crowd/CrowdTrolley.cs).
 //   Left standing, it stays. It is put back to the store only when nobody is near enough to see it.
 // - The winch's crank turns with the men's own clip, and ends its turn when they let go, so the handles are where their hands begin.
 // - What is fetched lies on the trolley and goes down as it is hung; the bomb two men lift is in their hands.
@@ -24,6 +25,12 @@ public sealed partial class PlacesPart
 
     private const int BayCarts = 3, CartWing = 0, CartBelts = 1, CartCoal = 2, MostMen = 64;
     private readonly int[] _workOf = new int[MostHangars]; private readonly Cart[] _carts = new Cart[MostHangars * 2 * BayCarts]; private readonly Crank[] _cranks = new Crank[MostHangars * 2]; private readonly HangarMan[] _men = new HangarMan[MostMen]; private int _menN;
+    private readonly (int Id, float Yaw)[] _drawers = new (int, float)[MostMen]; private int _drawersN;
+
+    /// <summary>Somebody draws a trolley after him in this tick.</summary>
+    public bool TrolleysDrawn => _drawersN > 0;
+    /// <summary>Whether this body draws a trolley after it, and the way it then faces: toward the trolley.</summary>
+    public bool DrawsTrolley(int id, out float yaw) { for (var i = 0; i < _drawersN; i++) if (_drawers[i].Id == id) { yaw = _drawers[i].Yaw; return true; } yaw = 0; return false; }
 
     // From the files' heads (Sockets): where a man stands at each store, for the left and the right bay; how far behind a trolley's middle its pusher stands; where the six rounds lie on the wing's trolley.
     private readonly Vector3[] _bombsAt = [new(-2.2f, 0.12f, -6.4f), new(2.2f, 0.12f, -6.4f)], _bigAt = [new(-2.2f, 0.12f, -3.15f), new(2.2f, 0.12f, -3.15f)], _shellsAt = [new(-4.75f, 0.12f, -7.4f), new(4.75f, 0.12f, -7.4f)], _coalAt = [new(-11.6f, 0.12f, -6.4f), new(11.6f, 0.12f, -6.4f)];
@@ -41,7 +48,7 @@ public sealed partial class PlacesPart
     /// <summary>Once a tick, after the hangars were asked for: every trolley and winch, ticks on. back: an older save was loaded.</summary>
     private void WorkTick(LiveContext c, BattleData d, long ticks, bool back)
     {
-        if (back) { Array.Clear(_workOf); Array.Clear(_carts); Array.Clear(_cranks); } if (_hangarN == 0 && Array.TrueForAll(_workOf, static n => n == 0)) return;
+        _drawersN = 0; if (back) { Array.Clear(_workOf); Array.Clear(_carts); Array.Clear(_cranks); } if (_hangarN == 0 && Array.TrueForAll(_workOf, static n => n == 0)) return;
         for (var k = 0; k < MostHangars; k++) { if (_workOf[k] == 0) continue; var here = false; for (var i = 0; i < _hangarN && !here; i++) here = _hangars[i].Number == _workOf[k]; if (!here) FreeWork(k); }
         _menN = 0; foreach (ref readonly var b in c.Sim.Bodies) if (b.Job == (byte)BodyJob.LoadingAircraft && b.Act != Act.Dead && _menN < MostMen) _men[_menN++] = new HangarMan { Id = b.Id + 1, X = (float)b.X, Z = (float)b.Z, Yaw = b.Yaw, Act = b.Act, Time = b.ActTime };
         var dt = Math.Min(ticks, 20) / (float)ISimView.TicksPerSecond; var eye = c.Camera.Position(c.Aspect); var near = d.Look.Strip.Trolleys;
@@ -52,7 +59,7 @@ public sealed partial class PlacesPart
             for (var b = 0; b < 2; b++)
             {
                 var bay = b == 0 ? h.Left : h.Right; Winds(ref _cranks[k * 2 + b], v, _winchAt[b], dt); var load = bay.Hangs != CraftLoad.Crew ? bay.Hangs : bay.Load; var wing = bay.Job == BayJob.Hang && bay.Hangs != CraftLoad.Crew; var big = load == CraftLoad.BigBomb; var part = bay.Part;
-                var model = (byte)(big ? 2 : load == CraftLoad.Rockets ? 1 : 0); var bar = -(big ? _barBig : model == 1 ? _barRockets : _barBombs)[0].Z; var line = _winchAt[b].X; var s = b == 0 ? -1f : 1f;
+                var model = (byte)(big ? 2 : load == CraftLoad.Rockets && (!seen || _carts[(k * 2 + b) * BayCarts + CartWing] is { There: true, Model: 1 }) ? 1 : 0); /* the bombs' trolley takes whatever hangs under a wing: no other is put in its place before anybody's eyes */ var bar = -(big ? _barBig : model == 1 ? _barRockets : _barBombs)[0].Z; var line = _winchAt[b].X; var s = b == 0 ? -1f : 1f;
                 // Where each is pushed to, beside the aircraft (HandPlace): it tells only which way it waits at the store.
                 Rolls(ref _carts[(k * 2 + b) * BayCarts + CartWing], v, s, model, wing, big ? _bigAt[b] : _bombsAt[b], big ? new(line, -3) : new(line - s * 2.75f, -3.1f), bar, dt, seen, big && wing && part > 0.45f ? new Vector2(line, part < 0.92f ? 1.75f : -0.1f) : null); /* under its bay, and out again once the bomb hangs */
                 Rolls(ref _carts[(k * 2 + b) * BayCarts + CartBelts], v, s, 0, bay.Job is BayJob.Belts or BayJob.Rounds, _shellsAt[b], new(line - s * 2.2f, 6.1f), -_barBelts[0].Z, dt, seen, null); Rolls(ref _carts[(k * 2 + b) * BayCarts + CartCoal], v, s, 0, bay.Job == BayJob.Coal, _coalAt[b], new(line + s * 1.6f, -1.9f), -_barCoal[0].Z, dt, seen, null);
@@ -67,17 +74,17 @@ public sealed partial class PlacesPart
     {
         const float fast = 3, turns = 2.5f, shoved = 0.8f; k.X0 = k.X1; k.Z0 = k.Z1; k.Yaw0 = k.Yaw1; k.Roll0 = k.Roll1; k.Full0 = k.Full1; k.Busy0 = k.Busy1; var from = new Vector2(store.X, store.Z); var way = Vector2.Normalize(to - from); var home = from + way * bar; var homeYaw = MathF.Atan2(way.X, way.Y);
         if (!k.There || !seen && !works || k.Model != model && (works || !seen)) { k = new Cart { There = true, Model = model, X0 = home.X, Z0 = home.Y, Yaw0 = homeYaw, X1 = home.X, Z1 = home.Y, Yaw1 = homeYaw }; if (!works) return; }
-        var at = new Vector2(k.X1, k.Z1); var want = at; var yaw = k.Yaw1; var most = fast; var pushed = false; var (hs, hc) = MathF.SinCos(v.Yaw);
+        var at = new Vector2(k.X1, k.Z1); var want = at; var yaw = k.Yaw1; var most = fast; var pushed = false; var draws = -1; var his = Vector2.Zero; var (hs, hc) = MathF.SinCos(v.Yaw);
         for (var i = 0; i < _menN; i++)
         {
             ref readonly var m = ref _men[i]; var pushes = works && m.Act == Act.PushTrolley; if (!pushes && m.Id != k.Man) continue; float dx = m.X - (float)v.X, dz = m.Z - (float)v.Z; var p = new Vector2(dx * hc - dz * hs, dx * hs + dz * hc);
             if (MathF.Abs(p.X) > 16 || MathF.Abs(p.Y) > 24 || pushes && p.X * s < 0) continue; // another hangar's, or the other bay's
             if (pushes) { k.Man = m.Id; yaw = m.Yaw - v.Yaw; want = p + new Vector2(MathF.Sin(yaw), MathF.Cos(yaw)) * bar; pushed = true; break; }
             var off = at - p; var l = off.Length(); if (m.Act is not (Act.Walk or Act.Run)) { var face = m.Yaw - v.Yaw; var ahead = new Vector2(MathF.Sin(face), MathF.Cos(face)); if (l < bar + 0.6f && Vector2.Dot(off, ahead) > bar * 0.4f) { want = p + ahead * bar; yaw = face; } continue; } // he has brought it there, and turns with it
-            if (l <= bar || l > bar + 3 || Vector2.Dot(off, new Vector2(MathF.Sin(k.Yaw1), MathF.Cos(k.Yaw1))) < bar * 0.5f) continue; want = p + off / l * bar; yaw = MathF.Atan2(off.X, off.Y); // he has the bar, and goes back with it
+            if (l <= bar || l > bar + 3 || Vector2.Dot(off, new Vector2(MathF.Sin(k.Yaw1), MathF.Cos(k.Yaw1))) < bar * 0.5f) continue; want = p + off / l * bar; yaw = MathF.Atan2(off.X, off.Y); draws = m.Id - 1; his = p; // he has the bar, and goes back with it
         }
         if (!pushed && under is { } u) { want = u; yaw = 0; most = shoved; }
-        var go = want - at; var d = go.Length(); if (d > most * dt) go *= most * dt / d; at += go; var turn = MathF.IEEERemainder(yaw - k.Yaw1, MathF.Tau); k.Yaw1 += Math.Clamp(turn, -turns * dt, turns * dt); k.X1 = at.X; k.Z1 = at.Y; k.Roll1 += go.X * MathF.Sin(k.Yaw1) + go.Y * MathF.Cos(k.Yaw1);
+        var go = want - at; var d = go.Length(); if (d > most * dt) go *= most * dt / d; at += go; var turn = MathF.IEEERemainder(yaw - k.Yaw1, MathF.Tau); k.Yaw1 += Math.Clamp(turn, -turns * dt, turns * dt); k.X1 = at.X; k.Z1 = at.Y; if (draws >= 0 && _drawersN < _drawers.Length && Vector2.Distance(at, his) < bar + 0.35f) _drawers[_drawersN++] = (draws, v.Yaw + k.Yaw1); /* it has come up to his hands */ k.Roll1 += go.X * MathF.Sin(k.Yaw1) + go.Y * MathF.Cos(k.Yaw1);
         if (MathF.Abs(k.Roll1) > 500) { k.Roll0 -= k.Roll1; k.RollDrawn -= k.Roll1; k.Roll1 = 0; }
     }
 

@@ -42,6 +42,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         public bool InRoom; public int RoomOf; public float RoomLift;
         /// <summary>v0.3.10 (v0310-picture, CrowdAboard.cs): the Number of the aircraft he is aboard, 0 none. Set every tick.</summary>
         public int Flies;
+        /// <summary>v0.3.10 (v0310-picture, CrowdTrolley.cs): how far he is turned from the way the rules have him face, his trolley's bar in his hands; 0 for everybody else.</summary>
+        public float Swung;
         /// <summary>v0.1.2 (B11): his pose last tick, and the move between stances he is playing (its clip, seconds left).</summary>
         /// <summary>v0.3.9 (v039-motions, CrowdMotions.cs): his ground speed whichever way he goes, how much of it is ahead and to his right, how fast he turns (radians a second), which step he is in
         /// (0 ahead, 1 back, 2 left, 3 right), whether a crawl is played crouched, and whether he steps round on the spot.</summary>
@@ -543,7 +545,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
 
     private void Update(int chunk)
     {
-        var end = Math.Min(_bodyCount, (chunk + 1) * Chunk); for (var i = chunk * Chunk; i < end; i++) Step(ref _slots[_slotOfBody[i]], in _bodies[i]);
+        var end = Math.Min(_bodyCount, (chunk + 1) * Chunk); var trolleys = Dirtside.Places.PlacesPart.Current is { TrolleysDrawn: true };
+        for (var i = chunk * Chunk; i < end; i++) { ref var s = ref _slots[_slotOfBody[i]]; if (s.Swung != 0 || trolleys && _bodies[i].Job == (byte)BodyJob.LoadingAircraft) StepDrawing(ref s, in _bodies[i]); else Step(ref s, in _bodies[i]); } // v0.3.10 (v0310-picture, CrowdTrolley.cs)
     }
 
     private void Step(ref Slot s, in BodyView b)
