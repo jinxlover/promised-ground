@@ -50,7 +50,11 @@ public sealed partial class BattleData
         float Reload = 60, float Ours = 8, float Wind = 50, /* v0310-hangar: the shells its gun takes when it is empty */ int Shells = 30);
     /// <summary>A Lifter Mach 1 on a trip.</summary>
     public sealed record LiftingData(int Seats = 12, int Stretchers = 4, int Sitting = 6, int Crates = 2, float Ground = 20, float Square = 16, float Hole = 6, float RopeUp = 8,
-        float RopeTime = 12, int Ropes = 4, int Bugs = 10, float BugsNear = 60, float Wait = 60, float RouteShare = 0.5f, int RouteWounded = 1);
+        float RopeTime = 12, int Ropes = 4, int Bugs = 10, float BugsNear = 60, float Wait = 60, float RouteShare = 0.5f, int RouteWounded = 1,
+        /* v0310-lift: how far from the place asked for it may look for room; how steep the square may be; metres flown on one coal; its doors' seconds; seconds between two men in, and out by each way; m/s down a rope; as many bugs this near drive it off */
+        float Reach = 48, float Steep = 0.06f, float Range = 8000, float Shut = 1.5f, float InEach = 0.5f, float OutEach = 0.6f, float RopePace = 5, float Upon = 20,
+        /* a route: the place is this wide; seconds between two flights; a crate filled, a crate rolled out; m/s of the hook; the door guns: their reach, rounds a second each */
+        float RouteNear = 60, float RouteAgain = 30, float CrateTime = 8, float CrateOut = 3, float HookPace = 2, float GunReach = 80, float GunRate = 5);
     /// <summary>A Lifter Mach 1 with a Medic team aboard.</summary>
     public sealed record MedicLiftData(float Reach = 4000, float Alone = 10, float BedFar = 300, float Group = 40, float Doors = 60, float Waits = 8, float Clear = 80,
         int LeaveBugs = 5, float LeaveNear = 60, float Again = 180, float Health = 0.6f, float Door = 40);

@@ -87,6 +87,8 @@ public enum BodyJob : byte
     LayingStrip,
     // v0310-hangar: loading, coaling and winching an aircraft in its hangar.
     LoadingAircraft,
+    // v0310-lift: standing in an aircraft's door and going down its rope.
+    Roping,
 }
 
 /// <summary>v0.3.9 (contract two): what can be seen on a man besides his act. v039-medics sets them all: a leg wound not yet healed; a bandage on; he calls for a medic; a medic drags him

@@ -40,6 +40,8 @@ internal struct CraftSlot
     public float Held, OutSince, RunX, RunZ; public bool Called, Beside, RunBack;
     /// <summary>v0310-hangar: it leaves a strip that isn't its own only to fly to the one its bay is at (FliesOver); its next second in the air ends this.</summary>
     public bool Over;
+    /// <summary>v0310-lift. Flown: metres flown since it was coaled. GunAt: the battle second its door guns fire next; GunLeft, GunRight: the bug each fires at, its Id + 1 (0 none).</summary>
+    public float Flown, GunAt; public int GunLeft, GunRight;
 }
 
 /// <summary>One strip (v0310-strip). Number: its building's (0: free). Height, ToHeight: the levelled plane at its two ends, metres above sea level. Laid, Broken: a bit for each piece from X, Z on.

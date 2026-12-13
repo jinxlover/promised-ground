@@ -28,7 +28,7 @@ public sealed partial class AirPart
         // The fans blow down to hover and are tilted ahead by how fast it flies; a little back to brake.
         Toward(ref f.Arm, slows ? -0.15f : Math.Clamp(v.Speed / MathF.Max(1, Row(_c, v.Kind)?.Speed ?? 40), 0, 1), 0.7f * dt);
         Toward(ref f.Flap, v.Doing switch { CraftDoing.Landing => 1, CraftDoing.Rolling or CraftDoing.Climbing or CraftDoing.Attacking => 0.5f, _ => 0 }, 0.35f * dt); Toward(ref f.Brake, v.Doing == CraftDoing.Landing && slows ? 1 : 0, 2 * dt);
-        Toward(ref f.Bay, v.Doors, 2 * dt); Toward(ref f.Side, v.Ropes ? 1 : v.Doors, dt); Toward(ref f.Ramp, v.Doing == CraftDoing.Landed ? v.Doors : 0, 0.7f * dt); Toward(ref f.Rope, v.Ropes ? 1 : 0, (v.Ropes ? 0.9f : 0.5f) * dt);
+        Toward(ref f.Bay, v.Doors, 2 * dt); var hangs = v.Ropes && v.Doing == CraftDoing.Ropes; /* v0310-lift: Ropes says how they will get down, Doing that they do */ Toward(ref f.Side, hangs ? 1 : v.Doors, dt); Toward(ref f.Ramp, v.Doing == CraftDoing.Landed ? v.Doors : 0, 0.7f * dt); Toward(ref f.Rope, hangs ? 1 : 0, (hangs ? 0.9f : 0.5f) * dt);
         if (f.Clinker > 0) f.Clinker = MathF.Max(0, f.Clinker - dt / 1.5f); // a box fell: its flap drops open and shuts again
         if (f.Low) f.Rolled = (f.Rolled + v.Speed * MathF.Min(dt, 1) / m.WheelRadius) % MathF.Tau;
         var runs = v.Doing switch { CraftDoing.Parked => 0f, CraftDoing.Landed => 0.45f, CraftDoing.Readying => 0.6f, _ => 1f }; var turns = Look(_c).FanTurns * 360;

@@ -108,7 +108,7 @@ public sealed partial class BattleSim
     public static string CraftWord(CraftWhy why) => why switch
     {
         CraftWhy.Told => "Called home", CraftWhy.Spent => "Nothing left to drop", CraftWhy.Hit => "Hit, going home", CraftWhy.Unseen => "Nobody could see it", CraftWhy.BugsGone => "Bugs gone", CraftWhy.OursThere => "Ours were there",
-        CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", CraftWhy.NoWayIn => "Too near the edge", CraftWhy.SetDown => "Hit, setting down", _ => ""
+        CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", CraftWhy.NoWayIn => "Too near the edge", CraftWhy.SetDown => "Hit, setting down", CraftWhy.BugsThere => "Bugs at the landing place", CraftWhy.NoRoom => "No room to land", CraftWhy.NobodyCame => "Nobody came", CraftWhy.NoGoods => "No ammunition", /* v0310-lift */ _ => ""
     };
 
     // ---- The men aboard. Where 7, Within the aircraft's Number, Port his seat, Riding; Carrier and his squad's Truck stay -1: an aircraft is nobody's body. Riding and Within keep the other rules off him.
@@ -144,7 +144,7 @@ public sealed partial class BattleSim
     /// <summary>A man aboard, each tick (body threads; he writes only himself, and no aircraft moves meanwhile): he is where it is. It is gone: he stands on the ground under it.</summary>
     private void FliesAlong(ref Body b)
     {
-        var k = CraftAt(b.Within); if (k < 0) { OffCraft(ref b); return; } ref readonly var c = ref _craft[k]; float n = MathF.Sin(c.Yaw), s = MathF.Cos(c.Yaw); var seat = Math.Max(0, b.Port); var f = 2.4f - seat / 2 * 0.9f; var r = seat % 2 == 0 ? 0.9f : -0.9f; // two rows, as RidesAlong lays its benches
+        var k = CraftAt(b.Within); if (k < 0) { OffCraft(ref b); return; } ref readonly var c = ref _craft[k]; if (TripRides(ref b, c)) return; /* v0310-lift: in, out, in their seats and on the ropes */ float n = MathF.Sin(c.Yaw), s = MathF.Cos(c.Yaw); var seat = Math.Max(0, b.Port); var f = 2.4f - seat / 2 * 0.9f; var r = seat % 2 == 0 ? 0.9f : -0.9f; // two rows, as RidesAlong lays its benches
         b.X = b.LastX = c.X + n * f - s * r; b.Z = b.LastZ = c.Z + s * f + n * r; b.VX = (c.X - c.WasX) / Dt; b.VZ = (c.Z - c.WasZ) / Dt; b.Yaw = b.AimYaw = c.Yaw; b.Press = 0; b.Up = false; b.SinceMoved = b.Held = 0; b.Job = BodyJob.Riding; if (!b.Down) Do(ref b, Act.Ride);
     }
 
@@ -159,7 +159,7 @@ public sealed partial class BattleSim
         {
             ref readonly var c = ref _craft[k]; if (c.Number == 0 || BugEyes && !WatchedAt(c.X, c.Z) && !CraftKnown(k) /* v0.3.10 (v0310-rocket-bug) */) continue; var wounded = 0; if (c.Medics > 0 && !BugEyes) AboardCraft(c.Number, out wounded); var health = Math.Clamp(c.Hp / MathF.Max(1, CraftKindOf(c).Health), 0, 1);
             into[n++] = new CraftView(c.Number, c.Kind, c.WasX, c.WasY, c.WasZ, c.X, c.Y, c.Z, c.Speed, c.Yaw, c.Nose, c.Roll, c.Doing, health, c.EnginesOut, c.Wheels, c.Doors, c.Firing, GunYaw: c.GunYaw, GunPitch: c.GunPitch);
-            if (!BugEyes) into[n - 1] = into[n - 1] with { Load = c.Load, Boxes = c.Boxes, Medics = c.Medics - 1, Wounded = wounded, Task = c.Task, TaskX = c.TaskX, TaskZ = c.TaskZ, TaskToX = c.TaskToX, TaskToZ = c.TaskToZ, TaskReach = c.TaskReach, TaskGroup = c.TaskSquad1 - 1, Call = c.Call, Ropes = c.Ropes, Why = c.Wait != CraftWhy.None ? c.Wait : c.Why }; /* issue 102: the bugs are told nothing of what it carries or was told */
+            if (!BugEyes) into[n - 1] = into[n - 1] with { Load = c.Load, Boxes = c.Boxes, Medics = c.Medics - 1, Wounded = wounded, Task = c.Task, TaskX = c.TaskX, TaskZ = c.TaskZ, TaskToX = c.TaskToX, TaskToZ = c.TaskToZ, TaskReach = c.TaskReach, TaskGroup = c.TaskSquad1 - 1, Call = c.Call, Ropes = c.Ropes, Why = c.Wait != CraftWhy.None ? c.Wait : c.Why, Crates = LiftCrates(c.Number, out var hook), Hook = hook /* v0310-lift */ }; /* issue 102: the bugs are told nothing of what it carries or was told */
         }
     }
 
@@ -168,7 +168,7 @@ public sealed partial class BattleSim
         if (!CraftDoes(o)) return; if (o.What == (int)CraftJob.KeepUp) { CraftKeepUp(StripAt(o.Group), o); return; }
         var k = CraftAt(o.Group); switch ((CraftJob)o.What)
         {
-            case CraftJob.ComeHome: HomeCraft(k, CraftWhy.Told); break;
+            case CraftJob.ComeHome: LiftStops(k); /* v0310-lift: one that stands, or waits in its bay for its route */ HomeCraft(k, CraftWhy.Told); break;
             case CraftJob.FixLoad: CraftFixLoad(k, o); break;
             case CraftJob.MoveCircle: CraftMoveCircle(k, o); break;
             case CraftJob.MoveRoute: CraftMoveRoute(k, o); break;
