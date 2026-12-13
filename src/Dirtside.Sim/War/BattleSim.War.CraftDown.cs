@@ -38,7 +38,7 @@ public sealed partial class BattleSim
     /// <summary>The nearest place it can set down on: no building, and none of ours or of theirs standing there. False: none within reach (it goes on home).</summary>
     private bool OpenSpot(float x, float z, float size, out Vector2 at)
     {
-        var edge = _g.Half - 20; for (var r = 0f; r <= 160; r += 16)
+        var edge = _g.Half - 20; var reach = MathF.Max(0, _d.Craft.SetDownReach); var step = MathF.Max(4, reach / 10); for (var r = 0f; r <= reach; r += step)
         {
             var n = r == 0 ? 1 : 8; for (var j = 0; j < n; j++)
             {
