@@ -593,7 +593,8 @@ public readonly record struct CraftView(int Number, CraftKind Kind, float X, flo
     CraftTask Task = CraftTask.None, float TaskX = 0, float TaskZ = 0, float TaskToX = 0, float TaskToZ = 0, float TaskReach = 0, int TaskGroup = -1, int Call = 0, bool Ropes = false, float GunYaw = 0, float GunPitch = 0,
     CraftWhy Why = CraftWhy.None,
     float DoorYaw = 0, float DoorPitch = 0, // v0310-cover: where a Billygoat's manned door gun points, as GunYaw and GunPitch: to the left the left one, to the right the right one, 0 neither. Not for the bugs
-    byte Crates = 0, float Hook = 0); // v0310-lift: ammunition crates aboard a Lifter Mach 1; how far down its hook is (m), the next crate on it. Neither is shown to the bugs' side
+    byte Crates = 0, float Hook = 0, // v0310-lift: ammunition crates aboard a Lifter Mach 1; how far down its hook is (m), the next crate on it. Neither is shown to the bugs' side
+    byte Hung = 0); // v0310-picture: how many passes of its Load hang under a Sparrow (the one it flies now counts until its last bomb has left); how many rockets a Billygoat has left. Not for the bugs
 
 /// <summary>v0310-strip: one strip. Number: its building's. X, Z (the home end) to ToX, ToZ, facing Yaw; Height, ToHeight: the levelled ground at the two ends (metres above sea level). Laid, Broken: a
 /// bit for each piece from the home end; Longest: its longest sound run (m). Rolls: the Number of the aircraft that has it now (-1 none); KeepUp: how many Sparrows are kept circling.

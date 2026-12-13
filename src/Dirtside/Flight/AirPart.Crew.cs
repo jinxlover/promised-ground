@@ -99,8 +99,9 @@ public sealed partial class AirPart
 
     /// <summary>One man of the crew, for whoever draws men: his clip, where he is and was last frame, a number that stays his. Empty until the flyers' body is there (the crew's art: one line, CrowdPart.Current?.Aboard(...)).</summary>
     partial void Man(Act act, Vector3 at, Quaternion turn, Vector3 was, Quaternion turnWas, int who);
-    /// <summary>Somebody draws them. As long as nobody does, the panes stay in: nobody looks into an empty cockpit.</summary>
-    private static bool Manned => false;
+    /// <summary>Whether somebody draws them. As long as nobody does, the panes stay in: nobody looks into an empty cockpit.</summary>
+    static partial void Flyers(ref bool there);
+    private static bool Manned { get { var there = false; Flyers(ref there); return there; } }
 
     /// <summary>The crew, when they can be seen. An aircraft that stands in its bay has nobody in it. Pilot first, then as the files list them: the Sparrow's gunner; the Billygoat's chin gunner, and its one door gunner's two places;
     /// the Lifter Mach 1's two door gunners and the mate beside the pilot.</summary>

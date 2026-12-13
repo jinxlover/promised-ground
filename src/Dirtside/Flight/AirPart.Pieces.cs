@@ -83,31 +83,37 @@ public sealed partial class AirPart
     private void Hangs(in Flown f, AirModel m, Vector3 at, Quaternion turn, Vector3 was, Quaternion turnWas)
     {
         var pass = _pass!; void Hang(int mesh, Vector3 place) => pass.Add(mesh, at + Vector3.Transform(place, turn), turn * Ahead, was + Vector3.Transform(place, turnWas), turnWas * Ahead, 0, 1);
-        if (f.V.Kind == CraftKind.Billygoat) { for (var i = f.Let; i < m.Tubes.Length; i++) Hang(_tip, m.Tubes[i] - new Vector3(pass.Nose(_tip), 0, 0)); return; }
-        var hung = f.Hanging != CraftLoad.Crew && f.V.Load != f.Hanging; /* the first pass of it: hook by hook, as the men hang it */ var load = (int)(hung ? f.Hanging : f.V.Load); if (f.V.Kind != CraftKind.Sparrow || load >= _loads.Length || _loads[load].Mesh < 0) return; var what = _loads[load]; var down = new Vector3(0, what.Hang, 0);
-        if (load == (int)CraftLoad.BigBomb) { if (f.Let == 0 && m.Bay is { } bay && (!hung || f.Part > 0.9f)) Hang(what.Mesh, bay - down); return; }
-        var count = (_c.Sim as IChanging)?.Data.CraftLoads is { } rows && load - 1 < rows.Length ? rows[load - 1].Count : 6; var hooks = m.Racks.Length; if (hung) { for (var i = 0; i < hooks; i++) if ((count > hooks - 2 || load == (int)CraftLoad.SmallBombs || i is not (2 or 3)) && f.Part >= HungAt(m.Racks[i].Z, i, f.BaySide)) Hang(what.Mesh, m.Racks[i] - down); return; }
-        if (load == (int)CraftLoad.SmallBombs) { var each = Math.Max(1, count / Math.Max(1, hooks)); for (var i = 0; i < hooks; i++) Hang(f.Let >= (i + 1) * each ? _basketEmpty : what.Mesh, m.Racks[i] - down); return; } // a basket stays on its hook when it is empty
-        // Four hang on the outer and the inner hooks, six on all of them. They leave in the hooks' order, the outer pair first.
-        var gone = 0; for (var i = 0; i < hooks; i++) if ((count > hooks - 2 || i is not (2 or 3)) && gone++ >= f.Let) Hang(what.Mesh, m.Racks[i] - down);
+        if (f.V.Kind == CraftKind.Billygoat) { for (var i = Math.Max(0, m.Tubes.Length - f.V.Hung); i < m.Tubes.Length; i++) Hang(_tip, m.Tubes[i] - new Vector3(pass.Nose(_tip), 0, 0)); return; }
+        if (f.V.Kind != CraftKind.Sparrow) return; var load = (int)(f.V.Load != CraftLoad.Crew ? f.V.Load : f.Hanging); var has = load < _loads.Length && _loads[load].Mesh >= 0; var what = has ? _loads[load] : default; var hangs = has && (int)f.Hanging == load; // another pass of it goes on, hook by hook, as the men hang it
+        if (load == (int)CraftLoad.BigBomb) { if (m.Bay is { } bay && (f.V.Hung > 0 ? f.Let == 0 : hangs && f.Part > 0.9f)) Hang(what.Mesh, bay - new Vector3(0, what.Hang, 0)); return; }
+        if (!has && f.Baskets == 0) return; var count = has && (_c.Sim as IChanging)?.Data.CraftLoads is { } rows && load - 1 < rows.Length ? rows[load - 1].Count : 24; var hooks = m.Racks.Length; var small = load == (int)CraftLoad.SmallBombs || !has; var each = small ? Math.Max(1, count / Math.Max(1, hooks)) : 1; var n = 0; // how many leave each hook in a pass
+        for (var i = 0; i < hooks; i++)
+        {
+            if (!small && count <= hooks - 2 && i is 2 or 3) continue; /* four hang on the outer and the inner hooks, six on all of them */ var left = f.Let >= ++n * each ? 1 : 0; // they leave in the hooks' order, the outer pair first
+            var full = has ? Math.Max(0, f.V.Hung - left) + (hangs && f.Part >= HungAt(m.Racks[i].Z, i, f.BaySide) ? 1 : 0) : 0; var empty = small ? f.Baskets + left : 0; // a basket stays on its hook when it is empty
+            for (var j = 0; j < full + empty && j < 4; j++) { var mesh = j < full ? what.Mesh : _basketEmpty; var down = j < full || has ? what.Hang : _loads[(int)CraftLoad.SmallBombs].Hang; Hang(mesh, m.Racks[i] - new Vector3(0, down, 0) + Bunch(j) * (2.05f * pass.HalfTall(mesh))); }
+        }
     }
 
-    /// <summary>What left an aircraft this tick, by where it left: a bomb beside a Sparrow, a rocket's Shot beside a Sparrow or a Billygoat. The view doesn't say how many still hang; this counts them.</summary>
+    /// <summary>A pass takes one from each hook, so a hook carries as many as there are passes: the first close under it, the next two below it side by side, as a bunch. In their own widths.</summary>
+    private static Vector3 Bunch(int j) => j switch { 1 => new(0, -0.87f, -0.5f), 2 => new(0, -0.87f, 0.5f), 3 => new(0, -1.73f, 0), _ => default };
+
+    /// <summary>What left a Sparrow this tick: a bomb by where it left, a rocket's Shot by whose it is. The view says how many passes hang (CraftView.Hung); this counts what is gone of the one it flies.</summary>
     private void LetGo(LiveContext c)
     {
         var n = c.Sim.CopyRounds(_rounds); var last = _lastRound; for (var i = 0; i < n; i++)
         {
             ref readonly var r = ref _rounds[i]; if (r.Serial <= last || r.Kind == RoundKind.Dart) continue; _lastRound = Math.Max(_lastRound, r.Serial);
-            if (!_begun || r.Kind is not (RoundKind.FlightBomb or RoundKind.SmallBomb or RoundKind.FireCan or RoundKind.SmokeCan or RoundKind.BigBomb)) continue; var k = Near(r.FromX, r.FromY, r.FromZ, false); if (k >= 0) _flown[k].Let++;
+            if (!_begun || r.Kind is not (RoundKind.FlightBomb or RoundKind.SmallBomb or RoundKind.FireCan or RoundKind.SmokeCan or RoundKind.BigBomb)) continue; var k = Near(r.FromX, r.FromY, r.FromZ); if (k >= 0 && !_flown[k].Spent) _flown[k].Let++;
         }
-        foreach (ref readonly var h in c.Sim.Happenings) { if (h.Kind != HappeningKind.Shot || h.Body >= 0 /* a man's, a truck's */) continue; if (h.What == 1 /* the squads' machine gun: a door gun's */) { DoorFires(h); continue; } if (h.What != 11 /* the rules' SalvoShot */) continue; var k = Near(h.X, c.Sim.Ground(h.X, h.Z) + h.Lift, h.Z, true); if (k >= 0) _flown[k].Let++; }
+        foreach (ref readonly var h in c.Sim.Happenings) { if (h.Kind != HappeningKind.Shot || h.Body >= 0 /* a man's, a truck's */) continue; if (h.What == 1 /* the squads' machine gun: a door gun's */) { DoorFires(h); continue; } if (h.What != 11 /* the rules' SalvoShot */) continue; for (var k = 0; k < Most; k++) if (_flown[k].Number == -h.Body) { if (!_flown[k].Spent) _flown[k].Let++; break; } }
     }
 
-    private int Near(double x, double y, double z, bool rocket)
+    private int Near(double x, double y, double z)
     {
         var best = -1; var off = double.MaxValue; for (var k = 0; k < Most; k++)
         {
-            ref readonly var f = ref _flown[k]; if (f.Number == 0 || f.V.Kind != CraftKind.Sparrow && !(rocket && f.V.Kind == CraftKind.Billygoat)) continue; var reach = 12 + f.V.Speed / ISimView.TicksPerSecond; double dx = f.V.ToX - x, dy = f.V.ToY - y, dz = f.V.ToZ - z; var d = dx * dx + dy * dy + dz * dz;
+            ref readonly var f = ref _flown[k]; if (f.Number == 0 || f.V.Kind != CraftKind.Sparrow) continue; var reach = 12 + f.V.Speed / ISimView.TicksPerSecond; double dx = f.V.ToX - x, dy = f.V.ToY - y, dz = f.V.ToZ - z; var d = dx * dx + dy * dy + dz * dz;
             if (d < reach * reach && d < off) { off = d; best = k; }
         }
         return best;
