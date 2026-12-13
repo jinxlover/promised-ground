@@ -212,7 +212,7 @@ public sealed partial class Commands : IPlayPart
     /// <summary>v0.1.3 (orders, playtest #3): a transport's sign clicked takes the transport as a click on it would (twice: follows it); a sign of several takes them all. False: no transport there.</summary>
     private bool TruckSign(PlayContext c, IMarks marks, PlayInput input)
     {
-        _signTrucks.Clear(); if (marks.TrucksUnder(input.Mouse, _signTrucks) == 0) return false; var n = 0; for (var k = 0; k < _signTrucks.Count; k++) if (IsCargo(c, _signTrucks[k])) _signTrucks[n++] = _signTrucks[k]; // v0.1.3 final: a for, not a foreach (writing the list while a foreach walks it threw on every sign click) _signTrucks.RemoveRange(n, _signTrucks.Count - n); if (n == 0) return false;
+        _signTrucks.Clear(); if (marks.TrucksUnder(input.Mouse, _signTrucks) == 0) return false; var n = 0; for (var k = 0; k < _signTrucks.Count; k++) if (IsCargo(c, _signTrucks[k])) _signTrucks[n++] = _signTrucks[k]; /* v0.1.3 final: a for, not a foreach (writing the list while a foreach walks it threw on every sign click) */ _signTrucks.RemoveRange(n, _signTrucks.Count - n); if (n == 0) return false;
         c.ChosenBuilding = -1; if (n == 1 || input.Ctrl) { ClickTruck(c, _signTrucks[0], input); return true; }
         var first = _signTrucks[0]; var twice = first == _clickedMan && _now - _lastClick < DoubleClick; _clickedMan = first; _clicked = -1; _lastClick = _now;
         if (!input.Shift || twice) ClearAll(); foreach (var id in _signTrucks) AddTruck(id); if (twice) { _followBody = first; _followGroup = -1; StartFollow(c, "Following: transport (Esc)"); }
@@ -357,7 +357,7 @@ public sealed partial class Commands : IPlayPart
         switch (_hand)
         {
             case Hand.Aim: if (input.LeftPressed && _at is { } a) { _from = a; _press = input.Mouse; _hand = Hand.Draw; Aim(c, a); if (input.LeftReleased) DrawnFire(c, a); Take(input); } else if (_at is { } p) { _from = null; Aim(c, p); } else _fires.Clear(); break;
-            case Hand.Draw: if (_at is { } b) Aim(c, b); if (input.LeftReleased || !input.LeftDown) { DrawnFire(c, null); Take(input); } break; // v0.3.2 (v032-guns): a Walk's front drawn: next, where it ends (CommandsWalk.cs)
+            case Hand.Draw: if (input.Lost) { _hand = Hand.Aim; break; } if (_at is { } b) Aim(c, b); if (input.LeftReleased || !input.LeftDown) { DrawnFire(c, null); Take(input); } break; // v0.3.2 (v032-guns): a Walk's front drawn: next, where it ends (CommandsWalk.cs)
             case Hand.Sure: // Our own are inside: only a hand that stays on it for a second fires.
                 if (input.LeftPressed) { _pressOnGround = _at is not null; _press = input.Mouse; _held = 0; } if (!input.LeftDown) { _held = 0; _pressOnGround = false; } else if (_pressOnGround) { _held += input.Dt; if (Vector2.Distance(_press, input.Mouse) > 25 && c.Ground(_press) is { } n) { _from = n; _hand = Hand.Draw; } else if (_held >= HoldSeconds) Shoot(c); } Take(input); break;
         }
