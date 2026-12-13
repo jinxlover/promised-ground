@@ -458,7 +458,8 @@ def strip_mended(k): pieced(k, {(1, 2): strip_cell_mended, (2, 3): strip_cell_me
 # ------------------------------------------------------------------------------------------------ the crossing post, the lane, the link, the apron
 
 def strip_crossing(k):
-    """Where men and trucks cross: an iron post on a stone foot, a hooded lamp facing along the path both ways (x), an orange board with white edges that slides up beside it."""
+    """Where men and trucks cross: an iron post on a stone foot, a hooded lamp facing along the path both ways (x), an orange board with white edges that slides up beside it.
+    Its glass is modelled with full wear, which place.frag draws red. It lists no lamp of its own: the game's baked light is amber."""
     with k.under(rot("Y", 90)):
         k.box((0, .12, 0), (.6, .34, .6), "concrete", .04, sides="xXYzZ"); k.box((0, 1.35, 0), (.12, 2.2, .12), "iron", .015); k.box((.28, 1.45, 0), (.06, 2.3, .06), "iron", .01)
         if k.d < 2:
@@ -467,7 +468,7 @@ def strip_crossing(k):
         k.box((0, 2.62, 0), (.34, .36, .26), "iron", .02)
         for s in (-1, 1):
             with k.under(at(0, 2.62, 0) @ rot("Y", 0 if s > 0 else 180)):
-                k.lathe([(.105, 0), (.09, .04), (0, .055)], (0, 0, .13), (0, 0, 1), "glow", near(k, 14, 10, 8)); k.lathe([(.125, 0), (.15, .26)], (0, 0, .12), (0, 0, 1), "iron", near(k, 14, 10, 8), wear=[.5]); k.light((0, 0, .4), .7, 3.0)
+                k.lathe([(.125, 0), (.115, .05), (.07, .085), (0, .10)], (0, 0, .13), (0, 0, 1), "glow", near(k, 14, 10, 15), wear=[1, 1, 1]); k.lathe([(.14, 0), (.165, .26)], (0, 0, .12), (0, 0, 1), "iron", near(k, 14, 10, 15), wear=[.5])
         k.lathe([(.24, 0), (.10, .12), (0, .15)], (0, 2.8, 0), (0, 1, 0), "iron", 8, wear=[.5, .3])
         k.moving(OPEN, (.28, 1.0, 0), (0, 1, 0), 1.0, 1.35); k.box((.62, 1.0, 0), (.62, .46, .03), "orange", .005, wear=.6)
         for y in (.80, 1.20): k.box((.62, y, 0), (.625, .07, .036), "bone", 0)
@@ -481,11 +482,26 @@ def lane_line(k, pts, y, w=.3):
     for i in range(len(P) - 1): q = up([P[i] + side[i], P[i] - side[i], P[i + 1] - side[i + 1], P[i + 1] + side[i + 1]]); k.face(q, "plankwhite", uv=[(p.z, p.x) for p in q], split=False)
 
 
+LANE = 25.0                 # how far the lane's middle stands from the strip's
+
+
+def lane_stone(k):
+    """The stone between the lane's planks and the strip's rolled shoulder is the lane's own: it lies over the shoulder's ragged outer edge and runs down under its surface well inside
+    it, in a broken line. So no gap and no dip is left along the joint, whatever the two pieces' looks."""
+    n = near(k, 12, 6, 1); zs = near(k, (5.0, 6.2, 7.35, 8.05, 8.6), (5.0, 7.35, 8.5), (5.0, 8.4)); over = lambda z: shoulder_y(LANE - z)
+    def y(i, z): return BED + .02 if i == 0 else over(z) - .022 if i == len(zs) - 1 else max(over(z) + .022, BED + .02 - .022 * (z - 5.0))
+    def out(x, i): return .22 * math.sin(x * 1.3) * math.sin(x * .71 + 1) if i == len(zs) - 1 and k.d < 2 and abs(x) < 14.99 else 0.0
+    for i in range(len(zs) - 1):
+        for j in range(n):
+            a, b = -15 + 30 * j / n, -15 + 30 * (j + 1) / n; P = [(x, y(q, zs[q] + out(x, q)), zs[q] + out(x, q)) for x, q in ((a, i), (a, i + 1), (b, i + 1), (b, i))]
+            for t in ((0, 1, 2), (0, 2, 3)) if k.d < 2 else ((0, 1, 2, 3),): k.face(up([P[q] for q in t]), "ballast", uv=None, split=False)
+
+
 def strip_lane(k):
-    """30 m of the lane: twelve metres of planks, open toward the aprons (-Z), a stone edge toward the strip (+Z), one white line down it."""
-    r = random.Random(31); sheet(k, -15, 15, -7, 5, DECK, "plank", 0, 0, near(k, 6, 3, 1), near(k, 6, 4, 1), soot=lambda x, z: .10 + .28 * math.exp(-(z / 2.2) ** 2), turn=True); n = near(k, 8, 3, 1); m = near(k, 5, 2, 1); L = 30 / m; k.soot = .04
+    """30 m of the lane: twelve metres of planks, open toward the aprons (-Z), its stone toward the strip (+Z) laid over the shoulder's edge, one white line down it."""
+    r = random.Random(31); sheet(k, -15, 15, -7, 5, DECK, "plank", 0, 0, near(k, 6, 3, 1), near(k, 6, 4, 1), soot=lambda x, z: .10 + .28 * math.exp(-(z / 2.2) ** 2), turn=True); m = near(k, 5, 2, 1); L = 30 / m; k.soot = .04
     for i in range(5): lane_line(k, [(-15 + 6 * i + .75, 0), (-15 + 6 * i + 5.25, 0)], lift_of(k), .5)
-    for i in range(n): a, b = -15 + 30 * i / n, -15 + 30 * (i + 1) / n; k.face(up([(a, BED + .02, 5), (a, .05, 7.5), (b, .05, 7.5), (b, BED + .02, 5)]), "ballast", split=False)
+    lane_stone(k)
     k.soot = 0
     for i in range(m): k.box((-15 + L * (i + .5), DECK / 2 + .015, 5.09), (L - .03, DECK + .04, .18), "iron", .015, sides="xXYzZ" if k.d == 0 else "YzZ" if k.d == 1 else "Y", wear=.7)
     k.box((0, DECK / 2 - .02, -7.0), (30, DECK, .06), "iron", 0, sides="z"); stones(k, r, near(k, 16, 3, 0), -14.6, 14.6, 5.6, 7.0, .06, .05, .13)

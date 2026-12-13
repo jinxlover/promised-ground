@@ -149,6 +149,7 @@ void main()
     float mid = placeNoise(worldPosition * 1.7), steep = 1.0 - abs(n0.y);
     if (layer == 10) albedo *= tint.rgb * 1.7;
     if (layer == 11) albedo *= vec3(0.80, 0.74, 0.72);
+    if (layer == 9) albedo = mix(albedo, dot(albedo, vec3(0.3, 0.6, 0.1)) * vec3(0.66, 0.62, 0.56), smoothstep(0.88, 0.94, colour.g)); // v0.3.10 (art-field): sacking modelled black with soot loses its gold (the hangar's walls)
 
     float through = 0.0;
     if (isGrown)
@@ -180,6 +181,8 @@ void main()
         // Soot: what the model says (chimneys), and everything high up near the smoke.
         float soot = clamp(colour.g * 1.1 + smoothstep(0.45, 1.0, up / max(tint.w, 4.0)) * 0.30 * 1.5 * smoothstep(3.0, 9.0, tint.w) + (1.0 - colour.b) * 0.22, 0.0, 1.0) * smoothstep(0.26, 0.70, big * 0.5 + mid * 0.5 + 0.12);
         albedo = mix(albedo, vec3(0.026, 0.023, 0.021), soot * 0.68); metal *= 1.0 - soot * 0.7; rough = mix(rough, 0.92, soot * 0.6);
+        // v0.3.10 (art-field): soot of 1 as modelled (over 0.97; nothing older goes past 0.95) is burnt through: black all over, not in patches.
+        float burnt = smoothstep(0.96, 1.0, colour.g); if (burnt > 0.0) { albedo = mix(albedo, vec3(0.014, 0.012, 0.011), burnt * (0.74 + 0.22 * smoothstep(0.25, 0.6, mid))); metal *= 1.0 - burnt * 0.9; rough = mix(rough, 0.96, burnt * 0.85); }
         // Mud thrown up from the ground, and damp above it.
         float mud = smoothstep(0.95, 0.0, up + (mid - 0.5) * 0.9) * (loose || layer >= 25 ? 0.0 : 1.0); /* v0.3.10 (art-field): nor up the airstrip's planks, paint and stone (25 to 27): they are the ground */ albedo = mix(albedo * (1.0 - (layer >= 25 ? 0.0 : 0.25) * smoothstep(2.4, 0.3, up + big)), vec3(0.105, 0.075, 0.048) * (0.7 + 0.6 * mid), mud * 0.75); metal *= 1.0 - mud; rough = mix(rough, 0.8, mud * 0.7);
         // Damage: scorch from half health down, ragged bright edges where it broke.
@@ -195,13 +198,14 @@ void main()
     Surface s; s.albedo = albedo; s.normal = n; s.geometricNormal = g; s.roughness = clamp(rough, 0.05, 1.0); s.metallic = clamp(metal, 0.0, 1.0); s.occlusion = occlusion; s.translucency = through;
     // v0.1.2 (night W1): our lamps and windows burn brighter as the night falls (frame.starsColour.w: 1 by day, look.day.ourLamps at full night). Fire is fire, day or night.
     float flicker = 0.86 + 0.14 * placeNoise(vec3(pc.misc.x * 5.0, light.z * 40.0, 0.0)), lampOn = light.x * state.x * step(0.25, state.y) * (isGrown ? 1.0 : frame.starsColour.w), fireOn = light.y * step(0.25, state.y);
-    if (glass) { s.albedo = c.rgb * 0.16; s.roughness = 0.12; s.metallic = 0.0; }
+    bool red = glass && wear > 0.98; // v0.3.10 (art-field): glass modelled with full wear is red (the airstrip's crossing lamp); all other glass has none, or 0.85 on a bevel
+    if (glass) { s.albedo = c.rgb * (red ? vec3(0.22, 0.012, 0.008) : vec3(0.16)); s.roughness = 0.12; s.metallic = 0.0; }
     if (fire) { s.albedo = vec3(0.03) * c.a; s.metallic = 0.0; s.roughness = 0.9; }
     lightingFuzz = layer == 18 && !inside ? frame.lookWalls.w : 0.0; // v0.3.8 (places G25): turf's velvet sheen (the light track's lobe reads it); 0 on every other path
     if (inside || glass || fire) lightingSunOcclusion = 1.0;
     vec3 result = shade(s, worldPosition);
     // Light it gives, and its own light on its own walls (baked into colour.r by the builder).
-    if (glass) result += mix(c.rgb, vec3(0.7, 0.5, 0.3), 0.35) * vec3(1.0, 0.58, 0.22) * c.a * lampOn * mix(0.45, 1.0, placeNoise(local * 0.9 + light.z * 9.0)) * 4.6 * flicker;
+    if (glass) result += mix(c.rgb, vec3(0.7, 0.5, 0.3), 0.35) * (red ? vec3(1.25, 0.045, 0.02) : vec3(1.0, 0.58, 0.22)) * c.a * lampOn * mix(0.45, 1.0, placeNoise(local * 0.9 + light.z * 9.0)) * 4.6 * flicker;
     if (fire)
     {
         float burn = placeNoise(vec3(local.xz * 2.2 + local.y * vec2(1.3, -1.7), pc.misc.x * 1.7)) * 0.6 + placeNoise(vec3(local.xz * 6.0 - local.y, pc.misc.x * 3.1)) * 0.4;

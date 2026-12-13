@@ -279,8 +279,8 @@ def arrays(k, blockers=None):
             e1, e2 = pts[i] - pts[0], pts[i + 1] - pts[0]; du1, dv1 = uv[i][0] - uv[0][0], uv[i][1] - uv[0][1]; du2, dv2 = uv[i + 1][0] - uv[0][0], uv[i + 1][1] - uv[0][1]; det = du1 * dv2 - du2 * dv1
             if abs(det) > 1e-9: T = (e1 * dv2 - e2 * dv1) / det; B = (e2 * du1 - e1 * du2) / det; break
         if T is None: T, B = n.orthogonal(), V((0, 0, 0))
-        ids, blind = [], []
-        for p, m, t in zip(pts, ns, uv):
+        ids, blind = [], []; soots = soot if isinstance(soot, (list, tuple)) else [soot] * len(pts)   # v0.3.10 (art-field): soot may be one number a corner
+        for p, m, t, soot in zip(pts, ns, uv, soots):
             tg = (T - m * T.dot(m)); tg = tg.normalized() if tg.length > 1e-6 else m.orthogonal().normalized(); hand = 1 if m.cross(tg).dot(-B) >= 0 else -1; key = (tuple(round(c, 3) for c in p), tuple(round(c, 1) for c in m), part > 0)
             if tree is not None and key not in cache:
                 mid = sum(pts, V((0, 0, 0))) / len(pts); u = m.orthogonal().normalized(); w = m.cross(u)

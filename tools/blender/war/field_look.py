@@ -1,6 +1,6 @@
 """v0.3.10 (art-field): looking at places as the game lights them, for the airstrip's and hangar's review sheets (build_strip.py, build_hangar.py). Cycles on the processor, no window.
 
-    blender -b --factory-startup --python tools/blender/war/field_look.py -- strip|hangar|sheet ... --pics DIR
+    blender -b --factory-startup --python tools/blender/war/field_look.py -- strip|stages|crossing|field|hangar [--only NAMES] [--craft ROOT] --pics DIR
 
 The materials repeat the weathering of src/Dirtside/shaders/place.frag (broad shade, worn edges, soot, mud near the ground, not on the strip's own layers), so a picture here is
 close to the game's; the light is ART.md's: a low warm sun, a rust-grey sky, charcoal ash underfoot.
@@ -50,6 +50,7 @@ def materials(charred=False):
         big, mid, fine = noise(.35), noise(2.0), noise(9.0); col = t[0].outputs[0]; rough = t[0].outputs[1]; metal = t[1].outputs[1]
         sd = N.new("ShaderNodeSeparateColor"); K.new(t[1].outputs[0], sd.inputs[0])
         if nm == "lumps": h = N.new("ShaderNodeMix"); h.data_type = "RGBA"; h.blend_type = "MULTIPLY"; h.inputs[0].default_value = 1; K.new(col, h.inputs[6]); h.inputs[7].default_value = (.16, .15, .15, 1); col = h.outputs[2]
+        if nm == "burlap": bw_ = N.new("ShaderNodeRGBToBW"); K.new(col, bw_.inputs[0]); g_ = N.new("ShaderNodeCombineColor"); [K.new(calc("MULTIPLY", bw_.outputs[0], f), g_.inputs[j]) for j, f in enumerate((.66, .62, .56))]; col = blend(ease(sp.outputs[1], .88, .94), col, g_.outputs[0])
         if nm not in ("glow", "fire"):
             shade = calc("MULTIPLY_ADD", big, .36, .82); h = N.new("ShaderNodeMix"); h.data_type = "RGBA"; h.blend_type = "MULTIPLY"; h.inputs[0].default_value = 1; g = N.new("ShaderNodeCombineColor")
             for j in range(3): K.new(shade, g.inputs[j])
@@ -61,12 +62,14 @@ def materials(charred=False):
                 col = blend(f, col, (.34, .32, .28) if nm in STONE else (.30, .22, .14) if nm in WOOD else (.36, .34, .31))
                 if nm not in STONE and nm not in WOOD: metal = calc("MAXIMUM", metal, calc("MULTIPLY", w, .85))
             soot = calc("MULTIPLY", calc("MULTIPLY", sp.outputs[1], 1.1, clamp=True), calc("MULTIPLY", ease(calc("ADD", calc("MULTIPLY", big, .5), calc("MULTIPLY_ADD", mid, .5, .12)), .26, .70), .68)); col = blend(soot, col, (.026, .023, .021)); metal = calc("MULTIPLY", metal, calc("MULTIPLY_ADD", soot, -.7, 1.0))
+            burnt = ease(sp.outputs[1], .96, 1.0); col = blend(calc("MULTIPLY", burnt, calc("MULTIPLY_ADD", ease(mid, .25, .6), .22, .74)), col, (.014, .012, .011)); metal = calc("MULTIPLY", metal, calc("MULTIPLY_ADD", burnt, -.9, 1.0))
             if nm not in LOOSE and nm not in LAID:
                 mud = calc("MULTIPLY", ease(calc("SUBTRACT", .95, calc("ADD", xyz.outputs[2], calc("MULTIPLY", calc("SUBTRACT", mid, .5), .9))), 0.0, .95), .55); col = blend(mud, col, (.085, .070, .056)); metal = calc("MULTIPLY", metal, calc("SUBTRACT", 1.0, mud))
             if charred: col = blend(calc("MULTIPLY_ADD", mid, .24, .72), col, (.014, .012, .011)); metal = calc("MULTIPLY", metal, .15)
+        if nm == "glow": red = calc("GREATER_THAN", sp.outputs[2], .98); col = blend(red, col, (.5, .02, .01))   # full wear: the crossing lamp's red glass
         K.new(col, bs.inputs["Base Color"]); K.new(rough, bs.inputs["Roughness"]); K.new(metal, bs.inputs["Metallic"])
         cc = N.new("ShaderNodeCombineColor"); cc.inputs[2].default_value = 1.0; K.new(sd.outputs[0], cc.inputs[0]); K.new(sd.outputs[1], cc.inputs[1]); n = N.new("ShaderNodeNormalMap"); n.inputs["Strength"].default_value = 1.0; K.new(cc.outputs[0], n.inputs["Color"]); K.new(n.outputs[0], bs.inputs["Normal"])
-        if nm in ("glow", "fire"): bs.inputs["Emission Strength"].default_value = 3.0; K.new(t[0].outputs[0], bs.inputs["Emission Color"])
+        if nm in ("glow", "fire"): bs.inputs["Emission Strength"].default_value = 3.0; K.new(blend(red, t[0].outputs[0], (.42, .012, .006)) if nm == "glow" else t[0].outputs[0], bs.inputs["Emission Color"])
         out.append(m)
     return out
 
@@ -92,11 +95,17 @@ def stage(hole=None, sun=(28, 40), samples=24, night=False):
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam; return cam
 
 
-def show(fn, mats, at_=(0, 0, 0), yaw=0.0, d=0, name=None, full=None, slope=0.0):
-    """One level of a place as a mesh. full: a STACK part's steps past it are left out."""
+def show(fn, mats, at_=(0, 0, 0), yaw=0.0, d=0, name=None, full=None, busy=0.0):
+    """One level of a place as a mesh. full: a STACK part's steps past it are left out. busy: how far its OPEN parts have gone."""
     k = kit.Kit(d); fn(k)
+    if busy: k.faces = [([p + V(k.parts[f[5] - 1]["axis"]) * k.parts[f[5] - 1]["amp"] * busy for p in f[0]], *f[1:]) if f[5] and k.parts[f[5] - 1]["type"] == kit.OPEN else f for f in k.faces]
     if full is not None: k.faces = [f for f in k.faces if not f[5] or k.parts[f[5] - 1]["type"] not in (kit.STACK, kit.RIDE) or f[6] < full]
-    return bw.bb.to_mesh(k, name or getattr(fn, "__name__", "part"), mats, at_, yaw)
+    o = bw.bb.to_mesh(k, name or getattr(fn, "__name__", "part"), mats, at_, yaw); c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw)); ns = []
+    for f in k.faces:   # round things are smooth in the game: their own normals
+        n = Vector((0, 0, 0))
+        for i in range(1, len(f[0]) - 1): n += (f[0][i] - f[0][0]).cross(f[0][i + 1] - f[0][0])
+        if n.length >= 1e-10: ns += [(q.x * c + q.z * s, -(-q.x * s + q.z * c), q.y) for q in (f[4] or [n.normalized()] * len(f[0]))]
+    o.data.normals_split_custom_set(ns); return o
 
 
 def look(cam, path, target, az, el, width, res, fov=24.0):
@@ -133,14 +142,26 @@ def dressed(objs, model, root=None, painted=False):
             dk = N.new("ShaderNodeMix"); dk.data_type = "RGBA"; dk.blend_type = "MULTIPLY"; dk.inputs[0].default_value = 1; dk.inputs[7].default_value = (*PAINT, 1); K.new(tex("Diffuse.png", "sRGB").outputs[0], dk.inputs[6]); K.new(dk.outputs[2], bs.inputs["Base Color"]); a = tex("arm.png", "Non-Color"); sp = N.new("ShaderNodeSeparateColor"); K.new(a.outputs[0], sp.inputs[0]); K.new(sp.outputs[1], bs.inputs["Roughness"]); K.new(sp.outputs[2], bs.inputs["Metallic"]); n = N.new("ShaderNodeNormalMap"); K.new(tex("nor_gl.png", "Non-Color").outputs[0], n.inputs["Color"]); K.new(n.outputs[0], bs.inputs["Normal"])
 
 
-def craft(name, park, yaw=0.0, root=None, wear=True):
+def load(name, at_, root=None):
+    """One of the aircraft's own loads (round_air_*), its middle at at_, pointing along +Z."""
+    root = root or kit.ROOT; before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(root, "assets", "models", name + ".glb")); new = [o for o in bpy.data.objects if o not in before]
+    for o in new:
+        if o.type != "MESH" or "LOD0" not in o.name: bpy.data.objects.remove(o); continue
+        o.parent = None; o.matrix_world = Matrix.Translation((at_[0], -at_[2], at_[1]))
+        for s in o.material_slots: s.material["dressed"] = 0
+        dressed([o], s.material.name.split(".")[0] if False else "round_air_bigbomb", root)
+
+
+def craft(name, park, yaw=0.0, root=None, wear=True, pose=None):
     """One of our aircraft put together from its pieces (tools/blender/build_air.py, <name>.vehicle.json), its origin at park (game metres), nose toward +Z. root: the copy of the
-    project its models are in. Returns its objects (the near level only)."""
+    project its models are in. pose: {moving part: degrees or, for one that slides, metres}. Returns its objects (the near level only)."""
     root = root or kit.ROOT; folder = os.path.join(root, "assets", "models"); info = json.load(open(os.path.join(folder, name + ".vehicle.json"), encoding="utf-8")); C = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
     base = at(*park) @ rot("Y", yaw - 90); frames = {}; todo = [(p, None, at(0, 0, 0)) for k, p in info["pieces"].items()]; out = []
 
+    pose = pose or {}
+
     def where(key):
-        if key not in frames: p = info["moving"][key]; a = V(p.get("axis", (0, 1, 0))); m = at(*p["at"]) @ (Matrix.Rotation(math.radians(p.get("rest", 0)), 4, a) if "axis" in p else Matrix.Identity(4)); frames[key] = (where(p["on"]) if p.get("on") else Matrix.Identity(4)) @ m
+        if key not in frames: p = info["moving"][key]; a = V(p.get("axis", (0, 1, 0))); m = at(*p["at"]) @ (Matrix.Rotation(math.radians(pose.get(key, p.get("rest", 0))), 4, a) if "axis" in p else at(*(V(p.get("slide", (0, 0, 0))) * pose.get(key, 0)))); frames[key] = (where(p["on"]) if p.get("on") else Matrix.Identity(4)) @ m
         return frames[key]
     for key, p in info["moving"].items():
         if p.get("piece"): todo.append((p["piece"], key, where(key)))
@@ -199,10 +220,25 @@ def stage_pictures(pics):
     soldier(3, 60, 20, y=.12); look(cam, R + "stages.png", (0, 0, 45), 215, 34, 95, (1800, 1000)); look(cam, R + "laying.png", (0, 0, 60), 215, 28, 30, (1600, 900)); look(cam, R + "lifted.png", (0, 0, 90), 215, 28, 24, (1600, 900)); look(cam, R + "earth.png", (0, 0, 2), 215, 28, 34, (1600, 900))
 
 
+def crossing_pictures(pics, only=None):
+    """The crossing post: its red lamp and raised board at dusk and by day; the stone between strip and lane, close and from a little way."""
+    import build_strip as bs
+    P = bs.PLACES; R = os.path.join(pics, "strip_")
+    for night in (True, False):
+        if only and not (set(only.split(",")) & ({"crossing"} if night else {"crossing", "joint"})): continue
+        clear(); cam = stage(sun=(30, 200), night=night, samples=40 if night else 24); mats = materials()
+        for i, n in enumerate(("strip_a", "strip_b")): show(P[n], mats, (0, 0, 30 * i), name=n); show(P["strip_lane"], mats, (25, 0, 30 * i), -90)
+        show(P["strip_crossing"], mats, (17.3, 0, 6), 180, busy=1.0); show(P["strip_crossing"], mats, (-17.3, 0, 6), busy=1.0); show(P["strip_crossing"], mats, (17.3, 0, 36), 180, busy=1.0); soldier(19.6, 5.2, -80, y=.06); soldier(20.6, 6.6, -100, y=.06)
+        bpy.context.scene.view_settings.exposure = 1.6 if night else 0.0
+        from_eye(cam, R + ("crossing_dusk.png" if night else "crossing_day.png"), (23.6, 1.9, 2.0), (16.4, 1.6, 7.2), (1600, 900), 50)
+        if not night: look(cam, R + "joint.png", (17.5, 0, 14), 60, 24, 30, (1600, 900)); from_eye(cam, R + "joint_eye.png", (20.5, 1.75, 10), (16.6, 0, 16.5), (1600, 900), 60)
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []; opt = lambda key, d=None: argv[argv.index(key) + 1] if key in argv else d; pics = os.path.abspath(opt("--pics", ".")); os.makedirs(pics, exist_ok=True)
     if "strip" in argv: strip_pictures(pics, opt("--only"))
     if "stages" in argv: stage_pictures(pics)
+    if "crossing" in argv: crossing_pictures(pics, opt("--only"))
     if "field" in argv: field_pictures(pics, opt("--craft"))
     if "hangar" in argv:
         import build_hangar as bh; bh.pictures(pics, opt("--only"), opt("--craft"))
