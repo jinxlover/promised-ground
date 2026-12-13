@@ -33,7 +33,7 @@ public sealed partial class DevPart
         var call = s.CallOf(b.Id); Add((call.Length > 0 ? char.ToUpperInvariant(call[0]) + call[1..] : "Somebody") + (t.Group >= 0 ? ", " + _feed!.Name(t.Group) : ""), Orange);
         var idle = b.Act == Act.Idle && t.Target < 0 && b.Velocity.LengthSquared() < 0.04f; var group = s.DoingOf(t.Group); Add($"Now: {ActWords(b.Act)}{(group != "" ? (bug ? ". Nest: " : ". Squad: ") + group.ToLowerInvariant() : "")}");
         Add(!t.HasOrder ? "Order: none" : $"Order: {BattleSim.Spaced(t.Told.ToString())}, from {(t.ByHand ? "you" : bug ? "the Hive" : _watch ? "the battle's plan" : "the AI commander")}");
-        if (t.What != Choice.Nothing && !idle) Add("Chose: " + BattleSim.Spaced(t.What.ToString())); Add((idle ? "Idle because " : "Because ") + WhyWords(t.Because));
+        if (t.What != Choice.Nothing && !idle) Add("Chose: " + BattleSim.Spaced(t.What.ToString())); Add((idle ? "Idle because " : "Because ") + (t.Because == Why.Ordered && !t.ByHand ? "they were ordered to" : WhyWords(t.Because)));
         if (t.Target >= 0) Add("After: " + Other(b, t.Target)); if (float.IsFinite(t.X + t.Z)) Add(string.Create(CultureInfo.InvariantCulture, $"Going to: a place {Vector2.Distance(new((float)b.X, (float)b.Z), new(t.X, t.Z)):0} m away"));
         if (t.Follows >= 0) Add("Follows: " + Other(b, t.Follows)); Add(string.Create(CultureInfo.InvariantCulture, $"{(bug ? "Will" : "Nerve")}: {t.Nerve * 100:0}%"));
         if (bug) Add(t.Reached ? "A nest or a Psybug reaches it" : "No nest or Psybug reaches it", t.Reached ? Dim : Orange);
