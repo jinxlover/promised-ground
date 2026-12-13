@@ -284,7 +284,7 @@ public sealed partial class BattleSim
         var a = st.Air!; if (a.Rocket == 0) return; var r = st.Plan.Air.Rocket; if (a.Worn != 0 && !a.Fell && (CraftAt(a.Worn) is var w && (w < 0 || _craft[w].Hp <= 0 || Downed(_craft[w].Doing)))) a.Fell = true;
         if (SceneRocketAt(a) is not (var i and >= 0)) // dead: the rest of its nest goes at the line with the others
         {
-            var k = a.Nest; a.Rocket = 0; a.Nest = -1; if ((uint)k >= (uint)_houses.Length || _houses[k] is not { Used: > 0, Able: > 0 } || (uint)k < (uint)_hive.PlaceOf.Length && _hive.PlaceOf[k] >= 0 || Array.IndexOf(st.Nest, k, 0, st.Nests) >= 0) return; if (SceneJoins(st, k) is var n and >= 0) { if (st.On.Ebb) st.Aim[n] = SceneOff; else SceneAtLine(st, n); } return;
+            var k = a.Nest; a.Rocket = 0; a.Nest = -1; if ((uint)k >= (uint)_houses.Length || _houses[k] is not { Used: > 0 } || _houses[k].Able == 0 && !Held(k) /* nobody left, above the ground or below it */ || (uint)k < (uint)_hive.PlaceOf.Length && _hive.PlaceOf[k] >= 0 || Array.IndexOf(st.Nest, k, 0, st.Nests) >= 0) return; if (SceneJoins(st, k) is var n and >= 0) { if (st.On.Ebb) st.Aim[n] = SceneOff; else SceneAtLine(st, n); } return;
         }
         if (_tick >= a.Until) { if (a.Home) return; a.Home = true; GiveHouse(_houses[_b[i].Group], new Told(OrderKind.Move, 0, _w!.Hive.X, _w.Hive.Z)); return; }
         if (a.Fell) return; float x = _b[i].X, z = _b[i].Z; if (a.Worn != 0) { if (CraftAt(a.Worn) is var now and >= 0 && InReach(_craft[now])) { a.WornAt = _tick; return; } if ((_tick - a.WornAt) * Dt < r.WornEvery) return; } // it has been out of reach for long: another one, if there is one. Never one with people aboard

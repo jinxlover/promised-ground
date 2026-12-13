@@ -13,6 +13,7 @@ public sealed partial class CrowdPart
 
     private void StepDrawing(ref Slot s, in BodyView b)
     {
+        if (b.Act == Act.Dead && b.Carrier < 0) { var lies = b; lies.Yaw += s.Swung; Step(ref s, in lies); return; } // killed while he drew it: he falls the way he was turned, and doesn't spin about in a tick
         var yaw = 0f; var draws = b.Act != Act.Dead && PlacesPart.Current is { } places && places.DrawsTrolley(b.Id, out yaw); var bare = draws && float.IsNaN(yaw); if (bare) draws = false; /* it stands at the store here: he walks there with empty hands */ var gap = MathF.IEEERemainder((draws ? yaw - b.Yaw : 0) - s.Swung, MathF.Tau); s.Swung += Math.Clamp(gap, -TurnsWithIt * Dt, TurnsWithIt * Dt);
         if (!draws && (MathF.Abs(MathF.IEEERemainder(s.Swung, MathF.Tau)) < 0.02f || b.Act == Act.Dead)) { s.Swung = 0; if (!bare) { Step(ref s, in b); return; } }
         var he = b; he.Yaw = b.Yaw + s.Swung; he.Act = draws ? Act.PushTrolley : bare ? Act.Walk : b.Act; Step(ref s, in he);

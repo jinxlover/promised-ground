@@ -197,7 +197,7 @@ public sealed partial class BattleSim
         var st = _stage!; var pr = st.Plan.Press; var arrive = pr.Arrive * pr.Arrive;
         for (var n = 0; n < st.Nests; n++)
         {
-            var k = st.Nest[n]; if (k < 0) continue; var h = _houses[k]; if (h.Used == 0 || h.Able == 0 || (uint)k < (uint)_hive.PlaceOf.Length && _hive.PlaceOf[k] >= 0) { st.Nest[n] = -1; continue; } // dead, or its place now a nest of the Hive's own
+            if (SceneNest(st, n) is not { Able: > 0 } h) continue;
             float gx = h.GoX - h.X, gz = h.GoZ - h.Z; var reached = gx * gx + gz * gz < arrive; bool again;
             switch (st.Aim[n])
             {

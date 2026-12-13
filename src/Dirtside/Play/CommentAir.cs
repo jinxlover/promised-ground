@@ -383,9 +383,9 @@ public sealed partial class CommentPart
     /// <summary>He stands under a hangar's roof, where nobody can see him: only its front is open.</summary>
     private static bool Roofed(PlayContext c, Vector2 at)
     {
-        if (c.War is not { } war) return false; foreach (ref readonly var h in StripBook.Of(c).Hangars(war))
+        if (c.War is not { } war || c.Sight is not { } sight) return false; foreach (ref readonly var h in StripBook.Of(c).Hangars(war)) // the kinds as Sight keeps them: the war makes the whole list anew each time it is asked
         {
-            if (!war.Building(h.Number, out var b) || b.Ruin || (uint)b.Kind >= (uint)war.BuildingKinds.Count || !Footprint.Holds(b, war.BuildingKinds[b.Kind], at, 0)) continue; var (sin, cos) = MathF.SinCos(b.Yaw); return (at.X - b.X) * sin + (at.Y - b.Z) * cos < RoofFront;
+            if (!war.Building(h.Number, out var b) || b.Ruin || (uint)b.Kind >= (uint)sight.Kinds.Count || !Footprint.Holds(b, sight.Kinds[b.Kind], at, 0)) continue; var (sin, cos) = MathF.SinCos(b.Yaw); return (at.X - b.X) * sin + (at.Y - b.Z) * cos < RoofFront;
         }
         return false;
     }
