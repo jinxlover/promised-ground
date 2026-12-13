@@ -2471,7 +2471,8 @@
     {"tab": "Planet", "group": "Close-up look", "at": "planet.look.hero", "track": "v038-contract", "numbers": {"near": {"name": "Close-up detail full below (m across)", "means": "The view's width under which the close-up detail is all there. The picture only.", "range": [5, 400]}, "far": {"name": "Close-up detail gone past (m across)", "means": "The view's width over which there is none; keep it above the first. The picture only.", "range": [10, 800]}}},
     {"tab": "Planet", "group": "Airstrips and hangars", "at": "planet.look.strip", "track": "v0310-picture", "numbers": {
       "near": {"name": "Holes drawn in place from (m)", "means": "Farther off a broken piece is one model.", "range": [50, 1500], "more": true}, "trolleys": {"name": "Trolleys drawn from (m)", "means": "", "range": [40, 1000], "more": true},
-      "hurt": {"name": "Hangar looks hurt below", "means": "Share of its health.", "range": [0.2, 0.95]}}},
+      "hurt": {"name": "Hangar looks hurt below", "means": "Share of its health.", "range": [0.2, 0.95]},
+      "lampLow": {"name": "Strip's lamps while nothing flies", "means": "Share of their full light at night. 0: dark.", "range": [0, 1]}, "lampLight": {"name": "Strip's lamps light the planks", "means": "", "range": [0, 200]}}},
     {"tab": "Planet", "group": "Our aircraft", "at": "planet.look.craft", "track": "v0310-picture", "numbers": {
       "near": {"name": "Drawn finest from (pixels)", "means": "Half an aircraft's length on the screen.", "range": [4, 400], "more": true}, "middle": {"name": "Drawn middling from (pixels)", "means": "", "range": [1, 200], "more": true},
       "fadeNear": {"name": "Fades before your eye within (m)", "means": "Only in flight. Its shadow stays.", "range": [4, 60], "more": true}, "fanTurns": {"name": "Fans: turns a second", "means": "", "range": [4, 40], "more": true},
