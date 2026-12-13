@@ -46,7 +46,9 @@ internal enum Role : byte { Rifleman, Leader, Medic, Gunner, Assistant, Launcher
     /// <summary>v0.3.3 (contract, E:/Dirtside-data/v033-prep/contract.md; each filled by the track named): v033-pit the Lych (our men's Pit bug, kind bug_lych): lies under worn ground
     /// and takes one man or a vehicle's tracks; v033-hill the Verger (our men's Hill bug, kind bug_verger): fills our trench lines; v033-bomber the Mourner (our men's Bomber bug,
     /// kind bug_mourner): flies, drops a stone, carries the dead home in pairs. None of them fights as a fighter of its household.</summary>
-    Lych, Verger, Mourner }
+    Lych, Verger, Mourner,
+    /// <summary>v0.3.10 (contract; v0310-rocket-bug fills it): the Snuffer (our men's Rocket bug, kind bug_snuffer): feels aircraft and fires darts that follow their heat.</summary>
+    Snuffer }
 internal enum Duty : byte { Hold, Go, Fast, Help, Fetch, Rest, Scout, Mass, Probe, Attack, Back, Carry, Leave, Build, /* v0.3.5 (contract; v035-bugs, C16): a Mason healing a crater (Task.Other: the crater's slot in WarState) */ Heal }
 
 /// <summary>What the group asks of one member. Written only by the group, read by the body.</summary>
@@ -78,13 +80,15 @@ internal struct Body
     public float Cool, Fire, Press, Nerve, Bleed, Work, Think, Stuck, Side2, Climb, Chip, Hurt, Wait, GoX, GoZ, Grenade; public int Rounds, Mags, Burst, Grenades, Downs, Mounds, LastDeed, OwedMags, OwedGrenades, OwedRockets; public UInt128 Saw, SawGun; public float LastX, LastZ, SinceMoved, Held, Alert, Reload, AimAt, Ahead, Aside, Over, Far; public int FarAt; /* Far, FarAt: how far it had to go ten seconds ago. Over: for so long it climbs over others */ public byte Load, State; public int Threat;
     /// <summary>The way over the open as last worked out: when, for which goal, how long, and where to first.</summary>
     public int WayAt; public float WayGX, WayGZ, WayLong, WayX, WayZ;
+    /// <summary>v0.3.10: that way was found by the near finder (Footing.Way), and it gets there. He keeps to it until his goal changes or it no longer gets there (LongWay). Means nothing while WayAt is 0.</summary>
+    public bool WayFine;
     /// <summary>How much of the load (Load is what). 0 counts as one.</summary>
     public ushort Many;
     /// <summary>Ticks until it comes out of the burrow again; below 0: gone in for good.</summary>
     public int Under;
     // ---- Build 3. Gassed: gas taken in, 0..; Asleep: lies gassed until carried. Marked: a bug has marked the body to be carried off once the fight is over. Xp: what he has lived through (veterancy), Level: 0..3.
     // Within: the building he is inside (its Number), or when Where is 4 the truck's body index; -1 none. Port: his place in that building (a slit, a nest, a bed), -1. By: the building kind he idles at, -1.
-    // Where: 0 open, 1 trench, 2 bank or low cover, 3 bunker, 4 truck, 5 at a building (as BodyView.Where). Kit: a bit for each kit kind he carries (bit k: KitInfo.Number k; kit-vet, BattleSim.War.Kit.cs).
+    // Where: 0 open, 1 trench, 2 bank or low cover, 3 bunker, 4 truck, 5 at a building, 6 a room (Within: the building), 7 aboard an aircraft (Within: its Number, WhereIs.Aircraft) (as BodyView.Where). Kit: a bit for each kit kind he carries (bit k: KitInfo.Number k; kit-vet, BattleSim.War.Kit.cs).
     public float Gassed, Xp; public bool Asleep, Marked; [Starts(-1)] public int Within; [Starts(-1)] public int Port; [Starts(-1)] public int By; public byte Where, Level; public ushort Kit;
     // ---- Build 5 (C0). Heavy: when he went down, the wound roll made it heavy (war.json medics.light is the share of light ones): he needs a medic to carry him to the hospital and
     // bleeds out over medics.heavyBleed if nobody comes (men W2 builds the consequences). Pose: the pose he keeps out of cover; PoseAt: the tick of the order it was picked for (men W2).
@@ -186,6 +190,8 @@ internal sealed class Squad
     public int I, First, Count, Leader, Able, Fit, Near, Inside, Heard, Crowd, Anchor = -1, Lookout = -1, Fetcher = -1, OldLeader = -1; public Order Order, Before; public float X, Z, Ammo, Arc, RearX, RearZ, Nerve; public int Since, Quiet, Turn, TurnAt, Opened = -1000;
     /// <summary>Under the player's orders. Away: further from every lookout than it can share its eyes, so it looks for itself (Own: which 4 m squares it sees).</summary>
     public bool Player, Away, Quick; public float GoX, GoZ;
+    /// <summary>v0.3.10 (contract; v0310-lift): the Number of the aircraft it is in (0: none). Truck stays -1: an aircraft is no vehicle's place.</summary>
+    public int InCraft;
     /// <summary>Kept free for people put in later. Used: how many of its places are taken.</summary>
     public bool Spare; public int Used;
     public bool[]? Own; public int OwnAt = -1;
@@ -320,7 +326,9 @@ internal sealed class Household
 /// left (Left), the height it bursts at (ToY), what it looks like (Round; None: not drawn in flight) and its Serial; it flies RoundPath between them (BattleSim.Rounds.cs).</summary>
 internal struct Flying { public float Due, X, Z; public byte What; public int By; public float At; public RoundKind Round; public int Serial; public float FromX, FromY, FromZ, Left, ToY;
     /// <summary>v0.3.2 (contract; v032-guns, G21): the Ox's piercing slug: the body it struck, its place in the list + 1 (0: none). Check it is still alive there before use.</summary>
-    public int Struck1; }
+    public int Struck1;
+    /// <summary>v0.3.10 (contract; v0310-strike): the Number of the aircraft it came from (0: none). By stays a body's place: the man who pointed, else 0.</summary>
+    public int Craft; }
 
 /// <summary>A gun or mortar with its crew.</summary>
 internal sealed class Tube

@@ -18,6 +18,8 @@ public sealed partial class RemoteWar
         public RoundView[] Rounds = new RoundView[16]; public int RN;
         /// <summary>v0.3.1 (protocol 2): Sec.Moved.</summary>
         public Moved[] Moves = new Moved[16]; public int MN;
+        /// <summary>v0.3.10 (protocol 9): Sec.Craft.</summary>
+        public CraftView[] Craft = new CraftView[8]; public int VN;
         public SteerNow Steer = SteerNow.Nobody;
         public GroundOp[] Ops = new GroundOp[64]; public int ON;
         public (int X, int Z, ulong Hash)[] Checks = new (int, int, ulong)[16]; public int CN;
@@ -29,12 +31,13 @@ public sealed partial class RemoteWar
     private BodyView[] _vb = new BodyView[256], _vb2 = new BodyView[256]; private int[] _vg = new int[256], _vg2 = new int[256]; private int _vn;
     private PlaceView[] _vp = new PlaceView[64]; private int _vpn; private Happening[] _vh = new Happening[256]; private int _vhn;
     private RoundView[] _vr = new RoundView[16]; private int _vrn; private SteerNow _steer = SteerNow.Nobody;
+    private CraftView[] _vc = new CraftView[8]; private int _vcn; // v0.3.10 (protocol 9): the aircraft of the frame shown
     private Moved[] _vm = new Moved[16]; private int _vmn; // v0.3.1: the moves of the frames shown this Step (CopyMoved; cleared at Step's start), none on the ticks between
     private readonly PackR _s1 = new(), _s2 = new(); private int[] _gone = new int[256], _chId = new int[256], _chGroup = new int[256]; private BodyBits[] _chMask = new BodyBits[256]; private BodyView[] _chV = new BodyView[256];
     private readonly List<(int X, int Z, ulong Hash)> _differ = [];
     private byte[] _seen = new byte[IWar.SeenSide * IWar.SeenSide]; private int _seenVersion; private byte[] _watched = []; private int _watchedSide, _watchedVersion; private float _watchedSquare = 64;
 
-    private FrameState Acquire() { var f = _pool.Count > 0 ? _pool.Pop() : new FrameState(); f.Refs = 0; f.IsPages = f.PagesLast = false; f.N = f.PN = f.HN = f.RN = f.ON = f.CN = f.MN = 0; f.Steer = SteerNow.Nobody; return f; }
+    private FrameState Acquire() { var f = _pool.Count > 0 ? _pool.Pop() : new FrameState(); f.Refs = 0; f.IsPages = f.PagesLast = false; f.N = f.PN = f.HN = f.RN = f.ON = f.CN = f.MN = f.VN = 0; f.Steer = SteerNow.Nobody; return f; }
     private static void Hold(FrameState f) => f.Refs++;
     private void Release(FrameState? f)
     {
@@ -72,6 +75,7 @@ public sealed partial class RemoteWar
                         case Sec.Places: placesAt = _s1.At; placesLen = len; break;
                         case Sec.Happenings: ReadHappenings(_s1, f); break;
                         case Sec.Rounds: { var n = _s1.Count(Wire.MostListItems); Grow(ref f.Rounds, n); for (var i = 0; i < n; i++) { var x = Packer<RoundView>.Read(_s1); if (float.IsFinite((float)(x.FromX + x.FromZ + x.ToX + x.ToZ) + x.FromY + x.ToY + x.Left + x.Lands)) f.Rounds[f.RN++] = x; } break; }
+                        case Sec.Craft: { var n = _s1.Count(Wire.MostListItems); Grow(ref f.Craft, n); for (var i = 0; i < n; i++) { var x = Packer<CraftView>.Read(_s1); if (float.IsFinite(x.X + x.Y + x.Z + x.ToX + x.ToY + x.ToZ + x.Speed + x.Yaw + x.Nose + x.Roll + x.Health + x.Wheels + x.Doors)) f.Craft[f.VN++] = x; } break; } // v0.3.10 (protocol 9)
                         case Sec.Steer: f.Steer = Packer<SteerNow>.Read(_s1); break;
                         case Sec.Moved: { var n = _s1.Count(Wire.MostListItems); Grow(ref f.Moves, n); for (var i = 0; i < n; i++) f.Moves[f.MN++] = Packer<Moved>.Read(_s1); break; } // v0.3.1 (protocol 2)
                         case Sec.Ground: { var n = _s1.Count(Wire.MostGroundOps); Grow(ref f.Ops, n); for (var i = 0; i < n; i++) if (GroundTaker.ReadOp(_s1, HalfSize, out var op)) f.Ops[f.ON++] = op; break; }
@@ -246,7 +250,7 @@ public sealed partial class RemoteWar
         if (last)
         {
             Grow(ref _vb, f.N); Grow(ref _vg, f.N); System.Array.Copy(f.Bodies, _vb, f.N); System.Array.Copy(f.Groups, _vg, f.N); _vn = f.N;
-            Grow(ref _vp, f.PN); System.Array.Copy(f.Places, _vp, f.PN); _vpn = f.PN; Grow(ref _vr, f.RN); System.Array.Copy(f.Rounds, _vr, f.RN); _vrn = f.RN; _steer = f.Steer; Grow(ref _vm, _vmn + f.MN); System.Array.Copy(f.Moves, 0, _vm, _vmn, f.MN); _vmn += f.MN;
+            Grow(ref _vp, f.PN); System.Array.Copy(f.Places, _vp, f.PN); _vpn = f.PN; Grow(ref _vr, f.RN); System.Array.Copy(f.Rounds, _vr, f.RN); _vrn = f.RN; Grow(ref _vc, f.VN); System.Array.Copy(f.Craft, _vc, f.VN); _vcn = f.VN; /* v0.3.10 */ _steer = f.Steer; Grow(ref _vm, _vmn + f.MN); System.Array.Copy(f.Moves, 0, _vm, _vmn, f.MN); _vmn += f.MN;
             for (var i = 0; i < f.ON; i++) GroundOps.Replay(Earth, f.Ops[i]);
             if (f.CN > 0) { _differ.Clear(); for (var i = 0; i < f.CN; i++) { var (x, z, h) = f.Checks[i]; var mine = Earth.HeightHash(x, z); if (mine != h) _differ.Add((x, z, mine)); } if (_differ.Count > 0) { GroundTaker.Differ(_stepW, _differ); Pipe.Send(_stepW.Written); } }
             FreshSeconds = (float)f.Ticks / ISimView.TicksPerSecond; Tick = f.Tick; _stepped = f.Tick; _frames.Dequeue(); if (_shown is not null) Release(_shown); _shown = f; _sub = 0; // the queue's hold passes to _shown

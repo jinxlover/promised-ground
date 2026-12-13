@@ -386,7 +386,7 @@ A row beside the bar, like the loads: **1 Land, 2 Ropes.** The last one you used
 ### 5.6 The hand
 **Click an aircraft, its sign or its circle:** its small panel: what it is doing, its load, **Come home.** Right click then moves a circle or a route. **T with the mouse on an aircraft:** its gun by hand, the crew flying; T again, the view from behind; T again or Esc, back. For fun; it gives nothing the crew wouldn't get.
 Aircraft are **called, not herded:** no group numbers, no box, no squad bar.
-**One trap:** a Call order that names a group is thrown away today for the computer (`BattleSim.War.HumanMind.cs:77`) and online (`BattleSim.War.Online.cs:125`). Both gates open for Cover and Lift. (critic) The files are `BattleSim.War.HumanMind.cs:77` and `BattleSim.War.Online.cs:125`; there is another `Online.cs` one folder up.
+**One trap:** a Call order that names a group is thrown away today for the computer (`BattleSim.War.HumanMind.cs:77`) and online (`BattleSim.War.Online.cs:125`). Both gates are open for Cover and Lift since the contract (issue 74). (critic) The files are `BattleSim.War.HumanMind.cs:77` and `BattleSim.War.Online.cs:125`; there is another `Online.cs` one folder up.
 
 ### 5.7 The medics' Lifter Mach 1
 The owner: *"No only when crewed by medics"*. **(answers)** A Medic team (four medics, made at the ship, the Muster hall or the Quarters) goes aboard and stays. From then on that aircraft looks for the wounded by itself, as the team does on foot. The three who fly it are still its own crew.
@@ -528,8 +528,8 @@ Every new load must be named in `FarKilled` (`Mourner.cs:404`) or the Hive learn
 - **The computer's humans:** Flying at Age 3; a strip laid by trying headings round the ship for the least earth, pointing away from the Hive if there is a choice; a hangar or two, more as people allow; Keep up 1 when rich in coal; strikes where its sergeants ask and on crowds; Cover for the squad in most trouble; one route to the furthest outpost; guns on a known Rocket bug. Each new call kind needs its own line in `HumanCalls.cs:19-26`.
 - **The computer's Hive** knows only what its linked bugs see. A push that was bombed lately waits for night or goes by the woods.
 - **Spectate:** `data/spectate.json` learns **call** and **air** steps. The scene gets a full strip with three hangars behind the line, a Billygoat over the trench, a Lifter Mach 1 landing one squad and roping another onto the wall, one pass of each load in the first five minutes, a sergeant's bubble that gets its strike, one Rocket bug, clinker, and one aircraft nearly sure to come down. It opens at 300 m wide and tilted low (24 degrees), so look there first.
-- **(critic) Online, three gates that would have dropped orders without a word:** every order with `Dir` over 3 is refused (`BattleSim.War.Online.cs:80`), so for a guest loads 4 to 8 would do nothing; raise it to 8 and check each kind in its own line. `OrderKind.Tend` is named there as the last kind. And `Where`, `Level` and the new kinds need their own checks. (The same line already breaks something today: an online guest's "Back to the ship" for labourers is `Dir` 4 and never arrives. It is fixed by the same edit.)
-- **Online:** protocol 8 to 9, once. `docs/ONLINE.md` first, then `Wire.cs:15` and `server/src/common.ts`; the lobby is deployed only with the release. Sent: aircraft that fly or changed; strips (two ends, broken pieces, built pieces); hangars' bays and requests to the human's side only; the Level ground operation; burnt woods; darts as rounds; the Rocket bug as a body like any. A bug guest gets only aircraft his bugs see.
+- **(critic) Online, three gates that would have dropped orders without a word:** every order with `Dir` over 3 is refused (`BattleSim.War.Online.cs:80`), so for a guest loads 4 to 8 would do nothing; raise it to 8 and check each kind in its own line. (Done: `MostDir`, issues 66 and 74.) `OrderKind.Tend` is named there as the last kind. And `Where`, `Level` and the new kinds need their own checks. (The same line already breaks something today: an online guest's "Back to the ship" for labourers is `Dir` 4 and never arrives. It is fixed by the same edit.)
+- **Online:** protocol 8 to 9, once. `docs/ONLINE.md` first, then `Wire.cs:15` and `server/src/common.ts`; the lobby is deployed only with the release. Sent: every aircraft, whole, in every frame while there is one; strips (two ends, broken pieces, built pieces); hangars' bays and requests to the human's side only; the Level ground operation; burnt woods; darts as rounds; the Rocket bug as a body like any. A bug guest gets only aircraft his bugs see.
 - **Saves:** v0.3.9's won't load (the owner allows it); the patch notes say so.
 
 ---
@@ -662,7 +662,7 @@ All with a line in `data/battle/settings.json`. `craft.json` and `strip.json` ar
 | A piece: cost, team-seconds, earth, mending | 4 iron 8 stone; 60; 1 for each 5 m3; 20 s, 1 iron 2 stone | `strip.json` |
 | Crater that breaks a piece | 1 m across | `strip.json` |
 | Take-off gap; landing holds the strip; crossing lamp; (critic) line step, longest line | 8 s; 20 s; 12 s; 30 m; 900 m, its own, not `builders` | `strip.json` |
-| Hangar: cost, labourers, health, seconds, own store | 45 iron 10 copper 20 stone 10 steel; 3; 7,000; 90; 120 shells 80 coal 24 rockets | `war.json` buildings |
+| Hangar: cost, labourers, health, seconds, own store | 45 iron 10 copper 20 stone 10 steel; 3; 7,000; 90; 120 shells 80 coal 24 rockets | `war.json` buildings; its own store `strip.json` hangar |
 | Sparrow: cost, people, seconds, health | 60 iron 25 copper 15 steel; 2; 100; 900 | `war.json` makes, `craft.json` |
 | Billygoat: same | 90, 35, 25; 3; 140; 1,300 | same |
 | Lifter Mach 1: same | 70, 25, 20; 3; 120; 1,500 | same |
@@ -672,12 +672,12 @@ All with a line in `data/battle/settings.json`. `craft.json` and `strip.json` ar
 | Smoke before the first burst never under; waits for a line | 8 s; 60 s | `craft.json` |
 | Length for each Sparrow; most in a line; lines flying | 80 m; 4; 8 | `craft.json` |
 | Passes: cannon / racks / big bomb; on a short strip | 3 / 2 / 1; racks 1, no big bomb | `craft.json` |
-| Cannon | 24 rounds a second, 300 damage, piercing 5, strip 6 m | `craft.json` loads |
+| Cannon | 24 rounds a second, 300 damage, piercing 5, strip 6 m | `craft.json` craftLoads |
 | Bombs; small bombs | 6 of 12 kg, 1,200, piercing 4; 24 of 0.4 kg, 190, piercing 3, 30 m wide | same |
 | Fire bombs; smoke | 4 fires, 5 m, 40 s; 6 tins, 80 m, 30 s | same |
 | Rockets; big bomb | 6 (520 damage, piercing 7.5), looks 40 m round; 250 kg, 6,000, piercing 7, 2.5 s | same |
 | Against a headquarters | a fifth | `craft.json` vsHeart |
-| Price of one pass hung | Cannon 4 shells. Bombs 15 shells 10 coal. Small 20 shells. Fire 5 shells 20 coal. Smoke 5 shells 10 coal. Rockets 6 rockets. Big 60 shells 20 iron | `craft.json` loads |
+| Price of one pass hung | Cannon 4 shells. Bombs 15 shells 10 coal. Small 20 shells. Fire 5 shells 20 coal. Smoke 5 shells 10 coal. Rockets 6 rockets. Big 60 shells 20 iron | `craft.json` craftLoads |
 | Coal a flight; Keep up | Sparrow 5, Lifter Mach 1 10, Billygoat 15; 4 a minute, 6 minutes | `craft.json` |
 | Ground work: rack pass / cannon / clinker box / mending | 25 s / 15 s / 5 s / 15 health a second | `craft.json` |
 | Billygoat: circle, time over it, reach, rounds, rockets, reload, from our men | 60 m (40 to 90); 120 s; 250 m; 450; 12; 60 s; 8 m | `craft.json` |
@@ -685,8 +685,8 @@ All with a line in `data/battle/settings.json`. `craft.json` and `strip.json` ar
 | Won't land with bugs near; route flies at | 10 within 60 m; half its ammunition, or 1 wounded | `craft.json` |
 | Requests: trouble; crowd; can't deal with; wounded; ammunition | 25 within 80 m; 40 within 300; 400 m; 3 for 120 s; a quarter | `craft.json` asks |
 | Requests: shown, marked, quiet, same squad, apart, ignored | 25 s; 60 s; 30 s; 120 s; 150 m; doubles after 3, most 240 s | `craft.json` asks |
-| **Medics' Lifter:** how far by itself; nobody on foot after; a bed further than; group; doors open; waits for the team | 4,000 m; 10 s; 300 m; 40 m; 60 s; 8 s | `craft.json` medics |
-| Medics' Lifter: no bugs within; goes when bugs come; that place again after; least health; by the door | 80 m; 5 within 60 m; 180 s; 60 in 100; 40 m | `craft.json` medics |
+| **Medics' Lifter:** how far by itself; nobody on foot after; a bed further than; group; doors open; waits for the team | 4,000 m; 10 s; 300 m; 40 m; 60 s; 8 s | `craft.json` medicLift |
+| Medics' Lifter: no bugs within; goes when bugs come; that place again after; least health; by the door | 80 m; 5 within 60 m; 180 s; 60 in 100; 40 m | `craft.json` medicLift |
 | Flying / Lifter Mach 1 / Gunships / Heavy bombs / Ground crews (iron, copper, coal, steel) | 120 50 40 20 / 80 40 20 20 / 150 60 40 40 / 100 20 60 20 / 100 40 0 20 | `war.json` makes |
 | **Rocket bug:** price, seconds, most, again | 80 iron 120 copper 80 coal 500 food; 480; 3; 600 s (critic) | `war.json` makes, `hive.json` |
 | Its body | Health 900; armour 3, 2, 1, 2; 1.4 and 2.6 m/s | `bodies.json` |
@@ -696,7 +696,7 @@ All with a line in `data/battle/settings.json`. `craft.json` and `strip.json` ar
 | Clinker: boxes, heat, seconds, too late under, its fire | 2, 4, 4; 3 times; 2; 100 m; 6 s | `craft.json` |
 | Wood that hides; fire that burns a square | more than half covered; 30 s | `tactics.json` |
 | Bug player sees an aircraft | 1,200 m by day, 40% at night unless lit | `hive.json` bugPlayer |
-| Glide; load goes up; wreck burns; iron back | 4 m a metre; 4 to 12 s; 60 s; a quarter | `craft.json`, `war.json` wrecks |
+| Glide; load goes up; wreck burns; iron back | 4 m a metre; 4 to 12 s; 60 s; a quarter | `craft.json` |
 
 ---
 
@@ -732,11 +732,11 @@ As `docs/v039-contract.md`: one pull request a track, merged by its builder on `
 
 **Every track, the lesson of v0.3.9:** each new array kept by body, squad, building, craft, bay or strip piece is cleared wherever such a slot is moved, freed or used again (`NewSquad`, `MergeInto`, `CareMoves`, a fallen building's slot, a lost craft). The track's report lists its arrays and the line that clears each.
 
-**The contract's lines**
+**The contract's lines** (as merged, with every field and number, and what each track must still add: `docs/ONLINE.md` section 16)
 - `CraftView`: number, kind, place and height at both ends of the tick, speed, heading, nose, roll, doing, health share, engines out, wheels, doors, firing, load shown, boxes left.
 - `StripNow`: ends, heading, plane, pieces laid, pieces broken, longest run, state, who rolls, Keep up. `HangarNow`: two bays with kind, state, load, seconds, why.
 - `AskNow`: the fields of 5.2. `CraftView` gains the Medic team aboard (its group, -1 none) and how many wounded; a squad's own view says which craft it is in. `CallInfo` gains ready Sparrows for each load; `CallNow` gains load and craft numbers.
-- Orders: `Call` carries the load, or Land or Ropes, in `Dir` (critic: 0 to 8; the online gate stops at 3 today), the squad in `Group`. New kinds at the end: `StripDraw` (new or longer), `CraftDo` (come home, fix a load, Keep up, move a circle or route, medics out), `AskSend`. A Medic team goes aboard by `Move` with `What` 2 onto the aircraft, found as a truck is; the online gate already lets that through, and the rules check that it is our Lifter Mach 1 and has no team.
+- Orders: `Call` carries the load, or Land or Ropes, in `Dir` (0 to 8, the online gate lets it through since the contract; Land is 0, Ropes 1), the squad in `Group`. New kinds at the end: `StripDraw` (new or longer), `CraftDo` (come home, fix a load, Keep up, move a circle or route, medics out), `AskSend`. A Medic team goes aboard by `Move` with `What` 2 onto the aircraft, found as a truck is; the online gate already lets that through, and the rules check that it is our Lifter Mach 1 and has no team.
 - `CallKind` gains Strike, Cover, Lift. `RoundKind` gains craft cannon, small bomb, fire can, smoke can, big bomb, dart, clinker.
 
 **What the crash check walks through** (one small war, 3 minutes): a strip laid half and its builders killed; lengthened; cratered under a rolling Sparrow; a hangar destroyed with one in, one on the apron and one out; a landing with no strip left; four on one line with one lost; a dart whose target is gone, one fooled, one with its Rocket bug dead; a Rocket bug killed with darts up; a Lifter Mach 1 lost with a squad aboard and one with men on the ropes; a passenger dying aboard; a request whose sergeant dies, and one sent after it ended; a Medic team aboard a Lifter Mach 1 that goes for wounded by itself, then: lost with medics and wounded aboard, lost while two medics are out, gone with one left behind, its team split, merged and ordered off in the air, its hospital destroyed on the way, its slot used again by a new aircraft; the wreck list full; Deconstruct refused; save and load in mid-roll, mid-pass, mid-rope and with a dart in the air.
