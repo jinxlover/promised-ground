@@ -150,6 +150,8 @@ public sealed class AudioData
     public required MusicData Music { get; init; }
     /// <summary>How happenings become sounds in the live game (optional block "hooks").</summary>
     public HookData Hooks { get; init; } = new();
+    /// <summary>v0.3.10 (issue 92): our aircraft, the strip and the Rocket bug (optional block "air").</summary>
+    public AirData Air { get; init; } = new();
     /// <summary>Where it was read from (a path, or "built in").</summary>
     public string From { get; private init; } = "";
 
@@ -285,9 +287,32 @@ public sealed class AudioData
                     BraceHush = H("braceHush", 20), StrikeNear = H("strikeNear", 3.5f),
                 };
             }
+            var air = new AirData();
+            if (root.TryGetProperty("air"u8, out var aj))
+            {
+                p.Object(aj, "\"air\"");
+                float A(string n, float usual, float min = 0, float max = 100000) => p.Number(aj, n, "air", usual, min, max);
+                air = new AirData
+                {
+                    Crafts = (int)A("crafts", 3, 1, 16), Within = A("within", 2500, 1), WideView = A("wideView", 600), WorkWithin = A("workWithin", 60), LoopsBelow = A("loopsBelow", 8, 1),
+                    StartRise = A("startRise", 8, 0.1f), StartDb = A("startDb", -14, -60, 12), StandsOff = A("standsOff", 4), GroundDb = A("groundDb", -5, -60, 12), GroundPitch = A("groundPitch", 0.93f, 0.5f, 2),
+                    RunDb = A("runDb", -8, -60, 12), WashHigh = A("washHigh", 30, 1), WashWithin = A("washWithin", 60), WashDb = A("washDb", -12, -60, 12), WheelsFull = A("wheelsFull", 25, 1),
+                    WheelsDb = A("wheelsDb", -12, -60, 12), ClimbAgain = A("climbAgain", 8, 0.5f), PassLead = A("passLead", 5.5f, 1, 20), PassWithin = A("passWithin", 600), PassFansWithin = A("passFansWithin", 250),
+                    PassLeast = A("passLeast", 20, 5), PassTurn = A("passTurn", 0.08f, 0.001f), PassLow = A("passLow", 35), PassCross = A("passCross", 150), PassAgain = A("passAgain", 5), PassJump = A("passJump", 150, 20),
+                    PassLoopDb = A("passLoopDb", -8, -60, 12), HurtBelow = A("hurtBelow", 0.5f, 0, 1), BurnsBelow = A("burnsBelow", 0.3f, 0, 1), BurnDb = A("burnDb", -5, -60, 12), HitLeast = A("hitLeast", 0.015f, 0, 1),
+                    HitAgain = A("hitAgain", 0.6f, 0.05f), SettleLeast = A("settleLeast", 8, 1), SettleMost = A("settleMost", 20, 1), SettleFor = A("settleFor", 90), CannonEvery = A("cannonEvery", 1.25f, 0.2f),
+                    ChinEvery = A("chinEvery", 1.45f, 0.2f), StrikesEvery = A("strikesEvery", 0.3f, 0.05f), TurnWithin = A("turnWithin", 35), TurnLeast = A("turnLeast", 0.3f), Rockets = (int)A("rockets", 4, 0, 16),
+                    DropEvery = A("dropEvery", 0.3f, 0.05f), FallBefore = A("fallBefore", 2.2f), FallEvery = A("fallEvery", 0.7f, 0.05f), CrackleEvery = A("crackleEvery", 1.6f, 0.1f),
+                    CrackleWithin = A("crackleWithin", 70), Held = A("held", 2.5f), HeldWithin = A("heldWithin", 250), RainAfter = A("rainAfter", 1.2f), FireJoin = A("fireJoin", 45), RopeAfter = A("ropeAfter", 0.5f),
+                    WinchEvery = A("winchEvery", 7.5f, 1), TrolleyDb = A("trolleyDb", -6, -60, 12), LayEvery = A("layEvery", 8, 0.5f), LayGap = A("layGap", 1.5f, 0.1f), Hangars = (int)A("hangars", 2, 0, 8),
+                    Darts = (int)A("darts", 4, 0, 12), DartWithin = A("dartWithin", 1200), DartClimb = A("dartClimb", 0.45f, 0, 1), DartClimbFrom = A("dartClimbFrom", 500, 1), DartPass = A("dartPass", 60),
+                    DartGroundDb = A("dartGroundDb", -6, -60, 12), Breaths = (int)A("breaths", 2, 0, 8), BreathWithin = A("breathWithin", 70), BreathWalkDb = A("breathWalkDb", -4, -60, 12),
+                };
+            }
             var data = new AudioData
             {
                 Hooks = hooks,
+                Air = air,
                 From = from,
                 MasterDb = p.Number(root, "master", "the file"),
                 MenuDuck = p.Number(root, "menuDuck", "the file", 0.45f, 0, 1),

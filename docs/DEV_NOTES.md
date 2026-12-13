@@ -94,6 +94,20 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - `BodyView.Legs` and `Rockets` mean something else by kind: a Sower's legs and rack, a Rocket bug's stem and darts. Look at the kind first.
 - A new nest kind has six places: `NestMakeName`, `RaiseHouse`, the two clamps in `BugHand.cs`, the one in `CopyNestQueue`, `BugPanels.cs`. Its make needs a row in the names block near the top of `settings.json`.
 
+## Sound
+- **One of our aircraft is heard from `IWar.CopyCraft` alone** (`Play/PlayAirSound.cs`): what begins or ends is read from how its view changed since the last tick. A new `CraftDoing` needs its place in `Flying` and `Runs` there, or its engine stops.
+- **A recording that must go along with something** is sent with `Ride` (`ISoundOut`), told each tick where it is and stopped when that is gone. A pass is sent seconds ahead; never move a plain `Add`.
+- **The steady sounds are kept in a `LoopSet`** by a key and a sound. A key that moves from one thing to another drags the sound across the sky: use the thing's own number.
+- **One happening a round is not one sound a round.** A recording of a gun, a crackle or a fire is a whole burst or line: rest it (`Round`, `CrackleHeard`, `AddFire`).
+- A new munition (`What` of a Shot or a Blast) is silent, or a grenade, until `PlaySound.cs` names it. An aircraft's Shot and rocket Blast carry its Number below nought as Body.
+- Small sounds stop at 4x and from far out. A cue's time is battle time, a recording runs in real time: a rest in battle seconds is multiplied by the game's speed.
+- A pass keeps the level of the place it was made for. Anything that moves the view far must go through the camera, so `Looks` sees the jump.
+- **An engine heard only from afar** keeps its far take in the far place (`NearEnd` 0). As a near take it goes through the distance filter and is dulled twice.
+- **Whether a line or plate is on the screen** only its drawing knows: `RadioLine.Shown`. The request alone says nothing of the big map, the hidden interface or the menu.
+- What a side may hear of a thing it doesn't watch is settled in `BattleSim.Hides`, once for sound, picture and online guest. A happening with no body of either side (-1, -1) needs a line of its own there.
+- The sound object outlives a war: what it keeps of one is emptied in `Hearing.StopAll`, and it never holds on to the battle itself (`_heardSim` is weak).
+- `--audio-mix` needs `assets/volumes` beside the assets, and plays the old film scene: none of the live game's hooks.
+
 ## Two PCs
 - Main's history was rewritten on 11 December 2026. Never push or merge a branch made before that; take single commits across instead.
 - The basement PC: 6 GB graphics card, little room on C:, plenty on E:. The upstairs PC: 12 GB card, releases.
