@@ -178,7 +178,30 @@ public sealed partial class CrowdKind
     public static int TakeKeptHits() => Interlocked.Exchange(ref _keptHits, 0);
     public static int KeptCount => KeptKinds.Count;
     /// <summary>v0.3.7 (F43): lets every kept kind go (the game is closing).</summary>
-    public static void ForgetKept() => KeptKinds.Clear();
+    public static void ForgetKept() { KeptKinds.Clear(); ReadClips.Clear(); lock (KeptPoses) KeptPoses.Clear(); }
+    /// <summary>v0.3.11 (load): this kind is neither kept nor being made.</summary>
+    public static bool Missing(KindInfo info) => !KeptKinds.ContainsKey($"{Key(info)}|{AssetFolder.Find()}");
+    /// <summary>v0.3.11 (load): makes a kind before anybody asks (CrowdAhead). Whoever asks meanwhile waits for it; its lines come when it is asked for, and it isn't counted as kept from the last battle.</summary>
+    public static void Ahead(KindInfo info)
+    {
+        var assets = AssetFolder.Find(); var key = $"{Key(info)}|{assets}"; if (KeptKinds.ContainsKey(key)) return;
+        try { Kept(key, _ => { }, s => { Early[key] = true; return LoadFresh(info, s, assets); }); } catch (Exception e) when (e is not OutOfMemoryException) { Early.TryRemove(key, out _); } // tried again, and said, when it is asked for
+    }
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> Early = new();
+    /// <summary>v0.3.11 (load): a clip is read once: the riflemen's 204 were read for each of twelve bodies. Nobody changes one after it is read.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<AnimClip>> ReadClips = new(StringComparer.OrdinalIgnoreCase);
+    private static AnimClip Clip(string path) { try { return ReadClips.GetOrAdd(path, p => new Lazy<AnimClip>(() => AnimClip.Load(p))).Value; } catch { ReadClips.TryRemove(path, out _); throw; } }
+    /// <summary>v0.3.11 (load): bodies with the same bones and clips have the same baked poses (18 of the 42 men and bugs have another's, 370 MB of 590): one array for them all, here and on the card (CrowdPass).</summary>
+    private static readonly List<Vector4[]> KeptPoses = [];
+    private static Vector4[] Same(Vector4[] rows)
+    {
+        if (rows.Length < 4096) return rows;
+        lock (KeptPoses) // one at a time: bodies of the same clips are baked at the same moment
+        {
+            foreach (var p in KeptPoses) if (p.Length == rows.Length && System.Runtime.InteropServices.MemoryMarshal.AsBytes(p.AsSpan()).SequenceEqual(System.Runtime.InteropServices.MemoryMarshal.AsBytes(rows.AsSpan()))) return p;
+            KeptPoses.Add(rows); return rows;
+        }
+    }
     private static string Key(KindInfo i) => FormattableString.Invariant($"{i.Name}|{i.Side}|{i.IsPlace}|{i.Radius:R}|{i.Height:R}|{string.Join(",", i.Looks)}|{string.Join(",", i.Parts)}|{BetweenShare:R}"); // v0.3.8 (speed back, P4): the in-between level depends on it
     private static CrowdKind Kept(string key, Action<string> say, Func<Action<string>, CrowdKind> make)
     {
@@ -188,7 +211,7 @@ public sealed partial class CrowdKind
         try
         {
             var kept = lazy.Value; if (ReferenceEquals(lazy, fresh)) return kept.Kind;
-            Interlocked.Increment(ref _keptHits); foreach (var line in kept.Said) say(line); // its load's lines again (a stand-in's BROKEN FILE / MISSING FILE stays in this battle's log)
+            if (!Early.TryRemove(key, out _)) Interlocked.Increment(ref _keptHits); foreach (var line in kept.Said) say(line); // its load's lines again (a stand-in's BROKEN FILE / MISSING FILE stays in this battle's log)
             return kept.Kind;
         }
         catch { KeptKinds.TryRemove(new KeyValuePair<string, Lazy<KeptKind>>(key, lazy)); throw; }
@@ -255,7 +278,7 @@ public sealed partial class CrowdKind
                 {
                     if (!byName.TryGetValue(clip, out var n))
                     {
-                        var path = Path.Combine(assets, "anim", $"{ClipsOf(info.Name)}_{clip}.wlanim"); var loaded = AnimClip.Load(path);
+                        var path = Path.Combine(assets, "anim", $"{ClipsOf(info.Name)}_{clip}.wlanim"); var loaded = Clip(path);
                         (model.Skeleton ?? throw new AssetException(glb, "it has clips but no skin")).Require(loaded, path); byName[clip] = n = clips.Count; clips.Add(loaded);
                     }
                     acts[i == 0 ? a.Name : $"{a.Name}{i + 1}"] = new CrowdAct(n, a.Value.TryGetProperty("speed"u8, out var s) ? s.GetSingle() : 0, a.Value.TryGetProperty("hold"u8, out var h) && h.GetBoolean());
@@ -272,7 +295,7 @@ public sealed partial class CrowdKind
                 {
                     var name = e.GetString()!; var path = Path.Combine(assets, "anim", $"{ClipsOf(info.Name)}_{name}.wlanim"); if (!File.Exists(path) && !IdleTable.OwnOnly.Contains(name)) path = Path.Combine(assets, "anim", $"{name}.wlanim");
                     if (!File.Exists(path)) throw new AssetException(path, $"the extra clip '{name}' is missing");
-                    var loaded = AnimClip.Load(path); skin.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded);
+                    var loaded = Clip(path); skin.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded);
                 }
             }
             // v0.1.2 (kills W3, B7 2.6): the kill clips. A fighting bug's own, one for each of its moves (assets/anim/<kind>_kill_<move>.wlanim): a missing one is a load error naming the file.
@@ -281,14 +304,14 @@ public sealed partial class CrowdKind
             if (info.Side == Side.Bugs) foreach (var move in KillClips.Of(info.Name))
                 {
                     var path = Path.Combine(assets, "anim", $"{ClipsOf(info.Name)}_{move}.wlanim"); if (!File.Exists(path)) throw new AssetException(path, "the kill clip is missing (data/battle/kills.json)");
-                    var loaded = AnimClip.Load(path); (model.Skeleton ?? throw new AssetException(glb, "it has clips but no skin")).Require(loaded, path); extra[move] = clips.Count; clips.Add(loaded);
+                    var loaded = Clip(path); (model.Skeleton ?? throw new AssetException(glb, "it has clips but no skin")).Require(loaded, path); extra[move] = clips.Count; clips.Add(loaded);
                 }
             if (info.Side == Side.Humans && model.Skeleton is { } man)
                 foreach (var name in KillClips.Men)
                 {
                     var path = Path.Combine(assets, "anim", $"{ClipsOf(info.Name)}_{name}.wlanim"); if (!File.Exists(path)) path = Path.Combine(assets, "anim", $"{name}.wlanim"); // v0.1.2 (humans W5): every man has every one
                     if (!File.Exists(path)) throw new AssetException(path, $"the man's kill clip '{name}' is missing (tools/killbake, data/battle/kills.json)");
-                    var loaded = AnimClip.Load(path); man.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded);
+                    var loaded = Clip(path); man.Require(loaded, path); extra[name] = clips.Count; clips.Add(loaded);
                 }
             var parts = new List<(string, string[])>();
             var partMaterials = new Dictionary<int, (string, bool)>();
@@ -477,6 +500,7 @@ public sealed partial class CrowdKind
             }
         }
         clips[^1] = new Baked(at, 1, 30, false); Array.Fill(palette, Matrix4x4.Identity); Keep(); // the rest pose: what plays when there is no clip at all
+        rows = Same(rows); // v0.3.11 (load)
 
         var acts = new Play[Enum.GetValues<Act>().Length][];
         Play[] Own(Act a) => [.. source.Acts.Where(p => p.Key.TrimEnd('1', '2', '3', '4', '5', '6', '7', '8', '9').Equals(a.ToString(), StringComparison.OrdinalIgnoreCase)).OrderBy(p => p.Key, StringComparer.Ordinal)
@@ -535,8 +559,8 @@ public sealed partial class CrowdKind
         static int Count(IReadOnlyList<ModelPart> p) => p.Sum(q => q.Indices.Length / 3);
 
         // A sphere round everything the body does in any clip, from its simplest level.
-        var min = new Vector3(float.MaxValue); var max = new Vector3(float.MinValue); var coarse = lods[^1].Points;
-        for (var f = 0; f < frames; f += Math.Max(1, frames / 200)) foreach (ref readonly var p in coarse.AsSpan()) { var q = Posed(rows, n, f, (int)(p.Joints & 255), p.Position); min = Vector3.Min(min, q); max = Vector3.Max(max, q); }
+        var min = new Vector3(float.MaxValue); var max = new Vector3(float.MinValue); var coarse = new BodySpan(lods[^1].Points); // v0.3.11 (load): the same numbers, some forty times as fast
+        for (var f = 0; f < frames; f += Math.Max(1, frames / 200)) coarse.Grow(rows, n, f, ref min, ref max);
         var rest = lods[0].Points.Aggregate((new Vector3(9e9f), new Vector3(-9e9f)), (a, p) => (Vector3.Min(a.Item1, p.Position), Vector3.Max(a.Item2, p.Position))); var box = rest.Item2 - rest.Item1;
         var looks = new CrowdLook[Math.Max(1, info.Looks.Count)]; var usual = source.Looks.GetValueOrDefault("plain") ?? source.Looks.Values.FirstOrDefault() ?? CrowdInsect.Looks["plain"];
         for (var i = 0; i < looks.Length; i++)
@@ -552,7 +576,7 @@ public sealed partial class CrowdKind
             for (var f = 0; f < b.Frames; f += step) Grow(b.First + f); if ((b.Frames - 1) % step != 0) Grow(b.First + b.Frames - 1);
             for (var f = 0; f < b.Frames && b.First + f < frames; f++) clipOf[b.First + f] = (ushort)c;
             spheres[c] = lo.X > hi.X ? new Vector4(kind.Centre, kind.Radius) : new Vector4((lo + hi) / 2, Vector3.Distance(lo, hi) / 2 * 1.05f);
-            void Grow(int f) { foreach (ref readonly var p in coarse.AsSpan()) { var q = Posed(rows, n, f, (int)(p.Joints & 255), p.Position); lo = Vector3.Min(lo, q); hi = Vector3.Max(hi, q); } }
+            void Grow(int f) => coarse.Grow(rows, n, f, ref lo, ref hi);
         }
         kind.ClipSpheres = spheres; kind.ClipOfFrame = clipOf;
         kind.Bind = [.. bones.InverseBind.Select(m => Matrix4x4.Invert(m, out var b) ? b : Matrix4x4.Identity)]; kind.JointAt = [.. kind.Bind.Select(b => b.Translation)]; kind.PartNames = partNames; kind.PartJoint = partJoint;

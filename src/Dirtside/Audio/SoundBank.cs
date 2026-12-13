@@ -118,7 +118,7 @@ public sealed class SoundBank
     {
         try
         {
-            using var r = new VorbisReader(path);
+            using var r = new VorbisReader(new MemoryStream(AssetFiles.Read(path), writable: false)); // v0.3.11 (load)
             Check(path, r.SampleRate, r.Channels);
             if (r.TotalSamples is <= 0 or > 600L * Rate) throw new AssetException(path, "the sound has no length, or is longer than ten minutes");
             skip = loop ? r.SampleRate / LoopPad : 0;
@@ -139,7 +139,7 @@ public sealed class SoundBank
         {
             try
             {
-                using var r = new VorbisReader(p.Path);
+                using var r = new VorbisReader(new MemoryStream(AssetFiles.Read(p.Path), writable: false));
                 var into = p.Take.Samples;
                 var at = -p.Skip;
                 var before = new float[p.Skip];

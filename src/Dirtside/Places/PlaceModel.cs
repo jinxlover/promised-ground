@@ -42,7 +42,7 @@ public sealed record PlaceModel(string Name, Vector3 Min, Vector3 Max, IReadOnly
     public static PlaceModel Load(string path, ReadOnlySpan<float> tiles)
     {
         byte[] file;
-        try { file = File.ReadAllBytes(path); } catch (IOException e) { throw new AssetException(path, "the file could not be read", e); }
+        try { file = AssetFiles.Read(path); } catch (IOException e) { throw new AssetException(path, "the file could not be read", e); }
         if (file.Length < 8 || !file.AsSpan(0, 4).SequenceEqual("DPL1"u8)) throw new AssetException(path, "it is not a place file");
         try
         {

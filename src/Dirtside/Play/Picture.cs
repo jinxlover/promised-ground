@@ -1,4 +1,5 @@
 using System.Numerics;
+using Dirtside.Assets;
 using Dirtside.Gfx;
 using Dirtside.Ground;
 using Dirtside.Live;
@@ -22,9 +23,10 @@ public sealed class Picture : IDisposable
     {
         _parts = []; FocusOn = null; /* v0.3.8 (light, G27): no squad of an earlier battle */ _renderer = new FrameRenderer(gpu, width, height, earth, quality, outputWidth, outputHeight); if (sim is Dirtside.Sim.Battle.IChanging { Data: { } data }) { _renderer.Look = data.Look; _renderer.Sun = SunLight.From(data.Look); _clear = OpenAir.From(data.Look); } try // Build 5: planet.json "look" (today's values)
         {
+        LoadTimes.Lap("land and sky"); if (sim is Dirtside.Sim.Battle.IChanging { Data: { } now }) Crowd.CrowdAhead.Begin(sim, (now.Look.Frames ?? Effects.LiveVolumes.DefaultFrames).CrowdBetween); // v0.3.11 (load): the bodies are made beside all this
         step?.Invoke(); _meshes = new MeshPass(gpu, _renderer.Lighting) { LodPixels = quality.LodPixels }; _renderer.Opaque.Add(_meshes); _renderer.Casters.Add(_meshes); _renderer.Ground!.Tiles.SetOrigin(0, 0);
         Live = new LiveContext { Gpu = gpu, Renderer = _renderer, Meshes = _meshes, Sim = sim, Camera = camera, Quality = quality, Width = width, Height = height, Working = step };
-        step?.Invoke(); _dressing = new GroundDressing(_meshes, _renderer.Ground); LiveRun.Make(Live, null, step, _parts);
+        LoadTimes.Lap("materials"); step?.Invoke(); _dressing = new GroundDressing(_meshes, _renderer.Ground); LoadTimes.Lap("trees and stones"); LiveRun.Make(Live, null, step, _parts);
         }
         catch { Dispose(); throw; } // out of memory, perhaps: a smaller one may be tried next
     }

@@ -31,7 +31,7 @@ public sealed partial class PlayApp : IKeysHost
     /// <summary>From this speed on, the rules run many ticks at once while all is quiet.</summary>
     public const float Fast = 16;
 
-    private readonly GlfwWindow _window; private readonly GpuContext _gpu; private readonly Swapchain _swapchain; private readonly UiPass _pass; private readonly Ui _ui; private readonly Hands _hands = new(); private readonly EdgeLock _edge = new(); /* v0.1.2 (rtsui) */ private readonly PlayMenu _menu; private readonly PlaySmoke? _script; private readonly SoundBank _bank; private readonly string _settingsFile;
+    private readonly GlfwWindow _window; private readonly GpuContext _gpu; private readonly Swapchain _swapchain; private readonly UiPass _pass; private readonly Ui _ui; private readonly Hands _hands = new(); private readonly EdgeLock _edge = new(); /* v0.1.2 (rtsui) */ private readonly PlayMenu _menu; private readonly PlaySmoke? _script; private readonly Task<SoundBank> _bank; private readonly string _settingsFile;
     public PlaySettings Settings { get; private set; }
     public PlaySetup Setup { get; private set; }
     public PlayMenu Menu => _menu;
@@ -84,7 +84,7 @@ public sealed partial class PlayApp : IKeysHost
         }
         catch (Exception e) when (e is ArgumentException or FormatException or OverflowException) { Console.Error.WriteLine($"{e.Message}\n{Usage}"); return 2; }
         if (check) { if (replay is null) { Console.Error.WriteLine($"--check needs --replay.\n{Usage}"); return 2; } return CheckReplay(replay); }
-        if (!smoke) StartLog(args); AppDomain.CurrentDomain.UnhandledException += (_, e) => Trouble(e.ExceptionObject as Exception, smoke); TaskScheduler.UnobservedTaskException += (_, e) => GameLog.Say(Area.Game, "WRONG: work on the side failed: " + e.Exception);
+        if (!smoke) StartLog(args); Dirtside.Assets.AssetFiles.Ahead(); /* v0.3.11 (load) */ AppDomain.CurrentDomain.UnhandledException += (_, e) => Trouble(e.ExceptionObject as Exception, smoke); TaskScheduler.UnobservedTaskException += (_, e) => GameLog.Say(Area.Game, "WRONG: work on the side failed: " + e.Exception);
         try
         {
             if (war is not null && bugs is { } many) war = war with { Bugs = many }; if (war is not null && men is { } people) war = war with { Squads = people / 11 }; if (smoke) { SettingsState.Usual = Path.Combine(folder!, "balance"); SettingsClipboard.Copy = _ => true; if (Directory.Exists(SettingsState.Usual)) Directory.Delete(SettingsState.Usual, true); }
@@ -173,7 +173,7 @@ public sealed partial class PlayApp : IKeysHost
 
     private PlayApp(PlaySettings settings, string file, PlaySetup setup, PlaySmoke? script, string? note)
     {
-        Settings = settings; Gore.GorePart.Level = settings.Gore; _settingsFile = file; Setup = setup; _script = script; _bank = SoundBank.Load(); _whileWaiting = StepAhead; _step = StepOnce; _fastStep = FastAhead; _pacedStep = PacedAhead; /* v0.3.3 (v033-perf 4a) */ _watch.AskReport = () => _wantReport = true; _watch.Sound = Heard; _watch.Parts = () => _picture?.Summaries() ?? []; _watch.Card = () => _picture?.Renderer.LastTimings ?? []; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
+        Settings = settings; Gore.GorePart.Level = settings.Gore; _settingsFile = file; Setup = setup; _script = script; _bank = Task.Run(async () => { await Dirtside.Assets.AssetFiles.Pictures; return SoundBank.Load(); }); /* v0.3.11 (load): beside the rest, after the pictures are read: it was the first thing, and 19 s of a cold start before there was a window */ _whileWaiting = StepAhead; _step = StepOnce; _fastStep = FastAhead; _pacedStep = PacedAhead; /* v0.3.3 (v033-perf 4a) */ _watch.AskReport = () => _wantReport = true; _watch.Sound = Heard; _watch.Parts = () => _picture?.Summaries() ?? []; _watch.Card = () => _picture?.Renderer.LastTimings ?? []; var shown = script is null ? Glfw.Constants.GLFW_TRUE : Glfw.Constants.GLFW_FALSE;
         Glfw.WindowHint(GlfwWindowHint.ClientApi, Glfw.Constants.GLFW_NO_API); Glfw.WindowHint(GlfwWindowHint.Resizable, Glfw.Constants.GLFW_TRUE); Glfw.WindowHint(GlfwWindowHint.Visible, Glfw.Constants.GLFW_FALSE); Glfw.WindowHint(GlfwWindowHint.Focused, shown); Glfw.WindowHint(GlfwWindowHint.FocusOnShow, shown);
         _window = Glfw.CreateWindow(new GlfwWindow.CreateInfo { Title = Homes.Name, Size = new int2(1600, 900) }); _gpu = GpuContext.CreateForWindow(_window); Fitted(script is not null); _swapchain = new Swapchain(_gpu, _window.FramebufferSize.X, _window.FramebufferSize.Y); Apply(Settings, first: true); _pass = new UiPass(_gpu, _swapchain.Format); _ui = new Ui(_pass); _strip = new HudStrip(_ui.Measure); _menu = new PlayMenu(this); if (setup.Replay is not null) _menu.Close(); _menu.Trouble = note;
         Console.WriteLine($"Letters: {_pass.Font.Name}"); _hands.Listen(_window); _window.SetAttribute(GlfwWindowAttribute.AutoIconify, Glfw.Constants.GLFW_FALSE); if (script is not null) return; _window.Maximize(); GoWindow(Settings.Window); _window.Visible = true;
@@ -194,12 +194,12 @@ public sealed partial class PlayApp : IKeysHost
     /// <summary>The picture as it was asked for. If the card has no room for it, on low.</summary>
     private Picture Paint(ISim sim, Earth earth, OrbitCamera camera, string words)
     {
-        var (w, h) = RenderSize(); try { if (GpuContext.Pretend == "full" && Settings.Quality != "low") throw new InvalidOperationException("Pretended: ErrorOutOfDeviceMemory"); return new Picture(_gpu, sim, earth, camera, Quality.Parse(Settings.Quality), w, h, Step(words), _swapchain.Width, _swapchain.Height); }
+        Dirtside.Assets.LoadTimes.Begin(); var (w, h) = RenderSize(); try { if (GpuContext.Pretend == "full" && Settings.Quality != "low") throw new InvalidOperationException("Pretended: ErrorOutOfDeviceMemory"); return new Picture(_gpu, sim, earth, camera, Quality.Parse(Settings.Quality), w, h, Step(words), _swapchain.Width, _swapchain.Height); }
         catch (Exception e) when (Settings.Quality != "low" && PlainTrouble.IsCards(e) && !e.ToString().Contains("DeviceLost") && PlainTrouble.For(e)!.Contains("memory"))
         {
-            GameLog.Say(Area.Graphics, $"WRONG: no room on the card for {Settings.Quality}: {e.Message}. Low instead"); Remember(Settings with { Quality = "low", RenderScale = MathF.Min(Settings.RenderScale, 0.75f) }); _menu.Trouble = "Graphics on Low: the card ran out of room"; (w, h) = RenderSize(); return new Picture(_gpu, sim, earth, camera, Quality.Parse("low"), w, h, Step(words), _swapchain.Width, _swapchain.Height);
+            GameLog.Say(Area.Graphics, $"WRONG: no room on the card for {Settings.Quality}: {e.Message}. Low instead"); _gpu.Kept.Clear(); Remember(Settings with { Quality = "low", RenderScale = MathF.Min(Settings.RenderScale, 0.75f) }); _menu.Trouble = "Graphics on Low: the card ran out of room"; (w, h) = RenderSize(); return new Picture(_gpu, sim, earth, camera, Quality.Parse("low"), w, h, Step(words), _swapchain.Width, _swapchain.Height);
         }
-        finally { var m = _gpu.Memory(); GameLog.Say(Area.Graphics, FormattableString.Invariant($"The card's memory: {m.Held >> 20} MB ours, {m.Allowed >> 20} MB allowed, {m.Has >> 20} MB there; shaders compiled now: {ShaderLoader.Compiled}")); }
+        finally { _gpu.Kept.Clear(); Dirtside.Assets.PixelRoom.Clear(); Dirtside.Assets.AssetFiles.Stands(); GameLog.Say(Area.Game, Dirtside.Assets.LoadTimes.Line()); /* v0.3.11 (load) */ var m = _gpu.Memory(); GameLog.Say(Area.Graphics, FormattableString.Invariant($"The card's memory: {m.Held >> 20} MB ours, {m.Allowed >> 20} MB allowed, {m.Has >> 20} MB there; shaders compiled now: {ShaderLoader.Compiled}")); }
     }
 
     private int Run()
@@ -319,7 +319,7 @@ public sealed partial class PlayApp : IKeysHost
             Live = _picture.Live, Battle = (ISim)sim is ICommanded commanded ? commanded : new StandInOrders(sim), Camera = camera, Setup = Setup, Begin = Begin, Quit = Quit, Watch = _watch, Map = new KeyMap(Settings.Wasd, Settings.Keys), Corners = (four, most) => view.Corners(four, most), Go = (at, wide) => _camera!.GoTo(at, wide > 0 ? wide : camera.ViewWidthMetres, camera.YawDeg), Jump = (at, wide) => _camera!.GoTo(at, wide > 0 ? wide : camera.ViewWidthMetres, camera.YawDeg, now: true),
             Ground = at => _ui.Busy || _menu.Open || at.X < 0 || at.Y < 0 || at.X > _ui.Size.X || at.Y > _ui.Size.Y ? null : view.Under(at), Pick = Pick,
         };
-        view.Set(_ui.Size, _picture.Aspect, hand.OriginX, hand.OriginZ); _ui.Project = view.Project; _sound ??= new PlaySound(_bank, camera, _picture.Aspect, Settings.Volume, silent: _script is not null);
+        view.Set(_ui.Size, _picture.Aspect, hand.OriginX, hand.OriginZ); _ui.Project = view.Project; _sound ??= new PlaySound(Sounds(), camera, _picture.Aspect, Settings.Volume, silent: _script is not null);
         foreach (var t in PartsFor(Setup)) _parts.Add((IPlayPart)t.GetConstructor([typeof(PlayContext)])!.Invoke([c]));
         _parts = _parts.OrderBy(p => p.Order).ToList(); _c = c; Battles++; Arrived(c, from); foreach (var p in _parts) if (p is DirectPart d) { _direct = d; d.Hand = hand; } else if (p is Commands k) { k.CameraHand = hand; Commands.Live = k; /* v0.3.1 (v031-regroup): a regroup hands the selection over (CommandsRegroup.cs) */ } c.Hand = hand; /* v0.1.2 (rtsui) */ // Build 5 (item 31): a double click follows
         ShowOnline(c); // v0.3: an online war's lines, chat and keeper (PlayApp.Online.cs); nothing outside one
@@ -676,6 +676,17 @@ public sealed partial class PlayApp : IKeysHost
             // Changed numbers the battle can't use: say it, and play with the game's own.
             Console.Error.WriteLine(e); TearDown(); _menu.Show(); _menu.Trouble = $"The changed numbers could not be used, so this battle has the game's own. ({e.GetBaseException().Message})"; _keepMenu = true; _want = Setup with { Data = null };
         }
+    }
+
+    /// <summary>v0.3.11 (load): the sounds, read beside the picture. A hard disk may not be through with them yet: the window goes on meanwhile, and the log says how long it was.</summary>
+    private SoundBank Sounds()
+    {
+        if (!_bank.IsCompleted)
+        {
+            var watch = Stopwatch.StartNew(); var step = Step("Loading the sounds"); while (Task.WaitAny([_bank], 500) < 0) step();
+            GameLog.Say(Area.Game, FormattableString.Invariant($"Loading the sounds: {watch.Elapsed.TotalSeconds:0.0} s more, after the picture"));
+        }
+        return _bank.GetAwaiter().GetResult();
     }
 
     /// <summary>Between the pieces of something long: the window listens to Windows and shows that it goes on.</summary>

@@ -12,6 +12,7 @@ A file listed there and missing from the copy (git-ignored ones like assets/volu
 import glob, os, re, shutil, subprocess, sys, time
 from game_version import NUMBER, SHOWN  # Build 5: Directory.Build.props
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1] != "--check" else r"E:\Dirtside-data\play"
+PACKED = r"E:\Dirtside-data\cache\volumes-packed"
 NOW, OLD, NEW = (os.path.join(OUT, n) for n in ("Dirtside", "Dirtside (previous)", "Dirtside (being made)"))
 
 def missing(game):
@@ -29,7 +30,11 @@ def main():
     subprocess.run(["dotnet", "publish", os.path.join(HERE, "src", "Dirtside", "Dirtside.csproj"), "-c", "Release", "-o", NEW, "-v", "q", "-nologo", "-clp:ErrorsOnly"], check=True)
     # Shaders that were deleted from the source could linger in a build folder: take them as they stand.
     shutil.rmtree(os.path.join(NEW, "shaders")); shutil.copytree(os.path.join(HERE, "src", "Dirtside", "shaders"), os.path.join(NEW, "shaders"))
-    for folder, leave in (("data", ("old",)), ("assets", ())): shutil.copytree(os.path.join(HERE, folder), os.path.join(NEW, folder), ignore=shutil.ignore_patterns(*leave, "__pycache__"))
+    # v0.3.11 (load): the smoke's volumes packed, as the public download has them: 33 MB instead of 1.6 GB, which a cold start read from the hard disk. Packed once, and again when one changes.
+    subprocess.run(["dotnet", "build", os.path.join(HERE, "src", "Dirtside", "Dirtside.csproj"), "-c", "Release", "-v", "q", "-nologo", "-clp:ErrorsOnly"], check=True)
+    subprocess.run([os.path.join(HERE, "src", "Dirtside", "bin", "Release", "net10.0", "Dirtside.exe"), "--pack-volumes", PACKED], check=True)
+    for folder, leave in (("data", ("old",)), ("assets", ("volumes",))): shutil.copytree(os.path.join(HERE, folder), os.path.join(NEW, folder), ignore=shutil.ignore_patterns(*leave, "__pycache__"))
+    os.makedirs(os.path.join(NEW, "assets", "volumes")); [shutil.copy2(v, os.path.join(NEW, "assets", "volumes")) for v in glob.glob(os.path.join(PACKED, "*.wlvol"))]
     made = subprocess.run(["git", "-C", HERE, "log", "-1", "--format=%h %s"], capture_output=True, text=True, check=True).stdout.strip()
     name = re.search(r'const string Name = "([^"]+)"', open(os.path.join(HERE, "src", "Dirtside", "Homes.cs"), encoding="utf-8").read())[1]
     with open(os.path.join(NEW, "version.txt"), "w", encoding="utf-8") as f: f.write(f"{name} {SHOWN} ({NUMBER})\n{time.strftime('%Y-%m-%d %H:%M')}\n{made}\n")

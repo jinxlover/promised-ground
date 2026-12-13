@@ -36,6 +36,9 @@ if (args.Length == 0 || args is ["--validate"]) args = ["--play", .. args]; else
 // For the public download (tools/publish_itch.py): the battle's volumes packed and the shaders compiled, without the card.
 if (args is ["--pack", var packed])
     return Dirtside.Effects.LiveVolumes.Pack(packed);
+// v0.3.11 (load): for the owner's build (tools/publish_play.py): only the volumes, those that changed. No card, no window.
+if (args is ["--pack-volumes", var volumes])
+    return Dirtside.Effects.LiveVolumes.PackVolumes(volumes);
 
 // --dynamic-fx-vet [N]: simulate every dynamic blast kind with seeds 1..N (no GPU, no cache), print time and the
 // straight-edge share per seed (how the seed pools in DynamicBlasts were vetted).

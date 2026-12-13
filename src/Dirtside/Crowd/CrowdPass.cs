@@ -97,11 +97,15 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
         _first = new int[Views, kinds.Length * MaxLods]; _many = new int[Views, kinds.Length * MaxLods]; _cameraMost = new float[kinds.Length * MaxLods]; _shadowMost = new float[kinds.Length * MaxLods]; _list = List; _maskOf = new int[kinds.Length]; _trackRow = new int[kinds.Length]; _levels = new Level[kinds.Length][]; _heldRuns = new Run[]?[kinds.Length];
         try
         {
+            // v0.3.11 (load): all the pictures the bodies wear at once, in the order the loop below asks for them.
+            materials.LoadSets(kinds.SelectMany(k => k.Lods.SelectMany(l => l.Runs.Select(r => (k.Source.Model, r.Material))))); LoadTimes.Lap("bodies' pictures");
             _rt = gpu.HasRays ? new Dirtside.Render.Rt.RtCrowd(gpu, kinds, say) : null; // RT: before Room, which sizes its lists; none on a card without rays
-            var points = new List<CrowdPoint>(); var skins = new List<CrowdSkin>(); var indices = new List<uint>(); var rows = new List<Vector4>(); var looks = new List<Vector4>();
+            var points = new List<CrowdPoint>(); var skins = new List<CrowdSkin>(); var indices = new List<uint>(); var rows = new List<Vector4>(kinds.Select(k => k.Rows).Distinct().Sum(r => r.Length) + kinds.Length * 16 + 1024); var looks = new List<Vector4>();
             for (var k = 0; k < kinds.Length; k++)
             {
-                var kind = kinds[k]; for (var pb = 0; pb < 16; pb++) rows.Add(kind.Grows && pb < kind.PartJoint.Length && (uint)kind.PartJoint[pb] < (uint)kind.JointAt.Length ? new Vector4(kind.JointAt[kind.PartJoint[pb]], 1) : Vector4.Zero); /* v0.3.1 (v031-medbug): each part's root at rest, just before the kind's rows, for a part that grows back (crowd_common.glsl crowdGrow); w 1 only on a bug kind (CrowdKind.Grows) */ kind.FirstRow = rows.Count; rows.AddRange(kind.Rows); kind.FirstLook = looks.Count / 2; foreach (var l in kind.Looks) { looks.Add(new Vector4(l.Shell, l.Rough)); looks.Add(new Vector4(l.Wear, l.Metal)); }
+                // v0.3.11 (load): poses another kind has brought already (one array for both: CrowdKind.Same) are not sent again; only where the rows before them, a bug's parts, are empty for both.
+                var kind = kinds[k]; var twin = -1; if (!kind.Grows) for (var o = 0; o < k && twin < 0; o++) if (!kinds[o].Grows && ReferenceEquals(kinds[o].Rows, kind.Rows)) twin = o;
+                if (twin >= 0) kind.FirstRow = kinds[twin].FirstRow; else { for (var pb = 0; pb < 16; pb++) rows.Add(kind.Grows && pb < kind.PartJoint.Length && (uint)kind.PartJoint[pb] < (uint)kind.JointAt.Length ? new Vector4(kind.JointAt[kind.PartJoint[pb]], 1) : Vector4.Zero); /* v0.3.1 (v031-medbug): each part's root at rest, just before the kind's rows, for a part that grows back (crowd_common.glsl crowdGrow); w 1 only on a bug kind (CrowdKind.Grows) */ kind.FirstRow = rows.Count; rows.AddRange(kind.Rows); } kind.FirstLook = looks.Count / 2; foreach (var l in kind.Looks) { looks.Add(new Vector4(l.Shell, l.Rough)); looks.Add(new Vector4(l.Wear, l.Metal)); }
                 _levels[k] = new Level[kind.Lods.Length];
                 for (var d = 0; d < kind.Lods.Length; d++)
                 {
@@ -123,8 +127,8 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
                 _heldRuns[k] = runs.Count > 0 ? [.. runs] : null;
             }
             for (var i = 0; i < 1024; i++) rows.Add(default); // the frame after the last one is read with weight 0
-            _points = GpuBuffer.CreateStatic<CrowdPoint>(gpu, points.ToArray(), VkBufferUsageFlags.VertexBufferBit); _skins = GpuBuffer.CreateStatic<CrowdSkin>(gpu, skins.ToArray(), VkBufferUsageFlags.VertexBufferBit); _indices = GpuBuffer.CreateStatic<uint>(gpu, indices.ToArray(), VkBufferUsageFlags.IndexBufferBit);
-            _rows = GpuBuffer.CreateStatic<Vector4>(gpu, rows.ToArray(), VkBufferUsageFlags.StorageBufferBit); _looks = GpuBuffer.CreateStatic<Vector4>(gpu, looks.ToArray(), VkBufferUsageFlags.StorageBufferBit);
+            _points = GpuBuffer.CreateStatic<CrowdPoint>(gpu, CollectionsMarshal.AsSpan(points), VkBufferUsageFlags.VertexBufferBit); _skins = GpuBuffer.CreateStatic<CrowdSkin>(gpu, CollectionsMarshal.AsSpan(skins), VkBufferUsageFlags.VertexBufferBit); _indices = GpuBuffer.CreateStatic<uint>(gpu, CollectionsMarshal.AsSpan(indices), VkBufferUsageFlags.IndexBufferBit);
+            _rows = GpuBuffer.CreateStatic<Vector4>(gpu, CollectionsMarshal.AsSpan(rows), VkBufferUsageFlags.StorageBufferBit); _looks = GpuBuffer.CreateStatic<Vector4>(gpu, looks.ToArray(), VkBufferUsageFlags.StorageBufferBit);
             gpu.SubmitAndWait(c => c.PipelineBarrier(VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.VertexShaderBit | VkPipelineStageFlags.FragmentShaderBit, VkDependencyFlags.None, [new VkMemoryBarrier { SrcAccessMask = VkAccessFlags.TransferWriteBit, DstAccessMask = VkAccessFlags.ShaderReadBit }], [], []));
             say($"{kinds.Length} kinds in {((long)points.Count * (sizeof(CrowdPoint) + sizeof(CrowdSkin)) + indices.Count * 4L + rows.Count * 16L) / 1048576.0:F1} MB");
 
@@ -168,17 +172,9 @@ public sealed unsafe class CrowdPass : IOpaquePass, IMovingPass, Dirtside.Render
     {
         var (set, push, twoSided) = _materials.Resolve(kind.Source.Model, run.Material); var name = kind.Source.Model.Materials[run.Material].Name; var tone = 0.2f;
         // v0.1.2 (humans W5): a man's first-person arms hold a laser in its own textures (own.<set>@<weapon>): only his body's own set takes the look and the army's paint.
-        var body = !name.Contains('@'); var looks = kind.Source.Looks.Count > 0 && !kind.Source.Painted && body; if (looks && MeshPass.OwnSetName(name) is { } own) tone = Tone(Path.Combine(MeshPass.OwnSetFolder(kind.Source.Model, own), "Diffuse.png"));
+        var body = !name.Contains('@'); var looks = kind.Source.Looks.Count > 0 && !kind.Source.Painted && body; if (looks && MeshPass.OwnSetName(name) is { } own) tone = TextureLoad.Tone(Path.Combine(MeshPass.OwnSetFolder(kind.Source.Model, own), "Diffuse.png"));
         var glows = name.StartsWith("paint.glow", StringComparison.Ordinal) || name.StartsWith("own.glow", StringComparison.Ordinal); // a laser's cartridge window and sleeve holes (crowd.frag flag 64)
         return new Run(indexBase + run.First, run.Count, set, twoSided, new Vector4((looks ? 1 : 0) + (kind.Source.Painted ? 2 : 0) + (twoSided ? 4 : 0) + (kind.Human ? 8 : 0) + (kind.Source.Coat is null || !body ? 0 : 16) + (glows ? 64 : 0), tone, push.Material.Z, push.Material.W), push.Tint);
-    }
-
-    /// <summary>Mean linear brightness of the shell in a texture (alpha above half), so a look's colour comes out as it was given.</summary>
-    private static float Tone(string path)
-    {
-        var image = TextureLoad.Decode(path); double sum = 0; long n = 0; static double Linear(byte b) => Math.Pow(b / 255.0, 2.2);
-        for (var y = 0; y < image.Height; y += 8) for (var x = 0; x < image.Width; x += 8) { var o = (y * image.Width + x) * 4; if (image.Rgba[o + 3] < 128) continue; sum += 0.2126 * Linear(image.Rgba[o]) + 0.7152 * Linear(image.Rgba[o + 1]) + 0.0722 * Linear(image.Rgba[o + 2]); n++; }
-        return n == 0 ? 0.2f : Math.Clamp((float)(sum / n), 0.01f, 1);
     }
 
     /// <summary>Makes room for this many bodies (only between frames).</summary>

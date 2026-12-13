@@ -84,6 +84,19 @@ public sealed class LiveVolumes : VolumePass.IFeed
         Directory.Delete(DynamicFx.CacheFolder, true); Console.WriteLine($"{Gfx.ShaderLoader.CompileAll(Path.Combine(to, "compiled"))} shaders"); return 0;
     }
 
+    /// <summary>v0.3.11 (load): the same for the build the owner plays (tools/publish_play.py), the big volumes alone: 1.3 GB raw were read from the disk at every battle's start, 38 s of it on a cold
+    /// one. One already packed in <paramref name="to"/>, and not older than its file, is left.</summary>
+    public static int PackVolumes(string to)
+    {
+        foreach (var n in new[] { Ground, Flat, Column, Air, White, Blaze }.Concat(Bursts))
+        {
+            var from = Path.Combine(AssetFolder.Find(), "volumes", n + ".wlvol"); var file = Path.Combine(to, n + ".wlvol"); if (!File.Exists(from)) { Console.Error.WriteLine($"{from} is missing"); return 1; }
+            if (File.Exists(file) && File.GetLastWriteTimeUtc(file) >= File.GetLastWriteTimeUtc(from)) continue;
+            var part = file + ".part"; VolumeFile.Pack(from, part); File.Move(part, file, overwrite: true); Console.WriteLine($"{n}: {new FileInfo(from).Length >> 20} MB, packed {new FileInfo(file).Length >> 10} KB");
+        }
+        return 0;
+    }
+
     /// <param name="small">Half the voxels each way: an eighth of the memory, softer clouds.</param>
     public static List<(string Name, string Path, Func<VolumeSequence> Read)> Load(bool small = false)
     {

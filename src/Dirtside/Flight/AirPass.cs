@@ -43,11 +43,20 @@ internal sealed unsafe class AirPass : IMovingPass, IOpaquePass, IRayCaster, IDi
 
     public AirPass(GpuContext gpu, FrameLighting frame, MeshPass meshes, string folder) { _gpu = gpu; _frame = frame; _meshes = meshes; _folder = folder; _list = new LiveBuffer<Gpu>(gpu, MostPieces, VkBufferUsageFlags.VertexBufferBit); }
 
+    private readonly Dictionary<string, Model> _read = [];
+    /// <summary>v0.3.11 (load): reads these models side by side and sends the pictures they wear to the card, in the order <see cref="Load"/> will ask for them. One that can't be read is left to it.</summary>
+    public void Ahead(IReadOnlyList<string> names)
+    {
+        var read = new Model?[names.Count]; Parallel.For(0, read.Length, i => { try { read[i] = GlbLoader.Load(Path.Combine(_folder, names[i] + ".glb")); } catch (AssetException) { } });
+        for (var i = 0; i < read.Length; i++) if (read[i] is { } m) _read[names[i]] = m;
+        _meshes.LoadSets(read.OfType<Model>().SelectMany(m => m.Lods.Take(Levels).SelectMany(l => l.Parts.Where(p => p.Vertices.Length > 0 && p.Indices.Length >= 3).Select(p => (m, p.Material)))));
+    }
+
     /// <summary>The number of a model file, loaded once. Only before <see cref="Ready"/>.</summary>
     public int Load(string name)
     {
         for (var i = 0; i < _models.Count; i++) if (_models[i].Name == name) return i;
-        var model = GlbLoader.Load(Path.Combine(_folder, name + ".glb")); var layer = -1; var levels = new Level[Math.Min(Levels, model.Lods.Count)];
+        if (!_read.Remove(name, out var model)) model = GlbLoader.Load(Path.Combine(_folder, name + ".glb")); var layer = -1; var levels = new Level[Math.Min(Levels, model.Lods.Count)];
         foreach (var m in model.Materials) if (MeshPass.OwnSetName(m.Name) is { } set && Path.Combine(MeshPass.OwnSetFolder(model, set), "paint.png") is var file && File.Exists(file)) { layer = LayerOf(file); break; }
         for (var l = 0; l < levels.Length; l++) levels[l] = Upload(model, model.Lods[l], layer);
         var mesh = new Mesh { Name = name, Levels = levels, Nose = MathF.Max(0, model.BoundsMax.Z), Radius = model.Radius, Tall = (model.BoundsMax.Y - model.BoundsMin.Y) / 2, Painted = layer >= 0 };

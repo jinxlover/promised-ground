@@ -52,16 +52,11 @@ public sealed record AnimClip(string Name, float Fps, bool Loops, int FrameCount
         byte[] bytes;
         try
         {
-            // The header is checked against the file length before the file is read, so a damaged header cannot
-            // make the loader read (or allocate for) more than a clip of the declared size could hold.
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            var header = new byte[HeaderBytes];
-            var got = stream.ReadAtLeast(header, HeaderBytes, throwOnEndOfStream: false);
-            if (got == HeaderBytes)
-                CheckLength(path, header, stream.Length);
-            bytes = new byte[stream.Length];
-            stream.Position = 0;
-            stream.ReadExactly(bytes);
+            // The header is checked against the file length before anything is made from it, so a damaged header cannot
+            // make the loader allocate for more than a clip of the declared size could hold.
+            bytes = AssetFiles.Read(path); // v0.3.11 (load)
+            if (bytes.Length >= HeaderBytes)
+                CheckLength(path, bytes[..HeaderBytes], bytes.Length);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {

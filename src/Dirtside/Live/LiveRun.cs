@@ -81,7 +81,7 @@ public static class LiveRun
         var types = Assembly.GetExecutingAssembly().GetTypes().Where(t => !t.IsAbstract && typeof(ILivePart).IsAssignableFrom(t) && t.GetConstructor([typeof(LiveContext)]) is not null);
         // A part is called as its folder, so one that isn't wanted is never made (its passes would stay behind).
         foreach (var t in types.OrderBy(t => t.FullName, StringComparer.Ordinal).Where(t => only is null || only.Contains(t.Namespace!.Split('.')[^1].ToLowerInvariant())))
-            { made.Add((ILivePart)t.GetConstructor([typeof(LiveContext)])!.Invoke([c])); after?.Invoke(); }
+            { made.Add((ILivePart)t.GetConstructor([typeof(LiveContext)])!.Invoke([c])); LoadTimes.Lap(t.Name is "CrowdPart" ? "bodies to the card" : t.Name.Replace("Part", "").ToLowerInvariant()); /* v0.3.11 (load) */ after?.Invoke(); }
         Console.WriteLine($"Parts: {(made.Count == 0 ? "none yet" : string.Join(", ", made.OrderBy(p => p.Order).Select(p => p.Name)))}");
         var order = made.OrderBy(p => p.Order).ToList(); made.Clear(); made.AddRange(order); return made;
     }

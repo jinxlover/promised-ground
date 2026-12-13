@@ -125,7 +125,7 @@ public static class GlbLoader
         byte[] bytes;
         try
         {
-            bytes = File.ReadAllBytes(path);
+            bytes = AssetFiles.Read(path); // v0.3.11 (load)
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
         {
