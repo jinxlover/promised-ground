@@ -71,8 +71,7 @@ def main(only):
         if not kept: print(name, "has nothing: silent"); continue
         raw = [decode(f"{C.TAKES}{name}/{t['i']:02d}.wav").astype(np.float64) for t in kept]; want = C.level(raw, g); rows = []
         for k, (t, y) in enumerate(zip(kept, raw)):
-            for _ in range(3):
-                y = y * 10 ** ((want - C.lufs(y, loop)) / 20); y, _p = C.press(y)
+            y, _p = C.loud(y, want, loop)
             path, z = K.store(y, f"{OUT}{name}__{k}", g); z = z[:len(y)]; bad = [w for w in (K.c_clean(z, g, raw[k]), K.c_loud(z, g, want)) if w]
             if bad: print("  !", name, k, bad)
             spec = t["spec"]; o = [origin(S, made, f) for f in t["file"].split(" + ")]; _, a, b, op = (None, 0, None, {}) if g["kind"] == "many" else C.parse(spec)

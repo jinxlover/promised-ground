@@ -2,12 +2,13 @@
 
     JUDGE=cuda python tools/run.py --gpu -- E:/ComfyUI/venv/Scripts/python.exe tools/audio/check.py prove          each check against a file it has to refuse
     JUDGE=cuda python tools/run.py --gpu -- E:/ComfyUI/venv/Scripts/python.exe tools/audio/check.py pick [GROUP...] keep the first takes of each group that pass
+    E:/ComfyUI/venv/Scripts/python.exe tools/audio/check.py final                          after place.py: every stored file once more, and against the whole bank for copies
 
 Thrown out, because it let its bad file by: Audiobox's mark for a clean recording. It gave a burst with everything over 900 Hz taken off, or with hiss
 added, the same mark as the burst itself. It refuses nothing; checks 1, 3 and 4 look for those faults instead. CLAP's
 words are the ones that named real recordings best; for a kind where even they are right less than six times in ten they have no say.
 The judges only refuse: on the owner's 197 votes neither told his yes from his no better than 0.65 (judge.py votes). The order is the recipe's: the plan's
-own source first, a real recording before the model. Results: E:/Dirtside-data/v0310-sound/picked.json, and the finished files in .../done.
+own source first, a real recording before the model. Results: E:/Dirtside-data/v0310-sound/picked.json.
 """
 import glob, json, os, re, subprocess, sys
 import numpy as np
@@ -15,7 +16,7 @@ from scipy.signal import resample_poly
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from judge import Judge, ROOT, decode, quiet
 import cut as C
-SR = 48000; DONE = ROOT + "done/"; SHORT = ("rocket_fly", "aamissile_near", "aamissile_far", "chin_gun_turn")   # loops heard a few seconds at a time: 8 s will do
+SR = 48000; HERE_REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")).replace("\\", "/"); SHORT = ("rocket_fly", "aamissile_near", "aamissile_far", "chin_gun_turn")   # loops heard a few seconds at a time: 8 s will do
 
 # What the judges may hear it as, and recordings of the real thing to measure against.
 KINDS = {  # kind: (its words, near twins, recordings)
@@ -30,11 +31,16 @@ KINDS = {  # kind: (its words, near twins, recordings)
  "strikes": ("gunfire", "a machine gun firing|a big explosion|falling debris|metal clanging", r"BLLT|GUNRif_Rifle (bullets|fire)|receiving|ricochet"),
  "blast": ("a big explosion", "a distant explosion, rumbling thunder|a machine gun firing|rocket launch|a car crash, crunching metal", r"EXPLReal|R30-0|R28-38|R09-4[789]|R09-5[023]|R29-59|G33-(03|15|18|21|30)|R12-02"),
  "distant": ("a distant explosion, rumbling thunder", "a big explosion|strong wind|steam hissing out of a pipe", r"G43-14|G33-32|GUNCano_(Dist|Bomb)|fs.209769|fs.320788|G46|R11-54|G33-28"),
- "fireburst": ("whoosh of fire", "a fire burning and crackling|a big explosion|steam hissing out of a pipe|strong wind|a distant explosion, rumbling thunder", r"FIREBrst|FIREGas|FIREWhsh|R28-08|fs.2449|fs.2605|R27-33|R09-72|Napalm|R30-15"),
+ "fireburst": ("whoosh of fire", "jet engine|a rocket engine burning|a fire burning and crackling|a big explosion|steam hissing out of a pipe|strong wind|a distant explosion, rumbling thunder", r"FIREBrst|FIREGas|FIREWhsh|R28-08|fs.2449|fs.2605|R27-33|R09-72|Napalm|R30-15"),
  "fire": ("a fire burning and crackling", "whoosh of fire|strong wind|water running", r"R09-(5[489]|6[01356789]|7[0])|R27-25|R28-02|R30-09|R24-12|FIREBurn|fs.363092|Napalm bomb burn"),
  "hiss": ("steam hissing out of a pipe", "whoosh of fire|strong wind|a vacuum cleaner|radio static and clicks|rain falling|a fire burning and crackling|rocket launch", r"R17-|R18-50|R19-(17|37|39|40)|R28-(07|35|37)|AIR(Brst|Hiss)|G39-2[34]|R30-1[036]|fs.477846|fs.234782|fs.182359"),
  "steamhit": ("steam blast", "steam hissing out of a pipe|a big explosion|whoosh of fire|a car crash, crunching metal|a distant explosion, rumbling thunder|rocket launch|strong wind", r"R20-34|R28-(07|35|37)|AIRBrst|R30-10|G39-15|G43-13"),
  "rocket": ("rocket launch", "a rocket engine burning|whoosh of fire|a big explosion|steam hissing out of a pipe|jet engine", r"AERORckt|FRWK|GUNArtl_Baz|G33-25|fs.8405|fs.8544|fs.528258|fs.494827|WHSH-FIRE|G43-1[35]|Flare gun"),
+ "rocketburn": ("a rocket engine burning", "jet engine|strong wind|whoosh of fire|rocket launch|steam hissing out of a pipe|a distant explosion, rumbling thunder", r"AERORckt_(V2|Titan|Atlas|Multiple)|G43-1[35]|fs.494827|fs.8544|R30-1[36]|FIREBrst|R28-37|G33-25"),
+ "turbine": ("jet engine", "a vacuum cleaner|a helicopter hovering, rotor blades|a propeller aeroplane flying|a lorry engine running|electric motor", r"G08-2[67]|G09-(01|02|03|08|17|19)|G10-01|R02-(38|42|45)|MOTR(Turb|Comb_Large)|G36-0[123456]|G36-1[78]|R03-07|G07-0[47]|G05-0[56]|G06-15|R21-36|R29-07"),
+ "slap": ("a whip crack", "a heavy thud, something heavy dropped on the floor|heavy cloth rustling and dragging|footsteps of boots|metal clanging|a hammer striking|a typewriter", r"R24-18|R26-10|G39-19|R21-43|R24-10|WHIP|R15-(12|15|16|17|21)|R17-50"),
+ "work": ("a hammer striking", "metal clanging|chains and a ratchet turning|a machine gun firing|a drill|a car crash, crunching metal|digging in earth with a shovel|a typewriter", r"R15-07|R09-22|MACHCnst|R28-41|R26-21|G40-08|MACHInd|TOOL|R26-19|METLImpt_(Black|Misc)|METLCrsh_Moving|R27-3[79]|R28-57"),
+ "missile": ("insects", "a rocket engine burning|steam hissing out of a pipe|electric motor|rocket launch|whoosh of fire|jet engine|a motor scooter|a drill", r"fs.(872856|435589|571077)|R01-30|R27-36|R19-(17|3[789]|4[01])|R30-1[36]|AIRHiss|fs.494827|FIRESizz|FRWKRec_Wh"),
  "rocketpass": ("a rocket flying past", "rocket launch|jet engine|a rocket engine burning|strong wind|a propeller aeroplane flying|a falling bomb whistling", r"R19-(38|41)|Many fireworks|R18-04|GUNArtl_(Large|Shells)|R30-12|R09-84"),
  "whistle": ("a falling bomb whistling", "a rocket flying past|a big explosion|jet engine|strong wind|a propeller aeroplane flying", r"G33-(07|08|12|14)|R12-27|R09-51|EXPLDsgn|GUNCano_8|R02-21"),
  "clank": ("metal clanging", "a heavy metal door sliding|chains and a ratchet turning|a car crash, crunching metal|a hammer striking", r"R(04-50|08-55|09-22|15-0[57]|15-22|16-3[145]|26-14|27-3[79]|19-46)|METL(Impt|Crsh_Heavy)|G26-(02|08|10)|Moving large"),
@@ -81,7 +87,7 @@ def hear(j, v, kind):
     """Its place among twenty descriptions, and what beat it."""
     own, twins = words_of(kind); far = [w for w in OTHERS + ["jet engine", "a helicopter hovering, rotor blades", "a big explosion", "strong wind", "metal clanging"] if w != own and w not in twins]
     s = {w: float(v @ j.words("the sound of " + w)) for w in [own] + twins + far}; best = sorted(s, key=s.get, reverse=True); k = best.index(own); above = best[:k]
-    return k + 1, above, k == 0 or all(w in twins for w in above)
+    return k + 1, [w for w in above if w not in twins], k == 0 or all(w in twins for w in above)
 
 # ---- one check each: None when it passes, else why not
 def c_clean(y, g, raw=None, rate=SR):
@@ -144,11 +150,13 @@ def c_variety(y, v, others):
 def c_words(j, v, kind):
     k, above, ok = hear(j, v, kind); return None if ok else f"heard as {above[0]}"
 # Kinds that truly sound alike or share recordings: one may stand nearer to the other without being wrong.
-ALIKE = """jet jetground rocket rocketpass fall wind distant|jetground heli helistart prop propstart servo wind hiss|heli helistart prop propstart sputter fall|prop propstart sputter fall helistart
+ALIKE = """turbine jet jetground heli helistart prop propstart servo hiss wind|rocketburn jet jetground rocket rocketpass fireburst hiss steamhit wind fall distant missile prop|slap cloth thud strikes crash clank dig|work clank ratchet crash strikes dig sputter heavygun bigdoor slap|missile insect hiss rocket rocketpass servo jetground
+fireburst jet rocketburn|radio hiss wind jetground turbine missile|fall helistart propstart turbine|ratchet crash sputter hiss|jet jetground rocket rocketpass fall wind distant|jetground heli helistart prop propstart servo wind hiss|heli helistart prop propstart sputter fall|prop propstart sputter fall helistart
 helistart propstart sputter|propstart sputter wheels|sputter heavygun wheels|heavygun strikes blast ratchet|strikes blast debris clank crash|blast distant fireburst crash steamhit debris thud rocket|distant steamhit fireburst wind rocket thud
 fireburst fire hiss steamhit rocket rocketpass wind|fire hiss wind debris cloth|hiss steamhit wind rocket cloth radio|steamhit rocket crash|rocket rocketpass whistle|rocketpass whistle fall insect|clank crash bigdoor ratchet thud dig
 crash debris bigdoor thud|thud dig cloth bigdoor wet debris|debris dig cloth wheels|servo insect wheels ratchet|bigdoor wheels creak ratchet cloth|cloth dig wet ratchet wheels|ratchet wheels creak radio wet dig|wet dig insect creak radio|insect radio creak""".replace("\n", "|").split("|")
 def alike(a, b): return any((r := l.split())[0] == a and b in r or r[0] == b and a in r for l in ALIKE)
+WEAK = "whistle debris servo wet dig creak work missile rocketburn".split()      # these know their own less than four times in ten: they can't claim another's
 _lim = {}
 def limits(j, kind):
     """From the real ones themselves: how often the words name one rightly, and how often check 8 lets one by."""
@@ -157,24 +165,30 @@ def limits(j, kind):
     return _lim[kind]
 def c_real(j, v, kind, own):
     """Nearer to recordings of its own kind than to any that it has no business sounding like."""
-    D = {k: [r[1] for r in refs(j, k) if os.path.basename(r[0]) not in own] for k in KINDS if k == kind or not alike(k, kind)}; d = {k: far_from(v, R) for k, R in D.items() if len(R) >= 5 or k == kind}
+    D = {k: [r[1] for r in refs(j, k) if os.path.basename(r[0]) not in own] for k in KINDS if k == kind or not (alike(k, kind) or k in WEAK)}; d = {k: far_from(v, R) for k, R in D.items() if len(R) >= 5 or k == kind}
     if len(D[kind]) < 5: return None
     k = min(d, key=d.get); return None if k == kind or d[k] > d[kind] - .02 else f"nearer to {k} ({d[k]:.2f}) than to {kind} ({d[kind]:.2f})"
 def c_record(q, j, kind): _refs.pop(kind, None); m = float(np.median([j.clean(r[2])[3] for r in refs(j, kind, True)])); _refs.pop(kind); return None if q[3] >= m - .5 else f"recorded at {q[3]:.1f}, real ones {m:.1f}"
 
 def floor_of(file):
-    x = decode(file); e, h = C.env(x, 50); d = C.db(e); run = d[d > -88]; return float(np.percentile(run, 4)) if len(run) > 20 else None
+    """The tape's hiss where it is quietest, after the same cleaning its takes had."""
+    x = C.hp(decode(file).astype(np.float64), 30); e, h = C.env(x, 50); d = C.db(e); run = d[d > -88]
+    if len(run) <= 20: return None
+    q = np.percentile(run, 4); m = C.uniform_filter1d(np.where(d > -88, d, 0), 8); i = int(np.argmin(np.abs(m - q))); z = x[max(0, i - 4) * h:(i + 4) * h]; return float(min(q, C.db(np.sqrt((C.dehiss(z, x, sure=True) ** 2).mean()))))
 def store(y, path, g):
     """As it goes into the game: 24 kHz for a far one; 6 s and longer as Ogg. Gives back what the game will hear."""
-    rate = 24000 if g.get("far") else SR; z = resample_poly(y, 1, 2) if rate != SR else y; z = np.clip(np.round(z * 32767), -32768, 32767).astype("<i2"); os.makedirs(os.path.dirname(path), exist_ok=True)
-    ogg = len(y) / SR >= 5.995; path += ".ogg" if ogg else ".wav"
+    rate = 24000 if g.get("far") else SR; ring = len(y) / SR >= 5.995 and g["kind"] == "loop"; z = np.concatenate([y[-SR // 10:], y, y[:SR // 10]]) if ring else y; z = resample_poly(z, 1, 2) if rate != SR else z; z = np.clip(np.round(z * 32767), -32768, 32767).astype("<i2"); os.makedirs(os.path.dirname(path), exist_ok=True)
+    ogg = len(y) / SR >= 5.995; path += ".ogg" if ogg else ".wav"; pad = rate // 10 if ring else 0      # Ogg spoils a file's two ends: a loop carries a tenth of a second of its other end at each, and the game trims it off (SoundBank.LoopPad)
     if ogg: subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact", "-c:a", "libvorbis", "-q:a", "4" if rate == SR else "5", path], input=z.tobytes(), check=True)
     else:
         import wave
         with wave.open(path, "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(z.tobytes())
-    return path, decode(path).astype(np.float64)
+    x = decode(path).astype(np.float64); k = pad * SR // rate
+    if k: w = np.linspace(0, 1, k); pre = x[:k]; x = x[k:len(x) - k]; x[-k:] = x[-k:] * (1 - w) + pre * w      # and its last tenth glides into what was stored before its start, so the join is whole
+    return path, x
 
 def pick(names):
+    """Picks for these groups (all). What other groups already kept still counts against copies."""
     j = Judge(); R = C.read_recipe(); out = ROOT + "picked.json"; trust = {}
     try: P = json.load(open(out, encoding="utf8"))
     except OSError: P = {}
@@ -182,9 +196,7 @@ def pick(names):
     for name in names or R:
         g = R[name]; cand = json.load(open(f"{C.TAKES}{name}/cut.json")); kind = g["hear"]; kept, notes = [], []; sure, fair = limits(j, kind); trust[kind] = (round(sure, 2), round(fair, 2))
         for c in cand:
-            raw = decode(f"{C.TAKES}{name}/{c['i']:02d}.wav").astype(np.float64); want = c["reach"]; y = raw * 10 ** ((want - C.lufs(raw, g["kind"] == "loop")) / 20); y, pressed = C.press(y); made = c["spec"].startswith("model/")
-            w = c_loud(y, g, want)
-            if w: y = y * 10 ** ((want - C.lufs(y, g["kind"] == "loop")) / 20); y, _ = C.press(y)
+            raw = decode(f"{C.TAKES}{name}/{c['i']:02d}.wav").astype(np.float64); want = C.level([raw], g); y, pressed = C.loud(raw, want, g["kind"] == "loop"); made = c["spec"].startswith("model/")
             path, z = store(y, f"{ROOT}tried/{name}/{c['i']:02d}", g); z = z[:len(y)]; v = j.ear(z); own = {os.path.basename(f) for f in c["file"].split(" + ")}; fl = None if made or " + " in c["file"] else floor_of(ROOT + c["file"])
             if fl is not None: fl += want - C.lufs(decode(ROOT + c["file"])[int(c["at"] * SR):int((c["at"] + c["seconds"]) * SR)].astype(np.float64))
             bad = {"clean": c_clean(z, g, raw), "loud": c_loud(z, g, want), "noise": c_noise(z, g, fl), "reach": c_reach(z, g), "loop": c_loop(z, g, name), "tone": c_tone(z, g),
@@ -196,11 +208,11 @@ def pick(names):
         while k < len(notes):
             m = k
             while m < len(notes) and notes[m]["spec"].startswith("model/"): m += 1
-            order += sorted(notes[k:m], key=lambda n: n["distance"]) if m > k else [notes[k]]; k = max(m, k + 1)
+            order += sorted(notes[k:m], key=lambda n: n["distance"]) if m > k and not g.get("as_written") else notes[k:m] or [notes[k]]; k = max(m, k + 1)
         for n in order:
             z, v = n.pop("_")
             if n["bad"] or len(kept) >= g["takes"]: continue
-            w = c_variety(z, v, kept) or c_variety(z, None, across)
+            w = c_variety(z, v, kept) or c_variety(z, None, [a for a in across if float(v @ a[2]) > .9])
             if w: n["bad"]["copy"] = w
             else: kept.append((f"{name}/{n['i']:02d}", z, v)); n["kept"] = True
         across += kept; P[name] = dict(need=g["takes"], have=len(kept), takes=notes); json.dump(P, open(out, "w", encoding="utf8"), indent=1); j.save()
@@ -230,8 +242,26 @@ def prove():
     rough = C.lp(b, 900) + np.random.default_rng(2).normal(0, .03, len(b)); say("recording: muffled and hissing", c_record(j.clean(rough), j, "blast"), c_record(j.clean(b), j, "blast")); j.save()
     print(sum(1 for r in rows if r[1] and not r[2]), "of", len(rows) - 1, "checks in use caught their bad file and let the good one by")
 
+def final():
+    """Every placed file once more, as the game will hear it, and no copy of any other sound in the bank."""
+    j = Judge(); R = C.read_recipe(); A = HERE_REPO + "/assets/audio/"; B = json.load(open(A + "bank.json", encoding="utf8")); bad = 0; mine = []; all_ = []
+    for e in B:
+        x = decode(A + e["File"]).astype(np.float64); g = R.get(e["Group"])
+        if g and g["kind"] == "loop" and e["File"].endswith(".ogg"): k = SR // 10; w = np.linspace(0, 1, k); pre = x[:k]; x = x[k:-k].copy(); x[-k:] = x[-k:] * (1 - w) + pre * w
+        v = j.ear(x); all_.append((e["File"], x, v, bool(g)))
+        if not g: continue
+        lv = [C.lufs(y, g["kind"] == "loop") for n, y, _, _ in all_ if n.startswith(e["Group"] + "__")]; w = [c_clean(x, g), c_reach(x, g), c_loop(x, g, e["Group"]), c_tone(x, g), f"{max(lv) - min(lv):.1f} dB apart in its group" if max(lv) - min(lv) > 1 else None, None if abs(len(x) / SR - e["Seconds"]) < .02 else "its length is wrong in the list"]
+        w = [q for q in w if q]; bad += bool(w)
+        if w: print(e["File"], "; ".join(w), flush=True)
+    for a, (n, x, v, own) in enumerate(all_):
+        if own:
+            for b, (m, y, u, o) in enumerate(all_):
+                if b != a and (b < a or not o) and float(v @ u) > .93 and same(x, y) > .75: print("copies:", n, m, round(same(x, y), 2), flush=True); bad += 1
+    j.save(); print(sum(1 for a in all_ if a[3]), "new files looked at,", bad, "with a fault")
+
 if __name__ == "__main__":
     quiet()
     if sys.argv[1:2] == ["prove"]: prove()
     elif sys.argv[1:2] == ["pick"]: pick(sys.argv[2:])
+    elif sys.argv[1:2] == ["final"]: final()
     else: sys.exit(__doc__)

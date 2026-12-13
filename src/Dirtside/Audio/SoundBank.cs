@@ -15,6 +15,9 @@ public sealed class SoundBank
     public const int Rate = SoundBuild.Rate;
     /// <summary>What far takes may be stored at: half the mixer's rate, half the memory.</summary>
     public const int FarRate = Rate / 2;
+    /// <summary>A loop stored as Ogg carries this share of a second of its other end before and after it, because Ogg spoils a file's two ends; it is left out in unpacking,
+    /// and the loop's last share glides into what came before its start, so the join is whole (tools/audio/check.py does the same).</summary>
+    public const int LoopPad = 10;
     private readonly Dictionary<string, SoundTake[]> _groups;
     private readonly List<string> _standIns = [], _silent = [];
 
@@ -65,7 +68,7 @@ public sealed class SoundBank
             throw new AssetException(manifest, $"the sound list could not be read: {e.Message}");
         }
         var groups = new Dictionary<string, List<SoundTake>>();
-        var packed = new List<(string Path, SoundTake Take, bool Pass)>();
+        var packed = new List<(string Path, SoundTake Take, int Skip, bool Pass)>();
         var passes = AudioData.Current.Sounds.Values.Where(d => d.Pass).Select(d => d.Near).ToHashSet();
         foreach (var e in entries)
         {
@@ -73,8 +76,8 @@ public sealed class SoundBank
             SoundTake take;
             if (path.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase))
             {
-                take = RoomFor(path);
-                packed.Add((path, take, passes.Contains(e.Group)));
+                take = RoomFor(path, e.Loop, out var skip);
+                packed.Add((path, take, skip, passes.Contains(e.Group)));
             }
             else
             {
@@ -111,14 +114,16 @@ public sealed class SoundBank
     }
 
     /// <summary>Opens an Ogg sound to see that it is there and how long it is, and makes the room for it.</summary>
-    private static SoundTake RoomFor(string path)
+    private static SoundTake RoomFor(string path, bool loop, out int skip)
     {
         try
         {
             using var r = new VorbisReader(path);
             Check(path, r.SampleRate, r.Channels);
             if (r.TotalSamples is <= 0 or > 600L * Rate) throw new AssetException(path, "the sound has no length, or is longer than ten minutes");
-            return SoundTake.Later((int)r.TotalSamples, r.SampleRate);
+            skip = loop ? r.SampleRate / LoopPad : 0;
+            if (r.TotalSamples <= 3 * skip) throw new AssetException(path, "the loop is too short");
+            return SoundTake.Later((int)r.TotalSamples - 2 * skip, r.SampleRate);
         }
         catch (Exception e) when (e is not (AssetException or OutOfMemoryException))
         {
@@ -127,7 +132,7 @@ public sealed class SoundBank
     }
 
     /// <summary>Fills the long sounds, at most half the PC's threads at once, longest first. One that breaks part-way is silent from there on, and says so.</summary>
-    private static void Unpack(List<(string Path, SoundTake Take, bool Pass)> packed)
+    private static void Unpack(List<(string Path, SoundTake Take, int Skip, bool Pass)> packed)
     {
         packed.Sort((a, b) => b.Take.Length.CompareTo(a.Take.Length));
         Parallel.ForEach(packed, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, () => new float[8192], (p, _, read) =>
@@ -136,13 +141,21 @@ public sealed class SoundBank
             {
                 using var r = new VorbisReader(p.Path);
                 var into = p.Take.Samples;
-                var at = 0;
+                var at = -p.Skip;
+                var before = new float[p.Skip];
                 while (at < into.Length)
                 {
                     var n = r.ReadSamples(read, 0, Math.Min(read.Length, into.Length - at));
                     if (n <= 0) break;
-                    for (var i = 0; i < n; i++) into[at + i] = (short)Math.Clamp(MathF.Round(read[i] * 32768f), -32768f, 32767f);
+                    for (var i = 0; i < n && at + i < 0; i++) before[at + i + p.Skip] = read[i];
+                    for (var i = Math.Max(0, -at); i < n; i++) into[at + i] = (short)Math.Clamp(MathF.Round(read[i] * 32768f), -32768f, 32767f);
                     at += n;
+                }
+                for (var i = 0; i < p.Skip; i++)
+                {
+                    var w = i / (float)Math.Max(1, p.Skip - 1);
+                    ref var s = ref into[into.Length - p.Skip + i];
+                    s = (short)Math.Clamp(MathF.Round(s * (1f - w) + before[i] * 32768f * w), -32768f, 32767f);
                 }
             }
             catch (Exception e) when (e is not OutOfMemoryException) { Console.WriteLine($"The sound {p.Path} stopped reading part-way: {e.Message}"); }

@@ -68,12 +68,12 @@ def fade(x, a, b, curve=2.0):
     if a: x[:a] *= np.sin(np.linspace(0, np.pi / 2, a)) ** 2
     if b: x[-b:] *= np.cos(np.linspace(0, np.pi / 2, b)) ** curve
     return x
-def dehiss(x, whole, most=8.0):
+def dehiss(x, whole, most=8.0, sure=False):
     """A steady hiss down by at most 8 dB. Its print is taken where the tape is quietest (but running)."""
     e, h = env(whole, 50); e = db(e); run = e[e > -85]
     if len(run) < 10: return x
     q = np.percentile(run, 4); at = np.where((e > -85) & (e <= q + 1.5))[0]
-    if q > db(np.sqrt((x ** 2).mean())) - 12 or q < -80: return x      # no quiet to learn it from, or nothing to take away
+    if not sure and (q > db(np.sqrt((x ** 2).mean())) - 12 or q < -80): return x      # no quiet to learn it from, or nothing to take away
     N = 2048; noise = np.mean([np.abs(np.fft.rfft(whole[i * h:i * h + N] * np.hanning(N))) ** 2 for i in at[:200] if i * h + N <= len(whole)], axis=0)
     n = len(x); f, t, S = stft(np.pad(x, (N, N)), window="hann", nperseg=N, noverlap=N * 3 // 4); S2 = np.abs(S * np.hanning(N).sum()) ** 2
     S2 = uniform_filter1d(uniform_filter1d(S2, 5, axis=0), 3, axis=1); g = np.sqrt(np.clip(1 - 1.6 * noise[:, None] / (S2 + 1e-20), 10 ** (-most / 10), 1))
@@ -129,7 +129,7 @@ def many(g, seed):
     t = np.sort(np.linspace(0, 1, n) + R.normal(0, .35 / n, n)); t = (t - t[0]) * g["over"] / (t[-1] - t[0])
     for k in range(n):
         src, a, _, _ = parse(pool[k % len(pool)]); x, f = sound(src); i = onset(x, a); z = hp(x[i:i + int(g["each"] * SR)], 35); z = fade(z, .002, g["each"] * .6); z *= 10 ** ((-24 - lufs(z) + R.normal(0, 2.0)) / 20)
-        p = int(t[k] * SR); z = z[:len(y) - p]; y[p:p + len(z)] += z; used.append(os.path.basename(f))
+        p = int(t[k] * SR); z = z[:len(y) - p]; y[p:p + len(z)] += z; used.append(f[len(ROOT):])
     y = fade(y, 0, .5); y[-48:] = 0; return y, ROOT + " + ".join(sorted(set(used))), 0.0
 
 def cut(g, s):
@@ -153,12 +153,21 @@ def cut(g, s):
     if kind != "loop": y = fade(y, 0, min(.02, len(y) / SR / 4)); y[-48:] = 0
     return y - (0 if kind != "loop" else y.mean()), f, round(at, 2)
 
+def loud(y, want, loop=False):
+    """The take at this loudness, its peaks leaned on where they must be; and by how much at most."""
+    for _ in range(4):
+        y = y * 10 ** ((want - lufs(y, loop)) / 20); y, p = press(y)
+        if abs(lufs(y, loop) - want) < .3: break
+    return y, p
 def level(ys, g):
     """The whole group to one loudness: its level group's, or as near as its sharpest take can go without pressing it flat."""
-    loop = g["kind"] == "loop"; want = g.get("lufs", LEVEL[g["level"]]); room = []
+    loop = g["kind"] == "loop"; want = g.get("lufs", LEVEL[g["level"]])
     for y in ys:
-        head = PEAK - peak(y) + lufs(y, loop); room.append(head + MOST_LIMIT)   # how loud it can be made
-    return min([want] + room)
+        while want > -34:
+            z, p = loud(y, want, loop)
+            if p <= MOST_LIMIT and abs(lufs(z, loop) - want) < .5: break
+            want -= .5
+    return float(want)
 
 def read_recipe(): return {k: v for k, v in json.load(open(RECIPE, encoding="utf8")).items() if k[0] != "_"}
 def save(path, y):

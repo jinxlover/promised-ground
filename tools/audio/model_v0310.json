@@ -101,6 +101,16 @@
   "seconds": 16,
   "tries": 12
  },
+ "aamissile_far_b": {
+  "words": "A small rocket flying far away, low hissing roar with a faint insect buzz inside it, steady, distant, outdoors, no music, no voices",
+  "seconds": 16,
+  "tries": 12,
+  "from": [
+   "R01-30@.7",
+   "G43-13@29"
+  ],
+  "change": 0.8
+ },
  "aamissile_spent": {
   "words": "A small rocket burning out, sputtering, hiss dying away, then dropping, close, dry, no music, no voices",
   "seconds": 4,
