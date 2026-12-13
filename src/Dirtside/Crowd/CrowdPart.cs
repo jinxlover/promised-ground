@@ -229,6 +229,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
             catch (Exception e) when (e is AssetException or IOException or InvalidOperationException) { Say($"BROKEN FILE {name}: drawn as a rifleman ({e.Message})"); return -1; }
         }
         if (_rifleKind >= 0) { foreach (var (role, name) in RoleKinds) _roleKind[role] = Man(name); _officerKind = Man("soldier_officer"); _flameKind = _roleKind[RoleFlamer]; }
+        LoadCrews(kinds, Say); // v0.3.10 (v0310-art-crew): the hangar's labourers and the crews in the aircraft (CrowdCrews.cs)
         // Build 5 (item 20): the Sower's rods (a dark rocket each, an orange-tipped nose would be the model's) and its two legs, STAND-IN boxes.
         (string Name, Vector3 Half, CrowdLook Look)[] sower = [("prop_rod", new(1.0f, 0.065f, 0.065f), Paint(new(0.09f, 0.095f, 0.08f), 0.6f, 0.3f)), ("prop_leg", new(0.11f, 0.55f, 0.11f), Paint(new(0.2f, 0.2f, 0.21f), 0.5f, 0.6f))];
         var first = kinds.Count; foreach (var (name, half, look) in sower) kinds.Add(CrowdKind.Bake(new KindInfo(name, Side.Nobody, false, 0.2f, 0.4f, ["plain"], []), CrowdKind.Prop(name, half, look), Say));
@@ -315,6 +316,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         foreach (var k in _kindOf) if (k >= 0 && !kinds.Contains(k)) kinds.Add(k);
         foreach (var k in _roleKind) if (k >= 0 && !kinds.Contains(k)) kinds.Add(k);
         if (_officerKind >= 0 && !kinds.Contains(_officerKind)) kinds.Add(_officerKind);
+        if (_hangarKind >= 0) kinds.Add(_hangarKind); if (_flyerKind >= 0) kinds.Add(_flyerKind); // v0.3.10 (v0310-art-crew)
         try { rays.BuildAll(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(kinds)); }
         catch (Exception e) { Console.WriteLine($"crowd: rays: the posed meshes could not be made at load; each kind is made when first seen ({e.Message})"); }
     }
@@ -550,6 +552,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (b.Kind == _sowerOf && b.Look == 1 && _sower >= 0) { k = _sower; s.Rods = b.Rockets; s.Legs0 = s.Fresh ? b.Legs / 255f : s.Legs1; s.Legs1 = b.Legs / 255f; } // Build 5: a Sower (its rack rides it)
         k = ByHealth(k, in b); // Build 5 (W 7.3): its damaged model when hurt, its wreck when dead (CrowdVehicles.cs)
         if (k == _rifleKind && k >= 0) k = b.Officer && _officerKind >= 0 ? _officerKind : b.Role < _roleKind.Length && _roleKind[b.Role] >= 0 ? _roleKind[b.Role] : k; // v0.1.2 (humans W5): his own body
+        if (k == _labourer && _hangarKind >= 0 && Hangs(in s, in b)) k = _hangarKind; // v0.3.10 (v0310-art-crew): the hangar's things on (CrowdCrews.cs)
         if (!s.Fresh && s.Kind != ushort.MaxValue && s.Kind != k && _kinds[s.Kind].Clips.Length != _kinds[k].Clips.Length) { s.Clip = s.OldClip = 0; s.Mix0 = s.Mix1 = 0; s.BetweenLeft = 0; s.BetweenNext = 0; s.ThrownClip = 255; s.UpLeft = 0; s.LifeLeft = 0; } // a new body: his clips start again
         var kind = _kinds[k]; var fresh = s.Fresh; s.Fresh = false; s.Kind = (ushort)k; s.Health = b.Health; s.Look = (byte)Math.Min(b.Look, kind.Looks.Length - 1); s.Load = b.Load; s.Job = b.Job; /* v0.3.2 (v032-field) */ s.High = Math.Abs(b.Lift) > 1; var dead = b.Act == Act.Dead; var human = info.Side == Side.Humans;
         if (fresh)
@@ -871,6 +874,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         _blend = c.Between; /* v0.3.3 (v033-perf 4a): from the picture tick before, over a 2x/4x batch */ _still = c.Time == c.PreviousTime; _originStep = new Vector3((float)(_oldOriginX - c.OriginX), 0, (float)(_oldOriginZ - c.OriginZ)); _oldOriginX = c.OriginX; _oldOriginZ = c.OriginZ;
         if (c.Time != _lastTime || !_still || _originStep != default) _pass.ShadowVersion++; _lastTime = c.Time;
         _pass.BugGlow = BugGlow.Of(c); // v0.1.2 bugart: the bugs' night glow dots
+        CrewsNow(c); // v0.3.10 (v0310-art-crew)
     }
 
     /// <summary>Called by the pass once it knows the camera and the sun's cascades.</summary>
@@ -878,7 +882,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
     {
         // Loads and props share one list after the bodies: a load each, and up to eleven props a man (binoculars, three bars, a kit, the shovel's three boxes, three handles).
         LiveFrame(); // v0.3.1 (v031-melee): the live ragdolls step first (CrowdLive.cs)
-        _watch.Restart(); _loadCount = 0; _eye = frame.CameraPosition; if (_loads.Length < _used * 12 + 16 + _wreckN + PieceRoom) { _loads = new CrowdPass.Body[_slots.Length * 12 + 16 + _wrecks.Length + PieceRoom]; _loadKind = new int[_loads.Length]; } _pass.Room(_used + _loads.Length + 1); // and one more: the held view's body (HeldView); v031-ragdoll: and the torn pieces
+        _watch.Restart(); _loadCount = 0; _eye = frame.CameraPosition; if (_loads.Length < _used * 12 + 16 + _wreckN + PieceRoom + MostAboard) { _loads = new CrowdPass.Body[_slots.Length * 12 + 16 + _wrecks.Length + PieceRoom + MostAboard]; _loadKind = new int[_loads.Length]; } _pass.Room(_used + _loads.Length + 1); // and one more: the held view's body (HeldView); v031-ragdoll: and the torn pieces
         if (_loadPiece.Length != _loads.Length) { _loadPiece = new int[_loads.Length]; Array.Fill(_loadPiece, -1); } // v031-ragdoll: which loads are torn pieces (CrowdLive.cs)
         Parallel.For(0, (_used + Chunk - 1) / Chunk, _place);
         for (var r = 0; r < _riderCount; r++) PlaceOne(_riders[r], true);
@@ -886,7 +890,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         LivePieces(); // v0.3.1 (v031-ragdoll): torn pieces flying alone or at rest (CrowdLive.cs)
         LiveUpload(); // v0.3.1 (v031-melee): this frame's live rows to the card
         LiveStart(); // v0.3.3 (v033-perf C1): every pose is read: the ragdolls' physics steps beside the card (CrowdLive.cs)
-        _loadCount = Math.Min(_loadCount, _loads.Length); for (var l = 0; l < _loadCount; l++) { var shown = _pass.Place(_used + l, _loadKind[l], in _loads[l], true); LivePieceSeen(l, shown); }
+        _loadCount = Math.Min(_loadCount, _loads.Length); FillCrews(); /* v0.3.10 (v0310-art-crew) */ for (var l = 0; l < _loadCount; l++) { var shown = _pass.Place(_used + l, _loadKind[l], in _loads[l], true); LivePieceSeen(l, shown); }
         _fillMs += _watch.Elapsed.TotalMilliseconds; _watch.Restart(); _pass.Finish(_used + _loadCount); _listMs += _watch.Elapsed.TotalMilliseconds; _frames++;
     }
 
