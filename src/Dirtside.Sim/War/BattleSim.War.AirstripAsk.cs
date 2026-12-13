@@ -122,6 +122,11 @@ public sealed partial class BattleSim
 
     // ---- Taking it down
 
-    /// <summary>A hangar stands beside it: a strip is not taken down under its aircraft (plan 4.6). The hangars go first.</summary>
-    private bool StripHeld(Structure s) { if (!IsStrip(s)) return false; for (var j = 0; j < _hangars.Length; j++) if (_hangars[j].Number != 0 && _hangars[j].Strip == s.Number) return true; return false; }
+    /// <summary>A hangar stands beside it: a strip is not taken down under its aircraft (plan 4.6). The hangars go first. v0310-hangar: nor while a Sparrow stands at it or comes home to it, as that could never leave
+    /// again; nor a hangar with an aircraft in it. One that is coming down already isn't held: its mark can be taken off.</summary>
+    private bool StripHeld(Structure s)
+    {
+        if (s.Doomed) return false; if (HangarHeld(s)) return true; if (!IsStrip(s)) return false; for (var j = 0; j < _hangars.Length; j++) if (_hangars[j].Number != 0 && _hangars[j].Strip == s.Number) return true;
+        for (var j = 0; j < _craft.Length; j++) if (_craft[j].Number != 0 && _craft[j].Strip == s.Number && _craft[j].Hp > 0 && !Downed(_craft[j].Doing) && NeedsRun(CraftKindOf(_craft[j]))) return true; return false;
+    }
 }

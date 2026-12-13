@@ -21,9 +21,9 @@ public sealed partial class BattleSim
                 if (!_aideGives) _lastPlaced = -1; // v0.3.2 (v032-workers, review): a refused placing sends nobody to the one before
                 if (o.Force) { ImproveOrder(o); break; } // v0.1.2 (ui-build W4; B13 gap 47): Improve, the better kind built over one of ours in place (BattleSim.War.BuildUi.cs)
                 if (!_onWallSnapped && OnWallOrder(o, out var onWall)) { _onWallSnapped = true; try { GiveWar(onWall); } finally { _onWallSnapped = false; } break; } // v0.3.4 (v034-walls): a gate (or a tower) is snapped onto our wall by the host (BattleSim.War.Walls.cs)
-                var g = CanBuild(o); if (!g.Can || _d.Buildings[o.What].Whose != Side.Humans) return; if (_d.Buildings[o.What].Does == Purpose.Airstrip) { StripDrawOrder(new Told(OrderKind.StripDraw, -1, o.X, o.Z, o.ToX, o.ToZ, What: -1)); return; } /* v0310-strip: never a plain line */ /* Build 5 (item 9): placed before it can be paid; it waits for goods (PayWaiting) */ var d = _d.Buildings[o.What];
+                var g = CanBuild(o); if (!g.Can || _d.Buildings[o.What].Whose != Side.Humans) return; if (_d.Buildings[o.What].Does == Purpose.Airstrip) { StripDrawOrder(new Told(OrderKind.StripDraw, -1, o.X, o.Z, o.ToX, o.ToZ, What: -1)); return; } /* v0310-strip: never a plain line */ if (HangarSnapped(o, g, out var beside)) { GiveWar(beside); return; } /* v0310-hangar: moved to the piece it snaps to */ /* Build 5 (item 9): placed before it can be paid; it waits for goods (PayWaiting) */ var d = _d.Buildings[o.What];
                 var line = Lined(d); var len = line ? LineLength(o) : 0; var price = line ? LineCost(d, len) : d.Cost;
-                if (!Room()) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) return; if (!_aideGives) _lastPlaced = s.Number; s.Long = len; WallPlaced(s); /* v0.3.4 (v034-walls): a wall's inside; the cribs under a gate or tower a gap */ // v0.3.2 (v032-workers, G02): Labour Dir 2 sends the labourers in hand to it
+                if (!Room()) return; var s = line ? Place(o.What, (o.X + o.ToX) / 2, (o.Z + o.ToZ) / 2, LineYaw(o), 0) : Place(o.What, o.X, o.Z, Faces(o), 0); if (s is null) return; if (!_aideGives) _lastPlaced = s.Number; s.Long = len; HangarPlaced(s, g); /* v0310-hangar */ WallPlaced(s); /* v0.3.4 (v034-walls): a wall's inside; the cribs under a gate or tower a gap */ // v0.3.2 (v032-workers, G02): Labour Dir 2 sends the labourers in hand to it
                 if (d.Does == Purpose.Works && s.Recipe >= 0 && (_d.Recipes[s.Recipe].Raises is not null || _d.Recipes[s.Recipe].Makes is Good.Howitzer or Good.Mortar)) s.Recipe = -1; // v0.1.2 (3-hour run issue 6): a new gun works starts on "Nothing to make"
                 s.Waiting = !Free(price); s.Short = Good.None; // Build 5 (item 9): nothing is paid yet; the price is taken when builders start, in the order placed (PayWaiting)
                 s.Long = len; s.Why = "Waiting for Engineers"; s.Asked = !_aideGives; if (line) Pieces(s); // Build 5: the player's own (a far one is still built), and its stretches
@@ -148,7 +148,7 @@ public sealed partial class BattleSim
         if (_w is null || (uint)o.What >= (uint)_d.Buildings.Length || !float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new BuildGuess(false, "Nothing like that", -1, 0, false); var d = _d.Buildings[o.What]; var line = Lined(d);
         if (!placed && d.OnWall > 0 && d.Whose == Side.Humans && d.CanBuild) return CanGate(o, ignore); // v0.3.4 (v034-walls): a gate onto a wall (a tower may) (BattleSim.War.Walls.cs)
         var pay = CanPay(d.Whose, line ? LineCost(d, LineLength(o)) : d.Cost); BuildGuess No(string why, int by = -1) => new(false, why, -1, d.Seconds, pay, Blocker: by); // Build 5 (join W3): by = the building in the way, outlined by ghosts
-        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No(NeedsResearch); if (d.Does == Purpose.Airstrip) return StripBuildGuess(o); /* v0310-strip (BattleSim.War.AirstripPlace.cs) */
+        if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No(NeedsResearch); if (d.Does == Purpose.Airstrip) return StripBuildGuess(o); /* v0310-strip (BattleSim.War.AirstripPlace.cs) */ if (d.Does == Purpose.Hangar) return CanHangar(o, d); /* v0310-hangar (BattleSim.War.Hangar.cs) */
         if (!line && NeedsInfluence(d) && !InInfluence(o.X, o.Z)) return new BuildGuess(false, OutsideWords, -1, d.Seconds, pay, Outside: true); // Build 5 (C6): after the lock, before grid and ground; lines skip it
         if (!Room()) return No("No more buildings fit"); { var on = d.Whose == Side.Humans ? StripUnder(o, d, line) : -1; if (on >= 0) return No(OnStripWords, on); } // v0310-strip: nothing of ours is built on an airstrip
         if (line)
@@ -289,7 +289,7 @@ public sealed partial class BattleSim
 
     internal float Gain(float teams) { var bd = _d.Builders; return teams <= 1 ? MathF.Max(0, teams) : 1 + (MathF.Min(teams, MathF.Max(1, bd.TeamsMost)) - 1) * bd.TeamAdds; }
 
-    private float Seconds(Structure s) => KindOf(s).Seconds * (s.Long > 0 ? s.Long : 1);
+    private float Seconds(Structure s) => KindOf(s).Seconds * (s.Long > 0 ? s.Long : 1) + HangarEarth(s) /* v0310-hangar */;
     private bool EngineersLeft() { for (var k = 0; k < Infantry; k++) if (_squads[k] is { Trade: Trade.Engineers, Able: > 0 }) return true; return false; }
     /// <summary>Ours, still to be built, or hurt enough to mend.</summary>
     private bool Wants(Structure s) => s.Side == Side.Humans && !s.Ruin && !s.Doomed && s.Fox < 0 && (s.Built < 1 || s.Hp < FullHp(s) * _d.Builders.Hurt || LightWantsWiping(s) || WallWants(s) || s.Alight > 0 /* v0.3.5 (v035-siege, C13): a fire to beat out (BattleSim.War.Burning.cs) */); /* v0.3.4 (v034-walls): a filled ditch, a sealed gate */ /* v0.3.4 (contract; v034-garrison): FullHp */ // v0.1.2 (defences W3): a blinded spotlight wants wiping // Build 5: never what is marked for Deconstruct, never a squad's own foxhole
@@ -592,11 +592,13 @@ public sealed partial class BattleSim
     private static readonly string MostWorkers = $"Most labourers: {WorkerSlots} of {WorkerSlots}";
     [Save.Made("words made from a constant")] private string? _mostSquads;
 
-    private string WhyNot(int make)
+    /// <summary>Why make can't be begun now, "" when it can. at: the building whose line would make it; null: in general (what only a place can say is left out).</summary>
+    private string WhyNot(int make, Structure? at = null)
     {
-        var m = _d.Makes[make]; var w = _w!; if (m.Made == Made.Research && w.Known.Contains(m.Name)) return "Known"; if (!Unlocked(m.Needs)) return NeedsResearch;
+        var m = _d.Makes[make]; var w = _w!; if (m.Hidden) return NeedsResearch; /* v0310-hangar */ if (m.Made == Made.Research && w.Known.Contains(m.Name)) return "Known"; if (!Unlocked(m.Needs)) return NeedsResearch;
         if (m.Made == Made.Transport && TrucksFull(out var full)) return full; /* the 80 vehicle places */ if (m.Made is Made.Squad or Made.Engineers or Made.MedicTeam or Made.ClearingSquad) { var want = 1 + SquadsPaid(); /* v0.3.4 (v034-garrison, review 4): a place for each squad paid at a line and still being made */ var free = 0; for (var k = 0; k < Infantry && free < want; k++) if (_squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count)) free++; if (free < want) return _mostSquads ??= $"Most squads: {Infantry} of {Infantry}"; }
         if (m.Made == Made.Labourers && HandsAlive() >= WorkerSlots) return MostWorkers;
+        if (m.Made == Made.Craft && at is not null && CraftWhyNot(at) is { Length: > 0 } bay) return bay; // v0310-hangar: an empty bay
         if (m.Pop > 0 && !PopRoom(m.Pop)) return NeedsHomes; // v0.1.2 (economy W1): population is a cap (BattleSim.War.Crews.cs)
         if (m.Made == Made.Officer && !OfficerWanted()) return "Every squad has an officer"; if (m.Made == Made.Plough && PloughWhyNot() is { Length: > 0 } plough) return plough; // BattleSim.War.Plough.cs // hands: refused before the price is taken
         var side = m.At == "hive" ? Side.Bugs : Side.Humans; for (var g = 1; g < WarState.Goods; g++) if (m.Cost[(Good)g] > Stored(side, (Good)g)) return NotEnough[g]; return "";
@@ -613,7 +615,7 @@ public sealed partial class BattleSim
     {
         var at = Head(s, research); if (at < 0) return; var make = s.Queue[at]; var m = _d.Makes[make]; if (research) ResearchSized(); var w = _w!; // v0.3.2 (v032-workers, G20): each research keeps its own progress (Research.cs)
         ref var paid = ref research ? ref w.ResearchPaid[make] : ref s.Paid; ref var part = ref research ? ref w.ResearchPart[make] : ref s.Part;
-        if (!paid) { if (_tick % 10 != 0 || WhyNot(make) != "" || !Pay(s.Side, m.Cost)) return; paid = true; part = 0; if (research && m.Wing is { Length: > 0 }) AgePaid(make); /* v0.3.3 (contract; v033-ages): an age step's landing spot is kept */ } // v0.1.2: its population room is held from now (PopReserved)
+        if (!paid) { if (_tick % 10 != 0 || WhyNot(make, s) != "" || !Pay(s.Side, m.Cost)) return; paid = true; part = 0; if (research && m.Wing is { Length: > 0 }) AgePaid(make); /* v0.3.3 (contract; v033-ages): an age step's landing spot is kept */ } // v0.1.2: its population room is held from now (PopReserved)
         part += Dt / MathF.Max(0.1f, m.Seconds); if (part < 1) return; s.Queue.RemoveAt(at); if (at < s.For.Count) s.For.RemoveAt(at); paid = false; part = 0; float x = s.X - 30, z = s.Z; if (s != w.Ship) MadeAt(s, ref x, ref z); /* v0.3.4 (contract; v034-garrison): in front of a hall's doors */
         if (!research && s.Repeats.Contains(make) && s.Queue.Count < MostQueued) { s.Queue.Add(make); s.For.Add(-1); } // v0.1.2 (ui-build W4; B13 gap 45): it goes round again, and waits at the head while goods are short
         switch (m.Made)
@@ -631,6 +633,7 @@ public sealed partial class BattleSim
             case Made.Transport: RaiseHand(Trade.Trucks, x, z + 10); break;
             case Made.Research: _w!.Known.Add(m.Name); if (m.Wing is { Length: > 0 }) AgeLearnt(make); break; // v0.3.3 (contract; v033-ages): its section falls
             case Made.Plough: RaisePlough(s); break; // BattleSim.War.Plough.cs
+            case Made.Craft: CraftMade(s, m); break; // v0310-hangar: in the bay it was paid for (BattleSim.War.HangarBays.cs)
             case Made.Kit: break; // kit is not made at the ship: a fitting hall fits it (BattleSim.War.Kit.cs)
         }
     }

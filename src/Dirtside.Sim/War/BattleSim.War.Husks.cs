@@ -43,14 +43,14 @@ public sealed partial class BattleSim
     /// <summary>A ruin lies where it fell: in the way (Lies), its low block standing if its kind was solid.</summary>
     private void LieDown(Structure s, BattleData.BuildingData d)
     {
-        s.Lies = true; if (!Solid(d)) return; _g.Stand(RuinBox(d, s), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); _w.CoverVersion++;
+        s.Lies = true; if (!Solid(d)) return; StandBlock(s, d, RuinBox(d, s), true); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); _w.CoverVersion++;
     }
 
     /// <summary>A staying ruin or husk is gone: its block down, nothing in it. Its shadow (if any) is the caller's.</summary>
     private void RuinEnds(Structure s)
     {
         if (!s.Lies) return; s.Lies = false; s.RuinAt = LongFaded; Array.Clear(s.Has); s.Version++; var d = KindOf(s);
-        if (Solid(d)) { _g.Stand(RuinBox(d, s), false, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } _w!.CoverVersion++;
+        if (Solid(d)) { StandBlock(s, d, RuinBox(d, s), false); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } _w!.CoverVersion++;
     }
 
     /// <summary>Place, before a ruin's slot is given again: its block and its shadow go first (no pile: the oldest ruin made room).</summary>
