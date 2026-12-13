@@ -72,7 +72,17 @@ public sealed unsafe class GoreStains : IOpaquePass, IDisposable
     private static void Redraw(Layer l, int x0, int z0, int x1, int z1)
     {
         x0 = Math.Max(x0, l.X0); z0 = Math.Max(z0, l.Z0); x1 = Math.Min(x1, l.X0 + l.Size); z1 = Math.Min(z1, l.Z0 + l.Size); if (x1 <= x0 || z1 <= z0) return;
-        if (l.Count == Rects) { l.Dirty[0] = (l.X0, l.Z0, l.Size, l.Size); l.Count = 1; return; }
+        // v0.3.11 (gore): one that lies inside another is drawn with it. With no place left it joins the one that grows least: the whole layer was wiped and drawn again then, every
+        // stain round the camera in one frame (a barrage digs more than 32 holes), and the drops too small to be remembered were lost everywhere.
+        var least = long.MaxValue; var into = -1;
+        for (var i = 0; i < l.Count; i++)
+        {
+            var o = l.Dirty[i]; var more = (Math.Max(x1, o.X + o.W) - Math.Min(x0, o.X)) * (long)(Math.Max(z1, o.Z + o.H) - Math.Min(z0, o.Z)) - o.W * (long)o.H; if (more < least) { least = more; into = i; }
+        }
+        if (into >= 0 && (l.Count == Rects || least <= 0 || least + l.Dirty[into].W * (long)l.Dirty[into].H <= (x1 - x0) * (long)(z1 - z0)))
+        {
+            var o = l.Dirty[into]; int a = Math.Min(x0, o.X), b = Math.Min(z0, o.Z); l.Dirty[into] = (a, b, Math.Max(x1, o.X + o.W) - a, Math.Max(z1, o.Z + o.H) - b); return;
+        }
         l.Dirty[l.Count++] = (x0, z0, x1 - x0, z1 - z0);
     }
 
@@ -86,6 +96,12 @@ public sealed unsafe class GoreStains : IOpaquePass, IDisposable
             if (l.Placed && nx == l.X0 && nz == l.Z0) continue;
             int ox = l.X0, oz = l.Z0; l.X0 = nx; l.Z0 = nz;
             if (!l.Placed || Math.Abs(nx - ox) >= l.Size || Math.Abs(nz - oz) >= l.Size) { l.Placed = true; l.Count = 0; Redraw(l, nx, nz, nx + l.Size, nz + l.Size); continue; }
+            for (var i = l.Count - 1; i >= 0; i--)
+            {
+                // v0.3.11 (gore): what waits to be drawn is cut to the ground the layer holds now (the rest has left it, and its place in the image is another's).
+                var o = l.Dirty[i]; int x0 = Math.Max(o.X, nx), z0 = Math.Max(o.Z, nz), x1 = Math.Min(o.X + o.W, nx + l.Size), z1 = Math.Min(o.Z + o.H, nz + l.Size);
+                if (x1 <= x0 || z1 <= z0) l.Dirty[i] = l.Dirty[--l.Count]; else l.Dirty[i] = (x0, z0, x1 - x0, z1 - z0);
+            }
             if (nx > ox) Redraw(l, ox + l.Size, nz, nx + l.Size, nz + l.Size); else if (nx < ox) Redraw(l, nx, nz, ox, nz + l.Size);
             if (nz > oz) Redraw(l, nx, oz + l.Size, nx + l.Size, nz + l.Size); else if (nz < oz) Redraw(l, nx, nz, nx + l.Size, oz);
         }
@@ -96,7 +112,7 @@ public sealed unsafe class GoreStains : IOpaquePass, IDisposable
     public void Record(CommandBuffer c, FrameInfo frame)
     {
         if (_tooMany) { foreach (var l in _layers) { l.Count = 0; if (l.Placed) Redraw(l, l.X0, l.Z0, l.X0 + l.Size, l.Z0 + l.Size); } _tooMany = false; _newCount = 0; }
-        LastDrawn = 0; if (_newCount == 0 && _layers.All(l => l.Count == 0)) return;
+        LastDrawn = 0; var any = _newCount > 0; foreach (var l in _layers) any |= l.Count > 0; if (!any) return;
         var at = 0; if (_newCount > 0) { _new.AsSpan(0, _newCount).CopyTo(_drawn.Span); at = _newCount; }
         _g.Bind(c);
         foreach (var l in _layers)

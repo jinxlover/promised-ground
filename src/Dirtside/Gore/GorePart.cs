@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Brutal.VulkanApi;
 using Brutal.VulkanApi.Abstractions;
 using Dirtside.Live;
@@ -23,7 +24,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
     private struct Later { public Stamp Stamp; public int Next; public bool Keep; }
     private struct Bleeder { public int Body; public float Until, Strength, Lift; public bool Spurt, Human; public Vector3 Side; }
     /// <summary>Born (v0.3.1, v031-regroup): the body's first Id; the pieces it sheds are picked by it, as the crowd picks them (CrowdPart.Sheds, Shreds).</summary>
-    private struct Victim { public int Kind, Body, Born; public KindInfo Info; public bool Human; public float Size, Yaw, Time, Worth; public Vector3 At; public uint Shell; public IReadOnlyList<string> Parts; }
+    private struct Victim { public int Kind, Body, Born; public KindInfo Info; public bool Human; public float Size, Yaw, Time, Worth; public Vector3 At; public uint Shell; public ushort Lost; /* v0.3.11: the parts it had lost by this tick (its death may be drawn a frame later, when the rules have stepped on) */ public IReadOnlyList<string> Parts; }
     /// <summary>A man's breakable parts when his files can't be asked (the rules' bits: rifle 0, arm_l 1, arm_r 2, leg_l 3, leg_r 4, head 5; soldier_*.body.json).</summary>
     public static readonly string[] ManParts = ["rifle", "arm_l", "arm_r", "leg_l", "leg_r", "head", "halves"];
     /// <summary>Build 4 (item 6) STAND-IN look numbers: how far round a lifted corpse its lying pieces are taken up with it (m); a drag smear is laid every
@@ -50,8 +51,23 @@ public sealed class GorePart : ILivePart, IOpaquePass
         c.Renderer.Opaque.Add(this); c.Renderer.Before.Add(_stains.Record);
         Array.Fill(_bucket, -1); for (var i = 0; i < Laters; i++) _later[i].Next = i + 1 < Laters ? i + 1 : -1;
         _pieces.Drip = Dripped; _pieces.Struck = Struck; _shells = c.Sim.Kinds.Select(k => k.Looks.Select(Shell).ToArray()).ToArray();
-        foreach (var k in c.Sim.Kinds) if (!k.IsPlace && k.Side == Side.Bugs) _pieces.For(k.Name, k.Parts); // files are read now, not at the first blood
+        // Files are read now, not at the first blood: every bug, and (v0.3.11) every body a man is drawn in. The crowd is made before the gore (LiveRun.Make), so it can say which.
+        var torn = new List<(string, IReadOnlyList<string>)>(); foreach (var k in c.Sim.Kinds) if (!k.IsPlace && k.Side == Side.Bugs) torn.Add((k.Name, k.Parts)); Crowd.CrowdPart.Current?.GoreFiles(torn);
+        foreach (var k in c.Sim.Kinds) if (!k.IsPlace && k.Side == Side.Humans && k.Radius < 1) torn.Add((k.Name, ManParts)); _pieces.LoadAll(torn);
+        MakeReady(typeof(GorePart), typeof(GorePieces), typeof(GoreFluid), typeof(GoreStains), typeof(StainList), typeof(GoreHeights), typeof(Ring<Drop>), typeof(Ring<Web>), typeof(Ring<Puff>), typeof(LiveBuffer<PieceGpu>), typeof(LiveBuffer<Stamp>), typeof(Roll));
         if (Environment.GetEnvironmentVariable("DIRTSIDE_GORE_DEMO") is { Length: > 0 } demo) _demo = new GoreDemo(demo);
+    }
+
+    /// <summary>v0.3.11 (gore): everything the first wound, blast and severed limb need is compiled while the picture is made: .NET compiles a method at its first call, and the first of each
+    /// kind of event took 20 to 40 ms of one frame with it. (The busiest few are marked to be compiled in their fast form at once.)</summary>
+    private static void MakeReady(params Type[] types)
+    {
+        const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.DeclaredOnly | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+        foreach (var t in types)
+        {
+            var of = t.IsGenericType ? t.GenericTypeArguments.Select(a => a.TypeHandle).ToArray() : null;
+            foreach (var m in t.GetMethods(all)) if (!m.IsAbstract && !m.ContainsGenericParameters) if (of is null) RuntimeHelpers.PrepareMethod(m.MethodHandle); else RuntimeHelpers.PrepareMethod(m.MethodHandle, of);
+        }
     }
 
     /// <summary>Shell colour by what it is made of (BUG_INDUSTRY.md), square root of linear, and roughness in the last byte.</summary>
@@ -82,14 +98,16 @@ public sealed class GorePart : ILivePart, IOpaquePass
 
     public void OnTick(LiveContext c)
     {
-        _c = c; if (Level == 0) { FromCrowd(c.Sim.Bodies); /* v031-ragdoll: taken, and dropped */ SalveOnly(c); return; } _goreShown = true;
+        _c = c; if (Level == 0) { FromCrowd(c.Sim.Bodies); /* v031-ragdoll: taken, and dropped */ SalveOnly(c); _wait = _done = 0; return; } _goreShown = true;
+        var watch = System.Diagnostics.Stopwatch.GetTimestamp(); Torn(double.MaxValue); // v0.3.11 (gore): what the last tick left, before the moves below: its carcasses are kept by the bodies' old Ids
         foreach (ref readonly var m in Crowd.MovedNow.Of(c.Sim)) Moved(m.Was, m.Now); // v0.3.1 (v031-regroup): a body moved to another place: what bleeds, slides or lies torn follows it
-        _tick = (long)Math.Round(c.TickTime * ISimView.TicksPerSecond); _now = (float)c.TickTime; var watch = System.Diagnostics.Stopwatch.GetTimestamp(); Look(c);
+        _tick = (long)Math.Round(c.TickTime * ISimView.TicksPerSecond); _now = (float)c.TickTime; Look(c);
         var bodies = c.Sim.Bodies; Table(bodies); var t1 = System.Diagnostics.Stopwatch.GetTimestamp();
         _fluid.Forget(_now - 0.25); Land(_tick); var t2 = System.Diagnostics.Stopwatch.GetTimestamp(); for (var k = Math.Clamp(c.Span, 1, 64); k > 0; k--) _pieces.Tick(); /* v0.3.3 (v033-perf 4a): a 2x/4x batch's flight, a tick at a time */ var t3 = System.Diagnostics.Stopwatch.GetTimestamp(); Bleed(bodies); var t4 = System.Diagnostics.Stopwatch.GetTimestamp(); Slide(bodies); var t5 = System.Diagnostics.Stopwatch.GetTimestamp(); FromCrowd(bodies); // v031-ragdoll: the live ragdolls' pieces handed back
         var war = c.Sim as IWar; foreach (ref readonly var h in c.Sim.Happenings) { if (_demo is not null && h.Kind is not HappeningKind.Ground) continue; if (war is not null && war.Hides(h)) { if (h.Kind == HappeningKind.Death) Unseen(h); continue; } Happen(h, bodies); } // Build 5 (item 14): no blood of what nobody of ours watches
         if (war is not null && c.Due(_tick, 10)) SeenNow(war);
         if (_demo is not null) foreach (var h in _demo.At(_tick)) Happen(h, bodies);
+        Torn(Share);
         if (Crowd.CrowdPart.Current is { } crowd) { foreach (var l in crowd.LiftedNow) Lift(l); foreach (var l in crowd.ShedNow) Shed(l, bodies); }
         var end = System.Diagnostics.Stopwatch.GetTimestamp(); var ms = System.Diagnostics.Stopwatch.GetElapsedTime(watch, end).TotalMilliseconds; _tickMs += ms; _ticks++; _worstTick = Math.Max(_worstTick, ms);
         // v0.3.3 (v033-perf 4b): where the tick goes, for the owner's measuring run (measuring only)
@@ -152,7 +170,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
 
     private void Look(LiveContext c)
     {
-        _focus = new Vector2((float)(c.Camera.Focus.X + c.OriginX), (float)(c.Camera.Focus.Z + c.OriginZ)); _view = c.Camera.ViewWidthMetres; _ground.Centre(_focus.X, _focus.Y);
+        _focus = new Vector2((float)(c.Camera.Focus.X + c.OriginX), (float)(c.Camera.Focus.Z + c.OriginZ)); _view = c.Camera.ViewWidthMetres; _ground.Now = _tick; _ground.Centre(_focus.X, _focus.Y);
     }
 
     private int Index(int id)
@@ -198,10 +216,10 @@ public sealed class GorePart : ILivePart, IOpaquePass
                 var v = new Victim
                 {
                     Kind = kind, Info = info, Human = human, Size = human ? 0.8f : info.Height / 1.3f, Yaw = i >= 0 ? bodies[i].Yaw : h.Other * 0.01f, At = new Vector3(x, _ground.At(x, z) + up, z), Time = _now + h.At * Tick,
-                    Worth = Worth(x, z), Body = h.Body, Born = i >= 0 && bodies[i].Born != 0 ? bodies[i].Born : h.Body, Shell = shells.Length == 0 ? 0 : shells[Math.Min(look, shells.Length - 1)], Parts = info.Parts,
+                    Worth = Worth(x, z), Body = h.Body, Born = i >= 0 && bodies[i].Born != 0 ? bodies[i].Born : h.Body, Shell = shells.Length == 0 ? 0 : shells[Math.Min(look, shells.Length - 1)], Parts = info.Parts, Lost = i >= 0 ? bodies[i].PartsLost : (ushort)0,
                 };
                 if (human) { v.Parts = Crowd.CrowdPart.Current?.PartsOf(kind) ?? ManParts; if (Crowd.CrowdPart.Current?.CoatOf(kind, h.Body) is { } coat) v.Shell = Pack(coat, 0.85f); }
-                if (h.Kind == HappeningKind.Hit) Hit(v, h); else if (h.Kind == HappeningKind.PartOff) PartOff(v, h); else Death(v, h);
+                if (h.Kind == HappeningKind.Hit) Hit(v, h); else if (h.Kind == HappeningKind.PartOff) PartOff(v, h); else if (h.Size < 0.35f || human || _wait >= _waiting.Length) Death(v, h); else _waiting[_wait++] = (v, h);
                 break;
             }
             case HappeningKind.Blast when Level == 2:
@@ -275,6 +293,20 @@ public sealed class GorePart : ILivePart, IOpaquePass
     /// <summary>v0.3.3 (v033-bomber): a kind that flies (its wings are parts 12 and 13, BattleSim.Muster.cs).</summary>
     private static bool Flyer(KindInfo info) => info.Parts.Count > 13 && info.Parts[12] == "wing_l";
 
+    /// <summary>v0.3.11 (gore): bugs torn open this tick whose blood is still to be thrown. Each asks the ground some two thousand times, about a tenth of a millisecond; a shell among a
+    /// hundred was ten of them in one frame. So the tick and each frame after it do what fits in <see cref="Share"/> ms, and the next tick does the rest first. Every drop, stain and piece
+    /// carries its own moment of birth, so one thrown a frame later is where it would have been.</summary>
+    private readonly (Victim V, Happening H)[] _waiting = new (Victim, Happening)[1024]; private int _wait, _done; private const double Share = 2.5;
+    private void Torn(double most)
+    {
+        if (_wait == 0) return; var from = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (_done < _wait)
+        {
+            ref var w = ref _waiting[_done++]; w.V.Worth = Worth(w.V.At.X, w.V.At.Z); Death(w.V, w.H); if (Ms(from, System.Diagnostics.Stopwatch.GetTimestamp()) >= most) break;
+        }
+        if (_done < _wait) return; Array.Clear(_waiting, 0, _wait); _wait = _done = 0; /* no part list of a battle gone is held */
+    }
+
     private void Death(in Victim v, in Happening h)
     {
         // Many in one tick share the air: fewer sheets and strings each, or a shell among a hundred makes a hedge.
@@ -319,7 +351,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         // Build 4 (item 6, "more dismemberment"): the limbs that fly are the ones the crowd leaves off the body, so none is drawn twice. Opened (0.35-0.8): the legs and
         // arms it sheds, more the harder it was torn. Torn apart (over 0.8): at Full the crowd takes the whole body away and the animal flies part by part; at Less its
         // trunk stays and only its limbs and head fly.
-        var gone = torn > 0.8f; var parts = v.Info.Parts.Count; var lost = Index(v.Body) is var bi and >= 0 ? _c.Sim.Bodies[bi].PartsLost : (ushort)0;
+        var gone = torn > 0.8f; var parts = v.Info.Parts.Count; var lost = v.Lost;
         if (!gone || Level < 2)
         {
             var off = v.Body < 0 ? 0 : gone ? Crowd.CrowdPart.Shreds(v.Born, parts) : 0;
@@ -497,6 +529,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         _fluid.Drops.Add(new Drop { From = from, Birth = start, Speed = speed, Life = life, Radius = r, Drag = drag, Chance = _roll.Unit(), Human = 2 }, start + life);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Spray(Vector3 at, Vector3 dir, float spread, int count, float slow, float fast, float small, float big, float time, bool human)
     {
         var axis = Vector3.Normalize(dir + new Vector3(0, 1e-4f, 0));
@@ -512,6 +545,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
     }
 
     /// <summary>What a drop leaves where it lands: round when it falls steeply, long when it comes in flat.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Splash(Vector3 from, Vector3 speed, float drag, float r, float start, float life, bool human)
     {
         var p = GoreFluid.At(from, speed, drag, life); var v = GoreFluid.SpeedAt(speed, drag, life); var flat = new Vector2(v.X, v.Z); var l = flat.Length(); var fall = MathF.Max(-v.Y, 0.5f); var stretch = Math.Clamp(1f + 0.75f * l / fall, 1f, 4.5f);
@@ -519,6 +553,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         Put(new Stamp { X = p.X, Z = p.Z, Radius = wide, Birth = start + life, Along = (l > 1e-3f ? flat / l : Vector2.UnitX) * stretch, Amount = kind == StampKind.Drop ? 0.55f : 0.75f, Code = Code(kind, human) }, wide > 0.06f || _roll.Chance(0.2f));
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void String(Vector3 at, Vector3 slow, Vector3 reach, float width, float time, float life, bool human, float drag = 0.35f)
     {
         var across = Vector3.Normalize(Vector3.Cross(reach, _roll.Ball()) + new Vector3(1e-4f, 0, 0)); _fluid.Strings.Add(new Web { From = at, Birth = time, Speed = slow, Life = life, Reach = reach, Drag = drag, Side = across * reach.Length() * (drag < 0.2f ? 0.12f : _roll.Range(0.15f, 0.5f)), Width = width, Chance = _roll.Unit(), Human = human ? 1 : 0, Tear = 1 }, time + life);
@@ -530,6 +565,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Sheet(Vector3 at, float around, Vector3 push, float power, float r, float time)
     {
         var rise = _roll.Range(0.30f, 1.15f); var o = new Vector3(MathF.Cos(around) * MathF.Cos(rise), MathF.Sin(rise), MathF.Sin(around) * MathF.Cos(rise));
@@ -568,6 +604,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
     // Build 5 (liquid-look W3, U 3D): the stamps that pretended to be pools welling up and runs trickling downhill are gone. Pools, runs and rivers are now the liquid itself,
     // with its real volume (the rules' Earth.Liquid, drawn by Liquid/LiquidPart.cs); spray, splats, smears and drops stay here as stains.
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Put(in Stamp s, bool keep)
     {
         var tick = (long)MathF.Ceiling(s.Birth * ISimView.TicksPerSecond); if (tick <= _tick) { _stains.Add(s, keep); return; }
@@ -577,6 +614,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
 
     /// <summary>The stains due at this tick are laid. v0.3.3 (v033-perf 4b): and those of every tick since the last call (ticks shown to the picture two or more at a time, in
     /// fast time and at 2x and 4x, left a skipped tick's stains waiting a whole turn of the buckets, 12.8 s).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Land(long tick)
     {
         var from = _landed < 0 || tick <= _landed ? tick : Math.Max(_landed + 1, tick - Buckets + 1); _landed = tick;
@@ -622,6 +660,7 @@ public sealed class GorePart : ILivePart, IOpaquePass
         // Stains and mist lie over every solid thing, so this pass comes last whoever was made after it.
         if (c.Renderer.Opaque[^1] != this) { c.Renderer.Opaque.Remove(this); c.Renderer.Opaque.Add(this); }
         if (Level == 0 && _fluid.Drops.Live == 0) { _fluid.Frame(c.Renderer.Sun.Direction); return; } // v0.3.1 (v031-medbug): at none, only while salve flies (SalveOnly); the shadows still learn it is gone
+        if (Level > 0) Torn(Share);
         if (first) { _tickMs = _worstTick = 0; _ticks = 0; } // time what is watched, not the run-up
         _ground.Fill(first ? 4000 : 0.15); _stains.Centre(_focus.X, _focus.Y);
         _g.Params.Span[0] = new GoreParams
