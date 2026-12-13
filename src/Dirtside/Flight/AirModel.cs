@@ -85,6 +85,6 @@ internal sealed class AirModel
 
     private static string? Text(JsonElement e, string key) => e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     private static float F(JsonElement e, string key, float or) => e.TryGetProperty(key, out var v) ? v.GetSingle() : or;
-    private static Vector3 V(JsonElement e) => new(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle());
+    internal static Vector3 V(JsonElement e) => new(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle());
     private static Vector3[] Points(JsonElement e, string key) => e.TryGetProperty(key, out var v) ? [.. v.EnumerateArray().Select(V)] : [];
 }
