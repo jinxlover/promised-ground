@@ -57,6 +57,7 @@ One implementation each, in your own file. A Cover or a Lift never gets a place 
 - **picture:** the big bomb is in the ground 2.5 s without being in `CopyRounds`: only a small hole shows. After one of two passes the hooks are drawn empty until it stands at home: the view says the load, not the passes. `Doors` opens for the big bomb.
 - **sound:** Shot What 22 (30 mm, one each round, as the Sky gun's), Blast What 23 to 28, clouds of What 26 as a smoke shell's. `PlaySound` still ends a rocket on What 10 only.
 - **hand:** the words above are what the rules answer.
+- **icons:** `call.strike` and the nine `load.` pictures aren't on the sheet of this branch yet.
 
 ## Report lines (files of others)
 - `WarView.cs`, `Orders.cs`, `View.cs`: nothing. `V0310Data.cs`, `craft.json`, `settings.json`: `vsBuildings`, the cannon's kg. `war.json`: the row `strike`, last of `calls`.

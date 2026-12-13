@@ -332,7 +332,7 @@ public sealed partial class BattleSim
                     if ((_tick + k) % ISimView.TicksPerSecond != 0) break; s.Call = 0; var can = CanFly(k, s.Load); s.Call = line.Serial; if (can) { if (!SentTo(k, line, from)) s = default; break; }
                     var b = BayOf(k); var waited = now - s.Since; if (b < 0 || waited > 5 && !HasOn(c, s.Load) && _bays[b].Want != s.Load || waited > 60 && _bays[b].State == BayState.Waiting || waited > 240) s = default; break; // its hangar is gone, the player fixed another load, or it can't be done
                 }
-                case StrikeLeg.Leaves: if (aloft) { s.Leg = StrikeLeg.Comes; s.Since = now; } break;
+                case StrikeLeg.Leaves: if (aloft) { s.Leg = StrikeLeg.Comes; s.Since = now; } else if (c.Goes == CraftGoes.Nowhere && c.Doing != CraftDoing.Rolling) { s = default; StaysHere(k, CraftWhy.StripCut); } break; // it stands there with no way to go: the line isn't kept waiting for it
                 case StrikeLeg.Comes:
                     if (c.Doing == CraftDoing.Climbing || c.Breaks != 0) break; if (c.Aim is not (CraftAim.Go or CraftAim.Circle) || Dist(c.AimX, c.AimZ, from.X, from.Y) > 5) SendCraft(k, from.X, from.Y);
                     if (now - s.Since > MathF.Max(60, _d.Craft.Hold)) { var why = line.Waits || line.Mark <= 0 ? CraftWhy.Unseen : CraftWhy.NoWayIn; LeavesLine(k); HomeCraft(k, why); break; }
