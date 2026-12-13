@@ -394,9 +394,9 @@ public sealed unsafe class GpuContext : IDisposable
     /// wrote for it (<see cref="UploadBuffer"/>) are copied to the card first, in the same submit, behind a barrier that also keeps this
     /// frame's work from starting before the last frame's is done. <paramref name="sync"/> ties the submit to a swapchain image.
     /// v0.3.11 (card): <paramref name="show"/> is what touches that image (the finished picture copied into the window, the panels over it), in commands of its own, and
-    /// only they wait for the image. Before, the whole frame waited: a card waits at the start of the commands whatever stage is named, and the frame's first
-    /// copies and clears are that stage anyway. So the card stood idle until the screen gave an image back and only then began the 16 to 30 ms picture, and a
-    /// picture a little over one refresh took two. Now the picture is drawn meanwhile. Without a sync it is recorded after the rest, as before.
+    /// only they wait for the image. Before, the whole frame could wait: the stage named is transfer, and the frame's first copies and clears are that stage. Then the card
+    /// stands idle until the screen gives an image back and only then begins the picture, and a picture a little over one refresh takes two. (Read, not measured.)
+    /// Now the picture is drawn meanwhile. Without a sync it is recorded after the rest, as before.
     /// </summary>
     public void SubmitFrame(Action<CommandBuffer> record, PresentSync? sync, Action<CommandBuffer>? show = null)
     {
@@ -446,8 +446,9 @@ public sealed unsafe class GpuContext : IDisposable
 
     // v0.3.11 (card): one-off work handed over with the next submit instead of waited for (Soon).
     private readonly List<(Action<CommandBuffer> Record, Action After)> _soon = []; private long _soonBytes;
-    /// <summary>The most bytes <see cref="Soon"/> keeps waiting for the next submit; more than that (loading) is done at once, so it never piles up.</summary>
-    private const long MostSoon = 16L << 20;
+    /// <summary>The most bytes <see cref="Soon"/> keeps waiting for the next submit; more than that (loading) is done at once, so it never piles up. Above one lot of ray meshes
+    /// with its whole scratch block (<see cref="Blas.ScratchBlock"/>, 32 MB): a kind of body first seen in a war brings some 200 posed meshes at once.</summary>
+    private const long MostSoon = 48L << 20;
 
     /// <summary>
     /// v0.3.11 (card): one-off work that fills something new (a model first seen in the middle of a war: its points, its ray meshes). With a frame on the card it is recorded
@@ -457,18 +458,19 @@ public sealed unsafe class GpuContext : IDisposable
     /// </summary>
     /// <param name="bytes">Roughly how much memory the work keeps until it is done.</param>
     /// <param name="after">Frees what only the work needed; called once the card has finished it.</param>
-    public void Soon(long bytes, Action<CommandBuffer> record, Action after)
+    /// <param name="file">Filled in by the compiler, with <paramref name="member"/>: who asked, for the log when it has to wait after all.</param>
+    public void Soon(long bytes, Action<CommandBuffer> record, Action after, [CallerFilePath] string file = "", [CallerMemberName] string member = "")
     {
         if (!AnyInFlight || _recordingFrame || _recordingOneOff || _soonBytes + bytes > MostSoon)
         {
-            try { SubmitAndWait(record); } finally { after(); }
+            try { SubmitAndWait(record, null, file, member); } finally { after(); }
             return;
         }
         _soon.Add((record, after)); _soonBytes += bytes;
     }
 
     /// <summary>v0.3.11 (card): what <see cref="Soon"/> still holds is done now. Before anything it may fill is thrown away.</summary>
-    public void FinishSoon() { if (_soon.Count > 0 && !_recordingFrame && !_recordingOneOff) SubmitAndWait(_ => { }); }
+    public void FinishSoon([CallerFilePath] string file = "", [CallerMemberName] string member = "") { if (_soon.Count > 0 && !_recordingFrame && !_recordingOneOff) SubmitAndWait(_ => { }, null, file, member); }
 
     /// <summary>The waiting work into the submit's first commands (<see cref="Uploads.Record"/>, after its copies). What it needed goes when that submit has finished.</summary>
     internal void RecordSoon(CommandBuffer commands)
