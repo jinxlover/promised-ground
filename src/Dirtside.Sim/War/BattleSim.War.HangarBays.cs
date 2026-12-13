@@ -173,7 +173,6 @@ public sealed partial class BattleSim
             case CraftGoes.Lane:
             {
                 StripFrom(t, apron.X, apron.Y, out var line, out _, out _); LanePlace(s, side, line, out to.X, out _, out to.Y); if (Dist(c.X, c.Z, to.X, to.Y) >= 0.5f) { if (!LaneSound(s, side, PieceAt(t, at), n)) { GoesAside(ref c, s); return; } break; } // a hole: it waits on the shoulder, where those who leave can pass it, and comes back when it is filled (GoIn)
-               
                 if (CraftAt(_bays[h * 2 + 1 - c.Bay].Craft) is var j and >= 0 && _craft[j].Goes is CraftGoes.Apron or CraftGoes.Back) return; c.Goes = CraftGoes.Apron; return; // one at a time turns on an apron
             }
             case CraftGoes.Apron: to = apron; if (Dist(c.X, c.Z, to.X, to.Y) < 0.5f) { c.Goes = CraftGoes.Back; return; } break;
@@ -194,7 +193,7 @@ public sealed partial class BattleSim
         var s = StripAt(c.Strip); if (s < 0) { StopsHere(ref c); return; } ref readonly var t = ref _strips[s]; StripFrom(t, c.X, c.Z, out var at, out var aside, out var length); var lane = InLane(t, c, aside); if (!lane && MathF.Abs(aside) >= ClearOf(c) - 0.6f) { StopsHere(ref c); return; }
         var side = lane ? MathF.Sign(aside) : t.Right == 0 ? 1 : t.Left == 0 ? -1 : aside < 0 ? -1 : 1; var apart = CraftKindOf(c).Long + 4; var most = MathF.Max(1, length - 1); at = Math.Clamp(at, 1, most); Vector2 to = default;
         var laned = (side > 0 ? t.Right : t.Left) != 0; StripRun(t, out var run, out _); var link = (t.Open & 2) != 0 ? MathF.Max(LinkAt, run) : run + _d.Airstrip.Full;
-        for (var m = 0; m < 10; m++) { var metre = MathF.Min(at + m * apart, most); if (laned && metre < most && MathF.Abs(metre - link) < apart) continue; StripPlace(t, metre, side * ClearOf(c), out to.X, out _, out to.Y); if (!CraftStands(k, to.X, to.Y, apart)) break; }
+        for (var m = 0; m < 10; m++) { var metre = MathF.Min(at + m * apart, most); if (laned && metre < most && MathF.Abs(metre - link) < apart) continue; StripPlace(t, metre, side * ClearOf(c), out to.X, out _, out to.Y); if (!CraftStands(k, to.X, to.Y, apart) && !WreckAt(to.X, to.Y, 5)) break; }
         if (!InItsWay(k, to.X, to.Y)) TaxiCraft(k, to.X, to.Y);
     }
 

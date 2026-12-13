@@ -547,7 +547,7 @@ A strip and a hangar are named by their building's Number. **A body's Id can be 
   drops the order without a word. The gate doesn't look whether a `dir` makes sense for that row or job: the rules do.
 - A Medic team goes aboard by `Move` with `what` 2 onto the aircraft, as onto a truck. The gate lets it through as it is.
 - A hangar is put down with `Build`, anywhere near the long side of a strip: the rules move it to the piece it snaps to. The question before it (`CanBuild`) answers with that place (`BuildGuess.Snapped`, SnapX, SnapZ, SnapYaw), also when it says no.
-- Making an aircraft: `Make` (with `force`: keep making it) and `Unmake` at the hangar, as at any building with a line. Taking down a strip or a hangar: `Deconstruct`; refused for a hangar with an aircraft in it, on its way in, or being made there.
+- Making an aircraft: `Make` (with `force`: keep making it) and `Unmake` at the hangar, as at any building with a line. Taking down a strip or a hangar: `Deconstruct`; refused for a hangar with an aircraft in it, on its way in, or being made there, and for a strip with a hangar beside it or a Sparrow that stands at it or comes home to it.
 
 **Frame section 11 Craft** (`Sec.Craft`). A packer list of `CraftView` at the frame's tick, **whole, in every frame while there is one;** no section: no aircraft. At most 64 (the rules' list).
 A section and not a panel, because panels go at most `match.panelsPerSecond` times a second: 40 m apart for what flies 120 m/s.
