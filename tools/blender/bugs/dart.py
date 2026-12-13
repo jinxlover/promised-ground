@@ -35,7 +35,7 @@ def shaft(prof, length, z0, amp=.006, tip=.90, tipw=.05, red=None, stripw=.050, 
 
 def pit(B, name, p, n, share, r=.031):
     """A heat pit at the tip: the Snuffer's own bowl, smaller."""
-    n = unit(A(*n)); e1 = unit(A(1, 0, 0) - n * n[0]); e2 = np.cross(n, e1); rr = curve([0, .25, .42, .56, .75, 1], A(1.95, 1.48, 1.14, .88, .60, 0) * r); hh = curve([0, .25, .42, .56, .75, 1], A(-.016, .009, .020, .017, .006, .003))
+    n = unit(A(*n)); e1 = unit(A(1, 0, 0) - n * n[0]); e2 = np.cross(n, e1); rr = curve([0, .25, .42, .56, .75, 1], A(1.95, 1.48, 1.14, .88, .60, 0) * r); hh = curve([0, .25, .42, .56, .75, 1], A(-.016, .009, .021, .018, .0115, .0105))
     def f(U, V): th = U * 2 * np.pi; return p + e1 * (np.cos(th) * rr(V))[..., None] * 1.25 + e2 * (np.sin(th) * rr(V))[..., None] + n * hh(V)[..., None], dict(t=V, u=U, fu=th * r, fv=V * r * 2, tip=1.0, dry=ss(.52, .63, V))
     put(B, name, Surf(f), "wax", [((0, .25, .42, .56, .75, 1), 10), ((.1, .42, .7, 1), 6)], share, 2.0)
 
@@ -103,10 +103,10 @@ def spent(_):
         return np.stack([s * LT + rag, np.sin(th) * R * 1.04, zc - sg + np.cos(th) * R * .97], -1), dict(t=s, u=U, fu=th * .095, fv=s * LT, red=np.clip(.55 * ss(.06, .0, s) + .55 * (1 - o * 1.0), 0, 1), salt=np.clip(.35 + .75 * ss(.4, 1, s), 0, 1), dry=(1 - o * 1.0) * ss(.80, 1, V))
     put(B, "stalk", Surf(tube), "wax", [((0, .05, .14, .35, .55, .68, .74, .80, 1), 13), ((0, .2, .55, .74, 1), 7)], None, 1.1); s = None
     for i in range(6):                                            # the peels
-        an = 2 * np.pi * (i + .5) / 6; o = A(0, np.sin(an), np.cos(an)); b = A(LT - .03, 0, zc - .02) + o * R0 * .92; LP = rn.uniform(.62, .90); out = rn.uniform(.55, 1.0); g = lambda q: A(q[0], q[1], max(q[2], .022 + .012 * rn.random()))
-        pts = [b, g(b + A(LP * .35, 0, 0) + o * .10 * out), g(b + A(LP * .62, 0, 0) + o * .30 * out - A(0, 0, .03)), g(b + A(LP * .62, 0, 0) + o * .46 * out - A(0, 0, .07)), g(b + A(LP * .42, 0, 0) + o * .52 * out - A(0, 0, .10))]
+        an = 2 * np.pi * (i + .5) / 6; o = A(0, np.sin(an), np.cos(an)); b = A(LT - .03, 0, zc - .02) + o * R0 * .92; LP = rn.uniform(.66, .95); out = rn.uniform(.55, 1.0); g = lambda q: A(q[0], q[1], max(q[2], .022 + .012 * rn.random()))
+        Rc = LP / rn.uniform(3.0, 4.2); pts = [g(b + (A(1, 0, 0) * np.sin(q) + o * (1 - np.cos(q)) * out) * Rc * (1 - .10 * q) - A(0, 0, .10) * (q / 3.6) ** 2) if q else b for q in np.linspace(0, 3.5, 7)]   # curled back on itself, lying where it meets the ground
         raw = loft(pts, curve([0, .3, .7, 1], A(.013, .012, .009, .004)), curve([0, .25, .6, .9, 1], A(.054, .070, .064, .042, .010)), up=np.cross(A(1, 0, 0), o), caps=(.03, .03), power=1.4); nm = f"peel_{i}"
-        put(B, nm, Surf(lambda U, V, raw=raw: (lambda r: (r[0], dict(r[1], tip=.8 * ss(.80, 1, V), red=.45 * ss(.1, .4, U) * ss(.9, .6, U) * ss(.9, .5, V), salt=.95 * ss(.05, .5, V))))(raw.f(U, V))), "wax", [((0, .15, .32, .5, .68, .85, 1), 7), ((0, .4, .75, 1), 4)], s, 1.0); s = s or nm
+        put(B, nm, Surf(lambda U, V, raw=raw: (lambda r: (r[0], dict(r[1], tip=.8 * ss(.80, 1, V), red=.45 * ss(.1, .4, U) * ss(.9, .6, U) * ss(.9, .5, V), salt=.95 * ss(.05, .5, V))))(raw.f(U, V))), "wax", [((0, .12, .26, .40, .54, .68, .82, 1), 7), ((0, .4, .75, 1), 4)], s, 1.0); s = s or nm
     for n, sg in (("l", 1), ("r", -1)): sac(B, "sac_" + n, (.44, sg * .070, zc - .02), (.22, .050, .060), None if sg > 0 else "sac_l", shrunk=1.0)
     s = None
     for i, an in enumerate((.9, 2.3, 5.4)): fin(B, f"fin_{i}", an, .80, zc - .015, .50, .26, (.20, .34, .12)[i], .088, s, curl=.06); s = s or "fin_0"

@@ -466,7 +466,7 @@ def check_model(name, js, binary, lib, textures=TEXTURES, vehicle_folder=None):
                 continue
             label = f"own.{oset}" + (f" ({state} parts)" if state else "")
             # A bug's left and right limbs, its spikes and its torn pieces share islands on purpose.
-            if uv_area > 1.02 and body_of(name) not in BODY_BUDGET:
+            if uv_area > 1.02 and body_of(name) not in BODY_BUDGET and not name.startswith(("held_dart", "round_dart")):  # v0.3.10: a dart's fins, leaves and peels share theirs too (bugs/dart.py)
                 problems.append(f"{label}: UV area {uv_area:.2f} of the 0..1 square: islands overlap "
                                 "(own sets need a unique unwrap)")
             if floor and w and area > 0:

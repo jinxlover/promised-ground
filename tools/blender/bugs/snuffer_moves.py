@@ -50,6 +50,7 @@ def clips(an, only):
                     if name == "die": lift(P, i, .62 * fly * c * 2 + (-.16, .03, .10, -.14)[i - 1] * end, yaw=((.62, .16, -.06, -.50)[i - 1]) * end + .05 * S_(t * 31 + i) * fly, bend=(.10, -.06, .08, .02)[i - 1] * end)
                     else: lift(P, i, .50 * fly * c * 2 + (.10, .30, .08, .22)[i - 1] * end, yaw=(-.30 + .16 * i * .6) * end + .06 * S_(t * 29 + i) * fly, bend=(.14, .05, .18, .08)[i - 1] * end)
             else:
+                if name == "emerge": P.pos = P.pos - A(0, 0, .45 * (1 - ss(.02, .22, u)))                                                       # deeper at first: the lying stalks' tips reach over its head
                 amp = .05 * np.sin(np.pi * u)
                 for i in N4: P.add(f"stalk_{i}_a", (0, -amp * (1 + S_(t * 30 + i * 1.7)) * .5, .3 * amp * S_(t * 23 + i)))
             return P

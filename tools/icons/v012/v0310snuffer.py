@@ -26,8 +26,9 @@ def icons(k):
 
     def mark_dart(p):
         stalk(p, 64, 4, 92, 17)
-        for y in (36, 54): p.line([(50, y), (78, y)], WAX_D, 4, ink=False)
-        p.line([(64, 32), (64, 76)], RED, 5, ink=False); cup(p)
+        for y in (46, 62): p.arc(64, y - 22, 22, 55, 125, WAX_D, 4)                                                                # its growth rings, curved round it
+        for s in (-1, 1): p.disc(64 + s * 8, 24, 3.4, (20, 14, 12), lit=False)                                                     # the two dry pits
+        cup(p)
 
     def mark_dart_grow(p):
         for a, b in (((47, 70), (47, 30)), ((81, 70), (81, 30)), ((47, 30), (64, 6)), ((81, 30), (64, 6))):                        # the stalk to come, in dashes

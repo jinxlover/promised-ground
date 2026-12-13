@@ -20,7 +20,7 @@ HX, STEM, BEND = -1.36, .90, .40                                  # where the st
 hz = lambda y: 1.86 - .125 * (abs(y) / .75) ** 2                  # the hinges' heights: they follow the back's low curve
 CUP = .86                                                         # the dart's seat, along the stem
 HOW = dict(ts=1.75, walk=(1.4, .933, .64, .095), run=(2.6, .667, .50, .115), bob=.026, kind="claw", roll=.95)   # heavy.py's gait numbers (bodies.json walk 1.4, run 2.6 m/s)
-LOOK = dict(finish.LOOKS); LOOK["plain"] = LOOK["copper"] = ([.135, .064, .030], .52, .18, [.52, .38, .24])       # always copper-fed: dark brown shell; the green is in the texture (paint.py verdigris)
+LOOK = dict(finish.LOOKS); LOOK["plain"] = LOOK["copper"] = ([.070, .032, .016], .50, .20, [.50, .37, .24])       # always copper-fed: dark brown shell; the green is in the texture (paint.py verdigris)
 
 def build():
     B = Bug("bug_snuffer", S_, ((1.0, 1.10), (1.25, 1.20), (1.30, 1.40))); g = B.rig; B.band = 1.9; B.looks = LOOK; B.extra = [f"stalk_{i + 1}" for i in range(4)]
@@ -82,7 +82,7 @@ def pads(B):
     """Short thick forelimbs, each ending in a broad blunt pad with three stub claws: they tread salt and spores into the ash."""
     n = "arm_l"; s0, s1, s2 = A(1.08, .42, .82), A(1.34, .66, .74), A(1.72, .72, .50); upr, f, up = upper(B, n, s0, s1, s2, .145, .125); k = dict(both=True, part=n); B.by(n + "_upr").attr["verd"] = B.by("arm_r_upr").attr["verd"] = .8
     d = unit(A(.50, .03, -.86)); q1 = s2 + d * .26; lat = unit(np.cross(A(0, 0, 1), d)); fw = np.cross(lat, A(0, 0, 1)) * 1.0; fw = fw if fw[0] > 0 else -fw
-    B.add(n + "_fore", loft([s2 - d * .05, s2 + d * .12 + up * .02, q1], even(A(.105, .100, .088, .110)), even(A(.112, .108, .096, .115)), caps=(.08, .04), keels=[(0, .2, .04)], power=1.7), "horn", n + "_c", [((0, .25, .6, .9, 1), 8), ((0, .5, 1), 5), ((0, 1), 4)], red=.3, salt=.40, **k)
+    B.add(n + "_fore", loft([s2 - d * .05, s2 + d * .12 + up * .02, q1], even(A(.105, .100, .088, .110)), even(A(.112, .108, .096, .115)), caps=(.08, .04), keels=[(0, .2, .04)], power=1.7), "horn", n + "_c", [((0, .25, .6, .9, 1), 8), ((.04, .5, .97), 5), ((.06, .97), 4)], red=.3, salt=.40, **k)
     c = q1 + A(.05, 0, -.075); ax = np.stack([fw, lat, A(0, 0, 1)])
     def pad(U, V):
         th = U * 2 * np.pi; ph = V * np.pi; x, y, z = np.cos(ph), np.sin(ph) * np.cos(th), np.sin(ph) * np.sin(th); sq = (np.abs(x) ** 3 + np.abs(y) ** 3 + np.abs(z) ** 2.2) ** (-1 / 2.8); low = np.where(z < 0, .55, 1.0)
@@ -130,7 +130,7 @@ def stem(B, i, y):
         rings = .0075 * np.sin(s * 46) * ss(.10, .3, s) * ss(1, .85, s); slit = sum(np.exp(-((s - .735) / .050) ** 2 - ((np.abs(((U - .5 - q + .5) % 1) - .5)) / .022) ** 2) for q in (.25, -.25, .085, -.085, .40, -.40)); R = np.where(o, R + rings + .010 * np.exp(-((s - .735) / .075) ** 2) - .022 * slit * 1.0, R - .030 - .016 * ss(1, .80, s)); e = np.where(o, np.sqrt(np.clip(s / .05, .02, 1)), 1.0)
         inner = ss(.70, .735, V); P = H + np.stack([x, np.sin(th) * R * e, np.cos(th) * R * e], -1)
         return P, dict(t=s, u=U, fu=th * .13, fv=s * STEM, pale=np.clip(.34 * ss(.80, .97, s) * (1 - inner) + .10, 0, 1), red=np.clip(.85 * ss(.34, .04, s) + .9 * inner, 0, 1), suture=np.where(o, np.clip(slit, 0, 1) * 1.15, 0), seam=ss(.86, 1, np.sin(s * 46 + 3.6)) * .75 * (1 - inner), salt=np.clip(.62 * np.exp(-((s - .76) / .10) ** 2) + .46 * ss(.93, 1, s) + .14, 0, 1) * (1 - inner * .8), dry=inner * ss(.74, .90, V) * .6)
-    B.add(f"{part}_stem", Surf(f), "horn", wt, [((0, .05, .12, .20, .28, .34, .42, .48, .54, .60, .66, .70, .72, .80, 1), 15), ((0, .10, .28, .42, .60, .70, .74, 1), 9), ((0, .30, .68, .72), 6)], share=sh("stem"), dens=1.35, verd=.75, **kw)
+    B.add(f"{part}_stem", Surf(f), "horn", wt, [((0, .05, .12, .20, .28, .34, .42, .48, .54, .60, .66, .70, .72, .80, 1), 15), ((0, .10, .28, .42, .60, .70, .74, 1), 9), ((.07, .30, .68, .72), 6)], share=sh("stem"), dens=1.35, verd=.75, **kw)
     B.add(f"{part}_floor", ball(H + A(STEM * .72, 0, 0), (.03, .105, .105)), "joint", b, [(4, 8), None, None], share=sh("floor"), dens=.7, **kw)     # the cup's wet bottom
     for q in range(5):                                            # five pale grips that hold the dart's foot
         th = 2 * np.pi * (q + .5) / 5; o = A(0, np.sin(th), np.cos(th)); p = H + A(STEM * .90, 0, 0) + o * .140; nm = f"{part}_grip{q}"; pts = [p - A(.05, 0, 0), p + A(.06, 0, 0) + o * .030, p + A(.145, 0, 0) + o * .012, p + A(.215, 0, 0) - o * .030]

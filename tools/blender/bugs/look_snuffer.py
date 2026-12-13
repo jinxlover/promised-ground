@@ -85,8 +85,8 @@ for st in SETS:
         for i, (d, t_, w_) in enumerate((((.25, -1, .9), (0, -.4, .3), 3.3), ((.6, -1, .35), (1.0, -.1, .45), 1.1), ((-.8, -.8, .4), (-1.0, -.2, .45), 1.1), ((.5, -1, .8), (-.1, -1.75, .1), 2.2))): shoot(sc, t_, d, 20, w_, T(i), (RES, int(RES * .72))); f.append(T(i))
         grid(f, 2, os.path.join(OUT, f"snuffer{tag}_dart.png"))
     if st == "size":
-        sc = new_scene(**dict(DAY, size=14)); stand("bug_porter", (3.2, 5.6), -60, ("walk", .3)); stand("soldier_rifle", (2.6, 3.4), -60); stand(name, (0, 0), -60, ("aim", 0)); stand(name, (-2.2, -5.2), -60, ("walk", .2)); stand("bug_censer", (3.4, -7.8), -60, ("idle", 0)); stand("bug_bier", (-7.6, 5.0), -60, ("idle", 0))
-        shoot(sc, (-1.2, -.6, 1.6), (.75, -.75, .45), 60, 21, os.path.join(OUT, f"snuffer{tag}_size.png"), (1800, 900)); print("PICTURE size")
+        sc = new_scene(**dict(DAY, size=14)); [stand(n_, (p_ * .707, p_ * .707), -62, an_) for n_, p_, an_ in (("bug_porter", -9.2, ("walk", .3)), (name, -5.2, ("walk", .2)), ("soldier_rifle", -2.2, None), (name, 1.2, ("aim", 0)), ("bug_shoveller", 6.2, ("idle", 0)), ("bug_hurrier", 9.8, ("idle", 0)))]
+        shoot(sc, (.2, .2, 1.9), (.75, -.75, .28), 60, 24, os.path.join(OUT, f"snuffer{tag}_size.png"), (2000, 700)); print("PICTURE size")
     if st == "far":
         cast = [(name, ("aim", 0)), (name, ("walk", .2)), ("bug_porter", ("walk", .4)), ("bug_shoveller", ("walk", .4)), ("bug_beadle", ("idle", 0)), ("bug_censer", ("walk", .2)), ("bug_taper", ("walk", .2)), ("bug_bier", ("walk", .2)), ("bug_lych", ("walk", .2)), ("bug_guard", ("walk", .2)), ("bug_hurrier", ("run", .2)), ("bug_mason", ("walk", .2))]; f = []
         for i, (w_, lod, res) in enumerate(((60, "LOD1", (1600, 900)), (300, "LOD2", (1600, 900)))):
@@ -99,8 +99,8 @@ for st in SETS:
         for k_ in range(3): sc = new_scene(**DAY); stand(name, anim=("aim", 0), lod=f"LOD{k_}"); shoot(sc, (-.6, 0, 2.3), (.72, .62, .42), 30, 7.6, T(k_), (RES, RES)); f.append(T(k_))
         grid(f, 3, os.path.join(OUT, f"snuffer{tag}_lods.png"))
     if st == "hero":
-        sc = new_scene(bg=.38, sun=5.2, sky=(.60, .42, .40), ground=(.13, .12, .115), size=5, rot=(66, 0, 150)); stand(name, (0, 0), 0, ("aim", 0), darts=(1, 1, 1, .8)); stand("soldier_rifle", (-4.0, 4.6), -40)
-        shoot(sc, (-.2, 0, 2.35), (.95, .62, .13), 9.5, 6.3, os.path.join(OUT, f"snuffer{tag}_hero.png"), (1500, 1300), ortho=False); print("PICTURE hero")
+        sc = new_scene(bg=.38, sun=5.2, sky=(.60, .42, .40), ground=(.13, .12, .115), size=5, rot=(66, 0, 150)); stand(name, (0, 0), 0, ("aim", 0), darts=(1, 1, 1, .8)); stand("soldier_rifle", (-.6, 2.35), 30)
+        shoot(sc, (-.1, .35, 2.2), (.95, .55, .12), 10.5, 6.6, os.path.join(OUT, f"snuffer{tag}_hero.png"), (1500, 1300), ortho=False); print("PICTURE hero")
     if st == "clip":
         for cn in opt("--clip").split("+"):
             n_ = int(opt("--n", 8)); f = []; sc = new_scene(**DAY); d = dict(side=(.12, 1, .12), iso=(.72, .62, .42), front=(1, .1, .1), back=(-.75, .6, .5))[opt("--view", "iso")]; full = cn in ("rise", "aim", "reload", "stand_down", "work", "die", "die_b") or cn.startswith("launch"); dz = [float(x) for x in opt("--darts", "1,1,1,1").split(",")]
