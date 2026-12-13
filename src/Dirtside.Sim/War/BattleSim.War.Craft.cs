@@ -85,17 +85,18 @@ public sealed partial class BattleSim
         if (!NeedsRun(a))
         {
             if (c.Aim == CraftAim.Land) return; var by = Find(c.Hangar) is { Stands: true } h ? h : ship; var off = KindOf(by).HalfDeep + a.Long; x = by.X + MathF.Sin(by.Yaw) * off; z = by.Z + MathF.Cos(by.Yaw) * off; var free = true; CraftPad(k, ref x, ref z, ref free); // the hangar track says which spot
-            c.Wait = free ? CraftWhy.None : CraftWhy.StripBusy; if (free && Dist(c.X, c.Z, x, z) < MathF.Max(60, a.Speed * 2)) { LandCraft(k, x, z, x, z); return; }
+            c.Wait = free ? CraftWhy.None : CraftWhy.StripBusy; if (free && Dist(c.X, c.Z, x, z) < MathF.Max(60, a.Speed * 2)) { LandCraft(k, x, z, x, z); return; } if (!free) StillUp(ref c); // v0310-hangar
             if (c.Aim is not (CraftAim.Go or CraftAim.Hover) || Dist(c.AimX, c.AimZ, x, z) > 5) SendCraft(k, x, z); return;
         }
         if (c.Aim == CraftAim.Land && c.Leg == 2) return; // it has touched
+        if (ComesDownDry(k)) return; LoadTooHeavy(ref c, a); // v0310-hangar (BattleSim.War.StripQueue.cs)
         var need = LandRoll(c, a); var s = StripAt(c.Strip); if (s < 0 || _strips[s].Open == 0 || SoundRun(_strips[s], out _, out _) < need) s = AnyStrip(need) is >= 0 and var other ? other : s;
         if (s < 0) c.Wait = CraftWhy.NoStrip;
         else
         {
             x = _strips[s].X; z = _strips[s].Z; if (SoundRun(_strips[s], out _, out _) < need) c.Wait = CraftWhy.StripCut; else if (StripLands(k, s, need)) return; // v0310-strip: when, over which metres, the lamps, who is on the plate (BattleSim.War.AirstripAsk.cs)
         }
-        LetStripGo(c); if (c.Aim != CraftAim.Circle || Dist(c.AimX, c.AimZ, x, z) > 5) CircleCraft(k, x, z);
+        StillUp(ref c); /* v0310-hangar */ LetStripGo(c); if (c.Aim != CraftAim.Circle || Dist(c.AimX, c.AimZ, x, z) > 5) CircleCraft(k, x, z);
     }
 
     /// <summary>Another strip it can come down on: the one with the longest sound run, at least so long, with an open end; -1 none.</summary>

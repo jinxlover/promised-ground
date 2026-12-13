@@ -30,6 +30,12 @@ internal struct CraftSlot
     public bool Ropes; public float GunYaw, GunPitch;
     /// <summary>v0310-hangar: where on its way to its bay it is, over the ground (Nowhere: it isn't). Whoever gives it another way over the ground sets this to Nowhere first.</summary>
     public CraftGoes Goes;
+    /// <summary>v0310-hangar, second half. Passes: how many passes of Load hang under it; Belts: for how many its cannon has shells; Coal: it has coal for a flight (the flight takes it all); Rounds, Rockets: what a
+    /// Billygoat's gun and pods hold. Who fires takes from these, and sets Load to Crew with the last pass.</summary>
+    public byte Passes, Belts; public bool Coal; public int Rounds, Rockets;
+    /// <summary>v0310-hangar: Held: the seconds it has waited its turn to come down. On its way out (Goes): Called, for something the player ordered; Beside, only to wait beside the strip; OutSince, the battle second it
+    /// was sent; RunX, RunZ, where its run begins, RunBack: toward the home end.</summary>
+    public float Held, OutSince, RunX, RunZ; public bool Called, Beside, RunBack;
 }
 
 /// <summary>One strip (v0310-strip). Number: its building's (0: free). Height, ToHeight: the levelled plane at its two ends, metres above sea level. Laid, Broken: a bit for each piece from X, Z on.
@@ -61,7 +67,16 @@ internal struct HangarSlot
 
 /// <summary>One bay (v0310-hangar). Craft: the Number of the aircraft that lives in it (0 none). Left: seconds until it is ready. Fixed: the load the player fixed (Crew: the crew choose).
 /// State Building: one is being made there, paid by the hangar's line; Craft is 0 until it is done.</summary>
-internal struct BaySlot { public int Craft; public BayState State; public CraftLoad Load, Fixed; public float Left; }
+internal struct BaySlot
+{
+    public int Craft; public BayState State; public CraftLoad Load, Fixed; public float Left;
+    /// <summary>Second half. Job: what the labourers do to it now; Done of Time: the seconds of it; Paid: its goods were taken from the store. Hangs: the load the crew chose for it; Want: one asked for once, until it
+    /// flies (a strike). Wait: why nothing goes on.</summary>
+    public BayJob Job; public float Done, Time; public bool Paid; public CraftLoad Hangs, Want; public BayWait Wait;
+}
+
+/// <summary>Why a bay stands still (v0310-hangar). Kept in saves: append only.</summary>
+internal enum BayWait : byte { None, Hands, Shells, Coal, Rockets, Iron, Fire }
 
 /// <summary>One dart in the air (v0310-rocket-bug). Number 0: free. From: the Id of the Rocket bug that fired it; Target: the Number of the aircraft it follows (0: it lost it).</summary>
 internal struct DartSlot

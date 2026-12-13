@@ -4,8 +4,10 @@ using Told = Dirtside.Sim.Order;
 namespace Dirtside.Sim.Battle;
 
 /// <summary>v0310-hangar: where an aircraft on the ground is on its way to its bay. Along: the strip, to where it leaves it. Cross: over to the lane. Lane: along that to its bay's line. Apron: onto the apron.
-/// Back: turned nose out and drawn in by the winch. Aside: off the plate, as it has no bay or can't reach it. Kept in saves: append only.</summary>
-internal enum CraftGoes : byte { Nowhere, Along, Cross, Lane, Apron, Back, Aside }
+/// Back: turned nose out and drawn in by the winch. Aside: off the plate, as it has no bay or can't reach it.
+/// And on its way out (BattleSim.War.StripQueue.cs). Out: from its bay to its apron; OutApron: it waits there for its turn; OutLane: along the lane to where its run begins; OutHold: it waits beside the strip to roll; OutOn: onto
+/// the plate, and turned; ToBeside: over the strip to the place where one waits; Beside: it waits there, ready. Kept in saves: append only.</summary>
+internal enum CraftGoes : byte { Nowhere, Along, Cross, Lane, Apron, Back, Aside, Out, OutApron, OutLane, OutHold, OutOn, ToBeside, Beside }
 
 // v0.3.10 (v0310-hangar, issue 77; docs/v0310/20-aircraft-plan.md 4.5 and 4.6): a hangar's two bays. Aircraft are made in an empty one: they are rows of war.json "makes" that name the hangar in "also", so the hangar
 // has a line as a Muster hall has (queue, price, repeat: StepLine), and a paid one holds its bay. An aircraft that has no bay, as its hangar fell, gets the first free one, and goes there by itself:
@@ -13,7 +15,7 @@ internal enum CraftGoes : byte { Nowhere, Along, Cross, Lane, Apron, Back, Aside
 // BaySlot.Craft and CraftSlot.Hangar, Bay always name each other: GiveBay and LoseBay are the only places that write them (and FreeHangar and FreeCraft, which clear them). One thread; nothing is made.
 public sealed partial class BattleSim
 {
-    private const string NoEmptyBay = "No empty bay", BayKept = "Kept for an aircraft outside", LaneCut = "Lane cut", OtherStrip = "On another strip", HurtHere = "Hit";
+    private const string NoEmptyBay = "No empty bay", BayKept = "Kept for an aircraft outside", LaneCut = "Lane cut", OtherStrip = "On another strip";
 
     private static bool Downed(CraftDoing d) => d is CraftDoing.Falling or CraftDoing.Burning;
     /// <summary>Aircraft c stands in its bay in hangar g.</summary>
@@ -26,7 +28,7 @@ public sealed partial class BattleSim
     /// <summary>The first empty bay of hangar h, 0 or 1; -1: none, or it doesn't stand or is coming down.</summary>
     private int FreeBay(int h)
     {
-        if (HangarOf(h) is not { Stands: true, Doomed: false }) return -1; for (var b = 0; b < 2; b++) if (_bays[h * 2 + b] is { Craft: 0, State: BayState.Empty }) return b; return -1;
+        if (HangarOf(h) is not { Stands: true, Doomed: false }) return -1; for (var b = 0; b < 2; b++) if (_bays[h * 2 + b] is { Craft: 0, State: BayState.Empty } && BayPoint(_hangars[h], b, ParkAt(CraftKind.Sparrow)) is var at && !WreckAt(at.X, at.Y, 5)) return b; return -1;
     }
     /// <summary>Aircraft c could come to hangar g: in the air, or able to rise without a run, to any; one that needs a run and stands on the ground only beside the strip it stands at.</summary>
     private bool CouldCome(in CraftSlot c, in HangarSlot g) => c.Strip == g.Strip || Aloft(c) || !NeedsRun(CraftKindOf(c));
@@ -44,7 +46,7 @@ public sealed partial class BattleSim
     /// <summary>It has no bay any more. Gives the load the player fixed for it, which goes with it to its next one.</summary>
     private CraftLoad LoseBay(int k)
     {
-        ref var c = ref _craft[k]; var had = CraftLoad.Crew; for (var j = 0; j < _bays.Length; j++) if (_bays[j].Craft == c.Number) { had = _bays[j].Fixed; _bays[j] = default; } c.Hangar = 0; c.Bay = 0; return had;
+        ref var c = ref _craft[k]; var had = CraftLoad.Crew; for (var j = 0; j < _bays.Length; j++) if (_bays[j].Craft == c.Number) { had = _bays[j].Fixed; JobStops(ref _bays[j], HangarOf(j / 2)); _bays[j] = default; } c.Hangar = 0; c.Bay = 0; return had;
     }
 
     /// <summary>Once a second: who has no bay gets the first free one; whose hangar is coming down, or stands at another strip than the one it landed on, changes if it can; and whoever stands outside with nothing
@@ -56,9 +58,12 @@ public sealed partial class BattleSim
             ref var c = ref _craft[k]; if (c.Number == 0 || Downed(c.Doing) || c.Hp <= 0) continue; var h = HangarAt(c.Hangar); if (h >= 0 && InBay(c, _hangars[h])) continue;
             if (h >= 0 && HangarOf(h) is not { Stands: true, Doomed: false }) { LoseBay(k); h = -1; }
             if (h < 0 || !CouldCome(c, _hangars[h])) { if (BayFor(c, out var other, out var b)) { GiveBay(k, other, b); h = other; } }
-            if (!Aloft(c) && c.Goes == CraftGoes.Nowhere && c.Aim == CraftAim.Stay && c.Task == CraftTask.None) GoIn(k);
+            if (!Aloft(c) && c.Goes == CraftGoes.Nowhere && c.Aim == CraftAim.Stay && c.Task == CraftTask.None && !LaneTaken(c.Strip)) GoIn(k);
         }
     }
+
+    /// <summary>One is on its way out over the lane or onto the plate of that strip: nobody goes in over them till it is off.</summary>
+    private bool LaneTaken(int strip) { if (strip > 0) for (var k = 0; k < _craft.Length; k++) if (_craft[k].Number != 0 && _craft[k].Strip == strip && OnItsWayOut(_craft[k].Goes)) return true; return false; }
 
     // ---- Made here
 
@@ -125,7 +130,7 @@ public sealed partial class BattleSim
     {
         ref var c = ref _craft[k]; if (Aloft(c) || Downed(c.Doing) || c.Doing == CraftDoing.Rolling) { StopsHere(ref c); return; }
         if (c.Aim == CraftAim.Taxi) { if (InItsWay(k, c.AimX, c.AimZ)) { c.Aim = CraftAim.Stay; c.Speed = 0; } return; } if (c.Aim != CraftAim.Stay) return;
-        c.Doing = CraftDoing.Taxiing; if (c.Goes == CraftGoes.Aside) { StepsAside(k, ref c); return; } // between two points it is still on its way
+        c.Doing = CraftDoing.Taxiing; if (GoesOut(c.Goes)) { StepsOut(k, ref c); return; } if (c.Goes == CraftGoes.Aside) { StepsAside(k, ref c); return; } // between two points it is still on its way
         var h = HangarAt(c.Hangar); if (h < 0 || HangarOf(h) is not { Stands: true } || !HangarBeside(_hangars[h], out var s, out var n, out var side)) { StopsHere(ref c); return; }
         ref readonly var t = ref _strips[s]; ref readonly var g = ref _hangars[h]; StripFrom(t, c.X, c.Z, out var at, out var aside, out _); var apron = BayPoint(g, c.Bay, ApronOut); Vector2 to;
         switch (c.Goes)
@@ -170,6 +175,7 @@ public sealed partial class BattleSim
             ref readonly var o = ref _craft[j]; if (j == k || o.Number == 0 || Aloft(o)) continue; float ox = o.X - c.X, oz = o.Z - c.Z, ahead = ox * dx + oz * dz, off = MathF.Abs(ox * dz - oz * dx), room = (CraftKindOf(c).Long + CraftKindOf(o).Long) / 2 + 3; if (ahead <= 0 || ahead > MathF.Min(far, 12) + room || off > 5.5f) continue;
             float n = MathF.Sin(o.Yaw), s = MathF.Cos(o.Yaw); if (j > k && o.Goes != CraftGoes.Nowhere && -ox * n - oz * s > 0 && MathF.Abs(ox * s - oz * n) <= 5.5f) continue; return true; // each in the other's way: the one before in the list goes on
         }
+        if (_w!.WreckCount > 0) { var list = _w.Wrecks; for (var r = 0; r < list.Length; r++) { if (!list[r].Used) continue; var half = MathF.Max(2, CarcassHalf(r)); float ox = list[r].X - c.X, oz = list[r].Z - c.Z, ahead = ox * dx + oz * dz; if (ahead > 0 && ahead < MathF.Min(far, 12) + CraftKindOf(c).Long / 2 + half + 2 && MathF.Abs(ox * dz - oz * dx) < 5 + half) return true; } } // labourers clear it (YardWrecks)
         return false;
     }
 
@@ -189,15 +195,16 @@ public sealed partial class BattleSim
     /// <summary>Where one that comes straight down lands: on the apron before its own bay; with no bay, on the first apron nobody stands on; with no hangar, beside the ship, each at a place of its own.</summary>
     partial void CraftPad(int k, ref float x, ref float z, ref bool free)
     {
-        ref readonly var c = ref _craft[k]; var room = CraftKindOf(c).Long; var h = HangarAt(c.Hangar); if (h >= 0 && HangarOf(h) is { Stands: true }) { var p = BayPoint(_hangars[h], c.Bay, ApronOut); x = p.X; z = p.Y; free = !CraftStands(k, x, z, room); return; }
-        for (h = 0; h < _hangars.Length; h++) { if (HangarOf(h) is not { Stands: true }) continue; var p = HangarPoint(_hangars[h], 0, ApronOut); if (CraftStands(k, p.X, p.Y, room)) continue; x = p.X; z = p.Y; free = true; return; }
-        var yaw = _w!.Ship.Yaw; var off = (k % 5 - 2) * 18f; x += MathF.Cos(yaw) * off; z -= MathF.Sin(yaw) * off; free = !CraftStands(k, x, z, room);
+        ref readonly var c = ref _craft[k]; var room = CraftKindOf(c).Long; var h = HangarAt(c.Hangar); if (h >= 0 && HangarOf(h) is { Stands: true }) { var p = BayPoint(_hangars[h], c.Bay, ApronOut); x = p.X; z = p.Y; free = !CraftStands(k, x, z, room) && !WreckAt(x, z, room / 2); if (free || c.Held < _d.Craft.Before) return; } // its own stays taken: any other, or beside the ship
+        for (h = 0; h < _hangars.Length; h++) { if (HangarOf(h) is not { Stands: true }) continue; var p = HangarPoint(_hangars[h], 0, ApronOut); if (CraftStands(k, p.X, p.Y, room) || WreckAt(p.X, p.Y, room / 2)) continue; x = p.X; z = p.Y; free = true; return; }
+        var ship = _w!.Ship; var yaw = ship.Yaw; var off = (k % 5 - 2) * 18f; var deep = KindOf(ship).HalfDeep + room; x = ship.X + MathF.Sin(yaw) * deep + MathF.Cos(yaw) * off; z = ship.Z + MathF.Cos(yaw) * deep - MathF.Sin(yaw) * off; free = !CraftStands(k, x, z, room);
+        if (!free && c.Held >= _d.Craft.Before && (_tick + k) % ISimView.TicksPerSecond == 0 && OpenSpot(x, z, room, out var open) && !CraftStands(k, open.X, open.Y, room)) { x = open.X; z = open.Y; free = true; }
     }
 
     /// <summary>The load the player fixed for a Sparrow's bay (o.Dir; 0: the crew choose). The online gate lets any number up to 8 through: what no Sparrow hangs is refused here.</summary>
     partial void CraftFixLoad(int k, in Told o)
     {
-        if ((uint)k >= (uint)_craft.Length || _craft[k].Kind != CraftKind.Sparrow || o.Dir > (int)CraftLoad.BigBomb || HangarAt(_craft[k].Hangar) is not (var h and >= 0)) return; _bays[h * 2 + _craft[k].Bay].Fixed = (CraftLoad)o.Dir;
+        if ((uint)k >= (uint)_craft.Length || _craft[k].Kind != CraftKind.Sparrow || o.Dir > (int)CraftLoad.BigBomb || HangarAt(_craft[k].Hangar) is not (var h and >= 0)) return; ref var y = ref _bays[h * 2 + _craft[k].Bay]; y.Fixed = (CraftLoad)o.Dir; y.Want = CraftLoad.Crew; if (y.Fixed != CraftLoad.Crew && y.Job == BayJob.Hang && y.Hangs != y.Fixed) JobStops(ref y, HangarOf(h)); // the rest (what hangs comes off) follows by itself: NextJob
     }
 
     // ---- What its panel shows
@@ -207,8 +214,8 @@ public sealed partial class BattleSim
     {
         for (var b = 0; b < 2; b++)
         {
-            ref var y = ref _bays[h * 2 + b]; if (y.Craft == 0) continue; var k = CraftAt(y.Craft); if (k < 0) { y = default; continue; } ref readonly var c = ref _craft[k]; y.Load = c.Load;
-            y.State = InBay(c, _hangars[h]) ? Whole(c) ? BayState.Ready : BayState.Waiting : Aloft(c) || c.Goes != CraftGoes.Nowhere || c.Doing == CraftDoing.Rolling || c.Task != CraftTask.None ? BayState.Out : BayState.Waiting;
+            ref var y = ref _bays[h * 2 + b]; if (y.Craft == 0) continue; var k = CraftAt(y.Craft); if (k < 0) { y = default; continue; } ref readonly var c = ref _craft[k]; y.Load = Laden(c) ? c.Load : c.Belts > 0 ? CraftLoad.Cannon : CraftLoad.Crew; if (InBay(c, _hangars[h])) continue; // BayWorks says it
+            y.State = c.Goes == CraftGoes.Beside ? BayState.Ready : Aloft(c) || c.Goes != CraftGoes.Nowhere || c.Doing == CraftDoing.Rolling || c.Task != CraftTask.None ? BayState.Out : BayState.Waiting;
         }
     }
     private bool Whole(in CraftSlot c) => c.EnginesOut == 0 && c.Hp >= CraftKindOf(c).Health - 0.5f;
@@ -221,7 +228,7 @@ public sealed partial class BattleSim
     {
         ref readonly var y = ref _bays[h * 2 + b]; if (y.State == BayState.Building && CraftInHand(s) is var row and >= 0) return new BayNow(BayState.Building, (CraftKind)row, Seconds: MathF.Max(0, 1 - s.Part) * _d.Makes[s.Queue[Head(s, false)]].Seconds, Fixed: y.Fixed);
         var k = CraftAt(y.Craft); if (k < 0) return new BayNow(BayState.Empty, Fixed: y.Fixed); ref readonly var c = ref _craft[k];
-        var why = y.State != BayState.Waiting ? "" : InBay(c, _hangars[h]) ? HurtHere : _hangars[h].Strip != c.Strip && NeedsRun(CraftKindOf(c)) ? OtherStrip : c.Strip > 0 && !Aloft(c) && NeedsRun(CraftKindOf(c)) ? LaneCut : CraftWord(c.Why);
-        return new BayNow(y.State, c.Kind, c.Number, y.Load, y.Left, why, y.Fixed);
+        var why = c.Goes == CraftGoes.Beside ? BesideStrip : y.State != BayState.Waiting ? "" : InBay(c, _hangars[h]) ? WaitWord(y.Wait) : _hangars[h].Strip != c.Strip && NeedsRun(CraftKindOf(c)) ? OtherStrip : c.Strip > 0 && !Aloft(c) && NeedsRun(CraftKindOf(c)) ? LaneCut : CraftWord(c.Why);
+        return new BayNow(y.State, c.Kind, c.Number, y.Load, y.Left, why, y.Fixed, y.Job, y.Job == BayJob.None ? 0 : Math.Clamp(y.Done / MathF.Max(0.1f, y.Time), 0, 1));
     }
 }

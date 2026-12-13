@@ -113,6 +113,7 @@ public sealed partial class BattleSim
         if (b.Role == Role.Hand && t.Duty == Duty.Carry && CarriesBy(i, ref b, fx)) return;
         if (b.Role == Role.Hand && t.Duty == Duty.Build && Building(i, ref b, q, ref t, fx)) { if (b.Job != BodyJob.LayingStrip /* v0310-strip */) b.Job = BodyJob.Digging; b.JobOf = 0; return; } // a labourer on a trench or bank line, Deconstruct or a wreck (BattleSim.War.Build.cs)
         var u = i - FirstWorker; var crew = (uint)u < (uint)_haul.WorksAt.Length && _haul.WorksAt[u] >= 0;
+        if (b.Role == Role.Hand && t.Duty == Duty.Go && t.Other >= HangarWork && crew) { HangarHand(i, ref b, ref t); return; } // v0310-hangar: at work on an aircraft (BattleSim.War.HangarLoads.cs)
         if (b.Role == Role.Hand && t.Duty == Duty.Go)
         {
             var there = GoTo(i, ref b, t.X, t.Z, -1, _d.Kinds[b.Kind].Run * b.Pace, 1.2f); if (there) Do(ref b, crew ? Act.Work : Act.Idle); else Do(ref b, Act.Run);
@@ -146,7 +147,7 @@ public sealed partial class BattleSim
         for (var u = 0; u < h.WorksAt.Length; u++)
         {
             if (h.WorksAt[u] < 0 || h.TieHow[u] == TieWork) continue; var i = FirstWorker + u; var s = Store(h.WorksAt[u], h.WorksSlot[u]); if (!_b[i].Able || s is null || h.Crew[s.Slot] >= Want(s) /* v0.3.2: the crew the player set */ || h.Stalled[s.Slot] >= free) { Unwork(u); continue; } // stalled: freed (issue 1)
-            h.WorksSlot[u] = s.Slot; h.Crew[s.Slot]++; ref var b = ref _b[i]; ref var t = ref _task[i]; float dx = t.X - b.X, dz = t.Z - b.Z; if (dx * dx + dz * dz < 4 * 4) s.Crew++; else if ((_tick / 20 + u) % 5 == 0) Toward(i, t.X, t.Z); // the way, asked again every 5 s
+            h.WorksSlot[u] = s.Slot; h.Crew[s.Slot]++; ref var b = ref _b[i]; ref var t = ref _task[i]; float dx = t.X - b.X, dz = t.Z - b.Z; if (dx * dx + dz * dz < 4 * 4 || InYard(s, b.X, b.Z) /* v0310-hangar: he goes about in it */) s.Crew++; else if ((_tick / 20 + u) % 5 == 0) Toward(i, t.X, t.Z); // the way, asked again every 5 s
         }
         var m = 0; for (var k = 0; k < n; k++) { var s = w.Buildings[k]; var d = KindOf(s); if (s.Side == Side.Humans && s.Stands && Crewed(d.Does) && h.Stalled[k] < free && h.Crew[k] < Want(s) && m < h.Order.Length) h.Order[m++] = k; }
         for (var a = 1; a < m; a++) { var v = h.Order[a]; var s = w.Buildings[v]; var r = CrewRank(s); var j = a - 1; while (j >= 0 && (CrewRank(w.Buildings[h.Order[j]]) > r || CrewRank(w.Buildings[h.Order[j]]) == r && w.Buildings[h.Order[j]].Number > s.Number)) { h.Order[j + 1] = h.Order[j]; j--; } h.Order[j + 1] = v; }

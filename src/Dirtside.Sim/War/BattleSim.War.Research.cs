@@ -13,7 +13,7 @@ public sealed partial class BattleSim
     /// front (with them); -1: take it out (and whatever in the queue waits on it).</summary>
     private void ResearchOrder(in Told o)
     {
-        var w = _w!; if ((uint)o.What >= (uint)_d.Makes.Length || _d.Makes[o.What].Made != Made.Research || w.Ship is not { Ruin: false } ship || _d.Makes[o.What].At != KindOf(ship).Name) return;
+        var w = _w!; if ((uint)o.What >= (uint)_d.Makes.Length || _d.Makes[o.What].Made != Made.Research || _d.Makes[o.What].Hidden /* v0310-hangar */ || w.Ship is not { Ruin: false } ship || _d.Makes[o.What].At != KindOf(ship).Name) return;
         if (o.X < 0) { var at = ship.Queue.IndexOf(o.What); if (at < 0) return; ForgetResearch(o.What); ship.Queue.RemoveAt(at); if (at < ship.For.Count) ship.For.RemoveAt(at); DropOrphans(ship); }
         else
         {
@@ -84,10 +84,10 @@ public sealed partial class BattleSim
         if (_w is null || (uint)make >= (uint)_d.Makes.Length) return ""; var name = _d.Makes[make].Name; var s = "";
         foreach (var b in _d.Buildings) if (b.Needs == name && b.Whose == Side.Humans) s += (s == "" ? "" : ", ") + b.Shown;
         foreach (var r in _d.Recipes) if (r.Needs == name) s += (s == "" ? "" : ", ") + r.Shown;
-        foreach (var m in _d.Makes) if (m.Made != Made.Research && m.Needs is { } needs && Array.IndexOf(needs, name) >= 0) s += (s == "" ? "" : ", ") + m.Shown;
+        foreach (var m in _d.Makes) if (m.Made != Made.Research && !m.Hidden && m.Needs is { } needs && Array.IndexOf(needs, name) >= 0) s += (s == "" ? "" : ", ") + m.Shown;
         foreach (var k in _d.Kits) if (k.Needs == name) s += (s == "" ? "" : ", ") + "kit: " + k.Shown.ToLowerInvariant();
         // v0.3.3 (v033-ages): research behind it (an age step opens its age), calls behind it, and a step's section ("Lands: Quarters")
-        foreach (var m in _d.Makes) if (m.Made == Made.Research && m.Name != name && m.Needs is { } rn && Array.IndexOf(rn, name) >= 0) s += (s == "" ? "" : ", ") + (m.Shown.StartsWith("Research: ", StringComparison.Ordinal) ? m.Shown[10..] : m.Shown);
+        foreach (var m in _d.Makes) if (m.Made == Made.Research && !m.Hidden /* v0310-hangar */ && m.Name != name && m.Needs is { } rn && Array.IndexOf(rn, name) >= 0) s += (s == "" ? "" : ", ") + (m.Shown.StartsWith("Research: ", StringComparison.Ordinal) ? m.Shown[10..] : m.Shown);
         foreach (var c in _d.Calls) if (c.Needs == name) s += (s == "" ? "" : ", ") + c.Shown;
         if (_d.Makes[make].Wing is { Length: > 0 } wing && BuildingKind(wing) is >= 0 and var wk) s += (s == "" ? "" : ", ") + "Lands: " + _d.Buildings[wk].Shown;
         return s;

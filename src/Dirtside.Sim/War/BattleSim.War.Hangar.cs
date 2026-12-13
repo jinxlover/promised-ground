@@ -176,9 +176,9 @@ public sealed partial class BattleSim
         var second = _tick % ISimView.TicksPerSecond == 9; for (var h = 0; h < _hangars.Length; h++)
         {
             ref var g = ref _hangars[h]; if (g.Number == 0) continue; if (HangarOf(h) is not { Ruin: false } s) { FreeHangar(h); continue; }
-            if (!g.Levelled && s.Built > 0 && (_tick + h) % 4 == 0) HangarGrounds(ref g); if (!s.Stands) continue; BayIsPaid(h, s); if (second) { s.Why = s.Doomed ? "" : CrewWhy(s); BaysNow(h); }
+            if (!g.Levelled && s.Built > 0 && (_tick + h) % 4 == 0) HangarGrounds(ref g); if (!s.Stands) continue; BayIsPaid(h, s); if (!second) continue; s.Why = s.Doomed ? "" : CrewWhy(s); BaysNow(h); HangarWorks(h, s); if (s.Alight > 0) HangarBurns(h, s); // last: it may fall
         }
-        if (second) BaysGiven(); for (var k = 0; k < _craft.Length; k++) if (_craft[k].Number != 0 && _craft[k].Goes != CraftGoes.Nowhere) GoesIn(k);
+        if (second) { YardWrecks(); FieldMends(); for (var k = 0; k < _strips.Length; k++) if (_strips[k].Number != 0) { UrgentFirst(k); BesideTurn(k); } BaysGiven(); } for (var k = 0; k < _craft.Length; k++) if (_craft[k].Number != 0 && _craft[k].Goes != CraftGoes.Nowhere) GoesIn(k);
     }
 
     /// <summary>It fell or was taken down. What stands in its bays is hurt with it (hangar.falls), usually lost; what is on its apron or out lives, and looks for another bay. Its slot is free at once; its ground stays level.</summary>
@@ -191,6 +191,6 @@ public sealed partial class BattleSim
     private bool HangarHeld(Structure s)
     {
         if (!IsHangar(KindOf(s)) || HangarAt(s.Number) is not (var h and >= 0)) return false;
-        for (var b = 0; b < 2; b++) { ref readonly var y = ref _bays[h * 2 + b]; if (y.State == BayState.Building || CraftAt(y.Craft) is var k and >= 0 && (_craft[k].Goes != CraftGoes.Nowhere || InBay(_craft[k], _hangars[h]))) return true; } return false;
+        for (var b = 0; b < 2; b++) { ref readonly var y = ref _bays[h * 2 + b]; if (y.State == BayState.Building || CraftAt(y.Craft) is var k and >= 0 && (GoesInside(_craft[k].Goes) || _craft[k].Goes is CraftGoes.Aside or CraftGoes.Out || InBay(_craft[k], _hangars[h]))) return true; } return false;
     }
 }

@@ -595,7 +595,7 @@ public sealed partial class BattleSim
     /// <summary>Why make can't be begun now, "" when it can. at: the building whose line would make it; null: in general (what only a place can say is left out).</summary>
     private string WhyNot(int make, Structure? at = null)
     {
-        var m = _d.Makes[make]; var w = _w!; if (m.Made == Made.Research && w.Known.Contains(m.Name)) return "Known"; if (!Unlocked(m.Needs)) return NeedsResearch;
+        var m = _d.Makes[make]; var w = _w!; if (m.Hidden) return NeedsResearch; /* v0310-hangar */ if (m.Made == Made.Research && w.Known.Contains(m.Name)) return "Known"; if (!Unlocked(m.Needs)) return NeedsResearch;
         if (m.Made == Made.Transport && TrucksFull(out var full)) return full; /* the 80 vehicle places */ if (m.Made is Made.Squad or Made.Engineers or Made.MedicTeam or Made.ClearingSquad) { var want = 1 + SquadsPaid(); /* v0.3.4 (v034-garrison, review 4): a place for each squad paid at a line and still being made */ var free = 0; for (var k = 0; k < Infantry && free < want; k++) if (_squads[k].Used == 0 || Empty(_squads[k].First, _squads[k].Count)) free++; if (free < want) return _mostSquads ??= $"Most squads: {Infantry} of {Infantry}"; }
         if (m.Made == Made.Labourers && HandsAlive() >= WorkerSlots) return MostWorkers;
         if (m.Made == Made.Craft && at is not null && CraftWhyNot(at) is { Length: > 0 } bay) return bay; // v0310-hangar: an empty bay
