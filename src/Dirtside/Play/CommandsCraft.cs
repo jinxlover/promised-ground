@@ -148,7 +148,7 @@ public sealed partial class Commands
             if (CraftHand.Circles(a)) ui.DashedRing(new(a.TaskX, a.TaskZ), MathF.Max(5, a.TaskReach), ink, 2.5f, 64); else if (a.Task is CraftTask.Route or CraftTask.Lift or CraftTask.Wounded) { CallMark(ui, CallMarks.LiftPlace(c, end, a.Ropes), ink, 2.5f, false); if (a.Task == CraftTask.Route && end != new Vector2(a.TaskX, a.TaskZ)) ui.Line(new(a.TaskX, a.TaskZ), end, ink with { W = 0.6f }, 2); }
             Sign(c, AirKeys[0], a, war);
         }
-        if (over != 0 && over != _airHand && _hand == Hand.Free && CraftHand.Find(c, war, over, out var o)) { Round(c, ui, o, Quiet, 1.5f); Sign(c, AirKeys[1], o, war); }
+        if (over != 0 && over != _airHand && _hand == Hand.Free && !DevPart.Reading /* F12 says it all */ && CraftHand.Find(c, war, over, out var o)) { Round(c, ui, o, Quiet, 1.5f); Sign(c, AirKeys[1], o, war); }
     }
 
     /// <summary>A ring on the window round an aircraft, as large as it is, and never too small to see.</summary>

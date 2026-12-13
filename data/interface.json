@@ -21,7 +21,14 @@
       "gun_truck": {"name": "", "does": "Fires rockets in salvos."},
       "ox": {"name": "", "does": "Battle tank."},
       "gun_tank": {"name": "", "does": "Howitzer on tracks."},
-      "thatch": {"name": "", "does": "Shoots down flyers."}
+      "thatch": {"name": "", "does": "Shoots down flyers."},
+      "load_cannon": {"name": "", "does": "Small bugs close to our men."},
+      "load_bombs": {"name": "", "does": "Crowds, buildings, holes."},
+      "load_small_bombs": {"name": "", "does": "A wide swarm. Weak on armour."},
+      "load_fire_bombs": {"name": "", "does": "Shuts the ground. Burns woods."},
+      "load_smoke": {"name": "", "does": "Hides men who pull out."},
+      "load_rockets": {"name": "", "does": "Shield, Tunnel, Hill and Rocket bugs."},
+      "load_big_bomb": {"name": "", "does": "One hard target. Needs a full airstrip."}
     }
   },
   "_palettes": "v0.1.2 (app): the interface's colours for good, careful and bad (bars, labels, lines, prices you can't pay, a building in hand), as a set the player picks on the Graphics page (Colours: Usual / Red-green safe). Linear rgba. Only the interface: the planet keeps its look",
