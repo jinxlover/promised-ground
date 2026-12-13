@@ -82,6 +82,7 @@ Lifter Mach 1 15, 11, 4.2.
 - The craft's origin is **on the ground under its weight,** wheels or skids touching: an aircraft in the air is lifted by its height, not by its model.
 - **Three levels.** The belly counts as a near side: it is what the men see. No hole may show when a door or the bay is open.
 - One own texture set for each craft, shared by its pieces. Paint masks from the start (black plate, white, orange), and one orange plate on top.
+- **The ship's bombing craft** (`air_ship.py`: `flight_craft`, its two bay doors, `flight_craft.vehicle.json`) is a round to its axes: nose along +Z, Y up, +X its left, origin in the middle of the hull.
 - Hurt and wrecked forms are models of their own. A load is its own model with its origin where it hangs.
 - The airstrip and hangars are places (`.place`), not vehicles: their budgets stand with the other places in `check_assets.py`.
 - Every file goes in `tools/release_needs.txt` in the same change.
