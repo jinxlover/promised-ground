@@ -1,7 +1,8 @@
 # v0.1.5: Spectate battle (data/spectate.json), started from the main menu as a player would. Pictures at set moments, frame times measured (the "measure" and "clock"
 # lines print mean, worst and the slowest frames into the log), then Restart and a picture of the same battle from its start. The owner runs it (agents don't run the game):
 # python tools/run.py --gpu --max 20 -- src/Dirtside/bin/Release/net10.0/Dirtside.exe --play-smoke E:/Dirtside-data/out/spectate-smoke --script tools/spectate.smoke.txt
-# Pictures and the log go to E:/Dirtside-data/out/spectate-smoke. Battle time: about 6 minutes, mostly at 4x. In the rules-only check a few bugs reach the front trench from about 55 s; the real fight in it (20 or more bugs) starts at about 116 s, after the second wave.
+# v0.3.10: it goes on to 15 minutes of battle, for the aircraft and the waves after the last one.
+# Pictures and the log go to E:/Dirtside-data/out/spectate-smoke. Battle time: about 15 minutes, mostly at 4x. In the rules-only check a few bugs reach the front trench from about 55 s; the real fight in it (20 or more bugs) starts at about 116 s, after the second wave.
 wait 30
 click Arrows
 click Spectate battle
@@ -41,6 +42,19 @@ key Space
 wait 30
 pic s336_paused
 key Space
+# v0.3.10: aircraft, and it goes on after the last wave (about 8.5 minutes): a picture now and then up to a quarter of an hour
+speed 4
+until 420
+speed 1
+pic s420_rocket_bug
+measure 300 aircraft over the line, the Rocket bug there
+speed 4
+until 620
+pic s620_goes_on
+until 900
+speed 1
+pic s900_goes_on
+measure 300 a quarter of an hour in
 click Restart
 wait 120
 until 3

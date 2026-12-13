@@ -16,7 +16,7 @@ public sealed partial class BattleSim
     private void SceneAirNow(SpectateStage st, float now)
     {
         if (st.Air is not { } a) return; if (_tick % 5 == 0) SceneGuard(st); if (_tick % ISimView.TicksPerSecond != 0) return;
-        if (_tick >= a.NextFleet) { a.NextFleet = _tick + Ticks(st.Plan.Air.Again); SceneFleet(st); } SceneRocket(st); SceneLifted(st);
+        if (_tick >= a.NextFleet) { a.NextFleet = _tick + Ticks(st.Plan.Air.Again); SceneFleet(st); } SceneVisits(st); SceneRocket(st); SceneLifted(st);
         for (var n = 0; n < a.Does.Length; n++)
         {
             if (_tick < a.Due[n]) continue; if (a.Since[n] < 0) a.Since[n] = _tick; var t = st.Plan.Air.Steps[n]; var waited = (_tick - a.Since[n]) * Dt; var done = a.Does[n] switch

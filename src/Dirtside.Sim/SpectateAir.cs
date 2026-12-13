@@ -10,12 +10,14 @@ public sealed partial record SpectatePlan
     public AirPart Air { get; init; } = new();
     public GoesOnPart GoesOn { get; init; } = new();
 
-    /// <summary>Knows: the research the aircraft and their loads need, known from the start. Craft: what stands in the hangars' bays, from the home end of the strip on. Squads: rifle squads that stand ready by the strip for the
-    /// lifts, kept for them until second Keep. Again: seconds between looks at what was lost: a hangar is built again, an aircraft made again, as a player orders them. Guard: our men still under a line this many seconds before it is flown: it is called off.</summary>
+    /// <summary>Knows: the research the aircraft and their loads need, known from the start. Craft: what stands in the hangars' bays, from the home end of the strip on. Guests: aircraft from another field, in
+    /// the air at first, that fly one line each with their load and leave over the edge of the map. Squads: rifle squads that stand ready by the strip for the
+    /// lifts, kept for them until second Keep; nor does any aircraft circle
+    /// for a line longer. Again: seconds between looks at what was lost: a hangar is built again, an aircraft made again, as a player orders them. Guard: our men still under a line this many seconds before it is flown: it is called off.</summary>
     public sealed record AirPart
     {
         [JsonPropertyName("_")] public string? Note { get; init; }
-        public string[] Knows { get; init; } = []; public StripPart Strip { get; init; } = new(); public CraftPart[] Craft { get; init; } = []; public int Squads { get; init; } public float Keep { get; init; } = 300;
+        public string[] Knows { get; init; } = []; public StripPart Strip { get; init; } = new(); public CraftPart[] Craft { get; init; } = []; public CraftPart[] Guests { get; init; } = []; public int Squads { get; init; } public float Keep { get; init; } = 300;
         public float Again { get; init; } = 10; public float Guard { get; init; } = 4; public RocketPart Rocket { get; init; } = new(); public WoundedPart Wounded { get; init; } = new(); public AirStep[] Steps { get; init; } = [];
     }
     /// <summary>The airstrip, Long metres, whole from the start, and Hangars beside it with Hands labourers each. Its home end is looked for round a place Ahead and Across metres from the ship, running Turn degrees from the way to
@@ -27,7 +29,7 @@ public sealed partial record SpectatePlan
         public float Long { get; init; } public int Hangars { get; init; } public int Hands { get; init; } = 3; public float Ahead { get; init; } public float Across { get; init; } public float Turn { get; init; } = 90;
         public float Step { get; init; } = 15; public float Turns { get; init; } = 5; public float Edge { get; init; } public float Front { get; init; } = 300; public int Tries { get; init; } = 2000;
     }
-    /// <summary>One aircraft, by its name in craft.json. Load: what hangs under a Sparrow at the start, for one pass (none: what the crew choose). Flies: it is in the air when the battle begins, on its way home.</summary>
+    /// <summary>One aircraft, by its name in craft.json. Load: what hangs under a Sparrow at the start, for one pass (none: what the crew choose). Flies: it is in the air when the battle begins, over the ship (a guest always is).</summary>
     public sealed record CraftPart { [JsonPropertyName("_")] public string? Note { get; init; } public string Kind { get; init; } = ""; public string? Load { get; init; } public bool Flies { get; init; } }
     /// <summary>The Rocket bug: put down Out metres ahead of the line and Across to the side, with a nest of Size. It stays Stays seconds, then goes home; its missiles are filled up every Darts seconds until it has brought one
     /// aircraft down (no Basket bug comes). Worn: the aircraft it is to bring down has this share of its health left and no clinker; another is chosen after WornEvery seconds. Left: the seconds the Billygoat must still have
