@@ -49,7 +49,7 @@ public sealed partial class BattleSim
         for (var i = 0; i < n; i++)
         {
             ref var b = ref _b[i]; if (b.Side != Side.Humans) continue; if (b.Carrier < 0) b.Helper = b.Helper2 = 0;
-            if (b.Act == Act.Dead) { if (b.Marks != 0) b.Marks &= BodyMarks.Bandaged; if (_medicFor[i] is >= 0 and var of) { if (_medicJob[i] == MedBind && of < _rescueBan.Length) _rescueBan[of] = (int)_tick; DropCare(i); } continue; } // a dead medic's job is open again
+            if (b.Act == Act.Dead) { if (b.Marks != 0) b.Marks &= BodyMarks.Bandaged; if (_medicFor[i] is >= 0 and var of && _medicJob[i] == MedBind && of < _rescueBan.Length) _rescueBan[of] = (int)_tick; if (_medicFor[i] >= 0 || _medicJob[i] != MedFree) DropCare(i); continue; } // a dead medic's job is open again
             if (b.Role == Role.Medic && b.Able) _medics[_medicsN++] = i;
             if (b.Role == Role.Medic && b.Able) _medicCalm[i] = Closest(b.X, b.Z, m.Danger, Side.Bugs, true) >= 0 ? 0 : _medicCalm[i] + 1; else _medicCalm[i] = 0;
             if (!Keeps(i, ref b)) DropCare(i);
@@ -65,7 +65,7 @@ public sealed partial class BattleSim
                 if (pass == 0) { if (!BleedsOut(s) || _carer[v] >= 0) continue; CallBinder(v, ref s, m); } else { if (!WaitsForMedic(s) || _bearer[v] >= 0) continue; CallBearer(v, ref s, m, ref beds); }
                 _careAsk[v] = (int)_tick + (int)(MathF.Max(1, m.Ask) * ISimView.TicksPerSecond);
             }
-        for (var k = 0; k < Infantry; k++) if (_tendTo[k] != 0 && (_squads[k].Trade != Trade.Medics || SlotOf(_tendTo[k] - 1) is var v && (v < 0 || !BleedsOut(_b[v]) && !WaitsForMedic(_b[v]) || _inBay[v]))) _tendTo[k] = 0;
+        for (var k = 0; k < Infantry; k++) if (_tendTo[k] != 0 && (_squads[k].Trade != Trade.Medics || Standing(_squads[k]) == 0 /* the next team raised in this place wasn't told */ || SlotOf(_tendTo[k] - 1) is var v && (v < 0 || !BleedsOut(_b[v]) && !WaitsForMedic(_b[v]) || _inBay[v]))) _tendTo[k] = 0;
     }
 
     /// <summary>Whether this medic keeps the job he has (and is written down for it). One with none: whether his hands are free of a man.</summary>
@@ -91,10 +91,19 @@ public sealed partial class BattleSim
         _medicFor[i] = _medicWard[i] = -1; _medicJob[i] = MedFree; _medicMan[i] = 0; if (_task[i].Duty == Duty.Help) { _task[i].Duty = Duty.Hold; _task[i].Other = -1; }
     }
 
+    /// <summary>A man is about to move to another place in the list (Detach.cs; before he is copied): the job he has is let go, so it calls again, and nothing the new place's last man had is left there.
+    /// One thread, between steps.</summary>
+    private void CareMoves(int src, int dst)
+    {
+        var n = _medicJob.Length; if ((uint)src >= (uint)n || (uint)dst >= (uint)n || _medicFor.Length != n) return; if (_medicFor[src] >= 0 || _medicJob[src] != MedFree) DropCare(src);
+        _medicFor[dst] = _medicWard[dst] = -1; _medicJob[dst] = MedFree; _medicMan[dst] = 0; _medicCalm[dst] = _medicCalm[src]; _careAsk[dst] = 0; _inBay[dst] = false; if (_carer.Length == n) _carer[dst] = _bearer[dst] = -1;
+        if (_sgSelf.Length == n) { _sgSelf[dst] = _sgSelf[src]; _sgSelf[src] = 0; } if (_rescueBan.Length == n) { _rescueBan[dst] = _rescueBan[src]; _rescueBan[src] = -100000; }
+    }
+
     /// <summary>The front bearer, once a second: where to, lift, take or lose the second man, in at the door. False: there is nowhere to take him.</summary>
     private bool Bears(int i, ref Body b, BattleData.MedicsData m)
     {
-        var v = _medicFor[i]; ref var s = ref _b[v]; var to = CareTo(_medicWard[i], _squads[b.Group].Trade == Trade.Medics, s.X, s.Z, true); if (to == -1) return false; _medicWard[i] = to; var j = _bearer[v]; var gap = MathF.Max(1, m.Gap);
+        var v = _medicFor[i]; if (v < 0) return false; ref var s = ref _b[v]; var to = CareTo(_medicWard[i], _squads[b.Group].Trade == Trade.Medics, s.X, s.Z, true); if (to == -1) return false; _medicWard[i] = to; var j = _bearer[v]; var gap = MathF.Max(1, m.Gap);
         if (b.Carries != v)
         {
             if (!Within2(b, s.X, s.Z, 1.8f) || s.Carrier >= 0) return true; var near = j >= 0 && Within2(_b[j], s.X, s.Z, 2.5f); if (j >= 0 && !near && (b.Work += 1) < m.WaitFor) return true; // the other is on his way
@@ -340,7 +349,7 @@ public sealed partial class BattleSim
         for (var i = 0; i < _medicJob.Length && n < into.Length; i++)
         {
             if (_medicJob[i] != MedBear) continue; var v = _b[i].Carries; if (v < 0 || v != _medicFor[i]) continue; ref readonly var s = ref _b[v]; var j = s.Helper2 - 1; if (j < 0 || s.Act != Act.OnStretcher) continue;
-            ref readonly var a = ref _b[i]; ref readonly var k = ref _b[j]; float x = (a.X + k.X) / 2, z = (a.Z + k.Z) / 2; into[n++] = new StretcherView(x, BedOf(a, k), z, MathF.Atan2(a.X - k.X, a.Z - k.Z), 1, a.Id, k.Id, s.Id);
+            ref readonly var a = ref _b[i]; ref readonly var k = ref _b[j]; float x = (a.X + k.X) / 2, z = (a.Z + k.Z) / 2; if (BugEyes && !WatchedAt(x, z)) continue; /* seen by the bugs, only where they watch, as the men who carry it */ into[n++] = new StretcherView(x, BedOf(a, k), z, MathF.Atan2(a.X - k.X, a.Z - k.Z), 1, a.Id, k.Id, s.Id);
         }
     }
 }

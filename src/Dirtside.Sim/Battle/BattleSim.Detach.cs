@@ -3,7 +3,7 @@ namespace Dirtside.Sim.Battle;
 // Build 5 (C0, critic C1; item 24). OWNER: the select track (wave 1).
 // Ctrl+number on loose men, and any order given to loose men: one Detach order a man (Group: his body Id, What: the number, 0: none), then one with Group -1 to end it. The men
 // split off as a new squad: copied in order into the places of a free squad slot (his job, kit, rank and ammunition travel on the man), their old places left as nobody.
-// More than a squad's places: several squads, joined as one band. Riflemen and Engineers never share a squad (the trade belongs to the squad): two squads (or bands). CopyMade then
+// More than a squad's places: several squads, joined as one band. Riflemen, Engineers and Medics never share a squad (the trade belongs to the squad): a squad (or band) for each. CopyMade then
 // lists the new squads as the player sees them (a band by its head); DetachWhy says why men were left out. Only in a war: a plain battle has no free squad slots.
 // Nobody is made and nothing is paid: it only uses squad slots. Small squads are never topped up (item 25): they grow through medics and hospitals, or by joining.
 public sealed partial class BattleSim
@@ -15,7 +15,7 @@ public sealed partial class BattleSim
     /// <summary>The squads the last Detach made, as the player sees them (a band by its head).</summary>
     [Save.Made("the answer to the last Detach, read by the hands in the same frame")] private readonly int[] _made = new int[32];
     [Save.Made("how many squads the last Detach made")] private int _madeN;
-    /// <summary>Scratch while moving men: their places, riflemen first.</summary>
+    /// <summary>Scratch while moving men: their places, by trade (TradeTurn).</summary>
     [Save.Made("scratch of one Detach, empty between steps")] private readonly int[] _detachTake = new int[256], _detachSort = new int[256];
 
     /// <summary>One Detach order (Battle/BattleSim.Orders.cs passes it here before anything else, in battles and wars alike).</summary>
@@ -56,12 +56,16 @@ public sealed partial class BattleSim
         // A whole squad (every man still standing in it) on its own, in no band: it isn't copied, it simply is the squad.
         var first = _squads[_b[_detachTake[0]].Group]; var one = true; for (var k = 1; k < n; k++) one &= _b[_detachTake[k]].Group == first.I;
         if (one && first.Band < 0 && Standing(first) == n) { _made[_madeN++] = first.I; return why ?? ""; }
-        // Riflemen first, then Engineers, each in the order given: one or more squads each.
-        int soldiers = 0, at = 0, size = Math.Max(1, _d.Squads.Size); for (var pass = 0; pass < 2; pass++) for (var k = 0; k < n; k++) if (_squads[_b[_detachTake[k]].Group].Trade == Trade.Soldiers == (pass == 0)) { _detachSort[at++] = _detachTake[k]; if (pass == 0) soldiers++; }
-        var need = (soldiers + size - 1) / size + (n - soldiers + size - 1) / size; if (FreeSquads(need) < need) return "No room for another squad";
-        if (soldiers > 0) Muster(_detachSort.AsSpan(0, soldiers), size); if (n > soldiers) Muster(_detachSort.AsSpan(soldiers, n - soldiers), size);
+        // Riflemen first, then Engineers, then Medics, each in the order given: one or more squads each.
+        int at = 0, need = 0, size = Math.Max(1, _d.Squads.Size); Span<int> many = stackalloc int[Trades];
+        for (var turn = 0; turn < Trades; turn++) { var from = at; for (var k = 0; k < n; k++) if (TradeTurn(_squads[_b[_detachTake[k]].Group].Trade) == turn) _detachSort[at++] = _detachTake[k]; many[turn] = at - from; need += (many[turn] + size - 1) / size; }
+        if (FreeSquads(need) < need) return "No room for another squad";
+        at = 0; for (var turn = 0; turn < Trades; turn++) { if (many[turn] > 0) Muster(_detachSort.AsSpan(at, many[turn]), size); at += many[turn]; }
         return why ?? "";
     }
+    /// <summary>The trades whose men can be split off (CantDetach), and the turn each takes: a squad is of one trade.</summary>
+    private const int Trades = 3;
+    private static int TradeTurn(Trade t) => t switch { Trade.Soldiers => 0, Trade.Engineers => 1, _ => 2 };
 
     /// <summary>How many squad slots are free, counting no further than enough.</summary>
     private int FreeSquads(int enough) { var n = 0; for (var k = 0; k < Infantry && n < enough; k++) { var q = _squads[k]; if (q.Spare && q.Used == 0 || Empty(q.First, q.Count)) n++; } return n; }
@@ -90,14 +94,13 @@ public sealed partial class BattleSim
         q.SeenN = q.ReportN = q.ToldN = 0; q.Near = q.Inside = q.Heard = q.Crowd = 0; q.Opened = -1000; q.OwnAt = -1; q.CoverSeen = 0; q.IdleSince = q.Since = q.Quiet = _tick; q.Order = q.Before = Order.Hold; q.Spare = true; q.Used = men.Length; q.Able = q.Fit = men.Length; q.Ammo = from.Ammo; Fresh039(q); FreshMind(q);
         float x = 0, z = 0; for (var j = 0; j < men.Length; j++)
         {
-            var src = men[j]; var dst = q.First + j; var old = _squads[_b[src].Group]; ref var b = ref _b[dst];
+            var src = men[j]; var dst = q.First + j; var old = _squads[_b[src].Group]; CareMoves(src, dst); /* v0.3.9 (fix-men): a medic on his way lets his job go */ old.MovedOut++; ref var b = ref _b[dst];
             b = _b[src]; b.Id = NewId(dst); InvMoved(src, dst); /* v0.1.2 (sergeant W5): his kit goes with him */ b.Group = q.I; b.Slot = j; b.Target = -1; b.GoX = b.X; b.GoZ = b.Z; _s[dst] = _s[src]; _s[dst].Group = q.I; _aside[dst] = _aside[src];
             if (b.Born == 0) b.Born = _b[src].Id; Shifted(_b[src].Id, b.Id); // v0.3.1 (v031-regroup): he keeps his first number for the picture, which follows him to his new place
             _task[dst] = new Task { Duty = Duty.Hold, X = b.X, Z = b.Z, Node = -1, Other = -1 }; var node = b.InTrench ? _g.NodeOn(b.X, b.Z) : Footing.Nowhere;
             q.PostX[j] = b.X; q.PostZ[j] = b.Z; q.PostNode[j] = node == Footing.Nowhere ? -1 : node; q.PostYaw[j] = b.Yaw; x += b.X; z += b.Z;
             if (old.Officer == src) { q.Officer = dst; q.OfficerId = b.Id; old.Officer = -1; } // the officer goes with his men
             if (old.Fetcher == src) old.Fetcher = -1; if (old.Lookout == src) old.Lookout = -1; if (old.Anchor == src) old.Anchor = -1;
-            if ((uint)src < (uint)_medicFor.Length && (uint)dst < (uint)_medicFor.Length) { _medicFor[src] = _medicWard[src] = _medicFor[dst] = _medicWard[dst] = -1; }
             _b[src] = Nobody(_b[src].Id, old.I, _b[src].Slot, Side.Humans); _s[src].Alive = false; _s[src].Gone = true; _hashCell[src] = -1; _aside[src] = 0; _task[src] = new Task { Node = -1, Other = -1 };
             if (old.Leader == src || old.OldLeader == src) { var lead = old.First; for (var i = old.First; i < old.First + old.Count; i++) if (_b[i].Able) { lead = i; break; } old.Leader = old.OldLeader = lead; }
         }
@@ -138,15 +141,14 @@ public sealed partial class BattleSim
     {
         var j = 0; foreach (var src in men)
         {
-            while (j < into.Count && !(_b[into.First + j].Gone && _b[into.First + j].Act == Act.Dead)) j++; if (j >= into.Count) break; var dst = into.First + j; var old = _squads[_b[src].Group]; var was = _b[src].Id;
+            while (j < into.Count && !(_b[into.First + j].Gone && _b[into.First + j].Act == Act.Dead)) j++; if (j >= into.Count) break; var dst = into.First + j; var old = _squads[_b[src].Group]; var was = _b[src].Id; CareMoves(src, dst); /* v0.3.9 (fix-men), as in NewSquad */ old.MovedOut++;
             ref var b = ref _b[dst]; b = _b[src]; b.Born = _b[src].Born != 0 ? _b[src].Born : was; b.Id = NewId(dst); InvMoved(src, dst); b.Group = into.I; b.Slot = j; b.Target = -1; b.GoX = b.X; b.GoZ = b.Z; _s[dst] = _s[src]; _s[dst].Group = into.I; _aside[dst] = _aside[src];
             _task[dst] = new Task { Duty = Duty.Hold, X = b.X, Z = b.Z, Node = -1, Other = -1 }; var node = b.InTrench ? _g.NodeOn(b.X, b.Z) : Footing.Nowhere;
             into.PostX[j] = b.X; into.PostZ[j] = b.Z; into.PostNode[j] = node == Footing.Nowhere ? -1 : node; into.PostYaw[j] = float.NaN; into.PlanSector[j] = 0; into.PlanTarget[j] = -1;
             if (old.Officer == src) { old.Officer = -1; if (!HasOfficer(into)) { into.Officer = dst; into.OfficerId = b.Id; } } /* the officer keeps his post in the squad he joins, as in NewSquad */ if (old.Fetcher == src) old.Fetcher = -1; if (old.Lookout == src) old.Lookout = -1; if (old.Anchor == src) old.Anchor = -1;
-            if ((uint)src < (uint)_medicFor.Length && (uint)dst < (uint)_medicFor.Length) { _medicFor[src] = _medicWard[src] = _medicFor[dst] = _medicWard[dst] = -1; }
             _b[src] = Nobody(was, old.I, _b[src].Slot, Side.Humans); _s[src].Alive = false; _s[src].Gone = true; _hashCell[src] = -1; _aside[src] = 0; _task[src] = new Task { Node = -1, Other = -1 };
             if (old.Leader == src || old.OldLeader == src) { var lead = old.First; for (var i = old.First; i < old.First + old.Count; i++) if (_b[i].Able) { lead = i; break; } old.Leader = old.OldLeader = lead; }
-            if (into.Spare) into.Used = Math.Max(into.Used, j + 1); Shifted(was, b.Id); /* v0.3.1 (join review): Shifted, not NoteMoved alone, so this PC's own picture (TakeMoved) keeps him too */ j++;
+            if (into.Spare && j >= into.Used) into.Used = j + 1; else if (into.MovedOut > 0) into.MovedOut--; /* a place that had a man is filled again */ Shifted(was, b.Id); /* v0.3.1 (join review): Shifted, not NoteMoved alone, so this PC's own picture (TakeMoved) keeps him too */ j++;
         }
         into.PlanSettled = false; PostsFresh(into); // the sergeant settles the newcomers into the squad's ground
     }
