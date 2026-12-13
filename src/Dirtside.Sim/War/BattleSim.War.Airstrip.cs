@@ -300,7 +300,7 @@ public sealed partial class BattleSim
             ref readonly var t = ref _strips[k]; if (t.Number == 0 || Find(t.Number) is not { } s || Unfound(s) && !ShowAllNow) continue; var yaw = MathF.Atan2(t.ToX - t.X, t.ToZ - t.Z);
             if (BugEyes) { if (StripAsSeen(t, ShowAllNow ? StripBits(t) : t.Seen, out var known)) into[n++] = known; continue; }
             into[n++] = new StripNow(t.Number, t.X, t.Z, t.ToX, t.ToZ, yaw, t.Height, t.ToHeight, t.Laid, t.Broken, t.Longest, t.State, t.Rolls != 0 ? t.Rolls : -1, t.KeepUp, t.Levelled, t.Stoned, t.Piece, (_stripRed >> k & 1) != 0,
-                StripDone(s, t, 0), StripDone(s, t, 8), StripDone(s, t, 16), StripDone(s, t, 24), t.Right, t.Left, t.RightHoles, t.LeftHoles, now - t.SaysAt < 2 ? t.Says : StripSays.Fine, StripReds(t, now));
+                StripDone(s, t, 0), StripDone(s, t, 8), StripDone(s, t, 16), StripDone(s, t, 24), t.Right, t.Left, t.RightHoles, t.LeftHoles, now - t.SaysAt < 2 ? t.Says : StripSays.Fine, StripReds(t, now), StripHeld(s) /* v0310-hand */);
         }
         if (BugEyes && !ShowAllNow) for (var j = 0; j < _stripGone.Length && n < into.Length; j++) if (_stripGone[j].Number != 0 && StripAsSeen(_stripGone[j], _stripGone[j].Seen, out var gone)) into[n++] = gone;
     }

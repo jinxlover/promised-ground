@@ -260,13 +260,13 @@ public sealed partial class BattleSim
 
     partial void HangarsOut(Span<HangarNow> into, ref int n)
     {
-        for (var h = 0; h < _hangars.Length && n < into.Length; h++) { ref readonly var g = ref _hangars[h]; if (HangarOf(h) is not { Ruin: false } s) continue; into[n++] = new HangarNow(g.Number, g.Strip > 0 ? g.Strip : -1, BayOut(h, 0, s), BayOut(h, 1, s)); }
+        for (var h = 0; h < _hangars.Length && n < into.Length; h++) { ref readonly var g = ref _hangars[h]; if (HangarOf(h) is not { Ruin: false } s) continue; into[n++] = new HangarNow(g.Number, g.Strip > 0 ? g.Strip : -1, BayOut(h, 0, s), BayOut(h, 1, s), HangarHeld(s) /* v0310-hand */); }
     }
     private BayNow BayOut(int h, int b, Structure s)
     {
         ref readonly var y = ref _bays[h * 2 + b]; if (y.State == BayState.Building && CraftInHand(s) is var row and >= 0) return new BayNow(BayState.Building, (CraftKind)row, Seconds: MathF.Max(0, 1 - s.Part) * _d.Makes[s.Queue[Head(s, false)]].Seconds, Fixed: y.Fixed);
         var k = CraftAt(y.Craft); if (k < 0) return new BayNow(BayState.Empty, Fixed: y.Fixed); ref readonly var c = ref _craft[k];
         var why = c.Goes == CraftGoes.Beside ? BesideStrip : y.State != BayState.Waiting ? "" : InBay(c, _hangars[h]) ? WaitWord(y.Wait) : _hangars[h].Strip != c.Strip && NeedsRun(CraftKindOf(c)) ? OtherStrip : c.Strip > 0 && !Aloft(c) && NeedsRun(CraftKindOf(c)) ? LaneCut : CraftWord(c.Why);
-        return new BayNow(y.State, c.Kind, c.Number, y.Load, y.Left, why, y.Fixed, y.Job, y.Job == BayJob.None ? 0 : Math.Clamp(y.Done / MathF.Max(0.1f, y.Time), 0, 1));
+        return new BayNow(y.State, c.Kind, c.Number, y.Load, y.Left, why, y.Fixed, y.Job, y.Job == BayJob.None ? 0 : Math.Clamp(y.Done / MathF.Max(0.1f, y.Time), 0, 1), y.Job is BayJob.Hang or BayJob.TakeOff ? y.Hangs : CraftLoad.Crew /* v0310-hand */);
     }
 }

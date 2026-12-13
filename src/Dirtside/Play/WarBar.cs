@@ -23,7 +23,7 @@ namespace Dirtside.Play;
 /// hand lights every found field's edge. Letters go by position; past twelve, Tab flips to the next page of twelve, so every building has a key. The better kind of a building
 /// (war.json "improves") put over one of ours is built there in its place (Improve). Saved layouts: the copy in hand kept under a name (<see cref="LayoutStore"/>).
 /// </summary>
-public sealed class WarBar : IPlayPart
+public sealed partial class WarBar : IPlayPart
 {
     /// <summary>v0.1.4 (note 8): the share built as a whole percent, rounded down, so a line still being dug never shows 100% until it is done.</summary>
     public static int Done(float built) => built >= 1 ? 100 : Math.Clamp((int)(built * 100), 0, 99);
@@ -250,7 +250,7 @@ public sealed class WarBar : IPlayPart
         else if (_at is { } free)
         {
             _at = LineDraw.OnGrid(free, Drawing(c).Grid); // Build 5: free buildings on the world grid
-            if (_aimAt is null) { _wallYaw = null; _snapYaw = null; if (!Bugs && k.OnWall > 0 && OnWall(c, k, free) is { } onWall) _at = onWall; /* v0.3.4 (v034-hand, B21): a gate or tower onto our wall */ else { Over(c, k); /* v0.1.2: over the kind it improves, on it */ if (_over < 0 && !Bugs && k.OnWall != 2) EdgeSnap(c, k); /* v0.3.4 (v034-hand, B29): flush with one of ours */ } }
+            if (_aimAt is null) { _wallYaw = null; _snapYaw = null; if (!Bugs && k.OnWall > 0 && OnWall(c, k, free) is { } onWall) _at = onWall; /* v0.3.4 (v034-hand, B21): a gate or tower onto our wall */ else { Over(c, k); /* v0.1.2: over the kind it improves, on it */ if (_over < 0 && !Bugs && k.OnWall != 2 && k.Does != Purpose.Hangar /* v0.3.10 (v0310-hand): the rules put it beside its strip */) EdgeSnap(c, k); /* v0.3.4 (v034-hand, B29): flush with one of ours */ } }
             else if (_aiming) _snapYaw = null; // the drag turns it: the lined-up facing lets go
         }
         if (_aimAt is { } held) _at = held; // aiming: the ghost stays where the left button went down
@@ -564,6 +564,7 @@ public sealed class WarBar : IPlayPart
     private string Help(PlayContext c) => _copy.Holding ? "Click: place. R: turn. Right click: cancel" : Planned(c) is not { } k ? "Pick a building"
         : k.Does == Purpose.Airstrip ? "Press at the home end and drag. Shift: another. Right click: cancel"
         : k.Does.IsLine() ? "Click where it begins, then each piece, or drag a piece. Shift: straight. Ctrl: no snap. Right click: end"
+        : k.Does == Purpose.Hangar ? "Click beside an airstrip. Shift: place more. Right click: cancel" // v0.3.10 (v0310-hand)
         : "Hold and drag: turn. Shift: place more. Right click: cancel"; // v0.1.2 (ui-build W4): the left button aims. v0.1.8 (ui, item 29): "cancel", as everywhere else
 
     private string _pageWords = ""; private int _pageKey = -1;
@@ -668,7 +669,7 @@ public sealed class WarBar : IPlayPart
     private void FreeGhost(PlayContext c, IUi ui, in BuildingInfo k, Vector2 a, Vector2 here)
     {
         var p = here; var yaw = Yaw; var key = $"{p.X:0.0} {p.Y:0.0} {yaw:0.00} {k.Number}";
-        if (key != _guessKey || _war!.Tick % 10 == 0) { _guessKey = key; _guess = _war!.CanBuild(Plan(k, p, p + Ahead(yaw) * 10)); Words(k, p, p, false); }
+        if (key != _guessKey || _war!.Tick % 10 == 0) { _guessKey = key; _guess = _war!.CanBuild(Plan(k, p, p + Ahead(yaw) * 10)); Words(k, p, p, false); if (k.Does == Purpose.Hangar) HangarWords(c, k); /* v0.3.10 (v0310-hand) */ }
         if (_guess.Snapped && (Bugs || k.OnWall == 0)) /* v0.3.10 (v0310-hand): and whatever the rules move to its place, a hangar beside its strip */ { p = new Vector2(_guess.SnapX, _guess.SnapZ); yaw = _guess.SnapYaw; } // v0.3.4 (v034-hand for v034-hive, B15): grown on a husk of its kind: the ghost stands on it
         var fw = Ahead(yaw); var r = new Vector2(fw.Y, -fw.X); float w = MathF.Max(1, k.HalfWide), d = MathF.Max(1, k.HalfDeep); Span<Vector2> q = stackalloc Vector2[4]; var ink = InkOf(_guess);
         Places.GhostHand.Add(k.Number, p.X, p.Y, p.X, p.Y, yaw, LookOf(_guess));
@@ -677,6 +678,7 @@ public sealed class WarBar : IPlayPart
         Arrow(ui, p + fw * d, fw, _aiming ? 6 : 3, ink); // turning: a longer arrow
         Rings(ui, k, p, yaw, ink, InterfaceData.Now.Rings.Ghost); OwnedRings(ui, k); // v0.3.4 (v034-hand, B18): what it reaches, and the same of ours already standing, faint
         if (Bugs && PlaceOf(_guess.Place, out var place, out _)) ui.Ring(new Vector2(place.X, place.Z), PlaceReach(c), BugCircles.LinkInk with { W = 0.45f }, 2); // v0.3.4 (v034-hand, B22): the place it would join
+        if (k.Does == Purpose.Hangar) HangarLot(c, ui, ink); // v0.3.10 (v0310-hand, WarBar.Hangar.cs)
         Reach(c, ui); Blocker(ui, _guess); SayPlan(c, ui, p, MathF.Max(2, k.Height) + 1);
     }
 
