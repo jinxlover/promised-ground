@@ -20,6 +20,9 @@ CrowdPart puts on the joint (said per model below). Nothing here holds game numb
                      origin in its middle (CrowdField.cs stands it on its rim between the jaws)
   held_flare         v0.3.2 (v032-field): the signal flare tube in a man's hand along +Y: dark tube, white flash band and the open mouth at +Y, the striker cap with its orange band at -Y;
                      origin at his grip
+  worn_medic         v0.3.9 (v039-signs): the medic's two poles on his back with the white square and the orange open hand (both faces); in the man's own bind pose (origin at his feet)
+  worn_ammo          v0.3.9 (v039-signs): the ammunition bearer's box in front, box behind, and straps; in the man's own bind pose
+  worn_wire          v0.3.9 (v039-signs): the squad engineer's coil of wire with the stakes across it; in the man's own bind pose
   held_laser_<kind>  the five laser small arms (tools/blender/weapons/build_lasers.py) for the crowd: the same mesh at about a fifth of the triangles, each of its own
                      texture sets painted as one library paint of that set's mean colour. Frame: the Rifle joint's (bore +Y, top +Z), exactly as the .weapon.json, so the
                      grips and muzzle stay where the moves were made for.
@@ -35,7 +38,7 @@ import build_goods as G  # noqa: E402
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..")); OUT = os.path.join(ROOT, "assets", "models")
 G.COLOURS.update({"web": ((0.30, 0.27, 0.19), 0.95, 0.0), "glass": ((0.05, 0.07, 0.08), 0.15, 0.6), "bar": ((0.62, 0.62, 0.60), 0.35, 0.9), "bottle": ((0.36, 0.37, 0.38), 0.45, 0.85),
                   "hose": ((0.05, 0.05, 0.05), 0.8, 0.0), "tube": ((0.07, 0.075, 0.065), 0.6, 0.35), "warhead": ((0.11, 0.12, 0.09), 0.6, 0.3), "haft": ((0.42, 0.32, 0.20), 0.8, 0.0),
-                  "blade": ((0.05, 0.05, 0.055), 0.45, 0.7), "canvas": ((0.62, 0.55, 0.40), 0.95, 0.0), "grip": ((0.03, 0.03, 0.03), 0.7, 0.0)})
+                  "blade": ((0.05, 0.05, 0.055), 0.45, 0.7), "canvas": ((0.62, 0.55, 0.40), 0.95, 0.0), "grip": ((0.03, 0.03, 0.03), 0.7, 0.0), "cloth": ((0.80, 0.78, 0.72), 0.95, 0.0)})
 LASERS = ["rifle", "gun", "marksman", "shortgun", "pistol"]
 BOLT = {k: tuple(json.load(open(os.path.join(ROOT, "data", "battle", "planet.json"), encoding="utf-8"))["look"]["bolts"]["byWeapon"][k]) for k in LASERS}  # look.bolts.byWeapon
 # triangles kept of each laser for the crowd (they are seen from tens of metres; the held view has its own full ones)
@@ -112,7 +115,36 @@ def flare_tube(m):
     m.cyl((0, -.13, 0), (0, -.1, 0), .023, "steel", 12)
 
 
-SIMPLE = {"held_binoculars": (binoculars, .1, .1), "held_rank_bar": (rank_bar, .05, .05), "held_bottle": (bottle, .25, .1), "held_tube": (tube, .7, .1), "held_tool": (lambda m: tool(m), .7, .1),
+def worn_medic(m):
+    """Poles 0.2 behind his spine, from the belt to 2.22 m; the square 0.36 wide between them at 1.9 to 2.2 (a helmet's top is at 1.85)."""
+    x = -.25
+    for z in (-.19, .19): m.cyl((x, .98, z), (x, 2.23, z), .013, "haft", 6); m.cyl((x, 2.22, z), (x, 2.25, z), .017, "iron", 6)
+    for y in (1.08, 1.4): m.box((x + .02, y, 0), (.02, .04, .42), "web")
+    m.box((x, 2.04, 0), (.008, .32, .37), "cloth")
+    for s in (-1, 1):  # the open hand, on both faces
+        f = x + s * .006; m.box((f, 1.975, 0), (.006, .095, .1), "orange"); m.box((f, 2.0, .068), (.006, .035, .05), "orange")
+        for i, (h, z) in enumerate(((.085, .038), (.105, .013), (.1, -.013), (.075, -.038))): m.box((f, 2.022 + h / 2, z), (.006, h, .018), "orange")
+
+
+def worn_ammo(m):
+    m.box((.2, 1.02, 0), (.1, .2, .3), "plate"); m.box((.2, 1.09, 0), (.104, .03, .304), "orange"); m.box((.255, 1.1, 0), (.012, .03, .06), "steel")
+    m.box((-.29, 1.2, 0), (.17, .34, .36), "plate"); m.box((-.29, 1.33, 0), (.174, .035, .364), "orange")
+    for z in (-.1, .1): m.box((-.38, 1.33, z), (.012, .05, .04), "steel")
+    for z in (-.13, .13): m.cyl((.17, 1.1, z), (.1, 1.5, z), .012, "web", 5); m.cyl((.1, 1.5, z), (-.12, 1.52, z), .012, "web", 5); m.cyl((-.12, 1.52, z), (-.24, 1.36, z), .012, "web", 5)
+
+
+def worn_wire(m):
+    """The coil lies flat against his back (its axis ahead), four turns seen; stakes slant over it."""
+    n = 14
+    for r, x in ((.2, -.26), (.215, -.29), (.195, -.32), (.21, -.35)):
+        p = [(x + .008 * math.sin(i * 3), 1.2 + r * math.cos(i * math.tau / n), r * math.sin(i * math.tau / n)) for i in range(n + 1)]
+        for a, b in zip(p, p[1:]): m.cyl(a, b, .011, "steel", 4)
+    for a in (.6, 2.7, 4.8): m.cyl((-.24, 1.2 + .205 * math.cos(a), .205 * math.sin(a)), (-.37, 1.2 + .205 * math.cos(a), .205 * math.sin(a)), .02, "web", 5)
+    for i in range(5): o = (i - 2) * .028; m.cyl((-.395 - .014 * (i % 2), .95 + o, -.26 + o), (-.395 - .014 * (i % 2), 1.5 + o, .2 + o), .011, "haft", 5)
+    m.box((-.395, 1.225, -.03), (.05, .12, .12), "web")
+
+
+SIMPLE = {"worn_medic": (worn_medic, 2.25, .3), "worn_ammo": (worn_ammo, 1.5, .4), "worn_wire": (worn_wire, 1.5, .4), "held_binoculars": (binoculars, .1, .1), "held_rank_bar": (rank_bar, .05, .05), "held_bottle": (bottle, .25, .1), "held_tube": (tube, .7, .1), "held_tool": (lambda m: tool(m), .7, .1),
           "held_tool_folded": (lambda m: tool_centred(m, True), .4, .1), "kit_pick": (pick, .5, .2), "kit_cutters": (cutters, .25, .05), "kit_sandbags": (sandbags, .1, .2),
           "held_mine": (mine, .1, .17), "held_flare": (flare_tube, .35, .03)}
 

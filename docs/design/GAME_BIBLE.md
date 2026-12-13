@@ -1287,6 +1287,15 @@ anti-air edits its plan names: the Mourner's price in 8.43 and the "not to be mo
 | **Medic team** | Four medics: white chest and helmet band, orange shoulders, no heavy weapon among them | One medic to a squad can't both stay with his squad and carry men home. A team of its own goes where the wounded are and does nothing else | Four places under the cap and the price of a squad's food for men who barely fight |
 | **The ship's bay** | Nothing new is built: the wounded are laid in rows beside the ship | Before the first hospital stands there was nowhere to carry anybody, so men died bandaged | Four minutes to heal there, slower than a hospital, and the rows lie in the open |
 
+### 8.54 v0.3.9 (signs): the job markers of 8.3, as they are modelled (12 December 2026)
+*The jobs and their reasons are in 8.3. Here is what is built, so that three men in the same suit can be told apart from above.*
+
+| What | Striking shape | Why (the problem it solves) | Price |
+|---|---|---|---|
+| **Medic's poles** (`worn_medic`) | Two thin poles upright on the back to a forearm above the helmet, a white cloth square stretched between their tops, the orange open hand on both faces | The wounded man lies on the ground and the player looks from the sky: both need to find the one man who can help. High, so that the squad round him doesn't hide it. On the back, so both hands are free | Shows over a parapet, and the bugs go for whoever the others depend on |
+| **Ammunition bearer's boxes** (`worn_ammo`) | A flat iron box on the belly, a deeper one on the back, two straps over the shoulders, an orange lid band on each | The gun eats faster than one man can carry for it. One before and one behind balance, and he still fits a trench | Slow to lie down, and a thinking enemy picks him first |
+| **Squad engineer's coil** (`worn_wire`) | A coil of wire as wide as his back, a bundle of five stakes slanting across it | Wire and stakes are what he puts up most, and a coil is how wire is carried. An Engineer team's men keep their own strapped kit instead: they have a cart | Snags |
+
 ## 9. The Holdouts: PARKED
 > **Not in single player: there is nobody else on the planet** ✔ (the user, 4 December 2026). The design is kept for multiplayer and skirmish, if the user ever wants it there. **Any line about Holdouts in any file means this.** What they had found, opening the graves, the player's own towns can now find (BUG_WORLD.md 5).
 
