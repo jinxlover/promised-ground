@@ -226,8 +226,8 @@ REC = """
 5|Press|20|2 Heavy steel, 6 Powder, 2 Casing -> 2 Tank shell|
 5|Mixer|20|4 Light gas, 1 Resin fuel -> 3 Lift fuel|
 5|Furnace|30|2 Nickel, 2 Rare metal, 1 Light gas -> 2 Air alloy|
-5|Assembler|240|2 Heavy engine, 8 Air alloy, 4 Motor, 1 Radio, 4 Rubber -> 1 Dray|
-5|Assembler|200|2 Heavy engine, 8 Air alloy, 2 Motor, 1 Sight, 2 Machine gun -> 1 Billhook|
+5|Assembler|240|2 Heavy engine, 8 Air alloy, 4 Motor, 1 Radio, 4 Rubber -> 1 Lifter Mach 1|
+5|Assembler|200|2 Heavy engine, 8 Air alloy, 2 Motor, 1 Sight, 2 Machine gun -> 1 Billygoat|
 5|Assembler|60|4 Cold cell, 2 Crystal, 1 Ledger board, 1 Heavy steel -> 1 Ward|
 5|Assembler|60|2 Heavy steel, 12 Powder, 1 Ledger board -> 2 Tender shell|fired from orbit by calls
 5|Assembler|40|10 Lift fuel, 1 Crate, 1 Ledger board -> 1 Lift charge|sends one load to the Tender
@@ -240,7 +240,7 @@ REC = """
 """
 # Things used directly by people, building, war or research, so they need no recipe that consumes them
 END = set("""Belt;Arm;Machine frame;Brick;Mortar;Bread;Sweet bread;Dressing;Bedding;Trench set;Plain coffin;Service rounds;Service rifle;Infantry kit;Grenade;Field ration;
-Mule;Rail;Locomotive;Wagon;Mortar bomb;Mortar;Survey set;Winter kit;Coffin;Injector;Litter;Badger;Plough;Wren;Gun turret;Field gun;Field shell;Hauling drone;Ox;Tank shell;Dray;Billhook;
+Mule;Rail;Locomotive;Wagon;Mortar bomb;Mortar;Survey set;Winter kit;Coffin;Injector;Litter;Badger;Plough;Wren;Gun turret;Field gun;Field shell;Hauling drone;Ox;Tank shell;Lifter Mach 1;Billygoat;
 Tender shell;Lift charge;Bore section;Lift ring;Dam gate;Deep charge;Return yard;Field study;Works study;Line study;Wire study;Heavy study;Horn pane;Roof tile;Buried belt;Pile;Fast fitting;Thrift fitting;Quiet fitting;Line frame;Armoured wagon;Keeping balm;Black kit;Smooth bearing;Barrel;Tank wagon;Pump;Smoked fish;Window;Preserves;Barge;Tide wheel;Blanket;Quiet floor;Watch balloon;Cableway tower;Hard drill head;Hot furnace;Heat main;House stove;Siege mortar;Fire pump;Tyre;Tonic;Boiler;Sun still;Fire bomb;Pickles;Candle;Cold lamp;Crystal bit;Dry store;Field telephone;Hound;Repair kit;Dynamo;Smoke head;Fire head;Sower;Sower rocket;Great shell;Sergeant's pistol;Marksman's rifle;Short gun;Launcher;Launcher rocket;Flame set;Flame fill;Smoke tin""".replace("\n", "").split(";"))
 
 LIQUID = set("Water;Crude;Light oil;Rock gas;Light gas;Brine;Tar;Spirit;Resin;Resin fuel;Lift fuel;Acid".split(";"))   # liquids and gases: pipes, tanks and barrels, never loose on a belt
@@ -324,7 +324,7 @@ goals = [
  show("One sealed coffin a day", {"Coffin": 1}),
  show("Ten new soldiers in trench suits, with their weapons", {"Trench suit": 10, "Service rifle": 8, "Machine gun": 1, "Sergeant's pistol": 2, "Launcher": 1, "Grenade": 20, "Smoke tin": 10}),
  show("Year three: 600 people, three garrisons, steady research, two tanks a day", {**MOUTHS(600), **{k: 3 * v for k, v in GROW.items()}, **{s: 300 for s in ALL[:4]}, "Service rounds": 90, "Mortar bomb": 180, "Grenade": 180, "Field ration": 600, "Field shell": 60, "Rail": 120, "Ox": 2, "Tank shell": 60, "Coffin": 4, "Injector": 40}),
- show("A full planet: 1,500 people, six garrisons, all research, orbit, air", {**MOUTHS(1500), **{k: 8 * v for k, v in GROW.items()}, **{s: 1000 for s in ALL}, "Service rounds": 180, "Mortar bomb": 360, "Grenade": 360, "Field ration": 1200, "Field shell": 300, "Rail": 200, "Ox": 6, "Tank shell": 300, "Dray": 1, "Billhook": 1, "Tender shell": 60, "Lift charge": 20, "Trench suit": 30, "Coffin": 12, "Injector": 200, "Hauling drone": 10, "Gun turret": 6}),
+ show("A full planet: 1,500 people, six garrisons, all research, orbit, air", {**MOUTHS(1500), **{k: 8 * v for k, v in GROW.items()}, **{s: 1000 for s in ALL}, "Service rounds": 180, "Mortar bomb": 360, "Grenade": 360, "Field ration": 1200, "Field shell": 300, "Rail": 200, "Ox": 6, "Tank shell": 300, "Lifter Mach 1": 1, "Billygoat": 1, "Tender shell": 60, "Lift charge": 20, "Trench suit": 30, "Coffin": 12, "Injector": 200, "Hauling drone": 10, "Gun turret": 6}),
 ]
 json.dump({n.split(":")[0]: {k: round(v) for k, v in a_.items()} for n, g, a_, *_ in goals}, open("data/goals.json", "w"), indent=1)
 json.dump(dict(day_seconds=DAY, liquids=sorted(LIQUID), raw=raw, recipes=recs, end_items=sorted(END)), open("data/recipes.json", "w"), indent=1)
@@ -350,7 +350,7 @@ open("docs/design/FACTORY_TABLES.md", "w", encoding="utf8", newline="\n").write(
 print(len(items), "items,", len(raw), "raw,", len(recs), "recipes,", len({x["machine"] for x in recs} - {"By hand"}), "machine kinds; from the starting zone alone:", len(home))
 print("raw materials by tier:", {k: [r for r in raw if raw[r]["tier"] == k] for k in range(6)})
 print("new items by stage:", {s: sum(1 for i in made if first[i] == s) for s in names})
-for i in ("Ox", "Coffin", "Dray", "Radio", "Trench suit", "Locomotive"): print(i, "needs", len(mats(i)), "raw materials")
+for i in ("Ox", "Coffin", "Lifter Mach 1", "Radio", "Trench suit", "Locomotive"): print(i, "needs", len(mats(i)), "raw materials")
 for t, g, a, ex, mm, mf in goals: print("%-76s extractors %3d machines %3d raw/day %6d of %d kinds" % (t[:76], sum(ex.values()), sum(mm.values()), sum(a.values()), len(a)))
 if LIQUID - set(items): print("WARNING unknown liquids", LIQUID - set(items))
 print("liquids:", len(LIQUID), "| recipes using a liquid:", sum(1 for x in recs if (set(x["inputs"]) | set(x["outputs"])) & LIQUID), "| most liquid ports on one recipe:", max(len((set(x["inputs"]) | set(x["outputs"])) & LIQUID) for x in recs))

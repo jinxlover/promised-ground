@@ -1,0 +1,23 @@
+{
+  "_": "v0.3.10 (contract): our aircraft. aircraft: one row a kind (CraftKind's order). craft: what all share. craftLoads: what a Sparrow hangs (CraftLoad 1 to 7; 8, From the ship, is war.json's bombing call). cover, lifting, medicLift, asks, clinker: one block a track. First numbers, plan 20 section 9.",
+  "aircraft": [
+    {"name": "sparrow", "shown": "Sparrow", "full": 7.5, "light": 6.6, "home": 6.0, "lift": 55, "liftLight": 52, "roll": 392, "rollLight": 299, "speed": 120, "work": 70, "high": 45, "low": 25, "turn": 0.5, "health": 900, "crew": 2, "coal": 5, "boxes": 2, "tall": 3.8, "long": 12, "engines": 1},
+    {"name": "billygoat", "shown": "Billygoat", "full": 6.5, "light": 6.5, "home": 5.5, "lift": 0, "liftLight": 0, "roll": 0, "rollLight": 0, "speed": 35, "work": 8, "high": 25, "low": 25, "turn": 0.9, "health": 1300, "crew": 3, "coal": 15, "boxes": 4, "tall": 3.4, "long": 11, "engines": 2},
+    {"name": "lifter_mach_1", "shown": "Lifter Mach 1", "full": 9, "light": 9, "home": 7, "lift": 0, "liftLight": 0, "roll": 0, "rollLight": 0, "speed": 40, "work": 10, "high": 25, "low": 25, "turn": 0.7, "health": 1500, "crew": 3, "coal": 10, "boxes": 4, "tall": 4.2, "long": 15, "engines": 4}
+  ],
+  "craft": {"most": 64, "lines": 8, "lineMost": 4, "each": 80, "smokeLeast": 8, "smokeMost": 60, "climb": 12, "sink": 10, "lookAhead": 400, "clear": 15, "cruise": 60, "taxi": 6, "hold": 180, "keepCoal": 4, "keepFor": 360, "keepMost": 2, "loadTime": 25, "beltTime": 15, "clinkerTime": 5, "mend": 15, "crews": 0.75, "vsHeart": 0.2, "glide": 4, "cookLeast": 4, "cookMost": 12, "wreckBurns": 60, "ironBack": 0.25, "landRoll": 1.12, "approach": 0.08, "push": 6, "hurtHome": 0.6, "engineLost": 0.2, "engineLeast": 0.4, "relit": 0.5, "setDown": 0.3, "setDownReach": 160, "setDownAgain": 5, "spirals": 0.35, "glideFast": 45, "glideSlow": 14, "fallMost": 25, "crashWide": 0.3, "wreckHot": 60, "outHurt": 0.4},
+  "craftLoads": [
+    {"name": "load_cannon", "shown": "Cannon", "passes": 3, "count": 24, "damage": 300, "pen": 5, "kg": 0, "wide": 6, "seconds": 0, "danger": 8, "up": 0, "shells": 4, "coal": 0, "rockets": 0, "iron": 0},
+    {"name": "load_bombs", "shown": "Bombs", "passes": 2, "count": 6, "damage": 1200, "pen": 4, "kg": 12, "wide": 12, "seconds": 0, "danger": 16, "up": 1, "shells": 15, "coal": 10, "rockets": 0, "iron": 0},
+    {"name": "load_small_bombs", "shown": "Small bombs", "passes": 2, "count": 24, "damage": 190, "pen": 3, "kg": 0.4, "wide": 30, "seconds": 0, "danger": 20, "up": 1, "shells": 20, "coal": 0, "rockets": 0, "iron": 0},
+    {"name": "load_fire_bombs", "shown": "Fire bombs", "passes": 2, "count": 4, "damage": 0, "pen": 0, "kg": 0, "wide": 10, "seconds": 40, "danger": 12, "up": 1, "shells": 5, "coal": 20, "rockets": 0, "iron": 0},
+    {"name": "load_smoke", "shown": "Smoke", "passes": 2, "count": 6, "damage": 0, "pen": 0, "kg": 0, "wide": 20, "seconds": 30, "danger": 0, "up": 1, "shells": 5, "coal": 10, "rockets": 0, "iron": 0},
+    {"name": "load_rockets", "shown": "Rockets", "passes": 2, "count": 6, "damage": 520, "pen": 7.5, "kg": 0, "wide": 80, "seconds": 0, "danger": 10, "up": 0, "shells": 0, "coal": 0, "rockets": 6, "iron": 0},
+    {"name": "load_big_bomb", "shown": "Big bomb", "passes": 1, "count": 1, "damage": 6000, "pen": 7, "kg": 250, "wide": 20, "seconds": 2.5, "danger": 45, "up": 1, "shells": 60, "coal": 0, "rockets": 0, "iron": 20}
+  ],
+  "cover": {"circle": 60, "circleLeast": 40, "circleMost": 90, "over": 120, "reach": 250, "rounds": 450, "rockets": 12, "reload": 60, "ours": 8, "wind": 50},
+  "lifting": {"seats": 12, "stretchers": 4, "sitting": 6, "crates": 2, "ground": 20, "square": 16, "hole": 6, "ropeUp": 8, "ropeTime": 12, "ropes": 4, "bugs": 10, "bugsNear": 60, "wait": 60, "routeShare": 0.5, "routeWounded": 1},
+  "medicLift": {"reach": 4000, "alone": 10, "bedFar": 300, "group": 40, "doors": 60, "waits": 8, "clear": 80, "leaveBugs": 5, "leaveNear": 60, "again": 180, "health": 0.6, "door": 40},
+  "asks": {"lasts": 5, "pressed": 25, "pressedNear": 80, "crowd": 40, "crowdNear": 300, "hardNear": 400, "wounded": 3, "woundedFor": 120, "rounds": 0.25, "twice": 180, "leaves": 90, "shown": 25, "marked": 60, "quiet": 30, "squad": 120, "apart": 150, "ignored": 3, "quietMost": 240},
+  "clinker": {"heat": 3, "burns": 2, "late": 100, "fire": 6, "throws": 350, "wide": 1.5, "breaks": 3, "low": 12, "dive": 25, "margin": 60}
+}

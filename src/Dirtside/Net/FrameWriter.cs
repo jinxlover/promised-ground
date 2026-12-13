@@ -198,6 +198,8 @@ public static class Sec
     public const byte Bodies = 1, Places = 2, Happenings = 3, Rounds = 4, Fog = 5, Panels = 6, Steer = 7, Ground = 8, Check = 9;
     /// <summary>v0.3.1 (protocol 2): the bodies that moved to another place in the list during the frame's ticks (ISimView.CopyMoved): a packer list of Moved, oldest first.</summary>
     public const byte Moved = 10;
+    /// <summary>v0.3.10 (protocol 9): our aircraft the guest's side sees (IWar.CopyCraft): a packer list of CraftView, in every frame while there are any (a panel list would come too seldom for what flies).</summary>
+    public const byte Craft = 11;
 }
 
 /// <summary>The panel lists inside the Panels section: each a u8 id, a u32 length, and its payload. Sent only when its bytes changed (every one in a full frame).</summary>
@@ -215,6 +217,10 @@ public enum Panel : byte
     Mounts, SkyRings,
     /// <summary>v0.3.9 (protocol 8; contract two). Stretchers: IWar.CopyStretchers: the ship's guest all, a bug guest those where it watches (a packer list of StretcherView; v039-medics).</summary>
     Stretchers,
+    /// <summary>v0.3.10 (protocol 9; contract). Strips: IWar.CopyStrips (a bug guest: those it knows). Hangars, Asks: IWar.CopyHangars, CopyAsks, the ship's guest only. BurntWoods: IWar.CopyBurntWoods, no fog.</summary>
+    Strips, Hangars, Asks, BurntWoods,
+    /// <summary>v0.3.10 (protocol 9; v0310-rocket-bug). IWar.CopyRocketMarks, the ship's guest only (a packer list of RocketMarkNow).</summary>
+    RocketMarks,
 }
 
 /// <summary>The war at a glance through the guest's eyes (Panel.Head): what IWar, IBugWar and BattleSim answer without a list. End: the rules' BattleEnd as a byte.

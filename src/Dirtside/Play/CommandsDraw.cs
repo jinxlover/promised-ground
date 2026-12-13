@@ -16,7 +16,7 @@ public sealed partial class Commands
         if (_now - _sentAt < 0.8f) ui.Ring(_sent, 1.5f + 5 * (_now - _sentAt), (_sentWar ? Orange : White) with { W = 1.2f - 1.4f * (_now - _sentAt) }, 4);
         if (_hand is Hand.Aim or Hand.Draw or Hand.Sure or Hand.WalkEnd) Aiming(c, ui); else if (_hand is Hand.Move or Hand.Armed && _armedKind == OrderKind.FireMission) MissionMarks(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, _armedKind == OrderKind.Attack ? Orange : _armedKind == OrderKind.Unload && !CrateStandsAt(c, m) ? Red : White, 2); // v0.1.2 (crates W2): Unload's aim red where the crate can't stand
         _wpN = 0; HealthBars(c, ui); HoveredLabel(c, ui); AltOverview(c, ui); DrawRoutes(c, ui); if (_hand == Hand.Waypoint && _at is { } wpTo && Vector2.Distance(_wpPress, _mouse) >= DragPixels) { ui.Line(_wpHeld.At, wpTo, White with { W = 0.6f }, 2); ui.Ring(wpTo, 2, White, 2.5f); } // v0.1.2 (rtsui)
-        DrawOrders(c, ui); DrawManQueues(c, ui); DrawTrucks(c, ui); Badge(c, ui); GunPosts(c, ui);
+        DrawOrders(c, ui); DrawManQueues(c, ui); DrawTrucks(c, ui); SnufferRings(c, ui); /* v0.3.10 */ Badge(c, ui); GunPosts(c, ui);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
         DrawStrip(c, ui); DrawPanel(c, ui); DrawAide(c, ui); DrawFollow(c, ui); DrawIdle(c, ui); // v0.1.2 (rtsui, gap 31)
     }
@@ -43,9 +43,9 @@ public sealed partial class Commands
         var at = Where(c, b); var foot = c.Live.Place(at.X, at.Y, b.Lift + 0.08f); Vector2 last = default;
         // v0.1.8 (item 8): a man down in a trench or foxhole has his ring at the lip round him, not on the floor: drawn over everything, a ring at his hidden feet showed on the
         // near rim beside the hole, empty, as if he stood somewhere else.
-        if (b.Where != 6 && c.Live.Sim is IEarthed { Earth: var earth } && earth.Roofed(at.X, at.Y) is var lip && lip > foot.Y + 0.3f) foot.Y = lip + 0.08f; const int sides = 10; float sx = 0, low = float.MinValue;
-        for (var k = 0; k <= sides; k++) { var a = k * MathF.Tau / sides; var v = Vector4.Transform(foot + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * radius, _eye); if (v.W < 0.3f) return new(0, float.NaN); var p = (new Vector2(v.X, v.Y) / v.W / _share + Vector2.One) / 2 * _ui; if (k > 0) { ui.Line2(last, p, colour, width); sx += p.X; low = MathF.Max(low, p.Y); } else if (p.X < -20 || p.Y < -20 || p.X > _ui.X + 20 || p.Y > _ui.Y + 20) return new(0, float.NaN); last = p; }
-        return new(sx / sides, low);
+        if (b.Where != 6 && c.Live.Sim is IEarthed { Earth: var earth } && earth.Roofed(at.X, at.Y) is var lip && lip > foot.Y + 0.3f) foot.Y = lip + 0.08f; const int sides = 10; float sx = 0, low = float.MinValue, high = float.MaxValue, left = float.MaxValue, right = float.MinValue;
+        for (var k = 0; k <= sides; k++) { var a = k * MathF.Tau / sides; var v = Vector4.Transform(foot + new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * radius, _eye); if (v.W < 0.3f) return new(0, float.NaN); var p = (new Vector2(v.X, v.Y) / v.W / _share + Vector2.One) / 2 * _ui; if (k > 0) { ui.Line2(last, p, colour, width); sx += p.X; low = MathF.Max(low, p.Y); high = MathF.Min(high, p.Y); left = MathF.Min(left, p.X); right = MathF.Max(right, p.X); } else if (p.X < -20 || p.Y < -20 || p.X > _ui.X + 20 || p.Y > _ui.Y + 20) return new(0, float.NaN); last = p; }
+        c.Labels.Hush(new Vector2(left - width, high - width), new Vector2(right - left + 2 * width, low - high + 2 * width)); return new(sx / sides, low); // v0.3.10 (comments-bubble): no man's words over a ring
     }
     private Matrix4x4 _eye; private Vector2 _share = Vector2.One;
 

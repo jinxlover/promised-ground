@@ -18,8 +18,9 @@ public sealed partial class BattleSim : ICheatable
         ("Flamers", "soldier_flame", Side.Humans), ("Marksmen", "soldier_marksman", Side.Humans), ("Short guns", "soldier_shortgun", Side.Humans), // v0.1.5 (fp): the kit soldiers, so each can be put and looked at; none stand at the start of a war
         ("Medbugs", "bug_chrism", Side.Bugs), // v0.3.1 (v031-medbug): the bugs' Chrism
         ("Pit bugs", "bug_lych", Side.Bugs), ("Hill bugs", "bug_verger", Side.Bugs), ("Bomber bugs", "bug_mourner", Side.Bugs), // v0.3.3 (contract): v033-pit, v033-hill, v033-bomber
+        ("Rocket bugs", "bug_snuffer", Side.Bugs), // v0.3.10 (contract; v0310-rocket-bug)
     ];
-    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper, Role.Biter, Role.Flamer, Role.Marksman, Role.Shortgun, Role.Chrism, Role.Lych, Role.Verger, Role.Mourner]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
+    private static readonly Role[] PutRoles = [Role.Swarm, Role.Shield, Role.Bier, Role.Beadle, Role.Censer, Role.Porter, Role.Swarm, Role.Rifleman, Role.Gunner, Role.Launcher, Role.Medic, Role.Rifleman, Role.Taper, Role.Taper, Role.Biter, Role.Flamer, Role.Marksman, Role.Shortgun, Role.Chrism, Role.Lych, Role.Verger, Role.Mourner, Role.Snuffer]; private const int CrudeFed = 13; private const int MixedBugs = 6, MixedMen = 11;
 
     /// <summary>Asked before anything from outside is let in.</summary>
     public IDoor? Door { get => _door; set => _door = _stage is { } st ? Behind(st, value) : value; }
@@ -108,7 +109,7 @@ public sealed partial class BattleSim : ICheatable
     /// <summary>A body stands somewhere else, knowing nothing of the way.</summary>
     private void Stand(ref Body b, float x, float z, int node)
     {
-        var edge = _g.Half - 4; b.X = b.LastX = Math.Clamp(x, -edge, edge); b.Z = b.LastZ = Math.Clamp(z, -edge, edge); b.VX = b.VZ = b.Climb = b.SinceMoved = b.Held = b.Stuck = 0; b.Node = node; b.InTrench = node >= 0; if (b.Riding && b.Side == Side.Humans) { b.Riding = false; b.Carrier = -1; } b.Target = b.Threat = -1;
+        var edge = _g.Half - 4; b.X = b.LastX = Math.Clamp(x, -edge, edge); b.Z = b.LastZ = Math.Clamp(z, -edge, edge); b.VX = b.VZ = b.Climb = b.SinceMoved = b.Held = b.Stuck = 0; b.Node = node; b.InTrench = node >= 0; if (b.Where == WhereIs.Aircraft) OffCraft(ref b); /* v0.3.10 (v0310-craft) */ if (b.Riding && b.Side == Side.Humans) { b.Riding = false; b.Carrier = -1; } b.Target = b.Threat = -1;
     }
 
     private string BringTo(int group, float x, float z)

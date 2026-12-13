@@ -67,9 +67,10 @@ OWN_VRAM_LIMIT = 0.8 * 1024 ** 3   # bytes, all model sets together (RGBA8 with 
 
 # Bodies that move in numbers (docs/BODIES.md): triangles of LOD0, LOD1, LOD2. <kind>.gore.glb: 8,000 a piece.
 _SMALL, _BUS, _GIANT = (6000, 1500, 250), (12000, 3000, 400), (40000, 8000, 1000)
+_HOUSE = (16000, 5000, 1000)  # v0.3.10: the Snuffer (Rocket bug), at most three alive, looked at from close by (aircraft plan 8.4)
 BODY_BUDGET = {"bug_hurrier": _SMALL, "bug_porter": _SMALL, "bug_biter": _SMALL, "bug_shoveller": _BUS, "bug_beadle": _BUS, "bug_censer": _BUS, "bug_bier": _GIANT, "bug_verger": _GIANT,
                "bug_mason": _SMALL, "bug_taper": _BUS, "bug_guard": _BUS, "bug_chrism": _SMALL,
-               "bug_lych": _BUS, "bug_mourner": _BUS}  # v0.1.2 bugart: the Builder bug, the Flame bug, the Hive guard; v0.3.1: the Medbug; v0.3.3 (v033-pit): the Lych; v0.3.3 (v033-bomber): the Bomber bug
+               "bug_lych": _BUS, "bug_mourner": _BUS, "bug_snuffer": _HOUSE}  # v0.3.10: the Rocket bug; v0.1.2 bugart: the Builder bug, the Flame bug, the Hive guard; v0.3.1: the Medbug; v0.3.3 (v033-pit): the Lych; v0.3.3 (v033-bomber): the Bomber bug
 BODY_LODS = ("LOD0", "LOD1", "LOD2")
 CROWD_MEN = {"soldier_rifle", "soldier_gunner", "soldier_flame", "soldier_sergeant", "soldier_officer", "worker"}  # v0.1.2 humans: drawn by the crowd, three levels
 
@@ -465,7 +466,7 @@ def check_model(name, js, binary, lib, textures=TEXTURES, vehicle_folder=None):
                 continue
             label = f"own.{oset}" + (f" ({state} parts)" if state else "")
             # A bug's left and right limbs, its spikes and its torn pieces share islands on purpose.
-            if uv_area > 1.02 and body_of(name) not in BODY_BUDGET:
+            if uv_area > 1.02 and body_of(name) not in BODY_BUDGET and not name.startswith(("held_dart", "round_dart")):  # v0.3.10: a dart's fins, leaves and peels share theirs too (bugs/dart.py)
                 problems.append(f"{label}: UV area {uv_area:.2f} of the 0..1 square: islands overlap "
                                 "(own sets need a unique unwrap)")
             if floor and w and area > 0:

@@ -31,7 +31,7 @@ def key(t, *ks):
     return PchipInterpolator(ts, vs, axis=0)(t)
 
 class Pose:
-    def __init__(s, an): s.pos = an.rig.pos[0].copy(); s.rot = np.zeros(3); s.j = {}; s.foot = {n: an.rest[n][4].copy() for n in LEGS}; s.curl = {n: 0. for n in LEGS}; s.pitch = {n: 0. for n in LEGS}; s.free = {}
+    def __init__(s, an): s.pos = an.rig.pos[0].copy(); s.rot = np.zeros(3); s.j = {}; s.foot = {n: an.rest[n][4].copy() for n in LEGS}; s.curl = {n: 0. for n in LEGS}; s.pitch = {n: 0. for n in LEGS}; s.free = {}; s.pad = {}
     def add(s, j, v): s.j[j] = s.j.get(j, np.zeros(3)) + A(*v)
     def both(s, j, v): s.add(j, v); s.add(swap_lr(j), mir(A(*v)))
 
@@ -72,6 +72,7 @@ class Animator:
             t = i / FPS; u = i / (frames - 1); P = f(t, u % 1 if loops else u); L, R, X = s.solve(P)
             if ground is not None:
                 low = s.skin(R, X)[s.core if only else slice(None), 2].min() + .015 * s.S; k = ss(ground[0], ground[1], t); dz = -low if low < 0 else -low * k; P.pos = P.pos + A(0, 0, dz); L, R, X = s.solve(P)
+            if getattr(s, "after", None): s.after(P, t, u); L, R, X = s.solve(P)           # v0.3.10: what a kind works out once its body is placed (the Snuffer's pads, chin and limp stalks: snuffer_ground.py)
             q = np.stack([quat(l) for l in L])
             if last is not None: q = np.where((q * last).sum(1, keepdims=True) < 0, -q, q)
             last = q; roots.append(X[0]); qs.append(q); feet.append([X[s.rig.i(n + "_d")] + R[s.rig.i(n + "_d")] @ (s.rest[n][4] - s.rest[n][3]) for n in LEGS])

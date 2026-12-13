@@ -162,6 +162,7 @@ public sealed partial class BattleSim
         for (var l = _handLines.Count - 1; l >= 0; l--)
         {
             var s = Find(_handLines[l]); if (s is null || s.Ruin || s.Built >= 1 || s.Side != Side.Humans || s.Doomed) { _handLines.RemoveAt(l); continue; }
+            if (s.Waiting && IsStrip(s)) { StripLetsGo(s); continue; } // v0310-strip: no goods for the next piece: they do other work until there are
             if (s.Long <= 0) // v0.1.1 (A2): an ammo crate given to workers: a gang round it
             {
                 var near = HandsOn(s.Number); while (near < gang) { var u = NearestHand(new(s.X, s.Z)); if (u < 0) break; _handDigs[u] = s.Number; _handStretch[u] = -1; near++; }
@@ -172,8 +173,8 @@ public sealed partial class BattleSim
             var on = HandsOn(s.Number);
             while (on < most)
             {
-                var u = NearestHand(LineWorkAt(s, s.X, s.Z)); if (u < 0) break; ref var b = ref _b[FirstWorker + u]; var k = -1;
-                for (var j = 0; j < StretchCount(s) && k < 0; j++) if (!StretchDone(s, j) && s.Claims[j] == -1 && HandsOnStretch(s.Number, j) < gang) k = j; // a gang still short of hands
+                var k = -1; for (var j = 0; j < StretchCount(s) && k < 0; j++) if (!StretchDone(s, j) && s.Claims[j] == -1 && HandsOnStretch(s.Number, j) < gang) k = j; // a gang still short of hands
+                if (k < 0 && !HasFreeStretch(s)) break; var u = NearestHand(LineWorkAt(s, s.X, s.Z)); if (u < 0) break; ref var b = ref _b[FirstWorker + u]; // v0310-strip: work first, then the man: NearestHand makes a carrier drop his load
                 if (k < 0) { k = FreeStretch(s, b.X, b.Z); if (k < 0) break; s.Claims[k] = -1; var (a, e) = StretchSpan(s, k); if (s.Got![k] <= 0) { if (Vector2.DistanceSquared(LinePoint(s, e, 0), new(b.X, b.Z)) < Vector2.DistanceSquared(LinePoint(s, a, 0), new(b.X, b.Z))) s.FromEnd |= 1UL << k; else s.FromEnd &= ~(1UL << k); } }
                 _handDigs[u] = s.Number; _handStretch[u] = k; on++;
             }
@@ -181,7 +182,7 @@ public sealed partial class BattleSim
             for (var u = 0; u < WorkerSlots; u++)
             {
                 if (_handDigs[u] != s.Number || _handStretch[u] < 0) continue; var k = _handStretch[u]; var idx = 0; for (var o = 0; o < u; o++) if (_handDigs[o] == s.Number && _handStretch[o] == k) idx++;
-                var t = ManMetre(s, k, idx, Math.Max(1, HandsOnStretch(s.Number, k)), false); HandTo(u, LinePoint(s, t, (idx & 1) == 0 ? side : -side), s.Slot);
+                var t = ManMetre(s, k, idx, Math.Max(1, HandsOnStretch(s.Number, k)), false); HandTo(u, LinePoint(s, t, WorkAside(s, idx, false, side) /* v0310-strip */), s.Slot);
             }
         }
 
@@ -228,7 +229,7 @@ public sealed partial class BattleSim
     /// <summary>One of ours is taken down: its price comes back as piles where it stood (a share, or all of it if it never stood), a gun whole beside it, its crew packs up; a ruin stays, quietly.</summary>
     private void TakeDown(Structure s, float share)
     {
-        var price = PriceOf(s); /* v0.3.5 (v035-siege, C14): a plating outline was priced at the difference (Build.cs PriceOf) */ if (!s.Waiting) { GunsBack(s, price); PayShare(price with { Howitzer = 0, Mortar = 0 }, s.Built < 1 ? 1 : share, s.X, s.Z); } /* v0.1.2 (B1 2.1): what comes back lies there as piles */
+        var price = IsStrip(s) ? StripPaidFor(s) /* v0310-strip */ : PriceOf(s); /* v0.3.5 (v035-siege, C14): a plating outline was priced at the difference (Build.cs PriceOf) */ if (!s.Waiting || IsStrip(s) /* v0310-strip: paid piece by piece */) { GunsBack(s, price); PayShare(price with { Howitzer = 0, Mortar = 0 }, s.Built < 1 && !StripStarted(s) ? 1 : share, s.X, s.Z); } /* v0.1.2 (B1 2.1): what comes back lies there as piles */
         for (var g = 1; g < WarState.Goods && !s.Ruin; g++) if (s.Has[g] > 0) { SetDown(s.X, s.Z, (Good)g, s.Has[g]); s.Has[g] = 0; } // and what it held /* Build 5 (item 9): a ghost never paid gives nothing back */
         if (s.Tube >= 0) PackUp(s.Tube); Wreck(s, quiet: true); _w!.CoverVersion++;
     }

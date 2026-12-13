@@ -250,7 +250,8 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
 
     public void Draw(PlayContext c, IUi ui)
     {
-        if (_view == DirectView.None) { DirectHud.Said(ui, _said, _saidFor); return; }
+        _hud.Labels = c.Labels; /* v0.3.10 (comments-bubble) */ if (_view == DirectView.None) { DirectHud.Said(ui, _said, _saidFor, c.Labels); return; }
+        if (_view == DirectView.Aim) c.Labels.Hush(_mouse + new Vector2(14, 6), new Vector2(320, 80)); // v0.3.10 (comments-talk): DirectAim's words beside the mouse: no comment on them
         switch (_ride)
         {
             case Ride.Man:
@@ -278,7 +279,7 @@ public sealed partial class DirectPart : IPlayPart // v0.3.4 (contract): partial
             case Ride.Thatch: ThatchHud(c, ui); break; // v0.3.4 (v034-thatch): its sight and panel (Play/DirectPart.Thatch.cs)
             default: _hud.Drive(ui, _now, _yaw); break; // v0.1.1 (item 10): the cargo truck and the Construction Vehicle: they drive, nothing to fire
         }
-        DirectHud.Said(ui, _said, _saidFor);
+        DirectHud.Said(ui, _said, _saidFor, c.Labels);
     }
 
     /// <summary>Build 5 (gaps; item 5, hit feedback): whether happening <paramref name="h"/> is a hit of his (<paramref name="by"/>: who fires, <paramref name="body"/>: the man or vehicle driven).

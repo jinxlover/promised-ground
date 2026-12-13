@@ -111,7 +111,7 @@ public sealed partial class BattleSim
             Move(i, ref b, 0, 0, false); Do(ref b, Act.Idle); b.Job = BodyJob.Idle; return;
         }
         if (b.Role == Role.Hand && t.Duty == Duty.Carry && CarriesBy(i, ref b, fx)) return;
-        if (b.Role == Role.Hand && t.Duty == Duty.Build && Building(i, ref b, q, ref t, fx)) { b.Job = BodyJob.Digging; b.JobOf = 0; return; } // a labourer on a trench or bank line, Deconstruct or a wreck (BattleSim.War.Build.cs)
+        if (b.Role == Role.Hand && t.Duty == Duty.Build && Building(i, ref b, q, ref t, fx)) { if (b.Job != BodyJob.LayingStrip /* v0310-strip */) b.Job = BodyJob.Digging; b.JobOf = 0; return; } // a labourer on a trench or bank line, Deconstruct or a wreck (BattleSim.War.Build.cs)
         var u = i - FirstWorker; var crew = (uint)u < (uint)_haul.WorksAt.Length && _haul.WorksAt[u] >= 0;
         if (b.Role == Role.Hand && t.Duty == Duty.Go)
         {
@@ -620,7 +620,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < Infantry; k++)
         {
             // A rifle squad, not moving, not in melee, not short itself (then its runner fetches for it): the crate nearest it under supply.crateLow full.
-            var q = _squads[k]; if (h.Runs[k].Stage != 0 || q.Trade != Trade.Soldiers || q.Able <= 2 || q.Fetcher >= 0 || q.Enter >= 0 || q.Truck >= 0 || q.Order is Order.FallBack or Order.Counter or Order.Reinforce || q.Ammo < _d.Squads.LowAmmo) continue;
+            var q = _squads[k]; if (h.Runs[k].Stage != 0 || q.Trade != Trade.Soldiers || q.Able <= 2 || q.Fetcher >= 0 || q.Enter >= 0 || q.Carried || q.Order is Order.FallBack or Order.Counter or Order.Reinforce || q.Ammo < _d.Squads.LowAmmo) continue;
             if (CrateNear(q.X, q.Z) is not { } crate || InMelee(q)) continue; var share = 0f; var kinds = 0; foreach (var g in AmmoGoods) { var most = MostOf(crate, g); if (most <= 0) continue; share += (crate.Has[(int)g] + crate.Coming[(int)g]) / (float)most; kinds++; }
             if (kinds == 0 || share / kinds >= su.CrateLow) continue;
             Structure? from = null; var bd = float.MaxValue; foreach (var s in w.Buildings)
