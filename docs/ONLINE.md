@@ -566,7 +566,7 @@ A section and not a panel, because panels go at most `match.panelsPerSecond` tim
 |---|---|---|---|
 | 42 Strips | `StripNow`: Number; X, Z (the home end), ToX, ToZ; Yaw; Height, ToHeight (the plane's two ends); Laid, Broken (u32: a bit for each piece from the home end); Longest (m, its longest sound run); State (0 Levelling, 1 Laying, 2 Light, 3 Full, 4 Broken); Rolls (the aircraft on it, -1 none); KeepUp; Levelled, Stoned (u32: ground levelled, stone in; planks carried off: Stoned and not Laid); PieceLong (m); Red (its crossing lamps are red); Work0 to Work3 (u64: a byte a piece, how far it is: `StripNow.Piece`); Right, Left, RightHoles, LeftHoles (u32: the lanes beside it, and holes in them); Says (`StripSays`: the last answer an aircraft got, for 2 s: 0 Fine, 1 NoStrip, 2 Short, 3 Cut, 4 Blocked, 5 Bugs, 6 People, 7 Taken, 8 Wreck); RedPieces (u32: the pieces whose lamp is red) | all | only what his bugs saw: X, Z to ToX, ToZ from the first to the last piece they know (bit 0 is that first one), each piece as last seen. State, Longest, Red, Work, Says, RedPieces 0, Rolls -1. One that was taken down unseen stays until they look again. Its building (2 Buildings) has the same place and share |
 | 43 Hangars | `HangarNow`: Number; Strip (-1 none); Left, Right, each a `BayNow`: State (0 Empty, 1 Building, 2 Ready, 3 Out, 4 Loading, 5 Mending, 6 Waiting), Kind (also of one being built), Craft (-1 none), Load, Seconds (until it is ready), Why, Fixed (the load the player fixed, 0 the crew choose), Job (`BayJob`: 0 None, 1 Mend, 2 Coal, 3 Box, 4 Belts, 5 Hang, 6 TakeOff, 7 Rounds), Part (how far that is, 0..1), Hangs (the load Hang hangs or TakeOff takes off, else 0). One that waits beside the strip is Ready, with its Why. Then Held: it can't be taken down now (an aircraft is in it, on its way in or out, or being made) | all | empty |
-| 44 Asks | `AskNow`, one or none: Number; Squad; Who (the sergeant's `Born`, or his Id when that is 0); What (0 Bombs, 1 Smoke, 2 Billygoat, 3 Wounded, 4 Rounds); X, Z, ToX, ToZ; Since, Until (battle seconds); State (0 None, 1 Asking, 2 Sent, 3 Answered, 4 Over) | the one | empty |
+| 44 Asks | `AskNow`, one or none: Number; Squad; Who (the sergeant's `Born`, or his Id when that is 0); What (0 Bombs, 1 Smoke, 2 Billygoat, 3 Wounded, 4 Rounds); X, Z, ToX, ToZ; Since, Until (battle seconds); State (0 None, 1 Asking, 2 Sent, 3 Answered, 4 Over); Load (what he would have dropped; 0: it is no Sparrow he asks for) | the one, also when it is over, until the next | empty |
 | 45 BurntWoods | `BurntWood`: CellX, CellZ (place / 64 m, rounded down), at most 1,024 | all, no fog | the same: everyone sees the smoke |
 
 A hangar's store and what it has in hand to make go in 7 Stores, as any building's.
@@ -601,6 +601,15 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
   Wounded in its racks are in the stretchers' list (Front and Back -1) while it stands.
 - `CraftDo` move its route: toX, toZ the far end (x, z if those are 0); refused for an aircraft without one. `CraftDo` come home: in the air it turns with whoever is aboard; on the ground they get out; a route is over wherever its aircraft is, also when it was on its way home already.
 - `Why` StripBusy ("Waiting to land") also while another lifter has the only landing place; RocketBug or NoRoom on one in its bay: a Lift waits or was given up for that.
+
+**A sergeant's request, and Sparrows kept up** (v0310-asks; the ship's guest only).
+- `AskNow`: the rules move its line while he asks, as the bugs move. X, Z and ToX, ToZ the same: a place, or a click on a known Rocket bug (the strike's line is then in the answer below). Until is the radio line's end (25 s); the
+  mark's is Since + `craft.asks.marked` (60 s), and until then it can be sent. Asking becomes Sent (it was sent), Answered (a strike, a circle or a lifter of the player's own comes there) or Over.
+- **What Send would do now** is ask 24 GuessCall with an order of kind `AskSend`: `what` the request's Number (`group` stays -1, or the gate drops the question), `dir` another load, 0 his own. The answer is a `CallGuess` as for the same
+  call drawn by hand: Mark, Danger, Seconds, Enemies, Ours, Load, Sparrows, Marker, or why not ("Ours are there", "Not needed now", "Every Lifter Mach 1 is out" and the calls' own words).
+- `AskSend` (`group` the Number, `dir` as above) asks the rules the very same again and then flies it. The order's places aren't read. For wounded and rounds it is one flight of a Lifter Mach 1 and then over: `CraftView` Task 5, as a route.
+- `CraftDo` keep up: `dir` 0 to `craft.keepMost` (2); more is refused. `StripNow.KeepUp` is what was asked for, not how many are up. `CraftView` Task 7: it circles over the ship, TaskX, TaskZ the ship, TaskReach how wide. Aircraft of
+  any kind have Task 7 while Bomber bugs are near their strip. Why NoCoal (20) on a Sparrow in its bay: its hangar hasn't the coal to keep it up.
 
 **Values in bytes already sent.**
 - `Where` 7: aboard an aircraft. `Within` is then its Number, `Lift` the aircraft's height over the ground. Body kind 22 `bug_snuffer` (the Rocket bug), with its own role, sent like any body.
@@ -672,11 +681,7 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
   gets the words too) and `EnterTarget`. For a Medic team only; any other squad gets its refusal.
 - `Act` for a stretcher at the ramp. Fills Medics, Wounded and Task 6.
 
-**asks (84)**
-- `AskNow` and `AskSlot`: the load he asks for (the cannon when bugs are too near for bombs), which Send's line and width are drawn with. **It is sent only if `CopyAsks` gives it on:** that stands in `Battle/BattleSim.V0310.cs`, which
-  tracks otherwise leave alone. Adding that one argument there is allowed; say so in the report.
-- Until is the radio line's end; the mark's is Since + `asks.marked`.
-- **Keep up is this track's:** it answers `CraftDo` 2, and fills `StripNow.KeepUp` and Task 7.
+**asks (84): in the code.** Nothing more on the wire. (16.1.)
 
 **picture (89)**
 - `FxRounds` for darts (16.3). `FxRounds.ModelOf` draws every kind it doesn't name as a Glue bug's pod: name the seven new ones.

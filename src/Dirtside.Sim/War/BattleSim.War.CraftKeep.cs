@@ -57,7 +57,7 @@ public sealed partial class BattleSim
     /// <summary>It stands in its bay again: the coal it took along and didn't burn goes back into that store, as far as there is room; the rest waits aboard.</summary>
     private void CoalBack(int k, ref KeptSlot v)
     {
-        ref readonly var c = ref _craft[k]; if (HangarAt(c.Hangar) is not (var h and >= 0) || !InBay(c, _hangars[h]) || HangarOf(h) is not { Stands: true } s) return; var all = (int)v.Coal; if (all <= 0) { v.Coal = 0; return; } /* under one: burnt */ var put = Math.Min(all, RoomFor(s, Good.Coal)); if (put <= 0) return; GoodsMove(s, (0, put, 0, 0), -1); s.Version++; v.Coal -= put;
+        ref readonly var c = ref _craft[k]; if (HangarAt(c.Hangar) is not (var h and >= 0) || !InBay(c, _hangars[h]) || HangarOf(h) is not { Stands: true } s) return; var all = (int)v.Coal; if (all <= 0) { v.Coal = 0; return; } /* under one: burnt */ var put = Math.Min(all, _d.Hangar.Coal - s.Has[(int)Good.Coal]); if (put <= 0) return; GoodsMove(s, (0, put, 0, 0), -1); s.Version++; v.Coal -= put;
     }
 
     private static void KeptTask(ref CraftSlot c, float x, float z, float round) { c.Task = CraftTask.KeptUp; c.TaskX = c.TaskToX = x; c.TaskZ = c.TaskToZ = z; c.TaskReach = round; }
@@ -68,8 +68,8 @@ public sealed partial class BattleSim
         ref readonly var t = ref _strips[s]; var want = Math.Min(t.KeepUp, KeepMost); var up = 0; var oldest = -1; for (var k = 0; k < _kept.Length; k++) if (_kept[k].Strip == t.Number && _kept[k].Up) { up++; if (oldest < 0 || _kept[k].Since < _kept[oldest].Since) oldest = k; }
         if (up > want) HomeCraft(oldest, CraftWhy.None); if (want == 0 || StripWhy(s) != CraftWhy.None || KeptRing()) return;
         var best = -1; var soonest = float.MaxValue; for (var k = 0; k < _craft.Length; k++) if (_craft[k].Strip == t.Number && MayKeep(k, now) && LeavesIn(k) is var leaves && leaves < soonest) { soonest = leaves; best = k; } if (best < 0) return;
-        var have = 0; for (var k = 0; k < _kept.Length; k++) { ref readonly var v = ref _kept[k]; if (v.Strip == t.Number && (!v.Up || _d.Craft.KeepFor - (now - v.Since) > soonest)) have++; } if (have >= want || HangarOf(HangarAt(_craft[best].Hangar)) is not { } store) return;
-        ref var c = ref _craft[best]; ref var w = ref _kept[best]; var need = Math.Max(0, (int)MathF.Ceiling(_d.Craft.KeepCoal * _d.Craft.KeepFor / 60 - w.Coal)); if (ShortOf(store, (0, need, 0, 0)) != BayWait.None) { c.Why = CraftWhy.NoCoal; return; }
+        var have = 0; for (var k = 0; k < _kept.Length; k++) { ref readonly var v = ref _kept[k]; if (v.Strip == t.Number && (!v.Up || KeptLeft(v, now) > soonest)) have++; } if (have >= want || HangarOf(HangarAt(_craft[best].Hangar)) is not { } store) return;
+        ref var c = ref _craft[best]; ref var w = ref _kept[best]; var need = Math.Max(0, Math.Min((int)MathF.Ceiling(_d.Craft.KeepCoal * _d.Craft.KeepFor / 60 - w.Coal), Math.Max(1, _d.Hangar.Coal / 2))); /* never more than half of what a full store holds */ if (ShortOf(store, (0, need, 0, 0)) != BayWait.None) { c.Why = CraftWhy.NoCoal; return; }
         var ship = _w!.Ship; if (!SendsOut(best, ship.X, ship.Z, false)) { w.Again = now + _d.Craft.Before; return; } GoodsMove(store, (0, need, 0, 0), 1); store.Version++; w.Coal += need; w.Strip = t.Number; w.Raid = w.Up = false; KeptTask(ref c, ship.X, ship.Z, KeptRound(CraftKindOf(c)));
     }
     /// <summary>Sparrow k is ready in its bay or beside its strip, with something hung or its cannon full, and nobody wants it.</summary>
@@ -79,12 +79,15 @@ public sealed partial class BattleSim
         return c.Goes == CraftGoes.Beside || InBay(c, _hangars[b / 2]) && _bays[b].State == BayState.Ready && _bays[b].Want == CraftLoad.Crew;
     }
 
+    /// <summary>How long one that is up stays there yet (s): its time, or until the coal it took along is burnt.</summary>
+    private float KeptLeft(in KeptSlot v, float now) => MathF.Min(_d.Craft.KeepFor - (now - v.Since), _d.Craft.KeepCoal > 0 ? v.Coal * 60 / _d.Craft.KeepCoal : float.MaxValue);
+
     /// <summary>Once a second: whose time is over goes home, and whoever is up for a strip that is gone, or with a Rocket bug's ring over the ship.</summary>
     private void KeepEnds(float now)
     {
         var ring = false; var asked = false; for (var k = 0; k < _kept.Length; k++)
         {
-            ref readonly var v = ref _kept[k]; if (v.Strip == 0 || !v.Up || !Aloft(_craft[k])) continue; if (!asked) { asked = true; ring = KeptRing(); } if (ring) HomeCraft(k, CraftWhy.RocketBug); else if (now - v.Since >= _d.Craft.KeepFor || StripAt(v.Strip) < 0) HomeCraft(k, CraftWhy.None);
+            ref readonly var v = ref _kept[k]; if (v.Strip == 0 || !v.Up || !Aloft(_craft[k])) continue; if (!asked) { asked = true; ring = KeptRing(); } if (ring) HomeCraft(k, CraftWhy.RocketBug); else if (KeptLeft(v, now) <= 0 || StripAt(v.Strip) < 0) HomeCraft(k, CraftWhy.None);
         }
     }
 

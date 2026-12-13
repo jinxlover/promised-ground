@@ -29,9 +29,12 @@ public sealed partial class BattleSim
     /// <summary>The battle second from which anybody may ask again; how many requests on end the player let pass.</summary>
     private float _askNext; private int _askIgnored;
 
-    /// <summary>Something our men can't deal with, and where: a Rocket bug (Rocket: our side's mark of it, not the bug), a Hill bug, a Tunnel bug, a Warren. Shot: a launcher in reach can deal with it.</summary>
-    private struct HardThing { public float X, Z; public bool Rocket, Shot; }
+    /// <summary>Something our men can't deal with, and where: a Rocket bug (Rocket: our side's mark of it, not the bug), a Hill bug, a Tunnel bug, a Warren (Of: its Number). Shot: a launcher in reach can deal with it.</summary>
+    private struct HardThing { public float X, Z; public bool Rocket, Shot; public int Of; }
     [Save.Made("looked for again each second")] private readonly HardThing[] _hards = new HardThing[32]; [Save.Made("looked for again each second")] private int _hardN;
+
+    /// <summary>Warrens (their Numbers, never used again) that a sergeant asked to have bombed and the player let stand: he knows of them, so nobody asks for that one again. The oldest goes when it is full.</summary>
+    private readonly int[] _letStand = new int[16]; private int _letStandN;
 
     partial void AskClears(KeptBy what, int at, int from)
     {
@@ -95,10 +98,10 @@ public sealed partial class BattleSim
     /// <summary>Once a second: the Rocket bugs our side has marked, the Hill bugs and Tunnel bugs our men see now, and the Warrens we know of that nobody has cleared.</summary>
     private void FindHards()
     {
-        _hardN = 0; for (var k = 0; k < _rocketMarks.Length; k++) if (MarkFresh(_rocketMarks[k])) Add(_rocketMarks[k].X, _rocketMarks[k].Z, true, true);
-        for (var i = FirstBug; i < _b.Length && _hardN < _hards.Length; i++) { ref readonly var b = ref _b[i]; if (b.Role is Role.Verger or Role.Bier && b.Alive && !b.Gone && b.Where == 0 && b.Under == 0 && OursWatch(b.X, b.Z)) Add(b.X, b.Z, false, b.Role == Role.Bier); }
-        var list = _w!.Buildings; for (var n = 0; n < list.Count && _hardN < _hards.Length; n++) { var s = list[n]; if (KnownBugWork(s) && !s.Ruin && s.SecuredBy < 0 && KindOf(s).Does == Purpose.Warren) Add(s.X, s.Z, false, false); }
-        void Add(float x, float z, bool rocket, bool shot) { if (_hardN < _hards.Length) _hards[_hardN++] = new HardThing { X = x, Z = z, Rocket = rocket, Shot = shot }; }
+        _hardN = 0; for (var k = 0; k < _rocketMarks.Length; k++) if (MarkFresh(_rocketMarks[k])) Add(_rocketMarks[k].X, _rocketMarks[k].Z, true, true, 0);
+        for (var i = FirstBug; i < _b.Length && _hardN < _hards.Length; i++) { ref readonly var b = ref _b[i]; if (b.Role is Role.Verger or Role.Bier && b.Alive && !b.Gone && b.Where == 0 && b.Under == 0 && OursWatch(b.X, b.Z)) Add(b.X, b.Z, false, b.Role == Role.Bier, 0); }
+        var list = _w!.Buildings; for (var n = 0; n < list.Count && _hardN < _hards.Length; n++) { var s = list[n]; if (KnownBugWork(s) && !s.Ruin && s.SecuredBy < 0 && KindOf(s).Does == Purpose.Warren && Array.IndexOf(_letStand, s.Number) < 0) Add(s.X, s.Z, false, false, s.Number); }
+        void Add(float x, float z, bool rocket, bool shot, int of) { if (_hardN < _hards.Length) _hards[_hardN++] = new HardThing { X = x, Z = z, Rocket = rocket, Shot = shot, Of = of }; }
     }
     /// <summary>The nearest of them within asks.hardNear. A Rocket bug or a Tunnel bug in reach of a launcher of theirs with a rocket left is his to deal with.</summary>
     private bool HardBy(Squad q, out HardThing h)
@@ -151,7 +154,7 @@ public sealed partial class BattleSim
         Log(_b[man].Id, false, Side.Humans, Choice.Report, what switch { AskFor.Pressed or AskFor.Chased => Why.Crowded, AskFor.Hurt => Why.ManyDown, AskFor.Hard => Why.Dangerous, AskFor.Crowd => Why.Crowd, _ => Why.LowAmmunition }, _ask.X, _ask.Z, -1);
         static int Rank(AskFor f) => f == AskFor.Chased ? (int)AskFor.Pressed : (int)f;
     }
-    private void AskLine(in AskSlot a) { _ask.X = a.X; _ask.Z = a.Z; _ask.ToX = a.ToX; _ask.ToZ = a.ToZ; _ask.Load = a.Load; }
+    private void AskLine(in AskSlot a) { _ask.X = a.X; _ask.Z = a.Z; _ask.ToX = a.ToX; _ask.ToZ = a.ToZ; _ask.Load = a.Load; _ask.Of = a.Of; }
 
     /// <summary>The request there is, once a second.</summary>
     private void AskStands(float now)
@@ -160,7 +163,7 @@ public sealed partial class BattleSim
         var own = _ask.Own1 - 1; if ((uint)own >= (uint)Infantry || !StillAsks(_squads[own])) { AskEnds(AskState.Over); return; } var q = _squads[own]; _ask.Squad1 = HeadOf(q) + 1; // squads joined as one go by their first
         if (HelpAt(_ask, false) != 0) { _askIgnored = 0; AskEnds(AskState.Answered); return; } if (GunsThere()) { AskEnds(AskState.Over); return; }
         if (TroubleFor(_askWatch[own], _ask.For) > 0) _ask.Calm = 0; else if (++_ask.Calm >= MathF.Max(1, Ak.Lasts)) { AskEnds(AskState.Over); return; }
-        if (now >= _ask.Since + MathF.Max(Ak.Shown, Ak.Marked)) { _askIgnored = Math.Min(_askIgnored + 1, 1000); AskEnds(AskState.Over); return; }
+        if (now >= _ask.Since + MathF.Max(Ak.Shown, Ak.Marked)) { _askIgnored = Math.Min(_askIgnored + 1, 1000); if (_ask.Of != 0) _letStand[_letStandN++ % _letStand.Length] = _ask.Of; AskEnds(AskState.Over); return; } // let pass
         if (_ask.Calm != 0) return; var laid = new AskSlot { For = _ask.For }; if (LayAsk(q, ref laid, now, false) && laid.What == _ask.What) AskLine(laid); // the bugs move, and his line with them
     }
 

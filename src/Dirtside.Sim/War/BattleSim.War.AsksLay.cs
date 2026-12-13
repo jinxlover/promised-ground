@@ -37,7 +37,7 @@ public sealed partial class BattleSim
             case AskFor.Hurt: a.What = AskWhat.Wounded; ok = HurtMiddle(q, out a.X, out a.Z) && LayLift(ref a); break;
             case AskFor.Hard:
             {
-                a.What = AskWhat.Bombs; if (!HardBy(q, out var h)) return false; if (!h.Rocket) { ok = LayStrike(q, new(h.X, h.Z), 0, true, ref a); break; }
+                a.What = AskWhat.Bombs; if (!HardBy(q, out var h)) return false; a.Of = h.Of; if (!h.Rocket) { ok = LayStrike(q, new(h.X, h.Z), 0, true, ref a); break; }
                 a.X = a.ToX = h.X; a.Z = a.ToZ = h.Z; var g = GuessCall(AskOrder(a, 0)); a.Load = g.Load; ok = g.Can && g.Ours == 0 && LoadSoon(g.Load); break;
             }
             case AskFor.Crowd: a.What = AskWhat.Bombs; ok = CrowdBy(q, out mid, out wide) > 0 && LayStrike(q, mid, wide, false, ref a); break;
@@ -65,7 +65,7 @@ public sealed partial class BattleSim
                 }
                 if (best == 0) continue; for (var pick = load == CraftLoad.Bombs ? 0 : 1; pick < 2; pick++) // the crew's own choice first, else this one
                 {
-                    var g = GuessCall(new Told(OrderKind.Call, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: row, Dir: pick == 0 ? (byte)0 : (byte)load)); if (!g.Can || g.Ours > 0 || !LoadSoon(g.Load)) continue; AsMarked(ref a, g); return true;
+                    var g = GuessCall(new Told(OrderKind.Call, -1, at.X - half.X, at.Y - half.Y, at.X + half.X, at.Y + half.Y, What: row, Dir: pick == 0 ? (byte)0 : (byte)load)); if (!g.Can || g.Ours > 0 || !one && g.Enemies == 0 || !LoadSoon(g.Load)) continue; AsMarked(ref a, g); return true;
                 }
             }
             if (many == 1) return false;
