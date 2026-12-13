@@ -209,7 +209,7 @@ public sealed partial class PlayApp : IKeysHost
             GameLog.Say(Area.Game, $"Settings: {System.Text.Json.JsonSerializer.Serialize(Settings)}"); GameLog.Say(Area.Game, $"Battle: {Setup}"); _want = Setup; _first = Setup with { Replay = null }; var watch = _clock; watch.Restart(); var last = 0.0; _script?.Attach(this, _window);
             while (!_window.ShouldClose)
             {
-                Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = _frameBegan = now; if (_gaveAt > 0) { _tail += (Math.Clamp(now - _gaveAt - _aside, 0, 0.034) - _tail) * 0.1; _gaveAt = 0; } /* v0.3.11 (frame): up to this very reading, the window's messages with it */ _realDt = Math.Clamp(real, 0, 0.5f); _dt = _script is null or { Long: true } or { RealTime: true } ? Math.Clamp(real, 0, 0.1f) : 1 / 60f; _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
+                Glfw.PollEvents(); var now = watch.Elapsed.TotalSeconds; var real = (float)(now - last); last = _frameBegan = now; if (_gaveAt > 0) { _tail += (Math.Clamp(now - _gaveAt - _aside, 0, 0.034) - _tail) * 0.1; _gaveAt = 0; } /* v0.3.11 (frame): up to this very reading, the window's messages with it */ _realDt = Math.Clamp(real, 0, 0.5f); _dt = _script is null or { Long: true } or { RealTime: true } ? Even(Math.Clamp(real, 0, 0.1f)) : 1 / 60f; _pace += real; if (++_paceFrames > 5 && _pace > 0.5) { Fps = _paceFrames / (float)_pace; _pace = _paceFrames = 0; }
                 if (_script is not null) Wait(); // v0.1.3 (perf): a script reads the battle; never while fast time steps it beside the card
                 if (_c is not null && _script is not null && !_script.Before()) break; var size = _script?.Size ?? _window.FramebufferSize;
                 if (size.X <= 0 || size.Y <= 0 || _script is null && _window.IsIconified)
@@ -350,8 +350,16 @@ public sealed partial class PlayApp : IKeysHost
     private double ThisFrame()
     {
         if (_script is not (null or { Long: true } or { RealTime: true })) return _dt; var now = _clock.Elapsed.TotalSeconds; _gaveAt = now; var all = now - _frameBegan + _tail;
-        if (_script is null && Settings.FrameLimit > 0) all = Math.Max(all, _frameAt + 1.0 / Settings.FrameLimit - _frameBegan); return all;
+        if (_script is null && Settings.FrameLimit > 0) all = Math.Max(all, _frameAt + 1.0 / Settings.FrameLimit - _frameBegan); return Step(Math.Clamp(all, 0, 0.1), out _);
     }
+    /// <summary>v0.3.11 (evenness): what a frame usually lasts, and the time that has passed but the picture hasn't gone on by yet (seconds).</summary>
+    private double _usual = 1 / 60.0, _owed;
+    /// <summary>v0.3.11 (evenness): by how much the picture goes on this frame. The screen shows its pictures at even times, but the loop comes round unevenly (it waits for the card and the
+    /// screen by turns: 12 ms, then 22, at a steady 60 pictures a second), and going on by the loop's own time moved everything too far in one picture and too little in the next. So it goes
+    /// on by what a frame usually lasts, and a tenth of what is owed on top: no time is lost, and a long frame is made up over the next ones instead of in one jump.</summary>
+    private float Even(double real) { var step = Step(real, out var usual); _usual = usual; _owed = Math.Clamp(_owed + real - step, -0.05, 0.1); return (float)step; }
+    /// <summary>What <see cref="Even"/> would give for a frame that lasted so long; nothing is changed.</summary>
+    private double Step(double real, out double usual) { usual = _usual + (real - _usual) * 0.04; return Math.Clamp(usual + (_owed + real - usual) * 0.1, usual * 0.5, Math.Max(usual * 1.5, real * 0.5)); }
     /// <summary>v0.3.11 (frame): the rules have stepped a tick the picture's clock hasn't quite reached (or a batch). It is shown now and the clock moved up to it. It waited for
     /// the next frame, and all that asks the rules each frame (signs, marks, labels, the hand's own camera) stood a tick ahead of the crowd for one frame. What the clock gained is given back over the next frames, a fifth of each at most.</summary>
     private void Ahead(ref double to, double least) { if (to >= least) return; _lead = Math.Min(Tick, _lead + least - to); to = least; }
