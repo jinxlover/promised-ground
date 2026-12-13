@@ -163,7 +163,7 @@ public sealed partial class BattleSim
 
     // ---- the ship's bay (no hospital with a bed: "the nearest hospital, else the ship")
 
-    private void LayInBay(int v, ref Body s, float x, float z) { _inBay[v] = true; LayAt(ref s, x + (v % 5 - 2) * 1.6f, z + 4 + v / 5 % 5 * 2.2f); s.Work = 0; s.Helper = s.Helper2 = 0; Tally.Rescued++; }
+    private void LayInBay(int v, ref Body s, float x, float z) { _inBay[v] = true; LayAt(ref s, x + (v % 5 - 2) * 1.6f, z + 4 + v / 5 % 5 * 2.2f); s.Work = 0; s.Helper = s.Helper2 = 0; } // counted as rescued by Put already
 
     /// <summary>Once a second: those in the bay wake or heal, slower than in a hospital. The ship lost: they lie outside again.</summary>
     private void BaySecond(int n, BattleData.MedicsData m)
@@ -294,7 +294,7 @@ public sealed partial class BattleSim
     /// used up, at a medic's speed). The seconds run on while a medic is on his way, but he begins only when none is.</summary>
     private bool SelfBandage(int i, ref Body b, FxList fx)
     {
-        if ((uint)i >= (uint)_sgSelf.Length) return false; var after = MathF.Max(0, _d.Medics.SelfAfter); if (CountNear(b.X, b.Z, _d.SelfCare?.RescueSafe ?? 15, Side.Bugs) > 0) { _sgSelf[i] = MathF.Min(_sgSelf[i], after); return false; }
+        if ((uint)i >= (uint)_sgSelf.Length) return false; var after = MathF.Max(0, _d.Medics.SelfAfter); if (b.Within < 0 /* inside walls the bugs outside don't stop him */ && CountNear(b.X, b.Z, _d.SelfCare?.RescueSafe ?? 15, Side.Bugs) > 0) { _sgSelf[i] = MathF.Min(_sgSelf[i], after); return false; }
         if (_sgSelf[i] < after || Spoken(i)) { _sgSelf[i] = MathF.Min(_sgSelf[i] + Dt, after); return false; }
         var kit = _itMed > 0 && Count(i, _itMed) > 0; b.Crawl = 2; b.Marks |= BodyMarks.CallsMedic; b.Job = BodyJob.Bandaging; Do(ref b, Act.Bandage); _sgSelf[i] += Dt; if (_sgSelf[i] < after + (kit ? _d.People.TreatMedic : _d.People.Treat)) return true;
         _sgSelf[i] = 0; if (kit) { TakeFrom(i, _itMed, 1); Restow(i); } fx.Add(FxKind.Heal, i, i); return true;

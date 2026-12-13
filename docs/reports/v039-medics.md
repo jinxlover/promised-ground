@@ -23,7 +23,7 @@
 ## Limits
 - The new motions (bent drag, bearers, lying flat, limp, kneeling treatment) come with issue 40. Until then the old clips play in their place. The "Medic" icon over a man comes with issue 41.
 - Hauling a man out of a Lych's pit is still its own emergency: any man near does it.
-- Men inside a bunker are tended only by a medic who is in there with them.
+- Men inside a bunker are tended by a medic only if he is in there with them. Without one they bind themselves.
 
 **Saves:** older ones load; jobs under way in them are dropped and called again.
 **Checked:** Release build, 0 errors, 18 warnings, as on main; the icon check passes; the stretcher and the card were looked at as renders. No tests and no game runs (the one crash check comes at issue 43), so nobody has seen any of this in play.

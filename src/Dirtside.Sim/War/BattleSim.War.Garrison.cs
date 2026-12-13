@@ -372,7 +372,7 @@ public sealed partial class BattleSim
         var w = _w!; var slot = (uint)q.I < (uint)_enterSlot.Length ? _enterSlot[q.I] : -1; b.VX = b.VZ = 0; b.Threat = -1; b.SinceMoved = b.Held = 0;
         if ((uint)slot >= (uint)w.Buildings.Count || w.Buildings[slot].Number != b.Within || w.Buildings[slot].Men is null) { Do(ref b, b.Down ? Act.Wounded : Act.Idle); return; }
         var s = w.Buildings[slot]; var p = Spot(s, KindOf(s), b.Port); b.X = b.LastX = p.In.X; b.Z = b.LastZ = p.In.Y;
-        if (b.Down) { Wounded(i, ref b, q, fx); return; }
+        if (b.Down) { Lies(i, ref b, q, fx); return; } /* v0.3.9 (v039-medics): he binds himself if no medic is in here */
         if (i == _steerI && _steerMode == SteerMode.Nest) { NestInBunker(i, ref b); return; } // v0.3.2 (v032-guns, G06): the machine gunner in the player's hands (War/BattleSim.War.HandGuns.cs)
         b.Broken = false; b.Cool -= Dt; b.Up = false; var gun = WeaponOf(b);
         if (b.Reload > 0) { Do(ref b, Act.Reload); b.Reload -= Dt; if (b.Reload <= 0) Loaded(ref b); return; }
