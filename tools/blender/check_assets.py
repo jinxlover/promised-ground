@@ -700,6 +700,15 @@ PLACE_PIECES |= {"wall_crib_plated", "wall_crib_plated_dented", "wall_crib_plate
 PLACE_CLASS.update({"cradle": "medium"})
 # v0.3.9 (v039-medics, tools/blender/war/build_crate.py stretcher): carried between two medics, drawn on its own (a piece: no ruin)
 PLACE_CLASS.update({"stretcher": "small"}); PLACE_PIECES |= {"stretcher"}
+# v0.3.10 (art-field, tools/blender/war/build_strip.py, build_hangar.py): the airstrip's pieces of 30 m (a strip has 20 and more, so each is cheap), its cells where it was hit,
+# the lane, the apron; the hangar with its stages, hurt, burnt and ruin, and what moves in it
+PLACE_BUDGET["strip"] = (1600, 400, 48); PLACE_BUDGET["cell"] = (1800, 450, 80)
+PLACE_CLASS.update({**{k: "strip" for k in ("strip_a", "strip_b", "strip_c", "strip_d", "strip_earth", "strip_stone", "strip_lane", "strip_apron", "strip_apron_2", "strip_link", "strip_link_2")},
+                    **{k: "small" for k in ("strip_end", "strip_laying", "strip_lamp", "strip_crossing")}, **{k: "medium" for k in ("strip_broken", "strip_lifted", "strip_mended")},
+                    **{k: "cell" for k in ("strip_cell", "strip_cell_hole", "strip_cell_torn", "strip_cell_torn_end", "strip_cell_gone", "strip_cell_mended", "strip_cell_mended_2", "strip_cell_lifted", "strip_side", "strip_side_hole")},
+                    **{k: "large" for k in ("hangar", "hangar_stage_1", "hangar_stage_2", "hangar_hurt", "hangar_burnt")},
+                    **{k: "small" for k in ("hangar_winch", "hangar_lamp", "hangar_trolley_bombs", "hangar_trolley_bigbomb", "hangar_trolley_coal", "hangar_trolley_belts", "hangar_trolley_rockets")}})
+PLACE_PIECES |= {k for k in PLACE_CLASS if k.startswith(("strip_", "hangar_"))}
 WAR_JSON = os.path.join(PROJECT, "data", "battle", "war.json")
 
 
