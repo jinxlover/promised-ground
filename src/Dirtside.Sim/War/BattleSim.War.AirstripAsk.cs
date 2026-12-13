@@ -72,6 +72,16 @@ public sealed partial class BattleSim
         ref var t = ref _strips[k]; Vector2 a = new(t.X, t.Z), b = new(t.ToX, t.ToZ); var d = b - a; if (d.LengthSquared() < 1) { t.Open = 0; return; } d = Vector2.Normalize(d); t.Open = (byte)((EndOpen(a, -d, out _) ? 1 : 0) | (EndOpen(b, d, out _) ? 2 : 0));
     }
 
+    /// <summary>MakeLit, by night: the two rows of lamps light the part of a strip something rolls or lands on, piece by piece, and are dark again after it (plan 4.6). Nothing stays lit in the base.</summary>
+    private void StripLit(int most)
+    {
+        if (_stripRed == 0) return; var now = _tick * Dt; for (var k = 0; k < _strips.Length; k++)
+        {
+            if ((_stripRed >> k & 1) == 0) continue; ref readonly var t = ref _strips[k]; var due = t.Rolls != 0; var after = t.RedUntil > now; if (t.Number == 0 || !due && !after) continue; var from = due ? after ? MathF.Min(t.DueFrom, t.RedFrom) : t.DueFrom : t.RedFrom; var to = due ? after ? MathF.Max(t.DueTo, t.RedTo) : t.DueTo : t.RedTo; var piece = MathF.Max(5, t.Piece);
+            for (var m = from + piece / 2; m < to + piece / 2 && _litN < most; m += piece) { StripPlace(t, m, 0, out var x, out _, out var z); Lit(x, z, MathF.Max(piece, _d.Airstrip.Wide) / 2 + 3, LitFire); }
+        }
+    }
+
     // ---- Taking it down
 
     /// <summary>A hangar stands beside it: a strip is not taken down under its aircraft (plan 4.6). The hangars go first.</summary>

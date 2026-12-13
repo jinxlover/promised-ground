@@ -263,7 +263,7 @@ public sealed partial class BattleSim
     /// the pieces passed laid at once (<see cref="Lay"/>), so the cut grows bucket by bucket; finished, it is finished here. Returns the metres dug. One thread.</summary>
     private float PloughDig(Structure s, int k, float metres)
     {
-        Pieces(s); var n = StretchCount(s); if ((uint)k >= (uint)n || s.Built >= 1 || IsStrip(s) && metres > 0 && !StripPays(s, k) /* v0310-strip: each piece is paid when it is begun */) return 0; var add = MathF.Min(StretchLong(s, k) - s.Got![k], MathF.Max(0, metres)); if (add <= 1e-4f) return 0;
+        Pieces(s); var n = StretchCount(s); if ((uint)k >= (uint)n || s.Built >= 1 || IsStrip(s) && metres > 0 && (StripShut(s, k) || !StripPays(s, k)) /* v0310-strip: each piece is paid when it is begun */) return 0; var add = MathF.Min(StretchLong(s, k) - s.Got![k], MathF.Max(0, metres)); if (add <= 1e-4f) return 0;
         s.Got[k] += add; var got = 0f; for (var j = 0; j < n; j++) got += s.Got[j]; s.Built = got >= s.Long - 1e-3f ? 1 : MathF.Min(0.9999f, got / MathF.Max(0.1f, s.Long));
         s.Why = ""; Lay(s); if (s.Built >= 1) { s.Busy = 0; s.Teams = 0; s.GainNow = 0; Finish(s); _w!.CoverVersion++; }
         return add;

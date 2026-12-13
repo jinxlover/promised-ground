@@ -532,5 +532,6 @@ Everything here is empty until the track named fills it. Nobody raises the numbe
   or how many. `AskSend` (the last kind): Group the request's Number, Dir the load. `Call` takes a squad of the ship's in Group when its kind is Cover or Lift (else -1), and the load, or 0 land and 1 ropes, in Dir.
 - **The highest Dir** is 8 for `Call`, `CraftDo` and `AskSend` (`MostDir`); a host drops an order above it without a word.
 - **Ground op 11 Level** (section 11): one for each piece of a strip.
-- **v0310-strip, still protocol 9** (not released yet): ask 26 `GuessStrip` (7.2); `StripNow` grew at its end by Levelled, Stoned, PieceLong, Red and Work0 to Work3 (a byte a piece). A bug guest gets a strip it knows with
-  its pieces and planes only: State 0, Longest 0, Rolls -1, KeepUp 0, Red false, Work 0.
+- **v0310-strip, still protocol 9** (not released yet): ask 26 `GuessStrip` (7.2); `StripNow` grew at its end by Levelled, Stoned, PieceLong, Red, Work0 to Work3 (a byte a piece), Right, Left,
+  RightHoles and LeftHoles (the lanes beside it, a bit a piece) and Says (`StripSays`: the last answer an aircraft got). A bug guest gets a strip only once his bugs saw a levelled piece of it, and each piece as they
+  last saw it: Laid, Broken, Levelled, Stoned, the lanes and the planes. Never more: State 0, Longest 0, Rolls -1, KeepUp 0, Red false, Work 0, Says 0.

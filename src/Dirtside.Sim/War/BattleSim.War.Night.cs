@@ -35,6 +35,7 @@ public sealed partial class BattleSim
         var now = _tick * Dt; var times = MathF.Max(0, Nd.FireLights); for (var c = 0; c < _fireN && _litN < most; c++) if (_fires[c].Until > now) Lit(_fires[c].X, _fires[c].Z, _fires[c].R * times, LitFire);
         for (var f = 0; f < DefenceBook.MostFlashes && _litN < most; f++) if (bk.FlashUntil[f] > _tick) Lit(bk.FlashX[f], bk.FlashZ[f], bk.FlashR[f], LitFlash);
         FlareLit(most); // v0.3.2 (v032-field, G16)
+        StripLit(most); // v0310-strip: the lamps along an airstrip something rolls on (BattleSim.War.AirstripAsk.cs)
     }
     private void Lit(float x, float z, float r, byte kind) { if (r <= 0) return; _litX[_litN] = x; _litZ[_litN] = z; _litR[_litN] = r; _litKind[_litN++] = kind; }
 

@@ -116,11 +116,12 @@ public sealed partial class BattleSim
     }
 
     /// <summary>The next piece of a strip for a team or gang: of those nobody has and that can be paid for, the one that opens the most strip once it is done (those being worked on counted as done);
-    /// of two as good the nearer to the home end. So a new strip grows from its home end outward, and of two holes the one in the middle is filled first. -1: none.</summary>
+    /// of two as good the nearer to the home end. So a new strip grows from its home end outward, and of two holes the one in the middle is filled first. per: how many teams a piece takes (int.MaxValue: whoever
+    /// is on it doesn't count). -1: none.</summary>
     private int StripNext(Structure s, int per)
     {
         var k = StripAt(s.Number); if (k < 0) return -1; ref readonly var t = ref _strips[k]; var n = Math.Min(StretchCount(s), StripPieces); var sound = t.Laid & ~t.Broken; uint free = 0;
-        for (var p = 0; p < n; p++) { if (StretchDone(s, p) || (t.Shut >> p & 1) != 0) continue; if (per == 1 ? s.Claims[p] != 0 : TeamsOn(s, p) >= per) sound |= 1u << p; else free |= 1u << p; }
+        for (var p = 0; p < n; p++) { if (StretchDone(s, p) || (t.Shut >> p & 1) != 0) continue; if (per == 1 ? s.Claims[p] != 0 : per != int.MaxValue && TeamsOn(s, p) >= per) sound |= 1u << p; else free |= 1u << p; }
         var best = -1; var open = -1; for (var p = 0; p < n; p++) { if ((free >> p & 1) == 0) continue; var run = RunOf(sound | 1u << p) + (StripPaid(k, p) || (t.Afford >> Costs(t, p) & 1) != 0 ? 64 : 0); if (run > open) { open = run; best = p; } }
         return best;
     }
@@ -194,10 +195,10 @@ public sealed partial class BattleSim
         lane |= 1u << p; LaneLevel(t, p, side); if (Find(t.Number) is { } s) s.Version++; return BitOperations.TrailingZeroCount(~lane) > n;
     }
 
-    /// <summary>An aircraft can roll along that lane between the home end and piece n: all of it is there and has no hole. Any thread.</summary>
-    private bool LaneSound(int k, int side, int n)
+    /// <summary>An aircraft can roll along that lane between pieces a and b (its hangar's and the one it goes on the plate at): all of it is there and has no hole. Any thread.</summary>
+    private bool LaneSound(int k, int side, int a, int b)
     {
-        ref readonly var t = ref _strips[k]; if (t.Number == 0 || (uint)n >= StripPieces) return false; var sound = side > 0 ? t.Right & ~t.RightHoles : t.Left & ~t.LeftHoles; var all = uint.MaxValue >> StripPieces - 1 - n; return (sound & all) == all;
+        ref readonly var t = ref _strips[k]; if (a > b) (a, b) = (b, a); if (t.Number == 0 || a < 0 || b >= StripPieces) return false; var sound = side > 0 ? t.Right & ~t.RightHoles : t.Left & ~t.LeftHoles; var all = uint.MaxValue >> StripPieces - 1 - (b - a) << a; return (sound & all) == all;
     }
     /// <summary>The middle of that lane, so many metres from the home end; y metres above sea level. Any thread.</summary>
     private void LanePlace(int k, int side, float metre, out float x, out float y, out float z) => StripPlace(_strips[k], metre, side * HangarLane.Mid, out x, out y, out z);
