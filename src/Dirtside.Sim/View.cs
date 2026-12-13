@@ -58,6 +58,15 @@ public enum Act : byte
     /// <summary>v039-signs (N7): a sergeant's hand signal; looking over his weapon; an idle fidget; up over low cover to look or fire; firing over the top blind; leaning out at a
     /// corner, to his left or right.</summary>
     Signal, CheckWeapon, Fidget, PopUp, BlindFire, LeanLeft, LeanRight,
+    // ---- v0.3.10 (v0310-clips, docs/reports/v0310-clips.md). Appended; the rules never set them until the track named fills its part. Chains for kinds with no clip: CrowdKind.cs.
+    /// <summary>craft: flying it; a gunner in his seat; a man at a door gun, watching and firing.</summary>
+    Pilot, GunSeat, DoorGun, DoorGunFire,
+    /// <summary>hangar: one of two men hanging a bomb under a wing; pushing a trolley; turning the winch's crank. strip: spiking a plank down.</summary>
+    HangBomb, PushTrolley, TurnWinch, PinPlank,
+    /// <summary>lift: out of the door onto the rope; down it; off it onto the ground.</summary>
+    RopeOut, RopeSlide, RopeLand,
+    /// <summary>lift, medics' lifter: standing with a stretcher; sliding his end onto the ramp or the rack; drawing it towards him; the man on it while it is moved.</summary>
+    BearWait, StretcherPush, StretcherTake, StretcherHeld,
 }
 
 /// <summary>v0.1.2 (C0): what a body is doing, for the hover's job label (rts-ui W4 draws it; data/interface.json "jobs" holds the words). Every track sets

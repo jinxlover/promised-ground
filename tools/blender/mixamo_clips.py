@@ -112,13 +112,15 @@ def axis_turn(a, ang):
     return np.eye(3) + math.sin(ang) * K + (1 - math.cos(ang)) * K @ K
 
 
-def two_bone(Rw, root, a, b, c, target, knee):
+def two_bone(Rw, root, a, b, c, target, knee, way=None, share=1.0):
     """convert_old_clips.two_bone, on world turns: joint c on target, the bend in the plane it is in, a hinge's way if unsure."""
     P = RIG.positions(Rw, root); pa, pb, pc = P[a], P[b], P[c]
     l1, l2 = np.linalg.norm(pb - pa), np.linalg.norm(pc - pb)
     d = target - pa; dist = float(np.clip(np.linalg.norm(d), abs(l1 - l2) + 1e-5, l1 + l2 - 1e-5)); dn = norm(d)
     pole = (pb - pa) - dn * np.dot(pb - pa, dn); want = hinge_pole(RIG, Rw, a, b, knee, dn); want = want - dn * np.dot(want, dn)
     if np.linalg.norm(pole) < 0.02 or np.dot(pole, want) < 0: pole = want
+    if way is not None:   # v0.3.10 (v0310-clips): the elbow or knee points this way ("share" of it), so it can't swap sides from one frame to the next
+        w = np.array(way, dtype=float); w = w - dn * np.dot(w, dn); pole = norm(pole) * (1 - share) + norm(w) * share
     pole = norm(pole); ca = (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist); sa = math.sqrt(max(0.0, 1 - ca * ca))
     kp = pa + l1 * (ca * dn + sa * pole)
     D = rot_min(pb - pa, kp - pa)
@@ -455,6 +457,148 @@ def tube_place(name, c, tube, t, Rw, root, P, Ra, ta, ix, G, W2, N):
 TUBE_LOG = []
 
 
+# ---------------------------------------------------------------------------------------------------------------- keyed moves
+# v0.3.10 (v0310-clips): what Mixamo has no move for (a crank turned, a rope slid down, a bomb held up under a wing), put on a Mixamo stance by keys. Every key is [seconds, value ...]; between
+# keys it eases; a loop's keys go round (the last one leads back to the first). All of it on our skeleton, feet and hands held by the same IK as everything else.
+#   first   seconds his first frame is held, last: his last (as long again as the keys need)
+#   flow    true: a loop's keys run through without stopping at each (a crank, a sway)
+#   back    the move run backwards
+#   slow    times as long
+#   hips    [s, ahead, up, right]: his hips moved, his feet staying where they stand
+#   feet    {"Left"|"Right": [[s, ahead, up, right, toe]]}: an ankle held there, its toe so many degrees down
+#   bend    {joint: [[s, forward, right, turn]]}: degrees there (turn: + to his left)
+#   look    [ahead, up, right], or keys of it: his head turned that way whatever his back does ("look_w": how much of it, 1)
+#   grips   {"Left"|"Right": {"keys": [[s, ahead, up, right]], "axis": [..] (the bar he holds), or "haft": [[s, degrees]] (a tool's handle swung in the plane ahead of him: 0 ahead, 90 up), "palm": [..] (the way his palm faces), "fingers": [..] (which way they point, if not along his arm), "open": 0 to 1, "arc": [..] (a long swing bulges that way, for each metre of it), "elbow": [..] (which way it points; down and out), "on": [[s, 0 to 1]]}}: the middle of
+#           his fist held on that spot ("crank": {"at": [..], "r": m, "every": s, "wide": m} in place of keys: round a crank's circle); "pace": true: the spot travels with his walk
+#   from    {"clip", "frame", "seconds"}: starts as that clip of ours stands at that frame and eases into this one
+FIST = (0.085, 0.032)   # a bar in his fist, from the wrist: along the fingers, off the palm (m)
+KEYED = ("first", "last", "back", "slow", "hips", "feet", "bend", "look", "grips", "from")
+
+
+def keyed(keys, t, period=None, flow=False, arc=None):
+    """The value at t seconds of [[seconds, value ...], ...], eased at each key; with a period it goes round."""
+    k = np.array(keys, dtype=float)
+    if period and flow and len(k) > 2:   # a smooth closed curve through the keys
+        n = len(k); t = t % period; i = max([j for j in range(n) if k[j, 0] <= t + 1e-9], default=n - 1); g = lambda j: np.r_[k[j % n, 0] + period * (j // n), k[j % n, 1:]]
+        if t < k[0, 0]: t += period
+        p0, p1, p2, p3 = g(i - 1), g(i), g(i + 1), g(i + 2); h = p2[0] - p1[0]; u = (t - p1[0]) / h; m1, m2 = (p2[1:] - p0[1:]) / (p2[0] - p0[0]) * h, (p3[1:] - p1[1:]) / (p3[0] - p1[0]) * h
+        return (2 * u ** 3 - 3 * u ** 2 + 1) * p1[1:] + (u ** 3 - 2 * u ** 2 + u) * m1 + (3 * u ** 2 - 2 * u ** 3) * p2[1:] + (u ** 3 - u ** 2) * m2
+    if period: t = t % period; k = np.concatenate([k, np.r_[period + k[0, 0], k[0, 1:]][None]]) if k[-1, 0] < period + k[0, 0] - 1e-6 else k
+    if t <= k[0, 0] and period and k[0, 0] > 0: t += period
+    if t <= k[0, 0]: return k[0, 1:]
+    for a, b in zip(k[:-1], k[1:]):
+        if t <= b[0]: u = float(smoothstep(a[0], b[0], t)) if b[0] > a[0] else 1.0; return a[1:] + (b[1:] - a[1:]) * u + (np.array(arc) * float(np.linalg.norm(b[1:] - a[1:])) * math.sin(math.pi * u) if arc else 0.0)
+    return k[-1, 1:]
+
+
+def fist(Rw, s, axis, palm, open_, fingers=None):
+    """His hand (and fingers) turned to hold a bar along axis with the palm facing palm: the world turns put into Rw. Returns the bar's place from the wrist."""
+    h = IX[f"{s}Hand"]; f0 = norm(BIND[IX[f"{s}HandMiddle1"]][:3, 3] - BIND[h][:3, 3]); n0 = np.array([0, 0, 1.0 if s == "Left" else -1.0]); n0 = norm(n0 - f0 * np.dot(n0, f0))
+    M0 = np.stack([f0, n0, np.cross(f0, n0)], 1); a = norm(np.array(axis, dtype=float)); n = np.array(palm, dtype=float); n = norm(n - a * np.dot(n, a))
+    arm = Rw[IX[f"{s}ForeArm"]] @ BR[IX[f"{s}ForeArm"]].T @ norm(BIND[h][:3, 3] - BIND[IX[f"{s}ForeArm"]][:3, 3]); f = np.cross(n, a)
+    if np.dot(f, arm if fingers is None else np.array(fingers, dtype=float)) < 0: f = -f
+    # a hand rolls round a bar as far as its wrist needs: at most 40 degrees off his forearm; then, where the bar lies along the forearm, it is held askew in the fist (28 degrees at most)
+    flat = arm - a * np.dot(arm, a); k = float(np.linalg.norm(flat))
+    if k > 1e-3:
+        off = math.atan2(float(np.dot(np.cross(flat / k, f), a)), float(np.dot(flat / k, f))); roll = axis_turn(a, (np.clip(off, -0.7, 0.7) - off) * float(smoothstep(0.15, 0.5, k))); f, n = roll @ f, roll @ n
+    c = np.cross(f, n); D = np.stack([f, n, c], 1); over = math.acos(float(np.clip(np.dot(f, arm), -1, 1))) - 0.9
+    if over > 0 and np.linalg.norm(np.cross(f, arm)) > 1e-6: D = axis_turn(np.cross(f, arm), min(over, 0.49)) @ D; f, n, c = D[:, 0], D[:, 1], D[:, 2]
+    D = D @ M0.T; Rw[h] = D @ BR[h]
+    for fi in ("Index", "Middle"):
+        for k, deg in ((1, 62), (2, 130)):
+            j = IX[f"{s}Hand{fi}{k}"]; Rw[j] = axis_turn(c, math.radians(deg * (1 - open_))) @ D @ BR[j]
+    for k, deg in ((1, 24), (2, 48)):
+        j = IX[f"{s}HandThumb{k}"]; Rw[j] = axis_turn(f, math.radians(deg * (1 - open_)) * (1 if np.dot(np.cross(f, c), n) * np.dot(D @ np.array([1.0, 0, 0]), c) > 0 else -1)) @ D @ BR[j]
+    if s == "Left": r = IX["Rifle"]; Rw[r] = Rw[h] @ BR[h].T @ BR[r]
+    return f * FIST[0] + n * FIST[1]
+
+
+def square_arm(Rw, root, s, w=1.0):
+    """His upper arm and forearm rolled so that the elbow bends about its own hinge (they came by the shortest turn from another pose, which can leave the forearm rolled right over and the
+    sleeve wrung at the wrist). The joints stay where they are; w: how much of it."""
+    a, b, h = IX[f"{s}Arm"], IX[f"{s}ForeArm"], IX[f"{s}Hand"]; P = RIG.positions(Rw, root); u, v = norm(P[b] - P[a]), norm(P[h] - P[b]); hinge = np.cross(u, v); k = float(np.linalg.norm(hinge))
+    w *= float(smoothstep(0.1, 0.35, k))
+    if w <= 0: return
+    for j, d, kid in ((a, u, b), (b, v, h)):
+        d0 = norm(BIND[kid][:3, 3] - BIND[j][:3, 3]); h0 = norm(np.cross(d0, np.array([1.0, 0, 0]))); h1 = norm(hinge - d * np.dot(hinge, d))
+        Rw[j] = slerp_m(Rw[j], np.stack([d, h1, np.cross(d, h1)], 1) @ np.stack([d0, h0, np.cross(d0, h0)], 1).T @ BR[j], w)
+
+
+def twist_joints(Rw):
+    """The twist joints after a hand was turned (as retarget's 1b)."""
+    for s in ("Left", "Right"):
+        f, h = IX[f"{s}ForeArm"], IX[f"{s}Hand"]; D = (Rw[f] @ BR[f].T).T @ (Rw[h] @ BR[h].T); ax = norm(BIND[h][:3, 3] - BIND[f][:3, 3]); qd = mat_to_quat(D); qd = qd if qd[3] >= 0 else -qd
+        ang = 2 * math.atan2(float(np.dot(qd[:3], ax)), qd[3]); Rw[IX[f"{s}ForeArmTwist"]] = (Rw[f] @ BR[f].T) @ axis_turn(ax, 0.5 * ang) @ BR[IX[f"{s}ForeArmTwist"]]
+        a_, at_ = IX[f"{s}Arm"], IX[f"{s}ArmTwist"]; Rw[at_] = Rw[a_] @ BR[a_].T @ BR[at_]
+
+
+def keyed_moves(name, c, r, kind):
+    Rw, root = r["Rw"].copy(), r["root"].copy(); loops = c["loop"]
+    if c.get("still"): r["loops"], r["closing"] = loops, False
+    if c.get("back"): Rw, root = Rw[::-1].copy(), root[::-1].copy()
+    if c.get("slow"):
+        n = int(round((len(Rw) - 1) * c["slow"])) + 1; at = np.linspace(0, len(Rw) - 1, n); R2 = np.zeros((n, J, 3, 3)); r2 = np.zeros((n, 3))
+        for i, x in enumerate(at):
+            a = int(min(len(Rw) - 2, math.floor(x))); u = x - a; r2[i] = root[a] * (1 - u) + root[a + 1] * u
+            for j in range(J): R2[i, j] = slerp_m(Rw[a, j], Rw[a + 1, j], u)
+        Rw, root = R2, r2; r["speed"] /= c["slow"]
+    if c.get("first"): n = int(round(c["first"] * FPS)); Rw = np.concatenate([np.repeat(Rw[:1], n, 0), Rw]); root = np.concatenate([np.repeat(root[:1], n, 0), root])
+    if c.get("last"): n = int(round(c["last"] * FPS)); Rw = np.concatenate([Rw, np.repeat(Rw[-1:], n, 0)]); root = np.concatenate([root, np.repeat(root[-1:], n, 0)])
+    N = len(Rw); g = model(kind); body = c.get("ground") == "body"; P0 = np.array([RIG.positions(Rw[t], root[t]) for t in range(N)])
+    root[:, 1] -= float(np.percentile(skin_min(g, Rw, P0, g.norifle), 5 if body else 10))   # on the ground first, so the keys' heights are from it
+    root[:, [0, 2]] -= root[0, [0, 2]]; period = (N if not r["closing"] else N - 1) / FPS if loops else None; miss = []; worst = (0.0, "", 0.0); flow = bool(c.get("flow"))
+    if c.get("from"):
+        u = read_clip(os.path.join(ANIM, f"{kind}_{c['from']['clip']}.wlanim")); Uw, _ = decode(u["root"], u["q"]); U, ur = Uw[c["from"]["frame"]], u["root"][c["from"]["frame"]]
+    for t in range(N):
+        sec = t / FPS; R, at = Rw[t], root[t]
+        if c.get("from"):
+            w = 1 - float(smoothstep(0, c["from"]["seconds"], sec))
+            if w > 0:
+                for j in range(J): R[j] = slerp_m(R[j], U[j], w)
+                at[1] += (ur[1] + c["from"].get("up", 0) - at[1]) * w
+        if c.get("hips"):
+            P = RIG.positions(R, at); d = keyed(c["hips"], sec, period, flow); at += np.array([d[0], d[1], d[2]])
+            if not c.get("feet"):
+                for s in ("Left", "Right"):
+                    keep = {k: R[k].copy() for k in RIG.below(IX[f"{s}Foot"])}; two_bone(R, at, IX[f"{s}UpLeg"], IX[f"{s}Leg"], IX[f"{s}Foot"], P[IX[f"{s}Foot"]], True)
+                    for k, v in keep.items(): R[k] = v
+        for j, ks in c.get("bend", {}).items():
+            f, side, turn = keyed(ks, sec, period, flow); D = axis_turn(np.array([0.0, 1, 0]), math.radians(turn)) @ axis_turn(np.array([1.0, 0, 0]), math.radians(side)) @ axis_turn(np.array([0.0, 0, 1]), -math.radians(f))
+            for k in RIG.below(IX[j]): R[k] = D @ R[k]
+        if c.get("look"):
+            f = norm(np.array(keyed(c["look"], sec, period, flow) if isinstance(c["look"][0], list) else c["look"], dtype=float)); z = norm(np.cross(f, np.array([0.0, 1, 0]))); D = np.stack([f, np.cross(z, f), z], 1); w = c.get("look_w", 1.0)
+            for n, part in (("Neck", 0.5), ("Head", 1.0)): R[IX[n]] = slerp_m(R[IX[n]], D @ BR[IX[n]], part * w)
+        for s, ks in c.get("feet", {}).items():
+            x, y, z, toe = keyed(ks, sec, period, flow); two_bone(R, at, IX[f"{s}UpLeg"], IX[f"{s}Leg"], IX[f"{s}Foot"], np.array([x, y, z]), True, [1, 0.1, 0])
+            D = axis_turn(np.array([0.0, 0, 1]), -math.radians(toe))
+            for k in RIG.below(IX[f"{s}Foot"]): R[k] = D @ BR[k]
+        for s, e in c.get("grips", {}).items():
+            on = float(keyed(e["on"], sec, None)[0]) if e.get("on") else 1.0
+            if on <= 0: continue
+            if e.get("crank"): q = e["crank"]; a = -2 * math.pi * sec / q["every"]; bar = np.array(q["at"], dtype=float) + np.array([q["r"] * math.cos(a), q["r"] * math.sin(a), q["wide"]])
+            else: bar = keyed(e["keys"], sec, period, flow, e.get("arc"))
+            if e.get("pace"): bar = bar + r["speed"] * sec * r["way"]
+            below = RIG.below(IX[f"{s}Arm"]); was = {k: R[k].copy() for k in below}; h = IX[f"{s}Hand"]
+            hold = (e.get("axis", [0, 0, 1]), e.get("fingers"))
+            if e.get("haft"): a = math.radians(keyed(e["haft"], sec, period, flow)[0]); hold = ([math.cos(a), math.sin(a), 0], [math.sin(a), -math.cos(a), 0])
+            elbow = e.get("elbow", [-0.3, -0.8, -0.5 if s == "Left" else 0.5]); grip = lambda: fist(R, s, hold[0], e.get("palm", [0, -1, 0]), e.get("open", 0.0), hold[1]); off = grip()
+            for _ in range(24):
+                two_bone(R, at, IX[f"{s}Arm"], IX[f"{s}ForeArm"], h, bar - off, False, elbow); new = grip()
+                if np.linalg.norm(new - off) < 0.001: break
+                off = 0.5 * off + 0.5 * new
+            square_arm(R, at, s); off = grip()
+            if on > 0.99: miss.append(float(np.linalg.norm(RIG.positions(R, at)[h] + off - bar))); worst = max(worst, (miss[-1], s, round(sec, 2)))
+            if on < 1:   # taking hold or letting go: the wrist part of the way from where his own arm has it, the arm solved again (blended turn by turn the elbow would break)
+                hand = RIG.below(h); want = {k: R[k].copy() for k in hand}; there = RIG.positions(R, at)[h]
+                for k, v in was.items(): R[k] = v
+                two_bone(R, at, IX[f"{s}Arm"], IX[f"{s}ForeArm"], h, (1 - on) * RIG.positions(R, at)[h] + on * there, False, elbow, on); square_arm(R, at, s, on)
+                for k in hand: R[k] = slerp_m(was[k], want[k], on)
+        twist_joints(R)
+    r.update(Rw=Rw, root=root); r["misses"] = miss
+    if worst[0] > 0.05: print(f"{name}: his {worst[1]} hand is {worst[0] * 100:.0f} cm short at {worst[2]} s", flush=True)
+    return r
+
+
 def made_up(name, c, r, kind):
     """v0.3.9 (v039-motions): what Mixamo has no single move for, put together from its moves. In this order:
     still   its first frame, held for so many frames
@@ -497,7 +641,8 @@ def made_up(name, c, r, kind):
             for s, at in c["hands"].items():
                 two_bone(Rw[t], root[t], IX[f"{s}Arm"], IX[f"{s}ForeArm"], IX[f"{s}Hand"], base + np.array([at[0], at[1] - dip, at[2]]), False)
                 h = RIG.positions(Rw[t], root[t])[IX[f"{s}Hand"]]; r.setdefault("reach", []).append(float(np.linalg.norm(h - base - np.array([at[0], at[1] - dip, at[2]]))))
-    r["Rw"], r["root"] = Rw, root; return r
+    r["Rw"], r["root"] = Rw, root
+    return keyed_moves(name, c, r, kind) if any(k in c for k in KEYED) else r   # v0.3.10 (v0310-clips)
 
 
 def finish(name, c, r, kind):
@@ -628,6 +773,7 @@ ACTS = {  # clip -> act in body.json (others are extras the picture loads by nam
     "hand_over": "Hand", "kneel_body": "Loot",   # v0.1.2 (Wave 5 join): the sergeant's Give and taking from the dead, on the humans track's clips
     "crew_lay": "Lay", "crew_load": "Load", "crew_ears": "Ears", "crew_pull": "Pull", "crew_swab": "Swab", "crew_spot": "Spot", "crew_idle": "AtPost",   # v0.1.6 (crews): a gun's crew at work
     "bandage": "Bandage", "tend": "Tend", "compress": "Compress", "drag_man": "DragMan", "dragged": "Dragged", "bear": "BearFront", "on_stretcher": "OnStretcher", "call_medic": "CallMedic", "drop_in": "DropIn", "vault": "Vault", "lean_left": "LeanLeft", "lean_right": "LeanRight", "blind_fire": "BlindFire", "signal": "Signal", "check_weapon": "CheckWeapon", "fidget": "Fidget",   # v0.3.9 (v039-motions)
+    "pilot": "Pilot", "gun_seat": "GunSeat", "door_gun": "DoorGun", "door_gun_fire": "DoorGunFire", "bomb_hang": "HangBomb", "trolley_push": "PushTrolley", "winch": "TurnWinch", "plank_pin": "PinPlank", "rope_out": "RopeOut", "rope_slide": "RopeSlide", "rope_land": "RopeLand", "bear_wait": "BearWait", "stretcher_push": "StretcherPush", "stretcher_take": "StretcherTake", "stretcher_held": "StretcherHeld",   # v0.3.10 (v0310-clips)
     "haul": "Haul"}   # v0.3.3 (v033-pit): a man hauling a mate out of a Lych's pit (a soldier with no haul clip plays Drag: the same Mixamo move)
 
 
@@ -637,7 +783,7 @@ def body_acts(who, kind, speeds):
         if clip not in cfg: continue
         if kind == "soldier_gunner" and clip == "fire": continue
         e = {"clip": clip}
-        if act in ("Walk", "Run", "Crawl", "Carry", "TeamCarry", "CrateCarry", "Ramp", "DragMan", "BearFront"): e["speed"] = speeds[clip]
+        if act in ("Walk", "Run", "Crawl", "Carry", "TeamCarry", "CrateCarry", "Ramp", "DragMan", "BearFront", "PushTrolley"): e["speed"] = speeds[clip]
         if act == "Dead": e["hold"] = True; e["others"] = [n for n in ("die_face", "die_side", "die_knees") if n in cfg]
         acts[act] = e
     if "carry_box" in cfg: acts["Carry"] = {"clip": "carry_box", "speed": speeds["carry_box"], "others": ["carry"]}   # v0.1.2 (economy): Carry a box at the chest, Carry2 a sack on the shoulder (CrowdPart picks)
@@ -650,11 +796,17 @@ def body_acts(who, kind, speeds):
     if "flinch_b" in cfg: acts["Flinch2"] = {"clip": "flinch_b"}
     order = ["Idle", "Walk", "Run", "Crawl", "TakeCover", "Aim", "Fire", "Reload", "Throw", "Flare", "Strike", "Work", "Lift", "SetDown", "Carry", "TeamCarry", "CrateLift", "CrateCarry", "CrateLower", "Drag", "Haul", "Board", "Stack", "EnterRoom", "WindowAim", "Ramp", "Hand", "Loot", "Lay", "Load", "Ears", "Pull", "Swab", "Spot", "AtPost", "Feed", "Emerge", "Flinch", "Flinch2", "Wounded", "Dead", "Dig", "Ride"]
     order += ["Bandage", "Tend", "Compress", "DragMan", "Dragged", "BearFront", "BearBack", "OnStretcher", "CallMedic", "DropIn", "Vault", "PopUp", "LeanLeft", "LeanRight", "BlindFire", "Signal", "Signal2", "Signal3", "CheckWeapon", "Fidget", "Fidget2"]
+    order += ["Pilot", "GunSeat", "DoorGun", "DoorGunFire", "HangBomb", "PushTrolley", "TurnWinch", "PinPlank", "RopeOut", "RopeSlide", "RopeLand", "BearWait", "StretcherPush", "StretcherTake", "StretcherHeld"]   # v0.3.10
     return {k: acts[k] for k in order if k in acts}
 
 
 def write_acts(speeds):
     """Each human body.json's acts from clips.json and the clips' speeds; the rest of each file is kept as it is."""
+    speeds = {"soldier": {}, "worker": {}}   # v0.3.10 (v0310-clips): measured on the clips in assets/anim: report.json stands on one PC only, and may be older than they are
+    for who, kind in (("soldier", SOLDIERS[0]), ("worker", "worker")):
+        for name in CFG[who]:
+            p = os.path.join(ANIM, f"{kind}_{name}.wlanim")
+            if os.path.exists(p): u = read_clip(p); speeds[who][name] = round(float(np.linalg.norm(u["root"][-1, [0, 2]] - u["root"][0, [0, 2]]) / ((len(u["q"]) - 1) / FPS)), 3)
     for who, kinds in (("soldier", SOLDIERS), ("worker", ("worker",))):
         for kind in kinds:
             p = os.path.join(MODELS, f"{kind}.body.json"); body = json.load(open(p)); body["acts"] = body_acts(who, kind, speeds.get(who, {}))

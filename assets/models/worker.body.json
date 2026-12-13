@@ -79,6 +79,34 @@
   },
   "CallMedic": {
    "clip": "call_medic"
+  },
+  "Pilot": {
+   "clip": "pilot"
+  },
+  "GunSeat": {
+   "clip": "gun_seat"
+  },
+  "DoorGun": {
+   "clip": "door_gun"
+  },
+  "DoorGunFire": {
+   "clip": "door_gun_fire"
+  },
+  "HangBomb": {
+   "clip": "bomb_hang"
+  },
+  "PushTrolley": {
+   "clip": "trolley_push",
+   "speed": 1.362
+  },
+  "TurnWinch": {
+   "clip": "winch"
+  },
+  "PinPlank": {
+   "clip": "plank_pin"
+  },
+  "StretcherHeld": {
+   "clip": "stretcher_held"
   }
  },
  "_": "The worker (Build 4, items 11, 12): knit cap, pale smock, tool roll, empty hands. No gun: the Rifle joint carries only the shovel prop while he digs.",

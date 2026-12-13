@@ -23,6 +23,9 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - **Offline only:** the F12 panel. Never send thoughts online.
 - **New files the game opens** must be listed in `tools/release_needs.txt`, or the publish script can't notice they are missing. `assets/volumes` is not in git: the share has it.
 
+- **A new `Act`** needs three places: the end of `enum Act` (`View.cs`; a body file that names an act the enum lacks refuses to load), its chain in `CrowdKind.cs` for kinds without a clip, and `StowedFor` in `CrowdPart.cs` if his hands are busy.
+- **A clip Mixamo has no move for:** put it on a Mixamo stance with keys (`grips`, `hips`, `bend`, `feet`: the comment over `keyed_moves` in `tools/blender/mixamo_clips.py`). A fist is put on a place in metres, so it meets the model's handle: ask for the handle's height first. `mixamo_clips.py acts` now measures the paces on the clips themselves, so it is safe on any PC.
+
 ## How to check without breaking the owner's rules
 - Build: `dotnet build Dirtside.sln -c Release`. On v0.3.9 a full build gives 18 old warnings. A part build shows fewer.
 - **One crash check per update**, rules only, after every track is in, 3 minutes at most, then deleted. Set the scenes up directly (fields of men, squads, buildings) and log which really happened: twice a check passed while half its scenes had never come up. Break it on purpose once.
