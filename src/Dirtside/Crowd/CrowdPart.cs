@@ -41,6 +41,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
         /// <summary>v0.1.2 (cutaway W3): in a room of a building (BodyView.Where 6): which (its Number) and his Lift. Drawn on its floor; not drawn above its cut (Places/CutAway.cs).</summary>
         public bool InRoom; public int RoomOf; public float RoomLift;
         /// <summary>v0.1.2 (B11): his pose last tick, and the move between stances he is playing (its clip, seconds left).</summary>
+        /// <summary>v0.3.9 (v039-motions, CrowdMotions.cs): his ground speed whichever way he goes, how much of it is ahead and to his right, how fast he turns (radians a second), which step he is in
+        /// (0 ahead, 1 back, 2 left, 3 right), whether a crawl is played crouched, and whether he steps round on the spot.</summary>
+        public float Foot, Ahead, Beside, Turning; public byte Going; public bool LowRun, TurnsNow;
         public byte PoseWas, BetweenClip, BetweenNext; public float BetweenLeft; // BetweenNext: the clip after it plus one (0: none), for stand to prone and back
         /// <summary>Slot of what this one rides, or -1.</summary>
         public int Carrier;
@@ -623,7 +626,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
             else if ((b.PartsLost & 1) != 0 && b.Role != RoleHand && act is Act.Walk or Act.Run && kind.UnarmedRun is { } running) { play = running; pose = -1; }
             if (act == Act.Idle && b.Job == (byte)BodyJob.Boarding && b.Pose == BodyPose.Stand && kind.BoardWait is { } waiting) { play = waiting; pose = -1; s.Glasses = false; } // v0.1.2 (Wave 3 join): waiting his turn at the tailgate
             if (kept && act is Act.Fire or Act.Reload && b.Pose is BodyPose.Crouch or BodyPose.Prone && (b.Pose == BodyPose.Crouch ? act == Act.Fire ? kind.KneelFire : kind.KneelReload : act == Act.Fire ? kind.ProneFire : kind.ProneReload) is { } low) { play = low; pose = -1; }
-            if (kept && !fresh && b.Pose != (BodyPose)s.PoseWas && IdleTable.Between((BodyPose)s.PoseWas, b.Pose) is var way and >= 0 && kind.Between[way] >= 0)
+            if (Motion(kind, ref s, in b, act, pose, fresh, dx, dz, turned, ref play)) pose = -1; // v0.3.9 (v039-motions): steps back and aside, turns, the limp, low throws
+            if (kept && !fresh && b.Act == Act.TakeCover && b.Pose == BodyPose.Prone && (BodyPose)s.PoseWas == BodyPose.Stand && !s.TubeUp && kind.Moves is { Dive: >= 0 and var dive }) { s.BetweenClip = (byte)dive; s.BetweenLeft = kind.Clips[dive].Length; s.BetweenNext = 0; } // v0.3.9 (v039-motions): he hits the dirt
+            else if (kept && !fresh && b.Pose != (BodyPose)s.PoseWas && IdleTable.Between((BodyPose)s.PoseWas, b.Pose) is var way and >= 0 && kind.Between[way] >= 0)
             {   // review: stand to prone goes down through the kneel, prone to stand up through it (two moves, not a jump)
                 s.BetweenClip = (byte)kind.Between[way]; s.BetweenLeft = kind.Clips[kind.Between[way]].Length;
                 s.BetweenNext = IdleTable.Then((BodyPose)s.PoseWas, b.Pose) is var then and >= 0 && kind.Between[then] >= 0 ? (byte)(kind.Between[then] + 1) : (byte)0;
@@ -645,7 +650,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         if (s.UpLeft > 0 && human && !dead && b.Move == 0 && s.UpClip < kind.Clips.Length) { play = new CrowdKind.Play(s.UpClip, 0, true); pose = -1; between = true; s.UpLeft -= Dt; if (kind.RifleBit is >= 0 and < 16) s.Stowed |= (ushort)(1 << kind.RifleBit); } else s.UpLeft = 0;
         var killing = KillPlay(ref s, in b, k, dead, ref play); if (killing) { pose = -1; between = false; } // v0.1.2 (kills W3): a kill move's or a knock's clip (CrowdKills.cs)
         var spin = Math.Abs(turned) / Dt * info.Radius * 0.6f;
-        if (play.Speed > 0 && Math.Abs(s.Pace) + spin < (s.Speed > 0 ? 0.10f : 0.22f)) { play = human && b.Pose == BodyPose.Crouch && kind.Poses is { } still ? still[(int)IdlePose.Crouch] : kind.Acts[(int)Act.Idle][0]; if (play.Speed > 0) play = play with { Speed = 0 }; }
+        if (play.Speed > 0 && (human && !dead ? MathF.Max(s.Foot, Math.Abs(s.Pace)) /* v0.3.9 (v039-motions): going sideways his signed pace passes through 0 */ : Math.Abs(s.Pace)) + spin < (s.Speed > 0 ? 0.10f : 0.22f)) { play = human && b.Pose == BodyPose.Crouch && kind.Poses is { } still ? still[(int)IdlePose.Crouch] : kind.Acts[(int)Act.Idle][0]; if (play.Speed > 0) play = play with { Speed = 0 }; }
         if (s.TubeUp) // v0.1.6 (fp): the tube on his shoulder, carried and fired: each clip's tube twin; a move with none (a throw, a knock, a get-up) and the tube is slung, the rifle out
         {
             var tube = play.Clip < _tubeOf[k].Length ? _tubeOf[k][play.Clip] : -1;
@@ -661,10 +666,10 @@ public sealed unsafe partial class CrowdPart : ILivePart
         }
         s.Speed = play.Speed; s.Old1 = s.Old0 + Dt * 0.6f; s.Mix1 = Math.Max(0, s.Mix0 - Dt / Math.Min(0.45f, 0.10f + 0.06f * info.Height));
         if (killing) { s.T1 = MathF.Min(s.MoveT, length); s.T0 = MathF.Min(s.T0, s.T1); }
-        else if (play.Speed > 0) { var rate = (Math.Abs(s.Pace) + spin) / (play.Speed * s.Size); s.T1 = s.T0 + Math.Min(rate, 2.4f) * Dt * MathF.Sign(pace == 0 ? 1 : pace); if (Math.Abs(s.T0) > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
+        else if (play.Speed > 0) { var astern = human && play.Clip < kind.Astern.Length && kind.Astern[play.Clip]; /* v0.3.9 (v039-motions): a step back or aside plays forwards */ var rate = (astern ? s.Foot : Math.Abs(s.Pace) + spin) / (play.Speed * s.Size); s.T1 = s.T0 + Math.Min(rate, 2.4f) * Dt * (astern ? 1 : MathF.Sign(pace == 0 ? 1 : pace)); if (Math.Abs(s.T0) > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
         else if (pose >= 0) { s.T1 = pose == (int)IdlePose.Crouch && s.Hold ? s.T0 : s.T0 + Dt; /* review (B11): the crouch idle breathes; only a held crouch (the old walk held still) is frozen */ if (s.Hold) { s.T0 = MathF.Min(s.T0, length); s.T1 = MathF.Min(s.T1, length); } else if (s.T0 > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
         else if (between) s.T1 = MathF.Min(s.T0 + Dt, length);
-        else if (clip.Loops) { s.T1 = s.T0 + Dt; if (s.T0 > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
+        else if (clip.Loops) { s.T1 = s.T0 + (s.TurnsNow ? MathF.Min(3 * Dt, MathF.Abs(turned) / TurnClip * length) /* v0.3.9 (v039-motions): his feet go round with him */ : Dt); if (s.T0 > 8 * length) { var whole = MathF.Floor(s.T0 / length) * length; s.T0 -= whole; s.T1 -= whole; } }
         else s.T1 = plays.Length == 0 ? 0 : Math.Max(b.ActTime, s.T0);
         if (b.Act == Act.Dig && _digClip[k] == play.Clip && s.Shown && s.T1 > s.T0) Stroke(ref s, length);
         s.Act = b.Act; s.ActTime = b.ActTime;

@@ -11,11 +11,11 @@
   },
   "Run": {
    "clip": "run",
-   "speed": 3.28
+   "speed": 3.733
   },
   "Crawl": {
    "clip": "prone_crawl",
-   "speed": 0.13
+   "speed": 0.518
   },
   "TakeCover": {
    "clip": "cover"
@@ -133,6 +133,42 @@
   },
   "Ride": {
    "clip": "ride"
+  },
+  "Bandage": {
+   "clip": "bandage"
+  },
+  "Tend": {
+   "clip": "tend"
+  },
+  "Compress": {
+   "clip": "compress"
+  },
+  "DragMan": {
+   "clip": "drag_man",
+   "speed": 0.988
+  },
+  "Dragged": {
+   "clip": "dragged"
+  },
+  "BearFront": {
+   "clip": "bear",
+   "speed": 1.301
+  },
+  "BearBack": {
+   "clip": "bear",
+   "speed": 1.301
+  },
+  "OnStretcher": {
+   "clip": "on_stretcher"
+  },
+  "CallMedic": {
+   "clip": "call_medic"
+  },
+  "DropIn": {
+   "clip": "drop_in"
+  },
+  "Vault": {
+   "clip": "vault"
   }
  },
  "parts": [
@@ -243,6 +279,21 @@
   ]
  },
  "extras": [
+  "walk_back",
+  "walk_left",
+  "walk_right",
+  "crouch_back",
+  "crouch_left",
+  "crouch_right",
+  "limp",
+  "limp_run",
+  "turn_left",
+  "turn_right",
+  "turn_aim_left",
+  "turn_aim_right",
+  "throw_kneel",
+  "throw_prone",
+  "dive_prone",
   "kneel_aim",
   "prone_aim",
   "slide",
@@ -268,15 +319,6 @@
   "thrown_right",
   "thrown_spin",
   "thrown_skid",
-  "thrown_charge_left",
-  "thrown_charge_right",
-  "thrown_charge_left_hard",
-  "thrown_charge_right_hard",
-  "thrown_under",
-  "thrown_tip_forward",
-  "thrown_tip_back",
-  "thrown_tip_forward_hard",
-  "thrown_tip_back_hard",
   "up_from_back",
   "up_from_stomach",
   "kneel_body",
@@ -299,6 +341,15 @@
   "tube_kneel_to_stand",
   "tube_kneel_to_prone",
   "tube_prone_to_kneel",
+  "thrown_charge_left",
+  "thrown_charge_right",
+  "thrown_charge_left_hard",
+  "thrown_charge_right_hard",
+  "thrown_under",
+  "thrown_tip_forward",
+  "thrown_tip_back",
+  "thrown_tip_forward_hard",
+  "thrown_tip_back_hard",
   "wounded_arm",
   "wounded_leg",
   "unarmed_idle",

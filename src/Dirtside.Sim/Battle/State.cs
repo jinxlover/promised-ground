@@ -66,6 +66,8 @@ internal struct Body
     /// <summary>v039-medics. Leg: 0 sound, 1 wounded and not bound, 2 bound and limping until LimpUntil (a tick). Crawl: since he went down 0 not looked for cover yet, 1 crawling to CoverX, CoverZ,
     /// 2 there or none. ActsMedic: he has the kit only while the squad's medic is away in a bed; RoleWas: his job before.</summary>
     public byte Leg, Crawl; public int LimpUntil; public float CoverX, CoverZ; public bool ActsMedic; public Role RoleWas;
+    /// <summary>v039-motions: the move over or into something he is in (Act.DropIn, Act.Vault), and its seconds left; 0: none.</summary>
+    public Act Hop; public float HopFor;
     public int Node; public float X, Z, VX, VZ, Yaw, AimYaw, ActTime, Hp, Full, Pace, Skill, WX, WZ; public ushort PartsLost; public Dice Dice;
     /// <summary>Build 4, thrown by a blast: speed upwards (m/s) and height above the ground (m); 0 when on the ground (the blast-rules track). AimPitch: the gun's or rifle's elevation while driven by hand.</summary>
     public float VY, Air, AimPitch;
@@ -125,7 +127,9 @@ internal struct Snap { public float X, Z, VX, VZ, Yaw, Foot, Head, Hp; public in
     public float LegLeft, StopLeft, NextVX, NextVZ;
     /// <summary>v0.3.1 (contract; plan 06 A.3 review 2): the body's kill move (Body.Move), whether it is off the ground (Air or VY), and its charge phase (<see cref="BattleSim.ChargePhase"/>),
     /// so other bodies' ticks never read _b or _killState of another body. Filled in SnapBodies.</summary>
-    public byte Move, Phase; public bool Aloft; }
+    public byte Move, Phase; public bool Aloft;
+    /// <summary>v039-motions: down, unbound, and within medics.weak seconds of bleeding out.</summary>
+    public bool Weak; }
 
 /// <summary>A body in the table of neighbours. v0.3.1 (contract; v031-medbug, plan 06 A.10): OnBack: a Medbug clinging to a back: no pushing either way, not counted at a man,
 /// not a wall climber, not crushed by vehicles, not in the lane count.

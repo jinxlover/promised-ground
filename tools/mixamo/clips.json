@@ -16,19 +16,18 @@
    "travel": "walk"
   },
   "run": {
-   "seq": 19,
-   "name": "Rifle Run (Rifle Down)",
+   "seq": 100,
+   "name": "Run Forward (rifle pack) (v0.3.9 motions)",
    "mode": "R",
    "loop": true,
    "travel": "walk"
   },
   "crouch_walk": {
-   "seq": 144,
-   "name": "Crouched Walking (With Rifle)",
+   "seq": 129,
+   "name": "Walk Crouching Forward (rifle pack) (v0.3.9 motions)",
    "mode": "R",
    "loop": true,
-   "travel": "walk",
-   "level": true
+   "travel": "walk"
   },
   "crouch_idle": {
    "seq": 114,
@@ -106,8 +105,8 @@
    "ground": "body"
   },
   "prone_crawl": {
-   "seq": 296,
-   "name": "Prone Forward",
+   "seq": 310,
+   "name": "Low Crawl (v0.3.9 motions)",
    "mode": "LF",
    "loop": true,
    "travel": "walk",
@@ -124,7 +123,11 @@
    "seq": 150,
    "name": "Toss Grenade (Holding Rifle)",
    "mode": "L",
-   "loop": false
+   "loop": false,
+   "frames": [
+    38,
+    75
+   ]
   },
   "flare": {
    "seq": 865,
@@ -552,7 +555,7 @@
    ]
   },
   "tube_run": {
-   "seq": 19,
+   "seq": 100,
    "name": "Rifle Run, the tube on his shoulder (v0.1.6 fp)",
    "mode": "T",
    "tube": "ahead",
@@ -565,7 +568,7 @@
    "square": -25
   },
   "tube_crouch_walk": {
-   "seq": 144,
+   "seq": 129,
    "name": "Crouched Walking, the tube on his shoulder (v0.1.6 fp)",
    "mode": "T",
    "tube": "ahead",
@@ -576,7 +579,7 @@
    "only": [
     "soldier_rifle"
    ],
-   "square": -6
+   "square": -18
   },
   "tube_aim": {
    "seq": 40,
@@ -744,27 +747,35 @@
    "ground": "body"
   },
   "dive_left": {
-   "seq": 478,
-   "name": "Run To Dive, turned to his left (he sees a charge coming and dives clear of its lane; v0.3.1 melee)",
+   "seq": 910,
+   "name": "Tripping, from the running step to flat, to his left: clear of a charge (v0.3.9 motions)",
    "mode": "R",
    "loop": false,
    "travel": "none",
    "ground": "body",
+   "frames": [
+    18,
+    58
+   ],
    "turn": [
     90,
-    10
+    8
    ]
   },
   "dive_right": {
-   "seq": 478,
-   "name": "Run To Dive, turned to his right (dives clear of a charge's lane; v0.3.1 melee)",
+   "seq": 910,
+   "name": "Tripping, from the running step to flat, to his right: clear of a charge (v0.3.9 motions)",
    "mode": "R",
    "loop": false,
    "travel": "none",
    "ground": "body",
+   "frames": [
+    18,
+    58
+   ],
    "turn": [
     -90,
-    10
+    8
    ]
   },
   "wounded_arm": {
@@ -886,6 +897,325 @@
    "loop": false,
    "lift": true,
    "travel": "none"
+  },
+  "walk_back": {
+   "seq": 93,
+   "name": "Walk Back (rifle pack) (v0.3.9 motions)",
+   "mode": "R",
+   "loop": true,
+   "travel": "walk",
+   "way": "back"
+  },
+  "walk_left": {
+   "seq": 101,
+   "name": "Walk Left (rifle pack) (v0.3.9 motions)",
+   "mode": "R",
+   "loop": true,
+   "travel": "walk",
+   "way": "left"
+  },
+  "walk_right": {
+   "seq": 102,
+   "name": "Walk Right (rifle pack) (v0.3.9 motions)",
+   "mode": "R",
+   "loop": true,
+   "travel": "walk",
+   "way": "right"
+  },
+  "crouch_back": {
+   "seq": 139,
+   "name": "Crouch Back (rifle pack) (v0.3.9 motions)",
+   "mode": "R",
+   "loop": true,
+   "travel": "walk",
+   "way": "back"
+  },
+  "crouch_left": {
+   "seq": 140,
+   "name": "Crouch Left (rifle pack) (v0.3.9 motions)",
+   "mode": "R",
+   "loop": true,
+   "travel": "walk",
+   "way": "left"
+  },
+  "crouch_right": {
+   "seq": 131,
+   "name": "Crouch Right (rifle pack) (v0.3.9 motions)",
+   "mode": "R",
+   "loop": true,
+   "travel": "walk",
+   "way": "right"
+  },
+  "limp": {
+   "seq": 571,
+   "name": "Injured Walk, legs; his rifle held as he carries it (v0.3.9 motions)",
+   "mode": "R",
+   "loop": true,
+   "travel": "walk",
+   "upper": "idle",
+   "upper_still": true,
+   "lean": {
+    "Spine": 8
+   }
+  },
+  "limp_run": {
+   "seq": 461,
+   "name": "Injured Run, legs; his rifle held as he carries it (v0.3.9 motions)",
+   "mode": "R",
+   "loop": true,
+   "travel": "walk",
+   "upper": "run",
+   "upper_still": true
+  },
+  "turn_left": {
+   "seq": 192,
+   "name": "Turn Left 45 Degrees (really 51.9), legs; idle above (v0.3.9 motions)",
+   "mode": "R",
+   "loop": false,
+   "travel": "none",
+   "unturn": 51.9,
+   "upper": "idle"
+  },
+  "turn_right": {
+   "seq": 192,
+   "name": "Turn Left 45 Degrees (really 51.9) mirrored, legs; idle above (v0.3.9 motions)",
+   "mode": "stowed",
+   "loop": false,
+   "travel": "none",
+   "mirror": true,
+   "unturn": -51.9,
+   "upper": "idle"
+  },
+  "turn_aim_left": {
+   "seq": 192,
+   "name": "Turn Left 45 Degrees (really 51.9), legs; aim above (v0.3.9 motions)",
+   "mode": "R",
+   "loop": false,
+   "travel": "none",
+   "unturn": 51.9,
+   "upper": "aim"
+  },
+  "turn_aim_right": {
+   "seq": 192,
+   "name": "Turn Left 45 Degrees (really 51.9) mirrored, legs; aim above (v0.3.9 motions)",
+   "mode": "stowed",
+   "loop": false,
+   "travel": "none",
+   "mirror": true,
+   "unturn": -51.9,
+   "upper": "aim"
+  },
+  "drag_man": {
+   "seq": 194,
+   "name": "Crouch Walking Backwards, both hands on a collar (v0.3.9 motions)",
+   "mode": "stowed",
+   "loop": true,
+   "travel": "walk",
+   "way": "back",
+   "hands": {
+    "Left": [
+     0.56,
+     0.49,
+     -0.11
+    ],
+    "Right": [
+     0.58,
+     0.49,
+     0.07
+    ]
+   },
+   "lean": {
+    "Spine": 38
+   }
+  },
+  "dragged": {
+   "seq": 399,
+   "name": "Laying Breathless, half sitting, pulled by the collar (v0.3.9 motions)",
+   "mode": "stowed",
+   "loop": true,
+   "ground": "body",
+   "lean": {
+    "Spine": 14,
+    "Spine1": 12,
+    "Spine2": 10
+   }
+  },
+  "bear": {
+   "seq": 548,
+   "name": "Walking (arm injury), legs; both hands on the poles (v0.3.9 motions)",
+   "mode": "stowed",
+   "loop": true,
+   "travel": "walk",
+   "hands": {
+    "Left": [
+     0.02,
+     0.87,
+     -0.28
+    ],
+    "Right": [
+     0.02,
+     0.87,
+     0.28
+    ]
+   }
+  },
+  "on_stretcher": {
+   "seq": 401,
+   "name": "Laying Picking At Shirt, flat (v0.3.9 motions)",
+   "mode": "stowed",
+   "loop": true,
+   "ground": "body"
+  },
+  "call_medic": {
+   "seq": 399,
+   "name": "Laying Breathless, an arm up (v0.3.9 motions)",
+   "mode": "stowed",
+   "loop": true,
+   "ground": "body",
+   "hands": {
+    "Right": [
+     -0.4,
+     0.72,
+     0.22
+    ]
+   },
+   "pump": [
+    0.1,
+    0.867
+   ]
+  },
+  "tend": {
+   "seq": 618,
+   "name": "Kneeling Inspecting, hands at the wound (v0.3.9 motions)",
+   "mode": "stowed",
+   "loop": true,
+   "hands": {
+    "Left": [
+     0.46,
+     0.34,
+     -0.12
+    ],
+    "Right": [
+     0.44,
+     0.36,
+     0.06
+    ]
+   },
+   "pump": [
+    0.06,
+    1.2
+   ],
+   "lean": {
+    "Spine": 12
+   }
+  },
+  "bandage": {
+   "seq": 617,
+   "name": "Kneeling, hands at his own knee (v0.3.9 motions)",
+   "mode": "stowed",
+   "loop": false,
+   "frames": [
+    0,
+    1
+   ],
+   "hands": {
+    "Left": [
+     0.3,
+     0.52,
+     -0.12
+    ],
+    "Right": [
+     0.3,
+     0.56,
+     -0.02
+    ]
+   },
+   "pump": [
+    0.07,
+    0.5
+   ],
+   "lean": {
+    "Spine": 10,
+    "Spine1": 8
+   },
+   "still": 30,
+   "travel": "none"
+  },
+  "compress": {
+   "seq": 628,
+   "name": "Holding Down, end, pressing on a chest (v0.3.9 motions)",
+   "mode": "stowed",
+   "loop": false,
+   "frames": [
+    56,
+    57
+   ],
+   "travel": "none",
+   "hands": {
+    "Left": [
+     0.55,
+     0.3,
+     -0.02
+    ],
+    "Right": [
+     0.55,
+     0.32,
+     0.02
+    ]
+   },
+   "pump": [
+    0.06,
+    0.567
+   ],
+   "still": 17
+  },
+  "throw_kneel": {
+   "seq": 92,
+   "name": "Kneeling Aim, legs; Toss Grenade above (v0.3.9 motions)",
+   "mode": "R",
+   "loop": false,
+   "upper": "throw",
+   "length": "upper",
+   "travel": "none"
+  },
+  "drop_in": {
+   "seq": 96,
+   "name": "Rifle Jump Down (v0.3.9 motions)",
+   "mode": "R",
+   "loop": false,
+   "travel": "none",
+   "air": true
+  },
+  "vault": {
+   "seq": 502,
+   "name": "Jumping over an obstacle, one hand planted (v0.3.9 motions)",
+   "mode": "stowed",
+   "loop": false,
+   "travel": "none"
+  },
+  "dive_prone": {
+   "seq": 910,
+   "name": "Tripping, from the running step to flat, straight ahead: he hits the dirt (v0.3.9 motions)",
+   "mode": "R",
+   "loop": false,
+   "travel": "none",
+   "ground": "body",
+   "frames": [
+    18,
+    58
+   ]
+  },
+  "throw_prone": {
+   "seq": 302,
+   "name": "Throw Grenade while prone (v0.3.9 motions)",
+   "mode": "LF",
+   "loop": false,
+   "travel": "none",
+   "ground": "body",
+   "frames": [
+    42,
+    80
+   ]
   }
  },
  "worker": {
@@ -1257,6 +1587,43 @@
    "mode": "free",
    "loop": true,
    "travel": "none"
+  },
+  "dragged": {
+   "seq": 399,
+   "name": "Laying Breathless, half sitting, pulled by the collar (v0.3.9 motions)",
+   "mode": "free",
+   "loop": true,
+   "ground": "body",
+   "lean": {
+    "Spine": 14,
+    "Spine1": 12,
+    "Spine2": 10
+   }
+  },
+  "on_stretcher": {
+   "seq": 401,
+   "name": "Laying Picking At Shirt, flat (v0.3.9 motions)",
+   "mode": "free",
+   "loop": true,
+   "ground": "body"
+  },
+  "call_medic": {
+   "seq": 399,
+   "name": "Laying Breathless, an arm up (v0.3.9 motions)",
+   "mode": "free",
+   "loop": true,
+   "ground": "body",
+   "hands": {
+    "Right": [
+     -0.4,
+     0.72,
+     0.22
+    ]
+   },
+   "pump": [
+    0.1,
+    0.867
+   ]
   }
  }
 }

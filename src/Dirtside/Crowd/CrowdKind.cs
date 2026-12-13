@@ -73,6 +73,10 @@ public sealed partial class CrowdKind
     /// <summary>v0.1.2 (B11): a soldier's crouched walk (Walk while his pose is Crouch; Walk itself is the upright walk), the fire and reload
     /// of each low stance (kneeling, prone), and the moves between stances (index: <see cref="IdleTable.Between"/>). Null when he has none.</summary>
     public Play? CrouchWalk { get; init; }
+    /// <summary>v0.3.9 (v039-motions): his clips for steps back and aside, turns, the limp, low throws and the dive (CrowdMotions.cs), or null. Astern: the clips that go another way than ahead:
+    /// they always play forwards, whichever way his body faces.</summary>
+    public MotionClips? Moves { get; init; }
+    public bool[] Astern { get; init; } = [];
     /// <summary>v0.3.1 (v031-melee, plan 07 D.3): lying with a torn arm or leg (clutching the shoulder, the thigh); standing and running with his weapon snapped (empty hands).</summary>
     public Play? WoundedArm { get; init; } public Play? WoundedLeg { get; init; } public Play? UnarmedIdle { get; init; } public Play? UnarmedRun { get; init; }
     public Play? KneelFire { get; init; }
@@ -533,7 +537,7 @@ public sealed partial class CrowdKind
         {
             looks[i] = i < info.Looks.Count && source.Looks.TryGetValue(info.Looks[i], out var look) ? look : usual; if (source.Looks.Count > 0 && i < info.Looks.Count && !source.Looks.ContainsKey(info.Looks[i])) say($"{info.Name}: no look '{info.Looks[i]}' in its files, drawn plain");
         }
-        var kind = new CrowdKind { Name = info.Name, Source = source, Human = info.Side == Side.Humans, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Poses = poses, CrouchWalk = Own_("crouch_walk", true), KneelFire = Own_("kneel_fire"), KneelReload = Own_("kneel_reload"), ProneFire = Own_("prone_fire"), ProneReload = Own_("prone_reload"), CarryIdle = Own_("carry_idle"), CarryIdleSack = Own_("carry_idle_sack"), CrateCarryIdle = Own_("crate_carry_idle"), BoardWait = Own_("board_wait"), RideAim = Own_("ride_aim"), RideFire = Own_("ride_fire"), SeatLay = Own_("crew_lay_seat"), WoundedArm = Own_("wounded_arm"), WoundedLeg = Own_("wounded_leg"), UnarmedIdle = Own_("unarmed_idle"), UnarmedRun = Own_("unarmed_run", true), Between = between, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
+        var kind = new CrowdKind { Name = info.Name, Source = source, Human = info.Side == Side.Humans, Lods = [.. lods], Joints = n, Rows = rows, Clips = clips, Acts = acts, Poses = poses, CrouchWalk = Own_("crouch_walk", true), Moves = MotionClips.Of(Own_), Astern = [.. source.Clips.Select(c => c.CycleOffset is var o && c.Loops && o.Length() > 0.05f && o.X < 0.7f * o.Length()), false], KneelFire = Own_("kneel_fire"), KneelReload = Own_("kneel_reload"), ProneFire = Own_("prone_fire"), ProneReload = Own_("prone_reload"), CarryIdle = Own_("carry_idle"), CarryIdleSack = Own_("carry_idle_sack"), CrateCarryIdle = Own_("crate_carry_idle"), BoardWait = Own_("board_wait"), RideAim = Own_("ride_aim"), RideFire = Own_("ride_fire"), SeatLay = Own_("crew_lay_seat"), WoundedArm = Own_("wounded_arm"), WoundedLeg = Own_("wounded_leg"), UnarmedIdle = Own_("unarmed_idle"), UnarmedRun = Own_("unarmed_run", true), Between = between, Centre = (min + max) / 2, Radius = Vector3.Distance(min, max) / 2 * 1.03f, Across = MathF.Sqrt((box.X * box.Y + box.X * box.Z + box.Z * box.Y) / 3), Looks = looks };
         // v0.3.7 (F42): one sphere a clip, its frames sampled more closely than the whole kind's above (at most 32 steps a clip, and its last frame).
         var spheres = new Vector4[clips.Length]; var clipOf = new ushort[frames];
         for (var c = 0; c < clips.Length; c++)

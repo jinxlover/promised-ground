@@ -57,7 +57,7 @@ public sealed partial class BattleSim
             if (b.Reload > 0) { b.Reload -= Dt * 0.5f; if (b.Reload <= 0) Loaded(ref b); } Do(ref b, b.Climb > 0 ? Act.Emerge : low || style == 2 ? Act.Crawl : style == 1 ? Act.Walk : fast ? Act.Run : Act.Walk); return;
         }
         Move(i, ref b, 0, 0, false); if (b.Climb > 0) b.Climb -= Dt;
-        if (duck) { b.Up = false; b.Burst = 0; Do(ref b, Act.TakeCover); return; } // in a trench with a blast coming: heads down (self-care)
+        if (duck) { b.Up = false; b.Burst = 0; if (OutOfCover(b)) { b.Pose = BodyPose.Prone; b.PoseAt = -1; } /* v0.3.9 (v039-motions): in a shell's splinter ring in the open he goes down flat; he picks his pose again when it is over */ Do(ref b, Act.TakeCover); return; } // in a trench with a blast coming: heads down (self-care)
         var open = OutOfCover(b); if (open && there && b.PoseAt != q.Since && q.Order is not (Order.Reinforce or Order.Counter or Order.FallBack)) PickPose(ref b, q); else if (_w is not null && open && !forced && t.Duty == Duty.Hold && q.Order is Order.Reinforce or Order.Counter && b.PoseAt != q.TeamsAt) HaltPose(ref b, q); /* v0.3.1 (plan 05 H8 step 3): the halted half never stands */ if (open && !forced) LowerPose(ref b, q); // item 2: one kept pose out of cover (BattleSim.Pose.cs)
         if (b.Role == Role.Launcher && b.Mounds > 0 && b.Wait > _d.Launcher.Reload - RocketNumbers.ReloadShown && !(b.Act == Act.Fire && b.ActTime < 0.4f)) { b.Up = false; Do(ref b, Act.Reload); return; } // the tube's reload, shown
         if (b.Reload > 0) { b.Up = false; Do(ref b, Act.Reload); b.Job = BodyJob.Reloading; b.Reload -= Dt * (b.Press > p.Pinned ? 0.5f : 1); if (b.Reload <= 0) Loaded(ref b); return; }
@@ -290,9 +290,9 @@ public sealed partial class BattleSim
     {
         var v = t.Other; if (v < 0) return false; ref var s = ref _s[v]; if (!s.Alive || !s.Down || s.Inside) return false; b.Job = BodyJob.PullingBack; /* v0.1.2 (sergeant W5): the hover's "Pulling a man back" */ /* nobody fetches a man from inside walls (his mates in there tend him) */ b.Up = false; float dx = s.X - b.X, dz = s.Z - b.Z, d = MathF.Sqrt(dx * dx + dz * dz); var run = _d.Kinds[b.Kind].Run * b.Pace; var was = b.Yaw;
         if (b.Carries == v) { if (GoTo(i, ref b, t.X, t.Z, t.Node, _d.People.Drag * (b.InTrench ? 1.3f : 1), 1.3f) || s.InTrench && t.Node >= 0) { fx.Add(FxKind.Put, i, v); if (_w is not null) { t.X = s.X; t.Z = s.Z; } /* v0.3.9: good enough: never lifted again for half a metre */ } if (_w is null) Do(ref b, Act.Carry); else DragsOn(ref b, was); return true; }
-        if (d > 1.3f) { GoTo(i, ref b, s.X, s.Z, s.InTrench ? s.Node : -1, run, 0.8f); Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); b.Work = 0; return true; }
+        if (d > (b.Work > 0 || b.Held > 1 ? 1.4f : 0.9f)) /* v0.3.9 (v039-motions): right beside him, where his hands reach (1.3 m was an arm too far); kept once he is at work, or when he can get no nearer */ { GoTo(i, ref b, s.X, s.Z, s.InTrench ? s.Node : -1, run, 0.8f); Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); b.Work = 0; return true; }
         float ox = t.X - s.X, oz = t.Z - s.Z; if (!s.InTrench && ox * ox + oz * oz > 4 && b.Carries < 0) { fx.Add(FxKind.Pick, i, v); Do(ref b, Act.Lift); Move(i, ref b, 0, 0, false); return true; }
-        Move(i, ref b, 0, 0, false); b.Yaw = Turn(b.Yaw, MathF.Atan2(dx, dz), 5 * Dt); Do(ref b, _w is null ? Act.Work : Act.Tend); if (_w is not null) b.Job = BodyJob.Treating; b.Work += Dt; /* v0.3.9 (v039-medics): in a war only medics get here; a med kit is for the man himself (SelfBandage) */
+        Move(i, ref b, 0, 0, false); b.Yaw = Turn(b.Yaw, MathF.Atan2(dx, dz), 5 * Dt); Do(ref b, _w is null ? Act.Work : s.Weak ? Act.Compress /* v0.3.9 (v039-motions): nearly bled out, he presses on the wound */ : Act.Tend); if (_w is not null) b.Job = BodyJob.Treating; b.Work += Dt; /* v0.3.9 (v039-medics): in a war only medics get here; a med kit is for the man himself (SelfBandage) */
         if (b.Work > (b.Role == Role.Medic ? _d.People.TreatMedic : _d.People.Treat) / TreatBy(b)) { b.Work = 0; fx.Add(FxKind.Heal, i, v); } return true;
     }
 

@@ -260,7 +260,7 @@ public sealed partial class BattleSim : ISim, ICommanded, IEarthed, IDisposable
     private static void Deepen(BattleField f, BattleData d) { f.TrenchDepth = d.DigIn.Depth; if (f.Land is { } e) { e.TrenchDepth = d.DigIn.Depth; e.TrenchHeap = d.DigIn.Heap; } }
     private static float Angle(float from, float to) => MathF.IEEERemainder(to - from, MathF.Tau);
     private static float Turn(float a, float b, float most) => a + Math.Clamp(Angle(a, b) * 0.35f, -most, most);
-    private static void Do(ref Body b, Act a) { if (b.Act == a) return; b.Act = a; b.ActTime = 0; }
+    private static void Do(ref Body b, Act a) { if (a == Act.Run && b.HopFor > 0) a = b.Hop; /* v0.3.9 (v039-motions): over a bank, down into a trench */ if (b.Act == a) return; b.Act = a; b.ActTime = 0; }
 }
 
 /// <summary>Running totals of a battle.</summary>
