@@ -21,6 +21,8 @@ LOOK = {
     "skin": ("skin", (190, 142, 114), 0), "eyes": ("eyes", (206, 198, 186), 0), "gun": ("steel", (66, 65, 66), 0), "sleeve": ("steel", (72, 71, 72), 0), "steel": ("steel", (112, 109, 104), 0), "wood": ("wood", (112, 72, 44), 0), "brass": ("steel", (176, 130, 62), 0),
     # Build 4, the worker: his pale canvas smock is zone 5 (the mask's band channel), which his kind colours with its own colour (worker.body.json "paint" "own"), not the army's band.
     "smock": ("cloth", G, 5), "knit": ("cloth", (40, 38, 36), 0),
+    # v0.3.10 (suit_crew.py), the flyers and the hangar crew: cloth in the army's accent (the flyer's shoulder, the hangar man's square), the harness, sacking, the knee pads' canvas.
+    "patch": ("cloth", G, 4), "mark": ("cloth", G, 4), "harness": ("cloth", (112, 88, 60), 0), "sack": ("cloth", (138, 114, 80), 0), "pad": ("quilt", (104, 88, 66), 0),
     # v0.1.5 (fp, round 12): the launcher's warhead (olive) and back band (orange) in first person, coated iron as the gun is; the flamer's hose.
     "olive": ("steel", (74, 76, 58), 0), "signal": ("steel", (170, 84, 34), 0), "rubber": ("leather", (38, 36, 34), 0)}
 COATED = ("gun", "olive", "signal")  # iron under a coat of paint (not metal) that wears through to bright steel at the edges
@@ -101,6 +103,7 @@ def material(key, look, riv, model):
             return M("ABSOLUTE", M("SUBTRACT", M("FRACT", x), .5))  # .5 on the seam
         warp = M("MULTIPLY", M("SUBTRACT", noise(16, 2), .5), .12); seam = M("MAXIMUM", line(M("ADD", M("ADD", ang, al), warp)), line(M("SUBTRACT", M("SUBTRACT", ang, al), warp))); puff = M("SQRT", M("MAXIMUM", M("SUBTRACT", 1.0, M("MULTIPLY", seam, 2.0)), 0.0)); folds = noise(6, 3, .5, (1.6, 1.6, .6))
         height = M("ADD", M("ADD", height, M("MULTIPLY", puff, .0075)), M("ADD", M("MULTIPLY", folds, .009), M("MULTIPLY", noise(420, 1), .0007))); tone = M("ADD", M("ADD", .42, M("MULTIPLY", puff, .17)), M("MULTIPLY", M("SUBTRACT", folds, .5), .25)); col = grey(M("ADD", M("ADD", tone, M("MULTIPLY", M("SUBTRACT", mid, .5), .22)), M("MULTIPLY", edge, .08))); rough = M("ADD", .84, M("MULTIPLY", mid, .10))
+        if zone == 0: col = mix(1.0, base, mix(1.0, col, (2.0, 2.0, 2.0, 1), "MULTIPLY"), "MULTIPLY")  # v0.3.10: quilting the army doesn't paint (the knee pads)
     elif kind == "steel":
         bare = ramp(M("ADD", mid, M("MULTIPLY", edge, .5)), .66, .80); col = mix(ramp(big, .35, .7), tint(.72, .72, .74), base)
         if look in COATED and fp:  # v0.1.7 (fp, round 14: "flat, matte, blocky"): the coat a hand's length from the eye, in layers as a worn service finish is:
@@ -125,6 +128,9 @@ def material(key, look, riv, model):
             hole = M("MULTIPLY", ramp(dd, pitch * .36, pitch * .30), inside); lip = M("MULTIPLY", M("MULTIPLY", ramp(dd, pitch * .46, pitch * .40), ramp(dd, pitch * .34, pitch * .38)), inside); col = mix(M("MULTIPLY", lip, .5), col, tint(2.2, 2.2, 2.1)); col = mix(hole, col, (.004, .004, .004, 1)); height = M("SUBTRACT", height, M("MULTIPLY", hole, .004)); metal = M("MULTIPLY", metal, M("SUBTRACT", 1.0, hole)); rough = M("ADD", rough, M("MULTIPLY", hole, .4))
     elif kind == "cloth":
         folds = noise(7, 3, .5, (1.6, 1.6, .55)); height = M("ADD", height, M("ADD", M("MULTIPLY", folds, .008), M("MULTIPLY", noise(420, 1), .0009))); col = mix(ramp(folds, .32, .68), tint(.66, .66, .66), tint(1.28, 1.26, 1.2)); rough = M("ADD", .84, M("MULTIPLY", mid, .12)); col = mix(M("MULTIPLY", edge, .5), col, tint(1.9, 1.8, 1.65))
+        if look == "sack":  # v0.3.10: sacking, a weave as coarse as a match is thick, scorched and oily where it grips
+            weave = M("MULTIPLY", M("SINE", M("MULTIPLY", M("ADD", P3[0], P3[2]), 950.0)), M("SINE", M("MULTIPLY", M("ADD", P3[1], M("SUBTRACT", P3[2], P3[0])), 950.0))); height = M("ADD", height, M("MULTIPLY", weave, .0012)); col = mix(ramp(weave, -.2, .6), col, tint(1.22, 1.2, 1.14))
+            col = mix(M("MULTIPLY", M("MULTIPLY", ramp(P3[2], .93, .86), ramp(mid, .32, .66)), .72), col, lin((46, 38, 30)))
     elif kind == "leather":
         col = mix(mid, tint(.62, .62, .62), tint(1.4, 1.35, 1.3)); col = mix(M("MULTIPLY", edge, .6), col, tint(2.1, 1.9, 1.7)); height = M("ADD", height, M("MULTIPLY", mid, .003)); rough = M("ADD", .50, M("MULTIPLY", mid, .3))
         if key == "boots":  # laces up the front
@@ -189,6 +195,7 @@ def bake(obj, mats, model, size):
 
 # ------------------------------------------------------------------------------------------------ pictures
 
+CLIPS = {"soldier_gunner": "soldier_gunner", "worker": "worker", "worker_hangar": "worker", "soldier_flyer": "worker"}  # whose clips a model is looked at in
 SCHEMES = {"registry": ("302E2B", "4A4845", "CEC7BC", "E87C2F", "CEC7BC"), "limekiln": ("D3CCBE", "5A5752", "33312E", "BF3D27", "33312E")}
 
 
@@ -225,9 +232,9 @@ def review(arm, finals, out, clips):
         for o in lods:
             at = o.data.attributes.new("restco", "FLOAT_VECTOR", "POINT"); at.data.foreach_set("vector", np.array([v.co[:] for v in o.data.vertices], np.float32).ravel()); o.hide_render = True
         for j, clip in enumerate(clips + ["LOD1", "LOD2", "LIME"]):
-            lod = lods[int(clip[3])] if clip.startswith("LOD") else lods[0]; rig = arm.copy(); sc.collection.objects.link(rig); v = lod.copy(); v.data = lod.data.copy(); v.data.materials.clear(); v.data.materials.append(mats["limekiln" if clip == "LIME" else "registry"]); sc.collection.objects.link(v); v.hide_render = False; v.parent = rig; v.modifiers["Armature"].object = rig; c, f = clip.split("@") if "@" in clip else ("idle" if model == "worker" else "aim", "0.5")
+            lod = lods[int(clip[3])] if clip.startswith("LOD") else lods[0]; rig = arm.copy(); sc.collection.objects.link(rig); v = lod.copy(); v.data = lod.data.copy(); v.data.materials.clear(); v.data.materials.append(mats["limekiln" if clip == "LIME" else "registry"]); sc.collection.objects.link(v); v.hide_render = False; v.parent = rig; v.modifiers["Armature"].object = rig; c, f = clip.split("@") if "@" in clip else ("idle" if model in CLIPS and model != "soldier_gunner" else "aim", "0.5")
             if clip != "rest":
-                S.pose_rig(rig, S.clip_skin_matrices(f"{model if model in ('soldier_gunner', 'worker') else 'soldier_rifle'}_{c}", float(f)))
+                S.pose_rig(rig, S.clip_skin_matrices(f"{CLIPS.get(model, 'soldier_rifle')}_{c}", float(f)))
             rig.location = (k * -1.9, -j * 1.35, 0); v["col"] = j; v["row"] = k
     n = len(clips) + 3; mid = (-.9 * (len(finals) - 1), -(n - 1) * .675, .9); bpy.context.view_layer.update(); tag = "_".join(m.split("_")[-1] for m in finals)
     S.shoot(cam, os.path.join(out, f"{tag}_row.png"), mid, 14, 12, 8.5 + n, res=(1900, 700), lens=62); S.shoot(cam, os.path.join(out, f"{tag}_rowback.png"), mid, 194, 16, 8.5 + n, res=(1900, 700), lens=62)

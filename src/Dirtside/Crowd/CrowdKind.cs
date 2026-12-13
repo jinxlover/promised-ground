@@ -234,7 +234,7 @@ public sealed partial class CrowdKind
     /// <summary>v0.1.2 (humans W5): kinds of soldier drawn in another's body and clips (the marksman, the short gun and the launcher are riflemen with another weapon); each has
     /// its own first-person file. The officer has his own body but the sergeant's clips (<see cref="ClipsOf"/>).</summary>
     public static readonly IReadOnlyDictionary<string, string> SameBody = new Dictionary<string, string> { ["soldier_marksman"] = "soldier_rifle", ["soldier_shortgun"] = "soldier_rifle", ["soldier_launcher"] = "soldier_rifle" };
-    public static readonly IReadOnlyDictionary<string, string> SameClips = new Dictionary<string, string> { ["soldier_officer"] = "soldier_sergeant" };
+    public static readonly IReadOnlyDictionary<string, string> SameClips = new Dictionary<string, string> { ["soldier_officer"] = "soldier_sergeant", ["worker_hangar"] = "worker", ["soldier_flyer"] = "worker" /* v0.3.10 (v0310-art-crew) */ };
     /// <summary>Whose clip files a kind plays (assets/anim/&lt;ClipsOf&gt;_&lt;clip&gt;.wlanim).</summary>
     public static string ClipsOf(string name) { var b = ViewOf(name); return SameClips.GetValueOrDefault(b, b); }
 
