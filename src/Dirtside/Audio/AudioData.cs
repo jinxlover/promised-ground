@@ -298,7 +298,7 @@ public sealed class AudioData
                     StartRise = A("startRise", 8, 0.1f), StartDb = A("startDb", -14, -60, 12), StandsOff = A("standsOff", 4), GroundDb = A("groundDb", -5, -60, 12), GroundPitch = A("groundPitch", 0.93f, 0.5f, 2),
                     RunDb = A("runDb", -8, -60, 12), WashHigh = A("washHigh", 30, 1), WashWithin = A("washWithin", 60), WashDb = A("washDb", -12, -60, 12), WheelsFull = A("wheelsFull", 25, 1),
                     WheelsDb = A("wheelsDb", -12, -60, 12), ClimbAgain = A("climbAgain", 8, 0.5f), PassLead = A("passLead", 5.5f, 1, 20), PassWithin = A("passWithin", 600), PassFansWithin = A("passFansWithin", 250),
-                    PassLeast = A("passLeast", 20, 5), PassTurn = A("passTurn", 0.08f, 0.001f), PassLow = A("passLow", 35), PassCross = A("passCross", 150), PassAgain = A("passAgain", 5),
+                    PassLeast = A("passLeast", 20, 5), PassTurn = A("passTurn", 0.08f, 0.001f), PassLow = A("passLow", 35), PassCross = A("passCross", 150), PassAgain = A("passAgain", 5), PassJump = A("passJump", 150, 20),
                     PassLoopDb = A("passLoopDb", -8, -60, 12), HurtBelow = A("hurtBelow", 0.5f, 0, 1), BurnsBelow = A("burnsBelow", 0.3f, 0, 1), BurnDb = A("burnDb", -5, -60, 12), HitLeast = A("hitLeast", 0.015f, 0, 1),
                     HitAgain = A("hitAgain", 0.6f, 0.05f), SettleLeast = A("settleLeast", 8, 1), SettleMost = A("settleMost", 20, 1), SettleFor = A("settleFor", 90), CannonEvery = A("cannonEvery", 1.25f, 0.2f),
                     ChinEvery = A("chinEvery", 1.45f, 0.2f), StrikesEvery = A("strikesEvery", 0.3f, 0.05f), TurnWithin = A("turnWithin", 35), TurnLeast = A("turnLeast", 0.3f), Rockets = (int)A("rockets", 4, 0, 16),

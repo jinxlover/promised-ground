@@ -12,7 +12,8 @@ namespace Dirtside.Play;
 /// <item>The nearest few aircraft (data/audio.json air.crafts) are heard whole: engine near and far, wheels, the wind under the fans, coughing, burning, a gun that turns, passes. Of the rest only one of each
 /// kind, from afar.</item>
 /// <item>What begins or ends (an engine lit, a run, a landing, doors, ropes, a fall) is read from how an aircraft changed since the last tick. One seen for the first time is only looked at.</item>
-/// <item>A pass is sent some seconds ahead while it flies straight towards its nearest point; the mixer starts it so that its loudest moment meets that point. It ends when the aircraft turns or is hit.</item>
+/// <item>A pass is sent some seconds ahead while it flies straight towards its nearest point; the mixer starts it so that its loudest moment meets that point. It ends when the aircraft turns or is hit, or when the view
+/// goes somewhere else.</item>
 /// <item>From passes.mostRate (4x) on: engines, guns and bursts only. Zoomed far out: the same.</item>
 /// </list>
 /// <see cref="Hearing"/> calls it: <see cref="Begin"/>, then the happenings, the bodies, <see cref="End"/>. Everything it keeps is a fixed list, emptied by <see cref="StopAll"/> (another war, a save loaded);
@@ -21,7 +22,7 @@ namespace Dirtside.Play;
 public sealed class PlayAirSound
 {
     private const float Dt = 1f / ISimView.TicksPerSecond;
-    private const int Most = 64, MostRides = 24, MostDarts = 16, MostBugs = 8, MostHangars = 32, MostCans = 64, MostActs = 24, Layers = 8;
+    private const int Most = 64, MostRides = 96, MostDarts = 16, MostBugs = 8, MostHangars = 32, MostCans = 64, MostActs = 24, Layers = 8;
     private const double Never = double.NegativeInfinity;
     /// <summary>Quieter than this is not sent (as in Hearing).</summary>
     private const float Least = 0.0008f;
@@ -38,7 +39,7 @@ public sealed class PlayAirSound
     /// <summary>A Rocket bug's missile. Serial 0: a free place. Left: when its newest leg began. Climb: how far its whine has climbed. Falls: how many legs in a row it only fell.</summary>
     private struct Dart { public int Serial, Falls; public bool Here, Passed, Spent; public Vector3 At, Speed; public float Left, Climb; }
     /// <summary>A Rocket bug the viewer sees. Id -1: a free place.</summary>
-    private struct Rearing { public int Id, Darts; public bool Here, Grows; public Act Act; }
+    private struct Rearing { public int Id; public bool Here, Grows; public Act Act; public float X, Z; }
     /// <summary>A hangar. Number 0: a free place.</summary>
     private struct Shed { public int Number; public bool Here, Works; public BayJob Left, Right; public Vector3 At; }
     /// <summary>A smoke can on its way down: its cloud is told apart from a shell's by where and when.</summary>
@@ -57,8 +58,9 @@ public sealed class PlayAirSound
     private readonly CraftView[] _view = new CraftView[Most]; private readonly RoundView[] _rounds = new RoundView[512]; private readonly HangarNow[] _hangars = new HangarNow[MostHangars];
     private readonly Plane[] _p = new Plane[Most]; private readonly Going[] _going = new Going[MostRides]; private readonly Dart[] _darts = new Dart[MostDarts]; private readonly Rearing[] _bugs = new Rearing[MostBugs];
     private readonly Shed[] _sheds = new Shed[MostHangars]; private readonly Can[] _cans = new Can[MostCans]; private readonly Busy[] _acts = new Busy[MostActs];
-    private readonly Spot[] _settling = new Spot[8], _down = new Spot[8], _crackles = new Spot[8]; private Spot _held;
-    private int _canNext, _settleNext, _downNext, _crackleNext, _lastSerial; private bool _begun;
+    private readonly Spot[] _settling = new Spot[8], _down = new Spot[8], _crackles = new Spot[8], _lost = new Spot[8]; private Spot _held;
+    private readonly RocketMarkNow[] _marks = new RocketMarkNow[16]; private float _marksSeen; private Vector3 _looked; private bool _jumped; // the newest word of a Rocket bug; where the view was lately, and whether it has just gone elsewhere
+    private int _canNext, _settleNext, _downNext, _crackleNext, _lostNext, _lastSerial; private bool _begun;
     private readonly int[] _near; private readonly float[] _nearD; private int _nearN;
     private readonly int[] _breathing; private readonly Vector3[] _breathAt; private readonly float[] _breathD, _breathDb; private int _breathN;
     private readonly LoopSet _loops, _dartLoops, _breaths, _work;
@@ -81,8 +83,8 @@ public sealed class PlayAirSound
         var d = AudioData.Current; _out = output; _bank = bank; _k = d.Air; _mostRate = d.Passes.MostRate; _duckWithin = d.Duck.Within; SoundDef S(string n) => d.Sound(n);
         _engine = [S("sparrow_engine"), S("billygoat_engine"), S("lifter_engine")]; _idle = [S("sparrow_idle"), S("billygoat_idle"), S("lifter_engine")]; _start = [S("sparrow_start"), S("billygoat_start"), S("lifter_start")]; _stop = [S("sparrow_stop"), S("billygoat_stop"), S("lifter_stop")];
         _lowPass = [S("sparrow_pass_low"), S("billygoat_pass"), S("lifter_pass")]; _highPass = [S("sparrow_pass_high"), S("billygoat_pass"), S("lifter_pass")]; _fall = [S("sparrow_fall"), S("fans_fall"), S("fans_fall")];
-        // One that isn't among the nearest: only its far take, at the level the crossfade gives it.
-        _afar = [.. _engine.Select(e => e.FarGroup is { } far ? e with { Name = e.Name + " afar", Near = far, Far = null, Group = far, FarGroup = null, LevelDb = e.LevelDb + d.Ears.FarDb } : null)];
+        // One that isn't among the nearest: only its far take, whatever the distance. It stays in the far place, where the mixer gives it the far level and doesn't dull it: as a near take it would be dulled twice.
+        _afar = [.. _engine.Select(e => e.FarGroup is not null ? e with { Name = e.Name + " afar", NearEnd = 0, FarFull = 0.01f } : null)];
         (_takeoff, _climb, _land, _hurt, _wash, _roll, _gunTurns) = (S("sparrow_takeoff"), S("sparrow_climb"), S("sparrow_land"), S("sparrow_hurt"), S("fan_wash"), S("strip_roll"), S("chin_gun_turn"));
         (_cannon, _chinGun, _release, _whistle, _thud, _clinker, _rain) = (S("cannon_air"), S("chin_gun"), S("bomb_release"), S("bomb_fall"), S("big_bomb_thud"), S("clinker_drop"), S("earth_rain"));
         (_touch, _ramp, _door, _ropeOut, _ropeSlide, _ropeLand, _cargo) = (S("lifter_touch"), S("lifter_ramp"), S("lifter_door"), S("rope_out"), S("rope_slide"), S("rope_land"), S("cargo_set"));
@@ -104,7 +106,7 @@ public sealed class PlayAirSound
     {
         _sim = sim; _war = war; _now = now; _ears = ears; _ticks = Math.Clamp(ticks, 1, 64); _fresh = fresh; _rate = MathF.Max(1, speed); _me = me; _tick++; _quick = speed >= _mostRate; _silent = speed >= _k.LoopsBelow;
         _wide = OrbitCamera.MinViewWidth + ears.Zoom * (OrbitCamera.MaxViewWidth - OrbitCamera.MinViewWidth) > _k.WideView; _breathN = 0; for (var i = 0; i < MostBugs; i++) _bugs[i].Here = false; for (var i = 0; i < MostActs; i++) _acts[i].Here = false;
-        if (war is null) return; if (_quick) CutAll(guns: false); Planes(war); Rounds(sim, war); Along(); if (_tick % 10 == 0) Hangars(war); Settle(); _begun = true;
+        if (war is null) return; if (_quick) CutAll(guns: false); Looks(); Planes(war); Rounds(sim, war); Launches(war); Along(); if (_tick % 10 == 0) Hangars(war); Settle(); _begun = true;
     }
 
     /// <summary>After the happenings and the bodies: every loop where it is now.</summary>
@@ -114,7 +116,8 @@ public sealed class PlayAirSound
         _dartLoops.Begin(); if (_war is not null && !_silent && _k.Darts > 0) Missiles(); _dartLoops.End(_out);
         _breaths.Begin(); if (!_silent) for (var i = 0; i < _breathN; i++) _breaths.Want(_out, _breathing[i], _breath, _breathAt[i], _breathDb[i], seed: _breathing[i]); _breaths.End(_out);
         _work.Begin(); if (_war is not null && !_quick && !_wide && _k.Hangars > 0) Sheds(); _work.End(_out);
-        for (var i = 0; i < MostBugs; i++) if (!_bugs[i].Here) _bugs[i] = new Rearing { Id = -1 }; for (var i = 0; i < MostActs; i++) if (!_acts[i].Here) _acts[i] = default;
+        for (var i = 0; i < MostBugs; i++) if (!_bugs[i].Here) { if (_bugs[i].Id >= 0) { _lost[_lostNext] = new Spot { X = _bugs[i].X, Z = _bugs[i].Z, Until = _now + Lately }; _lostNext = (_lostNext + 1) % _lost.Length; } _bugs[i] = new Rearing { Id = -1 }; }
+        for (var i = 0; i < MostActs; i++) if (!_acts[i].Here) _acts[i] = default;
         _sim = null; _war = null; // no war is held on to once its tick is heard
     }
 
@@ -123,8 +126,8 @@ public sealed class PlayAirSound
 
     private void Forget()
     {
-        Array.Clear(_p); Array.Clear(_going); Array.Clear(_darts); Array.Fill(_bugs, new Rearing { Id = -1 }); Array.Clear(_sheds); Array.Clear(_cans); Array.Clear(_acts); Array.Clear(_settling); Array.Clear(_down); Array.Clear(_crackles); _held = default;
-        _canNext = _settleNext = _downNext = _crackleNext = _lastSerial = _nearN = _breathN = 0; _begun = false; _whistleAt = _strikeAt = _layAt = _trolleyAt = Never; _sim = null; _war = null;
+        Array.Clear(_p); Array.Clear(_going); Array.Clear(_darts); Array.Fill(_bugs, new Rearing { Id = -1 }); Array.Clear(_sheds); Array.Clear(_cans); Array.Clear(_acts); Array.Clear(_settling); Array.Clear(_down); Array.Clear(_crackles); Array.Clear(_lost); _held = default;
+        _canNext = _settleNext = _downNext = _crackleNext = _lostNext = _lastSerial = _nearN = _breathN = 0; _marksSeen = 0; _looked = default; _jumped = _begun = false; _whistleAt = _strikeAt = _layAt = _trolleyAt = Never; _sim = null; _war = null;
     }
 
     // ---- Sending one
@@ -133,19 +136,24 @@ public sealed class PlayAirSound
     private bool Held(Vector3 at) { if (_now < _held.At || _now >= _held.Until) return false; var dx = at.X - _held.X; var dz = at.Z - _held.Z; return dx * dx + dz * dz < _k.HeldWithin * _k.HeldWithin; }
     private bool TooFaint(SoundDef def, Vector3 at, float db) => Spatial.Gain(def, db, Vector3.Distance(at, _ears.Position), _ears.Zoom) < Least;
 
-    /// <summary>One sound at a place. Small ones are left out at high speed, from far out and after a big bomb's thud; a burst never is.</summary>
-    private void Play(SoundDef def, Vector3 at, double time, float db = 0, bool burst = false)
+    /// <summary>One sound at a place. Small ones are left out at high speed, from far out and after a big bomb's thud; a burst never is. <paramref name="ducks"/>: the battle may step back for a burst.</summary>
+    private void Play(SoundDef def, Vector3 at, double time, float db = 0, bool burst = false, bool ducks = true)
     {
         if (!burst && (_quick || _wide || Held(at)) || TooFaint(def, at, db)) return; var c = _one[0];
-        c.Def = def; c.Time = c.At = (float)time; c.Position = at; c.Seed = _seed++ & 0xFFFFFF; c.GainDb = db; c.Ducks = burst && Vector3.Distance(at, _ears.Position) <= _duckWithin; _out.Add(_one); Sent++;
+        c.Def = def; c.Time = c.At = (float)time; c.Position = at; c.Seed = _seed++ & 0xFFFFFF; c.GainDb = db; c.Ducks = burst && ducks && Vector3.Distance(at, _ears.Position) <= _duckWithin; _out.Add(_one); Sent++;
     }
 
     /// <summary>One recording that goes along with an aircraft or a missile until it ends, or what it goes along with turns, is hit or is gone. <paramref name="heard"/>: a pass, and when it is heard nearest.</summary>
     private bool Ride(SoundDef def, int of, Vector3 at, Vector3 speed, double time, double heard = 0, bool gun = false)
     {
-        if (!gun && (_quick || _wide || Held(at)) || heard == 0 && TooFaint(def, at, 0)) return false; var k = -1; for (var i = 0; i < MostRides && k < 0; i++) if (!_going[i].On) k = i; if (k < 0) return false; var c = _ride;
-        c.Def = def; c.Time = (float)time; c.Position = at; c.Velocity = speed; c.At = (float)_now + Dt; c.Seed = _seed++ & 0xFFFFFF; var h = _out.Ride(c); if (!h.Valid) return false; Sent++;
+        if (!gun && (_quick || _wide || Held(at)) || heard == 0 && TooFaint(def, at, 0)) return false; var k = Room(at, gun); if (k < 0) return false; var c = _ride;
+        c.Def = def; c.Time = (float)time; c.Position = at; c.Velocity = speed; c.At = (float)_now + Dt; c.Seed = _seed++ & 0xFFFFFF; var h = _out.Ride(c); if (!h.Valid) return false; Sent++; if (_going[k].On) _out.StopLoop(_going[k].H); // the burst that gives way
         var ends = Math.Max(time + Vector3.Distance(at, _ears.Position) / Spatial.SpeedOfSound, heard) + (Long(def) + 0.5) * _rate; _going[k] = new Going { On = true, Pass = heard != 0, Gun = gun, H = h, Of = of, Ends = ends, Stops = double.PositiveInfinity, At = at }; return true;
+    }
+    /// <summary>A place for one more. None is free: the furthest burst of a gun gives way, to a nearer one or to anything that is no gun.</summary>
+    private int Room(Vector3 at, bool gun)
+    {
+        var k = -1; var far = gun ? Vector3.Distance(at, _ears.Position) : 0; for (var i = 0; i < MostRides; i++) { ref readonly var g = ref _going[i]; if (!g.On) return i; if (g.Gun && Vector3.Distance(g.At, _ears.Position) is var d && d > far) { far = d; k = i; } } return k;
     }
     private float Long(SoundDef def) { var s = 0f; for (var i = _bank.Variants(def.Group) - 1; i >= 0; i--) s = MathF.Max(s, _bank.Get(def.Group, i).Seconds); return s; }
 
@@ -162,6 +170,14 @@ public sealed class PlayAirSound
     }
     private void Cut(int of, bool passes = false) { for (var i = 0; i < MostRides; i++) if (_going[i].On && _going[i].Of == of && (!passes || _going[i].Pass)) { _out.StopLoop(_going[i].H); _going[i] = default; } }
     private void CutAll(bool guns = true) { for (var i = 0; i < MostRides; i++) if (_going[i].On && (guns || !_going[i].Gun)) { _out.StopLoop(_going[i].H); _going[i] = default; } }
+
+    /// <summary>The view went somewhere else (the small map, Look), faster than it pans: a pass keeps the level it had for the old place, so it ends, and its aircraft may make another here. Where the view was follows
+    /// it within half a second, as a jump is eased over some ticks.</summary>
+    private void Looks()
+    {
+        if (!_begun) _looked = _ears.Position; _jumped = Vector3.Distance(_looked, _ears.Position) > _k.PassJump; if (!_jumped) { _looked += (_ears.Position - _looked) * MathF.Min(1, 0.1f * _ticks); return; } _looked = _ears.Position;
+        for (var i = 0; i < MostRides; i++) { ref var g = ref _going[i]; if (!g.On || !g.Pass) continue; _out.StopLoop(g.H); if (PlaneOf(g.Of) is var k and >= 0) _p[k].PassAt = _p[k].PassNext = Never; g = default; }
+    }
 
     // ---- Aircraft
 
@@ -226,7 +242,7 @@ public sealed class PlayAirSound
     private void Passing(ref Plane p)
     {
         var v = p.V; if (p.Spin > _k.PassTurn * 2 && _now < p.PassAt) { Cut(p.Number, passes: true); p.PassAt = Never; p.PassNext = _now + 1; }
-        if (_quick || _wide || !p.Lit || _now < p.PassNext || p.Spin > _k.PassTurn || v.Doing is not (CraftDoing.Flying or CraftDoing.Attacking or CraftDoing.Circling or CraftDoing.Landing)) return; var speed = p.Speed.Length(); if (speed < _k.PassLeast) return;
+        if (_quick || _wide || _jumped || !p.Lit || _now < p.PassNext || p.Spin > _k.PassTurn || v.Doing is not (CraftDoing.Flying or CraftDoing.Attacking or CraftDoing.Circling or CraftDoing.Landing)) return; var speed = p.Speed.Length(); if (speed < _k.PassLeast) return;
         var r = p.At - _ears.Position; var after = -Vector3.Dot(r, p.Speed) / (speed * speed); var near = (r + p.Speed * after).Length(); if (after <= 0 || near > (v.Kind == CraftKind.Sparrow ? _k.PassWithin : _k.PassFansWithin)) return;
         var heard = Dt + after + near / Spatial.SpeedOfSound; if (heard > _k.PassLead * _rate || heard < 0.8f) return; // not yet; or too near already to make ready
         var def = (p.High <= _k.PassLow && near <= _k.PassCross ? _lowPass : _highPass)[Kind(v)]; if (Ride(def, p.Number, p.At, p.Speed, _now, heard: _now + heard)) { p.PassAt = _now + heard; p.PassNext = p.PassAt + _k.PassAgain * _rate; } else p.PassNext = _now + 1;
@@ -272,7 +288,8 @@ public sealed class PlayAirSound
     /// <summary>A 30 mm round left an aircraft (the Shot's Body is its Number below nought): one recording is a whole burst, so the next begins only when that is over and the gun still fires.</summary>
     public void Round(in Happening h)
     {
-        var k = PlaneOf(-h.Body); if (k < 0) return; ref var p = ref _p[k]; if (_now < p.GunAt) return; var sparrow = p.V.Kind == CraftKind.Sparrow; p.GunAt = _now + (sparrow ? _k.CannonEvery : _k.ChinEvery) * _rate; Ride(sparrow ? _cannon : _chinGun, p.Number, p.At, p.Speed, _now + h.At * Dt, gun: true);
+        var k = PlaneOf(-h.Body); if (k < 0) return; ref var p = ref _p[k]; if (_now < p.GunAt) return; var sparrow = p.V.Kind == CraftKind.Sparrow;
+        if (Ride(sparrow ? _cannon : _chinGun, p.Number, p.At, p.Speed, _now + h.At * Dt, gun: true)) p.GunAt = _now + (sparrow ? _k.CannonEvery : _k.ChinEvery) * _rate;
     }
 
     /// <summary>One of its shells struck the ground: whether that one is heard.</summary>
@@ -352,13 +369,26 @@ public sealed class PlayAirSound
         }
     }
 
-    /// <summary>A Rocket bug the viewer's side sees (the list holds no other): it breathes, digs in, rears up, grows a missile. The launch itself is a Shot.</summary>
+    private const float Lately = 2;
+    /// <summary>A launch nobody watches, but that our side knows of all the same: the crew it fires at saw it, or a Mast heard it, and the mark on the maps is new (<see cref="IWar.CopyRocketMarks"/>). It is heard where that
+    /// mark is, also a rough one, so it tells no more than the map. A launch nobody knows of stays silent. A mark is also new each second our people see the bug: then it is in sight, or was a moment ago.</summary>
+    private void Launches(IWar war)
+    {
+        var n = war.CopyRocketMarks(_marks); var last = _marksSeen; for (var i = 0; i < n; i++)
+        {
+            ref readonly var m = ref _marks[i]; if (m.Seen <= last) continue; _marksSeen = MathF.Max(_marksSeen, m.Seen); if (!_begun || _now - m.Seen > Lately + _ticks * Dt || war.WatchedAt(m.X, m.Z)) continue; var seen = false;
+            for (var k = 0; k < MostBugs; k++) seen |= _bugs[k].Id >= 0 && MathF.Abs(_bugs[k].X - m.X) + MathF.Abs(_bugs[k].Z - m.Z) < 15; foreach (ref readonly var s in _lost.AsSpan()) seen |= s.Until > _now && Near(s, m.X, m.Z, 15);
+            if (!seen) Play(DartLaunch, new Vector3(m.X, _sim!.Ground(m.X, m.Z) + 5, m.Z), _now, burst: true, ducks: false);
+        }
+    }
+
+    /// <summary>A Rocket bug the viewer's side sees (the list holds no other): it breathes, digs in, rears up, begins to grow the next missile. The launch itself is a Shot.</summary>
     public void Rocketeer(in BodyView b)
     {
         var at = new Vector3((float)b.X, _sim!.Ground(b.X, b.Z) + 1, (float)b.Z); var d = Vector3.Distance(at, _ears.Position); if (_k.Breaths > 0 && d <= _k.BreathWithin && !_wide) Breathes(b.Id, at, d, b.Act is Act.Walk or Act.Run ? _k.BreathWalkDb : 0);
         var k = -1; var free = -1; for (var i = 0; i < MostBugs && k < 0; i++) if (_bugs[i].Id == b.Id) k = i; else if (_bugs[i].Id < 0 && free < 0) free = i; var first = k < 0; if (first && (k = free) < 0) return;
-        ref var w = ref _bugs[k]; var was = w; w = new Rearing { Id = b.Id, Here = true, Act = b.Act, Darts = b.Rockets & 7, Grows = b.Rockets >> 3 != 0 }; if (first) { if (b.Act == Act.Lift && b.ActTime < 0.3f) Play(_rise, at, _now); return; }
-        if (b.Act != was.Act) { if (b.Act == Act.Lift) Play(_rise, at, _now); else if (b.Act == Act.Burrow && was.Act is not (Act.Reload or Act.Aim or Act.Fire)) Play(_dig, at, _now); } if (w.Grows && !was.Grows || w.Darts > was.Darts) Play(_grow, at, _now);
+        ref var w = ref _bugs[k]; var was = w; w = new Rearing { Id = b.Id, Here = true, Act = b.Act, Grows = b.Rockets >> 3 != 0, X = at.X, Z = at.Z }; if (first) { if (b.Act == Act.Lift && b.ActTime < 0.3f) Play(_rise, at, _now); return; }
+        if (b.Act != was.Act) { if (b.Act == Act.Lift) Play(_rise, at, _now); else if (b.Act == Act.Burrow && was.Act is not (Act.Reload or Act.Aim or Act.Fire)) Play(_dig, at, _now); } if (w.Grows && !was.Grows) Play(_grow, at, _now); // not when it is grown as well: the next one begins within a second
     }
     private void Breathes(int id, Vector3 at, float d, float db)
     {

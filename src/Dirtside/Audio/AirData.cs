@@ -32,6 +32,7 @@ public sealed record AirData
     public float PassLow { get; init; } = 35;
     public float PassCross { get; init; } = 150;
     public float PassAgain { get; init; } = 5;
+    public float PassJump { get; init; } = 150;
     public float PassLoopDb { get; init; } = -8;
     // hurt and lost
     public float HurtBelow { get; init; } = 0.5f;

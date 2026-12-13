@@ -863,7 +863,7 @@ public sealed class Mixer
             // Turned away before it got here? Asked of the ears as they were when it started, so moving the camera never ends a pass.
             if (t0 < heard && MathF.Abs(Nearest(c, _earsOf[v.CueIndex]).Heard - heard) > _data.Passes.Turned)
                 v.FadeTo = 0f;
-            if (v.FadeTo > 0f && distance <= _data.Duck.Within && MathF.Abs(t0 - heard) <= _data.Passes.DuckAround)
+            if (v.FadeTo > 0f && distance <= _data.Duck.Within && MathF.Abs(t0 - heard) <= _data.Passes.DuckAround && (AircraftLevel > 0f || c.Def.Category != SoundCategory.Aircraft)) // never for a pass the player has turned off
                 HoldDucks();
         }
         if (v.Fade != v.FadeTo)

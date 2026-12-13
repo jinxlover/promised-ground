@@ -23,6 +23,8 @@ public sealed class RadioLine
     public bool OnAir { get; private set; } public float Left { get; private set; }
     /// <summary>Where the plate was drawn last, and whether it was in the last frame (the keys and the mouse answer only then); Draws: in this frame, for what must stand clear of it.</summary>
     public Vector2 At, Size; public bool Live, Draws; public float SendX;
+    /// <summary>v0.3.10 (issue 92): the plate is on the screen now, asked between the keys and the drawing (the sound): not under the menu, which stops both, nor with the big map open or the interface hidden.</summary>
+    public bool Shown => Live && !Draws;
     /// <summary>"Squad 4 asks for bombs" and "Quarry, north side"; its picture.</summary>
     public string Who { get; private set; } = ""; public string Where { get; private set; } = ""; public string Icon { get; private set; } = "";
 
