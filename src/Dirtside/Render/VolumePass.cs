@@ -109,6 +109,8 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
     private readonly List<VolumeAsset> _assets = [];
     private readonly Dictionary<string, int> _assetSlots = [];
     private readonly GpuVolume _noise = null!;
+    /// <summary>v0.3.11 (card): where every asset's frames hold nothing (<see cref="VolumeBlocks"/>), for the march: one buffer, about 1/32 of the voxels' bytes.</summary>
+    private readonly GpuBuffer _blocks = null!;
     private readonly GpuImage _marchColour = null!, _marchDepth = null!;
     /// <summary>The smoke as it was put over the picture last frame (rgb light, a what shows through) and the scene depth under it, full size, two used in
     /// turn: the march fills a quarter of the pixels a frame (Divisor 2) and the rest come from here, followed to where they are now.</summary>
@@ -172,7 +174,9 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
 
             _noise = new GpuVolume(gpu, VolumeNoise.Size, VolumeNoise.Size, VolumeNoise.Size, VkFormat.R8G8B8A8UNorm,
                 VkImageUsageFlags.SampledBit | VkImageUsageFlags.TransferDstBit);
-            UploadNoise(VolumeNoise.Generate());
+            var noise = VolumeNoise.Generate();
+            UploadNoise(noise);
+            _blocks = UploadBlocks(noise);
 
             int mw = (scene.Width + Divisor - 1) / Divisor, mh = (scene.Height + Divisor - 1) / Divisor;
             var usage = VkImageUsageFlags.StorageBit | VkImageUsageFlags.SampledBit;
@@ -223,6 +227,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
                 // 25 last frame's smoke (sampled), 26 this frame's (written), 27 last frame's depth under it, 28 this frame's.
                 new Binding(VkDescriptorType.CombinedImageSampler), new Binding(VkDescriptorType.StorageImage),
                 new Binding(VkDescriptorType.StorageImage), new Binding(VkDescriptorType.StorageImage),
+                new Binding(VkDescriptorType.StorageBuffer), // 29 v0.3.11 (card): where the assets hold nothing
             ], 2);
             var tileBytes = (ByteSize)(_tiles.Length * 4);
             _tileUp = new UploadBuffer(gpu, (long)tileBytes, VkBufferUsageFlags.StorageBufferBit);
@@ -245,6 +250,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
                 _sets.WriteStorage(t, 26, _history[t].View);
                 _sets.WriteStorage(t, 27, _historyDepth[1 - t].View);
                 _sets.WriteStorage(t, 28, _historyDepth[t].View);
+                _sets.WriteBuffer(t, 29, VkDescriptorType.StorageBuffer, _blocks.Buffer, new ByteSize64((ulong)_blocks.Size.Value));
             }
 
             var push = new VkPushConstantRange { StageFlags = VkShaderStageFlags.ComputeBit, Offset = (ByteSize)0, Size = ByteSize.Of<Push>() };
@@ -253,7 +259,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
             _march = Pipelines.CreateCompute(gpu, _layout, "volume.comp");
             _composite = Pipelines.CreateCompute(gpu, _layout, "volume_composite.comp");
 
-            Bytes = _assets.Sum(a => a.Bytes) + _noise.Bytes + (long)mw * mh * (8 + 16) + 2L * scene.Width * scene.Height * (8 + 4) + (long)tableSize.Value;
+            Bytes = _assets.Sum(a => a.Bytes) + _noise.Bytes + (long)_blocks.Size.Value + (long)mw * mh * (8 + 16) + 2L * scene.Width * scene.Height * (8 + 4) + (long)tableSize.Value;
         }
         catch
         {
@@ -266,6 +272,27 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         _assetSlots.TryGetValue(instance.Asset, out var slot)
             ? _assets[slot]
             : throw new ArgumentException($"No volume asset named '{instance.Asset}' is loaded.", nameof(instance));
+
+    /// <summary>v0.3.11 (card): the buffer the march skips clear air by: what the detail noise reaches (no read of it is above its largest texel), where each slot's blocks start
+    /// and how many along each side, then every asset's blocks.</summary>
+    private GpuBuffer UploadBlocks(byte[] noise)
+    {
+        byte g = 0, b = 0;
+        for (var i = 0; i < noise.Length; i += 4) { g = Math.Max(g, noise[i + 1]); b = Math.Max(b, noise[i + 2]); }
+        var parts = _assets.Select(a => a.TakeBlocks()).ToArray();
+        var all = new uint[VolumeBlocks.Head + parts.Sum(p => p.Length)];
+        all[0] = BitConverter.SingleToUInt32Bits(g / 255f); all[1] = BitConverter.SingleToUInt32Bits(Math.Max(g, b) / 255f);
+        var at = 0;
+        for (var s = 0; s < parts.Length; s++)
+        {
+            var a = _assets[s]; var head = 4 + s * 4;
+            (all[head], all[head + 1], all[head + 2], all[head + 3]) = ((uint)at, (uint)(a.DimX / VolumeBlocks.Side), (uint)(a.DimY / VolumeBlocks.Side), (uint)(a.DimZ / VolumeBlocks.Side));
+            parts[s].CopyTo(all, VolumeBlocks.Head + at); at += parts[s].Length;
+        }
+        var buffer = GpuBuffer.CreateStatic<uint>(_gpu, all, VkBufferUsageFlags.StorageBufferBit);
+        _gpu.SubmitAndWait(c => Sync.Memory(c, VkPipelineStageFlags.TransferBit, VkPipelineStageFlags.ComputeShaderBit, VkAccessFlags.TransferWriteBit, VkAccessFlags.ShaderReadBit));
+        return buffer;
+    }
 
     private void UploadNoise(byte[] data)
     {
@@ -513,7 +540,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         _scene.ColorToGeneral(commands);
         commands.BindPipeline(VkPipelineBindPoint.Compute, _composite);
         commands.PushConstants(_layout, VkShaderStageFlags.ComputeBit, ByteSize.Zero,
-            new Push { Params = new Vector4(Divisor, fresh ? 1f : 0f, StepScale, 0f) });
+            new Push { Params = new Vector4(Divisor, fresh ? 1f : 0f, StepScale, _tilesX) });
         commands.Dispatch((_scene.Width + 7) / 8, (_scene.Height + 7) / 8, 1);
         // The composite also wrote SceneTargets.VolumeDepth (a storage image in General): make those writes visible
         // to TAA, depth of field and particles, which sample it next. The colour barrier below covers colour only.
@@ -538,6 +565,7 @@ public sealed unsafe class VolumePass : IVolumeEffect, IDisposable
         foreach (var h in _history.Concat(_historyDepth))
             h?.Dispose();
         _noise?.Dispose();
+        _blocks?.Dispose();
         foreach (var a in _assets)
             a.Dispose();
         _assets.Clear();

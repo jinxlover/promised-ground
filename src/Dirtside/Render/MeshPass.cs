@@ -364,6 +364,13 @@ public sealed unsafe class MeshPass : IDepthCaster, IOpaquePass, Rt.IRayCaster, 
         _camReady = false; // v0.3.7 (F22): the camera's ranges are made again at the next Prepare
     }
 
+    /// <summary>v0.3.11 (card): the model, its own textures and its ray mesh go to the card now, with nothing drawn yet: for a thing a war brings later, called while the battle loads.
+    /// Its first <see cref="Draw"/> did this in the middle of the war (a spent dart's textures: a freeze of 0.7 s in the owner's battle).</summary>
+    public void Ready(Model model)
+    {
+        if (!_entries.ContainsKey(model) && model.Lods.All(l => l.Parts.Any(p => p.Vertices.Length > 0 && p.Indices.Length >= 3))) _entries[model] = Upload(model);
+    }
+
     /// <summary>The picture's zero point moved: everything stands at p + by now.</summary>
     public void Moved(Vector3 by)
     {

@@ -226,10 +226,11 @@ public sealed unsafe class Blas : IDisposable
         var ranges = (VkAccelerationStructureBuildRangeInfoKHR*)NativeMemory.AllocZeroed((nuint)made.Length, (nuint)sizeof(VkAccelerationStructureBuildRangeInfoKHR));
         var infos = new VkAccelerationStructureBuildGeometryInfoKHR[made.Length];
         var scratchSizes = new ulong[made.Length];
-        RtBuffer? scratch = null;
+        RtBuffer? scratch = null; var handed = false;
+        void Free() { NativeMemory.Free(geometries); NativeMemory.Free(ranges); scratch?.Dispose(); sharedV?.Dispose(); sharedI?.Dispose(); }
         try
         {
-            ulong atV = 0, atI = 0, most = 0;
+            ulong atV = 0, atI = 0, most = 0, all = 0;
             for (var n = 0; n < made.Length; n++)
             {
                 var s = sources[n]; int vertices = s.Positions.Length / 3, triangles = s.Indices.Length / 3;
@@ -253,7 +254,7 @@ public sealed unsafe class Blas : IDisposable
                 var sizes = AccelBuild.Sizes(gpu, info, triangles);
                 var (handle, storage) = AccelBuild.Create(gpu, VkAccelerationStructureTypeKHR.BottomLevelKHR, sizes.AccelerationStructureSize.Value);
                 info.DstAccelerationStructure = handle; infos[n] = info;
-                scratchSizes[n] = AccelBuild.Up(sizes.BuildScratchSize.Value, gpu.ScratchAlignment); most = Math.Max(most, scratchSizes[n]);
+                scratchSizes[n] = AccelBuild.Up(sizes.BuildScratchSize.Value, gpu.ScratchAlignment); most = Math.Max(most, scratchSizes[n]); all += scratchSizes[n];
                 var blas = made[n] = new Blas(gpu, handle, storage, flags, vertices, triangles);
                 if (s.AllowUpdate)
                 {
@@ -267,9 +268,12 @@ public sealed unsafe class Blas : IDisposable
             sharedV?.Flush(sharedV.Size); sharedI?.Flush(sharedI.Size);
             // Builds in one command may run side by side, so each needs scratch of its own. One block of at most ScratchBlock bytes
             // is shared by as many as fit; the barrier between commands lets the next lot use it again.
-            var block = Math.Max(most, ScratchBlock); scratch = AccelBuild.Scratch(gpu, block);
+            // v0.3.11 (card): no more than they need together: one small mesh first seen in a war took 32 MB of the card's memory and gave it back.
+            var block = Math.Max(most, Math.Min(all, ScratchBlock)); scratch = AccelBuild.Scratch(gpu, block);
             var (keptScratch, keptInfos) = (scratch, infos);
-            gpu.SubmitAndWait(commands =>
+            handed = true; // from here on Free is called for us, whatever happens
+            // v0.3.11 (card): in the middle of a war the build goes with the next frame, before anything traces (GpuContext.Soon); loading waits, as before.
+            gpu.Soon((long)(vertexBytes + indexBytes + block), commands =>
             {
                 var first = 0;
                 while (first < keptInfos.Length)
@@ -286,7 +290,7 @@ public sealed unsafe class Blas : IDisposable
                     AccelBuild.Barrier(commands);
                     first += count;
                 }
-            });
+            }, Free);
             return made;
         }
         catch
@@ -296,8 +300,7 @@ public sealed unsafe class Blas : IDisposable
         }
         finally
         {
-            NativeMemory.Free(geometries); NativeMemory.Free(ranges);
-            scratch?.Dispose(); sharedV?.Dispose(); sharedI?.Dispose();
+            if (!handed) Free();
         }
     }
 
@@ -351,6 +354,7 @@ public sealed unsafe class Blas : IDisposable
 
     public void Dispose()
     {
+        _gpu.FinishSoon(); // v0.3.11 (card): its own build may still be waiting
         var (gpu, handle) = (_gpu, Handle); _gpu.Later(() => gpu.Device.DestroyAccelerationStructureKHR(handle, null)); // v0.2 (frames): a frame on the card may still trace it
         if (_geometry != null) NativeMemory.Free(_geometry);
         if (_range != null) NativeMemory.Free(_range);

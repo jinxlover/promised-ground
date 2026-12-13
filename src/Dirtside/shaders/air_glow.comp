@@ -24,6 +24,12 @@ void main()
     for (uint k = 0u; k < boltInfo.z; k++)
     {
         BoltLight l = boltLights[k];
+        // v0.3.11 (card): a bolt more than 3.4 of its glow's widths off this ray gives it under a hundred thousandth of its glow (boltAlong's near), far below what the
+        // picture can show: passed over before the arc tangents. Nearly every bolt is that far from nearly every ray.
+        vec3 m = 0.5 * (l.from.xyz + l.to.xyz) - frame.camera.xyz;
+        float along = dot(m, d), wide = max(l.from.w, 0.5) * max(boltMore.y, 0.1);
+        if (dot(m, m) - along * along > 11.5 * wide * wide)
+            continue;
         float t0, h, near; boltAlong(l, d, t0, h, near);
         vec3 c = l.colour.rgb * (near / h * boltAir.x * 0.02);
         float a = atan((ts - t0) / h);

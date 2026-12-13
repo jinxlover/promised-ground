@@ -26,6 +26,7 @@ public sealed class SpentDarts : ILivePart
     public SpentDarts(LiveContext c)
     {
         _d = new Dice(c.Sim.Seed ^ 0xDA27); var most = Math.Clamp((c.Sim as IChanging)?.Data.Look.Rounds?.DartsSpent ?? 64, 0, 512); _lie = new Lying[most]; _at = new List<Matrix4x4>(most); _model = GlbLoader.Load(System.IO.Path.Combine(AssetFolder.Find(), "models", "round_dart_spent.glb"));
+        if (most > 0) c.Meshes.Ready(_model); // v0.3.11 (card): its textures at the loading, not when the first dart lands
     }
 
     public void OnTick(LiveContext c)
