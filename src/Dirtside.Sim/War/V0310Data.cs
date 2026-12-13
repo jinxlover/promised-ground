@@ -48,9 +48,9 @@ public sealed partial class BattleData
         float CoalTime = 10, float OffTime = 10, float Before = 60, float Dry = 60, float Patch = 5);
     /// <summary>v0310-strike: a Sparrow over its line. CannonFrom, RocketsFrom: it opens fire this far before the line (m); CannonSpeed: a round (m/s); Tries: times round before it gives up; RunIn: the straight way it needs before the
     /// line; Late: how long after the smoke one still comes (s); Hangs, Loads: the longest wait in its bay, and while it is loaded or mended there (s); Snap: a click this near takes a known Rocket bug; Follows, FollowsLate: the bug walked
-    /// this far before the line goes with it, before and after the smoke. The crew's own choice: Crowd bugs, CrowdWide m across: small bombs; Hard: front armour from which rockets; Wall: bugs this near turn a wall of smoke.</summary>
+    /// this far before the line goes with it, before and after the smoke. The crew's own choice: Crowd bugs, CrowdWide m across: small bombs; Hard: front armour from which rockets; Wall: bugs this near turn a wall of smoke. Apart, ApartRun: seconds between two on one line, as they turn in and on the run; Aside: smoke this far off the line is laid again (m).</summary>
     public sealed record StrikeData(float CannonFrom = 170, float RocketsFrom = 320, float CannonSpeed = 700, int Tries = 3, float RunIn = 600, float Late = 20, float Hangs = 240, float Loads = 600, float Snap = 60, float Follows = 6, float FollowsLate = 25,
-        int Crowd = 20, float CrowdWide = 14, float Hard = 4.5f, float Wall = 250);
+        int Crowd = 20, float CrowdWide = 14, float Hard = 4.5f, float Wall = 250, float Apart = 3, float ApartRun = 2.5f, float Aside = 25);
     /// <summary>A Billygoat over a place or a squad.</summary>
     public sealed record CoverData(float Circle = 60, float CircleLeast = 40, float CircleMost = 90, float Over = 120, float Reach = 250, int Rounds = 450, int Rockets = 12,
         float Reload = 60, float Ours = 8, float Wind = 50, /* v0310-hangar: the shells its gun takes when it is empty */ int Shells = 30);

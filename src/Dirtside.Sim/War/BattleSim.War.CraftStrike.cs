@@ -414,7 +414,7 @@ public sealed partial class BattleSim
                     if (c.Doing == CraftDoing.Climbing || c.Breaks != 0) break; if (c.Aim is not (CraftAim.Go or CraftAim.Circle) || Dist(c.AimX, c.AimZ, from.X, from.Y) > 5) SendCraft(k, from.X, from.Y);
                     if (now - s.Since > MathF.Max(60, _d.Craft.Hold)) { var why = !line.Known && (line.Waits || line.Mark <= 0) ? CraftWhy.Unseen : CraftWhy.NoLine; LeavesLine(k); HomeCraft(k, why); break; }
                     if (line.Begun && s.Let == 0 && s.Tries == 0 && now > line.Gone + LateMost) { LeavesLine(k); HomeCraft(k, CraftWhy.NoLine); break; } // it came too late for the smoke the others bombed by
-                    if ((_tick + k) % 4 != 0 || MayBurst(line) == float.MaxValue || Dist(c.X, c.Z, line.X, line.Z) > Dist(from.X, from.Y, line.X, line.Z) + TurnOf(CraftKindOf(c)) * 2) break; if (!LinesUp(c, s, CraftKindOf(c), dx, dz, out var bursts) || now + bursts < MayBurst(line) || TooClose(k, line, 3)) break; s.Leg = StrikeLeg.RunsIn; s.Since = now; break; // as soon as it would come onto the line from where it is, and not before the smoke
+                    if ((_tick + k) % 4 != 0 || MayBurst(line) == float.MaxValue || Dist(c.X, c.Z, line.X, line.Z) > Dist(from.X, from.Y, line.X, line.Z) + TurnOf(CraftKindOf(c)) * 2) break; if (!LinesUp(c, s, CraftKindOf(c), dx, dz, out var bursts) || now + bursts < MayBurst(line) || TooClose(k, line, _d.Strike.Apart)) break; s.Leg = StrikeLeg.RunsIn; s.Since = now; break; // as soon as it would come onto the line from where it is, and not before the smoke
             }
         }
     }
