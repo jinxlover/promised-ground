@@ -23,7 +23,7 @@ internal struct StrikeSlot { public int Call; public StrikeLeg Leg; public Craft
 // One thread (StepWar). Nothing is made while the war runs.
 public sealed partial class BattleSim
 {
-    private const string NoSparrow = "No Sparrow ready", TooNearEdge = "Too near the edge", StripBugs = "Bugs on the strip", StripIsShort = "Strip too short";
+    private const string NoSparrow = "No Sparrow ready", TooNearEdge = "Too near the edge", StripBugs = "Bugs on the strip", StripPeopleWords = "People on the strip", StripIsShort = "Strip too short";
     /// <summary>The least run a Sparrow has before a line (m): the map must leave it that much.</summary>
     private float RunLeast => _d.Strike.RunIn;
     /// <summary>The seconds after the smoke is gone in which one may still come over a line that others have bombed already; later it goes home.</summary>
@@ -70,7 +70,7 @@ public sealed partial class BattleSim
         for (var s = 0; s < _strips.Length && any > 0; s++) // bugs on a plate that somebody could leave from
         {
             if (_strips[s].Number == 0) continue; var number = 0; for (var k = 0; k < any && number == 0; k++) { ref readonly var c = ref _craft[k]; if (c.Number != 0 && c.Kind == CraftKind.Sparrow && !Aloft(c) && c.Strip == _strips[s].Number) number = c.Number; } if (number == 0) continue;
-            StripRun(_strips[s], out var a, out var b); if (b - a > 1 && PlateHolds(s, number, a, MathF.Min(b, a + _d.Airstrip.Full)) == StripSays.Bugs) _stripBugs |= 1u << s;
+            StripRun(_strips[s], out var a, out var b); var says = b - a > 1 ? PlateHolds(s, number, a, MathF.Min(b, a + _d.Airstrip.Full)) : StripSays.Fine; if (says == StripSays.Bugs) _stripBugs |= 1u << s; StripStays(s, says == StripSays.People);
         }
         if (any > 0) // hangars nobody works at
         {
@@ -87,11 +87,11 @@ public sealed partial class BattleSim
         if ((_strikeReady & 255) != 0) { _strikeNone = ""; return; } _strikeHangs |= (uint)soonest; _strikeNone = soonest < 255 || other ? "" : WhyNone(any); // the crew never choose smoke or the big bomb, but the player can
     }
 
-    /// <summary>Why nothing could leave strip s now (None: it can): the plate is cut, too short, shut at its ends, or bugs are on it.</summary>
+    /// <summary>Why nothing could leave strip s now (None: it can): the plate is cut, too short, shut at its ends, bugs are on it, or people who don't go when its lamps are red.</summary>
     private CraftWhy StripWhy(int s)
     {
         ref readonly var t = ref _strips[s]; StripRun(t, out var a, out var b); if (b - a < _d.Airstrip.Light - 0.5f) return (StripHoles(t) & t.Laid | t.Bare) != 0 ? CraftWhy.StripCut : CraftWhy.StripShort; // as StripAsk says it
-        return (t.Open & 3) == 0 ? CraftWhy.StripShut : (_stripBugs >> s & 1) != 0 ? CraftWhy.StripBugs : CraftWhy.None;
+        return (t.Open & 3) == 0 ? CraftWhy.StripShut : (_stripBugs >> s & 1) != 0 ? CraftWhy.StripBugs : PeopleStay(s) ? CraftWhy.StripPeople : CraftWhy.None;
     }
 
     /// <summary>Why Sparrow k, in its bay or beside the strip, could not be given this load now, or could not leave with it then (None: it could). What an order would begin and never end is refused for it, and a line

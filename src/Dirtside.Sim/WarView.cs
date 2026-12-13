@@ -574,7 +574,8 @@ public enum CraftWhy : byte { None, Told, Spent, Hit, Unseen, BugsGone, OursTher
     StripShort, StripShut, StripBugs, StripTaken, NoHands, NoShells, NoCoal, NoRockets, NoIron, OnFire, NoLoad, NoLine /* v0310-strike */,
     /* v0310-cover: a Billygoat goes home to be filled, and comes back */ Reload, /* v0310-cover: nobody is left of the squad it covered */ SquadGone,
     /* v0310-lift */ BugsThere, NoRoom, NobodyCame, NoGoods, NoMedics,
-    /* v0310-medics-lifter: why a medics' lifter leaves wounded men alone for now */ TooFar, BugsNearThem, RocketNearThem, OurFireThere }
+    /* v0310-medics-lifter: why a medics' lifter leaves wounded men alone for now */ TooFar, BugsNearThem, RocketNearThem, OurFireThere,
+    /* people of ours who don't leave an airstrip when its lamps are red */ StripPeople }
 public enum StripState : byte { Levelling, Laying, Light, Full, Broken }
 /// <summary>v0310-strip: what a strip last answered an aircraft. Fine: it may. NoStrip: there is none. Short: not enough of it is laid ("Strip too short"); Cut: holes or lost planks ("Strip cut"). Blocked:
 /// something tall before both ends ("Block in the way"). Bugs, People: on the plate ("Bugs on the strip"). Taken: another aircraft has it. Wreck: one lies on the plate ("Wreck on the strip"); labourers clear it by themselves.</summary>

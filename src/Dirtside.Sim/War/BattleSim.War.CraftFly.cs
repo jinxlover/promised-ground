@@ -65,7 +65,7 @@ public sealed partial class BattleSim
         if (StrikeFlies(k, ref c, a)) return; // v0310-strike: its run to a line, its pass, and away
         switch (c.Aim)
         {
-            case CraftAim.Stay: if (Aloft(c)) CircleCraft(k, c.X, c.Z); return;
+            case CraftAim.Stay: if (Aloft(c)) CircleCraft(k, c.X, c.Z); else if ((_tick + k) % ISimView.TicksPerSecond == 0) OnGround(ref c); return; // a hole, or ground levelled under it: it stands on what is there now
             case CraftAim.Taxi: TaxiStep(ref c); return;
             case CraftAim.Winch: WinchStep(ref c); return; // v0310-hangar: backwards into its bay
             case CraftAim.Roll: RunStep(k, ref c, a); return;

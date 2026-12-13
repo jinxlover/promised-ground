@@ -150,7 +150,7 @@ public sealed partial class BattleSim
         var pay = CanPay(d.Whose, line ? LineCost(d, LineLength(o)) : d.Cost); BuildGuess No(string why, int by = -1) => new(false, why, -1, d.Seconds, pay, Blocker: by); // Build 5 (join W3): by = the building in the way, outlined by ghosts
         if (!d.CanBuild) return No("That can't be built"); if (!Unlocked(d.Needs)) return No(NeedsResearch); if (d.Does == Purpose.Airstrip) return StripBuildGuess(o); /* v0310-strip (BattleSim.War.AirstripPlace.cs) */ if (d.Does == Purpose.Hangar) return CanHangar(o, d); /* v0310-hangar (BattleSim.War.Hangar.cs) */
         if (!line && NeedsInfluence(d) && !InInfluence(o.X, o.Z)) return new BuildGuess(false, OutsideWords, -1, d.Seconds, pay, Outside: true); // Build 5 (C6): after the lock, before grid and ground; lines skip it
-        if (!Room()) return No("No more buildings fit"); { var on = d.Whose == Side.Humans ? StripUnder(o, d, line) : -1; if (on >= 0) return No(OnStripWords, on); } // v0310-strip: nothing of ours is built on an airstrip
+        if (!Room()) return No("No more buildings fit"); { var on = d.Whose == Side.Humans ? StripUnder(o, d, line) : -1; if (on >= 0) return No(OnStripWords, on); } if (!over && CraftInBox(o, d, line)) return No(InTheWayWords); /* nor on an aircraft that stands there */ // v0310-strip: nothing of ours is built on an airstrip
         if (line)
         {
             var a = new Vector2(o.X, o.Z); var b = new Vector2(o.ToX, o.ToZ); var len = Vector2.Distance(a, b); if (len > _d.Builders.Longest) return No($"Too long: at most {_d.Builders.Longest:0} m");

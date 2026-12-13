@@ -45,7 +45,7 @@ public sealed class AirBook
         }
     }
     private void Put(int call, Vector2 at, CraftWhy why, long tick) { _notes[_next] = new Note { Call = call, At = at, Why = why, Until = tick + (long)(InterfaceData.Now.Calls.NoteSeconds * ISimView.TicksPerSecond) }; _next = (_next + 1) % _notes.Length; }
-    private static bool ForNothing(CraftWhy why, CraftDoing doing) => why is CraftWhy.Hit or CraftWhy.Unseen or CraftWhy.BugsGone or CraftWhy.OursThere or CraftWhy.RocketBug or CraftWhy.NoLine or (>= CraftWhy.StripShort and <= CraftWhy.NoLoad)
+    private static bool ForNothing(CraftWhy why, CraftDoing doing) => why is CraftWhy.Hit or CraftWhy.Unseen or CraftWhy.BugsGone or CraftWhy.OursThere or CraftWhy.RocketBug or CraftWhy.NoLine or CraftWhy.StripPeople or (>= CraftWhy.StripShort and <= CraftWhy.NoLoad)
         || why is CraftWhy.StripCut or CraftWhy.NoStrip && doing is CraftDoing.Parked or CraftDoing.Readying or CraftDoing.Taxiing or CraftDoing.Landed; // v0310-strike: it never got off; in the air those two say why it isn't down yet
 
     private void Watch(long tick)
