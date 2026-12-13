@@ -123,7 +123,7 @@ public sealed partial class BattleSim
                 var q = _squads[j]; if (q.Trade != Trade.Engineers || q.Able == 0 || q.Aide > 0 || q.Hand != 0 || HoleToFill(Site(q))) continue;
                 var d = MathF.Sqrt((q.X - s.X) * (q.X - s.X) + (q.Z - s.Z) * (q.Z - s.Z)) + (q.Site < 0 ? 0 : Site(q) is { Built: < 1 } ? 20000 : 5000); if (d < bd) { bd = d; best = q; }
             }
-            if (best is not null) { best.Site = s.Number; best.SiteAt = s.Slot; }
+            if (best is not null) { best.Site = s.Number; best.SiteAt = s.Slot; JobTaken(best); }
         }
     }
 

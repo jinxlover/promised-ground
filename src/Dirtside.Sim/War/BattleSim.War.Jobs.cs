@@ -59,7 +59,7 @@ public sealed partial class BattleSim
     {
         var d = KindOf(s); if (d.BuiltBy is { } by && Array.IndexOf(by, "engineers") < 0 || TeamReaches(s) || s.Waiting && NoBeds(s)) return; /* v0.3.6 (v036-minds review, D04): no team sent to one that can't get beds (Teams would drop it again) */ Squad? best = null; var bd = float.MaxValue;
         for (var k = 0; k < Infantry; k++) { var q = _squads[k]; if (q is not { Trade: Trade.Engineers, Able: > 0, Aide: 0, Hand: 0 } || q.Site != -1 && q.Site < RepairBase) continue; /* busy: a building, a line or a ghost (a vehicle repair gives way) */ var e = JobDistance(s, new(q.X, q.Z)); if (e < bd) { bd = e; best = q; } }
-        if (best is null) { s.Why = NoneInReach; return; } best.Site = s.Number; best.SiteAt = s.Slot; SetAnchor(best, s.X, s.Z);
+        if (best is null) { s.Why = NoneInReach; return; } best.Site = s.Number; best.SiteAt = s.Slot; SetAnchor(best, s.X, s.Z); JobTaken(best);
     }
 
     // ---- Vehicles: repaired by Engineers when no build or mend job waits in reach
@@ -88,7 +88,7 @@ public sealed partial class BattleSim
         if ((uint)o.Group >= (uint)Infantry || _squads[o.Group] is not { Trade: Trade.Engineers, Able: > 0 } q) return; var t = -1;
         if (o.What >= 0) { var i = SlotOf(o.What); if (i >= FirstTruck && i < FirstTruck + TruckSlots) t = i - FirstTruck; }
         else { var bd = 12f * 12f; for (var v = 0; v < TruckSlots; v++) { if (!VehicleHurt(v)) continue; var d = Vector2.DistanceSquared(VehicleAt(v), new(o.X, o.Z)); if (d < bd) { bd = d; t = v; } } }
-        if (t < 0 || !VehicleHurt(t)) return; q.Site = RepairBase + t; q.SiteAt = -1; q.Hand = 0; var at = VehicleAt(t); SetAnchor(q, at.X, at.Y);
+        if (t < 0 || !VehicleHurt(t)) return; q.Site = RepairBase + t; q.SiteAt = -1; q.Hand = 0; var at = VehicleAt(t); SetAnchor(q, at.X, at.Y); JobTaken(q);
     }
 
     /// <summary>An Engineer's work at the vehicle his team repairs: round it, within reach (his group's thinking; any thread, writes only his task). False: on the way with his squad, or done.</summary>

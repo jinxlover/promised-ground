@@ -274,18 +274,18 @@ public sealed partial class BattleSim
 
     /// <summary>v0.3.9 (v039-small, N1; the owner: "units shoot through buildings that are in construction and they shouldnt do that"): once work on an outline has begun, its whole block stands,
     /// so shots and looks stop at it as at the finished building. An outline nobody has begun blocks nothing. One built over a standing one of ours (Improve) waits while that one stands: its
-    /// block does it already. A gate's leaves don't swing before it is finished, so until then it is no door: the ways go round it. Bodies inside walk out (Move refuses only steps in).
+    /// block does it already. A gate's leaves don't swing before it is finished, so until then it is no door: the ways go round it. Bodies inside walk out (Move refuses only steps in), and whoever keeps a place in there gets one outside (StepOut).
     /// One thread, where buildings grow.</summary>
     private void Rise(Structure s)
     {
         if (s.Risen || s.Ruin || s.Built <= 0 || s.Built >= 1 || s.Long > 0) return; var d = KindOf(s); if (!Solid(d) || s.Improves >= 0 && Find(s.Improves) is { Ruin: false }) return;
-        s.Risen = true; _g.Stand(Box(d, s.X, s.Z, s.Yaw) with { Door = false }, true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); _w.CoverVersion++;
+        s.Risen = true; _g.Stand(Box(d, s.X, s.Z, s.Yaw) with { Door = false }, true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); _w.CoverVersion++; StepOut(s);
     }
 
     /// <summary>The last stone is laid: it stands in the way, works, and can be hurt.</summary>
     private void Finish(Structure s)
     {
-        if (s.Improves >= 0) Improved(s); /* v0.1.2 (ui-build W4): built over an old one (Improve): it comes down first (BattleSim.War.BuildUi.cs) */ DecideEdge(s); /* Build 5 (item 19): an edge building's circle is the larger (BattleSim.War.Influence.cs) */ var d = KindOf(s); s.Built = 1; s.Risen = false; /* v0.3.9 (v039-small): its own block takes the place of the outline's */ s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); } if (s.Side != Side.Bugs && d.Does != Purpose.Mines /* v0.3.2 (v032-field): a belt leaves no worn patch to give it away */) GroundWear(_field.Land!, s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f, true, s.Side); /* v0.1.1 (A1 W6): no grey wear round bug works */ if (d.Does == Purpose.Gun) SetGun(s); Finished034(s); /* v0.3.4 (contract): v034-sky posts a crew, v034-walls a gate fills its ditch */ _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); InfluenceMoved(s);
+        if (s.Improves >= 0) Improved(s); /* v0.1.2 (ui-build W4): built over an old one (Improve): it comes down first (BattleSim.War.BuildUi.cs) */ DecideEdge(s); /* Build 5 (item 19): an edge building's circle is the larger (BattleSim.War.Influence.cs) */ var d = KindOf(s); s.Built = 1; s.Risen = false; /* v0.3.9 (v039-small): its own block takes the place of the outline's */ s.Ruin = false; s.Version++; if (Solid(d)) { _g.Stand(Box(d, s.X, s.Z, s.Yaw), true, s.Slot); _w!.Ways.Changed(s.X, s.Z, d.HalfWide + d.HalfDeep); StepOut(s); /* v0.3.9 (v039-fix-sites) */ } if (s.Side != Side.Bugs && d.Does != Purpose.Mines /* v0.3.2 (v032-field): a belt leaves no worn patch to give it away */) GroundWear(_field.Land!, s.X, s.Z, MathF.Max(3, MathF.Max(d.HalfWide, d.HalfDeep) * 1.5f), 0.85f, true, s.Side); /* v0.1.1 (A1 W6): no grey wear round bug works */ if (d.Does == Purpose.Gun) SetGun(s); Finished034(s); /* v0.3.4 (contract): v034-sky posts a crew, v034-walls a gate fills its ditch */ _h.Add(new Happening(HappeningKind.Built, 0, s.Number, -1, (ushort)s.Kind, s.X, s.Z, 0, default, MathF.Max(d.HalfWide, d.HalfDeep))); InfluenceMoved(s);
     }
 
     /// <summary>It falls: the ground is open again, what was in it is lost, a ruin stays.</summary>

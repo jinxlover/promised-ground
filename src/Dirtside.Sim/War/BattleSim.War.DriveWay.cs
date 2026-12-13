@@ -6,6 +6,7 @@ namespace Dirtside.Sim.Battle;
 // the ground is steeper than it climbs, a hole deeper than a wheeled one goes into, or bog it would sink in (computer drivers go round it: board q54). Men of ours make a square
 // dearer (it plans round them). A trench is crossed only straight over and only where it is no wider along that line than its kind's trenchGap (board q53: trucks the narrow ones).
 // A* over the squares, at most plan.most looked at; then the way is pulled straight between corners it can drive past, and the corner points (at most wayPoints) are its way.
+// v0.3.9: one that stands in a building's block (parked on an outline when work began) plans out of it: that block's squares, and those beside it, may be crossed, dearly.
 // No way at all: the plan fails, which counts towards its tries ("Can't get there", never a loop). One thread (StepDrive); nothing is allocated after the planner is made.
 public sealed partial class BattleSim
 {
@@ -16,7 +17,9 @@ public sealed partial class BattleSim
     [Save.Made("the same")] private byte[] _pShut = [], _pCost = [], _pMen = [], _pJump = [];
     [Save.Made("the same")] private int _pSide, _pHeapN, _pWetSide; [Save.Made("the same")] private ushort _pStamp; [Save.Made("the same")] private float _pCell, _pX0, _pZ0;
     [Save.Made("the same")] private int _pRelaxS, _pRelaxG, _pRelax;
-    private const byte WayShut = 1, WayTrench = 255, WayFlat = 10;
+    /// <summary>v0.3.9: the building whose block the vehicle stands in as this plan is made (its place in the list + 1; 0 none): it is let out of that one.</summary>
+    [Save.Made("the same")] private int _pOut;
+    private const byte WayShut = 1, WayTrench = 255, WayLeave = 254, WayFlat = 10;
 
     /// <summary>Makes the planner's grids once (sized from drive.json plan).</summary>
     private void EnsurePlanner()
@@ -42,12 +45,12 @@ public sealed partial class BattleSim
             if (_task[i].Way > 0 && _w!.Ways.Next(_task[i].Way - 1, b.X, b.Z, out var nx, out var nz, 12, true) && (nx - b.X) * (nx - b.X) + (nz - b.Z) * (nz - b.Z) < reach * reach) { gx = nx; gz = nz; }
             else { gx = b.X + dx / far * reach; gz = b.Z + dz / far * reach; }
         }
-        _pX0 = (b.X + gx) * 0.5f - side * c * 0.5f; _pZ0 = (b.Z + gz) * 0.5f - side * c * 0.5f; NextStamp();
+        _pX0 = (b.X + gx) * 0.5f - side * c * 0.5f; _pZ0 = (b.Z + gz) * 0.5f - side * c * 0.5f; NextStamp(); _pOut = _g.Stuck(b.X, b.Z) ? _g.OwnerAt(b.X, b.Z) : 0; // deep water is nobody's: 0
         // What it can't stand beside: buildings (room for its width), parked vehicles; and where our men stand.
         Array.Clear(_pShut); _g.ShutWide(_pX0, _pZ0, side, c, _pShut, k.Wide * 0.5f + 0.4f); if (b.Side == Side.Humans) ShutRidges(_pX0, _pZ0, side, c, _pShut, k.Wide * 0.5f); /* v0.3.4 (v034-walls): our wheels never cross their Ridge */ ShutParked(t, k); MarkMen(i);
         var s0 = CellOf(b.X, b.Z); var g0 = CellOf(gx, gz); _pRelax = (int)MathF.Ceiling((k.Long * 0.5f + k.Wide * 0.5f + 1) / c); _pRelaxS = s0; _pRelaxG = g0;
         if (s0 < 0 || g0 < 0) { d.Plan = 3; return; }
-        if (Cost(g0 % side, g0 / side) is 0 or WayTrench) { g0 = Nearest(g0); _pRelaxG = g0; if (g0 < 0) { d.Plan = 3; return; } }
+        if (Cost(g0 % side, g0 / side) is 0 or WayTrench or WayLeave) { g0 = Nearest(g0); _pRelaxG = g0; if (g0 < 0) { d.Plan = 3; return; } }
         var end = Search(s0, g0, k, Math.Max(100, p.Most)); if (end != g0) partial = true;
         if (end < 0 || end == s0) { d.Plan = 3; d.WayN = 0; return; }
         // The squares from the start to the end, then pulled straight: corners only.
@@ -105,12 +108,13 @@ public sealed partial class BattleSim
         var side = _pSide; int cx = cell % side, cz = cell / side;
         for (var r = 1; r <= 10; r++) for (var oz = -r; oz <= r; oz++) for (var ox = -r; ox <= r; ox++)
         {
-            if (Math.Max(Math.Abs(ox), Math.Abs(oz)) != r) continue; int x = cx + ox, z = cz + oz; if ((uint)x >= (uint)side || (uint)z >= (uint)side) continue; if (Cost(x, z) is not (0 or WayTrench or WayShut)) return z * side + x;
+            if (Math.Max(Math.Abs(ox), Math.Abs(oz)) != r) continue; int x = cx + ox, z = cz + oz; if ((uint)x >= (uint)side || (uint)z >= (uint)side) continue; if (Cost(x, z) is not (0 or WayTrench or WayShut or WayLeave)) return z * side + x;
         }
         return -1;
     }
 
-    /// <summary>What crossing a square costs (flat ground 10), 0 shut for good, WayShut too near something (passable only near the start and the goal), WayTrench a trench.
+    /// <summary>What crossing a square costs (flat ground 10), 0 shut for good, WayShut too near something (passable only near the start and the goal), WayTrench a trench, WayLeave the block
+    /// it stands in and must get out of (very dear, so it leaves by the nearest side).
     /// Worked out once a plan.</summary>
     private byte Cost(int x, int z)
     {
@@ -120,7 +124,7 @@ public sealed partial class BattleSim
     private byte CostNow(int x, int z, int idx)
     {
         var side = _pSide; var c = _pCell; if (x <= 0 || z <= 0 || x >= side - 1 || z >= side - 1) return 0; float px = _pX0 + (x + 0.5f) * c, pz = _pZ0 + (z + 0.5f) * c; var edge = _g.Half - 8;
-        if (MathF.Abs(px) > edge || MathF.Abs(pz) > edge || _g.Stuck(px, pz)) return 0; if (_g.Water(px, pz) > 0.6f) return 0;
+        if (MathF.Abs(px) > edge || MathF.Abs(pz) > edge) return 0; if (_g.Stuck(px, pz)) return _pOut != 0 && _g.OwnerAt(px, pz) == _pOut && OutThrough(idx) ? WayLeave : (byte)0; if (_g.Water(px, pz) > 0.6f) return 0;
         var k = _planKind!; var hc = _g.Walk(px, pz); float h0 = _g.Walk(px - c * 0.5f, pz), h1 = _g.Walk(px + c * 0.5f, pz), h2 = _g.Walk(px, pz - c * 0.5f), h3 = _g.Walk(px, pz + c * 0.5f);
         float gx = (h1 - h0) / c, gz = (h3 - h2) / c; var grade = MathF.Sqrt(gx * gx + gz * gz); if (!float.IsFinite(grade) || grade > MathF.Max(k.ClimbMost, k.SideMost)) return 0;
         if (k.Wheels && k.CraterDeep > 0) { var r = MathF.Max(2.5f, c * 1.5f); var ring = (_g.Walk(px - r, pz) + _g.Walk(px + r, pz) + _g.Walk(px, pz - r) + _g.Walk(px, pz + r)) * 0.25f; if (ring - hc > k.CraterDeep) return 0; }
@@ -144,7 +148,20 @@ public sealed partial class BattleSim
         var side = _pSide; int x = cell % side, z = cell / side;
         return Math.Max(Math.Abs(x - _pRelaxS % side), Math.Abs(z - _pRelaxS / side)) <= _pRelax || Math.Max(Math.Abs(x - _pRelaxG % side), Math.Abs(z - _pRelaxG / side)) <= _pRelax;
     }
-    private byte Open(int cell) { var v = Cost(cell % _pSide, cell / _pSide); return v == WayShut ? Relaxed(cell) ? (byte)30 : (byte)0 : v; }
+    private byte Open(int cell) { var v = Cost(cell % _pSide, cell / _pSide); return v == WayShut ? Relaxed(cell) || BesideOut(cell) ? (byte)30 : (byte)0 : v; }
+    /// <summary>v0.3.9: a square of the block it stands in may be crossed: anywhere in a building; of a wall (one owner for its whole length) only the piece it stands on.</summary>
+    private bool OutThrough(int cell)
+    {
+        if ((uint)(_pOut - 1) >= (uint)_w!.Buildings.Count) return false; if (_w.Buildings[_pOut - 1].Long <= 0) return true;
+        return Math.Max(Math.Abs(cell % _pSide - _pRelaxS % _pSide), Math.Abs(cell / _pSide - _pRelaxS / _pSide)) <= _pRelax;
+    }
+    /// <summary>v0.3.9: a square too near the walls of the building it must get out of: it may be crossed too, or it would be let into the open nowhere.</summary>
+    private bool BesideOut(int cell)
+    {
+        if (_pOut == 0 || (uint)(_pOut - 1) >= (uint)_w!.Buildings.Count) return false; var s = _w.Buildings[_pOut - 1]; if (s.Long > 0) return false; var d = KindOf(s); var clear = _planKind!.Wide * 0.5f + 0.75f + _pCell; // as ShutWide: the block's margin and the vehicle's room
+        var (sn, cs) = MathF.SinCos(s.Yaw); float dx = _pX0 + (cell % _pSide + 0.5f) * _pCell - s.X, dz = _pZ0 + (cell / _pSide + 0.5f) * _pCell - s.Z;
+        return MathF.Abs(dx * cs - dz * sn) <= d.HalfWide + clear && MathF.Abs(dx * sn + dz * cs) <= d.HalfDeep + clear;
+    }
 
     /// <summary>A* from s to g. The square reached (g, or the nearest to it found within <paramref name="most"/> squares looked at), or -1.</summary>
     private int Search(int s, int g, BattleData.DriveKind k, int most)

@@ -164,7 +164,7 @@ public sealed partial class BattleSim
         var head = o.Kind is OrderKind.Mend or OrderKind.Build && (uint)o.Group < (uint)Infantry ? _squads[o.Group].Band : -1; if (head < 0) { GiveWar(o); return; }
         if (o.Kind == OrderKind.Mend) { for (var k = 0; k < Infantry; k++) if (_squads[k].Band == head) GiveWar(o with { Group = k }); return; }
         var lead = _squads[o.Group]; var was = lead.Site; GiveWar(o); if (lead.Site < 0 || lead.Site == was) return;
-        for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head || m == lead || m.Trade != Trade.Engineers || m.Able == 0) continue; m.Site = lead.Site; m.SiteAt = lead.SiteAt; m.Hand = 0; }
+        for (var k = 0; k < Infantry; k++) { var m = _squads[k]; if (m.Band != head || m == lead || m.Trade != Trade.Engineers || m.Able == 0) continue; m.Site = lead.Site; m.SiteAt = lead.SiteAt; m.Hand = 0; JobTaken(m); }
     }
 
     /// <summary>A band's line for the player: men summed, the middle of its members, ammunition and nerve weighed by the men, its veterancy and kits from every man.</summary>

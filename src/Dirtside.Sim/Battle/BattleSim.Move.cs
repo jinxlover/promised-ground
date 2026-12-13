@@ -33,7 +33,7 @@ public sealed partial class BattleSim
         var a = MathF.Min(1, k.Accel * Dt / MathF.Max(0.5f, want) + 0.08f); b.VX += (wx - b.VX) * a; b.VZ += (wz - b.VZ) * a; if (want < 0.05f && MathF.Abs(b.VX) + MathF.Abs(b.VZ) < 0.05f) b.VX = b.VZ = 0;
         float nx = b.X + (b.VX + px) * Dt, nz = b.Z + (b.VZ + pz) * Dt; var edge = half - 2;
         if (!over && !b.InTrench && _task[i].Node < 0) RoomEdge(i, in b, ref nx, ref nz, ux, uz, want); // v0.1.7 (fp): in the open nobody steps into the driven man's room; the push alone let a man walking to a post inside it stand 0.6 m from his face. v0.1.7 review: not for a man bound for a trench post, who must reach the trench line to drop in
-        if (b.InTrench) KeepInTrench(ref b, ref nx, ref nz); else if (_g.Stuck(nx, nz) && !_g.Stuck(b.X, b.Z)) { if (!_g.Stuck(nx, b.Z)) nz = b.Z; else if (!_g.Stuck(b.X, nz)) nx = b.X; else { nx = b.X; nz = b.Z; } }
+        if (b.InTrench) KeepInTrench(ref b, ref nx, ref nz); else if (_g.Stuck(nx, nz) && !_g.Stuck(b.X, b.Z) && !LetIn(i, in b, nx, nz) /* v0.3.9: to a wounded man inside */) { if (!_g.Stuck(nx, b.Z)) nz = b.Z; else if (!_g.Stuck(b.X, nz)) nx = b.X; else { nx = b.X; nz = b.Z; } }
         float hx = b.X, hz = b.Z; b.X = Math.Clamp(nx, -edge, edge); b.Z = Math.Clamp(nz, -edge, edge); if (b.HopFor > 0 || b.Act == Act.Run) Hops(ref b, hx, hz, ux, uz, rising); /* v0.3.9 (v039-motions) */ if (face && b.VX * b.VX + b.VZ * b.VZ > 0.09f) { b.Yaw = Turn(b.Yaw, MathF.Atan2(b.VX, b.VZ), k.Turn * Dt); if (b.Side == Side.Bugs) b.AimYaw = b.Yaw; }
         // Nobody stays stuck: too little way for a while, and he goes round on the freer side (v0.1.2, squads W4: no longer a coin; walkers to a place are watched by GoTo, the rest here).
         if (want > 0.6f) { b.SinceMoved += Dt; b.Held += Dt; float dx = b.X - b.LastX, dz = b.Z - b.LastZ; if (dx * dx + dz * dz > 0.7f) { b.LastX = b.X; b.LastZ = b.Z; b.SinceMoved = b.Held = 0; } else if (b.SinceMoved > _d.Squads.StallAfter) { b.SinceMoved = 0.6f; if (!Watched(i) && !Steered(i)) HeldUp(i, ref b, ux, uz); /* review: never the man the player drives */ } } else if (!_strideStop) { b.SinceMoved = b.Held = 0; b.LastX = b.X; b.LastZ = b.Z; } /* v0.3.1 (03 risks): a bug's stride stop freezes the stall count, so one dashing into a wall still goes round */
@@ -172,7 +172,8 @@ public sealed partial class BattleSim
         }
         else if (node >= 0) { var here = _g.NodeOn(b.X, b.Z); if (here != Footing.Nowhere && _g.PathLength(here, node) is var way && (way < 14 + d * 1.6f || way < 1e5f && way < 14 + Over(ref b, x, z) * 1.6f)) Enter(ref b, here); }
         if (!b.InTrench && Over(ref b, x, z) < 1e8f) { tx = b.WayX; tz = b.WayZ; if (_w is not null && b.Side == Side.Humans && d > 60) Lane(i, ref b, ref tx, ref tz); }
-        dx = tx - b.X; dz = tz - b.Z; d = MathF.Sqrt(dx * dx + dz * dz); if (d < 1e-3f) { Move(i, ref b, 0, 0, false); return false; } var s = MathF.Min(speed, d * 4 + (tx == x && tz == z ? 0 : 2)); float ux = dx / d, uz = dz / d; if (!b.InTrench) Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * s, uz * s, true); return false;
+        var into = !b.InTrench && d < 24 && LetIn(i, in b, x, z) && (_g.Stuck(b.X, b.Z) || (tx - b.X) * (tx - b.X) + (tz - b.Z) * (tz - b.Z) < 1 || tx == x && tz == z); if (into) { tx = x; tz = z; } // v0.3.9: beside the wall the way led him to, and on in to the man who lies there
+        dx = tx - b.X; dz = tz - b.Z; d = MathF.Sqrt(dx * dx + dz * dz); if (d < 1e-3f) { Move(i, ref b, 0, 0, false); return false; } var s = MathF.Min(speed, d * 4 + (tx == x && tz == z ? 0 : 2)); float ux = dx / d, uz = dz / d; if (!b.InTrench && !into) Round2(ref b, ref ux, ref uz); Move(i, ref b, ux * s, uz * s, true); return false;
     }
 
     /// <summary>How far it is over the open, round what stands. Worked out again twice a second, when the goal moves, and on reaching a corner.</summary>
@@ -207,8 +208,9 @@ public sealed partial class BattleSim
     // Bugs and others not walking to a place: the same tries by their steps; then a small bug climbs over the others, and at the end it rests (squads.stallRest) and tries again.
 
     /// <summary>One body's way to its place: the place (GX, GZ), the least way left so far (Best) and the tick it was last bettered (Since), the tick GoTo last looked (Last), the tries,
-    /// how near counts as there in its crowd (Near), and Flags: <see cref="GaveUp"/>, <see cref="NearStall"/>.</summary>
-    private struct Trek { public int Since, Last, Rest; public float GX, GZ, Best, Near, TriedAt; public byte Tries, Flags; }
+    /// how near counts as there in its crowd (Near), and Flags: <see cref="GaveUp"/>, <see cref="NearStall"/>.
+    /// MarkX, MarkZ (v0.3.9): where a crate's carrier was when he had last walked a metre (Headway).</summary>
+    private struct Trek { public int Since, Last, Rest; public float GX, GZ, Best, Near, TriedAt, MarkX, MarkZ; public byte Tries, Flags; }
     private const byte GaveUp = 1, NearStall = 2, Stepped = 4; // Stepped (v0.1.3 review, #34): he took a place on a trench's floor once for this post; not again, so a man held up twice can't swap places for ever
     /// <summary>Each body's <see cref="Trek"/>, by its place in the list. Saved: it remembers how often he has tried.</summary>
     private Trek[] _walk = [];
@@ -250,6 +252,9 @@ public sealed partial class BattleSim
         w.Last = _tick;
         if ((w.Flags & NearStall) != 0 && d < w.Near) return true; // close enough: GoTo says he is there
         if (left < w.Best - 0.5f) { w.Best = left; w.Since = Math.Max(w.Since, _tick); if (w.Tries > 0 && left < w.TriedAt - s.StallClear) w.Tries = 0; return false; } // real headway since the last stall (review): a long march through several crowds starts its tries again (Best only falls, so this can't loop)
+        // v0.3.9: one of a team with a crate, on his way round a wall or a river, comes no nearer for a long while (over 60 m only the straight distance is known): each metre he really walks is headway, so he is
+        // neither turned aside nor made to rest. How long a way round may be is the team's own count (supply.crateRound, War/BattleSim.War.Crates.cs GoingRound).
+        if (IsCarrier(i)) { float mx = b.X - w.MarkX, mz = b.Z - w.MarkZ; if (mx * mx + mz * mz >= 1) { w.MarkX = b.X; w.MarkZ = b.Z; w.Since = Math.Max(w.Since, _tick); w.Tries = 0; return false; } }
         if (_tick < w.Since || (_tick - w.Since) * Dt < s.StallAfter) return false;
         // Held up. Close to his place in a crowd: that is as good as there.
         w.Best = left; w.TriedAt = left; w.Near = s.CloseEnough + s.CloseCrowd * Math.Clamp(CrowdOf(b) / (float)Math.Max(1, s.Most), 0, 1); Count(i, b, false);
