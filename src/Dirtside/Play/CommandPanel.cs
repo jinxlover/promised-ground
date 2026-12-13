@@ -314,6 +314,7 @@ public sealed partial class Commands
         ui.Text(BugPanels.Beadles(with, coming), with > 0 ? Ui.Bone : Ui.Dim, 14); ui.SameLine(); ui.Price(b.PsybugCost, 14, _bugStock.Have);
         ui.Text(BugPanels.Chrisms(medbugs, medbugsComing), medbugs > 0 ? Ui.Bone : Ui.Dim, 14); ui.SameLine(); ui.Price(b.ChrismCost, 14, _bugStock.Have); // v0.3.1 (v031-medbug): its Medbugs and what one more costs
         var joining = 0; for (var i = 0; i < _nestNowN; i++) if (_chosen.Contains(_nestNow[i].Group)) joining += _nestNow[i].Joining; if (joining > 0) ui.Text(BugPanels.Joining(joining), Ui.Bone, 14); // v0.3.1 (v031-regroup): a weak household's bugs walking in
+        SnufferLine(ui); // v0.3.10 (v0310-rocket-bug, CommandsSnuffer.cs)
         LychLine(c, ui, b, w); // v0.3.3 (contract; v033-pit): its Lychs (and those below) and what one more costs (CommandsV033.cs)
     }
 

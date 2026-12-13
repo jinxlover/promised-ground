@@ -41,7 +41,12 @@ internal struct HangarSlot { public int Number, Strip; }
 internal struct BaySlot { public int Craft; public BayState State; public CraftLoad Load, Fixed; public float Left; }
 
 /// <summary>One dart in the air (v0310-rocket-bug). Number 0: free. From: the Id of the Rocket bug that fired it; Target: the Number of the aircraft it follows (0: it lost it).</summary>
-internal struct DartSlot { public int Number, From, Target; public float X, Y, Z, VX, VY, VZ, Age; }
+internal struct DartSlot
+{
+    public int Number, From, Target; public float X, Y, Z, VX, VY, VZ, Age;
+    /// <summary>v0310-rocket-bug. Serial: its number among the rounds shown (RoundView). Far: metres flown. Hot: it goes for a fire, at HotX, HotY, HotZ (Target is 0 then).</summary>
+    public int Serial; public float Far; public bool Hot; public float HotX, HotY, HotZ;
+}
 
 /// <summary>The one request (v0310-asks). Number 0: none. Squad1: the squad that asks, + 1. Who: the sergeant's first number (Body.Born, or his Id when that is 0), which he keeps when he changes squads.
 /// Since, Until: battle seconds.</summary>

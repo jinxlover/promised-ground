@@ -92,6 +92,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         /// Extra: limbs it lost when it landed (the picture's, like Shed). LastLift: Lift a tick ago. Landings: how many hard landings so far.</summary>
         /// <summary>Build 5 (the Sower): rockets in its rack, and how far its legs are down (0..1) at the tick's two ends.</summary>
         public byte Rods; public float Legs0, Legs1;
+        /// <summary>v0.3.10 (v0310-rocket-bug): BodyView.Legs of a Rocket bug: the stem that fires; dead, 1: it died with them up.</summary>
+        public byte Stem;
         public bool Aloft, Thrown; public float TornBy; public float Spin0, Spin1, SpinRate, Moved, LastLift; public Vector3 SpinAxis; public byte ThrownClip, Landings; public ushort Extra;
         /// <summary>v0.3.1 (v031-medbug): when a Medbug last spat salve on it (crowd.frag's coat), the part it is growing back (its bit + 1, 0 none) and how far, eased between gobs;
         /// a Medbug climbing on: where it started, in its patient's frame (so a patient that moves doesn't drag it through the air), and whether that is worked out yet.</summary>
@@ -599,7 +601,8 @@ public sealed unsafe partial class CrowdPart : ILivePart
         s.TubeUp = human && !dead && b.Role == RoleLauncher && b.Act != Act.Dig && (_tickTime - s.RocketAt < TubeHold || b.Id == _tubeId);
         if (s.TubeUp && kind.RifleBit is >= 0 and < 16) s.Stowed |= (ushort)(1 << kind.RifleBit);
 
-        if (dead && (s.DeadFor <= Dt * 1.5f || s.DropFor != s.Lost)) { s.DropFor = s.Lost; s.Drop = Fallen(kind, s.ThrownClip != 255 ? s.ThrownClip : kind.Acts[(int)Act.Dead] is { Length: > 0 } ways ? ways[(int)(Hash(s.Born, 4) * ways.Length) % ways.Length].Clip : -1, s.Lost, info.Height) * s.Size; }
+        if (kind.Stems) s.Stem = b.Legs;
+        if (dead && (s.DeadFor <= Dt * 1.5f || s.DropFor != s.Lost)) { s.DropFor = s.Lost; s.Drop = Fallen(kind, s.ThrownClip != 255 ? s.ThrownClip : kind.Acts[(int)Act.Dead] is { Length: > 0 } ways ? ways[Way(kind, s, Act.Dead, ways.Length)].Clip : -1, s.Lost, info.Height) * s.Size; }
 
         s.Sag0 = s.Sag1; if (!dead && s.Lost != 0 || s.Sag1 != default) s.Sag1 += ((dead ? default : Sag(kind, s.Lost) * s.Size) - s.Sag1) * _sagEase; if (s.Sag1.LengthSquared() < 1e-7f) s.Sag1 = default;
         // What it plays. Walks run on the ground covered, not the clock, so planted feet stay planted.
@@ -611,7 +614,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         var plays = kind.Acts[(int)act]; CrowdKind.Play play;
         if (pose >= 0) play = kind.Poses![pose];
         else if (dead && s.ThrownClip != 255) play = new CrowdKind.Play(s.ThrownClip, 0, true); // Build 4: thrown by a blast, he plays the baked fall that matches the way he flew
-        else if (plays.Length == 0) play = kind.Acts[(int)Act.Idle][0] with { Speed = 0, Hold = true }; else play = plays[plays.Length == 1 ? 0 : act == Act.Carry && human ? (OnShoulder(b.Load.Item) ? 1 : 0) : (int)(Hash(s.Born, 4) * plays.Length) % plays.Length]; // v0.1.2 (economy W1): "Carry" a box at the chest, "Carry2" a sack on the shoulder
+        else if (plays.Length == 0) play = kind.Acts[(int)Act.Idle][0] with { Speed = 0, Hold = true }; else play = plays[plays.Length == 1 ? 0 : act == Act.Carry && human ? (OnShoulder(b.Load.Item) ? 1 : 0) : Way(kind, s, act, plays.Length)]; // v0.1.2 (economy W1): "Carry" a box at the chest, "Carry2" a sack on the shoulder
         if (!dead && pose < 0 && HeldView.Hands.On && b.Id == HeldView.Hands.Body && HeldView.Hands.Slide > 0 && _slideClip[s.Kind] >= 0) play = new CrowdKind.Play((byte)_slideClip[s.Kind], 0, true); // Build 5 (gaps): he slides, feet first
         // v0.1.2 (B11, looks only): a crouched man walks crouched (Walk is the upright walk); kneeling or prone he fires and reloads in his stance;
         // when the rules change his stance he plays the move between once (stand to kneel, kneel to stand, down to prone, up from prone).

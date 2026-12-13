@@ -630,15 +630,16 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 - **Fault: a wreck gives no iron back.** `IronBackOf` (`War/BattleSim.War.Wrecks.cs`) asks `RecipeIron` for the three aircraft, which looks in `recipes` only, and they are `makes` (hangar, above). Read the iron of the make with that name.
 - A What for an aircraft striking the ground (31), if its burst is to be drawn and heard as its own; named in `OursBurst`.
 
-**Rocket bug (80)**
-- **`Make` with toX 4**, `what` the make `snuffer` (`Made` Nest), and `QueueNow.Nest` 4. The code stops at 3 (a flight) in `BugMake` (which must also refuse `snuffer` as a plain nest) and `RaiseQueued`, `CopyNestQueue`,
-  `NestMakeName`, and the words in `Play/BugPanels.cs`. As it is the order is refused.
-- **Fault: "that aircraft first" is lost.** A bug player's `Attack` with the aircraft's Number in `what` passes the gate, but `BugHand.cs` makes a new order of it without `what`. Keep it, and look that his side sees that aircraft.
-- **Darts are not in `CopyRounds`,** which reads the list of falling rounds only: add a leg for each dart (16.3). `DartSlot` has no Serial yet: one at its end, from the rounds' own count (`_roundsUp`).
+**Rocket bug (80), its second part**
 - **Panel 46 RocketMarks**, the ship's guest only: the Rocket bugs and launches his side knows: where, the ring, when last seen, heard only roughly. The `Panels` loop in `NetHost.cs` ends at BurntWoods: move its end, or it is
   never sent. Also the reader in `RemoteWar.War.cs` and `IWar`.
-- `NestNow`: how many Snuffers are with it, seconds until the next dart. `Act` for digging in, a stalk rising, letting go. The darts standing on its back ride `BodyView.Rockets`, 0 to 4.
-- How far the bugs' eyes see an aircraft (1,200 m, 40 % at night unless lit; a Snuffer feels it at its own distance): `hive.json` `bugPlayer`, answered in `CraftOut`.
+
+**Rocket bug, its first part: in the code.** Nothing new on the wire but fields at the end of lists that were already sent:
+- `Make` with toX 4, `what` the make `snuffer`; `QueueNow.Nest` 4. Refused with `place` (not the Great Comb), `hearth` (no Hearth stands) or `room` (three alive or waiting).
+- A bug player's `Attack` with an aircraft's Number (1,000,000 and up) in `what`: that aircraft first. Nobody walks. `kind`: no Snuffer with that household; `reach`: cut off, or his bugs don't know where the aircraft is.
+- `NestNow`, at its end: `Snuffers`, `Darts`, `NextDart` (seconds, 0 none is growing).
+- `BodyView` of a Rocket bug: `Rockets` the darts on its back (0 to 4), `Legs` the stem that fires (0 to 3), or, dead, 1 when it died with its stems up. No new `Act`: its model's clips stand under Burrow, Lift, Aim, Fire, SetDown and Reload.
+- Each dart is a Dart round, as 16.3 says. `CraftOut` gives the bugs' eyes an aircraft some linked bug sees (`hive.json` `bugPlayer.seesCraft`, `seesCraftNight`) or a Snuffer feels, looked at twice a second.
 
 **cover (81).** The radius is the distance from x, z to toX, toZ (`Call`, and `CraftDo` move its circle), held to 40 to 90 m; under 10 m: 60 m. Its guess and its order go in strike's two hooks
 (above). Fills Task 2 or 3 and the gun's two angles.

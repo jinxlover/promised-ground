@@ -40,7 +40,7 @@ public sealed partial class BattleSim
         var o = order; if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ) || o.Group < -1 || Door is { } door && !door.Pass(_tick, o)) return; _bugWhy = "";
         _told = Dice.Mix(_told ^ (ulong)_tick << 32 ^ (ulong)o.Kind << 24 ^ (ulong)(o.What & 255) << 16 ^ (ulong)(o.Group + 1)); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.X) ^ (ulong)BitConverter.SingleToUInt32Bits(o.Z) << 32); _told = Dice.Mix(_told ^ BitConverter.SingleToUInt32Bits(o.ToX) ^ (ulong)BitConverter.SingleToUInt32Bits(o.ToZ) << 32);
         if (o.Shape != Formation.Line || o.Then) _told = Dice.Mix(_told ^ (ulong)o.Shape << 8 ^ (o.Then ? 1UL : 0));
-        if (_hive.PlaceOf.Length == 0) return;
+        if (_hive.PlaceOf.Length == 0) return; if (o.Kind == OrderKind.Attack && o.What >= FirstCraft) { SnufferAsked(o); return; } // v0.3.10 (v0310-rocket-bug): that aircraft first; nobody walks
         if (o.Group >= 0 && o.Kind is OrderKind.Move or OrderKind.Attack or OrderKind.Hold or OrderKind.Stop or OrderKind.Back or OrderKind.Auto or OrderKind.Psybug or OrderKind.Chrism or OrderKind.Summon or OrderKind.Found or OrderKind.Dig or OrderKind.Patrol or OrderKind.Lych or OrderKind.Pit
             && NestOf(o.Group) is { } fl && FlightHouse(fl)) { var refused = false; FlightOrder(fl, o, ref refused); if (refused) { if (_bugWhy.Length == 0) _bugWhy = "kind"; return; } } // v0.3.3 (contract; v033-bomber): a flight takes only what it can do
         switch (o.Kind)
@@ -324,15 +324,16 @@ public sealed partial class BattleSim
 
     /// <summary>A nest is asked for at the Hive or a colony's burrow: X = its shell's number + 1 (0: mixed), ToX = 1 a fire nest (once flame is known), What the nest make.
     /// v0.3.3 (contract): ToX is the nest kind (<see cref="NestMixed"/> 0, <see cref="NestFire"/> 1, <see cref="NestHill"/> 2: What the make "verger", once "hill" is known (v033-hill);
-    /// <see cref="NestFlight"/> 3: What the make "flight", once "sky" is known (v033-bomber)). The queue entry is shell + 1000 x kind.</summary>
+    /// <see cref="NestFlight"/> 3: What the make "flight", once "sky" is known (v033-bomber); <see cref="NestSnuffer"/> 4: What the make "snuffer" (v0310-rocket-bug)). The queue entry is shell + 1000 x kind.</summary>
     private void BugMake(in Told o)
     {
         var m = _hive; if (Find(o.Group) is not { } s || s.Side != Side.Bugs || s.Ruin) { _bugWhy = "place"; return; } var k = PlaceOfNests(s); if (k < 0 || m.Places[k].State != HivePlace.Standing) { _bugWhy = "place"; return; }
         if ((uint)o.What >= (uint)_d.Makes.Length || _d.Makes[o.What].Made != Made.Nest) { _bugWhy = "kind"; return; }
-        var shell = (int)MathF.Round(o.X); if (shell < 0 || shell > 0 && !ShellAsked(shell - 1)) { _bugWhy = "kind"; return; } var kind = (byte)Math.Clamp((int)MathF.Round(o.ToX), NestMixed, NestFlight); if (kind == NestFire && !Knows(Lesson.Flame)) { _bugWhy = "flame"; return; }
-        var named = _d.Makes[o.What].Name; if (kind >= NestHill ? named != NestMakeName(kind) : named is "verger" or "flight") { _bugWhy = "kind"; return; }
+        var shell = (int)MathF.Round(o.X); if (shell < 0 || shell > 0 && !ShellAsked(shell - 1)) { _bugWhy = "kind"; return; } var kind = (byte)Math.Clamp((int)MathF.Round(o.ToX), NestMixed, NestSnuffer); if (kind == NestFire && !Knows(Lesson.Flame)) { _bugWhy = "flame"; return; }
+        var named = _d.Makes[o.What].Name; if (kind >= NestHill ? named != NestMakeName(kind) : named is "verger" or "flight" or "snuffer") { _bugWhy = "kind"; return; }
         if (kind == NestHill) { if (!Knows(Lesson.Hill)) { _bugWhy = "hill"; return; } var why = ""; HillMakeWhy(k, ref why); if (why.Length > 0) { _bugWhy = why; return; } } // v0.3.3 (contract; v033-hill): at the Great Comb only, at most hive.verger.most
         if (kind == NestFlight) { if (!Knows(Lesson.Sky)) { _bugWhy = "sky"; return; } var why = ""; FlightMakeWhy(k, ref why); if (why.Length > 0) { _bugWhy = why; return; } } // v0.3.3 (contract; v033-bomber): at a place whose dig stands
+        if (kind == NestSnuffer && SnufferMakeWhy(k) is { Length: > 0 } noSnuffer) { _bugWhy = noSnuffer; return; } // v0.3.10 (v0310-rocket-bug): at the Great Comb only, while a Hearth stands, at most snuffer.most
         var p = m.Places[k]; if (p.QueueN >= Math.Clamp(Bp.QueueMost, 1, p.Queue.Length)) { _bugWhy = "full"; return; } p.Queue[p.QueueN++] = shell + 1000 * kind;
     }
 
@@ -354,9 +355,9 @@ public sealed partial class BattleSim
         for (var j = 0; j < n; j++)
         {
             var k = (from + j) % n; var p = m.Places[k]; if (p.QueueN == 0) continue;
-            var entry = p.Queue[0]; var kind = (byte)Math.Clamp(entry / 1000, NestMixed, NestFlight); var make = NestMakeOf(kind) ?? nest; var sz = kind == NestFlight ? Math.Max(1, Mo.FlightSize) : size; // v0.3.3 (contract): the entry's kind, its make, its size
+            var entry = p.Queue[0]; var kind = (byte)Math.Clamp(entry / 1000, NestMixed, NestSnuffer); var make = NestMakeOf(kind) ?? nest; var sz = kind == NestFlight ? Math.Max(1, Mo.FlightSize) : size; // v0.3.3 (contract): the entry's kind, its make, its size
             var can = p.State == HivePlace.Standing && (k == 0 ? !w.Hive.Ruin : p.Den is { Stands: true } && p.Tower is { Stands: true }) && p.Bugs + sz <= p.Room && total + sz <= hd.Most && (_tick - p.LastRaise) * Dt >= make.Seconds && CanPay(Side.Bugs, make.Cost);
-            if (!can) continue;
+            if (!can || kind == NestSnuffer && !HearthStands()) continue; // v0.3.10 (v0310-rocket-bug): its Hearth fell while it waited: it waits on
             var shell = entry % 1000; var at = FreeHouse(); if (at < 0) break; var spot = SpotFor(k, at); Pay(Side.Bugs, make.Cost); var seam = shell == 0 ? SeamFor() : shell - 1;
             var got = RaiseNest(sz, seam, spot.X, spot.Y, k == 0 ? -1 : p.Burrow, kind == NestFire && !Knows(Lesson.Flame) ? NestMixed : kind); if (got < 0) { PayBack(Side.Bugs, make.Cost); break; }
             for (var q = 0; q < p.QueueN - 1; q++) p.Queue[q] = p.Queue[q + 1]; p.QueueN--;
