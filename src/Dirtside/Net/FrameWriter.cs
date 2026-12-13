@@ -219,6 +219,8 @@ public enum Panel : byte
     Stretchers,
     /// <summary>v0.3.10 (protocol 9; contract). Strips: IWar.CopyStrips (a bug guest: those it knows). Hangars, Asks: IWar.CopyHangars, CopyAsks, the ship's guest only. BurntWoods: IWar.CopyBurntWoods, no fog.</summary>
     Strips, Hangars, Asks, BurntWoods,
+    /// <summary>v0.3.10 (protocol 9; v0310-rocket-bug). IWar.CopyRocketMarks, the ship's guest only (a packer list of RocketMarkNow).</summary>
+    RocketMarks,
 }
 
 /// <summary>The war at a glance through the guest's eyes (Panel.Head): what IWar, IBugWar and BattleSim answer without a list. End: the rules' BattleEnd as a byte.

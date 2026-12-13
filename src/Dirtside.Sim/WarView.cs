@@ -386,6 +386,8 @@ public interface IWar : ICommanded
     int CopyAsks(Span<AskNow> into) => 0;
     /// <summary>v0310-bugs: the squares of wood that burned down (both sides see it: no fog).</summary>
     int CopyBurntWoods(Span<BurntWood> into) => 0;
+    /// <summary>v0310-rocket-bug: the Rocket bugs our side knows of, for the maps' marks and rings (our own eyes only).</summary>
+    int CopyRocketMarks(Span<RocketMarkNow> into) => 0;
     /// <summary>crates W2: the crate a squad (or band) carries could be set down at x, z (Unload's aim is red where not). True when it carries none.</summary>
     bool CrateStands(int squad, float x, float z) => true;
     /// <summary>v0.1.3 (orders, playtest #15): why the last Get crate (OrderKind.Fetch) was refused ("Depot empty"), or "" when a team went for it.</summary>
@@ -577,3 +579,7 @@ public readonly record struct AskNow(int Number, int Squad, int Who, AskWhat Wha
 
 /// <summary>v0310-bugs: one square of wood that burned down: its place in the grid of ILand.TreeCell (64 m): x / 64 and z / 64, rounded down.</summary>
 public readonly record struct BurntWood(int CellX, int CellZ);
+
+/// <summary>v0.3.10 (issue 80): a Rocket bug our side knows of. Ring: how far its missiles reach (m). Seen: the battle second it was last seen or heard there; Lasts: the mark is gone so many seconds later (the picture
+/// dims it till then). Rough: only heard, so it stands somewhere near. Goes over the wire: append only.</summary>
+public readonly record struct RocketMarkNow(float X, float Z, float Ring, float Seen, float Lasts, bool Rough = false);

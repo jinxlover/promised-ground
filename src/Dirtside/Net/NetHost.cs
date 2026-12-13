@@ -488,13 +488,13 @@ public sealed class NetHost : MatchLink, IOnlineSeat
     private readonly TremorView[] _cracks = new TremorView[64]; // v0.3.3 (contract; v033-pit): at most hive.json lych.most (12) are settled at once; 64 is room
     private readonly MountView[] _mounts = new MountView[Wire.MostListItems], _mountsSeen = new MountView[Wire.MostListItems]; private readonly SkyRingNow[] _skyRings = new SkyRingNow[64]; // v0.3.4 (contract): the gun mounts; the bug side's sky rings (at most 32)
     private readonly StretcherView[] _stretchers = new StretcherView[256]; // v0.3.9 (contract two; v039-medics)
-    private readonly CraftView[] _craft = new CraftView[64]; private readonly StripNow[] _strips = new StripNow[8]; private readonly HangarNow[] _hangars = new HangarNow[32]; private readonly AskNow[] _askNow = new AskNow[1]; private readonly BurntWood[] _burntWoods = new BurntWood[1024]; // v0.3.10 (contract): as long as the rules' lists
+    private readonly CraftView[] _craft = new CraftView[64]; private readonly StripNow[] _strips = new StripNow[8]; private readonly HangarNow[] _hangars = new HangarNow[32]; private readonly AskNow[] _askNow = new AskNow[1]; private readonly BurntWood[] _burntWoods = new BurntWood[1024]; private readonly RocketMarkNow[] _rocketMarks = new RocketMarkNow[16]; // v0.3.10 (contract): as long as the rules' lists
 
     /// <summary>Section Panels: the lists that changed (all in a full frame), in order, while they fit in <paramref name="most"/> bytes (the first always goes); the rest wait.</summary>
     private void Panels(PackW w, bool full, int most)
     {
         w.U8(Sec.Panels); var at = w.BeginLength(); var start = w.Length;
-        for (var id = (byte)Panel.Head; id <= (byte)Panel.BurntWoods /* v0.3.10: the last panel */; id++)
+        for (var id = (byte)Panel.Head; id <= (byte)Panel.RocketMarks /* v0.3.10: the last panel */; id++)
         {
             _scratch.Clear(); Gather((Panel)id, _scratch); var bytes = _scratch.Written;
             if (!full && _panelSent[id] is { } was && _panelLen[id] == bytes.Length && bytes.SequenceEqual(was.AsSpan(0, bytes.Length))) continue;
@@ -636,6 +636,7 @@ public sealed class NetHost : MatchLink, IOnlineSeat
             case Panel.Hangars: s.List<HangarNow>(_hangars.AsSpan(0, Far == Side.Humans ? Fit(w.CopyHangars(_hangars), _hangars.Length) : 0)); break; // v0310-hangar: the ship's guest only
             case Panel.Asks: s.List<AskNow>(_askNow.AsSpan(0, Far == Side.Humans ? Fit(w.CopyAsks(_askNow), _askNow.Length) : 0)); break; // v0310-asks: the ship's guest only
             case Panel.BurntWoods: s.List<BurntWood>(_burntWoods.AsSpan(0, Fit(w.CopyBurntWoods(_burntWoods), _burntWoods.Length))); break; // v0310-bugs: everyone sees the smoke
+            case Panel.RocketMarks: s.List<RocketMarkNow>(_rocketMarks.AsSpan(0, Far == Side.Humans ? Fit(w.CopyRocketMarks(_rocketMarks), _rocketMarks.Length) : 0)); break; // v0310-rocket-bug: the ship's guest only
         }
     }
 

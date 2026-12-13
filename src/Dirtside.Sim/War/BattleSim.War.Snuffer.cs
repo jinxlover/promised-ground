@@ -255,7 +255,7 @@ public sealed partial class BattleSim
 
     partial void KilledSnuffer(int i, ref Body b)
     {
-        if ((uint)i >= (uint)_snuff.Length) return; ref var w = ref _snuff[i]; if (w.Id != b.Id) return; w.Died = StalksUp(w); w.Phase = SnuffPhase.Walks; w.Mark = w.Asked = 0; w.Grow = 0;
+        if ((uint)i >= (uint)_snuff.Length) return; ref var w = ref _snuff[i]; if (w.Id != b.Id) return; RocketDied(b); w.Died = StalksUp(w); w.Phase = SnuffPhase.Walks; w.Mark = w.Asked = 0; w.Grow = 0;
         if (w.Boils) for (var n = 0; n < _scald.Length; n++) if (!_scald[n].On) { _scald[n] = new ScaldSpot { On = true, X = b.X, Z = b.Z }; break; } w.Boils = false;
     }
 
