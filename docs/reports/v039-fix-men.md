@@ -12,6 +12,7 @@ Release build only: 0 errors, 18 warnings, as before. No tests, no game runs, so
 3. **The men left behind** when the sergeant and most of the squad are split off no longer rout. Men moved out alive are counted for each squad (`Squad.MovedOut`, saved) and are not losses. Real losses still make them rout.
    - The squad's "too few left" fall back used the same wrong count, so it is put right as well.
 4. **A routed squad with one man told alone** now takes him along to the yard, or to the sergeant it runs to. If the player tells a man alone while they run, he does as told, and the others still reach the yard, heal and join.
+   - If every man left is told alone while they run (often only one is left), that ends the run, as an order to the whole squad does. He used to read Routed for good. Now he does as told, and joins a sergeant who is within reach.
 5. **Stretchers** are only shown to a local bug player where his bugs are watching, as the men who carry them.
 
 ## Changed outside the new fields

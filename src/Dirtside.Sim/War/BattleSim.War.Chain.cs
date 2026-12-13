@@ -38,8 +38,8 @@ public sealed partial class BattleSim
     private static bool OnTheMove(Squad q) => q.Order is Order.Reinforce or Order.Counter or Order.FallBack;
     /// <summary>The middle of its men on their feet, the running ones too (Squad.X leaves those out).</summary>
     private (float X, float Z) MidOf(Squad q) { float x = 0, z = 0; var n = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able) { x += _b[i].X; z += _b[i].Z; n++; } return n == 0 ? (q.X, q.Z) : (x / n, z / n); }
-    /// <summary>The same of those who follow the squad's order: men told alone stay where the player sent them. All told alone: all of them.</summary>
-    private (float X, float Z) MidOfGoing(Squad q) { float x = 0, z = 0; var n = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && !IsAlone(i)) { x += _b[i].X; z += _b[i].Z; n++; } return n == 0 ? MidOf(q) : (x / n, z / n); }
+    /// <summary>The same of those who follow the squad's order: men told alone stay where the player sent them. Men: how many follow it (0: all were told alone).</summary>
+    private (float X, float Z, int Men) MidOfGoing(Squad q) { float x = 0, z = 0; var n = 0; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && !IsAlone(i)) { x += _b[i].X; z += _b[i].Z; n++; } return n == 0 ? (q.X, q.Z, 0) : (x / n, z / n, n); }
 
     partial void StepChain()
     {
@@ -131,11 +131,13 @@ public sealed partial class BattleSim
         q.Routed = true; q.HasLast = false; q.LineState = 0; q.RoutTo = at?.Number ?? -1; q.RoutX = x; q.RoutZ = z; q.X = mx; q.Z = mz; Rejoin(q, false); /* a man told alone goes with them */ Go(q, x, z, forced); q.RoutLeg = 1; q.ToldBy = 0; q.Because = Why.Routed; /* v039-think */ q.RallyX = x; q.RallyZ = z; q.RallyClear = false; if (q.Aide != 0) AideBack(q.I, AideHeld); return true;
     }
 
-    /// <summary>Leg 1, running there. The hospital fell: another, or the ship. There: they hold and are seen to. Stopped short (no way on): sent again every ten seconds.</summary>
+    /// <summary>Leg 1, running there. The hospital fell: another, or the ship. There: they hold and are seen to. Stopped short (no way on): sent again every ten seconds.
+    /// Every man left told alone by the player: his word ends the run, as an order to the whole squad does (ChainTold). They do as told, and a sergeant near by takes them in.</summary>
     private void RunHome(Squad q, BattleData.ChainData c)
     {
+        var (x, z, men) = MidOfGoing(q); if (men == 0) { q.RoutLeg = 0; q.Forced = false; q.RallyX = q.RallyZ = float.NaN; q.RallyClear = false; q.Because = Why.Ordered; return; }
         if (q.RoutTo >= 0 && Find(q.RoutTo) is not { Stands: true }) { ToYard(q, null, true); return; }
-        var (x, z) = MidOfGoing(q); float dx = q.RoutX - x, dz = q.RoutZ - z;
+        float dx = q.RoutX - x, dz = q.RoutZ - z;
         if (dx * dx + dz * dz <= c.Yard * c.Yard) { q.X = x; q.Z = z; GiveHands(q, new Told(OrderKind.Hold, q.I, x, z), x, z); q.Forced = false; q.RoutLeg = 2; q.Because = Why.Healing; return; }
         if (!OnTheMove(q) && (_tick / ISimView.TicksPerSecond + q.I) % 10 == 0) Go(q, q.RoutX, q.RoutZ, true);
     }
