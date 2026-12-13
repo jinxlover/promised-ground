@@ -707,7 +707,7 @@ Under the tile: "2 ready", "Hanging, 25 s" or "None ready". Each load in the row
 | **Cover, click one of your squads** | The circle goes with the squad |
 | **Lift:** **1** Land, **2** Ropes | How they get down. The last one used stays lit |
 | **Lift with squads in hand, click** | A Lifter Mach 1 fetches them where they stand and takes them there. More than twelve: "2 trips" |
-| **Lift with nobody in hand, click** | A supply route: ammunition out, wounded back, until you stop it. With Ropes lit, crates only |
+| **Lift with nobody in hand, click** | A supply route: ammunition out, wounded back, until you stop it (**Come home** on its Lifter Mach 1). One route for each Lifter Mach 1. With Ropes lit, crates only |
 | **Cover or Lift, left click on a map** | The same there: a circle of the first size, or where they go |
 
 As above, **Shift** keeps it in hand, **right click** or **Esc** puts it away. What was told stays on the ground and on both maps, faint: the circle, the square (Land) or ring (Ropes), the route's two ends.
