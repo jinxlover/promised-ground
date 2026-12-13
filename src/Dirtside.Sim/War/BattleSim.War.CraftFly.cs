@@ -61,7 +61,9 @@ public sealed partial class BattleSim
 
     private void FlyCraft(int k)
     {
-        ref var c = ref _craft[k]; var a = CraftKindOf(c); var wings = NeedsRun(a); if (BreaksAway(k, ref c, a)) return; /* v0310-rocket-bug */ switch (c.Aim)
+        ref var c = ref _craft[k]; var a = CraftKindOf(c); var wings = NeedsRun(a); if (BreaksAway(k, ref c, a)) return; /* v0310-rocket-bug */
+        if (StrikeFlies(k, ref c, a)) return; // v0310-strike: its run to a line, its pass, and away
+        switch (c.Aim)
         {
             case CraftAim.Stay: if (Aloft(c)) CircleCraft(k, c.X, c.Z); return;
             case CraftAim.Taxi: TaxiStep(ref c); return;

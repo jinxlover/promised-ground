@@ -577,7 +577,7 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
 - `GroupInfo.Craft`: the aircraft the squad is in, -1 none. A guest is sent his own groups only, so a bug guest never reads it.
 - `CallInfo.Ready`: a u64, one byte for each load from 0 (any load) to 7: how many Sparrows hang it and are ready. Load 8 has no byte (`ReadyWith` answers 0).
 - `CallInfo.Hanging`: a u64, a byte a load as in Ready: the seconds until the next Sparrow has it hung, 0 not told, 255 none can (`HangsIn`). `CallGuess`, at its end: Load (what would be dropped, the crew's choice told), Sparrows (how many come), Trips (how often a Lifter Mach 1 flies).
-  **The window reads all four now; nobody fills them yet:** strike fills Hanging, Load and Sparrows, lift fills Trips.
+  Strike fills Hanging, Load and Sparrows (counted twice a second); lift is to fill Trips.
 - `CallNow.Load`, and `CallNow.Craft`: one aircraft's Number, -1 the ship's own or none yet.
 
 **Values in bytes already sent.**
@@ -603,7 +603,7 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 - `CraftOut` decides what the bugs' eyes see. `NetHost.Aircraft` then must not ask `WatchedAt` again: an aircraft is seen much further than the ground is watched (Rocket bug, below).
 - `CraftView`, for its panel, both maps and the picture: **Task** (u8: 0 none, 1 a strike, 2 a circle over a place, 3 over a squad, 4 a lift, 5 a route, 6 the wounded, 7 kept up); **TaskX, TaskZ, TaskToX,
   TaskToZ, TaskReach, TaskGroup** (the line, circle and radius, route, squad); **Call** (the Serial of the `CallNow` it flies: up to four Sparrows share a line and `CallNow.Craft` names one); **Ropes** (its lift is
-  by rope); **GunYaw, GunPitch**; **Why** (a u8, 0 nothing: why it goes home or waits; the rules keep it as `CraftWhy`, with its words in `CraftWord`). Strike, cover, lift, medics' lifter and asks (kept up) fill them.
+  by rope); **GunYaw, GunPitch**; **Why** (a u8, 0 nothing: why it goes home or waits; the rules keep it as `CraftWhy`, with its words in `CraftWord`; 13 to 24 are strike's: why one never got off, or couldn't line up). Strike, cover, lift, medics' lifter and asks (kept up) fill them.
   **No string in this record:** it is read afresh in every frame, and a string is made new each time it is read. What it does is told by Doing and Task.
 - `CraftDo` is handed to the track whose job it is, and that track refuses what the gate lets by. Hangar, fix its load: a load over 7, or anything but a Sparrow. Asks, keep up: more than `craft.keepMost`.
   Cover and lift: a circle or route it doesn't have. Medics' lifter: medics out with none aboard.
@@ -612,23 +612,16 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 
 **hangar (77):** nothing more on the wire.
 
-**strike (78)**
-- **Fault: one run from the ship shuts every Sparrow out for five minutes.** `_callReady` and `CallInfo.Left` are one for the whole row. Load 8 needs a wait of its own, and Left, Cooldown and Why must not speak of it.
-  **The simplest way, and the one the window is made for:** go on giving the Bombing row in `CopyCallInfos` beside the Strike row. The window then shows Strike in its place, and takes load 8's wait, cooldown, price and why not from the Bombing row. A `Call` of the Strike row with `dir` 8 is that row's run.
-- **Strikes by Sparrows and calls from the ship must not shut each other out.** Two things do it today: `CallWhyNot` counts every call against `overhead.most`, and all share one list of 8 (`_calls`), where calls
-  called off and craft still climbing out keep their places too. Count the two apart (8 lines; `overhead.most`), and make `_calls` and `_callSeen` **16** long: no longer, because `NetHost`, `CallMarks`, `WarMap` and
-  `RoundsPart` hold 16.
-- **Fault to avoid: Cover and Lift must never take a place in that list.** As it stands `CallGiven` gives every call the limit, a man who points ("Nobody sees it"), a place, the smoke and, at the end, a crate. Only strike may
-  change `Overhead.cs`, so strike adds the way out: hooks declared there for cover and for lift, one for the guess (`GuessCall`) and one for the order (`CallGiven`), asked before all of that. Cover and lift fill them in their own
-  files. `CopyCallInfos` must not say "Too many calls" on their tiles either.
-- Fill `CallInfo.Hanging` (the hangar's `HangsFor`), `CallGuess.Load` and `.Sparrows`. The three rows' names are `strike`, `cover` and `lift`: their pictures are `call.` and the name.
-- A far end less than 10 m from the start is a plain click: the crew choose the way. The window sends the start itself then.
-- **Fault: `Stroke` throws a call's far end away** for every kind but Bombing, so a Strike has no line and a Cover no radius. It must keep it for Strike and Cover. `GuessCall` and `CallOrder` must also read `dir` and `group`.
-  `CallMark` makes a line for Bombing only, and `CallDanger` answers 0 for Strike: as it stands a Strike's mark is a disc with no danger to ours.
-- `CopyCalls` gives the bugs' eyes Load 0 and Craft -1 (they see a call from the smoke on, as now).
-- **Rockets:** they fly in the Sower's list (`BattleSim.Rockets.cs`), but `Burst` there always ends as What 10 with a fire (Kind 1) or as a launcher's (Kind 0). A Kind of their own: the Sower's motor, a Blast with What 27, no fire. The Shot and
-  its Blast carry the same Body: that is how the picture finds which rocket ended.
-- A run from the ship goes on as a `CallNow` of kind **Bombing** with Load 8: `CopyCalls`, the craft in `FxRounds.cs` and the arrow all look for that kind.
+**strike (78): in the code.** Nothing new on the wire; protocol 9.
+- **The row `strike`** is the last of `calls`. It is sent from our side's first Sparrow on, with Left and Cooldown 0 always; the Bombing row goes on beside it and is load 8. A `Call` of the Strike row with `dir` 8 is taken as one of the
+  Bombing row, and comes back as a `CallNow` of kind Bombing with Load 8.
+- **Counted apart:** lines of our Sparrows' (`craft.lines`, 8) and calls from the ship (`overhead.most`). They share one list of 16 (`_calls`); no longer than that: `NetHost`, `CallMarks`, `WarMap` and `RoundsPart` hold 16.
+- A far end less than 10 m from the start is a plain click: the crew choose the way, and the line lies over the click. A drag is cut to whole parts of `craft.each` m, one for each Sparrow: what comes back in `CallGuess.Mark` is what is flown. The big bomb
+  has a line of 10 m at its place. A line may move under the same Serial until its run begins: over a marked Rocket bug that walks on, and a plain click's after a dart.
+- `Stage` Marking holds from the order on, also while the load is hung and the Sparrow is on its way: `Lands` is then the rules' estimate. `Of` is the seconds from the smoke to the first burst, never under `craft.smokeLeast`.
+- The bugs' eyes get Load 0, Craft -1, and the width, length and height of a line of plain bombs whatever is flown.
+- **An aircraft's rocket:** its Shot (What 11) and its Blast (What 27) carry the same Body: the aircraft's Number below nought. A cannon's Shots (What 22) too.
+- **Cover and Lift** never have a place in that list: `CoverGuess`, `CoverGiven`, `CoverWhy` and the three of Lift (`Overhead.cs`) are asked before the limit, the man who points and the smoke. They must fill what the guess says whole.
 
 **down (79)**
 - **Fault: a wreck gives no iron back.** `IronBackOf` (`War/BattleSim.War.Wrecks.cs`) asks `RecipeIron` for the three aircraft, which looks in `recipes` only, and they are `makes` (hangar, above). Read the iron of the make with that name.
