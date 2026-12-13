@@ -208,8 +208,9 @@ public sealed partial class BattleSim
     // Bugs and others not walking to a place: the same tries by their steps; then a small bug climbs over the others, and at the end it rests (squads.stallRest) and tries again.
 
     /// <summary>One body's way to its place: the place (GX, GZ), the least way left so far (Best) and the tick it was last bettered (Since), the tick GoTo last looked (Last), the tries,
-    /// how near counts as there in its crowd (Near), and Flags: <see cref="GaveUp"/>, <see cref="NearStall"/>.</summary>
-    private struct Trek { public int Since, Last, Rest; public float GX, GZ, Best, Near, TriedAt; public byte Tries, Flags; }
+    /// how near counts as there in its crowd (Near), and Flags: <see cref="GaveUp"/>, <see cref="NearStall"/>.
+    /// MarkX, MarkZ (v0.3.9): where a crate's carrier was when he had last walked a metre (Headway).</summary>
+    private struct Trek { public int Since, Last, Rest; public float GX, GZ, Best, Near, TriedAt, MarkX, MarkZ; public byte Tries, Flags; }
     private const byte GaveUp = 1, NearStall = 2, Stepped = 4; // Stepped (v0.1.3 review, #34): he took a place on a trench's floor once for this post; not again, so a man held up twice can't swap places for ever
     /// <summary>Each body's <see cref="Trek"/>, by its place in the list. Saved: it remembers how often he has tried.</summary>
     private Trek[] _walk = [];
@@ -251,6 +252,9 @@ public sealed partial class BattleSim
         w.Last = _tick;
         if ((w.Flags & NearStall) != 0 && d < w.Near) return true; // close enough: GoTo says he is there
         if (left < w.Best - 0.5f) { w.Best = left; w.Since = Math.Max(w.Since, _tick); if (w.Tries > 0 && left < w.TriedAt - s.StallClear) w.Tries = 0; return false; } // real headway since the last stall (review): a long march through several crowds starts its tries again (Best only falls, so this can't loop)
+        // v0.3.9: one of a team with a crate, on his way round a wall or a river, comes no nearer for a long while (over 60 m only the straight distance is known): each metre he really walks is headway, so he is
+        // neither turned aside nor made to rest. How long a way round may be is the team's own count (supply.crateRound, War/BattleSim.War.Crates.cs GoingRound).
+        if (IsCarrier(i)) { float mx = b.X - w.MarkX, mz = b.Z - w.MarkZ; if (mx * mx + mz * mz >= 1) { w.MarkX = b.X; w.MarkZ = b.Z; w.Since = Math.Max(w.Since, _tick); w.Tries = 0; return false; } }
         if (_tick < w.Since || (_tick - w.Since) * Dt < s.StallAfter) return false;
         // Held up. Close to his place in a crowd: that is as good as there.
         w.Best = left; w.TriedAt = left; w.Near = s.CloseEnough + s.CloseCrowd * Math.Clamp(CrowdOf(b) / (float)Math.Max(1, s.Most), 0, 1); Count(i, b, false);
