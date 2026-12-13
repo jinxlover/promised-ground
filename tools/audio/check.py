@@ -12,7 +12,7 @@ own source first, a real recording before the model. Results: E:/Dirtside-data/v
 """
 import glob, json, os, re, subprocess, sys
 import numpy as np
-from scipy.signal import resample_poly
+from scipy.signal import butter, resample_poly, sosfiltfilt
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from judge import Judge, ROOT, decode, quiet
 import cut as C
@@ -134,19 +134,51 @@ def c_tone(y, g):
     n = 8192; w = np.hanning(n); k = len(y) // n; S = 10 * np.log10((np.abs(np.fft.rfft(y[:k * n].reshape(k, n) * w, axis=1)) ** 2) + 1e-12); long = max(1, int(10 * SR / n)); A = C.uniform_filter1d(10 ** (S / 10), min(long, k), axis=0)[k // 2] ; A = 10 * np.log10(A)
     around = C.uniform_filter1d(A, 61); f = np.arange(len(A)) * SR / n; i = (f > 900) & (f < 10000); over = (A - around)[i]; near = A[i] > A.max() - 22
     v = np.where(near, over, 0); return None if v.max() < 15 else f"a whine at {f[i][int(np.argmax(v))]:.0f} Hz stands {v.max():.0f} dB out"
-def same(a, b):
-    """How alike two takes are as waves, whatever the delay: 1 is a copy. Also at a little other tape speed."""
-    n = 24000; A = resample_poly(a, 1, 6)[:n * 2]; best = 0
-    for s in (1, 2 ** (1 / 12), 2 ** (-1 / 12), 2 ** (2 / 12), 2 ** (-2 / 12), 2 ** (3 / 12), 2 ** (-3 / 12), 2 ** (4 / 12), 2 ** (-4 / 12)):
-        B = resample_poly(b, 1, 6)[:n * 2]; B = np.interp(np.arange(0, len(B) - 1, s), np.arange(len(B)), B); m = 2 ** int(np.ceil(np.log2(len(A) + len(B))))
-        c = np.fft.irfft(np.fft.rfft(A, m) * np.conj(np.fft.rfft(B, m))); best = max(best, float(np.abs(c).max() / np.sqrt((A ** 2).sum() * (B ** 2).sum() + 1e-12)))
-    return best
-def c_variety(y, v, others):
-    for n, oy, ov in others:
-        s = same(y, oy)
-        if s > .75: return f"a copy of {n} ({s:.2f})"
-        if v is not None and float(v @ ov) > .985 and s > .3: return f"too like {n} ({float(v @ ov):.3f})"
+# Copies. A take is cut into half-second pieces and each is slid over the whole of the other, so a later start, a longer cut or a place deep inside a loop hides nothing.
+LOW, PIECE = 8000, 4000; SPEEDS = [s / 2 for s in range(-6, 7) if s]
+def thin(x, st=0):
+    """At 8 kHz, twice: its upper part, where no two recordings agree by chance, and the whole, where a worn or wavering copy still agrees. st: at another tape speed, semitones."""
+    x = resample_poly(np.asarray(x, np.float64), 1, 6)
+    if st: x = np.interp(np.arange(0, len(x) - 1, 2 ** (st / 12)), np.arange(len(x)), x)
+    x = np.pad(x, (0, max(0, PIECE - len(x)))); band = lambda a: sosfiltfilt(butter(3, [a, 3600], "band", fs=LOW, output="sos"), x); return np.stack([np.diff(band(250), prepend=0), band(60)]).astype(np.float32)
+class Waves:
+    """Sounds laid ready to be compared against, by name."""
+    def __init__(self, j): self.T = j.torch; self.dev = j.dev; self.by = {}
+    def add(self, name, t):
+        T = self.T; m = 2 ** int(np.ceil(np.log2(t.shape[1] + PIECE))); c = np.concatenate([np.zeros((2, 1)), np.cumsum(t.astype(np.float64) ** 2, 1)], 1); e = np.sqrt(np.maximum(c[:, PIECE:] - c[:, :-PIECE], 0)); E = np.full((2, m), np.inf, np.float32)
+        E[:, :e.shape[1]] = np.maximum(e, e.max(1, keepdims=True) * .1 + 1e-9); b = self.by.setdefault(m, ([], [], [])); b[0].append(name); b[1].append(T.fft.rfft(T.from_numpy(t).to(self.dev), m)); b[2].append(T.from_numpy(E).to(self.dev))
+    def copies(self, t, leave=(), bands=2):
+        """Every sound here that holds a piece of this one: [(name, how well the waves agree, seconds into this one, seconds into that one)], the surest first."""
+        T = self.T; out = []; at = np.arange(0, t.shape[1] - PIECE + 1, PIECE // 2); p = np.stack([t[:, i:i + PIECE] for i in at], 1); e = np.sqrt((p ** 2).sum(2)); on = e[1] > e[1].max() * .1; at = at[on] / LOW; p = T.from_numpy(p[:, on] / np.maximum(e[:, on, None], 1e-9)).to(self.dev)
+        for m, (names, Y, E) in self.by.items():
+            F = T.conj(T.fft.rfft(p, m)); k = max(1, 2 ** 26 // (len(at) * m))
+            for i in range(0, len(names), k):
+                y, e = T.stack(Y[i:i + k]), T.stack(E[i:i + k]); r = [[q.cpu().numpy() for q in (T.fft.irfft(y[:, b, None] * F[b][None], m).abs() / e[:, b, None]).max(2)] for b in range(bands)]
+                for q, n in enumerate(names[i:i + k]):
+                    if n in leave: continue
+                    v, w = r[0][0][q], r[0][1][q] / LOW; b = int(v.argmax())
+                    if v[b] > .75: out.append((n, float(v[b]), float(at[b]), float(w[b]))); continue
+                    if bands < 2: continue
+                    v, w = r[1][0][q], r[1][1][q] / LOW; z = np.where(v > .3)[0]      # many pieces that all lie equally far along: one recording, however worn (a steady engine agrees with another all over the place, not in one)
+                    if not len(z): continue
+                    g = max((z[np.abs(w[z] - at[z] - w[c] + at[c]) < .03] for c in z), key=len); b = int(g[v[g].argmax()])
+                    if v[b] > .5 and (len(g) >= max(5, len(z) / 6) or len(g) >= 3 and len(g) >= len(at) / 2): out.append((n, float(v[b]), float(at[b]), float(w[b])))
+        return sorted(out, key=lambda c: -c[1])
+def told(c): return f"a copy of {c[0]} ({c[1]:.2f} at {c[2]:.1f} s, there at {c[3]:.1f} s)"
+def stretch(spec, at, seconds):
+    """Which seconds of its tape a take holds; None for one made of many."""
+    if "@" not in spec or spec.startswith("model/"): return None
+    _, a, b, o = C.parse(spec); return at, at + min(seconds, (b - a) if b and b - a < seconds else seconds, o.get("len", seconds)) * 2 ** (o.get("st", 0) / 12)
+def c_tape(own, others):
+    """own: (tape, its stretch). Two takes may come from one tape, never from the same seconds of it."""
+    for n, tape, r in others:
+        if tape == own[0] and r and own[1] and min(r[1], own[1][1]) - max(r[0], own[1][0]) > .05: return f"the same seconds of {os.path.basename(tape)} as {n}"
     return None
+def old_bank(new):
+    """The bank's other sounds: name and waves."""
+    import concurrent.futures as cf
+    A = HERE_REPO + "/assets/audio/"; f = [e["File"] for e in json.load(open(A + "bank.json", encoding="utf8")) if e["Group"] not in new]
+    with cf.ThreadPoolExecutor(6) as ex: return list(zip(f, ex.map(lambda n: thin(decode(A + n)), f)))
 def c_words(j, v, kind):
     k, above, ok = hear(j, v, kind); return None if ok else f"heard as {above[0]}"
 # Kinds that truly sound alike or share recordings: one may stand nearer to the other without being wrong.
@@ -188,11 +220,16 @@ def store(y, path, g):
     return path, x
 
 def pick(names):
-    """Picks for these groups (all). What other groups already kept still counts against copies."""
+    """Picks for these groups (all), in the recipe's order. What the other groups kept and every older sound in the bank still count against copies."""
     j = Judge(); R = C.read_recipe(); out = ROOT + "picked.json"; trust = {}
     try: P = json.load(open(out, encoding="utf8"))
     except OSError: P = {}
-    across = []
+    waves = Waves(j); tapes = []
+    for n, t in old_bank(R): waves.add(n, t)
+    def keep(n, g, t): waves.add(n, g); tapes.append((n, t["file"], stretch(t["spec"], t["at"], t["seconds"])))
+    for name in P:
+        if name in R and name not in (names or R):
+            for k, t in enumerate(t for t in P[name]["takes"] if t.get("kept")): keep(f"{name}/{t['i']:02d}", thin(decode(next(f for f in [t["path"]] + glob.glob(f"{HERE_REPO}/assets/audio/{name}__{k}.*") if os.path.exists(f)))), t)      # as tried, or as already placed
     for name in names or R:
         g = R[name]; cand = json.load(open(f"{C.TAKES}{name}/cut.json")); kind = g["hear"]; kept, notes = [], []; sure, fair = limits(j, kind); trust[kind] = (round(sure, 2), round(fair, 2))
         for c in cand:
@@ -212,29 +249,34 @@ def pick(names):
         for n in order:
             z, v = n.pop("_")
             if n["bad"] or len(kept) >= g["takes"]: continue
-            w = c_variety(z, v, kept) or c_variety(z, None, [a for a in across if float(v @ a[2]) > .9])
-            if w: n["bad"]["copy"] = w
-            else: kept.append((f"{name}/{n['i']:02d}", z, v)); n["kept"] = True
-        across += kept; P[name] = dict(need=g["takes"], have=len(kept), takes=notes); json.dump(P, open(out, "w", encoding="utf8"), indent=1); j.save()
+            t = thin(z); w = [c_tape((n["file"], stretch(n["spec"], n["at"], n["seconds"])), tapes)] + [told(c) for c in waves.copies(t)[:2]] + [f"too like {m} ({float(v @ o):.3f})" for m, o in kept if float(v @ o) > .985]; w = [q for q in w if q]
+            if not w and not n["spec"].startswith("model/") and len(z) < 6 * SR: w = [f"{told(c)}, {s:+} semitones" for s in SPEEDS for c in waves.copies(thin(z, s), bands=1)[:1]]
+            if w: n["bad"]["copy"] = "; ".join(w)
+            else: kept.append((f"{name}/{n['i']:02d}", v)); n["kept"] = True; keep(kept[-1][0], t, n)
+        P[name] = dict(need=g["takes"], have=len(kept), takes=notes); json.dump(P, open(out, "w", encoding="utf8"), indent=1); j.save()
         print(f"{name}: {len(kept)} of {g['takes']}" + "".join(f"\n    {n['i']:02d} {n['spec'][:46]}: " + "; ".join(f"{k}: {w}" for k, w in n["bad"].items()) for n in notes if n["bad"]), flush=True)
     print("on real recordings of each kind: how often the words are right, and how often the likeness check lets one by (under 0.6 it has no say):", trust)
 
 def prove():
     """Each check has to refuse the file made to fail it, and let a good one by."""
-    j = Judge(); rows = []; G = lambda k, **o: dict(kind=k, seconds=1, level="A", **o); say = lambda n, bad, good: rows.append((n, bad, good)) or print(("ok  " if bad and not good else "FAULT ") + f"{n}: the bad one: {bad}; the good one: {good}", flush=True)
+    A = HERE_REPO + "/assets/audio/"; j = Judge(); rows = []; G = lambda k, **o: dict(kind=k, seconds=1, level="A", **o); say = lambda n, bad, good: rows.append((n, bad, good)) or print(("ok  " if bad and not good else "FAULT ") + f"{n}: the bad one: {bad}; the good one: {good}", flush=True)
     cutof = lambda n, i=0: decode(f"{C.TAKES}{n}/{i:02d}.wav").astype(np.float64); lev = lambda y, l=-20, loop=False: C.press(y * 10 ** ((l - C.lufs(y, loop)) / 20))[0]
     b = lev(cutof("bomb_burst_near")); clipped = np.clip(b * 12, -.8, .8); say("clean: clipped", c_clean(clipped * .8, G("shot")), c_clean(b, G("shot")))
     say("clean: late and cut off", c_clean(np.concatenate([np.zeros(2400), b[:40000]]), G("shot")), c_clean(b, G("shot")))
     say("loudness", c_loud(b * 1.4, G("shot"), -20), c_loud(b, G("shot"), -20))
     hiss = b + np.random.default_rng(1).normal(0, .02, len(b)); say("noise", c_noise(hiss, G("shot"), C.db(.02)), c_noise(b, G("shot"), -75))
-    old = decode("E:/Dirtside-data/wt/v0310-sound/assets/audio/exp_81_body__0.wav").astype(np.float64); say("small speakers: our old 81 mm body", c_reach(C.lp(old, 120, 4), G("shot")), c_reach(b, G("shot")))
-    lp = lev(cutof("sparrow_near"), -20, True); say("loop: ours of 4 s", c_loop(decode("E:/Dirtside-data/wt/v0310-sound/assets/audio/tank_engine_pick__0.wav").astype(np.float64), G("loop")), c_loop(lp, G("loop")))
+    old = decode(A + "exp_81_body__0.wav").astype(np.float64); say("small speakers: our old 81 mm body", c_reach(C.lp(old, 120, 4), G("shot")), c_reach(b, G("shot")))
+    lp = lev(cutof("sparrow_near"), -20, True); say("loop: ours of 4 s", c_loop(decode(A + "tank_engine_pick__0.wav").astype(np.float64), G("loop")), c_loop(lp, G("loop")))
     say("loop: five turns of 4 s", c_loop(np.tile(lp[:4 * SR], 5), G("loop")), c_loop(lp, G("loop")))
     sw = lp * np.linspace(.5, 1, len(lp)); say("loop: louder at its end", c_loop(sw, G("loop")), c_loop(lp, G("loop")))
     wh = lp + .06 * np.sin(2 * np.pi * 3000 * np.arange(len(lp)) / SR); say("whine", c_tone(wh, G("loop")), c_tone(lp, G("loop")))
-    A = "E:/Dirtside-data/wt/v0310-sound/assets/audio/"; t = [decode(f"{A}body_thud_pick__{i}.wav").astype(np.float64) for i in range(5)]; tv = [j.ear(x) for x in t]
-    say("copies: the five body_thud_pick", c_variety(t[1], tv[1], [("take 0", t[0], tv[0])]), c_variety(b, j.ear(b), [("another burst", cutof("bomb_burst_near", 1), j.ear(cutof("bomb_burst_near", 1)))]))
-    r2 = resample_poly(b, 106, 100); say("copies: at another tape speed", c_variety(r2, None, [("itself", b, None)]), c_variety(b, None, [("another", cutof("bomb_burst_near", 2), None)]))
+    t = [decode(f"{A}body_thud_pick__{i}.wav").astype(np.float64) for i in range(5)]
+    def copy(x, y, speeds=(0,)): W = Waves(j); W.add("it", thin(y)); return "; ".join(told(c) for s in speeds for c in W.copies(thin(x, s), bands=1 if s else 2)) or None
+    tape = lambda n, a, l: decode(C.find(n), ss=a, t=l).astype(np.float64)
+    say("copies: the five body_thud_pick", copy(t[0], t[1], SPEEDS), copy(b, cutof("bomb_burst_near", 1), SPEEDS)); say("copies: at another tape speed", copy(resample_poly(b, 1260, 1189), b, SPEEDS), copy(b, cutof("bomb_burst_near", 2), SPEEDS))
+    say("copies: one dive on two tapes, half a second apart", copy(tape("G04-16", 15.8, 5.7), tape("G04-17", 2.5, 5.5)), copy(tape("G04-16", 15.8, 5.7), tape("G04-12", 3, 6.5)))
+    say("copies: a short cut deep inside a long one", copy(tape("G27-01", 11.75, 2.5), tape("G27-01", 7.7, 7)), copy(tape("G27-01", 11.75, 2.5), tape("R22-39", 1.1, 7)))
+    say("copies: the same seconds of a tape", c_tape(("x", (11.75, 14.3)), [("another", "x", (7.7, 14.7))]), c_tape(("x", (11.75, 14.3)), [("another", "x", (7.7, 11.75)), ("a third", "y", (7.7, 14.7))]))
     lorry = decode(C.find("R20-30"), ss=5, t=9).astype(np.float64); p = cutof("sparrow_pass_low"); say("words: a lorry named jet", c_words(j, j.ear(lev(lorry)), "jet"), c_words(j, j.ear(lev(p)), "jet"))
     say("words: a rifle being loaded named explosion", c_words(j, j.ear(lev(decode(glob.glob(ROOT + "ia/SSE_Library_GUNS/GUNMech_Loading a*")[0], t=6).astype(np.float64))), "blast"), c_words(j, j.ear(b), "blast"))
     say("real: a lorry among jets", c_real(j, j.ear(lev(lorry)), "jet", set()), c_real(j, j.ear(lev(p)), "jet", {"G09-14_F-86 Fast Fly By.wav"}))
@@ -253,10 +295,16 @@ def final():
         lv = [C.lufs(y, g["kind"] == "loop") for n, y, _, _ in all_ if n.startswith(e["Group"] + "__")]; w = [c_clean(x, g), c_reach(x, g), c_loop(x, g, e["Group"]), c_tone(x, g), f"{max(lv) - min(lv):.1f} dB apart in its group" if max(lv) - min(lv) > 1 else None, None if abs(len(x) / SR - e["Seconds"]) < .02 else "its length is wrong in the list"]
         w = [q for q in w if q]; bad += bool(w)
         if w: print(e["File"], "; ".join(w), flush=True)
-    for a, (n, x, v, own) in enumerate(all_):
-        if own:
-            for b, (m, y, u, o) in enumerate(all_):
-                if b != a and (b < a or not o) and float(v @ u) > .93 and same(x, y) > .75: print("copies:", n, m, round(same(x, y), 2), flush=True); bad += 1
+    src = json.load(open(A + "sources_v0310.json", encoding="utf8")); rows = [(r["file"], r["from_"][0]["page"] + " " + r["from_"][0]["title"], stretch(r["cut_as"], r["cut_at"], r["seconds"])) for v in src.values() for r in v]
+    for i, r in enumerate(rows):
+        w = c_tape(r[1:], rows[:i])
+        if w: print("copies:", r[0], w, flush=True); bad += 1
+    W = Waves(j); T = {n: thin(x) for n, x, _, _ in all_}; seen = set(); [W.add(n, t) for n, t in T.items()]
+    for n, x, _, own in all_:
+        if not own: continue
+        got = W.copies(T[n], (n,)) + ([c for s in SPEEDS for c in W.copies(thin(x, s), (n,), 1)] if len(x) < 6 * SR else [])
+        for c in got:
+            if frozenset((n, c[0])) not in seen: seen.add(frozenset((n, c[0]))); bad += 1; print("copies:", n, told(c), flush=True)
     j.save(); print(sum(1 for a in all_ if a[3]), "new files looked at,", bad, "with a fault")
 
 if __name__ == "__main__":

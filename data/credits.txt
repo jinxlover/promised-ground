@@ -12,7 +12,7 @@ Aircraft, bombs, fire, steam and metal: the Gold, Red and Sunset Editorial film 
 Single recordings (freesound.org) by Astounded, BrassKnucklesFilms, JovianSounds, kyles, LookIMadeAThing, LukaCafuka, magnuswaker, mpuffenbarger, Nox_Sound, puppetmaster685719, qubodup, spanrucker, surrey_film, Tesseract31246 and wyskoj
 
 # Sounds made with a sound model
-The gunship's and the transport's fans, the Rocket bug and its missile, and a few fires, ropes and rockets: made for this game with Stable Audio 3 Medium, by Stability AI. These are not CC0.
+The gunship's and the transport's fans, the Rocket bug and its missile, and a few ropes and rockets: made for this game with Stable Audio 3 Medium, by Stability AI. These are not CC0.
 
 # Textures and models (CC0, public domain)
 Ground, wood and mud textures: Poly Haven (polyhaven.com)

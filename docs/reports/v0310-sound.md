@@ -55,35 +55,36 @@ To keep the average down, `master` went from 5 to 4.8, and the sounds that now k
 - Nothing in the game uses `pass`, `stepBack` or `Ride` yet. They wait for their sounds.
 - **Left out of this step:** long sounds as Ogg (11) and the "Aircraft" volume slider, which come with the sounds.
 - **Still weak:** the files. A shell in front of you now plays its near version, so the dull ones among those are heard more. In a very heavy fight seen from close up, the limiters for bursts and guns still hold back more than 3 dB about half the time.
-- A group of five takes or fewer now always plays in the same order, because only one take is left to pick. More takes cure it.
+- A group of five takes or fewer played in one fixed order, because only one take was left to pick. Cured after the review: two are always left (`ShuffleBag`). Groups of six and more keep the plan's four.
 
 Build: Release, 0 errors, 18 warnings, as on main. No save or online change. Not started in the game.
 Measuring tools: `E:/Dirtside-data/v0310-sound` (`film.sh`, `probe/`, `measure.py`, film wavs in `before` and `after`).
 
 # Steps 2 to 4: the 88 new sounds
-**All 88 sounds and all 307 takes are made, checked and in the bank: 50.8 MB, 33 minutes.** 271 takes are real recordings, 36 come from the sound model. Nobody has heard one of them. The game was not started, nothing was played. Each one is silent until the aircraft work asks for it.
+**All 88 sounds and all 307 takes are made, checked and in the bank: 49.4 MB, 32 minutes.** 273 takes are real recordings, 34 come from the sound model. Nobody has heard one of them. The game was not started, nothing was played. Each one is silent until the aircraft work asks for it.
 
 | Family | Sounds | Takes | Recorded | Model | MB |
 |---|---|---|---|---|---|
 | Sparrow | 11 | 34 | 34 | 0 | 3.7 |
-| Its loads | 23 | 92 | 88 | 4 | 18.0 |
+| Its loads | 23 | 92 | 90 | 2 | 17.4 |
 | Billygoat | 10 | 29 | 23 | 6 | 3.6 |
 | Lifter Mach 1, ropes, cargo | 12 | 43 | 35 | 8 | 5.8 |
-| Strip and hangars | 6 | 17 | 17 | 0 | 3.7 |
-| Rocket bug and its missile | 10 | 32 | 18 | 14 | 6.2 |
-| Hits, falls, crashes, wrecks | 10 | 38 | 34 | 4 | 8.0 |
+| Strip and hangars | 6 | 17 | 17 | 0 | 3.5 |
+| Rocket bug and its missile | 10 | 32 | 18 | 14 | 6.3 |
+| Hits, falls, crashes, wrecks | 10 | 38 | 34 | 4 | 7.3 |
 | Radio | 6 | 22 | 22 | 0 | 1.8 |
 
-**From the model** (Stable Audio 3 Medium, 232 tries): the start and near fans of the Billygoat and the Lifter; the fans falling; the bug idle and rearing up; its missile flying and burning out; 2 of 5 rope slides, 2 of 5 fire bombs, 2 of 3 rockets in flight. Most began from a real recording. The plan wanted the model for `rope_out` and `aabug_grow` too, but there real ones passed.
+**From the model** (Stable Audio 3 Medium, 232 tries): the start and near fans of the Billygoat and the Lifter; the fans falling; the bug idle and rearing up; its missile flying and burning out; 2 of 5 rope slides, 2 of 3 rockets in flight. Most began from a real recording. The plan wanted the model for `rope_out` and `aabug_grow` too, but there real ones passed.
 
 Sources: 1,537 film-studio recordings fetched from archive.org (CC0, each checked against its md5) and 46 Freesound previews (each page read: CC0 1.0). Titles that name a film, a series or a studio were never fetched. 33 takes have one added layer, at least 8 dB under the recording, only where the plan's table names it. The small-bomb takes lay 24 recorded bursts one after another, as the plan asks.
 
 ## The checks
-- **Each was first given a file it must refuse:** clipped, late, hissing, muddy, our own 4-second engine loop, a loop that repeats, a loop that jumps, a whine, the five copies of one thud, a lorry called a jet. All 14 checks in use refused theirs and let a good one by.
+- **Each was first given a file it must refuse:** clipped, late, hissing, muddy, our own 4-second engine loop, a loop that repeats, a loop that jumps, a whine, the five copies of one thud, a lorry called a jet. All 17 checks in use refused theirs and let a good one by.
 - **The two judges can't tell the owner's yes from his no** (197 votes: 0.49 to 0.63; 0.5 is a coin toss, the plan asks 0.65). So they only refuse, and never rank by taste.
 - **Thrown out:** Audiobox's mark. It gave a muffled or hissing burst the same mark as the clean one. CLAP has no say over a kind of sound where it fails on real recordings more than four times in ten: steam, ratchets, tools, the missile.
-- **782 candidates were cut, 286 refused:** heard as something else or nearer to another kind of recording (most), a bad loop (about 40), hiss (about 30), clipped or cut off (about 20), copies. Found that way: a "constant jet noise" tape that is a 4.4-second loop, and several tapes that are one recording under two numbers.
-- **Last look:** all 307 stored files measured again as the game reads them, and against the whole bank for copies: no fault.
+- **828 candidates were cut, 307 refused:** heard as something else or nearer to another kind of recording (most), a bad loop (about 40), hiss (about 30), clipped or cut off (about 20), copies. Found that way: a "constant jet noise" tape that is a 4.4-second loop, and several tapes that are one recording under two numbers.
+- **Copies, done again after the review.** The first check looked at the first seconds only, and only when the judge already found two sounds alike. It let more than 40 pairs by, and the line here that said "no fault" was wrong. Now every take is cut into half-second pieces and each is slid over the whole of every other sound in the bank, at 13 tape speeds for the short ones; and no two takes may hold the same seconds of one tape. It was first made to refuse five known copies, the two dives among them.
+- **Last look:** all 307 stored files measured again as the game reads them, and against the whole bank: no fault.
 
 ## In a fight
 Ten scenes through the game's own mixer, with and without the new sounds, written to wavs (`E:/Dirtside-data/v0310-sound/air`).
@@ -93,16 +94,18 @@ Ten scenes through the game's own mixer, with and without the new sounds, writte
 - **The Lifter's pass does not reach the 6 dB:** 5.4 at most over a whole fight. It is mostly low. It will be felt more than heard.
 
 ## Loading
-Sounds of 6 s and longer (113 files) are Ogg, unpacked once on spare threads: the bank reads in 3.3 s and the last long one is ready 2.6 s later, measured on a busy PC. Until then a long sound is silence of the right length. The bank now takes 250 MB of memory (85 before). Nothing is made per sound or per tick.
+Sounds of 6 s and longer (114 files) are Ogg, unpacked once on spare threads: the bank reads in 3.3 s and the last long one is ready 2.6 s later, measured on a busy PC. Until then a long sound is silence of the right length. The bank now takes 250 MB of memory (85 before). Nothing is made per sound or per tick.
 A looped Ogg carries a tenth of a second of its other end at each side, because Ogg spoils a file's two ends; `SoundBank` trims it and blends the join.
 
 ## Weakest, for the owner's ears first
 - `sparrow_hurt` is a car and a lorry misfiring, and all four `sparrow_fall` are propeller planes diving, as the plan named. Nobody recorded a jet coughing or falling.
 - `aabug_idle`, first take: more a crackle than a breath.
 - `aamissile_near` and `_far`: the insect's buzz is clear, the rocket in it is thin.
-- `fire_bomb_near`: the napalm recording the plan named first was refused; the takes are lighter whooshes, two of them the model's.
+- `fire_bomb_near`: the napalm recording the plan named first was refused; the takes are lighter: three torches or fire bottles, one flame thrower, one gas jet. All recorded now.
 - `clinker_drop`, `lifter_touch`: scrap metal and a man falling on a car bonnet standing in for clinker and skids.
 - `rope_out`: a parachute's snap and a whip, not a rope.
+- `aabug_grow` is now three stretches of one rubber plunger, and one `aabug_death` is the same plunger.
+- `sparrow_fall`, last take: cut from two biplanes in a dogfight.
 
 ## For the wiring
 75 rows at the end of `"sounds"` in `data/audio.json`. Near and far sit in one row: `sparrow_engine`, `billygoat_engine`, `lifter_engine`, `cannon_air`, `chin_gun`, `bomb_burst`, `bomblets`, `fire_bomb`, `rocket_burst`, `big_bomb`, `aa_burst`, `craft_crash`, `aamissile_fly`. Every other row has its sound's own name from the plan.
@@ -113,7 +116,14 @@ A looped Ogg carries a tenth of a second of its other end at each side, because 
 - **Left for the wiring:** the player's "Aircraft" volume slider, which would do nothing yet.
 - Levels: change `loud` in `tools/audio/place.py`, then `place.py rows`.
 
+## Fixed after the review
+- **32 takes cut afresh** in 22 sounds, because they were the same recording as another take or as an older sound of ours. The review named 6 pairs; the new check found more: `fire_bomb_near`, `earth_rain`, `rocket_burst_near`, `cannon_air_far`, `chin_gun_near` and `_far`, `billygoat_idle`, `lifter_ramp`, `bomb_fall`, `big_bomb_thud`, `aamissile_pass`, `bomblets_far`. Still 88 sounds and 307 takes.
+- **The smoke load's sound is now `smoke_load_pop`.** Its old name, `smoke_pop`, was already an older sound of ours, which it had overwritten. That file and its row are back as they were. The plan (16, 5) still says `smoke_pop`: the wiring must ask for `smoke_load_pop`.
+- `cooldown` now works for interface sounds: `radio_open` and `radio_urgent` asked for again within 2 s play nothing and don't push the battle down again. `max` did nothing on the six radio rows and is gone from them.
+- `aa_burst_far` no longer ends in 1.2 s of silence.
+
 ## Before release
+- The pull request has to quote the owner's words of 12 December ("Go find a better sound pipeline and make the sounds and put them in without me checking"): the reviewer on GitHub is told "no new sounds" (`.github/scripts/claude_review.py`, line 27).
 - The itch.io page has to say the game holds AI-made sounds.
 - The downloads (10.6 GB, `E:/Dirtside-data/v0310-sound/ia`) can go after release; `fetch.py` gets them again.
 - `tools/release_needs.txt` names all 307 files. Player credits: `data/credits.txt`. Every take's source: `assets/CREDITS.md` and `assets/audio/sources_v0310.json`.

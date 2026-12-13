@@ -621,9 +621,10 @@ assets/audio/rope_slide__1.wav
 assets/audio/rope_slide__2.wav
 assets/audio/rope_slide__3.wav
 assets/audio/rope_slide__4.wav
-assets/audio/smoke_pop__1.wav
-assets/audio/smoke_pop__2.wav
-assets/audio/smoke_pop__3.wav
+assets/audio/smoke_load_pop__0.wav
+assets/audio/smoke_load_pop__1.wav
+assets/audio/smoke_load_pop__2.wav
+assets/audio/smoke_load_pop__3.wav
 assets/audio/smoke_run__0.ogg
 assets/audio/smoke_run__1.ogg
 assets/audio/sparrow_climb__0.ogg
@@ -633,7 +634,7 @@ assets/audio/sparrow_climb__3.ogg
 assets/audio/sparrow_fall__0.ogg
 assets/audio/sparrow_fall__1.ogg
 assets/audio/sparrow_fall__2.wav
-assets/audio/sparrow_fall__3.wav
+assets/audio/sparrow_fall__3.ogg
 assets/audio/sparrow_far__0.ogg
 assets/audio/sparrow_far__1.ogg
 assets/audio/sparrow_hurt__0.ogg

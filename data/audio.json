@@ -717,7 +717,7 @@
     "bomblets": {"takes": "bomblets_near", "far": "bomblets_far", "cat": "explosions", "db": -7, "nearEnd": 120, "farFull": 500, "ref": 35, "pitch": 0.5, "vol": 1.0, "max": 4, "class": 1},
     "fire_bomb": {"takes": "fire_bomb_near", "far": "fire_bomb_far", "cat": "explosions", "db": -7, "nearEnd": 120, "farFull": 500, "ref": 35, "pitch": 0.5, "vol": 1.0, "max": 6, "class": 1},
     "fire_strip": {"takes": "fire_strip", "cat": "fire", "db": -11, "ref": 15, "loop": true},
-    "smoke_pop": {"takes": "smoke_pop", "cat": "explosions", "db": -6, "ref": 12, "pitch": 0.5, "vol": 1.0, "max": 6, "class": 2},
+    "smoke_load_pop": {"takes": "smoke_load_pop", "cat": "explosions", "db": -6, "ref": 12, "pitch": 0.5, "vol": 1.0, "max": 6, "class": 2},
     "clinker_drop": {"takes": "clinker_drop", "cat": "debris", "db": -12, "ref": 25, "pitch": 0.5, "vol": 1.0, "max": 4, "class": 2},
     "smoke_run": {"takes": "smoke_run", "cat": "fire", "db": -17, "ref": 10, "loop": true},
     "rocket_leave": {"takes": "rocket_leave", "cat": "weapons", "db": -16, "ref": 25, "pitch": 0.5, "vol": 1.0, "max": 6, "class": 1},
@@ -768,12 +768,12 @@
     "craft_crash": {"takes": "craft_crash_near", "far": "craft_crash_far", "cat": "explosions", "db": -4, "nearEnd": 120, "farFull": 500, "ref": 50, "pitch": 0.5, "vol": 1.0, "max": 3, "class": 1},
     "wreck_burn": {"takes": "wreck_burn", "cat": "fire", "db": -12, "ref": 12, "loop": true},
     "wreck_settle": {"takes": "wreck_settle", "cat": "debris", "db": -18, "ref": 6, "pitch": 0.5, "vol": 1.0, "max": 3, "class": 4},
-    "radio_open": {"takes": "radio_open", "cat": "ui", "db": -8, "pitch": 0.2, "vol": 0.5, "max": 2, "class": 0, "stepBack": true, "cooldown": 2},
-    "radio_close": {"takes": "radio_close", "cat": "ui", "db": -12, "pitch": 0.2, "vol": 0.5, "max": 2, "class": 0},
-    "radio_bed": {"takes": "radio_bed", "cat": "ui", "db": -20, "pitch": 0.2, "vol": 0.5, "max": 1, "class": 0},
-    "radio_urgent": {"takes": "radio_urgent", "cat": "ui", "db": -6, "pitch": 0.2, "vol": 0.5, "max": 2, "class": 0, "stepBack": true, "cooldown": 2},
-    "radio_yes": {"takes": "radio_yes", "cat": "ui", "db": -10, "pitch": 0.2, "vol": 0.5, "max": 2, "class": 0},
-    "radio_no": {"takes": "radio_no", "cat": "ui", "db": -10, "pitch": 0.2, "vol": 0.5, "max": 2, "class": 0}
+    "radio_open": {"takes": "radio_open", "cat": "ui", "db": -8, "pitch": 0.2, "vol": 0.5, "class": 0, "stepBack": true, "cooldown": 2},
+    "radio_close": {"takes": "radio_close", "cat": "ui", "db": -12, "pitch": 0.2, "vol": 0.5, "class": 0},
+    "radio_bed": {"takes": "radio_bed", "cat": "ui", "db": -20, "pitch": 0.2, "vol": 0.5, "class": 0},
+    "radio_urgent": {"takes": "radio_urgent", "cat": "ui", "db": -6, "pitch": 0.2, "vol": 0.5, "class": 0, "stepBack": true, "cooldown": 2},
+    "radio_yes": {"takes": "radio_yes", "cat": "ui", "db": -10, "pitch": 0.2, "vol": 0.5, "class": 0},
+    "radio_no": {"takes": "radio_no", "cat": "ui", "db": -10, "pitch": 0.2, "vol": 0.5, "class": 0}
   },
   "scene": {
     "_": "The film viewer's sounds (scene timeline, --audio-mix). Weapons by weapon id, launchers and main guns, munitions' blasts, vehicles' engine and running gear.",

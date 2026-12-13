@@ -26,7 +26,7 @@ ROWS = {
  "cannon_air": dict(takes="cannon_air_near", far="cannon_air_far", cat="weapons", loud=-23, ref=40, max=6, **G, **{"class": 1}), "cannon_strikes": dict(cat="debris", loud=-26, ref=15, max=6),
  "bomb_release": dict(cat="debris", loud=-36, ref=8, max=6, **{"class": 3}), "bomb_fall": dict(cat="weapons", loud=-28, ref=30, max=4), "bomb_burst": dict(takes="bomb_burst_near", far="bomb_burst_far", cat="explosions", loud=-21, ref=35, max=8, **A, **{"class": 1}),
  "bomblets": dict(takes="bomblets_near", far="bomblets_far", cat="explosions", loud=-21, ref=35, max=4, **A, **{"class": 1}), "fire_bomb": dict(takes="fire_bomb_near", far="fire_bomb_far", cat="explosions", loud=-21, ref=35, max=6, **A, **{"class": 1}),
- "fire_strip": dict(cat="fire", loud=-29, ref=15), "smoke_pop": dict(cat="explosions", loud=-28, ref=12, max=6), "clinker_drop": dict(cat="debris", loud=-27, ref=25, max=4), "smoke_run": dict(cat="fire", loud=-37, ref=10),
+ "fire_strip": dict(cat="fire", loud=-29, ref=15), "smoke_load_pop": dict(cat="explosions", loud=-28, ref=12, max=6), "clinker_drop": dict(cat="debris", loud=-27, ref=25, max=4), "smoke_run": dict(cat="fire", loud=-37, ref=10),
  "rocket_leave": dict(cat="weapons", loud=-25, ref=25, max=6, **{"class": 1}), "rocket_fly": dict(cat="weapons", loud=-29, ref=25, fadeOut=0.15), "rocket_burst": dict(takes="rocket_burst_near", far="rocket_burst_far", cat="explosions", loud=-21, ref=30, max=8, **A, **{"class": 1}),
  "big_bomb_thud": dict(cat="debris", loud=-27, ref=15, max=2, **{"class": 1}), "big_bomb": dict(takes="big_bomb_near", far="big_bomb_far", cat="explosions", loud=-16, ref=120, max=2, nearEnd=200, farFull=700, **{"class": 1}), "earth_rain": dict(cat="debris", loud=-32, ref=15, max=4, **{"class": 3}),
  "billygoat_engine": dict(takes="billygoat_near", far="billygoat_far", cat="aircraft", loud=-33, ref=45, **B), "billygoat_idle": dict(cat="aircraft", loud=-32, ref=20), "billygoat_start": dict(cat="aircraft", loud=-30, ref=25, max=4),
@@ -43,8 +43,8 @@ ROWS = {
  "aa_burst": dict(takes="aa_burst_near", far="aa_burst_far", cat="explosions", loud=-19, ref=45, max=4, **A, **{"class": 1}), "craft_hit": dict(cat="debris", loud=-23, ref=30, max=4, **{"class": 1}), "craft_burn": dict(cat="fire", loud=-27, ref=30),
  "sparrow_fall": dict(cat="aircraft", loud=-23, ref=60, max=3, **{"class": 1}), "fans_fall": dict(cat="aircraft", loud=-23, ref=60, max=3, **{"class": 1}), "craft_crash": dict(takes="craft_crash_near", far="craft_crash_far", cat="explosions", loud=-18, ref=50, max=3, **A, **{"class": 1}),
  "wreck_burn": dict(cat="fire", loud=-30, ref=12), "wreck_settle": dict(cat="debris", loud=-38, ref=6, max=3, **{"class": 4}),
- "radio_open": dict(cat="ui", loud=-36, max=2, stepBack=True, cooldown=2, **{"class": 0}), "radio_close": dict(cat="ui", loud=-40, max=2, **{"class": 0}), "radio_bed": dict(cat="ui", loud=-48, max=1, **{"class": 0}), "radio_urgent": dict(cat="ui", loud=-34, max=2, stepBack=True, cooldown=2, **{"class": 0}),
- "radio_yes": dict(cat="ui", loud=-38, max=2, **{"class": 0}), "radio_no": dict(cat="ui", loud=-38, max=2, **{"class": 0}),
+ "radio_open": dict(cat="ui", loud=-36, stepBack=True, cooldown=2, **{"class": 0}), "radio_close": dict(cat="ui", loud=-40, **{"class": 0}), "radio_bed": dict(cat="ui", loud=-48, **{"class": 0}), "radio_urgent": dict(cat="ui", loud=-34, stepBack=True, cooldown=2, **{"class": 0}),
+ "radio_yes": dict(cat="ui", loud=-38, **{"class": 0}), "radio_no": dict(cat="ui", loud=-38, **{"class": 0}),
 }
 ORDER = ["takes", "far", "cat", "db", "nearEnd", "farFull", "ref", "pitch", "vol", "max", "class", "loop", "pass", "stepBack", "fadeOut", "cooldown", "mustPlay"]
 

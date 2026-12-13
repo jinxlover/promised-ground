@@ -57,4 +57,6 @@ Learned on the way:
 - **Neither judge knows the owner's taste** (197 votes: 0.49 to 0.63, where 0.5 is a coin toss). They only refuse. Audiobox didn't even notice muffling or hiss, so it has no say.
 - **CLAP answers to exact words.** "jet engine" is right for 95 in 100 real jets, "a jet plane flying by" for none. Try the words on real recordings first.
 - "Is it nearer to its own kind than to any other?" works. "Is it as near as real ones are to each other?" refused real jets.
+- **Copies hide.** Tapes repeat one recording inside themselves and under other numbers, a layer can be another sound's main recording, and our older sounds used some of the same Freesound files. `pick` compares with everything, but run `final` after `place.py`: it looks both ways.
+- **Look for a sound's name in `bank.json` before giving it to a new one.** `place.py` replaces the files of every name in the recipe.
 - **Ogg spoils a file's two ends.** A loop carries 0.1 s of its other end at each, and `SoundBank` trims it off.
