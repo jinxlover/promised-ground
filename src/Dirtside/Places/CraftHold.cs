@@ -40,6 +40,7 @@ public sealed partial class PlacesPart
     /// all: the lights are few, and a spotlight's counts among them.</summary>
     private void CraftLamp(LiveContext c, float dark)
     {
+        if (dark > 0.1f && AirPart.Current?.Fire is { Number: > 0 } fire) _lights.Add((fire.At, 0.45f * fire.Hard * dark, 6, LightFire)); // and the fire in one engine, the nearest to the middle of the view
         if (AirPart.Current is not { } air || air.Lamp is not { Number: > 0 } lamp || (c.Sim as IChanging)?.Data is not { } d || dark < d.Cover.Dark || lamp.Way.Y > -0.03f) return; var far = d.Cover.Reach; var spot = lamp.At;
         // Down to where it meets the land: the fall there is measured again from the land under the last guess.
         for (var i = 0; i < 4; i++) { var t = Math.Clamp((lamp.At.Y - c.Sim.Ground(spot.X + c.OriginX, spot.Z + c.OriginZ)) / -lamp.Way.Y, 0, far); spot = lamp.At + lamp.Way * t; }

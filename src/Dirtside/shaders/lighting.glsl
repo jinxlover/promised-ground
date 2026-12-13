@@ -157,6 +157,7 @@ layout(set = 0, binding = 0) uniform FrameUniforms
     vec4 lookWalls;           // places track (Render/LookSlots.Walls.cs)
     vec4 lookShore;           // shore track (Render/LookSlots.Shore.cs)
     vec4 lookShore2;          // shore track
+    vec4 craftWind[4];        // v0.3.10 (v0310-picture; Render/CraftWind.cs): the air under our aircraft's fans: xy its place (x and z), z 1 / its reach (m), w how strong 0..1; the first with w 0 ends them
 } frame;
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow shadowMapCompare;

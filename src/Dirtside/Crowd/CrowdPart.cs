@@ -576,7 +576,7 @@ public sealed unsafe partial class CrowdPart : ILivePart
         else if (human && b.Act == Act.Idle && !b.Asleep && kind.Poses is not null && b.Role is not (RoleCrew or RoleHand or RoleDriver))
         {
             var row = b.Where == 5 && b.By >= 0 && _rowOf is { } rows && b.By < rows.Length ? rows[b.By] : _idles.Row(b.Where, null, null);
-            var pick = IdleLooks.Pick(_idles, row, s.Born, b.Slot, _c.Sim.Tick, s.Scout); pose = (int)pick.Pose; s.Glasses = pick.Glasses; s.Drift = fresh ? pick.Yaw : s.Drift + (pick.Yaw - s.Drift) * 0.06f;
+            var pick = IdleLooks.Pick(_idles, row, s.Born, b.Slot, _c.Sim.Tick, s.Scout); pose = (int)pick.Pose; s.Glasses = pick.Glasses; var (off, soon) = LooksAfter(b, pick); s.Drift = fresh ? pick.Yaw : s.Drift + (off - s.Drift) * soon; /* v0.3.10 (v0310-picture): after an aircraft that flies by (CrowdAboard.cs) */
         }
         else s.Drift *= 0.8f;
         // Where it stands.

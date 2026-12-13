@@ -21,6 +21,14 @@ public sealed partial class CrowdPart
     /// <summary>His aircraft is about to pass through the commander's eye and is thinned out: nobody is left hanging in the air.</summary>
     private static bool Thinned(in Slot s) => s.Flies != 0 && AirPart.Current is { } air && air.HullOf(s.Flies, out var h) && h.Fades;
 
+    /// <summary>The way an idle man looks off his post, and how soon he turns there: after one of our aircraft that flies by near him (planet.json look.craft looksUp), as far as he can without giving up his post; else as his
+    /// idling has it. Not while he looks through his glasses.</summary>
+    private (float Off, float Soon) LooksAfter(in BodyView b, in IdlePick pick)
+    {
+        if (pick.Glasses || AirPart.Current is not { } air || (_c.Sim as Dirtside.Sim.Battle.IChanging)?.Data.Look is not { } look || !air.Passes(b.X, b.Z, look.Craft.LooksUp, out var way)) return (pick.Yaw, 0.06f); var off = MathF.IEEERemainder(way - b.Yaw, MathF.Tau);
+        return MathF.Abs(off) < 2.4f ? (Math.Clamp(off, -1, 1), 0.14f) : (pick.Yaw, 0.06f); // behind him: he only hears it
+    }
+
     /// <summary>For a stretcher or a crate in the hold: the aircraft body <paramref name="id"/> is aboard, and his place in its frame. False: he isn't in one that is drawn.</summary>
     public bool AboardNow(int id, out AirPart.Hull hull, out Vector3 at)
     {
