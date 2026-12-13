@@ -8,7 +8,7 @@ What men say about aircraft: situations A1 to A7, and the sergeant who asks for 
 ## Who says what, and when
 | | When it is said | Who |
 |---|---|---|
-| **A1** | From the smoke on, until the first burst. Once each for a strike: the sergeant near the line, somebody inside it, and somebody as it comes in (the last 5 s, or the Sparrow in its run) | Men on the line or within 40 m of its edge, never the one who pointed it out |
+| **A1** | From the smoke on, until the first burst. Once each for a strike: the sergeant near the line, somebody inside it, and somebody as it comes in (the last 5 s, or the Sparrow in its run) | Men inside it (as far round it as ours run clear) or within 40 m of that, never the one who pointed it out |
 | **A2** | Below | The sergeant in `AskNow`, then a man within 12 m |
 | **A3** | 3 s after the last burst, by what our side saw: who died of it, how many were there before and are there now. One of ours died: "Some of ours were there." and nothing else | Men within 80 m |
 | **A4** | It reaches its circle, comes back to it, fires, goes home with its gun empty, is hit | A Billygoat's crew, over men of ours |
@@ -21,7 +21,7 @@ What men say about aircraft: situations A1 to A7, and the sergeant who asks for 
 |---|---|
 | None, Over | Nothing |
 | Asking | The words for what he asks, as soon as he is in view and there is room. 12 s after that once more, by him or by a steady man ("Ask them for aircraft."). Never a third time, also not after zooming out and in |
-| Sent, Answered | "They're sending one.", within 2 s of the player's click, if we were looking. Then one more at most while it is on its way: "Right there. All of it." only if bombs were sent |
+| Sent, Answered | "They're sending one.", within 2 s of the player's click, if we were looking. Still asking when you click: those words give way to it. Then one more at most while it is on its way: "Right there. All of it." only if bombs were sent |
 | Any, with him dead, down, out of the squad or out of view | Nothing |
 
 **What else our men see**

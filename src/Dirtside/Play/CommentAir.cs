@@ -30,9 +30,9 @@ public sealed partial class CommentPart
     private enum Whose : byte { Anyone, Sergeants, GroundCrew }
 
     private const int MostFliers = 64, MostStrikes = 16, MostSorties = 8, Four = 4; private const byte FlightBombBurst = 15, CraftShellBurst = 22, SmokeCanBurst = 26, BigBombBurst = 28; // BattleSim's munitions
-    // Metres. LooksOver: a strike this near the middle of the view has all its bugs looked over (CommentWatch's squares). CrashReach: a wreck this near where one vanished is its own. InTheAir: higher than that it flew.
+    // Metres. LooksOver: a strike that lies within this of the middle of the view has all its bugs looked over (CommentWatch's squares). CrashReach: a wreck this near where one vanished is its own. InTheAir: higher than that it flew. FetchReach: a lifter this near where it was told to come down has come down there.
     // RoofFront: how far before its middle a hangar's roof ends (its model). Edge: a little past a strike's mark.
-    private const float LooksOver = 200, CrashReach = 80, InTheAir = 5, RoofFront = 4.3f, Edge = 4;
+    private const float LooksOver = 250, CrashReach = 80, InTheAir = 5, FetchReach = 20, RoofFront = 4.3f, Edge = 4;
     private static readonly int Rocketeer = CommentLines.BugOf("bug_snuffer"); private static readonly float[] FirstTall = [3.8f, 3.4f, 4.2f]; private static readonly BattleData.AsksData FirstAsks = new();
 
     private readonly Flier[] _fliers = new Flier[MostFliers]; private readonly Strike[] _strikes = new Strike[MostStrikes]; private readonly CallNow[] _callsNow = new CallNow[MostStrikes]; private readonly WreckView[] _wrecksNow = new WreckView[256];
@@ -107,8 +107,8 @@ public sealed partial class CommentPart
         }
     }
     private static bool Open(CraftDoing doing, float doors) => doing == CraftDoing.Landed && doors >= 0.5f;
-    /// <summary>A lifter on a trip stands nearer to where it fetches the men than to where it brings them.</summary>
-    private static bool Fetches(in CraftView a) => Vector2.DistanceSquared(new(a.ToX, a.ToZ), new(a.TaskX, a.TaskZ)) < Vector2.DistanceSquared(new(a.ToX, a.ToZ), new(a.TaskToX, a.TaskToZ));
+    /// <summary>A lifter on a trip stands where it fetches the men, not where it brings them, and not at home with them.</summary>
+    private static bool Fetches(in CraftView a) => Within(a.ToX, a.ToZ, a.TaskX, a.TaskZ, FetchReach) && Vector2.DistanceSquared(new(a.ToX, a.ToZ), new(a.TaskX, a.TaskZ)) < Vector2.DistanceSquared(new(a.ToX, a.ToZ), new(a.TaskToX, a.TaskToZ));
 
     /// <summary>What its hangar's men do to the aircraft of this bay.</summary>
     private void InBay(in BayNow b, int look, BattleData.CommentsLook k)
@@ -162,7 +162,7 @@ public sealed partial class CommentPart
         }
     }
     private int StrikeOf(int serial) { for (var i = 0; i < _strikes.Length; i++) if (_strikes[i].Serial == serial) return i; return -1; }
-    private bool LooksAt(in LandMark m) => MathF.Abs(m.Mid.X - _at.X) < LooksOver && MathF.Abs(m.Mid.Y - _at.Y) < LooksOver;
+    private bool LooksAt(in LandMark m) { var half = (m.Wide + m.Deep) / 2; return MathF.Abs(m.Mid.X - _at.X) + half < LooksOver && MathF.Abs(m.Mid.Y - _at.Y) + half < LooksOver; }
     private int BugsOn(in LandMark m) { var n = 0; for (var b = 0; b < _watch.BugsN; b++) if (m.Holds(new(_watch.BugX[b], _watch.BugZ[b]), Edge)) n++; return n; }
 
     /// <summary>Who dies of a strike: the hit just before a death says who was struck, the burst before that by what. Fire kills later, so whoever dies on ground set alight counts too.</summary>
@@ -226,11 +226,14 @@ public sealed partial class CommentPart
         if (_askStep != AskStep.More && he.Fit)
         {
             var says = Bit(_askStep == AskStep.Sent ? TalkWhen.Sent : _ask.What switch { AskWhat.Smoke => TalkWhen.AskSmoke, AskWhat.Billygoat => TalkWhen.AskBillygoat, AskWhat.Wounded => TalkWhen.AskWounded, AskWhat.Rounds => TalkWhen.AskRounds, _ => TalkWhen.AskBombs });
-            Want(q with { True = says, Must = says, Is = Talker.Sergeant /* also who has only just taken over */ }, _askMan, _askStep == AskStep.Again && _askMates ? 3 : 0, c, k);
+            if (_askStep == AskStep.Sent) AskEnds(he.Squad); Want(q with { True = says, Must = says, Is = Talker.Sergeant /* also who has only just taken over */ }, _askMan, _askStep == AskStep.Again && _askMates ? 3 : 0, c, k);
         }
         if (_askStep == AskStep.Again) Men(c, q with { True = Bit(TalkWhen.Asking), Must = Bit(TalkWhen.Asking) }, at, k.AskNear, Whose.Anyone, k, not: he.Id, rank: _askMates ? 0 : 1);
         else if (_askStep == AskStep.More) Men(c, q with { True = Bit(TalkWhen.OnItsWay) | (_askBombs ? Bit(TalkWhen.SentBombs) : 0) }, at, k.AskNear, Whose.Anyone, k, not: he.Id);
     }
+
+    /// <summary>The player sent it while the sergeant was still asking: those words go (after their first second), or the answer would come too late to be said. The bubble goes in the next frame; he is offered again at the next look.</summary>
+    private void AskEnds(int squad) { var n = 0; for (var i = 0; i < _liveN; i++) if (_live[i] is { Importance: 0 } l && l.Squad == squad && _now - l.Since >= Cut) continue; else _live[n++] = _live[i]; Array.Clear(_live, n, _liveN - n); _liveN = n; }
 
     /// <summary>Somebody's words show: what may be said once is said.</summary>
     partial void AirSaid(in Cue q)
@@ -276,7 +279,7 @@ public sealed partial class CommentPart
     /// <summary>A1: from the smoke on. Once each for a line: the sergeant near it, whoever is inside it, and somebody as it comes in.</summary>
     private void UnderStrike(PlayContext c, ReadOnlySpan<CraftView> craft, ref Strike s, BattleData.CommentsLook k)
     {
-        if (!Allows(Talk.StrikeComing, k)) return; var q = About(Talk.StrikeComing, k); q.Building = s.Serial; q.X = s.Mark.Mid.X; q.Z = s.Mark.Mid.Y; var inside = k.OwnFire; var near = inside + k.StrikeNear;
+        if (!Allows(Talk.StrikeComing, k)) return; var q = About(Talk.StrikeComing, k); q.Building = s.Serial; q.X = s.Mark.Mid.X; q.Z = s.Mark.Mid.Y; var inside = MathF.Max(k.OwnFire, c.Battle is IChanging { Data: { } d } && (int)s.Load - 1 is >= 0 and var row && row < d.CraftLoads.Length ? d.CraftLoads[row].Danger : 0) /* as far as ours run clear of it */; var near = inside + k.StrikeNear;
         if (!s.InSaid) { var run = q with { True = Bit(TalkWhen.InStrike), Must = Bit(TalkWhen.InStrike) }; Men(c, run, s.Mark, -1, inside, Whose.Sergeants, k, s.Pointer); Men(c, run, s.Mark, -1, inside, Whose.Anyone, k, s.Pointer, rank: 3); }
         if (!s.SmokeSaid) Men(c, q, s.Mark, inside, near, Whose.Sergeants, k, s.Pointer); if (s.SoonSaid) return;
         if (s.Lands <= k.StrikeSoon) Men(c, q with { True = Bit(TalkWhen.StrikeSoon), Must = Bit(TalkWhen.StrikeSoon) }, s.Mark, -1, near, Whose.Anyone, k, s.Pointer);
@@ -311,7 +314,7 @@ public sealed partial class CommentPart
         if (!Allows(Talk.Incoming, k)) return; var n = c.Battle.CopyRounds(_rounds); var speed = MathF.Max(0.25f, c.Speed);
         for (var i = 0; i < n; i++)
         {
-            ref readonly var r = ref _rounds[i]; if (r.Kind != RoundKind.Dart || r.Lands <= r.Left || !Within((float)r.FromX, (float)r.FromZ, _at.X, _at.Y, 2 * LooksOver) || !c.War!.WatchedAt((float)r.FromX, (float)r.FromZ)) continue;
+            ref readonly var r = ref _rounds[i]; if (r.Kind != RoundKind.Dart || r.Lands <= r.Left || !Within((float)r.FromX, (float)r.FromZ, _at.X, _at.Y, LooksOver) || !c.War!.WatchedAt((float)r.FromX, (float)r.FromZ)) continue;
             var leg = r.Lands - r.Left; var sinks = (r.FromY - r.ToY) / leg; if (sinks < 1) continue; var left = (r.FromY - c.Battle.Ground(r.ToX, r.ToZ)) / sinks; if (left / speed < k.RoundTo || left / speed > k.RoundFrom) continue; // its leg is the quarter second it flies next
             float x = (float)(r.FromX + (r.ToX - r.FromX) * left / leg), z = (float)(r.FromZ + (r.ToZ - r.FromZ) * left / leg); Men(c, About(Talk.Incoming, k) with { X = x, Z = z }, new(x, z), k.Round, Whose.Anyone, k);
         }
