@@ -62,6 +62,7 @@ public sealed partial class BattleSim
     /// <summary>The hands themselves (Steer here, or SteerAs for the ship's far player).</summary>
     private void SteerHands(in Sim.Steer steer)
     {
+        if (CraftHeld(steer)) return; // v0.3.10 (v0310-cover): an aircraft's gun (War/BattleSim.War.CraftCoverHand.cs)
         if (steer.Body < 0) { LetGo(""); _steerAsked = -1; return; }
         if (steer.Body != _steerAsked) { _steerAsked = steer.Body; Take(steer.Body); }
         if (_steerI < 0) return;
@@ -74,6 +75,7 @@ public sealed partial class BattleSim
     /// <summary>What the driven body can do now. Nobody: Body -1, and Why says why the hand stopped (or "" when it was let go).</summary>
     public SteerNow Steering()
     {
+        if (_steerCraft != 0) return CraftGunNow(); // v0.3.10 (v0310-cover)
         if (_steerI < 0) return _steerWhy.Length == 0 ? SteerNow.Nobody : new SteerNow(-1, false, _steerWhy);
         ref var b = ref _b[_steerI];
         switch (_steerMode)
@@ -106,7 +108,7 @@ public sealed partial class BattleSim
         if (_w is not null && (uint)group < (uint)Infantry) { TakeBack(group); if (mode is SteerMode.GunTank or SteerMode.Truck && _squads[group].Truck >= 0) { ref var r = ref _w.Rides[_squads[group].Truck - FirstTruck]; if (r.Armed) { r.Mission = r.Rippling = r.Holding = false; r.Shells = 0; } } } // only the Sower: Shells is its own count there; a howitzer tank keeps its shells (gaps)
     }
 
-    private void LetGo(string why) { ReleaseGun(); /* v0.3.2 (v032-guns): the gun goes back to its battery and crew */ _steerI = _steerId = _steerGroup = -1; _steerMode = SteerMode.None; _steerWhy = why; _steerWord = ""; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN; _steerReArm = 0; }
+    private void LetGo(string why) { ReleaseGun(); /* v0.3.2 (v032-guns): the gun goes back to its battery and crew */ _steerCraft = 0; /* v0.3.10 (v0310-cover) */ _steerI = _steerId = _steerGroup = -1; _steerMode = SteerMode.None; _steerWhy = why; _steerWord = ""; _steerHeld = _steerPressed = SteerKeys.None; _steerTube = _steerVault = false; _steerKickPitch = _steerKickYaw = _steerSlide = 0; _steerRoomYaw = float.NaN; _steerReArm = 0; }
 
     /// <summary>v0.1.7b (review): the room ahead turns toward the driven man's look at steer.roomTurn degrees a second (BattleSim.Move.cs RoomAt).</summary>
     private void RoomYaw()

@@ -169,6 +169,8 @@ public struct FrameConstants
     public Vector4 LookWalls;
     /// <summary>The shore track's (Render/LookSlots.Shore.cs).</summary>
     public Vector4 LookShore, LookShore2;
+    /// <summary>v0.3.10 (v0310-picture): the air under our aircraft's fans (Render/CraftWind.cs).</summary>
+    public Vector4 CraftWind0, CraftWind1, CraftWind2, CraftWind3;
 }
 
 /// <summary>

@@ -130,7 +130,7 @@ public sealed partial class BattleSim
     /// <summary>The computer player's people waiting at every line of ours (the ship, the Muster halls, the Quarters): what counts against humanAi.makingAtOnce.</summary>
     private int PeopleWaiting()
     {
-        var n = 0; foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || s.Ruin || s.Queue.Count == 0 || !HasLine(KindOf(s))) continue; foreach (var x in s.Queue) if (_d.Makes[x].Made != Made.Research) n++; }
+        var n = 0; foreach (var s in _w!.Buildings) { if (s.Side != Side.Humans || s.Ruin || s.Queue.Count == 0 || !HasLine(KindOf(s))) continue; foreach (var x in s.Queue) if (_d.Makes[x].Made is not (Made.Research or Made.Craft /* v0310-minds: an aircraft in a hangar keeps nobody waiting */)) n++; }
         return n;
     }
 

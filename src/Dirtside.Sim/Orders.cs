@@ -176,7 +176,7 @@ public enum OrderKind : byte
     /// <summary>v0310-craft: What = a <see cref="CraftJob"/>; Group = the Number of an aircraft of ours (<see cref="CraftJob.KeepUp"/>: of a strip); Dir = the load (<see cref="CraftLoad"/>) or how
     /// many to keep up; X, Z, ToX, ToZ: the circle's middle, or the two ends of a route.</summary>
     CraftDo,
-    /// <summary>v0310-asks: what a sergeant asked for is sent. Group = the request's Number (<see cref="AskNow.Number"/>), Dir = the load (0: the crew choose).</summary>
+    /// <summary>v0310-asks: what a sergeant asked for is sent. Group = the request's Number (<see cref="AskNow.Number"/>), Dir = another load than he asks for (0: his).</summary>
     AskSend,
 }
 
@@ -232,8 +232,9 @@ public enum CoverLevel : byte { Open, Low, High }
 public readonly record struct PostGuess(int Body, float X, float Z, float Yaw, float Cover, Act Act, bool Trench, CoverLevel Level = CoverLevel.Open);
 
 /// <summary>Whether a group could go into what stands at a point (a bunker or a truck) if told now. Fit: how many of its men there is room for. Why: when it can't, in a few words. Truck: it is a truck.
-/// v0.1.2 (C0; rooms W4): Rooms, Windows: the rooms and windows of the building it would go into (0: none, or not a building with rooms).</summary>
-public readonly record struct EnterGuess(bool Can, int Fit, string Why, bool Truck = false, int Rooms = 0, int Windows = 0);
+/// v0.1.2 (C0; rooms W4): Rooms, Windows: the rooms and windows of the building it would go into (0: none, or not a building with rooms).
+/// v0.3.10 (v0310-hand, for the medics' lifter, issue 83): Craft: the answer is about our aircraft with this Number (0: it isn't about one); Can: a Medic team goes aboard.</summary>
+public readonly record struct EnterGuess(bool Can, int Fit, string Why, bool Truck = false, int Rooms = 0, int Windows = 0, int Craft = 0);
 
 /// <summary>What the player would get from a fire order given now. Seconds until the first salvo lands, how loose it will be, how many of ours are inside.
 /// v0.1.2 (C0; artillery W2, B8 critic 4): Mark: the patch every shell lands in (<see cref="LandMark"/>); Danger: the reach (m) round it in which our men are in danger (the halo).
@@ -279,7 +280,8 @@ public readonly record struct LandMark(Vector2 Mid, Vector2 Along, float Wide, f
 /// <param name="Pitch">Radians up (+) or down (-).</param>
 /// <param name="AimX">The ground point aimed at (the howitzer tank's aim view, and where the cursor is in the shoulder and aim views).</param>
 /// <param name="View">1 first person (a vehicle: the gunner's sight), 2 over the shoulder (a vehicle: the chase camera), 3 the howitzer tank's top-down aim view.</param>
-public readonly record struct Steer(int Body, System.Numerics.Vector2 Move, float Yaw, float Pitch, SteerKeys Keys, float AimX, float AimZ, byte View);
+/// <param name="Craft">v0.3.10 (v0310-cover): the Number of the aircraft whose gun he holds, 0 none: Body is then -1. A field of its own, as a body's Id can be the same number.</param>
+public readonly record struct Steer(int Body, System.Numerics.Vector2 Move, float Yaw, float Pitch, SteerKeys Keys, float AimX, float AimZ, byte View, int Craft = 0);
 
 /// <summary>The keys held while driving a body by hand (<see cref="Steer"/>).</summary>
 [Flags]
@@ -311,7 +313,7 @@ public readonly record struct SteerNow(int Body = -1, bool Able = false, string 
     float Least = 0, float Reach = 0, float LandX = 0, float LandZ = 0, float Flight = 0, bool OnBearing = false, string Word = "",
     int Rockets = 0, byte Legs = 0, float RackPitch = 0, float SpreadLong = 0, float SpreadWide = 0, bool Rippling = false,
     float KickPitch = 0, float KickYaw = 0, float Slide = 0, bool Tube = false,
-    byte Mode = 0, bool Smoke = false, float ArcMid = 0, float ArcHalf = 0, float EyeX = 0, float EyeY = 0, float EyeZ = 0, byte ShellKind = 0, byte Loaded = 0, /* v0.3.4 (contract) */ float Fuze = 0)
+    byte Mode = 0, bool Smoke = false, float ArcMid = 0, float ArcHalf = 0, float EyeX = 0, float EyeY = 0, float EyeZ = 0, byte ShellKind = 0, byte Loaded = 0, /* v0.3.4 (contract) */ float Fuze = 0, /* v0.3.10 (v0310-cover): the aircraft whose gun is in hand (its Number, 0 none): Mode 4, Body -1 */ int Craft = 0)
 {
     public static SteerNow Nobody => new(-1);
 }

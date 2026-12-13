@@ -39,6 +39,10 @@ public sealed class InterfaceData
     public SpeechLook Speech { get; init; } = new();
     // v0.3.10 (v0310-hand): the airstrip in hand, on the land, on the maps and in its panel (StripTool.cs).
     public AirstripLook Airstrip { get; init; } = new();
+    /// <summary>v0.3.10 (v0310-hand): the hangar in hand and in its panel (WarBar.Hangar.cs, WarPanels.Hangar.cs).</summary>
+    public HangarLook Hangar { get; init; } = new();
+    public CraftHandLook Craft { get; init; } = new();
+    public RadioLook Radio { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -198,7 +202,29 @@ public sealed class CallsLook { public float Tile { get; init; } = 52; public fl
     public float Cell { get; init; } = 86; public float Name { get; init; } = 11; public float Price { get; init; } = 11; public float Label { get; init; } = 12; public float LitSeconds { get; init; } = 6;
     /// <summary>v0.3.10 (v0310-hand): Row, RowWide: one line of the row beside the tiles (the loads; land and ropes); Standing: alpha of what aircraft were told, on the ground and the maps; NoteSeconds: how long the reason stands
     /// over a line that was flown for nothing.</summary>
-    public float Row { get; init; } = 24; public float RowWide { get; init; } = 142; public float Standing { get; init; } = 0.45f; public float NoteSeconds { get; init; } = 5; }
+    public float Row { get; init; } = 24; public float RowWide { get; init; } = 160; public float Standing { get; init; } = 0.45f; public float NoteSeconds { get; init; } = 5; }
+
+/// <summary>v0.3.10 (v0310-hand): a hangar. Row, Craft, Mark, Health: a bay's row in the panel, the aircraft's picture, the sign of what is going on, the line of its health (points high); Lot: alpha of the outline of the apron and
+/// lane a hangar in hand will have.</summary>
+public sealed class HangarLook { public float Row { get; init; } = 50; public float Craft { get; init; } = 38; public float Mark { get; init; } = 17; public float Health { get; init; } = 3; public float Lot { get; init; } = 0.45f; }
+
+/// <summary>v0.3.10 (v0310-hand): an aircraft in hand. Grab: the mouse this near its hull is on it (points), Hull: half its width (m); Near: with nobody else under the mouse, this near its middle (points). Edge: the mouse this
+/// near its circle's edge or its route's end takes it (m). Ring: the least ring round it (points). Answer: seconds the rules have to move a circle or a route before "No room there" is said. Picture, Bar: its picture and its
+/// health in the panel (points). By hand: Ask, seconds to wait for the host's answer; Back, Up: how far behind and above it the second view stands (m); Cross: a stroke of the gun's cross (points).</summary>
+public sealed class CraftHandLook
+{
+    public float Grab { get; init; } = 7; public float Hull { get; init; } = 1.6f; public float Near { get; init; } = 16; public float Edge { get; init; } = 2.5f; public float Ring { get; init; } = 15; public float Answer { get; init; } = 2;
+    public float Picture { get; init; } = 40; public float Bar { get; init; } = 5; public float Ask { get; init; } = 2; public float Back { get; init; } = 17; public float Up { get; init; } = 4; public float Cross { get; init; } = 9;
+}
+
+/// <summary>v0.3.10 (v0310-hand): a sergeant's request, one line over the small map. Words, Small: its letters; Pad: between its parts; Look, Send: its two buttons; Line: the line of the time it has left (points); Widest: longer words
+/// are written smaller. Near: a building this near names the place (m), else it is told from the ship. View: how wide the view is at least and at most after Look (m). Speed: nothing is shown in a faster game than this. Answer:
+/// seconds the rules have to answer Send.</summary>
+public sealed class RadioLook
+{
+    public float Words { get; init; } = 15; public float Small { get; init; } = 13; public float Pad { get; init; } = 7; public float Look { get; init; } = 58; public float Send { get; init; } = 78; public float Line { get; init; } = 2; public float Widest { get; init; } = 466;
+    public float Near { get; init; } = 60; public float[] View { get; init; } = [120, 400]; public float Speed { get; init; } = 8; public float Answer { get; init; } = 2;
+}
 
 /// <summary>v0.3.3 (contract; v033-playtest, P1 + H11): the New Game page's ready-made war shapes, in order (data/interface.json newGame.presets).</summary>
 public sealed class NewGameLook { public NewGamePreset[] Presets { get; init; } = []; }

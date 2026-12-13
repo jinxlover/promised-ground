@@ -16,7 +16,7 @@ public sealed partial class Commands
         if (_now - _sentAt < 0.8f) ui.Ring(_sent, 1.5f + 5 * (_now - _sentAt), (_sentWar ? Orange : White) with { W = 1.2f - 1.4f * (_now - _sentAt) }, 4);
         if (_hand is Hand.Aim or Hand.Draw or Hand.Sure or Hand.WalkEnd) Aiming(c, ui); else if (_hand is Hand.Move or Hand.Armed && _armedKind == OrderKind.FireMission) MissionMarks(c, ui); else if (_hand == Hand.Move && _at is { } m) ui.Ring(m, 2, _armedKind == OrderKind.Attack ? Orange : _armedKind == OrderKind.Unload && !CrateStandsAt(c, m) ? Red : White, 2); // v0.1.2 (crates W2): Unload's aim red where the crate can't stand
         _wpN = 0; HealthBars(c, ui); HoveredLabel(c, ui); AltOverview(c, ui); DrawRoutes(c, ui); if (_hand == Hand.Waypoint && _at is { } wpTo && Vector2.Distance(_wpPress, _mouse) >= DragPixels) { ui.Line(_wpHeld.At, wpTo, White with { W = 0.6f }, 2); ui.Ring(wpTo, 2, White, 2.5f); } // v0.1.2 (rtsui)
-        DrawOrders(c, ui); DrawManQueues(c, ui); DrawTrucks(c, ui); SnufferRings(c, ui); /* v0.3.10 */ Badge(c, ui); GunPosts(c, ui);
+        DrawOrders(c, ui); DrawManQueues(c, ui); DrawTrucks(c, ui); DrawCraft(c, ui); /* v0.3.10 (v0310-hand) */ SnufferRings(c, ui); /* v0.3.10 */ Badge(c, ui); GunPosts(c, ui);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
         DrawStrip(c, ui); DrawPanel(c, ui); DrawAide(c, ui); DrawFollow(c, ui); DrawIdle(c, ui); // v0.1.2 (rtsui, gap 31)
     }
@@ -99,7 +99,7 @@ public sealed partial class Commands
     /// v0.1.3 (#18, #39; the owner: no text for what the player sees at a glance): no count of men in any tag; the men are there to see, the card's bar says how many still stand.
     private string Short(int i) { ref var g = ref _g[i]; ref var l = ref _shorts[i]; if (l.Text is null || l.Doing != g.Doing || l.Number != g.Number) l = (g.Doing, g.Number, $"{NameOf(g)}: {g.Doing}"); /* v0.1.8 (ui, item 2): "Squad 1: Firing", not a bare "1:" */ return l.Text; }
     private readonly (string Doing, int Number, string Text)[] _shorts = new (string, int, string)[512];
-    private string NameOf(in GroupInfo g) => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Nest", GroupKind.Vehicle => $"Vehicle {g.Number + 1}", GroupKind.Plough => Pick(PloughNames, g.Number), GroupKind.Engineers => g.Team is > 0 and var t ? Pick(TeamNames, t - 1) : "Engineer team", GroupKind.Medics => g.Team is > 0 and var mt ? Pick(MedicNames, mt - 1) : "Medic team", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
+    internal static string NameOf(in GroupInfo g) /* v0.3.10 (v0310-hand): the aircraft's panel names who is aboard */ => g.Kind switch { GroupKind.Howitzers => "Howitzers", GroupKind.Mortars => "Mortars", GroupKind.Household => "Nest", GroupKind.Vehicle => Pick(VehicleNames, g.Number), GroupKind.Plough => Pick(PloughNames, g.Number), GroupKind.Engineers => g.Team is > 0 and var t ? Pick(TeamNames, t - 1) : "Engineer team", GroupKind.Medics => g.Team is > 0 and var mt ? Pick(MedicNames, mt - 1) : "Medic team", _ => SquadNames[Math.Min(g.Number, SquadNames.Length - 1)] };
 
     // ---- Note 10 (v0.1.1): "Engineer team N". N is the rules' own (GroupInfo.Team, given once when the team is raised, saved with the war): if team 2 falls, team 3 stays team 3,
     // and after a load every team keeps its number (owed-rules). 0: not a team.
@@ -290,7 +290,7 @@ public sealed partial class Commands
         GroupKind.Squad => "card.make.squad", GroupKind.Household => "card.bug.hurrier" /* v0.2.1: the bug player's nests */, GroupKind.Engineers => "card.make.engineers", GroupKind.Medics => "card.make.medics", GroupKind.Plough => "card.make.plough", GroupKind.Howitzers => "good.howitzer", GroupKind.Mortars => "good.mortar",
         GroupKind.Vehicle => VehicleOf(c, g.Number) switch { 1 => "card.recipe.gun_truck", 2 => "card.recipe.gun_tank", 3 => "card.recipe.ox", 4 => "card.recipe.thatch" /* v0.3.4 (v034-thatch) */, _ => "card.make.transport" }, _ => "",
     };
-    private static readonly string[] GtNames = Enumerable.Range(1, 256).Select(n => $"GT{n}").ToArray(), PlNames = Enumerable.Range(1, 256).Select(n => $"CV{n}").ToArray(), Times = Enumerable.Range(0, 129).Select(n => $"x{n}").ToArray(), PloughNames = Enumerable.Range(1, 256).Select(n => $"Construction Vehicle {n}").ToArray();
+    private static readonly string[] GtNames = Enumerable.Range(1, 256).Select(n => $"GT{n}").ToArray(), PlNames = Enumerable.Range(1, 256).Select(n => $"CV{n}").ToArray(), Times = Enumerable.Range(0, 129).Select(n => $"x{n}").ToArray(), PloughNames = Enumerable.Range(1, 256).Select(n => $"Construction Vehicle {n}").ToArray(), VehicleNames = Enumerable.Range(1, 256).Select(n => $"Vehicle {n}").ToArray() /* v0.3.10 (v0310-hand): ready made, for a panel that asks each frame */;
     private static string Pick(string[] names, int n) => names[Math.Clamp(n, 0, names.Length - 1)];
 
     private static Vector4 State(in GroupInfo g) => g.Doing switch { "Pinned down" or "Hand to hand" /* v0.3.2 (playtest, item 7) */ or "Running" or "Routed" /* v0.3.9 (v039-chain) */ or "No shells" => Red, "Holding" or "On watch" or "In reserve" or "Ready" or "Looking for a target" => Green, "Moving" or "Falling back" or "Attacking" or "Charging" or "Laying" => White, _ => Amber };
@@ -317,7 +317,7 @@ public sealed partial class Commands
         if (_hand == Hand.Armed) return "Drag a line, or let go";
         if (_hand == Hand.MendBox) return "Drag over hurt buildings.  Esc: cancel"; // v0.3.2 (v032-workers, G24)
         if (_stripOver >= 0 && Find(_stripOver) is >= 0 and var i) return Label(i); if (_workers) return "Labourers.  Right click: send them"; // v0.3.2 (v032-workers, G02)
-        if (_chosen.Count == 0 && _menN == 0 && _truckN == 0) return ""; // v0.1.8 (ui, item 2): the hover over the man says what he is doing; the hint line no longer says it a second time
+        if (_airHand != 0) return CraftHelp(); /* v0.3.10 (v0310-hand) */ if (_chosen.Count == 0 && _menN == 0 && _truckN == 0) return ""; // v0.1.8 (ui, item 2): the hover over the man says what he is doing; the hint line no longer says it a second time
         // v0.1.1b (tutorial-run note 7, the owner: keys belong on the Keys page and the buttons, not in a hint line): only what the mouse does.
         if (_menN > 0) { if (_menHelpN != _menN) { _menHelpN = _menN; _menHelp = _menN == 1 ? "One man.  Right click: go there" : $"{_menN} men.  Right click: go there"; } return _menHelp; }
         if (!HasWalkers() && Waiting()) return "Guns ready.  Right click: a short fire mission there"; return HasWalkers() ? HelpWalk : HelpGuns;

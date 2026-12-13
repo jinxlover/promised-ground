@@ -17,13 +17,19 @@ namespace Dirtside.Flight;
 public sealed partial class AirPart : ILivePart
 {
     public string Name => "aircraft";
+    /// <summary>After the crowd (20: the crews are asked of it) and before the places (60: what hangs on an aircraft or lies in it, its lamp's pool).</summary>
+    public int Order => 30;
     private const int Most = 64, MostWrecks = 256;
 
-    /// <summary>One aircraft as the picture keeps it. Number 0: a free slot. A, B: the tick before and the last one. Let: how many of its load have left it.</summary>
+    /// <summary>One aircraft as the picture keeps it. Number 0: a free slot. A, B: the tick before and the last one. Let: how many of its load have left it in this pass.</summary>
     private struct Flown
     {
         public int Number; public bool Here, Drawn, Low; public CraftView V; public double AX, AZ, BX, BZ, WasX, WasZ; public float AY, BY, WasY, YawA, YawB, NoseA, NoseB, RollA, RollB, SpeedWas; public Vector3 UpA, UpB; public Quaternion TurnWas;
-        public float Arm, Flap, Brake, Bay, Side, Ramp, Rope, Rolled, Clinker; public int Let, Boxes;
+        public float Arm, Flap, Brake, Bay, Side, Ramp, Rope, Rolled, Clinker; public int Let, Boxes, Baskets; public bool Spent; /* Let: of the pass it flies now; Baskets: empty ones on each hook; Spent: the last of a pass left this tick */ /* what is being hung under it in its bay (Works 1) or taken off it (-1), and how far that is (HangarNow) */ public CraftLoad Hanging; public float Part; public sbyte BaySide, Works;
+        /// <summary>For an online guest, whose hangars and aircraft don't come together (AirPart.Crew.cs, Works): the passes it had at the last tick; the work that is done, of which the hangar may still tell; ticks waited for Passes to follow.</summary>
+        public byte Had, Waits; public sbyte OldWorks; public CraftLoad OldLoad; public float OldPart;
+        /// <summary>How far its door guns are swung out (the Lifter Mach 1); where its one door gunner is (the Billygoat: 0 the left gun, 1 the right); seconds its left and its right gun still show fire; how far down its hook is (m).</summary>
+        public float GunOut, GunSide, FireLeft, FireRight, Hook; /* it goes up now: empty */ public bool HookUp; public float DeckA, DeckB;
     }
     /// <summary>A wreck: since when (a moment of battle; negative infinity: it lay there when the picture began), and the ground under it.</summary>
     private struct Lying { public int Number; public WreckView V; public double Since; public Vector3 Up; public float Y; public bool Here; }
@@ -41,11 +47,11 @@ public sealed partial class AirPart : ILivePart
         try
         {
             _models = new AirModel[AirModel.Names.Length]; for (var i = 0; i < _models.Length; i++) { _models[i] = AirModel.Read(folder, AirModel.Names[i], _pass.Load); c.Working?.Invoke(); }
-            _loads = LoadsOf(folder, _pass); _basketEmpty = _pass.Load("round_air_basket_empty"); _tip = _pass.Load("round_air_rocket_tip"); _pass.Ready(); _trail = new AirTrail(c.Gpu, c.Renderer.Lighting);
+            _loads = LoadsOf(folder, _pass); _basketEmpty = _pass.Load("round_air_basket_empty"); _tip = _pass.Load("round_air_rocket_tip"); _ship = ShipOf(folder, _pass); /* v0.3.10 (v0310-art-ship) */ _pass.Ready(); _trail = new AirTrail(c.Gpu, c.Renderer.Lighting);
         }
         catch { _pass.Dispose(); _trail?.Dispose(); throw; }
         _rounds = new RoundView[Math.Clamp(((c.Sim as IChanging)?.Data.Look.Rounds ?? BattleData.GameLook.Rounds ?? new BattleData.RoundsLook()).Most, 16, 8192)]; _smoke = [.. _models.Select(m => m.Smoke)];
-        c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); ParticleChain.Add(c.Renderer, _trail.Ribbons);
+        c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); ParticleChain.Add(c.Renderer, _trail.Ribbons); Current = this;
     }
 
     private static BattleData.CraftLook Look(LiveContext c) => ((c.Sim as IChanging)?.Data.Look ?? BattleData.GameLook).Craft;
@@ -63,18 +69,19 @@ public sealed partial class AirPart : ILivePart
         {
             ref readonly var v = ref _view[i]; var k = -1; for (var s = 0; s < Most; s++) { if (_flown[s].Number == v.Number) { k = s; break; } if (k < 0 && _flown[s].Number == 0) k = s; } if (k < 0) continue;
             if (_flown[k].Number != v.Number) New(k, v); ref var f = ref _flown[k];
-            f.Here = true; f.SpeedWas = f.V.Speed; if (f.V.Load != v.Load || v.Doing is CraftDoing.Parked or CraftDoing.Readying or CraftDoing.Landed) f.Let = 0; if (v.Boxes < f.Boxes) f.Clinker = 1; f.Boxes = v.Boxes; f.V = v;
-            f.AX = f.BX; f.AY = f.BY; f.AZ = f.BZ; f.YawA = f.YawB; f.NoseA = f.NoseB; f.RollA = f.RollB; f.UpA = f.UpB; f.BX = v.ToX; f.BY = v.ToY - TallOf(c, v.Kind) / 2; f.BZ = v.ToZ; f.YawB = v.Yaw; f.NoseB = v.Nose; f.RollB = v.Roll;
+            f.Here = true; f.SpeedWas = f.V.Speed; f.Spent = Hung(v) < Hung(f.V) && f.V.Load > CraftLoad.Cannon; if (f.Spent && f.V.Load == CraftLoad.SmallBombs) f.Baskets++; if (f.Spent || f.V.Load != v.Load || v.Doing is CraftDoing.Parked or CraftDoing.Readying or CraftDoing.Landed) f.Let = 0; if (v.Doing is CraftDoing.Parked or CraftDoing.Readying) f.Baskets = 0; if (v.Boxes < f.Boxes) f.Clinker = 1; f.Boxes = v.Boxes; if (v.Hook != f.V.Hook) f.HookUp = v.Hook < f.V.Hook; f.V = v;
+            f.AX = f.BX; f.AY = f.BY; f.AZ = f.BZ; f.YawA = f.YawB; f.NoseA = f.NoseB; f.RollA = f.RollB; f.UpA = f.UpB; f.DeckA = f.DeckB; f.BX = v.ToX; f.BY = v.ToY - TallOf(c, v.Kind) / 2; f.BZ = v.ToZ; f.YawB = v.Yaw; f.NoseB = v.Nose; f.RollB = v.Roll;
             f.Low = Wheeled(v.Doing) && f.BY - c.Sim.Ground(f.BX, f.BZ) < 0.3f; f.UpB = f.Low ? UpAt(c, f.BX, f.BZ) : Vector3.UnitY;
+            var high = f.BY - c.Sim.Ground(f.BX, f.BZ); f.DeckB = high < 3 ? Dirtside.Ground.StripGround.Over(f.BX, f.BZ) * Math.Clamp(1 - high / 3, 0, 1) : 0; f.BY += f.DeckB; // its wheels stand on the planks, not on the earth under them: eased in over its last 3 m down
         }
         for (var k = 0; k < Most; k++) if (_flown[k].Number != 0 && !_flown[k].Here) _flown[k] = default; // it is a wreck now, or out of sight: its smoke hangs on by itself (AirTrail)
-        LetGo(c); _trail!.Tick(c, Look(c), Most, this); Wrecks(c, war); _begun = true;
+        Bays(war); LetGo(c); _trail!.Tick(c, Look(c), Most, this); Wrecks(c, war); Seen(c); _begun = true;
     }
 
     /// <summary>A slot taken by an aircraft not seen before: everything of the last one goes, its pieces' arrays too. It starts where it was at the tick's beginning, its pieces as they should stand.</summary>
     private void New(int k, in CraftView v)
     {
-        _flown[k] = new Flown { Number = v.Number, V = v, BX = v.X, BY = v.Y - TallOf(_c, v.Kind) / 2, BZ = v.Z, YawB = v.Yaw, NoseB = v.Nose, RollB = v.Roll, UpB = Vector3.UnitY, Boxes = v.Boxes };
+        _flown[k] = new Flown { Number = v.Number, V = v, BX = v.X, BY = v.Y - TallOf(_c, v.Kind) / 2, BZ = v.Z, YawB = v.Yaw, NoseB = v.Nose, RollB = v.Roll, UpB = Vector3.UnitY, Boxes = v.Boxes, Had = v.Passes };
         Array.Clear(_angle, k * AirModel.MostJoints, AirModel.MostJoints); Array.Clear(_angleWas, k * AirModel.MostJoints, AirModel.MostJoints); Array.Clear(_spin, k * 4, 4); Array.Clear(_rate, k * 4, 4);
         _flown[k].SpeedWas = v.Speed; Pieces(ref _flown[k], k, 1000); // at once, not over seconds
     }
@@ -94,7 +101,7 @@ public sealed partial class AirPart : ILivePart
 
     public void Frame(LiveContext c)
     {
-        if (_pass is null) return; var look = Look(c); _pass.NearPixels = look.Near; _pass.MiddlePixels = look.Middle; _pass.FadeNear = look.FadeNear; _pass.Begin(); var dt = (float)Math.Clamp(c.Time - c.PreviousTime, 0, 0.25); var t = Math.Clamp(c.Between, 0, 1); const int joints = AirModel.MostJoints;
+        if (_pass is null) return; var look = Look(c); _pass.NearPixels = look.Near; _pass.MiddlePixels = look.Middle; _pass.FadeNear = look.FadeNear; _pass.Begin(); Riders(); _fire = default; CraftWind.Clear(); var dt = (float)Math.Clamp(c.Time - c.PreviousTime, 0, 0.25); var t = Math.Clamp(c.Between, 0, 1); const int joints = AirModel.MostJoints;
         for (var k = 0; k < Most; k++)
         {
             ref var f = ref _flown[k]; if (f.Number == 0) continue; var m = ModelOf(f.V.Kind); Array.Copy(_angle, k * joints, _angleWas, k * joints, joints); Pieces(ref f, k, dt);
@@ -103,9 +110,9 @@ public sealed partial class AirPart : ILivePart
             var turn = Quaternion.Normalize(stand * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, f.NoseA + (f.NoseB - f.NoseA) * t) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, f.RollA + (f.RollB - f.RollA) * t));
             var lift = Vector3.Transform(m.Middle, stand) - Vector3.Transform(m.Middle, turn); x += lift.X; y += lift.Y; z += lift.Z; if (!f.Drawn || dt <= 0) { f.WasX = x; f.WasY = y; f.WasZ = z; f.TurnWas = turn; Array.Copy(_angle, k * joints, _angleWas, k * joints, joints); }
             var at = new Vector3((float)(x - c.OriginX), y, (float)(z - c.OriginZ)); var was = new Vector3((float)(f.WasX - c.OriginX), f.WasY, (float)(f.WasZ - c.OriginZ)); var turnWas = f.TurnWas; (f.WasX, f.WasY, f.WasZ, f.TurnWas, f.Drawn) = (x, y, z, turn, true);
-            Draw(f, k, m, at, turn, was, turnWas); _trail!.Head(f.Number, at + Vector3.Transform(Hurt(f.V) ? m.Smoke : m.Exhaust, turn));
+            Carries(f, t, x - lift.X, y - lift.Y, z - lift.Z, at, turn); Draw(f, k, m, at, turn, was, turnWas); Washes(c, f, at); Burns(c, f, at + Vector3.Transform(m.Exhaust, turn)); _trail!.Head(f.Number, at + Vector3.Transform(Hurt(f.V) ? m.Smoke : m.Exhaust, turn));
         }
-        DrawWrecks(c); _trail!.Frame(c, look);
+        DrawWrecks(c); Ships(c); /* v0.3.10 (v0310-art-ship) */ _trail!.Frame(c, look);
     }
 
     private AirModel ModelOf(CraftKind kind) => _models[Math.Clamp((int)kind, 0, _models.Length - 1)];
@@ -122,6 +129,6 @@ public sealed partial class AirPart : ILivePart
 
     public void Dispose()
     {
-        if (_pass is null) return; _c.Renderer.Opaque.Remove(_pass); _c.Renderer.Casters.Remove(_pass); _c.Renderer.Moving.Remove(_pass); _pass.Dispose(); _trail?.Dispose(); _smoke = []; // the particle chain goes with the renderer
+        CraftWind.Clear(); if (Current == this) Current = null; if (_pass is null) return; _c.Renderer.Opaque.Remove(_pass); _c.Renderer.Casters.Remove(_pass); _c.Renderer.Moving.Remove(_pass); _pass.Dispose(); _trail?.Dispose(); _smoke = []; // the particle chain goes with the renderer
     }
 }

@@ -28,6 +28,13 @@ public static class Wav
         }
     }
 
+    /// <summary>A file's samples as two bytes each (how the bank keeps them): a 16-bit file as it is, any other rounded to it.</summary>
+    public static (short[] Samples, int Rate, int Channels) Read16(string path)
+    {
+        var s = Read(path);
+        return (SoundTake.From(s.Samples, s.SampleRate).Samples, s.SampleRate, s.Channels);
+    }
+
     public static PcmSound Parse(ReadOnlySpan<byte> b)
     {
         if (b.Length < 12 || b[..4].SequenceCompareTo("RIFF"u8) != 0 || b.Slice(8, 4).SequenceCompareTo("WAVE"u8) != 0)

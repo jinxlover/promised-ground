@@ -38,3 +38,25 @@ Sources, licences and every shipped file: `assets\CREDITS.md`. Every sound numbe
   can't listen.
 - **v0.3.1:** the 14 sounds made for v0.3.1 (forge_v031.py, apply_v031.py and their board) were taken out: the owner wants no
   new sounds unless they name one, and will bring the sound file themselves.
+
+## v0.3.10: the new way (aircraft, loads, strip, Rocket bug, wrecks, radio)
+Real recordings cut cleanly first, the sound model only for what nobody recorded. The old forge is not used for these. Plan: `16-sound-pipeline.md`.
+Downloads, the judges and work files: `E:/Dirtside-data/v0310-sound`, never in the repo. Run in this order; each step keeps what is there.
+
+| Step | Command | Does |
+|---|---|---|
+| 1 | `python tools/audio/fetch.py tapes`, then `freesound` | Fetches the CC0 tapes (archive.org, checked against their md5) and the CC0 Freesound previews. Keeps item, licence and page of each |
+| 2 | edit `takes_v0310.json` | The recipe: for each sound its level group, length and candidates, best first. `cut.py events NAME` lists the bursts in a tape |
+| 3 | `python tools/run.py --gpu --max 20 -- E:/ComfyUI/venv/Scripts/python.exe tools/audio/model.py` | Makes the tries in `model_v0310.json` with Stable Audio 3 Medium, in the process itself: no server, no window |
+| 4 | `python tools/audio/cut.py make [GROUP...]` | Cuts every candidate |
+| 5 | `E:/ComfyUI/venv/Scripts/python.exe tools/audio/check.py prove`, then `pick [GROUP...]` | Each check against a file it must refuse; then keeps the first takes that pass |
+| 6 | `python tools/audio/place.py [GROUP...]` | Levels, stores, and writes `bank.json`, the rows in `data/audio.json`, `assets/CREDITS.md` and `assets/audio/sources_v0310.json` |
+
+Learned on the way:
+- **Look at a tape before cutting it.** Nearly every one begins with a man saying its name, many are short loops repeated, and several are the same recording under two numbers.
+- **Neither judge knows the owner's taste** (197 votes: 0.49 to 0.63, where 0.5 is a coin toss). They only refuse. Audiobox didn't even notice muffling or hiss, so it has no say.
+- **CLAP answers to exact words.** "jet engine" is right for 95 in 100 real jets, "a jet plane flying by" for none. Try the words on real recordings first.
+- "Is it nearer to its own kind than to any other?" works. "Is it as near as real ones are to each other?" refused real jets.
+- **Copies hide.** Tapes repeat one recording inside themselves and under other numbers, a layer can be another sound's main recording, and our older sounds used some of the same Freesound files. `pick` compares with everything, but run `final` after `place.py`: it looks both ways.
+- **Look for a sound's name in `bank.json` before giving it to a new one.** `place.py` replaces the files of every name in the recipe.
+- **Ogg spoils a file's two ends.** A loop carries 0.1 s of its other end at each, and `SoundBank` trims it off.

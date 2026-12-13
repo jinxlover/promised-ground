@@ -118,10 +118,10 @@ public sealed partial class BattleSim
     {
         k = -1; var best = float.MaxValue; if (!LoadOpen(load)) return -1; for (var h = 0; h < _hangars.Length; h++)
         {
-            if (HangarOf(h) is not { Stands: true, Doomed: false, Alight: <= 0 } s) continue; for (var b = 0; b < 2; b++)
+            if (HangarOf(h) is not { Stands: true, Doomed: false, Alight: <= 0 }) continue; for (var b = 0; b < 2; b++)
             {
-                ref readonly var y = ref _bays[h * 2 + b]; if (CraftAt(y.Craft) is not (var j and >= 0) || _craft[j].Hp <= 0 || !NeedsRun(CraftKindOf(_craft[j])) || !(InBay(_craft[j], _hangars[h]) || _craft[j].Beside || _craft[j].Goes == CraftGoes.Beside) || _craft[j].Task != CraftTask.None || y.Fixed != CraftLoad.Crew && y.Fixed != load || load > CraftLoad.Cannon && PassesFor(_craft[j], load) <= 0) continue;
-                if (!(Laden(_craft[j]) && _craft[j].Load == load && _craft[j].Passes > 0) && ShortOf(s, JobPrice(load == CraftLoad.Cannon ? BayJob.Belts : BayJob.Hang, _craft[j], load)) != BayWait.None) continue; var t = ReadyIn(j, load) + WayBack(_craft[j], _hangars[h]); if (t < best) { best = t; k = j; }
+                ref readonly var y = ref _bays[h * 2 + b]; if (CraftAt(y.Craft) is not (var j and >= 0) || _craft[j].Hp <= 0 || !NeedsRun(CraftKindOf(_craft[j])) || !(InBay(_craft[j], _hangars[h]) || _craft[j].Beside || _craft[j].Goes == CraftGoes.Beside) || _craft[j].Task != CraftTask.None || _strike[j].Call != 0 /* v0310-strike: kept for a line already */ || y.Fixed != CraftLoad.Crew && y.Fixed != load || Grounded(j, load) != CraftWhy.None /* v0310-strike: it can't be hung, or it couldn't leave with it */) continue;
+                var t = ReadyIn(j, load) + WayBack(_craft[j], _hangars[h]); if (t < best) { best = t; k = j; }
             }
         }
         if (k < 0) return -1; if (begin) { ref var y = ref _bays[BayOf(k)]; if (y.Job is BayJob.Hang or BayJob.TakeOff && y.Hangs != load) JobStops(ref y, HangarOf(BayOf(k) / 2)); y.Want = load; } return best;
@@ -218,11 +218,11 @@ public sealed partial class BattleSim
         float s = b == 0 ? -1 : 1, x = s * BayAside, v = ParkAt(kind); const float In = MathF.PI, Right = MathF.PI / 2; // s: the outer side of the bay; the store and the middle wall are at -s
         switch (job)
         {
-            case BayJob.Hang when load == CraftLoad.BigBomb: // its trolley goes in under the tail, the jacks lift it
+            case BayJob.Hang or BayJob.TakeOff when load == CraftLoad.BigBomb: // its trolley goes in under the tail, the jacks lift it; v0310-picture: or take it down
                 if (i == 0) return done < 0.2f ? (s * 2.2f, -3.15f, In, HandWork) : done < 0.45f ? (x, v - 5.5f, 0, HandPush) : (x + s * 1.1f, v - 1.2f, -s * Right, HandWork); return i == 1 ? (x - s * 1.1f, v - 1.2f, s * Right, done < 0.45f ? HandStands : HandWork) : (x + s * 2.2f, v - 4, In, HandStands);
             case BayJob.Hang or BayJob.TakeOff: // a man at each end of the bomb, under the inner wing and then the outer one
             {
-                if (job == BayJob.Hang && i == 0 && done < 0.3f) return done < 0.12f ? (s * 2.2f, -6.4f, In, HandWork) : (x - s * 2.75f, v - 5.6f, 0, HandPush); if (i > 1) return (x + s * 1.8f, v + 4, -s * Right, HandWork);
+                if (i == 0 && done < 0.3f) /* v0310-picture: to take a load off he brings the trolley too, empty */ return done < 0.12f ? (s * 2.2f, -6.4f, In, HandWork) : (x - s * 2.75f, v - 5.6f, 0, HandPush); if (i > 1) return (x + s * 1.8f, v + 4, -s * Right, HandWork);
                 var hook = x + (done < 0.65f ? -s : s) * 2.75f; var does = job == BayJob.TakeOff || many < 2 ? HandWork : done < 0.3f ? HandStands : HandHang; return i == 0 ? (hook, v + 0.03f - 0.9f, 0, does) : (hook, v + 0.03f + 0.9f, In, does);
             }
             case BayJob.Belts or BayJob.Rounds: // a trolley of belts to the nose

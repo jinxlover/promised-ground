@@ -15,7 +15,7 @@ public sealed partial class PlayApp
         if (_tape?.From is not null) { var wide = MathF.Min(ui.Size.X, 760); labels.Keep(top + new Vector2(-wide / 2, 36), new Vector2(wide, 26)); } // a replay's line: its words change every tick, so a fixed width
         if (RealSpeedShows(c)) labels.KeepWords(ui, SpeedAt, _realWords, UiStyle.TextSmall); if (SlowedShows(c)) labels.KeepWords(ui, SpeedAt, _slowWhy, UiStyle.TextSmall);
         if (_tellFor > 0 || Saving) labels.KeepWords(ui, SavedAt(ui), _tellFor > 0 ? _tell : SavingWords, _tellFor > 0 && _tellBad ? 18 : 15, middle: true);
-        _online?.Keep(labels, ui, Now);
+        if (_online is { } chat) { chat.Above = RadioLine.Of(c) is { Draws: true } asks ? asks.At.Y : float.MaxValue; chat.Keep(labels, ui, Now); } // v0.3.10 (v0310-hand): above a sergeant's request
     }
     private const string SavingWords = "Saving..."; private static Vector2 SavedAt(Ui ui) => new(ui.Size.X / 2, ui.Size.Y - 150);
 }

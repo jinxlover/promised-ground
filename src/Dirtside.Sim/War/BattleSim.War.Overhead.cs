@@ -4,13 +4,22 @@ using Told = Dirtside.Sim.Order;
 namespace Dirtside.Sim.Battle;
 
 /// <summary>v0.3.2 (v032-orbit, G01): one call from orbit on its way. On: the slot is used. Stage: <see cref="CallStage"/>. Number: its row in war.json calls; Serial: never reused in a war.
-/// Marker: the body slot of the man pointing it out (-1 none); By: the body whose name its rounds go by (the last man who pointed). X, Z, ToX, ToZ: the stroke (a run's end already at its
+/// Marker: the body slot of the man pointing it out (-1 none); By: the body whose name its rounds go by (the last man who pointed; a Sparrows' line: -1 when nobody did). X, Z, ToX, ToZ: the stroke (a run's end already at its
 /// fixed length). Mark: seconds pointed so far. StageAt: the battle second the stage began. Asked: the battle second it was called (overhead.markMost counts from it). Lands, Until: battle seconds of the first and last landing. Over: the second the lead craft is
-/// over the run's start. ReadyWas: the call's cooldown before this one began (given back when it is called off). Paid*: what it cost, given back when called off.</summary>
+/// over the run's start. Level, Fall: how high on the map a run's craft fly (m) and how long their bombs fall (v0.3.10, RunLevel). ReadyWas: the call's cooldown before this one began (given back when it is called off). Paid*: what it cost, given back when called off.</summary>
 internal struct CallSlot
 {
-    public bool On, Ashed; public byte Stage; public int Serial, Number, Marker, By; public float X, Z, ToX, ToZ, Mark, StageAt, Lands, Until, Over, ReadyWas, Yaw, Asked;
+    public bool On, Ashed; public byte Stage; public int Serial, Number, Marker, By; public float X, Z, ToX, ToZ, Mark, StageAt, Lands, Until, Over, ReadyWas, Yaw, Asked, Level, Fall;
     public int PaidIron, PaidCopper, PaidCoal, PaidFood, PaidSteel, PaidCartridges, PaidShells, PaidRockets;
+    // ---- v0.3.10 (v0310-strike): a line our own Sparrows fly (its row's kind is Strike; BattleSim.War.CraftStrike.cs). Nought in every other call.
+    /// <summary>Load: what they drop. Many: how many were sent, each with its own part of the line. Waits: nobody points yet, they are too far off. Known: no man is needed, a Rocket bug's own mark shows where.
+    /// Had: bugs stood on it when it was drawn. Begun: something was let go over it. SeeX, SeeZ: the place on it that is pointed at and where the smoke stands. DueAt: the battle second the pointing began; Unseen: the seconds
+    /// nobody has seen that place; SmokeAt: when the smoke stood; Of: the seconds from then to the first burst. Why: what those still flying for it are sent home with once it is over.</summary>
+    public CraftLoad Load; public byte Many; public bool Waits, Known, Had, Begun; public float SeeX, SeeZ, DueAt, Unseen, SmokeAt, Of; public CraftWhy Why;
+    /// <summary>CrewWay: a plain click, so the way it is flown was the crew's choice, and may be again. Bug: the Id of the Rocket bug whose mark was clicked (0: none).</summary>
+    public bool CrewWay; public int Bug;
+    /// <summary>Gone: the battle second its orange smoke is gone. Falls: the battle second the last thing let go over it bursts (0: nothing was).</summary>
+    public float Gone, Falls;
 }
 
 // v0.3.2 (v032-orbit, G01; docs/design/DESIGN.md 14, ARTILLERY.md 5, plan-v032-orbit.md). Calls from the ship in orbit: the player picks a call and draws its shape; the nearest of our men who
@@ -22,13 +31,14 @@ public sealed partial class BattleSim
     private const string CallOnlyWar = "Only in a war", CallNotOurs = "Not the ship's", CallNotReady = "Not ready", CallTooMany = "Too many calls", CallNeedsResearch = "Needs Research",
         CallOffMap = "Off the map", CallNoRoom = "No room", CallNobody = "Nobody sees it", CallUnknown = "No such call";
 
-    private CallSlot[] _calls = new CallSlot[8];
+    /// <summary>Calls from the ship and lines our Sparrows fly. 16 and no longer: whoever copies them has room for so many (NetHost, CallMarks, WarMap, RoundsPart).</summary>
+    private CallSlot[] _calls = new CallSlot[16];
     /// <summary>Battle second each call is ready again (by its row); sized to war.json calls on first use and grown (kept) if the list grows.</summary>
     private float[] _callReady = [];
     private int _callSerial;
     /// <summary>The words of the last Call refused.</summary>
     private string _callWhy = "";
-    [Save.Made("which tick the man pointing each call last pointed; found again next tick")] private int[] _callSeen = new int[8];
+    [Save.Made("which tick the man pointing each call last pointed; found again next tick")] private int[] _callSeen = new int[16];
     [Save.Made("how many calls are being pointed out; counted again each tick")] private int _callsMarking;
     [Save.Made("from the data")] private int _dropCrateKind1, _kitCrateKind1;
 
@@ -68,18 +78,36 @@ public sealed partial class BattleSim
     private string CallWhyNot(int n, out Cost price)
     {
         price = default; if (_w is null) return CallOnlyWar; if (BugEyes) return CallNotOurs; if (CallRow(n) is not { CanCall: true } r) return CallUnknown; /* v0.3.5 (contract): a row not offered yet (canCall false) is refused as unknown */ SizeCalls(); price = CallPrice(r);
-        if (_callReady[n] > _tick * Dt) return CallNotReady; var on = 0; foreach (ref readonly var c in _calls.AsSpan()) if (c.On && c.Stage != (byte)CallStage.Off) on++; if (on >= Math.Clamp(Oh.Most, 1, _calls.Length)) return CallTooMany;
+        if (FliesCall(r.Kind)) { if (!Unlocked(r.Needs)) return CallNeedsResearch; var said = ""; if (r.Kind == CallKind.Strike) said = StrikeWhy(); else if (r.Kind == CallKind.Cover) CoverWhy(ref said); else LiftWhy(ref said); return said; } // v0.3.10 (v0310-strike): our own aircraft: no wait, no place among the ship's calls
+        if (_callReady[n] > _tick * Dt) return CallNotReady; var on = 0; foreach (ref readonly var c in _calls.AsSpan()) if (c.On && c.Stage != (byte)CallStage.Off && !OurLine(c)) on++; if (on >= Math.Clamp(Oh.Most, 1, _calls.Length)) return CallTooMany;
         if (r.Kind == CallKind.Weapons && !AnyKitKnown(r)) return CallNeedsResearch; if (!Unlocked(r.Needs)) return CallNeedsResearch; // v0.3.3 (v033-ages): a call behind its age (orbital shelling: age_3)
         for (var g = 1; g < WarState.Goods; g++) if (price[(Good)g] > 0 && Stored(Side.Humans, (Good)g) < price[(Good)g]) return NotEnough[g];
         return "";
     }
+
+    // ---- v0.3.10 (v0310-strike): the calls our own aircraft fly. A Strike has a place in the list below, as its smoke, its ring and its stages are the ship's calls' own; Cover and Lift never have: their tracks answer
+    // for them in these hooks, which are asked before the limit, the man who points, the place in the list and the smoke.
+
+    /// <summary>Flown by one of our own aircraft, not by the ship.</summary>
+    private static bool FliesCall(CallKind kind) => kind is CallKind.Strike or CallKind.Cover or CallKind.Lift;
+    /// <summary>This call is a line of our own Sparrows'.</summary>
+    private static bool OurLine(in CallSlot c) => c.Load != CraftLoad.Crew;
+    /// <summary>v0310-cover, v0310-lift: GuessCall for a call of that kind, the place on the map and the row known: fill g whole.</summary>
+    partial void CoverGuess(in Told o, BattleData.CallData r, ref CallGuess g);
+    partial void LiftGuess(in Told o, BattleData.CallData r, ref CallGuess g);
+    /// <summary>v0310-cover, v0310-lift: the order itself, as the ship's side sees it. why: the words of a refusal, "" when it was taken. Its squad is in o.Group: call TakeBack(o.Group).</summary>
+    partial void CoverGiven(in Told o, BattleData.CallData r, ref string why);
+    partial void LiftGiven(in Told o, BattleData.CallData r, ref string why);
+    /// <summary>v0310-cover, v0310-lift: why nobody can be sent anywhere now, for the tile and the computer player ("": one can). Asked each frame: cheap, and no words made.</summary>
+    partial void CoverWhy(ref string why);
+    partial void LiftWhy(ref string why);
 
     // ---- The stroke and its mark
 
     /// <summary>The stroke as it will be called: a run's end at its fixed length along the drag (a drag under 10 m: pointing away from the ship); a click's end on its start.</summary>
     private (float X, float Z, float ToX, float ToZ) Stroke(BattleData.CallData r, in Told o)
     {
-        if (r.Kind != CallKind.Bombing) return (o.X, o.Z, o.X, o.Z);
+        if (FliesCall(r.Kind)) return (o.X, o.Z, o.ToX, o.ToZ); /* v0.3.10 (v0310-strike) */ if (r.Kind != CallKind.Bombing) return (o.X, o.Z, o.X, o.Z);
         float dx = o.ToX - o.X, dz = o.ToZ - o.Z, d = MathF.Sqrt(dx * dx + dz * dz);
         if (d < 10) { var ship = _w!.Ship; dx = o.X - ship.X; dz = o.Z - ship.Z; d = MathF.Sqrt(dx * dx + dz * dz); if (d < 0.1f) { dx = 0; dz = 1; d = 1; } }
         var len = MathF.Max(10, r.Length); return (o.X, o.Z, o.X + dx / d * len, o.Z + dz / d * len);
@@ -92,6 +120,10 @@ public sealed partial class BattleSim
         Vector2 a = new(x, z), b = new(toX, toZ); var line = b - a; var len = MathF.Max(1, line.Length()); var craft = Math.Max(1, Oh.FlightCraft);
         return new LandMark((a + b) / 2, line / len, (craft - 1) * Oh.FlightGap + 2 * MathF.Max(0.5f, r.Spread), len, 0, MarkShape.Walk);
     }
+
+    /// <summary>v0.3.10 (v0310-strike): the same two for a call on its way, whoever flies it.</summary>
+    private LandMark MarkOf(in CallSlot c, BattleData.CallData r) => OurLine(c) ? StrikeMark(c.Load, c.X, c.Z, c.ToX, c.ToZ) : CallMark(r, c.X, c.Z, c.ToX, c.ToZ);
+    private float DangerOf(in CallSlot c, BattleData.CallData r) => OurLine(c) ? StrikeDanger(c.Load) : CallDanger(r);
 
     /// <summary>The reach round a call's mark our men are in danger in (m).</summary>
     private float CallDanger(BattleData.CallData r) => r.Kind is CallKind.Shelling or CallKind.Bombing or CallKind.Plug /* v0.3.5 (v035-orders, C12) */ ? _d.Burst.Far * MathF.Cbrt(MathF.Max(0.2f, r.Kg)) : 0; // a drop: its ring is the crush
@@ -130,7 +162,7 @@ public sealed partial class BattleSim
         var best = -1; var bd = float.MaxValue;
         for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || q.Able == 0 || q.Truck >= 0 || !SquadSees(q, x, z)) continue;
+            var q = _squads[k]; if (q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || q.Able == 0 || q.Carried /* v0.3.10 (v0310-strike): nor in an aircraft */ || !SquadSees(q, x, z)) continue;
             for (var i = q.First; i < q.First + q.Count; i++) { if (i == not || !MaySignal(i)) continue; ref readonly var b = ref _b[i]; float dx = b.X - x, dz = b.Z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } }
         }
         return best;
@@ -144,8 +176,8 @@ public sealed partial class BattleSim
         if (_callsMarking == 0) return;
         for (var k = 0; k < _calls.Length; k++)
         {
-            ref readonly var c = ref _calls[k]; if (!c.On || c.Stage != (byte)CallStage.Marking || c.Marker != i) continue;
-            Move(i, ref b, 0, 0, false); b.Yaw = MathF.Atan2(c.X - b.X, c.Z - b.Z); b.Target = -1; Do(ref b, Act.Spot); if (k < _callSeen.Length) _callSeen[k] = _tick; took = true; return;
+            ref readonly var c = ref _calls[k]; if (!c.On || c.Stage != (byte)CallStage.Marking || c.Marker != i || c.Waits /* v0.3.10 (v0310-strike): he keeps his head down until the Sparrow is near */) continue;
+            Move(i, ref b, 0, 0, false); b.Yaw = OurLine(c) ? MathF.Atan2(c.SeeX - b.X, c.SeeZ - b.Z) : MathF.Atan2(c.X - b.X, c.Z - b.Z); b.Target = -1; Do(ref b, Act.Spot); if (k < _callSeen.Length) _callSeen[k] = _tick; took = true; return;
         }
     }
 
@@ -154,8 +186,13 @@ public sealed partial class BattleSim
     /// <summary>What a Call would do if given now (the aim's line and halos).</summary>
     public CallGuess GuessCall(in Told o)
     {
-        if (o.Kind != OrderKind.Call) return new CallGuess(false, CallUnknown, -1, 0, 0, 0); if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new CallGuess(false, CallOffMap, -1, 0, 0, 0);
+        if (o.Kind == OrderKind.AskSend) return GuessAsk(o); /* v0310-asks: what Send would do (BattleSim.War.AsksLay.cs) */ if (o.Kind != OrderKind.Call) return new CallGuess(false, CallUnknown, -1, 0, 0, 0); if (!float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return new CallGuess(false, CallOffMap, -1, 0, 0, 0);
         var why = CallWhyNot(o.What, out _); if (CallRow(o.What) is not { } r) return new CallGuess(false, why, -1, 0, 0, 0);
+        if (FliesCall(r.Kind)) // v0.3.10 (v0310-strike): our own aircraft
+        {
+            if (r.Kind == CallKind.Strike) return _w is null || BugEyes || !r.CanCall ? new CallGuess(false, why, -1, 0, 0, 0) : StrikeGuess(o, why); var said = new CallGuess(false, why == "" ? CallUnknown : why, -1, 0, 0, 0);
+            if (_w is null || BugEyes || !r.CanCall) return said; if (r.Kind == CallKind.Cover) CoverGuess(o, r, ref said); else LiftGuess(o, r, ref said); return said;
+        }
         var (x, z, tx, tz) = Stroke(r, o); var mark = CallMark(r, x, z, tx, tz); var danger = CallDanger(r); var seconds = CallSeconds(r);
         var edge = _g.Half - 2; if (why == "" && (MathF.Abs(x) > edge || MathF.Abs(z) > edge || MathF.Abs(tx) > edge || MathF.Abs(tz) > edge)) why = CallOffMap;
         if (why == "" && r.Kind is CallKind.Supply or CallKind.Weapons && !DropFits(r, x, z)) why = CallNoRoom;
@@ -184,6 +221,11 @@ public sealed partial class BattleSim
 
     private void CallGiven(in Told o)
     {
+        if (CallRow(o.What) is { } own && FliesCall(own.Kind)) // v0.3.10 (v0310-strike): our own aircraft
+        {
+            _callWhy = own.CanCall ? "" : CallUnknown; if (_callWhy != "" || !float.IsFinite(o.X + o.Z + o.ToX + o.ToZ)) return;
+            if (own.Kind == CallKind.Strike) StrikeGiven(o); else if (own.Kind == CallKind.Cover) CoverGiven(o, own, ref _callWhy); else LiftGiven(o, own, ref _callWhy); return;
+        }
         var g = GuessCall(o); if (!g.Can) { _callWhy = g.Why; return; } var r = CallRow(o.What)!; SizeCalls(); var why = CallWhyNot(o.What, out var price); if (why != "" || !Pay(Side.Humans, price)) { _callWhy = why == "" ? CallNotReady : why; return; }
         var slot = -1; for (var k = 0; k < _calls.Length; k++) if (!_calls[k].On) { slot = k; break; } if (slot < 0) { PayBack(Side.Humans, price); _callWhy = CallTooMany; return; }
         var m = Signaller(o.X, o.Z, -1); if (m < 0) { PayBack(Side.Humans, price); _callWhy = CallNobody; return; }
@@ -216,7 +258,7 @@ public sealed partial class BattleSim
         if (_w is null) return; SizeCalls(); var now = _tick * Dt; var marking = 0;
         for (var k = 0; k < _calls.Length; k++)
         {
-            ref var c = ref _calls[k]; if (!c.On) continue; var r = CallRow(c.Number); if (r is null) { c = default; continue; }
+            ref var c = ref _calls[k]; if (!c.On) continue; var r = CallRow(c.Number); if (r is null) { c = default; continue; } if (OurLine(c)) { StrikeStage(k, ref c, now); if (c.On && c.Stage == (byte)CallStage.Marking && !c.Waits) marking++; continue; } // v0.3.10 (v0310-strike)
             switch ((CallStage)c.Stage)
             {
                 case CallStage.Marking: Marking(k, ref c, r, now); if (c.Stage == (byte)CallStage.Marking) marking++; break;
@@ -284,17 +326,26 @@ public sealed partial class BattleSim
             }
             case CallKind.Bombing:
             {
-                float dx = c.ToX - c.X, dz = c.ToZ - c.Z, len = MathF.Max(1, MathF.Sqrt(dx * dx + dz * dz)); float ax = dx / len, az = dz / len, rx = az, rz = -ax; var speed = MathF.Max(10, o.FlightSpeed); var high = MathF.Max(5, o.FlightHeight);
-                var fall = MathF.Sqrt(2 * high / global::Dirtside.Sim.Planet.Gravity); var craft = Math.Max(1, o.FlightCraft); var all = Math.Clamp(r.Rounds, 1, 64); var edge = _g.Half - 2; var spread = MathF.Max(0, r.Spread);
+                // v0.3.10 (v0310-art-ship): first where each bomb lands, then the one level and the one fall of the whole run (RunLevel), so that each leaves the craft's bay and only ever downward, whatever the ground does.
+                float dx = c.ToX - c.X, dz = c.ToZ - c.Z, len = MathF.Max(1, MathF.Sqrt(dx * dx + dz * dz)); float ax = dx / len, az = dz / len, rx = az, rz = -ax; var speed = MathF.Max(10, o.FlightSpeed);
+                var craft = Math.Max(1, o.FlightCraft); var all = Math.Clamp(r.Rounds, 1, 64); var edge = _g.Half - 2; var spread = MathF.Max(0, r.Spread); Span<Vector2> land = stackalloc Vector2[64]; var n = 0; var top = float.MinValue;
+                for (var cr = 0; cr < craft; cr++)
+                {
+                    var across = (cr - (craft - 1) * 0.5f) * o.FlightGap; var each = all / craft + (cr < all % craft ? 1 : 0);
+                    for (var j = 0; j < each; j++)
+                    {
+                        var along = len * (j + 0.5f) / each; float sx = (_dice.Unit() * 2 - 1) * spread, sz = (_dice.Unit() * 2 - 1) * spread;
+                        float x = Math.Clamp(c.X + ax * along + rx * across + sx, -edge, edge), z = Math.Clamp(c.Z + az * along + rz * across + sz, -edge, edge); land[n++] = new Vector2(x, z); top = MathF.Max(top, _g.Drawn(x, z) + 0.1f);
+                    }
+                }
+                (c.Level, c.Fall) = RunLevel(c, top, len, speed, craft, o); n = 0;
                 for (var cr = 0; cr < craft; cr++)
                 {
                     var m = cr - (craft - 1) * 0.5f; var across = m * o.FlightGap; var behind = MathF.Abs(m) * o.FlightGap * 0.8f; var each = all / craft + (cr < all % craft ? 1 : 0);
                     for (var j = 0; j < each; j++)
                     {
-                        var along = len * (j + 0.5f) / each; float sx = (_dice.Unit() * 2 - 1) * spread, sz = (_dice.Unit() * 2 - 1) * spread;
-                        float x = Math.Clamp(c.X + ax * along + rx * across + sx, -edge, edge), z = Math.Clamp(c.Z + az * along + rz * across + sz, -edge, edge); var t = c.Lands + (along + behind) / speed;
-                        float fx = c.X + ax * (along - speed * fall) + rx * across, fz = c.Z + az * (along - speed * fall) + rz * across; fx = Math.Clamp(fx, -edge, edge); fz = Math.Clamp(fz, -edge, edge);
-                        Launch(FlightBomb, x, z, t - now, by, MathF.Max(0.2f, r.Kg), new RoundFrom(fx, _g.Drawn(x, z) + high, fz, t - fall, RoundKind.FlightBomb)); c.Until = MathF.Max(c.Until, t);
+                        var along = len * (j + 0.5f) / each; var t = c.Lands + (along + behind) / speed; var to = land[n++]; var go = along - speed * c.Fall; // where its craft is as it lets it go: off the map too, if the run starts at its edge
+                        Launch(FlightBomb, to.X, to.Y, t - now, by, MathF.Max(0.2f, r.Kg), new RoundFrom(c.X + ax * go + rx * across, c.Level, c.Z + az * go + rz * across, t - c.Fall, RoundKind.FlightBomb)); c.Until = MathF.Max(c.Until, t);
                     }
                 }
                 c.Over = c.Lands; break;
@@ -305,10 +356,29 @@ public sealed partial class BattleSim
         var seconds = c.Until - now + MathF.Max(0, o.SmokeAfter); _h.Add(new Happening(HappeningKind.Marker, 0.5f, -1, -1, (ushort)Math.Clamp(seconds, 1, 600), c.X, c.Z, 0, default, MathF.Max(1, o.SmokeWide)));
     }
 
+    /// <summary>v0.3.10 (v0310-art-ship): how high on the map a bombing run's craft fly, all at one level from before the first bomb leaves until after the last, and how long their bombs fall.
+    /// flightHeight over the run's start, or 20 m over the highest ground they cross at that level if that is more. The fall is a plain drop to <paramref name="top"/>, the highest place a bomb
+    /// lands (m): a bomb for lower ground has to leave a little faster downward, none ever leaves upward (through its craft), and they leave evenly, one step of the line apart.</summary>
+    private (float Level, float Fall) RunLevel(in CallSlot c, float top, float len, float speed, int craft, BattleData.OverheadData o)
+    {
+        const float Clear = 20, Step = 2, Spare = 1; float ax = (c.ToX - c.X) / len, az = (c.ToZ - c.Z) / len, half = _g.Half; var level = MathF.Max(_g.Drawn(c.X, c.Z) + MathF.Max(5, o.FlightHeight), top + Clear); var done = float.MaxValue; // from where on the ground is looked at already
+        for (var look = 0; ; look++)
+        {
+            // The higher they fly the longer the bombs fall and the earlier they must be level: look at the ground further back until that asks for no more height.
+            var fall = MathF.Sqrt(2 * (level - top) / global::Dirtside.Sim.Planet.Gravity); var first = -speed * fall - BombRun.Ease; if (!(first < done - 0.01f) || look == 32) return (level, fall); var high = float.MinValue;
+            for (var cr = 0; cr < craft; cr++)
+            {
+                var side = (cr - (craft - 1) * 0.5f) * o.FlightGap; var last = done == float.MaxValue ? len + BombRun.Ease : done;
+                for (var s = first; ; s = MathF.Min(s + Step, last)) { high = MathF.Max(high, _g.Drawn(Math.Clamp(c.X + ax * s + az * side, -half, half), Math.Clamp(c.Z + az * s - ax * side, -half, half))); if (s >= last) break; }
+            }
+            done = first; level = MathF.Max(level, high + Clear + Spare);
+        }
+    }
+
     /// <summary>Once a second while the smoke stands: the ring is danger on the Hive's near map, so its bugs that see it go round or out.</summary>
     private void BugsBeware(in CallSlot c, BattleData.CallData r)
     {
-        if (!DangerReady || Oh.BugDanger <= 0) return; var mark = CallMark(r, c.X, c.Z, c.ToX, c.ToZ); var reach = MathF.Max(mark.Wide, mark.Deep) * 0.5f + NearCell; var half = _g.Half;
+        if (!DangerReady || Oh.BugDanger <= 0) return; var mark = MarkOf(c, r); var reach = MathF.Max(mark.Wide, mark.Deep) * 0.5f + NearCell; var half = _g.Half;
         for (var z = mark.Mid.Y - reach; z <= mark.Mid.Y + reach; z += NearCell)
             for (var x = mark.Mid.X - reach; x <= mark.Mid.X + reach; x += NearCell)
                 if (MathF.Abs(x) < half && MathF.Abs(z) < half && mark.Holds(new Vector2(x, z), NearCell * 0.5f)) NearAdd(x, z, Oh.BugDanger);
@@ -319,9 +389,9 @@ public sealed partial class BattleSim
         var clear = MathF.Max(0, Oh.Clear);
         for (var k = 0; k < _calls.Length && _dangerN < most; k++)
         {
-            ref readonly var c = ref _calls[k]; if (!c.On || c.Stage is not ((byte)CallStage.Coming or (byte)CallStage.Landing) || CallRow(c.Number) is not { } r) continue; var until = c.Until + 0.5f; if (now > until) continue; var danger = CallDanger(r) + clear;
-            if (r.Kind != CallKind.Bombing) { var rr = CallRadius(r) + danger; Danger(c.X, c.Z, rr, rr, MathF.Min(c.Lands, now), until, DangerMark); continue; }
-            var mark = CallMark(r, c.X, c.Z, c.ToX, c.ToZ); const int Pieces = 4; var piece = mark.Deep / Pieces; var rp = piece * 0.5f + mark.Wide * 0.5f + danger;
+            ref readonly var c = ref _calls[k]; if (!c.On || c.Stage is not ((byte)CallStage.Coming or (byte)CallStage.Landing) || CallRow(c.Number) is not { } r) continue; var until = c.Until + 0.5f; if (now > until) continue; var danger = DangerOf(c, r) + clear; var ours = OurLine(c); if (ours && danger <= clear) continue; /* v0.3.10 (v0310-strike): smoke hurts nobody */
+            if (!ours && r.Kind != CallKind.Bombing) { var rr = CallRadius(r) + danger; Danger(c.X, c.Z, rr, rr, MathF.Min(c.Lands, now), until, DangerMark); continue; }
+            var mark = MarkOf(c, r); var Pieces = ours ? Math.Clamp((int)(mark.Deep / 25), 1, 12) : 4; var piece = mark.Deep / Pieces; var rp = piece * 0.5f + mark.Wide * 0.5f + danger;
             for (var p = 0; p < Pieces && _dangerN < most; p++) { var at = mark.Mid + mark.Along * ((p + 0.5f) * piece - mark.Deep * 0.5f); Danger(at.X, at.Y, rp, rp, MathF.Min(c.Lands, now), until, DangerMark); }
         }
     }
@@ -429,7 +499,7 @@ public sealed partial class BattleSim
     /// <summary>One of our soldier squads, standing, not in a vehicle or a building, its middle within reach of the rack.</summary>
     private bool KitSquadNear(Structure s, Squad q, float reach)
     {
-        if (q.Trade != Trade.Soldiers || q.Able == 0 || q.Spare && q.Used == 0 || q.Truck >= 0 || q.Enter >= 0 ) return false;
+        if (q.Trade != Trade.Soldiers || q.Able == 0 || q.Spare && q.Used == 0 || q.Carried /* v0.3.10 (v0310-strike) */ || q.Enter >= 0 ) return false;
         float dx = q.X - s.X, dz = q.Z - s.Z; return dx * dx + dz * dz <= reach * reach;
     }
 
@@ -451,7 +521,8 @@ public sealed partial class BattleSim
         if (_w is null || BugEyes) return 0; SizeCalls(); var now = _tick * Dt; var n = 0;
         for (var k = 0; k < _d.Calls.Length && n < into.Length; k++)
         {
-            var r = _d.Calls[k]; if (!r.CanCall) continue; /* v0.3.5 (contract): not on the calls bar until its track offers it */ var why = CallWhyNot(k, out var price);
+            var r = _d.Calls[k]; if (!r.CanCall) continue; /* v0.3.5 (contract): not on the calls bar until its track offers it */ if (r.Kind == CallKind.Strike && !_sparrowHad) continue; /* v0.3.10 (v0310-strike): from the first Sparrow on, and for good */ var why = CallWhyNot(k, out var price);
+            if (r.Kind == CallKind.Strike) { into[n++] = new CallInfo(k, r.Name, r.Shown, r.Means, r.Kind, price, 0, 0, why, _d.Craft.SmokeLeast, _strikeReady, _strikeHangs); continue; } // never a wait for the whole row: the ship's own run has its own, on the Bombing row beside this one
             into[n++] = new CallInfo(k, r.Name, r.Shown, r.Means, r.Kind, price, r.Cooldown, MathF.Max(0, _callReady[k] - now), why, r.Delay);
         }
         return n;
@@ -463,6 +534,7 @@ public sealed partial class BattleSim
         for (var k = 0; k < _calls.Length && n < into.Length; k++)
         {
             ref readonly var c = ref _calls[k]; if (!c.On || CallRow(c.Number) is not { } r) continue; var stage = (CallStage)c.Stage; if (bugs && stage is not (CallStage.Coming or CallStage.Landing)) continue;
+            if (OurLine(c)) { into[n++] = StrikeNow(c, r, stage, bugs, now); continue; } // v0.3.10 (v0310-strike)
             float lands, until; switch (stage)
             {
                 case CallStage.Marking: lands = MathF.Max(0, o.Mark - c.Mark) + o.MarkerFall + r.Delay; until = lands; break;
@@ -472,7 +544,7 @@ public sealed partial class BattleSim
             }
             var marker = !bugs && stage == CallStage.Marking && (uint)c.Marker < (uint)_b.Length ? _b[c.Marker].Id : -1;
             into[n++] = new CallNow(c.Serial, c.Number, r.Kind, stage, c.X, c.Z, c.ToX, c.ToZ, lands, MathF.Max(0.1f, r.Delay), until, marker, r.Kind == CallKind.Bombing && stage >= CallStage.Coming ? c.Over : 0,
-                o.FlightSpeed, o.FlightHeight, CallMark(r, c.X, c.Z, c.ToX, c.ToZ));
+                o.FlightSpeed, c.Level, CallMark(r, c.X, c.Z, c.ToX, c.ToZ), !bugs && r.Kind == CallKind.Bombing ? CraftLoad.Ship : CraftLoad.Crew /* v0.3.10 (v0310-strike): load 8 */, Fall: c.Fall);
         }
         return n;
     }

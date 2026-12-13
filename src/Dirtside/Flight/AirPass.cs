@@ -28,7 +28,7 @@ internal sealed unsafe class AirPass : IMovingPass, IOpaquePass, IRayCaster, IDi
 
     [StructLayout(LayoutKind.Sequential)] private struct Gpu { public Vector4 Place; public Quaternion Turn; public Vector4 Before; public Quaternion TurnBefore; }
     private struct One { public Vector3 At, Was; public Quaternion Turn, TurnWas; public float Stretch; public short Mesh, Craft; public byte Least, Most; }
-    private struct Craft { public Vector3 Centre; public float Radius, Fade; public bool Fades, Seen; public int Level; }
+    private struct Craft { public Vector3 Centre; public float Radius, Fade; public bool Fades, Seen, Hides; public int Level; }
     private readonly record struct Piece(int FirstIndex, int IndexCount, int VertexOffset, int Set, AirPush Push);
     private sealed class Level(GpuBuffer vertices, GpuBuffer indices, Piece[] pieces) { public readonly GpuBuffer Vertices = vertices, Indices = indices; public readonly Piece[] Pieces = pieces; }
     private sealed class Mesh { public required string Name; public required Level[] Levels; public float Nose, Radius, Tall; public bool Painted; public Vector3 Tone; public BlasSource? Source; public Blas? Rays; }
@@ -111,7 +111,8 @@ internal sealed unsafe class AirPass : IMovingPass, IOpaquePass, IRayCaster, IDi
 
     /// <summary>One aircraft (or wreck) this frame: a sphere round it. The pieces added next are its. False: no room.</summary>
     /// <param name="fades">It flies: it fades when it is about to pass through the commander's eye. Its shadow stays.</param>
-    public bool Open(Vector3 centre, float radius, bool fades) { if (_crafts >= MostCraft) { Lost++; return false; } _craft[_crafts++] = new Craft { Centre = centre, Radius = radius, Fades = fades }; return true; }
+    /// <param name="hides">v0310-hand: the player looks along its gun: it isn't drawn, its shadow is.</param>
+    public bool Open(Vector3 centre, float radius, bool fades, bool hides = false) { if (_crafts >= MostCraft) { Lost++; return false; } _craft[_crafts++] = new Craft { Centre = centre, Radius = radius, Fades = fades, Hides = hides }; return true; }
 
     /// <param name="least">Drawn from this level (0 near, 1 middle, 2 far) to <paramref name="most"/>.</param>
     /// <param name="stretch">Its length along its own Y: 1 as made.</param>
@@ -123,6 +124,12 @@ internal sealed unsafe class AirPass : IMovingPass, IOpaquePass, IRayCaster, IDi
     /// <summary>Set each frame from planet.json look.craft: an aircraft bigger than this many pixels (its radius) is drawn at its near level, its middle level; and it fades when the eye is this near its side (m).</summary>
     public float NearPixels { get; set; } = 48; public float MiddlePixels { get; set; } = 14; public float FadeNear { get; set; } = 12;
 
+    /// <summary>Whether a thing with this sphere is drawn at its near level from where the camera was last frame, and not fading before the eye: then its crew are seen.</summary>
+    public bool Near(Vector3 centre, float radius, bool fades) { var off = Vector3.Distance(_eye, centre); return _perRadian > 0 && radius / MathF.Max(0.1f, off) * _perRadian >= NearPixels * 0.97f /* a little before the panes go */ && !Fading(centre, radius, fades); }
+    /// <summary>It is about to pass through the commander's eye, and is drawn thinned out or not at all.</summary>
+    public bool Fading(Vector3 centre, float radius, bool fades) => fades && _above && FadeNear > 0 && Vector3.Distance(_eye, centre) - radius < FadeNear;
+    private Vector3 _eye; private float _perRadian; private bool _above;
+
     public bool HasContent => _n > 0;
     public long ShadowVersion => _version;
 
@@ -130,12 +137,12 @@ internal sealed unsafe class AirPass : IMovingPass, IOpaquePass, IRayCaster, IDi
     /// when something that casts them is elsewhere, turned or at another level: a field of parked aircraft keeps them.</summary>
     public void Prepare(in FrameInfo frame)
     {
-        Array.Clear(_count); Array.Clear(_seen); if (_n == 0) { if (_hadAny) { _hadAny = false; _cast = 0; _version++; } return; } _hadAny = true; if (_worn != PaintSchemes.Worn) Paint();
+        _eye = frame.CameraPosition; _perRadian = frame.PixelsPerRadian; _above = float.IsPositiveInfinity(frame.Far); Array.Clear(_count); Array.Clear(_seen); if (_n == 0) { if (_hadAny) { _hadAny = false; _cast = 0; _version++; } return; } _hadAny = true; if (_worn != PaintSchemes.Worn) Paint();
         Span<Vector4> planes = stackalloc Vector4[6]; MeshPass.FrustumPlanes(frame.ViewProj, planes); frame.ClampFar(planes); var above = float.IsPositiveInfinity(frame.Far); // only the commander's view has no far end
         for (var i = 0; i < _crafts; i++)
         {
             ref var c = ref _craft[i]; var off = Vector3.Distance(frame.CameraPosition, c.Centre); var px = c.Radius / MathF.Max(0.1f, off) * frame.PixelsPerRadian; c.Level = px >= NearPixels ? 0 : px >= MiddlePixels ? 1 : 2;
-            c.Fade = c.Fades && above && FadeNear > 0 ? Math.Clamp((off - c.Radius) / FadeNear, 0, 1) : 1; c.Seen = c.Fade > 0 && MeshPass.SphereVisible(planes, c.Centre, c.Radius);
+            c.Fade = c.Hides ? 0 : c.Fades && above && FadeNear > 0 ? Math.Clamp((off - c.Radius) / FadeNear, 0, 1) : 1; c.Seen = c.Fade > 0 && MeshPass.SphereVisible(planes, c.Centre, c.Radius);
         }
         var cast = new HashCode(); for (var i = 0; i < _n; i++) { ref readonly var o = ref _ones[i]; var g = GroupOf(o, out var seen); if (g < 0) continue; _count[g]++; if (seen) _seen[g]++; cast.Add(g); cast.Add(o.At); cast.Add(o.Turn); cast.Add(o.Stretch); }
         var now = cast.ToHashCode(); if (now != _cast) { _cast = now; _version++; }

@@ -26,7 +26,7 @@ internal struct CraftSlot
     // ---- issue 102: what it was told to do, for the view (CraftView). Strike, cover, lift, medics' lifter and asks fill these; HomeCraft and FreeCraft empty them.
     /// <summary>Task, where, and how far round; TaskSquad1: the squad it is for, + 1 (0 none). Call: the Serial of the call it flies (0 none).</summary>
     public CraftTask Task; public float TaskX, TaskZ, TaskToX, TaskToZ, TaskReach; public int TaskSquad1, Call;
-    /// <summary>Ropes: they hang out. GunYaw, GunPitch: where its gun points, from its own nose (radians).</summary>
+    /// <summary>Ropes: its men go down by rope (they hang out while Doing is Ropes). GunYaw, GunPitch: where its gun points, from its own nose (radians).</summary>
     public bool Ropes; public float GunYaw, GunPitch;
     /// <summary>v0310-rocket-bug: it breaks away from a dart along BreakYaw, until this tick at least (0: it doesn't).</summary>
     public int Breaks; public float BreakYaw;
@@ -40,6 +40,8 @@ internal struct CraftSlot
     public float Held, OutSince, RunX, RunZ; public bool Called, Beside, RunBack;
     /// <summary>v0310-hangar: it leaves a strip that isn't its own only to fly to the one its bay is at (FliesOver); its next second in the air ends this.</summary>
     public bool Over;
+    /// <summary>v0310-lift. Flown: metres flown since it was coaled. GunAt: the battle second its door guns fire next; GunLeft, GunRight: the bug each fires at, its Id + 1 (0 none).</summary>
+    public float Flown, GunAt; public int GunLeft, GunRight;
 }
 
 /// <summary>One strip (v0310-strip). Number: its building's (0: free). Height, ToHeight: the levelled plane at its two ends, metres above sea level. Laid, Broken: a bit for each piece from X, Z on.
@@ -96,4 +98,9 @@ internal struct DartSlot
 
 /// <summary>The one request (v0310-asks). Number 0: none. Squad1: the squad that asks, + 1. Who: the sergeant's first number (Body.Born, or his Id when that is 0), which he keeps when he changes squads.
 /// Since, Until: battle seconds.</summary>
-internal struct AskSlot { public int Number, Squad1, Who; public AskWhat What; public float X, Z, ToX, ToZ, Since, Until; public AskState State; }
+internal struct AskSlot { public int Number, Squad1, Who; public AskWhat What; public float X, Z, ToX, ToZ, Since, Until; public AskState State;
+    /// <summary>Load: what he would have dropped (Crew: no Sparrow is asked for). For: what troubles them. Own1: the very squad he leads, + 1 (Squad1 is the first of those joined with it). Calm: the seconds its trouble has
+    /// been gone. Covered: a Billygoat's circle lay there already when he asked for bombs, so that is no answer.</summary>
+    public CraftLoad Load; public AskFor For; public int Own1, Calm; public bool Covered;
+    /// <summary>The Number of the Warren he wants bombed (0: it is something else).</summary>
+    public int Of; }

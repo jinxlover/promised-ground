@@ -5,6 +5,7 @@ Run headless, one job at a time, through the cutoff (everything is painted and b
     python tools/run.py --max 20 -- E:/Blender/4.2/blender.exe -b --factory-startup --python tools/blender/build_air.py -- build sparrow
     ... -- build sparrow whole          only the whole craft (or hurt, or wreck)
     ... -- build drops                  the loads
+    ... -- build ship                   the ship's own bombing craft (air_ship.py): flight_craft, its two doors, its sidecar
     ... -- shots sparrow [view ...] [--out DIR] [--size W H] [--samples N] [--gpu]     review pictures (--gpu only through run.py --gpu)
 
 build <craft>: assets/models/<craft>_*.glb with their .body.json, <craft>.vehicle.json (every moving piece, its place, axis and range; seats, muzzles, hooks), and the maps in
@@ -26,6 +27,7 @@ import common  # noqa: E402
 import vehicle_kit as vk  # noqa: E402
 
 CRAFT = ("sparrow", "billygoat", "lifter")
+WHOLE = ("drops", "ship")   # these build themselves: no hurt form, no wreck
 OUT = r"E:\Dirtside-data\v0310-art\air"
 
 
@@ -62,7 +64,7 @@ def settled(level):
 
 def build(name, states):
     m = module(name)
-    if name == "drops":
+    if name in WHOLE:
         m.build()
         return
     hull = name + "_hull"
@@ -290,7 +292,7 @@ if __name__ == "__main__":
     os.makedirs(folder, exist_ok=True)
     mode, what, rest = a[0], a[1], a[2:]
     if mode == "build":
-        for c in (CRAFT + ("drops",) if what == "all" else (what,)):
+        for c in (CRAFT + WHOLE if what == "all" else (what,)):
             build(c, rest or ["whole", "hurt", "wreck"])
     else:
         shots(what, rest, folder, tuple(int(s) for s in size), samples, bool(gpu))

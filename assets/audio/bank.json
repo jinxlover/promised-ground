@@ -3950,5 +3950,2461 @@
     "Recorded": true,
     "Loop": false,
     "Seconds": 0.0
+  },
+  {
+    "Group": "sparrow_start",
+    "File": "sparrow_start__0.ogg",
+    "Source": "G09-19-Jet Engine Starts and Stops (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 12.0
+  },
+  {
+    "Group": "sparrow_start",
+    "File": "sparrow_start__1.ogg",
+    "Source": "G09-17-Jet Starts and Leaves (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 12.0
+  },
+  {
+    "Group": "sparrow_start",
+    "File": "sparrow_start__2.ogg",
+    "Source": "G09-02_F-80 Jet Start and Fast Idle (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 12.0
+  },
+  {
+    "Group": "sparrow_idle",
+    "File": "sparrow_idle__0.ogg",
+    "Source": "G08-26-Jet Idles (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 20.0
+  },
+  {
+    "Group": "sparrow_idle",
+    "File": "sparrow_idle__1.ogg",
+    "Source": "G10-01-Jet Starts then Stops. (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 20.03
+  },
+  {
+    "Group": "sparrow_takeoff",
+    "File": "sparrow_takeoff__0.ogg",
+    "Source": "G08-10_F-86 Jets Take Off (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 14.0
+  },
+  {
+    "Group": "sparrow_takeoff",
+    "File": "sparrow_takeoff__1.ogg",
+    "Source": "Eurofighter afterburner woomph by surrey_film (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 14.0
+  },
+  {
+    "Group": "sparrow_takeoff",
+    "File": "sparrow_takeoff__2.ogg",
+    "Source": "G08-10_F-86 Jets Take Off (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 14.0
+  },
+  {
+    "Group": "sparrow_near",
+    "File": "sparrow_near__0.ogg",
+    "Source": "G09-18-Constant Jet Noise (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 19.98
+  },
+  {
+    "Group": "sparrow_near",
+    "File": "sparrow_near__1.ogg",
+    "Source": "G10-02-Constant Jet Noise (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 20.0
+  },
+  {
+    "Group": "sparrow_far",
+    "File": "sparrow_far__0.ogg",
+    "Source": "G08-24-Jet High Overhead (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 30.0
+  },
+  {
+    "Group": "sparrow_far",
+    "File": "sparrow_far__1.ogg",
+    "Source": "G11-26_B-52 Jet Fly By (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 29.0
+  },
+  {
+    "Group": "sparrow_pass_low",
+    "File": "sparrow_pass_low__0.ogg",
+    "Source": "G09-14_F-86 Fast Fly By (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "sparrow_pass_low",
+    "File": "sparrow_pass_low__1.ogg",
+    "Source": "G08-13_F-86 Fast Fly Bys (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "sparrow_pass_low",
+    "File": "sparrow_pass_low__2.ogg",
+    "Source": "G08-13_F-86 Fast Fly Bys (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "sparrow_pass_low",
+    "File": "sparrow_pass_low__3.ogg",
+    "Source": "G08-15_F-86 Jet Fast Fly By (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "sparrow_pass_low",
+    "File": "sparrow_pass_low__4.ogg",
+    "Source": "G09-16_F-86 Fast Fly By (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "sparrow_pass_low",
+    "File": "sparrow_pass_low__5.ogg",
+    "Source": "G08-13_F-86 Fast Fly Bys (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "sparrow_pass_high",
+    "File": "sparrow_pass_high__0.ogg",
+    "Source": "G08-04-F100 Jet Passes (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 11.0
+  },
+  {
+    "Group": "sparrow_pass_high",
+    "File": "sparrow_pass_high__1.ogg",
+    "Source": "G08-12_F-86 Jet Fly Bys (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 11.0
+  },
+  {
+    "Group": "sparrow_pass_high",
+    "File": "sparrow_pass_high__2.ogg",
+    "Source": "G08-12_F-86 Jet Fly Bys (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 11.0
+  },
+  {
+    "Group": "sparrow_pass_high",
+    "File": "sparrow_pass_high__3.ogg",
+    "Source": "G08-05_F-100 Fly By (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 11.0
+  },
+  {
+    "Group": "sparrow_climb",
+    "File": "sparrow_climb__0.ogg",
+    "Source": "G09-21-Jet Up and Away (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 7.0
+  },
+  {
+    "Group": "sparrow_climb",
+    "File": "sparrow_climb__1.ogg",
+    "Source": "G09-21-Jet Up and Away (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 7.0
+  },
+  {
+    "Group": "sparrow_climb",
+    "File": "sparrow_climb__2.ogg",
+    "Source": "G08-14_F-86 Jets Fly By (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 7.0
+  },
+  {
+    "Group": "sparrow_climb",
+    "File": "sparrow_climb__3.ogg",
+    "Source": "G10-12-Large Jet Take Off (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 7.0
+  },
+  {
+    "Group": "sparrow_land",
+    "File": "sparrow_land__0.ogg",
+    "Source": "G08-30_B-47 Approach and Land (CC0 1.0); R02-24-Airplane Tire Skid (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 12.0
+  },
+  {
+    "Group": "sparrow_land",
+    "File": "sparrow_land__1.ogg",
+    "Source": "G09-11_F-100 Jet Lands Twice (CC0 1.0); R02-24-Airplane Tire Skid (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 12.0
+  },
+  {
+    "Group": "sparrow_land",
+    "File": "sparrow_land__2.ogg",
+    "Source": "G09-12-Two Jets Land (CC0 1.0); R02-24-Airplane Tire Skid (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 12.0
+  },
+  {
+    "Group": "sparrow_stop",
+    "File": "sparrow_stop__0.ogg",
+    "Source": "G10-01-Jet Starts then Stops. (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "sparrow_stop",
+    "File": "sparrow_stop__1.ogg",
+    "Source": "G09-19-Jet Engine Starts and Stops (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "sparrow_stop",
+    "File": "sparrow_stop__2.ogg",
+    "Source": "G10-01-Jet Starts then Stops. (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "sparrow_hurt",
+    "File": "sparrow_hurt__0.ogg",
+    "Source": "G40-11-Car Engine Sputtering (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 20.01
+  },
+  {
+    "Group": "sparrow_hurt",
+    "File": "sparrow_hurt__1.ogg",
+    "Source": "R16-56-Loud Sputtering Engine with Squeaks (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 20.01
+  },
+  {
+    "Group": "cannon_air_near",
+    "File": "cannon_air_near__0.wav",
+    "Source": "R11-49-Machine Gun with Reverb (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.7
+  },
+  {
+    "Group": "cannon_air_near",
+    "File": "cannon_air_near__1.wav",
+    "Source": "R12-10-Large Machine Gun (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.15
+  },
+  {
+    "Group": "cannon_air_near",
+    "File": "cannon_air_near__2.wav",
+    "Source": "R12-16-Military Machine Gun (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.6
+  },
+  {
+    "Group": "cannon_air_near",
+    "File": "cannon_air_near__3.wav",
+    "Source": "R12-01-Large Machine Gun (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.2
+  },
+  {
+    "Group": "cannon_air_near",
+    "File": "cannon_air_near__4.wav",
+    "Source": "R12-10-Large Machine Gun (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.2
+  },
+  {
+    "Group": "cannon_air_far",
+    "File": "cannon_air_far__0.wav",
+    "Source": "GUNAuto_Machine gun fire; not close; dull_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.9
+  },
+  {
+    "Group": "cannon_air_far",
+    "File": "cannon_air_far__1.wav",
+    "Source": "GUNAuto_distant sound of a Bren machine gun_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.0
+  },
+  {
+    "Group": "cannon_air_far",
+    "File": "cannon_air_far__2.wav",
+    "Source": "GUNAuto_distant sound of a Bren machine gun_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.0
+  },
+  {
+    "Group": "cannon_air_far",
+    "File": "cannon_air_far__3.wav",
+    "Source": "GUNAuto_Machine gun fire; not close; dull_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.0
+  },
+  {
+    "Group": "cannon_strikes",
+    "File": "cannon_strikes__0.wav",
+    "Source": "BLLTImpt_Artillery bullets hitting nearby & overhead_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.1
+  },
+  {
+    "Group": "cannon_strikes",
+    "File": "cannon_strikes__1.wav",
+    "Source": "BLLTImpt_Artillery bullets hitting nearby & overhead_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.95
+  },
+  {
+    "Group": "cannon_strikes",
+    "File": "cannon_strikes__2.wav",
+    "Source": "BLLTImpt_Artillery bullets hitting nearby & overhead_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.9
+  },
+  {
+    "Group": "cannon_strikes",
+    "File": "cannon_strikes__3.wav",
+    "Source": "BLLTImpt_50 cal Browning machine gun bullet impacts_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.25
+  },
+  {
+    "Group": "cannon_strikes",
+    "File": "cannon_strikes__4.wav",
+    "Source": "BLLTImpt_50 cal Browning machine gun bullet impacts_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.3
+  },
+  {
+    "Group": "cannon_strikes",
+    "File": "cannon_strikes__5.wav",
+    "Source": "BLLTImpt_50 cal Browning machine gun bullet impacts_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.0
+  },
+  {
+    "Group": "bomb_release",
+    "File": "bomb_release__0.wav",
+    "Source": "R16-31-Metal Clank and Ring (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.33
+  },
+  {
+    "Group": "bomb_release",
+    "File": "bomb_release__1.wav",
+    "Source": "GUNMech_Cock and fire empty rifle; many takes_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6
+  },
+  {
+    "Group": "bomb_release",
+    "File": "bomb_release__2.wav",
+    "Source": "R19-46-Wood Hitting Metal Clang (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.7
+  },
+  {
+    "Group": "bomb_release",
+    "File": "bomb_release__3.wav",
+    "Source": "METLImpt_Metal hits against metal; foley_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5
+  },
+  {
+    "Group": "bomb_fall",
+    "File": "bomb_fall__0.wav",
+    "Source": "G33-12-Shrill Explosion (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "bomb_fall",
+    "File": "bomb_fall__1.wav",
+    "Source": "R09-51-Long Whistle and Hit (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "bomb_fall",
+    "File": "bomb_fall__2.wav",
+    "Source": "R12-27-Falling Bombs Whistle (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "bomb_fall",
+    "File": "bomb_fall__3.wav",
+    "Source": "G33-14-Shell whine and Explosion (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "bomb_fall",
+    "File": "bomb_fall__4.wav",
+    "Source": "R12-27-Falling Bombs Whistle (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "bomb_burst_near",
+    "File": "bomb_burst_near__0.wav",
+    "Source": "R30-06-Big Crisp Explosions (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.8
+  },
+  {
+    "Group": "bomb_burst_near",
+    "File": "bomb_burst_near__1.wav",
+    "Source": "R30-06-Big Crisp Explosions (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.8
+  },
+  {
+    "Group": "bomb_burst_near",
+    "File": "bomb_burst_near__2.wav",
+    "Source": "R28-38-Eleven Large Explosions (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "bomb_burst_near",
+    "File": "bomb_burst_near__3.wav",
+    "Source": "R30-07-Big Explosions Some Debris (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.0
+  },
+  {
+    "Group": "bomb_burst_near",
+    "File": "bomb_burst_near__4.wav",
+    "Source": "R30-06-Big Crisp Explosions (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "bomb_burst_near",
+    "File": "bomb_burst_near__5.wav",
+    "Source": "EXPLReal_Single heavy explosions 1_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 5.0
+  },
+  {
+    "Group": "bomb_burst_far",
+    "File": "bomb_burst_far__0.ogg",
+    "Source": "G33-32-Distant Bomb Explosion (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "bomb_burst_far",
+    "File": "bomb_burst_far__1.ogg",
+    "Source": "G33-32-Distant Bomb Explosion (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "bomb_burst_far",
+    "File": "bomb_burst_far__2.ogg",
+    "Source": "G33-32-Distant Bomb Explosion (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "bomb_burst_far",
+    "File": "bomb_burst_far__3.ogg",
+    "Source": "G33-32-Distant Bomb Explosion (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "bomblets_near",
+    "File": "bomblets_near__0.wav",
+    "Source": "8 bursts laid one after another: G33-03-Grenades Exploding (CC0 1.0); G33-15-Five Loud Bursts (CC0 1.0); G35-09-Booming Blasts (CC0 1.0) and others, all CC0 1.0",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.0
+  },
+  {
+    "Group": "bomblets_near",
+    "File": "bomblets_near__1.wav",
+    "Source": "9 bursts laid one after another: G33-03-Grenades Exploding (CC0 1.0); G33-15-Five Loud Bursts (CC0 1.0); G35-09-Booming Blasts (CC0 1.0) and others, all CC0 1.0",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.0
+  },
+  {
+    "Group": "bomblets_near",
+    "File": "bomblets_near__2.wav",
+    "Source": "8 bursts laid one after another: G33-03-Grenades Exploding (CC0 1.0); G33-15-Five Loud Bursts (CC0 1.0); G35-09-Booming Blasts (CC0 1.0) and others, all CC0 1.0",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.0
+  },
+  {
+    "Group": "bomblets_near",
+    "File": "bomblets_near__3.wav",
+    "Source": "9 bursts laid one after another: G33-03-Grenades Exploding (CC0 1.0); G33-15-Five Loud Bursts (CC0 1.0); G35-09-Booming Blasts (CC0 1.0) and others, all CC0 1.0",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.0
+  },
+  {
+    "Group": "bomblets_near",
+    "File": "bomblets_near__4.wav",
+    "Source": "9 bursts laid one after another: G33-03-Grenades Exploding (CC0 1.0); G33-15-Five Loud Bursts (CC0 1.0); G35-09-Booming Blasts (CC0 1.0) and others, all CC0 1.0",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.0
+  },
+  {
+    "Group": "bomblets_far",
+    "File": "bomblets_far__0.wav",
+    "Source": "2 bursts laid one after another: G43-14-25 Distant Explosions (CC0 1.0); GUNCano_Distant cannon fire_CS_USC (CC0 1.0) and others, all CC0 1.0",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "bomblets_far",
+    "File": "bomblets_far__1.wav",
+    "Source": "2 bursts laid one after another: G43-14-25 Distant Explosions (CC0 1.0); GUNCano_Distant cannon fire_CS_USC (CC0 1.0) and others, all CC0 1.0",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "bomblets_far",
+    "File": "bomblets_far__2.wav",
+    "Source": "2 bursts laid one after another: G43-14-25 Distant Explosions (CC0 1.0); GUNCano_Distant cannon fire_CS_USC (CC0 1.0) and others, all CC0 1.0",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "fire_bomb_near",
+    "File": "fire_bomb_near__0.wav",
+    "Source": "R28-08-Torch or Molotov Cocktail (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.5
+  },
+  {
+    "Group": "fire_bomb_near",
+    "File": "fire_bomb_near__1.wav",
+    "Source": "FIREBrst_Flame thrower_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "fire_bomb_near",
+    "File": "fire_bomb_near__2.wav",
+    "Source": "R28-08-Torch or Molotov Cocktail (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.6
+  },
+  {
+    "Group": "fire_bomb_near",
+    "File": "fire_bomb_near__3.wav",
+    "Source": "R28-08-Torch or Molotov Cocktail (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.3
+  },
+  {
+    "Group": "fire_bomb_near",
+    "File": "fire_bomb_near__4.wav",
+    "Source": "FIREGas_Igniting gas jets; trike and gas flame_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.4
+  },
+  {
+    "Group": "fire_bomb_far",
+    "File": "fire_bomb_far__0.wav",
+    "Source": "G33-20-Loud Burst and Roar (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 5.0
+  },
+  {
+    "Group": "fire_bomb_far",
+    "File": "fire_bomb_far__1.wav",
+    "Source": "G33-31-Distorted Explosion (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 5.0
+  },
+  {
+    "Group": "fire_bomb_far",
+    "File": "fire_bomb_far__2.wav",
+    "Source": "G33-31-Distorted Explosion (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 5.0
+  },
+  {
+    "Group": "fire_strip",
+    "File": "fire_strip__0.ogg",
+    "Source": "EXPLReal_Napalm bomb burning after hitting tank; flames_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 20.44
+  },
+  {
+    "Group": "fire_strip",
+    "File": "fire_strip__1.ogg",
+    "Source": "R27-25-Large Fire Burning (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 23.95
+  },
+  {
+    "Group": "smoke_load_pop",
+    "File": "smoke_load_pop__0.wav",
+    "Source": "AIRBrst_Carbon dioxide fire extinguisher_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.0
+  },
+  {
+    "Group": "smoke_load_pop",
+    "File": "smoke_load_pop__1.wav",
+    "Source": "AIRBrst_Carbon dioxide fire extinguisher_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.3
+  },
+  {
+    "Group": "smoke_load_pop",
+    "File": "smoke_load_pop__2.wav",
+    "Source": "AIRBrst_Steam or fire extinguisher blasts_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.4
+  },
+  {
+    "Group": "smoke_load_pop",
+    "File": "smoke_load_pop__3.wav",
+    "Source": "AIRBrst_Steam or fire extinguisher blasts_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.0
+  },
+  {
+    "Group": "clinker_drop",
+    "File": "clinker_drop__0.wav",
+    "Source": "G26-10-Iron Pipes Dropping (CC0 1.0); R28-07-Big Blasts of Air (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.4
+  },
+  {
+    "Group": "clinker_drop",
+    "File": "clinker_drop__1.wav",
+    "Source": "G26-10-Iron Pipes Dropping (CC0 1.0); R28-37-Big Blasts of Air (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.25
+  },
+  {
+    "Group": "clinker_drop",
+    "File": "clinker_drop__2.wav",
+    "Source": "R15-22-Metal Clanging and Squeaking (CC0 1.0); R28-07-Big Blasts of Air (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.0
+  },
+  {
+    "Group": "clinker_drop",
+    "File": "clinker_drop__3.wav",
+    "Source": "METLImpt_Metal hits against metal; foley_CS_USC (CC0 1.0); G39-15-Steam Catapult (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.3
+  },
+  {
+    "Group": "smoke_run",
+    "File": "smoke_run__0.ogg",
+    "Source": "AIRHiss_Acetylene torch; light; then steady hiss_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 20.04
+  },
+  {
+    "Group": "smoke_run",
+    "File": "smoke_run__1.ogg",
+    "Source": "R30-16-Gas Flame Hisses and Sputters (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 19.96
+  },
+  {
+    "Group": "rocket_leave",
+    "File": "rocket_leave__0.wav",
+    "Source": "AERORckt_Small rocket launch_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.8
+  },
+  {
+    "Group": "rocket_leave",
+    "File": "rocket_leave__1.wav",
+    "Source": "GUNArtl_Bazooka shooting_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.0
+  },
+  {
+    "Group": "rocket_leave",
+    "File": "rocket_leave__2.wav",
+    "Source": "M142 HIMARS Rocket Launch 8 by qubodup (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "rocket_leave",
+    "File": "rocket_leave__3.wav",
+    "Source": "GUNArtl_Bazooka shot_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.4
+  },
+  {
+    "Group": "rocket_leave",
+    "File": "rocket_leave__4.wav",
+    "Source": "Missile Blast 1 by magnuswaker (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "rocket_fly",
+    "File": "rocket_fly__0.ogg",
+    "Source": "AERORckt_Multiple rocket takeoffs; amazing distortion;_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 12.0
+  },
+  {
+    "Group": "rocket_fly",
+    "File": "rocket_fly__1.ogg",
+    "Source": "made with Stable Audio 3 Medium",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 12.05
+  },
+  {
+    "Group": "rocket_fly",
+    "File": "rocket_fly__2.ogg",
+    "Source": "made with Stable Audio 3 Medium",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 12.03
+  },
+  {
+    "Group": "rocket_burst_near",
+    "File": "rocket_burst_near__0.wav",
+    "Source": "EXPLReal_Heavy sharp explosion with reverb_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.2
+  },
+  {
+    "Group": "rocket_burst_near",
+    "File": "rocket_burst_near__1.wav",
+    "Source": "G33-16-Explosion with Metallic Debris (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "rocket_burst_near",
+    "File": "rocket_burst_near__2.wav",
+    "Source": "G33-21-Medium Explosion with Debris (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.2
+  },
+  {
+    "Group": "rocket_burst_near",
+    "File": "rocket_burst_near__3.wav",
+    "Source": "R11-53-Explosive Blast (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.6
+  },
+  {
+    "Group": "rocket_burst_near",
+    "File": "rocket_burst_near__4.wav",
+    "Source": "R28-38-Eleven Large Explosions (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.2
+  },
+  {
+    "Group": "rocket_burst_far",
+    "File": "rocket_burst_far__0.wav",
+    "Source": "G43-14-25 Distant Explosions (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "rocket_burst_far",
+    "File": "rocket_burst_far__1.wav",
+    "Source": "G43-14-25 Distant Explosions (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "rocket_burst_far",
+    "File": "rocket_burst_far__2.wav",
+    "Source": "EXPLReal_Medium distant explosions; cluster_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "big_bomb_thud",
+    "File": "big_bomb_thud__0.wav",
+    "Source": "R28-56-Sand Bags Dropped onto Wood Floor (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.0
+  },
+  {
+    "Group": "big_bomb_thud",
+    "File": "big_bomb_thud__1.wav",
+    "Source": "G24-02-Body Fall on Dirt (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.0
+  },
+  {
+    "Group": "big_bomb_thud",
+    "File": "big_bomb_thud__2.wav",
+    "Source": "R28-56-Sand Bags Dropped onto Wood Floor (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.9
+  },
+  {
+    "Group": "big_bomb_near",
+    "File": "big_bomb_near__0.ogg",
+    "Source": "R09-52-Huge Explosion with Long Decay (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "big_bomb_near",
+    "File": "big_bomb_near__1.ogg",
+    "Source": "R30-07-Big Explosions Some Debris (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 7.6
+  },
+  {
+    "Group": "big_bomb_near",
+    "File": "big_bomb_near__2.ogg",
+    "Source": "EXPLReal_Large explosion with debris_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "big_bomb_near",
+    "File": "big_bomb_near__3.ogg",
+    "Source": "R12-02-Large Explosions (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.5
+  },
+  {
+    "Group": "big_bomb_far",
+    "File": "big_bomb_far__0.ogg",
+    "Source": "G43-14-25 Distant Explosions (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 7.8
+  },
+  {
+    "Group": "big_bomb_far",
+    "File": "big_bomb_far__1.ogg",
+    "Source": "G33-32-Distant Bomb Explosion (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "big_bomb_far",
+    "File": "big_bomb_far__2.ogg",
+    "Source": "G33-32-Distant Bomb Explosion (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "earth_rain",
+    "File": "earth_rain__0.wav",
+    "Source": "Heavy explosion in forest debris tree falling.flac by wyskoj (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 5.5
+  },
+  {
+    "Group": "earth_rain",
+    "File": "earth_rain__1.wav",
+    "Source": "R09-48-Huge Explosion with Wood and Sand Debris (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.4
+  },
+  {
+    "Group": "earth_rain",
+    "File": "earth_rain__2.wav",
+    "Source": "G43-05-Small Rockslide (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "earth_rain",
+    "File": "earth_rain__3.wav",
+    "Source": "G43-06-Rocks Fall in Heavy Slide (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "billygoat_start",
+    "File": "billygoat_start__0.ogg",
+    "Source": "made with Stable Audio 3 Medium, from G36-02-Helicopter Start and Lift-Off (CC0 1.0)",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 8.35
+  },
+  {
+    "Group": "billygoat_start",
+    "File": "billygoat_start__1.ogg",
+    "Source": "made with Stable Audio 3 Medium, from G36-02-Helicopter Start and Lift-Off (CC0 1.0)",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 8.35
+  },
+  {
+    "Group": "billygoat_start",
+    "File": "billygoat_start__2.ogg",
+    "Source": "made with Stable Audio 3 Medium, from R02-45-Helicopter Starting, Running (CC0 1.0)",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 8.35
+  },
+  {
+    "Group": "billygoat_idle",
+    "File": "billygoat_idle__0.ogg",
+    "Source": "G36-05-Helicopter Constant Idle (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 19.96
+  },
+  {
+    "Group": "billygoat_idle",
+    "File": "billygoat_idle__1.ogg",
+    "Source": "G36-06-Helicopter Idles-2 Speeds (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 19.97
+  },
+  {
+    "Group": "billygoat_near",
+    "File": "billygoat_near__0.ogg",
+    "Source": "made with Stable Audio 3 Medium, from R03-02-Helicopter Flying in Place (CC0 1.0)",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 20.03
+  },
+  {
+    "Group": "billygoat_near",
+    "File": "billygoat_near__1.ogg",
+    "Source": "made with Stable Audio 3 Medium, from G36-19-Helicopter Constant Hover (CC0 1.0)",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 20.0
+  },
+  {
+    "Group": "billygoat_near",
+    "File": "billygoat_near__2.ogg",
+    "Source": "made with Stable Audio 3 Medium, from G36-22-Helicopter Constant Hovering (CC0 1.0)",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 20.01
+  },
+  {
+    "Group": "billygoat_far",
+    "File": "billygoat_far__0.ogg",
+    "Source": "G36-11-Helicopter In Hovering (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 30.04
+  },
+  {
+    "Group": "billygoat_far",
+    "File": "billygoat_far__1.ogg",
+    "Source": "G36-09-Helicopter Steady Overhead and Away (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 29.95
+  },
+  {
+    "Group": "billygoat_pass",
+    "File": "billygoat_pass__0.ogg",
+    "Source": "G36-12-Helicopter Flies By (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "billygoat_pass",
+    "File": "billygoat_pass__1.ogg",
+    "Source": "AEROHeli_Helicopter fly by_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "billygoat_pass",
+    "File": "billygoat_pass__2.ogg",
+    "Source": "Vehicle_Helicopter_Flyby_Close_Stereo.wav by Nox_Sound (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "billygoat_pass",
+    "File": "billygoat_pass__3.ogg",
+    "Source": "G36-07-Helicopter Flies In and Out and In (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "billygoat_stop",
+    "File": "billygoat_stop__0.ogg",
+    "Source": "R03-07-Jet Helicopter In and Stop (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "billygoat_stop",
+    "File": "billygoat_stop__1.ogg",
+    "Source": "G36-18-Helicopter Lands and Stops (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "billygoat_stop",
+    "File": "billygoat_stop__2.ogg",
+    "Source": "G36-17-Helicopter Lands and Stops (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 9.0
+  },
+  {
+    "Group": "chin_gun_near",
+    "File": "chin_gun_near__0.wav",
+    "Source": "R30-20-Classic Slow Machine Gun (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.9
+  },
+  {
+    "Group": "chin_gun_near",
+    "File": "chin_gun_near__1.wav",
+    "Source": "R12-04-Browning Machine Gun (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.4
+  },
+  {
+    "Group": "chin_gun_near",
+    "File": "chin_gun_near__2.wav",
+    "Source": "R12-10-Large Machine Gun (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.2
+  },
+  {
+    "Group": "chin_gun_near",
+    "File": "chin_gun_near__3.wav",
+    "Source": "R12-22-Classic Machine Gun (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.3
+  },
+  {
+    "Group": "chin_gun_near",
+    "File": "chin_gun_near__4.wav",
+    "Source": "R30-31-Old Machine Gun Without Ambience (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.5
+  },
+  {
+    "Group": "chin_gun_far",
+    "File": "chin_gun_far__0.wav",
+    "Source": "GUNAuto_Machine gun bursts with echo_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "chin_gun_far",
+    "File": "chin_gun_far__1.wav",
+    "Source": "GUNAuto_Machine gun bursts with echo_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "chin_gun_far",
+    "File": "chin_gun_far__2.wav",
+    "Source": "GUNAuto_Machine gun bursts with echo_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "chin_gun_turn",
+    "File": "chin_gun_turn__0.ogg",
+    "Source": "SFX Electric ACtuator Under Load 1.mp3 by mpuffenbarger (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 8.03
+  },
+  {
+    "Group": "chin_gun_turn",
+    "File": "chin_gun_turn__1.ogg",
+    "Source": "R29-06-Mechanical Machine Constant High-Speed Running (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 8.0
+  },
+  {
+    "Group": "fan_wash",
+    "File": "fan_wash__0.ogg",
+    "Source": "G56-31-Light Outdoor Wind (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 20.01
+  },
+  {
+    "Group": "fan_wash",
+    "File": "fan_wash__1.ogg",
+    "Source": "G55-13-Steady Wind (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 19.97
+  },
+  {
+    "Group": "lifter_start",
+    "File": "lifter_start__0.ogg",
+    "Source": "made with Stable Audio 3 Medium, from G07-04_C-45 4 Engine Prop Starts and Away (CC0 1.0)",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 12.0
+  },
+  {
+    "Group": "lifter_start",
+    "File": "lifter_start__1.ogg",
+    "Source": "made with Stable Audio 3 Medium, from G07-04_C-45 4 Engine Prop Starts and Away (CC0 1.0)",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 12.0
+  },
+  {
+    "Group": "lifter_start",
+    "File": "lifter_start__2.ogg",
+    "Source": "made with Stable Audio 3 Medium, from G07-04_C-45 4 Engine Prop Starts and Away (CC0 1.0)",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 12.0
+  },
+  {
+    "Group": "lifter_near",
+    "File": "lifter_near__0.ogg",
+    "Source": "made with Stable Audio 3 Medium, from G05-13_2 Engine Prop Steady Engine Noise (CC0 1.0)",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 20.05
+  },
+  {
+    "Group": "lifter_near",
+    "File": "lifter_near__1.ogg",
+    "Source": "made with Stable Audio 3 Medium, from G05-13_2 Engine Prop Steady Engine Noise (CC0 1.0)",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 19.96
+  },
+  {
+    "Group": "lifter_near",
+    "File": "lifter_near__2.ogg",
+    "Source": "made with Stable Audio 3 Medium, from G36-08-Helicopter Steady Engine-Int of Ext (CC0 1.0)",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 19.98
+  },
+  {
+    "Group": "lifter_far",
+    "File": "lifter_far__0.ogg",
+    "Source": "G06-13_2 Engine Prop Steady Engine (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 30.05
+  },
+  {
+    "Group": "lifter_far",
+    "File": "lifter_far__1.ogg",
+    "Source": "G05-12_2 Engine Prop Flies By (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 30.0
+  },
+  {
+    "Group": "lifter_pass",
+    "File": "lifter_pass__0.ogg",
+    "Source": "G36-14-Helicopter In and Away Twice (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 11.0
+  },
+  {
+    "Group": "lifter_pass",
+    "File": "lifter_pass__1.ogg",
+    "Source": "G06-10_2 Engine Prop Fly Away (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 11.0
+  },
+  {
+    "Group": "lifter_pass",
+    "File": "lifter_pass__2.ogg",
+    "Source": "G05-16_2 Engine Prop Flies By (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 11.0
+  },
+  {
+    "Group": "lifter_pass",
+    "File": "lifter_pass__3.ogg",
+    "Source": "G06-02_2 Engine Prop Overhead (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 11.0
+  },
+  {
+    "Group": "lifter_stop",
+    "File": "lifter_stop__0.ogg",
+    "Source": "G06-15a_C-47 2 Engine Prop Rev and Stop (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 10.0
+  },
+  {
+    "Group": "lifter_stop",
+    "File": "lifter_stop__1.ogg",
+    "Source": "G07-14_B-29 4 Engine Prop Away and Stop (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 10.0
+  },
+  {
+    "Group": "lifter_touch",
+    "File": "lifter_touch__0.wav",
+    "Source": "METLMvmt_Moving large metal objects around in building;_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.4
+  },
+  {
+    "Group": "lifter_touch",
+    "File": "lifter_touch__1.wav",
+    "Source": "METLImpt_Man falling on car hood; foley_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.7
+  },
+  {
+    "Group": "lifter_touch",
+    "File": "lifter_touch__2.wav",
+    "Source": "METLImpt_Man falling on car hood; foley_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.7
+  },
+  {
+    "Group": "lifter_touch",
+    "File": "lifter_touch__3.wav",
+    "Source": "METLImpt_Man falling on car hood; foley_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6
+  },
+  {
+    "Group": "lifter_ramp",
+    "File": "lifter_ramp__0.wav",
+    "Source": "DOORSlid_Sliding boxcar door; could be any sliding_CHS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.18
+  },
+  {
+    "Group": "lifter_ramp",
+    "File": "lifter_ramp__1.wav",
+    "Source": "G31-45-Very Heavy Metal Sliding Door (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.3
+  },
+  {
+    "Group": "lifter_ramp",
+    "File": "lifter_ramp__2.wav",
+    "Source": "gate big rusty metal door garage open heavy creak rattle.flac by kyles (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.5
+  },
+  {
+    "Group": "lifter_door",
+    "File": "lifter_door__0.wav",
+    "Source": "MACHElev_Elevator door open & close_CHS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.5
+  },
+  {
+    "Group": "lifter_door",
+    "File": "lifter_door__1.wav",
+    "Source": "R09-05-Sliding Door (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.24
+  },
+  {
+    "Group": "lifter_door",
+    "File": "lifter_door__2.wav",
+    "Source": "DOORMetl_Elevator doors or large metal cabinet; latches_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.76
+  },
+  {
+    "Group": "rope_out",
+    "File": "rope_out__0.wav",
+    "Source": "G39-19-Parachute Swish Snap (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.0
+  },
+  {
+    "Group": "rope_out",
+    "File": "rope_out__1.wav",
+    "Source": "R24-10-Whip Cracks (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.8
+  },
+  {
+    "Group": "rope_out",
+    "File": "rope_out__2.wav",
+    "Source": "G39-19-Parachute Swish Snap (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.0
+  },
+  {
+    "Group": "rope_out",
+    "File": "rope_out__3.wav",
+    "Source": "G39-19-Parachute Swish Snap (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.0
+  },
+  {
+    "Group": "rope_slide",
+    "File": "rope_slide__0.wav",
+    "Source": "R18-13-Heavy Clothing Movement in Room (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.5
+  },
+  {
+    "Group": "rope_slide",
+    "File": "rope_slide__1.wav",
+    "Source": "R10-12-Heavy Leather and Wood Foley (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.4
+  },
+  {
+    "Group": "rope_slide",
+    "File": "rope_slide__2.wav",
+    "Source": "R18-33-Drag Wood Box on Wood Floor (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.5
+  },
+  {
+    "Group": "rope_slide",
+    "File": "rope_slide__3.wav",
+    "Source": "made with Stable Audio 3 Medium",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.46
+  },
+  {
+    "Group": "rope_slide",
+    "File": "rope_slide__4.wav",
+    "Source": "made with Stable Audio 3 Medium",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.48
+  },
+  {
+    "Group": "rope_land",
+    "File": "rope_land__0.wav",
+    "Source": "R19-19-Slow Footsteps Deep Dirt (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.6
+  },
+  {
+    "Group": "rope_land",
+    "File": "rope_land__1.wav",
+    "Source": "R10-09-Heavy Boots on Wooden Floor (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5
+  },
+  {
+    "Group": "rope_land",
+    "File": "rope_land__2.wav",
+    "Source": "R10-09-Heavy Boots on Wooden Floor (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.45
+  },
+  {
+    "Group": "rope_land",
+    "File": "rope_land__3.wav",
+    "Source": "R10-09-Heavy Boots on Wooden Floor (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.45
+  },
+  {
+    "Group": "rope_land",
+    "File": "rope_land__4.wav",
+    "Source": "R10-09-Heavy Boots on Wooden Floor (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5
+  },
+  {
+    "Group": "rope_land",
+    "File": "rope_land__5.wav",
+    "Source": "R10-09-Heavy Boots on Wooden Floor (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.45
+  },
+  {
+    "Group": "cargo_set",
+    "File": "cargo_set__0.wav",
+    "Source": "R26-06-Large Wood Object Put onto Wood Floor (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5
+  },
+  {
+    "Group": "cargo_set",
+    "File": "cargo_set__1.wav",
+    "Source": "R28-55-Thumps on Large Hollow Wooden Surface (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.7
+  },
+  {
+    "Group": "cargo_set",
+    "File": "cargo_set__2.wav",
+    "Source": "R26-06-Large Wood Object Put onto Wood Floor (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5
+  },
+  {
+    "Group": "cargo_set",
+    "File": "cargo_set__3.wav",
+    "Source": "R26-06-Large Wood Object Put onto Wood Floor (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5
+  },
+  {
+    "Group": "hangar_winch",
+    "File": "hangar_winch__0.ogg",
+    "Source": "G27-01-Ratchet Crank (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 7.0
+  },
+  {
+    "Group": "hangar_winch",
+    "File": "hangar_winch__1.ogg",
+    "Source": "R22-39-Big Ratchet in Large Room (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 7.0
+  },
+  {
+    "Group": "hangar_winch",
+    "File": "hangar_winch__2.ogg",
+    "Source": "G27-06-Plastic Chain Pulley (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 7.0
+  },
+  {
+    "Group": "strip_lay",
+    "File": "strip_lay__0.wav",
+    "Source": "METLCrsh_Heavy metal objets crashing on stone floor;_CS_USC (CC0 1.0); R28-41-Hammer Metal Stakes or Nails (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.23
+  },
+  {
+    "Group": "strip_lay",
+    "File": "strip_lay__1.wav",
+    "Source": "G26-10-Iron Pipes Dropping (CC0 1.0); R28-41-Hammer Metal Stakes or Nails (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.0
+  },
+  {
+    "Group": "strip_lay",
+    "File": "strip_lay__2.wav",
+    "Source": "METLImpt_Misc metal hitting metal; good tone; bad_CS_USC (CC0 1.0); R28-41-Hammer Metal Stakes or Nails (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.4
+  },
+  {
+    "Group": "hangar_work",
+    "File": "hangar_work__0.ogg",
+    "Source": "MACHCnst_Power riveting on steel building_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 30.0
+  },
+  {
+    "Group": "hangar_work",
+    "File": "hangar_work__1.ogg",
+    "Source": "R26-19-Foley Chains (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 30.02
+  },
+  {
+    "Group": "load_bomb",
+    "File": "load_bomb__0.wav",
+    "Source": "ratchet pulley winch pull metal plastic junk slide rattle.flac by kyles (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.8
+  },
+  {
+    "Group": "load_bomb",
+    "File": "load_bomb__1.wav",
+    "Source": "R18-01-Large Ratchet Turn and Spin (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.46
+  },
+  {
+    "Group": "load_bomb",
+    "File": "load_bomb__2.wav",
+    "Source": "R16-33-Chains Dragging (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "load_bomb",
+    "File": "load_bomb__3.wav",
+    "Source": "R26-19-Foley Chains (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.5
+  },
+  {
+    "Group": "load_belt",
+    "File": "load_belt__0.wav",
+    "Source": "R27-41-Metal Gear Rattles on Army (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.0
+  },
+  {
+    "Group": "load_belt",
+    "File": "load_belt__1.wav",
+    "Source": "R12-26-Guns Cocking (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.65
+  },
+  {
+    "Group": "load_belt",
+    "File": "load_belt__2.wav",
+    "Source": "BLLTShel_Loading cartridges into a rifle_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.4
+  },
+  {
+    "Group": "strip_roll",
+    "File": "strip_roll__0.ogg",
+    "Source": "R18-28-Hospital Gurney Near to Far (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 19.97
+  },
+  {
+    "Group": "strip_roll",
+    "File": "strip_roll__1.ogg",
+    "Source": "R29-11-Large Cart or Ore Car Roll By (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 20.03
+  },
+  {
+    "Group": "aabug_idle",
+    "File": "aabug_idle__0.ogg",
+    "Source": "made with Stable Audio 3 Medium",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 19.96
+  },
+  {
+    "Group": "aabug_idle",
+    "File": "aabug_idle__1.ogg",
+    "Source": "made with Stable Audio 3 Medium, from G39-25-Oil Boil (CC0 1.0)",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 19.97
+  },
+  {
+    "Group": "aabug_dig",
+    "File": "aabug_dig__0.wav",
+    "Source": "R09-55-Struggle in Dirt (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.0
+  },
+  {
+    "Group": "aabug_dig",
+    "File": "aabug_dig__1.wav",
+    "Source": "R09-79-Fall on Gravel (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.7
+  },
+  {
+    "Group": "aabug_dig",
+    "File": "aabug_dig__2.wav",
+    "Source": "R23-18-Movement on Dirt (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.0
+  },
+  {
+    "Group": "aabug_rise",
+    "File": "aabug_rise__0.wav",
+    "Source": "made with Stable Audio 3 Medium",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.04
+  },
+  {
+    "Group": "aabug_rise",
+    "File": "aabug_rise__1.wav",
+    "Source": "made with Stable Audio 3 Medium",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.08
+  },
+  {
+    "Group": "aabug_rise",
+    "File": "aabug_rise__2.wav",
+    "Source": "made with Stable Audio 3 Medium",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.96
+  },
+  {
+    "Group": "aabug_rise",
+    "File": "aabug_rise__3.wav",
+    "Source": "made with Stable Audio 3 Medium",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 2.06
+  },
+  {
+    "Group": "aabug_launch",
+    "File": "aabug_launch__0.wav",
+    "Source": "R28-35-Big Blasts of Air (CC0 1.0); blood squirt gob splash sponge.flac by kyles (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.0
+  },
+  {
+    "Group": "aabug_launch",
+    "File": "aabug_launch__1.wav",
+    "Source": "AIRBrst_Carbon dioxide fire extinguisher_CS_USC (CC0 1.0); blood squirt gob splash sponge.flac by kyles (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.95
+  },
+  {
+    "Group": "aabug_launch",
+    "File": "aabug_launch__2.wav",
+    "Source": "AIRBrst_Steam or fire extinguisher blasts_CS_USC (CC0 1.0); blood squirt gob splash sponge.flac by kyles (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.0
+  },
+  {
+    "Group": "aabug_launch",
+    "File": "aabug_launch__3.wav",
+    "Source": "R28-35-Big Blasts of Air (CC0 1.0); blood squirt gob splash sponge.flac by kyles (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.0
+  },
+  {
+    "Group": "aabug_launch",
+    "File": "aabug_launch__4.wav",
+    "Source": "R30-10-Fire Extinguisher Blasts into Metal Bin (CC0 1.0); blood squirt gob splash sponge.flac by kyles (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "aamissile_near",
+    "File": "aamissile_near__0.ogg",
+    "Source": "made with Stable Audio 3 Medium, from R01-30-Buzzing Sound (CC0 1.0)",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 11.05
+  },
+  {
+    "Group": "aamissile_near",
+    "File": "aamissile_near__1.ogg",
+    "Source": "made with Stable Audio 3 Medium, from R01-30-Buzzing Sound (CC0 1.0)",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 11.01
+  },
+  {
+    "Group": "aamissile_near",
+    "File": "aamissile_near__2.ogg",
+    "Source": "made with Stable Audio 3 Medium, from R01-30-Buzzing Sound (CC0 1.0)",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 10.35
+  },
+  {
+    "Group": "aamissile_far",
+    "File": "aamissile_far__0.ogg",
+    "Source": "made with Stable Audio 3 Medium, from R01-30-Buzzing Sound (CC0 1.0)",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 9.96
+  },
+  {
+    "Group": "aamissile_far",
+    "File": "aamissile_far__1.ogg",
+    "Source": "made with Stable Audio 3 Medium, from R01-30-Buzzing Sound (CC0 1.0)",
+    "Recorded": false,
+    "Loop": true,
+    "Seconds": 11.04
+  },
+  {
+    "Group": "aamissile_pass",
+    "File": "aamissile_pass__0.wav",
+    "Source": "R19-38-Rocket Fly By (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.0
+  },
+  {
+    "Group": "aamissile_pass",
+    "File": "aamissile_pass__1.wav",
+    "Source": "FRWKComr_Many fireworks rockets whiz by_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.0
+  },
+  {
+    "Group": "aamissile_pass",
+    "File": "aamissile_pass__2.wav",
+    "Source": "FRWKComr_Many fireworks rockets whiz by_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.0
+  },
+  {
+    "Group": "aamissile_pass",
+    "File": "aamissile_pass__3.wav",
+    "Source": "R18-04-Artillery Shells Fly Overhead (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.0
+  },
+  {
+    "Group": "aamissile_spent",
+    "File": "aamissile_spent__0.wav",
+    "Source": "made with Stable Audio 3 Medium",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.68
+  },
+  {
+    "Group": "aamissile_spent",
+    "File": "aamissile_spent__1.wav",
+    "Source": "made with Stable Audio 3 Medium",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.76
+  },
+  {
+    "Group": "aamissile_spent",
+    "File": "aamissile_spent__2.wav",
+    "Source": "made with Stable Audio 3 Medium",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 1.4
+  },
+  {
+    "Group": "aabug_grow",
+    "File": "aabug_grow__0.wav",
+    "Source": "G39-14-Rubber Plunger (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "aabug_grow",
+    "File": "aabug_grow__1.wav",
+    "Source": "G39-14-Rubber Plunger (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "aabug_grow",
+    "File": "aabug_grow__2.wav",
+    "Source": "G39-14-Rubber Plunger (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "aabug_death",
+    "File": "aabug_death__0.wav",
+    "Source": "blood squirt gob splash sponge.flac by kyles (CC0 1.0); AIRBrst_Steam or fire extinguisher blasts_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "aabug_death",
+    "File": "aabug_death__1.wav",
+    "Source": "Bone Crunch Fast.wav by BrassKnucklesFilms (CC0 1.0); short-gas-leak.wav by Astounded (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "aabug_death",
+    "File": "aabug_death__2.wav",
+    "Source": "G39-14-Rubber Plunger (CC0 1.0); AIRBrst_Steam or fire extinguisher blasts_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "aa_burst_near",
+    "File": "aa_burst_near__0.wav",
+    "Source": "R20-34-Steam Engine Explodes (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.2
+  },
+  {
+    "Group": "aa_burst_near",
+    "File": "aa_burst_near__1.wav",
+    "Source": "R30-10-Fire Extinguisher Blasts into Metal Bin (CC0 1.0); Heavy, wet impact.wav by puppetmaster685719 (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "aa_burst_near",
+    "File": "aa_burst_near__2.wav",
+    "Source": "AIRBrst_Carbon dioxide fire extinguisher; long blast_CS_USC (CC0 1.0); METLCrsh_Large hard metal crash; optical_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.0
+  },
+  {
+    "Group": "aa_burst_near",
+    "File": "aa_burst_near__3.wav",
+    "Source": "R30-10-Fire Extinguisher Blasts into Metal Bin (CC0 1.0); Heavy, wet impact.wav by puppetmaster685719 (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.2
+  },
+  {
+    "Group": "aa_burst_near",
+    "File": "aa_burst_near__4.wav",
+    "Source": "G43-13-Rocket Steam (CC0 1.0); METLImpt_Car crash metal sweetener_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.0
+  },
+  {
+    "Group": "aa_burst_far",
+    "File": "aa_burst_far__0.wav",
+    "Source": "G43-14-25 Distant Explosions (CC0 1.0); R28-07-Big Blasts of Air (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.8
+  },
+  {
+    "Group": "aa_burst_far",
+    "File": "aa_burst_far__1.wav",
+    "Source": "G43-14-25 Distant Explosions (CC0 1.0); R28-37-Big Blasts of Air (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.8
+  },
+  {
+    "Group": "aa_burst_far",
+    "File": "aa_burst_far__2.wav",
+    "Source": "G43-14-25 Distant Explosions (CC0 1.0); AIRBrst_Steam or fire extinguisher blasts_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.8
+  },
+  {
+    "Group": "craft_hit",
+    "File": "craft_hit__0.wav",
+    "Source": "METLCrsh_Large hard metal crash; optical_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.2
+  },
+  {
+    "Group": "craft_hit",
+    "File": "craft_hit__1.wav",
+    "Source": "METLImpt_Car crash metal sweetener_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.2
+  },
+  {
+    "Group": "craft_hit",
+    "File": "craft_hit__2.wav",
+    "Source": "METLImpt_Metal foley for car crash; much crunching_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 1.1
+  },
+  {
+    "Group": "craft_hit",
+    "File": "craft_hit__3.wav",
+    "Source": "METLImpt_Metal foley for car crash; much crunching_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.8
+  },
+  {
+    "Group": "craft_hit",
+    "File": "craft_hit__4.wav",
+    "Source": "METLImpt_Metal foley for car crash; much crunching_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.85
+  },
+  {
+    "Group": "craft_burn",
+    "File": "craft_burn__0.ogg",
+    "Source": "R24-12-Fire Burning (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 19.97
+  },
+  {
+    "Group": "craft_burn",
+    "File": "craft_burn__1.ogg",
+    "Source": "R30-09-Fires Burns Wood and Metal Crackling (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 20.04
+  },
+  {
+    "Group": "sparrow_fall",
+    "File": "sparrow_fall__0.ogg",
+    "Source": "G04-12-Fighter Engine Pop and Dive (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.5
+  },
+  {
+    "Group": "sparrow_fall",
+    "File": "sparrow_fall__1.ogg",
+    "Source": "G02-19-Biplane Dive and Crash (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 7.0
+  },
+  {
+    "Group": "sparrow_fall",
+    "File": "sparrow_fall__2.wav",
+    "Source": "G04-16-WWII Fighter Dives (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 5.7
+  },
+  {
+    "Group": "sparrow_fall",
+    "File": "sparrow_fall__3.ogg",
+    "Source": "G02-14-Biplanes in Dogfight (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.3
+  },
+  {
+    "Group": "fans_fall",
+    "File": "fans_fall__0.ogg",
+    "Source": "made with Stable Audio 3 Medium, from R02-40-Prop Sputtering Engine (CC0 1.0)",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 7.0
+  },
+  {
+    "Group": "fans_fall",
+    "File": "fans_fall__1.ogg",
+    "Source": "made with Stable Audio 3 Medium, from G36-03-Small Helicopter Up and Away (CC0 1.0)",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 7.0
+  },
+  {
+    "Group": "fans_fall",
+    "File": "fans_fall__2.ogg",
+    "Source": "made with Stable Audio 3 Medium, from G36-03-Small Helicopter Up and Away (CC0 1.0)",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 7.0
+  },
+  {
+    "Group": "fans_fall",
+    "File": "fans_fall__3.ogg",
+    "Source": "made with Stable Audio 3 Medium, from G36-03-Small Helicopter Up and Away (CC0 1.0)",
+    "Recorded": false,
+    "Loop": false,
+    "Seconds": 7.0
+  },
+  {
+    "Group": "craft_crash_near",
+    "File": "craft_crash_near__0.wav",
+    "Source": "METLImpt_Car Crashes; four versions_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.5
+  },
+  {
+    "Group": "craft_crash_near",
+    "File": "craft_crash_near__1.wav",
+    "Source": "DESTRCrsh_Big auto car crash with glass_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.1
+  },
+  {
+    "Group": "craft_crash_near",
+    "File": "craft_crash_near__2.ogg",
+    "Source": "METLCrsh_Car crash; no motor sound; metallic_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "craft_crash_near",
+    "File": "craft_crash_near__3.wav",
+    "Source": "DESTRCrsh_Two car crash with engine noise_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "craft_crash_near",
+    "File": "craft_crash_near__4.wav",
+    "Source": "R29-32-Large Quick Interior Crash (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.3
+  },
+  {
+    "Group": "craft_crash_near",
+    "File": "craft_crash_near__5.wav",
+    "Source": "METLImpt_Car Crashes; four versions_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 3.4
+  },
+  {
+    "Group": "craft_crash_far",
+    "File": "craft_crash_far__0.wav",
+    "Source": "R29-28-Large Metal Vehicle Crashes (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 5.0
+  },
+  {
+    "Group": "craft_crash_far",
+    "File": "craft_crash_far__1.ogg",
+    "Source": "DESTRCrsh_Lincoln Mercury car hits a pile of parked_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 6.0
+  },
+  {
+    "Group": "craft_crash_far",
+    "File": "craft_crash_far__2.wav",
+    "Source": "R29-28-Large Metal Vehicle Crashes (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.6
+  },
+  {
+    "Group": "wreck_burn",
+    "File": "wreck_burn__0.ogg",
+    "Source": "R09-66-Close Up Burning Fire (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 23.99
+  },
+  {
+    "Group": "wreck_burn",
+    "File": "wreck_burn__1.ogg",
+    "Source": "R09-68-Slightly Muffled Fire (CC0 1.0)",
+    "Recorded": true,
+    "Loop": true,
+    "Seconds": 23.98
+  },
+  {
+    "Group": "wreck_settle",
+    "File": "wreck_settle__0.wav",
+    "Source": "METLMvmt-GIRDERS_Steel girders wrench and tear; creaking metal_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.5
+  },
+  {
+    "Group": "wreck_settle",
+    "File": "wreck_settle__1.wav",
+    "Source": "R16-30-Large Metal Squeak (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.5
+  },
+  {
+    "Group": "wreck_settle",
+    "File": "wreck_settle__2.wav",
+    "Source": "DOORPrisn_Jail door squeak; could be other large door_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.05
+  },
+  {
+    "Group": "wreck_settle",
+    "File": "wreck_settle__3.wav",
+    "Source": "METLMvmt-GIRDERS_Steel girders wrench and tear; creaking metal_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 2.5
+  },
+  {
+    "Group": "radio_open",
+    "File": "radio_open__0.wav",
+    "Source": "R20-19-Lift and Hang Up Telephone Receiver (CC0 1.0); Radio Static by Tesseract31246 (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.25
+  },
+  {
+    "Group": "radio_open",
+    "File": "radio_open__1.wav",
+    "Source": "R20-19-Lift and Hang Up Telephone Receiver (CC0 1.0); Radio Static by Tesseract31246 (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.25
+  },
+  {
+    "Group": "radio_open",
+    "File": "radio_open__2.wav",
+    "Source": "R20-19-Lift and Hang Up Telephone Receiver (CC0 1.0); COMTelm_Intersteller radio interference_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.25
+  },
+  {
+    "Group": "radio_open",
+    "File": "radio_open__3.wav",
+    "Source": "R20-19-Lift and Hang Up Telephone Receiver (CC0 1.0); Radio Static by Tesseract31246 (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.25
+  },
+  {
+    "Group": "radio_open",
+    "File": "radio_open__4.wav",
+    "Source": "R20-19-Lift and Hang Up Telephone Receiver (CC0 1.0); COMTelm_Muffled Intersteller radio interference_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.25
+  },
+  {
+    "Group": "radio_close",
+    "File": "radio_close__0.wav",
+    "Source": "Radio Sign Off / Squelch by JovianSounds (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.21
+  },
+  {
+    "Group": "radio_close",
+    "File": "radio_close__1.wav",
+    "Source": "COMTelm_Intersteller radio interference_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.28
+  },
+  {
+    "Group": "radio_close",
+    "File": "radio_close__2.wav",
+    "Source": "COMTelm_Muffled Intersteller radio interference_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.25
+  },
+  {
+    "Group": "radio_close",
+    "File": "radio_close__3.wav",
+    "Source": "COMTelm_Intersteller radio interference_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.22
+  },
+  {
+    "Group": "radio_close",
+    "File": "radio_close__4.wav",
+    "Source": "COMTelm_Intersteller radio interference_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.25
+  },
+  {
+    "Group": "radio_bed",
+    "File": "radio_bed__0.wav",
+    "Source": "Radio Static by Tesseract31246 (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "radio_bed",
+    "File": "radio_bed__1.wav",
+    "Source": "COMTelm_Intersteller radio interference_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "radio_bed",
+    "File": "radio_bed__2.wav",
+    "Source": "Radio Static by Tesseract31246 (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 4.0
+  },
+  {
+    "Group": "radio_urgent",
+    "File": "radio_urgent__0.wav",
+    "Source": "Walkie-talkie end of transmission by LukaCafuka (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.43
+  },
+  {
+    "Group": "radio_urgent",
+    "File": "radio_urgent__1.wav",
+    "Source": "MECHLock_Lock opens; could be door; gun or other small_CS_USC (CC0 1.0); Radio Static by Tesseract31246 (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.5
+  },
+  {
+    "Group": "radio_urgent",
+    "File": "radio_urgent__2.wav",
+    "Source": "MECHLock_Lock opens; could be door; gun or other small_CS_USC (CC0 1.0); COMTelm_Intersteller radio interference_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.52
+  },
+  {
+    "Group": "radio_yes",
+    "File": "radio_yes__0.wav",
+    "Source": "MECHLock_Lock opens; could be door; gun or other small_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.55
+  },
+  {
+    "Group": "radio_yes",
+    "File": "radio_yes__1.wav",
+    "Source": "MECHLock_Lock opens; could be door; gun or other small_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.43
+  },
+  {
+    "Group": "radio_yes",
+    "File": "radio_yes__2.wav",
+    "Source": "R20-19-Lift and Hang Up Telephone Receiver (CC0 1.0); Radio Static by Tesseract31246 (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.43
+  },
+  {
+    "Group": "radio_no",
+    "File": "radio_no__0.wav",
+    "Source": "COMTelm_Muffled Intersteller radio interference_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.35
+  },
+  {
+    "Group": "radio_no",
+    "File": "radio_no__1.wav",
+    "Source": "COMTelm_Intersteller radio interference_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.35
+  },
+  {
+    "Group": "radio_no",
+    "File": "radio_no__2.wav",
+    "Source": "COMTelm_Intersteller radio interference_CS_USC (CC0 1.0)",
+    "Recorded": true,
+    "Loop": false,
+    "Seconds": 0.35
   }
 ]

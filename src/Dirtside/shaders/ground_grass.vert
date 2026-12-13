@@ -97,7 +97,7 @@ void main()
     // v0.1.7 (item 6): the one wind (frame.wind: its way, and how far the air has gone), so gusts walk the way the smoke drifts and turn with it.
     // v0.3.8 (shore, G21): the gust field is gustAt (ground_common.glsl), which the glowing plants bend by too; how far they sway is look.shore.plantSway.
     float gust = gustAt(wrapped);
-    vec2 wind = (frame.wind.xy * (0.10 + 0.75 * gust) + out_.yx * 0.10 * sin(frame.camera.w * (3.0 + 2.0 * hash(b + 4u)) + turn * 5.0) * (0.3 + gust)) * frame.lookShore2.y;
+    vec2 wind = (frame.wind.xy * (0.10 + 0.75 * gust) + out_.yx * 0.10 * sin(frame.camera.w * (3.0 + 2.0 * hash(b + 4u)) + turn * 5.0) * (0.3 + gust)) * frame.lookShore2.y + 1.7 * craftWash(root.xz, hash(b + 4u)); // v0.3.10: laid flat under an aircraft's fans
     float high = size * (0.65 + 0.7 * hash(b + 5u)), lean = 0.30 + 0.55 * hash(b + 6u) + 1.1 * laid;
     vec2 over = (out_ * lean + wind * (1.0 - 0.75 * laid)) * high; float drop = 1.0 / sqrt(1.0 + dot(over, over) / (high * high) * 0.9);
     vec2 bendAt = over * t * t * (1.0 + 1.6 * frame.lookTufts.w); vec3 q = foot + vec3(bendAt.x, high * t * mix(1.0, drop, t) * (1.0 - 0.45 * frame.lookTufts.w * t * t), bendAt.y); // curl: fungal fronds fold over at the tip

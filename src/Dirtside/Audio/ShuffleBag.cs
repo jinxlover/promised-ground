@@ -2,7 +2,7 @@ namespace Dirtside.Audio;
 
 /// <summary>
 /// Picks a group's next take so the same one never comes twice running: never one of the last <c>noRepeat</c> picks (fewer
-/// when the group has fewer takes, so there is always a choice). Plain random otherwise. Allocates nothing per pick.
+/// when the group has few takes: from three takes up two are always left to choose from, or they would go round in one order for ever; v0.3.10). Plain random otherwise. Allocates nothing per pick.
 /// <para>v0.3.1 (plan 04, the owner: "raise time allowed before that clip is played after its been played"): a take may also have to rest
 /// (<see cref="SoundDef.TakeCooldown"/>): a take picked less than that many seconds ago is not picked again. When every take still rests the sound plays
 /// the take that has rested longest (a sound that must play: deaths, the charge's warning) or nothing at all (chitter, hits). The times are kept
@@ -34,7 +34,7 @@ public sealed class ShuffleBag
             if (!Rested(0, now, rest) && !mustPlay) return -1;
             _at[0] = now; return 0;
         }
-        var avoid = Math.Min(Math.Min(noRepeat, takes - 1), Math.Min(_held, _last.Length));
+        var avoid = Math.Min(Math.Min(noRepeat, Math.Max(1, takes - 2)), Math.Min(_held, _last.Length));
         int pick;
         if (rest <= 0)
         {

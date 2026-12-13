@@ -14,11 +14,11 @@ public sealed partial class DevPart
     /// <summary>A readout is under the mouse now: the ordinary hover label keeps quiet.</summary>
     public static bool Reading { get; private set; }
 
-    private void Point(PlayContext c, PlayInput input) { _mind = _think && _tool == Tool.None && !input.OverPanel && !c.MapOpen && c.Direct == DirectView.None ? c.Pick(input.Mouse, 18) : -1; Reading = _mind >= 0; }
+    private void Point(PlayContext c, PlayInput input) { _pointing = _think && _tool == Tool.None && !input.OverPanel && !c.MapOpen && c.Direct == DirectView.None; /* v0.3.10 (v0310-hand, DevThink.Craft.cs) */ _mind = _think && _tool == Tool.None && !input.OverPanel && !c.MapOpen && c.Direct == DirectView.None ? c.Pick(input.Mouse, 18) : -1; Reading = _mind >= 0; }
 
     private void Think(PlayContext c, IUi paper)
     {
-        if (_mind < 0 || paper is not Ui ui || ui.Project is not { } project) return; BodyView b = default; var found = false; foreach (ref readonly var x in c.Battle.Bodies) if (x.Id == _mind) { b = x; found = true; break; }
+        if (paper is not Ui ui || ui.Project is not { } project || ThinkCraft(c, ui, project) || _mind < 0) return; BodyView b = default; var found = false; foreach (ref readonly var x in c.Battle.Bodies) if (x.Id == _mind) { b = x; found = true; break; }
         if (!found || b.Act == Act.Dead || !((ICommanded)_sim!).CopyThought(_mind, out var t)) { Reading = false; return; }
         if (_mind != _mindWas || Environment.TickCount64 - _mindAt > 250) { _mindWas = _mind; _mindAt = Environment.TickCount64; Words(b, t); } // four times a second is enough to read
         var kind = c.Battle.Kinds[b.Kind]; var on = new Vector2((float)b.X, (float)b.Z); if (!project(on, b.Lift, out var foot) || !project(on, b.Lift + kind.Height, out var head)) return; ui.Ring(on, MathF.Max(0.5f, kind.Radius) + 0.4f, Orange, 2);
@@ -65,7 +65,7 @@ public sealed partial class DevPart
         Why.CommanderOrdered => "the AI commander ordered it", Why.PlanOrdered => "the battle's plan says so", Why.SpotLost => "bugs hold the place they were sent to", Why.CalmAgain => "it is calm, so they go back", Why.BugsNear => "bugs came near", Why.DefenceEmpty => "that defence was empty", Why.Routed => "they broke, with no sergeant",
         Why.Healing => "they are healing", Why.NoSergeant => "no sergeant has room for them", Why.NoOrders => "nobody gave them an order", Why.Waiting => "their last order is done", Why.HoldingFire => "they hold fire", Why.NoWork => "there is no work", Why.NeedsHelp => "he waits for help",
         Why.NothingToDo => "the Hive has nothing for this nest", Why.Asleep => "the nest is asleep until something wakes it", Why.InAttack => "the Hive sent the nest to attack", Why.HomeThreatened => "its home is threatened", Why.Founding => "the nest goes to raise a colony", Why.Watching => "the nest watches our base",
-        Why.Looking => "the colony looks for us", Why.TooFewLeft => "too few are left, so they join another nest", Why.OnPatrol => "the nest is on patrol", Why.Summoned => "another nest called for help", Why.Stung => "somebody shot at the nest from near", Why.LinkCut => "no nest or Psybug reaches it any more", Why.GoneWild => "it lost every link and went wild",
+        Why.Looking => "the colony looks for us", Why.TooFewLeft => "too few are left, so they join another nest", Why.OnPatrol => "the nest is on patrol", Why.Summoned => "another nest called for help", Why.Stung => "somebody shot at the nest from near", Why.LinkCut => "no nest or Psybug reaches it any more", Why.GoneWild => "it lost every link and went wild", Why.ForPlanks => "the Hive sent the nest for the planks of our airstrip",
         _ => BattleSim.Spaced(w.ToString())
     };
 }

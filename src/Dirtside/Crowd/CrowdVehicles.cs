@@ -99,7 +99,7 @@ public sealed partial class CrowdPart
         for (var i = 0; i < _wreckN; i++)
         {
             ref readonly var w = ref _wrecks[i]; const float reach = 2; var y = sim.Ground(w.X, w.Z); float e = sim.Ground(w.X + reach, w.Z), o = sim.Ground(w.X - reach, w.Z), n = sim.Ground(w.X, w.Z + reach), s = sim.Ground(w.X, w.Z - reach);
-            _wreckY[i] = y; _wreckUp[i] = Vector3.Normalize(new Vector3((o - e) / (2 * reach), 1, (s - n) / (2 * reach)));
+            _wreckY[i] = y + Dirtside.Ground.StripGround.Over(w.X, w.Z); /* v0.3.10 (v0310-picture) */ _wreckUp[i] = Vector3.Normalize(new Vector3((o - e) / (2 * reach), 1, (s - n) / (2 * reach)));
         }
     }
 

@@ -61,7 +61,9 @@ public sealed partial class BattleSim
 
     private void FlyCraft(int k)
     {
-        ref var c = ref _craft[k]; var a = CraftKindOf(c); var wings = NeedsRun(a); if (BreaksAway(k, ref c, a)) return; /* v0310-rocket-bug */ switch (c.Aim)
+        ref var c = ref _craft[k]; var a = CraftKindOf(c); var wings = NeedsRun(a); if (BreaksAway(k, ref c, a)) return; /* v0310-rocket-bug */
+        if (StrikeFlies(k, ref c, a)) return; // v0310-strike: its run to a line, its pass, and away
+        switch (c.Aim)
         {
             case CraftAim.Stay: if (Aloft(c)) CircleCraft(k, c.X, c.Z); return;
             case CraftAim.Taxi: TaxiStep(ref c); return;
@@ -69,7 +71,7 @@ public sealed partial class BattleSim
             case CraftAim.Roll: RunStep(k, ref c, a); return;
             case CraftAim.Land: if (wings) ComesIn(k, ref c, a); else ComesDown(k, ref c, a); return;
         }
-        LookAheadOf(k, ref c); c.Wheels = MathF.Max(0, c.Wheels - Dt / 4); var speed = WithEngines(c, a.Speed); var over = c.High > 0 ? c.High : _d.Craft.Cruise; var high = FlyHeight(k, c, over);
+        LookAheadOf(k, ref c); c.Wheels = MathF.Max(0, c.Wheels - Dt / 4); var speed = WithEngines(c, a.Speed); var over = c.High > 0 ? c.High : c.Task == CraftTask.Wounded ? _d.MedicLift.High /* v0310-medics-lifter: low, to the wounded and to their beds */ : _d.Craft.Cruise; var high = FlyHeight(k, c, over);
         if (c.Doing == CraftDoing.Climbing) // up first: straight ahead if it rolled, straight up if not; then on its way
         {
             if (wings) OnWings(ref c, a, c.X + MathF.Sin(c.Yaw) * 200, c.Z + MathF.Cos(c.Yaw) * 200, speed); else OnFans(ref c, a, c.X, c.Z, 0); ToHeight(ref c, high, a.Tall / 2);
@@ -106,7 +108,8 @@ public sealed partial class BattleSim
     /// <summary>The height to fly at, above sea level: so far over the ground below, and craft.clear over the highest thing ahead; four levels 5 m apart on the way and in a circle, so that they don't meet.</summary>
     private float FlyHeight(int k, in CraftSlot c, float over)
     {
-        var level = c.Aim is CraftAim.Go or CraftAim.Circle ? k % 4 * 5 : 0; return MathF.Max(_g.Drawn(c.X, c.Z) + over + level, c.Top + MathF.Min(over, _d.Craft.Clear) + level);
+        if (HangsLow(c)) return LiftHangs(c); // v0310-lift: over its ropes, its height is the ropes' length
+        var level = c.Aim is CraftAim.Go or CraftAim.Circle ? k % 4 * 5 : 0; return MathF.Max(_g.Drawn(c.X, c.Z) + over + level, c.Top + (c.Task == CraftTask.Wounded ? over /* so low, the trees on a hill before it count */ : MathF.Min(over, _d.Craft.Clear)) + level);
     }
 
     /// <summary>Up or down towards y, at most craft.climb and craft.sink, gently in and out; never nearer the ground than least.</summary>

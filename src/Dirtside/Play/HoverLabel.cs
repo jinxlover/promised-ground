@@ -57,7 +57,8 @@ public sealed class HoverLabel : IPlayPart
         Calls(c, real, project);
         if (_under >= 0 && Find(c, _under, out var b))
         {
-            if (b.Side == Side.Humans && b.Act != Act.Dead && c.Me == Side.Humans /* v0.2.1: what a man is doing is read only by his own side */) { var words = JobOf(c, b, out var group); c.HoverJob = words; if (words == "" || group >= 0 && (c.Chosen.Contains(group) || c.Tagged?.Invoke(group) == true) || words == DiggingIn && c.DigLabel) words = "";
+            if (b.Where == 7 && CraftHand.Of(c).Over == b.Within) { c.HoverJob = ""; } // v0.3.10 (v0310-hand): aboard the aircraft under the mouse: its own label says what it does
+            else if (b.Side == Side.Humans && b.Act != Act.Dead && c.Me == Side.Humans /* v0.2.1: what a man is doing is read only by his own side */) { var words = JobOf(c, b, out var group); c.HoverJob = words; if (words == "" || group >= 0 && (c.Chosen.Contains(group) || c.Tagged?.Invoke(group) == true) || words == DiggingIn && c.DigLabel) words = "";
                 var thought = b.Role is RoleHand or RoleDriver ? "" : Thinks(c, b.Id); if (thought == words) thought = ""; // v0.3.9 (v039-signs): and what is on his mind, a man in hand too
                 if ((words != "" || thought != "") && project(Where(b), b.Lift + 2.3f, out var at)) { _lines.Clear(); if (words != "") _lines.Add(new LabelLine(words, Bone, 14)); if (thought != "") _lines.Add(new LabelLine(thought, words == "" ? Bone : Dim, 13)); c.Labels.Say("hover job", at, Labels.Chosen + 10, CollectionsMarshal.AsSpan(_lines)); } } // v0.1.8 (ui, item 2): a man of a group in hand says nothing more: its tag says what they do
             else if (b.Side == Side.Bugs && shown == _under && _under != _pinned) Bug(c, project, b, false);

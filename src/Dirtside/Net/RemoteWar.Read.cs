@@ -75,7 +75,7 @@ public sealed partial class RemoteWar
                         case Sec.Places: placesAt = _s1.At; placesLen = len; break;
                         case Sec.Happenings: ReadHappenings(_s1, f); break;
                         case Sec.Rounds: { var n = _s1.Count(Wire.MostListItems); Grow(ref f.Rounds, n); for (var i = 0; i < n; i++) { var x = Packer<RoundView>.Read(_s1); if (float.IsFinite((float)(x.FromX + x.FromZ + x.ToX + x.ToZ) + x.FromY + x.ToY + x.Left + x.Lands)) f.Rounds[f.RN++] = x; } break; }
-                        case Sec.Craft: { var n = _s1.Count(Wire.MostListItems); Grow(ref f.Craft, n); for (var i = 0; i < n; i++) { var x = Packer<CraftView>.Read(_s1); if (float.IsFinite(x.X + x.Y + x.Z + x.ToX + x.ToY + x.ToZ + x.Speed + x.Yaw + x.Nose + x.Roll + x.Health + x.Wheels + x.Doors + x.TaskX + x.TaskZ + x.TaskToX + x.TaskToZ + x.TaskReach + x.GunYaw + x.GunPitch)) f.Craft[f.VN++] = x; } break; } // v0.3.10 (protocol 9)
+                        case Sec.Craft: { var n = _s1.Count(Wire.MostListItems); Grow(ref f.Craft, n); for (var i = 0; i < n; i++) { var x = Packer<CraftView>.Read(_s1); if (float.IsFinite(x.X + x.Y + x.Z + x.ToX + x.ToY + x.ToZ + x.Speed + x.Yaw + x.Nose + x.Roll + x.Health + x.Wheels + x.Doors + x.TaskX + x.TaskZ + x.TaskToX + x.TaskToZ + x.TaskReach + x.GunYaw + x.GunPitch + x.DoorYaw + x.DoorPitch + x.Hook)) f.Craft[f.VN++] = x; } break; } // v0.3.10 (protocol 9)
                         case Sec.Steer: f.Steer = Packer<SteerNow>.Read(_s1); break;
                         case Sec.Moved: { var n = _s1.Count(Wire.MostListItems); Grow(ref f.Moves, n); for (var i = 0; i < n; i++) f.Moves[f.MN++] = Packer<Moved>.Read(_s1); break; } // v0.3.1 (protocol 2)
                         case Sec.Ground: { var n = _s1.Count(Wire.MostGroundOps); Grow(ref f.Ops, n); for (var i = 0; i < n; i++) if (GroundTaker.ReadOp(_s1, HalfSize, out var op)) f.Ops[f.ON++] = op; break; }
@@ -263,7 +263,8 @@ public sealed partial class RemoteWar
                 var e = f.Bodies[i]; while (j < _vn && _vb[j].Id < e.Id) j++;
                 if (j < _vn && _vb[j].Id == e.Id)
                 {
-                    ref readonly var a = ref _vb[j]; e.X = a.X + (e.X - a.X) * t; e.Z = a.Z + (e.Z - a.Z) * t; e.Lift = a.Lift + (e.Lift - a.Lift) * t;
+                    ref readonly var a = ref _vb[j]; var flies = e.Where == 7 && a.Where == 7; var high = flies ? float.Lerp(Ground(a.X, a.Z) + a.Lift, Ground(e.X, e.Z) + e.Lift, t) : 0; // v0.3.10 (v0310-picture): aboard an aircraft: part way between the two heights themselves, as Fly has his aircraft; his Lift counts from a ground that runs away under him
+                    e.X = a.X + (e.X - a.X) * t; e.Z = a.Z + (e.Z - a.Z) * t; e.Lift = flies ? MathF.Max(0, high - Ground(e.X, e.Z)) : a.Lift + (e.Lift - a.Lift) * t;
                     if (MathF.Abs(e.Yaw - a.Yaw) < MathF.PI) e.Yaw = a.Yaw + (e.Yaw - a.Yaw) * t; if (MathF.Abs(e.AimYaw - a.AimYaw) < MathF.PI) e.AimYaw = a.AimYaw + (e.AimYaw - a.AimYaw) * t;
                     if (e.Act == a.Act) e.ActTime = a.ActTime + 1f / ISimView.TicksPerSecond;
                 }

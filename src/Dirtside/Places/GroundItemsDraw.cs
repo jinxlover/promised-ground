@@ -29,7 +29,7 @@ public sealed partial class PlacesPart
         for (var i = 0; i < _groundN; i++)
         {
             ref readonly var g = ref _groundNow[i]; if (g.Item >= _itemDraw.Length || _itemDraw[g.Item] is not { } k || g.Count == 0) continue;
-            var seed = ((uint)(i * 2654435761u ^ (uint)(g.X * 13) ^ (uint)(g.Z * 7)) >> 8) / 16777216f; var at = new Vector3((float)(g.X - c.OriginX), c.Sim.Ground(g.X, g.Z), (float)(g.Z - c.OriginZ));
+            var seed = ((uint)(i * 2654435761u ^ (uint)(g.X * 13) ^ (uint)(g.Z * 7)) >> 8) / 16777216f; var at = new Vector3((float)(g.X - c.OriginX), c.Sim.Ground(g.X, g.Z) + Ground.StripGround.Over(g.X, g.Z) /* v0.3.10 (v0310-picture) */, (float)(g.Z - c.OriginZ));
             Add(k, Piece(at, seed * MathF.Tau, seed));
         }
     }

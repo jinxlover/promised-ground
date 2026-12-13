@@ -29,9 +29,11 @@ public sealed partial class BattleSim
     private void LeavesBay(int k, int h) { ref var c = ref _craft[k]; c.Held = 0; JobStops(ref _bays[h * 2 + c.Bay], HangarOf(h)); c.Strip = _hangars[h].Strip; c.Goes = CraftGoes.Out; c.Why = c.Wait = CraftWhy.None; }
 
     /// <summary>The seconds until aircraft k is off the ground if it is sent now, the strip being free (what is still to be loaded: ReadyIn). Nobody's turn is looked at.</summary>
-    private float LeavesIn(int k)
+    private float LeavesIn(int k) => LeavesIn(_craft[k]);
+    /// <summary>The same for an aircraft as it will be (v0310-strike: with another load under it).</summary>
+    private float LeavesIn(in CraftSlot c)
     {
-        ref readonly var c = ref _craft[k]; if (c.Number == 0) return float.MaxValue; if (Aloft(c)) return 0; var a = CraftKindOf(c); var taxi = MathF.Max(0.5f, _d.Craft.Taxi); var h = HangarAt(c.Hangar); var bay = h >= 0 && InBay(c, _hangars[h]); var t = bay ? (ApronOut - ParkAt(c.Kind)) / taxi : 0; if (!NeedsRun(a)) return t;
+        if (c.Number == 0) return float.MaxValue; if (Aloft(c)) return 0; var a = CraftKindOf(c); var taxi = MathF.Max(0.5f, _d.Craft.Taxi); var h = HangarAt(c.Hangar); var bay = h >= 0 && InBay(c, _hangars[h]); var t = bay ? (ApronOut - ParkAt(c.Kind)) / taxi : 0; if (!NeedsRun(a)) return t;
         var s = StripAt(c.Strip); if (s < 0) return float.MaxValue; StripFrom(_strips[s], c.X, c.Z, out var at, out var aside, out _); if (!RunsFrom(c, a, s, aside >= 0 ? 1 : -1, at, out var enter, out _, out _)) return float.MaxValue;
         if (bay || c.Goes is CraftGoes.Out or CraftGoes.OutApron) t += ((_d.Hangar.Apron + _d.Hangar.Lane) / 2 + MathF.Abs(at - enter)) / taxi + 3; else if (c.Goes == CraftGoes.OutLane) t += MathF.Abs(at - enter) / taxi; return t + HangarLane.Mid / taxi + 4 + RollsFor(c, a);
     }
@@ -163,7 +165,7 @@ public sealed partial class BattleSim
         ref readonly var t = ref _strips[s]; var bombers = BombersNear(t.X, t.Z);
         for (var k = 0; k < _craft.Length; k++)
         {
-            ref var c = ref _craft[k]; if (c.Number == 0 || c.Strip != t.Number || !c.Beside && c.Goes != CraftGoes.Beside) continue; if (c.Goes == CraftGoes.Beside && (bombers || !AllDone(k) || !BesidePlace(c, CraftKindOf(c), s, out var m0, out var o0) || !At(t, c, m0, o0 * ClearOf(c)) /* a lane is laid there now, or the strip grew or was cut: another place */)) { c.Goes = CraftGoes.Nowhere; c.Beside = false; } return;
+            ref var c = ref _craft[k]; if (c.Number == 0 || c.Strip != t.Number || !c.Beside && c.Goes != CraftGoes.Beside) continue; if (bombers && c.Goes == CraftGoes.Beside && RaidLeaves(k)) return; /* v0310-asks: off the ground, rather than into its bay */ if (c.Goes == CraftGoes.Beside && (bombers || !AllDone(k) || !BesidePlace(c, CraftKindOf(c), s, out var m0, out var o0) || !At(t, c, m0, o0 * ClearOf(c)) /* a lane is laid there now, or the strip grew or was cut: another place */)) { c.Goes = CraftGoes.Nowhere; c.Beside = false; } return;
         }
         if (bombers || (_tick / ISimView.TicksPerSecond + s) % 5 != 0) return; var best = -1; var least = float.MaxValue;
         for (var k = 0; k < _craft.Length; k++)
