@@ -40,7 +40,7 @@ buffers, on the owner's PC while other work ran beside it, so single longest tim
 
 ## The check (a second agent)
 - **Mended:** at 16x and 64x every frame brings a step, and each step began again round the camera. Where that alone took the whole 0.5 ms, blood further out was never taken. Measured, 443 wet tiles,
-  a step every frame: the oldest tile on the card was 46 to 78 steps behind, and 461 of 462 (never taken) with half the time, as on a slower PC. Now 16 to 20, and 29. Round the camera 2 to 4. At 1x nothing is behind.
+  a step every frame: the oldest tile on the card was 46 to 78 steps behind, and 461 (never taken at all) with half the time, as on a slower PC. Now 16 to 20, and 29. Round the camera 2 to 4. At 1x nothing is behind.
 - **Mended:** after a load the blood came in over several frames. Now the first frame takes it all (4 to 27 ms once, the program's own start included, 474 tiles).
 - **Run again with another script** (craters, mounds, fills, spirals, buildings that come and go, fires, a river, a dry spell, questions between steps; two maps, one thread and eight): every wet cell equal bit
   for bit to the old rules. Step 8.2 and 6.6 ms before, 2.6 and 1.7 after. Soaked sums differ in the 15th digit, as the soil's turns to dry come in another order with fewer tiles.
