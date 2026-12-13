@@ -570,6 +570,7 @@ A hangar's store and what it has in hand to make go in 7 Stores, as any building
 **Ask 26 GuessStrip** (an order of kind `StripDraw`; the ship's guest only). `StripGuess`: Can, Why, Pieces; New, Good, Right, Left (a u32 each: what the order adds, its ground will do, a hangar fits on that side); HomeOpen,
 FarOpen; X, Z to ToX, ToZ, Height, ToHeight, Long as it would be laid; Price, Seconds, CanPay; Blocker (the building in the way, -1 none); Outside. Waiting is the guest's own: the answer is on its way. Work of the bugs that he
 hasn't found, and ground he doesn't watch that was changed, are left out; the order is checked again in full. The gate looks that `StripDraw.what` is a building of ours, the rules that it is a strip.
+A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far side: a strip is only drawn by `StripDraw` and asked by ask 26, which are counted (4 a second).
 
 **Records grown at their ends.**
 - `GroupInfo.Craft`: the aircraft the squad is in, -1 none. A guest is sent his own groups only, so a bug guest never reads it.

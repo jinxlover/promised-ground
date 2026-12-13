@@ -87,7 +87,7 @@ public sealed class StripTool
     private void Ask(PlayContext c, IWar war, AirstripData a, in Order line, bool now)
     {
         var same = line == _asked; var waits = _any && _g.Waiting; if (!now && !same && _now - _askedAt < 1 / MathF.Max(1, InterfaceData.Now.Airstrip.Asks)) { if (!waits) return; } else if (!same) { _asked = line; _askedAt = _now; waits = true; }
-        if (!now && !waits && _any && war.Tick - _askedTick is >= 0 and < ISimView.TicksPerSecond) return; _askedTick = war.Tick; var g = war.GuessStrip(_asked); if (_any && g == _g) return; _g = g; _any = true; Words(c, war, a);
+        if (!now && !waits && _any && war.Tick - _askedTick is >= 0 and < ISimView.TicksPerSecond) return; _askedTick = war.Tick; var g = war.GuessStrip(_asked); if (g.Why is null) g = g with { Why = "" }; if (_any && g == _g) return; _g = g; _any = true; Words(c, war, a);
     }
 
     private void Words(PlayContext c, IWar war, AirstripData a)

@@ -683,7 +683,7 @@ What the orders mean once v0.3.9 is in (`docs/v039-contract.md`). No new key.
 - **F12:** the developer panel, in Spectate too (there without its cheats). Tick Thoughts at its top, then point at a unit to read what it is thinking; it stays on when the panel is closed.
 
 ## 1n. v0.3.10
-Human aircraft. What they are and why: `docs/v0310/20-aircraft-plan.md` 3 to 6. **No new key.** *Built by the track "hand"; until then the new tiles and the Aircraft page are hidden.*
+Human aircraft. What they are and why: `docs/v0310/20-aircraft-plan.md` 3 to 6. **No new key.** *Built by the track "hand" as each thing is merged: the Airstrip and the Aircraft page are in; the rest is hidden until then.*
 **No aircraft strikes without your click, every time.** There is no order that keeps striking a place by itself.
 
 **Strike (the second call tile; it was Bombing run until you have your first Sparrow)**
@@ -719,8 +719,12 @@ The ground shows the line at its true width with an arrow, the man who will poin
 **Building (Build list, page 4: Aircraft)**
 | Do | What happens |
 |---|---|
-| **Airstrip: press at the home end, drag, let go** | Laid in pieces of 30 m. The length shows: "420 m: light loads", "600 m: full loads". Red pieces are too steep. Green edges show where a hangar will fit. A thing in the way of the open end is named |
-| **Airstrip in hand, press on either end of a strip, drag on** | Makes it longer, straight on |
+| **Airstrip: press at the home end, drag, let go** (or click at the home end, then click where it ends) | Laid in pieces of 30 m. Its planks show on the finished ground. The length shows: "420 m: light loads", "600 m: full loads"; shorter: "no Sparrows". Then price, time and earth. Red pieces with a cross won't do, and the words say why. Green edges show where a hangar will fit. The air before each end shows faint, red while something tall stands in it; what is in the way is outlined and named |
+| **Shift** as you let go | Keeps the Airstrip in hand |
+| **Airstrip in hand, press on either end of a strip, drag on** | Makes it longer, straight on. The ends are ringed. **Longer** on the strip's panel takes the Airstrip in hand |
+| **Right click or Esc** | First the line goes, then the Airstrip is put away |
+| **Engineers in hand, right click on a strip** | "Build this", or "Mend this" where it has holes. Holes are mended without being told too |
+| **Deconstruct** (its panel, or the tool) | Takes the strip down. "Hangar on it": take the hangar down first. Before any ground is levelled: **Cancel**, or Ctrl+Z |
 | **Hangar** | Snaps to a long side of the strip, either side. Its ghost shows the seconds from there to the home end, or "Too steep", "Ore here", "In the way" |
 | **Click the strip or a hangar** | One panel: the strip as a bar, each hangar's two bays, what each aircraft is doing and why. **Keep up: 0, 1, 2** Sparrows circling over the ship |
 | **Make tiles** on a hangar | The twelve letters, as at any building that makes. Right click: keep making |
