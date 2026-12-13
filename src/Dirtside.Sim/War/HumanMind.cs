@@ -31,4 +31,9 @@ internal sealed class HumanMindState
     /// <summary>v035-raid (C17): the raid errand: its Clearing squad (-1 none) and that squad's first man's Id; Stage (the raid's own numbering); since when (tick); the next tick a raid may
     /// start; the escort squad that follows it (-1 none).</summary>
     [Save.Starts(-1)] public int Raid = -1; public int RaidId, RaidStage, RaidSince, RaidNext; [Save.Starts(-1)] public int RaidEscort = -1;
+    /// <summary>v0310-minds: its aircraft (BattleSim.War.HumanAir.cs). Ticks + 1, 0: none yet. StripLook: places looked at in this round for an airstrip; StripRound: rounds before it; StripBest: how bad the best place is (0: none found),
+    /// from StripX, StripZ to StripToX, StripToZ. ...Next: when it may do that again. CraftHad: how many aircraft it had; CraftWaits: since when one waits in the line for goods. MedicTries: orders to go aboard so far.</summary>
+    public int StripLook, StripRound, StripNext, CraftNext, CraftHad, CraftWaits, HangarNext, StrikeNext, CoverNext, LiftNext, KeepNext, MedicNext, MedicTries; public float StripBest, StripX, StripZ, StripToX, StripToZ;
+    /// <summary>By the aircraft's place in the list: since when no bugs are near its circle (tick + 1, 0: there are some).</summary>
+    public readonly int[] CalmAt = new int[64];
 }

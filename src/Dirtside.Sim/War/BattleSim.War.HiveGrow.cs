@@ -103,7 +103,7 @@ public sealed partial class BattleSim
         // One nest a second at most, the places in turn; a new place only once its burrow stands. Each raise is a decision: it waits hive.delay once it could be made.
         var n = m.Places.Count; var from = (int)(_tick / 20 % n); for (var j = 0; j < n; j++)
         {
-            var k = (from + j) % n; var p = m.Places[k]; var can = p.State == HivePlace.Standing && (k == 0 || p.Den is { Stands: true }) && p.Bugs + size <= p.Room && total + size <= hd.Most && (_tick - p.LastRaise) * Dt >= nest.Seconds && CanPay(Side.Bugs, nest.Cost);
+            var k = (from + j) % n; var p = m.Places[k]; var can = p.State == HivePlace.Standing && (k == 0 || p.Den is { Stands: true }) && p.Bugs + size <= p.Room && total + size <= hd.Most && (_tick - p.LastRaise) * Dt >= nest.Seconds && CanPay(Side.Bugs, nest.Cost) && !SnufferSaves(nest.Cost) /* v0.3.10 (v0310-minds): bombed, it saves for a Rocket bug a while */;
             if (!Noticed(RaiseClock + k, can)) continue;
             var at = FreeHouse(); if (at < 0) break; var spot = SpotFor(k, at); Pay(Side.Bugs, nest.Cost); var seam = SeamFor(); var got = RaiseNest(size, seam, spot.X, spot.Y, k == 0 ? -1 : p.Burrow); if (got < 0) { PayBack(Side.Bugs, nest.Cost); break; }
             var h = _houses[got]; m.Seat.Forget(got); m.PlaceOf[got] = k; // an order decided for the dead nest that had this slot is not this one's

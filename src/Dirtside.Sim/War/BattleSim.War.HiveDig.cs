@@ -372,7 +372,7 @@ public sealed partial class BattleSim
     /// <summary>The hole a body of this nest walks into now (its leg's), for its own step. False: none.</summary>
     private bool LegHole(int nest, out float x, out float z)
     {
-        var m = _hive; x = z = 0; if ((uint)nest >= (uint)m.RouteN.Length || m.RouteK[nest] >= m.RouteN[nest]) return false; (x, z) = HoleXZ(m.Route[nest * HiveMind.RouteMost + m.RouteK[nest]]); return true;
+        var m = _hive; x = z = 0; if ((uint)nest >= (uint)m.RouteN.Length || m.RouteK[nest] >= m.RouteN[nest]) return HideHole(nest, out x, out z); /* v0.3.10 (v0310-minds): the hole it hides in from our aircraft */ (x, z) = HoleXZ(m.Route[nest * HiveMind.RouteMost + m.RouteK[nest]]); return true;
     }
 
     /// <summary>Every other tick: the bodies of nests on a way through that stand at the hole of their leg go in; a nest that has all gone through (or waited three minutes) goes on.</summary>
