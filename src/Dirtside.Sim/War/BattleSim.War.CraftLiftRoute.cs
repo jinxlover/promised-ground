@@ -86,7 +86,7 @@ public sealed partial class BattleSim
     private void AtHome(int t, int k, float now)
     {
         ref var p = ref _trips[t]; ref var c = ref _craft[k]; if (Aloft(c)) { if (!c.Home) HomeCraft(k, CraftWhy.None); return; } if ((_tick + t) % 20 != 0) return; var h = HangarAt(c.Hangar); if (h < 0 || !InBay(c, _hangars[h])) return; if (c.Task == CraftTask.None) { p.FromX = c.X; p.FromZ = c.Z; TripTask(ref c, p); }
-        c.Wait = CraftWhy.None; if (!c.Coal || !Whole(c) || HangarOf(h) is not { Alight: <= 0 } s || now < p.NextAt) return; var d = _d.Lifting; var most = Math.Max(0, d.Crates); var hurt = p.Ropes ? 0 : WoundedThere(p.X, p.Z); var lacks = most > 0 && PlaceLacks(p.X, p.Z); var carries = hurt >= Math.Max(1, d.RouteWounded); if (!lacks && !carries) { p.Opened = 0; return; }
+        c.Wait = CraftWhy.None; if (!c.Coal || !Whole(c) || HangarOf(h) is not { Alight: <= 0 } s || now < p.NextAt) return; var d = _d.Lifting; var most = Math.Max(0, d.Crates); var hurt = !p.Ropes && WoundedThere(p.X, p.Z) >= Math.Max(1, d.RouteWounded); var lacks = most > 0 && PlaceLacks(p.X, p.Z); var carries = hurt && MedicThere(p.X, p.Z); if (!lacks && !carries) { p.Opened = 0; if (hurt) c.Wait = CraftWhy.NoMedics; return; }
         if (RingAt(p.X, p.Z) >= 0) { c.Wait = CraftWhy.RocketBug; return; } if (Inside(new LandMark(new Vector2(p.X, p.Z), new Vector2(0, 1), d.BugsNear * 2, d.BugsNear * 2, 0, MarkShape.Disc), 0, Side.Bugs) >= Math.Max(1, d.Bugs)) { c.Wait = CraftWhy.BugsThere; return; }
         if (p.Opened > 0) { if (now - p.Opened < d.CrateTime) return; p.Opened = 0; } // the last one is in
         if (lacks && p.Crates < most) { if (FillCrate(ref p)) { p.Opened = now; return; } if (p.Crates == 0 && !carries) { c.Wait = CraftWhy.NoGoods; return; } }
@@ -111,6 +111,9 @@ public sealed partial class BattleSim
     /// <summary>Men of ours within lifting.routeNear of x, z who lie there until somebody carries them to a bed.</summary>
     private int WoundedThere(float x, float z) { var n = 0; var near = MathF.Max(10, _d.Lifting.RouteNear); for (var i = 0; i < FirstBug; i++) { ref readonly var b = ref _b[i]; if (b.Act != Act.Dead && (b.Down || b.Asleep) && WaitsForMedic(b) && !InBay(i) && Dist(b.X, b.Z, x, z) < near) n++; } return n; }
 
+    /// <summary>A medic on his feet is near enough to bring them to the ramp: only medics carry. Without one it would fly there for nothing, again and again.</summary>
+    private bool MedicThere(float x, float z) { var near = MathF.Max(10, _d.Lifting.RouteNear) + _d.Medics.Reach; for (var i = 0; i < FirstBug; i++) { ref readonly var b = ref _b[i]; if (b.Role == Role.Medic && b.Able && !b.Riding && b.Within < 0 && Dist(b.X, b.Z, x, z) < near) return true; } return false; }
+
     /// <summary>One crate's share of what is aboard is set down at x, z as an ammo crate; nowhere for it: in piles. Nothing is lost.</summary>
     private void CrateDown(ref TripSlot p, float x, float z, float yaw)
     {
@@ -126,7 +129,7 @@ public sealed partial class BattleSim
         if (!p.Second)
         {
             if (!DoorsOpen(ref p, ref c, now)) return; if (p.Crates > 0 && now >= p.Way0) { var at = OnField(c, RampEnd - 1.6f, (p.Crates & 1) == 0 ? -2.6f : 2.6f); CrateDown(ref p, at.X, at.Y, c.Yaw); p.Way0 = now + MathF.Max(0.2f, d.CrateOut); return; }
-            if ((_tick + t) % 10 != 0) return; var stood = now - p.Opened; var full = WoundedRoom(k) <= 0; if (BugsUpon(c)) { p.Second = true; return; } if (stood < d.Ground && (p.Crates > 0 || !full && (WoundedThere(p.X, p.Z) > 0 || stood < 4))) return; if (!full && stood < d.Ground * 2 && BearerNear(k, 25)) return; p.Second = true; return;
+            if ((_tick + t) % 10 != 0) return; var stood = now - p.Opened; var full = WoundedRoom(k) <= 0; if (BugsUpon(c)) { p.Second = true; return; } if (stood < d.Ground && (p.Crates > 0 || !full && (stood < 4 || WoundedThere(p.X, p.Z) > 0 && MedicThere(p.X, p.Z)))) return; if (!full && stood < d.Ground * 2 && BearerNear(k, 25)) return; p.Second = true; return;
         }
         if (moving || !DoorsShut(ref c)) return; if (AboardCraft(c.Number, out _) == 0) { p.NextAt = now + d.RouteAgain; LeavesFor(k, CraftWhy.None); TripGoes(ref p, TripStage.Back, now); return; }
         var (x, z) = CareDoor(ShipBay); var yaw = 0f; if (!TripPlace(x, z, false, t, d.Reach, out p.ToX, out p.ToZ, ref yaw, out _)) { p.ToX = x; p.ToZ = z; } SendCraft(k, p.ToX, p.ToZ); TripGoes(ref p, TripStage.Brings, now); TripTask(ref c, p);
@@ -172,7 +175,7 @@ public sealed partial class BattleSim
     /// <summary>Bears, at the ramp: the man medic i carries goes aboard the lifter in place k. False: not yet (it isn't down, or its doors are shut).</summary>
     private bool WoundedIn(int i, int k)
     {
-        if (!RampOpen(k, false)) return false; ref var c = ref _craft[k]; var v = _b[i].Carries; if ((uint)v >= (uint)_tripMan.Length) return false; if ((uint)_b[v].Group >= (uint)Infantry) return true; /* one of the colony's people has no seat kept for him: he is laid down here, and carried to a bed on foot */ Span<bool> has = stackalloc bool[4]; has.Clear(); for (var j = 0; j < FirstBug; j++) if (_b[j].Where == WhereIs.Aircraft && _b[j].Within == c.Number && _b[j].Port is >= RackSeat and < RackSeat + 4) has[_b[j].Port - RackSeat] = true;
+        if (!RampOpen(k, false)) return false; ref var c = ref _craft[k]; var v = _b[i].Carries; if ((uint)v >= (uint)_tripMan.Length) return false; if ((uint)_b[v].Group >= (uint)_squads.Length) return true; Span<bool> has = stackalloc bool[4]; has.Clear(); for (var j = 0; j < FirstBug; j++) if (_b[j].Where == WhereIs.Aircraft && _b[j].Within == c.Number && _b[j].Port is >= RackSeat and < RackSeat + 4) has[_b[j].Port - RackSeat] = true;
         var seat = -1; for (var n = 0; n < Math.Min(4, _d.Lifting.Stretchers) && seat < 0; n++) if (!has[n]) seat = RackSeat + n; if (seat < 0) seat = FreeSeat(c.Number); if (seat < 0) return false; Put(i); var q = _squads[_b[v].Group]; var was = q.InCraft;
         if (!BoardCraft(v, k, seat)) return false; q.InCraft = was; _tripMan[v] = new TripMan { Does = TripDoes.RollsIn, F = RampEnd - 1.2f, U = 0.15f }; return true; // only he is taken: his squad stays where it is
     }

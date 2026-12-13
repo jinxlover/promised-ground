@@ -50,7 +50,7 @@ public sealed partial class BattleSim
         static CallGuess No(string why) => new(false, why, -1, 0, 0, 0);
         if (_w is null) return No(CallOnlyWar); if (BugEyes) return No(CallNotOurs); if (o.Dir > 1 || !r.CanCall) return No(CallUnknown); if (!Unlocked(r.Needs)) return No(CallNeedsResearch); if (LifterRow is not { } a || Lifters() == 0) return No(LiftNone2);
         var ropes = o.Dir == 1; var d = _d.Lifting; TripSize(); var yaw = 0f; var fetch = o.Group >= 0; float x = 0, z = 0; var mine = -1;
-        if (fetch) { var why = CanFetch(o.Group, out x, out z); if (why != "") return No(why); mine = TripAt(_tripOf[o.Group]); }
+        if (fetch) { var why = CanFetch(o.Group, out x, out z); if (why != "") return No(why); mine = TripAt(_tripOf[o.Group]); if (mine < 0) mine = Shares(o.X, o.Z, ropes, x, z, Men(o.Group)); }
         var ok = TripPlace(o.X, o.Z, ropes, mine, TripReach(ropes), out var px, out var pz, ref yaw, out var no); var wide = ropes ? d.Hole : d.Square; var mark = new LandMark(new Vector2(px, pz), new Vector2(0, 1), wide, wide, 0, ropes ? MarkShape.Disc : MarkShape.Block); if (!ok) return No(no) with { Mark = mark };
         if (fetch && Dist(x, z, px, pz) < d.Square) return No(LiftThere) with { Mark = mark }; var near = ropes ? d.Upon : d.BugsNear; var bugs = Inside(new LandMark(new Vector2(px, pz), new Vector2(0, 1), near * 2, near * 2, 0, MarkShape.Disc), 0, Side.Bugs);
         var trips = fetch ? TripsFor(o.Group) : 0; return new CallGuess(true, "", -1, TripSeconds(a, fetch, x, z, px, pz, ropes, trips), bugs, 0, mark, 0, Trips: trips);
@@ -64,12 +64,28 @@ public sealed partial class BattleSim
         var last = -1; var seats = Math.Max(1, _d.Lifting.Seats); var taken = 0; for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; if (!InGroup(head, q)) continue; var men = Standing(q); if (men == 0) continue; Rejoin(q, false); q.HasLast = false; q.LineState = 0; q.QueueN = 0;
+            if (q.InCraft == 0 && (OnTheMove(q) || q.Patrols || q.Follows >= 0)) Halt(q); // on its way somewhere: it waits here for its lifter
             if (TripAt(_tripOf[k]) is var had and >= 0) { Retold(had, o.X, o.Z, ropes); continue; } // it is being fetched, or is in the air: somewhere else now
-            if (last < 0 || taken + men > seats) { last = NewTrip(TripKind.Fetch, o.X, o.Z, ropes); if (last < 0) return LiftFull; _trips[last].Squad1 = k + 1; taken = 0; if (!ToPlace(last)) { TripEnds(last); return LiftNoRoom; } }
+            if (last < 0 || taken + men > seats)
+            {
+                var (mx, mz) = MidOf(q); last = Shares(o.X, o.Z, ropes, mx, mz, men); taken = last >= 0 ? ToFetch(_trips[last], out _, out _, out _) : 0;
+                if (last < 0) { last = NewTrip(TripKind.Fetch, o.X, o.Z, ropes); if (last < 0) return LiftFull; _trips[last].Squad1 = k + 1; if (!ToPlace(last)) { TripEnds(last); return LiftNoRoom; } }
+            }
             _tripOf[k] = _trips[last].Number; taken += men; for (var i = q.First; i < q.First + q.Count && i < _tripMan.Length; i++) if (_b[i].Where != WhereIs.Aircraft) _tripMan[i] = default;
         }
         return "";
     }
+    /// <summary>A trip to that very place that has nobody aboard yet, has seats left for so many men, and fetches its own close by x, z: small squads in one hand are one call each, and fly together. -1: none.</summary>
+    private int Shares(float toX, float toZ, bool ropes, float x, float z, int men)
+    {
+        for (var t = 0; t < _trips.Length; t++)
+        {
+            ref readonly var p = ref _trips[t]; if (p.Number == 0 || p.Kind != TripKind.Fetch || p.Stage is not (TripStage.Waits or TripStage.Comes) || p.Runs > 0 || p.Ends || p.Told || p.X != toX || p.Z != toZ || p.Ropes != ropes) continue;
+            var n = ToFetch(p, out var mx, out var mz, out var aboard); if (n > 0 && aboard == 0 && n + men <= Math.Max(1, _d.Lifting.Seats) && Dist(x, z, mx, mz) < _d.Lifting.Reach) return t;
+        }
+        return -1;
+    }
+    private int Men(int group) { var n = 0; var head = _squads[group]; for (var k = 0; k < Infantry; k++) if (InGroup(head, _squads[k])) n += Standing(_squads[k]); return n; }
     private static bool InGroup(Squad head, Squad q) => q == head || head.Band >= 0 && q.Band == head.Band;
 
     private int NewTrip(TripKind kind, float x, float z, bool ropes) { for (var t = 0; t < _trips.Length; t++) if (_trips[t].Number == 0) { _trips[t] = new TripSlot { Number = ++_tripsGiven, Kind = kind, X = x, Z = z, ToX = x, ToZ = z, Ropes = ropes, Since = _tick * Dt }; return t; } return -1; }
@@ -184,7 +200,8 @@ public sealed partial class BattleSim
             case TripStage.Lands:
             {
                 if (!Aloft(c)) { TripGoes(ref p, TripStage.Boards, now); return; } if (c.Aim == CraftAim.Land || (_tick + t) % 10 != 0) return; if (ToFetch(p, out var x, out var z, out _) == 0) { TripEnds(t); return; }
-                var yaw = 0f; if (MayLand(ref p, k, x, z, false, t, ref p.FromX, ref p.FromZ, ref yaw)) LandCraft(k, p.FromX, p.FromZ, p.FromX, p.FromZ); else if (p.Held > _d.Lifting.Wait) { p.Ends = true; HomeCraft(k, c.Wait == CraftWhy.None ? CraftWhy.NoRoom : c.Wait); return; } TripTask(ref c, p); return;
+                var yaw = 0f; if (Dist(x, z, p.FromX, p.FromZ) > MathF.Max(_d.Lifting.Square * 2, _d.Lifting.Reach) && TripPlace(x, z, false, t, _d.Lifting.Reach, out var nx, out var nz, ref yaw, out _)) { p.FromX = nx; p.FromZ = nz; } // they have moved since it set out (driven back, or another squad came in on this flight)
+                if (MayLand(ref p, k, x, z, false, t, ref p.FromX, ref p.FromZ, ref yaw)) LandCraft(k, p.FromX, p.FromZ, p.FromX, p.FromZ); else if (p.Held > _d.Lifting.Wait) { p.Ends = true; HomeCraft(k, c.Wait == CraftWhy.None ? CraftWhy.NoRoom : c.Wait); return; } TripTask(ref c, p); return;
             }
             case TripStage.Boards: Boarding(t, k, now); return;
             case TripStage.Goes or TripStage.Puts or TripStage.Ropes: BringsMen(t, k, now); return;
@@ -272,7 +289,7 @@ public sealed partial class BattleSim
             else if (now - p.Since > 40) { TripGoes(ref p, TripStage.Goes, now); SendCraft(k, p.ToX, p.ToZ); } return;
         }
         if (now - p.Opened < 1.2f) return; var left = AllRopeDown(ref p, c, now, p.Turns == CraftWhy.None, out var hanging); if (hanging > 0) SendsOn(ref p); if (hanging > 0 || p.Turns == CraftWhy.None && left > 0) return; // they fall, then the men go
-        if (p.Turns != CraftWhy.None) { var why = p.Turns; p.Turns = CraftWhy.None; c.Doing = CraftDoing.Hovering; HomeCraft(k, why); return; } p.Second = true; p.Way0 = now + 2;
+        if (p.Turns != CraftWhy.None) { var why = p.Turns; p.Turns = CraftWhy.None; c.Doing = CraftDoing.Hovering; HomeCraft(k, why); if (why == CraftWhy.Hit) { c.LookAgain = 0; CraftHurt(k); } /* hurt badly: it sets down near by, as it would have at once without men on its ropes */ return; } p.Second = true; p.Way0 = now + 2;
     }
 
     /// <summary>FlyHeight, for a lifter that hangs over its ropes or lowers a crate: its drums lifting.ropeUp metres over the lowest of the four feet, whatever stands round about. The model's drums are 2.86 m over its skids.</summary>

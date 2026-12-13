@@ -107,7 +107,7 @@ public sealed partial class BattleSim
     /// <summary>The player's words for a reason ("": none).</summary>
     public static string CraftWord(CraftWhy why) => why switch
     {
-        CraftWhy.BugsThere => "Bugs at the landing place", CraftWhy.NoRoom => "No room to land", CraftWhy.NobodyCame => "Nobody came", CraftWhy.NoGoods => "No ammunition", // v0310-lift
+        CraftWhy.BugsThere => "Bugs at the landing place", CraftWhy.NoRoom => "No room to land", CraftWhy.NobodyCame => "Nobody came", CraftWhy.NoGoods => "No ammunition", CraftWhy.NoMedics => "No medics there", // v0310-lift
         CraftWhy.Told => "Called home", CraftWhy.Spent => "Nothing left to drop", CraftWhy.Hit => "Hit, going home", CraftWhy.Unseen => "Nobody could see it", CraftWhy.BugsGone => "Bugs gone", CraftWhy.OursThere => "Ours were there",
         CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", CraftWhy.NoWayIn => "Too near the edge", CraftWhy.SetDown => "Hit, setting down", _ => ""
     };
@@ -117,7 +117,7 @@ public sealed partial class BattleSim
     /// <summary>Man i is aboard from now on, in this seat. Who may come, and how many, the caller has asked. False: he can't (dead, gone, held, on a truck or inside something).</summary>
     private bool BoardCraft(int i, int k, int seat)
     {
-        ref var c = ref _craft[k]; ref var b = ref _b[i]; if (c.Number == 0 || Aloft(c) || b.Side != Side.Humans || b.Act == Act.Dead || b.Gone || b.Riding || b.Within >= 0 || b.Killer != 0 || (uint)b.Group >= (uint)Infantry) return false;
+        ref var c = ref _craft[k]; ref var b = ref _b[i]; if (c.Number == 0 || Aloft(c) || b.Side != Side.Humans || b.Act == Act.Dead || b.Gone || b.Riding || b.Within >= 0 || b.Killer != 0 || (uint)b.Group >= (uint)(b.Down || b.Asleep ? _squads.Length : Infantry) /* v0310-lift: anybody of ours who is carried in wounded */) return false;
         if (b.Carries >= 0) Put(i); if (b.Carrier >= 0 && _b[b.Carrier].Carries == i) Put(b.Carrier); /* whoever carries him sets him down inside: two may not move one man */ b.Riding = true; b.Carrier = -1; b.Where = WhereIs.Aircraft; b.Within = c.Number; b.Port = seat; b.InTrench = false; b.Node = -1; b.Climb = 0; b.Up = false; b.Target = b.Threat = -1;
         _squads[b.Group].InCraft = c.Number; return true;
     }

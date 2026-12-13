@@ -42,7 +42,7 @@ public sealed partial class AirPart
             ref readonly var o = ref m.Joints[j]; a[j] = o.Move switch
             {
                 AirMove.Arm => f.Arm >= 0 ? o.From * f.Arm : o.To * MathF.Min(1, -f.Arm / 0.15f), AirMove.Fan => _spin[k * 4 + Math.Min(3, o.Engine)] * o.Spins, AirMove.Flap => o.To * f.Flap, AirMove.Brake => o.To * f.Brake, AirMove.Bay => o.To * f.Bay,
-                AirMove.SideDoor => o.To * f.Side, AirMove.Clinker => o.To * MathF.Min(1, 3 * f.Clinker), AirMove.Leg => o.To * (1 - Math.Clamp(v.Wheels, 0, 1)), AirMove.Wheel => -f.Rolled * deg, AirMove.Ramp => o.To * f.Ramp,
+                AirMove.SideDoor => o.To * f.Side, AirMove.Clinker => o.To * MathF.Min(1, 3 * f.Clinker), AirMove.Leg => o.To * (1 - Math.Clamp(v.Wheels, 0, 1)), AirMove.Wheel => -f.Rolled * deg, AirMove.Ramp => MathF.Min(o.To, 63 /* v0310-lift: its lip on the ground; further only in the air, out of the hook's way */) * f.Ramp,
                 AirMove.Turret => Math.Clamp(v.GunYaw * deg, o.From, o.To), AirMove.Gun => Math.Clamp(v.GunPitch * deg, o.From, o.To), _ => o.Rest,
             };
         }

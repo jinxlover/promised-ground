@@ -28,12 +28,12 @@ public sealed partial class BattleSim
     private const float Deck = 0.8f, RampTop = -5.32f, RampEnd = -7.4f, RampAside = 0.45f, SillAside = 1.49f, RackPoles = 0.92f, DoorFoot = 2.3f;
     private const float RopeOutTime = 1.3f, RopeLandTime = 1.5f, RopeHangs = 0.23f, InPace = 2, OutPace = 2.6f, RollPace = 1.2f;
     private const int LifterSeats = 12, RackSeat = 100; // a man in rack n has Port RackSeat + n
-    private static readonly float[] SeatF = [2.62f, 2.62f, 1.8f, 1.8f, -1.55f, -1.55f, -2.3f, -2.3f, -3.05f, -3.05f, -3.8f, -3.8f];
+    private static readonly float[] SeatF = [3.4f, 3.4f, 2.6f, 2.6f, 1.8f, 1.8f, -1.95f, -1.95f, -2.7f, -2.7f, -3.45f, -3.45f];
 
-    /// <summary>Seat n: from the front, left then right; the first four are before the doors, the rest behind them.</summary>
+    /// <summary>Seat n: from the front, left then right; the first six are before the doors, the others behind them, under the racks (with stretchers hung only the first six are used: lifting.sitting).</summary>
     private static Vector3 SeatAt(int n) { n = Math.Clamp(n, 0, 31); return n < LifterSeats ? new(SeatF[n], Deck, (n & 1) == 0 ? -0.93f : 0.93f) : new(1.2f - (n - LifterSeats) * 0.5f, Deck, 0); }
     /// <summary>Rack n: the middle of the stretcher's poles; the low two first.</summary>
-    private static Vector3 RackAt(int n) { n &= 3; return new(-2.7f, n < 2 ? 1.32f : 2.04f, (n & 1) == 0 ? -0.86f : 0.86f); }
+    private static Vector3 RackAt(int n) { n &= 3; return new(-2.7f, n < 2 ? 1.32f : 2.04f, (n & 1) == 0 ? -0.66f : 0.66f); }
     /// <summary>Rope r hangs so far forward and so far to the right: two over each door, the left door's first.</summary>
     private static (float F, float R) RopeAt(int r) => ((r & 1) == 0 ? 0.3f : -0.74f, r < 2 ? -1.96f : 1.96f);
     private const int RopeMost = 4;
@@ -49,14 +49,14 @@ public sealed partial class BattleSim
     {
         var side = to.Z < 0 ? -1 : 1; p[0] = new(MathF.Min(fromF, RampEnd), 0, Math.Clamp(fromR, -2, 2)); p[1] = new(RampEnd, 0, side * RampAside); p[2] = new(RampTop, Deck - 0.04f, side * RampAside); p[3] = new(to.X, Deck, side * 0.3f); p[4] = to; return 5;
     }
-    /// <summary>From this seat out: the four in front step down through the side doors, the rest run down the ramp.</summary>
+    /// <summary>From this seat out: the six in front step down through the side doors, the rest run down the ramp.</summary>
     private static int PathOut(int seat, Span<Vector3> p)
     {
-        var from = SeatAt(seat); var side = from.Z < 0 ? -1 : 1; p[0] = from; if (WayOut(seat) >= 2) { p[1] = new(0, Deck, side * 0.5f); p[2] = new(0, Deck, side * SillAside); p[3] = new(0, 0, side * DoorFoot); return 4; }
+        var from = SeatAt(seat); var side = from.Z < 0 ? -1 : 1; p[0] = from; if (WayOut(seat) >= 2) { p[1] = new(from.X, Deck, side * 0.3f); p[2] = new(0, Deck, side * 0.5f); p[3] = new(0, Deck, side * SillAside); p[4] = new(0, 0, side * DoorFoot); return 5; }
         p[1] = new(from.X, Deck, side * 0.3f); p[2] = new(RampTop, Deck - 0.04f, side * RampAside); p[3] = new(RampEnd, 0, side * RampAside); p[4] = new(RampEnd - 0.8f, 0, side * RampAside); return 5;
     }
     /// <summary>0, 1: the ramp's left and right file; 2, 3: the left and the right door.</summary>
-    private static int WayOut(int seat) => (seat < 4 ? 2 : 0) + (seat & 1);
+    private static int WayOut(int seat) => (seat < 6 ? 2 : 0) + (seat & 1);
     private static int PathRack(int rack, Span<Vector3> p) { var to = RackAt(rack); p[0] = new(RampEnd - 1.2f, 0.15f, 0); p[1] = new(RampTop, Deck + 0.1f, 0); p[2] = new(to.X, Deck + 0.12f, 0); p[3] = new(to.X, to.Y, to.Z * 0.6f); p[4] = to; return 5; }
     private static int PathDoor(int seat, int rope, Span<Vector3> p) { var (f, r) = RopeAt(rope); var from = SeatAt(seat); p[0] = from; p[1] = new(from.X, Deck, MathF.Sign(r) * 0.3f); p[2] = new(f, Deck, MathF.Sign(r) * 0.6f); p[3] = new(f, Deck, MathF.Sign(r) * SillAside); return 4; }
 

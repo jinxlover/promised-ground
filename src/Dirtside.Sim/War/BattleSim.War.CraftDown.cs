@@ -126,7 +126,7 @@ public sealed partial class BattleSim
     private void GetOut(int k)
     {
         ref readonly var c = ref _craft[k]; var a = CraftKindOf(c); var number = c.Number; var n = 0; _rec.VehiclesLost++; Lost();
-        for (var g = 0; g < Infantry; g++)
+        for (var g = 0; g < _squads.Length /* v0310-lift: a wounded labourer too */; g++)
         {
             var q = _squads[g]; var theirs = q.InCraft == number; var any = false; /* v0310-lift: a wounded man it carries is of a squad that is elsewhere */
             for (var i = q.First; i < q.First + q.Count; i++)

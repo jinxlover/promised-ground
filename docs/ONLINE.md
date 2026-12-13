@@ -586,7 +586,7 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
   Enemies the bugs seen that would keep it from coming down; Trips how many flights, 0 for a route. Given while every lifter is busy it waits for one.
 - `CraftView`: Task 4 a lift: TaskX, TaskZ where it fetches them, TaskToX, TaskToZ where it brings them. Task 5 a route: its bay, and its far end; shown while it waits in its bay too. TaskGroup the first squad it fetches.
   **Ropes: its men go down by rope; the ropes hang out while Doing is Ropes** (9). Doors 0..1 side doors and ramp. Firing: its door guns. At the record's end Crates (aboard) and Hook (m it is down, the next crate on it): not for the bugs.
-- `CraftWhy`, at its end: BugsThere, NoRoom, NobodyCame, NoGoods.
+- `CraftWhy`, at its end: BugsThere, NoRoom, NobodyCame, NoGoods, NoMedics.
 - A man on a rope or in the door, on the ramp and in his seat has `Where` 7 and a `Lift` and a place of his own; his acts: Walk, Run, Ride, AtPost, RopeOut, RopeSlide, OnStretcher. On the ground again he plays RopeLand (`Where` 0).
   Wounded in its racks are in the stretchers' list (Front and Back -1) while it stands.
 - `CraftDo` move its route: toX, toZ the far end (x, z if those are 0); refused for an aircraft without one. `CraftDo` come home: in the air it turns with whoever is aboard; on the ground they get out; a route is over wherever its aircraft is.

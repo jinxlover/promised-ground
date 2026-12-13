@@ -8,8 +8,9 @@ namespace Dirtside.Sim.Battle;
 // gun's (weapons.json gun). One thread. Nothing is made.
 public sealed partial class BattleSim
 {
-    /// <summary>The gun's pivot and its muzzle in the aircraft's frame (the model's): forward, up, aside.</summary>
-    private const float GunF = 0.9f, GunU = 1.66f, GunOut = 2.4f;
+    /// <summary>The gun swung out into its doorway (lifter.vehicle.json): its pivot so far forward and up, its muzzle so far out. How far it turns from straight out, as metres along for each metre aside: sixty degrees toward the
+    /// nose; toward the tail twenty-five, as its gunner is then in the wall, and ten with men on the ropes, who hang beside it.</summary>
+    private const float GunF = 0.56f, GunU = 1.66f, GunOut = 2.6f, GunAhead = 1.73f, GunBack = 0.46f, GunRopes = 0.17f;
 
     private void DoorGuns(int k, float now)
     {
@@ -20,13 +21,13 @@ public sealed partial class BattleSim
     /// <summary>The nearest bug that gun could hit, its Id + 1; 0 none.</summary>
     private int GunSees(in CraftSlot c, int side)
     {
-        var reach = MathF.Max(5, _d.Lifting.GunReach); var from = OnField(c, GunF, side * GunOut); var high = HullHigh(c, GunF, side * GunOut, GunU); var half = _g.Half; var best = -1; var bd = reach * reach; int x1 = HashAxis(c.X + reach, half);
+        var reach = MathF.Max(5, _d.Lifting.GunReach); var from = OnField(c, GunF, side * GunOut); var high = HullHigh(c, GunF, side * GunOut, GunU); var half = _g.Half; var back = c.Doing == CraftDoing.Ropes ? GunRopes : GunBack; var best = -1; var bd = reach * reach; int x1 = HashAxis(c.X + reach, half);
         for (var cz = HashAxis(c.Z - reach, half); cz <= HashAxis(c.Z + reach, half); cz++)
             for (var cx = HashAxis(c.X - reach, half); cx <= x1;)
             {
                 var a = Along(cz, ref cx, x1, out var to); for (var e = a; e < to; e++)
                 {
-                    ref readonly var n = ref _hashAt[e]; if (n.Side != Side.Bugs || n.Inside) continue; float dx = n.X - from.X, dz = n.Z - from.Y, d = dx * dx + dz * dz; if (d >= bd) continue; InFrame(c, n.X, n.Z, out var f, out var r); r = r * side - GunOut; if (r < 0.5f || MathF.Abs(f - GunF) > r * 1.73f) continue; /* sixty degrees each way, as its mount turns */
+                    ref readonly var n = ref _hashAt[e]; if (n.Side != Side.Bugs || n.Inside) continue; float dx = n.X - from.X, dz = n.Z - from.Y, d = dx * dx + dz * dz; if (d >= bd) continue; InFrame(c, n.X, n.Z, out var f, out var r); r = r * side - GunOut; f -= GunF; if (r < 0.5f || f > r * GunAhead || f < -r * back) continue;
                     ref readonly var s = ref _s[n.I]; if (!s.Alive || !_g.Clear(from.X, high, from.Y, n.X, (s.Foot + s.Head) / 2, n.Z)) continue; bd = d; best = n.I;
                 }
             }
