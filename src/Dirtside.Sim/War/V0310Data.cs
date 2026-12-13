@@ -92,8 +92,8 @@ public sealed partial class BattleData
         /* the seconds shown before the click: its pace (share); a busy one; rising; getting in; getting out; down to its ropes' height; each flight more */
         float GuessPace = 0.85f, float GuessBusy = 60, float GuessRise = 12, float GuessIn = 22, float GuessOut = 12, float GuessHang = 8, float GuessAgain = 50,
         /* a route: a click this near is the same one (squares); s it stands at least; a stretcher this near (m) it waits for, so many times Ground at most; where stretchers wait beside its square (m); s between two rolled out; the hook up, times
-           HookPace; s between two looks of the labourers, and from how far they come (m) */
-        float RouteSame = 2, float StandsLeast = 4, float BearerNear = 25, float BearerTimes = 2, float RampOut = 4, float RackEach = 1, float HookUp = 2, float DragLook = 2, float DragFrom = 120,
+           HookPace */
+        float RouteSame = 2, float StandsLeast = 4, float BearerNear = 25, float BearerTimes = 2, float RampOut = 4, float RackEach = 1, float HookUp = 2, /* waiting its turn over a place, s between two looks for another */ float TurnLook = 3,
         /* its door guns: the chance to hit at the muzzle, less by 1 at the end of their reach; at least; at most; a miss, m aside for each m */
         float GunHit = 1.05f, float GunLeast = 0.15f, float GunMost = 0.9f, float GunLoose = 0.03f);
     /// <summary>A Lifter Mach 1 with a Medic team aboard.</summary>

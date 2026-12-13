@@ -1965,3 +1965,12 @@ assets/ui/icons/strip.airstrip.png
 assets/ui/icons/strip.cut.png
 assets/ui/icons/strip.hangar.png
 assets/ui/icons/strip.mend.png
+# v0.3.10 (the ship's bombing craft made again; tools/blender/air_ship.py): drawn by Flight/AirPart.Ship.cs.
+assets/models/flight_craft.body.json
+assets/models/flight_craft.vehicle.json
+assets/models/flight_craft_door_l.glb
+assets/models/flight_craft_door_r.glb
+assets/textures/models/flight_craft/body/Diffuse.png
+assets/textures/models/flight_craft/body/arm.png
+assets/textures/models/flight_craft/body/nor_gl.png
+assets/textures/models/flight_craft/body/paint.png
