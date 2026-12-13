@@ -282,7 +282,7 @@ public sealed partial class BattleSim
                 if (lead < 0) continue; dx = l.X - _b[lead].X; dz = l.Z - _b[lead].Z; if (dx * dx + dz * dz <= near) UnloadOne(new Told(OrderKind.Unload, i, l.X, l.Z)); continue;
             }
             if (_crateSelf[i] != 0 && ((uint)i >= (uint)_crateBack.Length || _crateBack[i] != _crateSelf[i])) _crateSelf[i] = 0; else if (_crateSelf[i] != 0) continue; // set down for danger: CratesAgain takes it up
-            if (!calm || q.Aide != 0 || q.Order != Order.Hold || q.Forced || q.QueueN > 0 || q.Patrols || q.Follows >= 0 || q.Carried || q.Enter >= 0 || q.Band >= 0 && q.Band != q.I || q.Ammo >= _d.Squads.LowAmmo || _tick - q.Quiet < back
+            if (!calm || q.Aide != 0 || q.Order != Order.Hold || q.Forced || q.QueueN > 0 || q.Patrols || q.Follows >= 0 || q.Carried || WaitsForLift(q) /* v0310-fix-lift */ || q.Enter >= 0 || q.Band >= 0 && q.Band != q.I || q.Ammo >= _d.Squads.LowAmmo || _tick - q.Quiet < back
                 || i == SteeredSquad || q.Manning || q.LineState != 0 || q.RoutLeg != 0 || OnErrand(i) || (uint)i < (uint)_crateBack.Length && _crateBack[i] != 0 || (uint)i < (uint)_crateWait.Length && _tick < _crateWait[i] || Standing(q) == 0 || CanFetch(q)) continue;
             Structure? best = null; var bd = from * from; for (var n = 0; n < w.Buildings.Count; n++)
             {

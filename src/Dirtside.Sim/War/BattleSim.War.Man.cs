@@ -134,7 +134,7 @@ public sealed partial class BattleSim
     }
 
     /// <summary>An idle squad of the person's own that may go and man something by itself: one that may defend the base (Hold fire too: manning isn't shooting) and has nothing else to do.</summary>
-    private bool MayMan(Squad q) => q.Order == Order.Hold && !q.Manning && q.ManPost < 0 && !q.Defending && q.LineState == 0 && q.RoutLeg == 0 && OwnWill(q) && !OnErrand(q.I) && !FireHereOn(q) && !WaitsForLift(q) /* v0310-fix-lift */;
+    private bool MayMan(Squad q) => q.Order == Order.Hold && !q.Manning && q.ManPost < 0 && !q.Defending && q.LineState == 0 && q.RoutLeg == 0 && OwnWill(q) && !OnErrand(q.I) && !FireHereOn(q);
 
     /// <summary>Our defences nobody is in or on his way to: bunkers, gun towers and Gun nests first, then walls.</summary>
     private void Defences()

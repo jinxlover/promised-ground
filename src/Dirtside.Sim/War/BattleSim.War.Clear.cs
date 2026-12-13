@@ -45,7 +45,7 @@ public sealed partial class BattleSim
         _faceAs = Vector2.Normalize(new Vector2(s.X - e.X, s.Z - e.Y) + new Vector2(1e-4f, 0)); try { Send(q, order, e.X, e.Y); } finally { _faceAs = default; }
         q.QueueN = 0; q.Patrols = false; q.Follows = -1; q.Suspended = false; Unpost(q); Log(q.I, true, Side.Humans, Choice.Reinforce, Why.Ordered, s.X, s.Z, -1);
         q.GoX = s.X; q.GoZ = s.Z; q.Enter = s.Number; if (q.I < _enterSlot.Length) _enterSlot[q.I] = s.Slot; Busy(rn); ClearReset(k); _cExit[k] = exit; _cAt[k] = _tick; _cNext[k] = _tick;
-        for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; _cTeam[i] = false; if (!Goes(b) || b.Within >= 0) continue; b.Port = Outside; WaitSpot(ref b, s, p, rn, exit, i - q.First, false); }
+        for (var i = q.First; i < q.First + q.Count; i++) { ref var b = ref _b[i]; _cTeam[i] = false; if (!Goes(b) || b.Within >= 0 || _aloneStay && IsAlone(i) /* v0310-fix-lift */) continue; b.Port = Outside; WaitSpot(ref b, s, p, rn, exit, i - q.First, false); }
         _cPhase[k] = Secured(s, rn) || FollowsAnother(q, s) ? CHold : CStack; HeartOrBreach(q, s, rn, p, o);
     }
 

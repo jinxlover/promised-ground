@@ -142,6 +142,15 @@ Read and built, never run. From `v0310-fix-lift`.
 - **The man in direct control:** his squad isn't sent back to him; no doors wait and no second flight comes for him. Walked to the foot of the ramp he gets in, and the hand lets go. If he is all that is left to fetch, one lifter comes and waits its 20 s.
 - **One man told something alone after the Lift** stays and does it, also when his squad is sent on at the far end (`SendsSquad`).
 - **Lift ends a rout,** and what a squad had gone to man or defend by itself.
+- **After the second reading:**
+  - What a squad does of its own accord (`DefendOrder`: to man a defence, after bugs, back from either, falling back, back to the line) goes to those of its group who are there. Those in the air, and those who still wait for their
+    flight when the head doesn't, are left out, and the shape is laid without them.
+  - A single squad that waits doesn't go after bugs either (`OwnWill`), joins no other by the merging of small squads, and fetches no crate by itself. Engineers told Lift let go of their job, as with any order by hand, and take none till they are there.
+  - One man told to look another way (Face) turns and is fetched with the rest; one of a medics' lifter's team stays with it.
+  - Shift in the air comes after the building they were told into (`IntoOver`, `GoesInNow`). Told into a building with Shift, they do that at once, as on the ground.
+  - Who was told something alone gets no place in that building and keeps his own order (`_aloneStay`, set only in `SendsSquad`).
+  - Other groups' files, one line each: `Build.cs` (Teams), `Crates.cs` (CratesSelf), `Clear.cs` (EnterRooms), `Detach.cs` (Remnants), `Intent.cs` (TellLine), `SelfCare.cs` (FallBackNow), `Hands.cs` (two lines).
+  - Left: a Build or Mend given to Engineers who wait for a Lift, or fly, doesn't take them off it (those orders never reach `GiveSquad`): the Lift's own place wins when they land.
 - **Its aircraft gone,** a medic on his way to its ramp stands until the next second finds another bed; he doesn't set out for the middle of the map.
 
 ## For DEV_NOTES

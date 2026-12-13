@@ -70,7 +70,7 @@ public sealed partial class BattleSim
         var head = _squads[o.Group]; if (_byHand) TakeBack(o.Group); /* a person's own; the computer player's squads stay its own */ var need = 0; for (var k = 0; k < Infantry; k++) if (InGroup(head, _squads[k]) && Standing(_squads[k]) > 0) need++; var room = 0; for (var t = 0; t < _trips.Length; t++) if (_trips[t].Number == 0) room++; if (room < need) return LiftFull;
         var last = -1; var seats = Math.Max(1, _d.Lifting.Seats); var taken = 0; for (var k = 0; k < Infantry; k++)
         {
-            var q = _squads[k]; if (!InGroup(head, q)) continue; var men = Standing(q); if (men == 0) continue; Rejoin(q, false); ChainTold(q, o); /* a rout ends, as with any order; so does what they had gone to man or defend by themselves, or they would walk back from it */ LeaveNest(q); q.Manning = q.Defending = false; q.HasLast = false; q.LineState = 0; q.QueueN = 0; _tripInto[k] = default;
+            var q = _squads[k]; if (!InGroup(head, q)) continue; var men = Standing(q); if (men == 0) continue; Rejoin(q, false); ChainTold(q, o); /* a rout ends, as with any order; so does what they had gone to man or defend by themselves, or they would walk back from it */ LeaveNest(q); q.Manning = q.Defending = false; q.HasLast = false; q.LineState = 0; q.QueueN = 0; _tripInto[k] = default; if (q.Trade == Trade.Engineers) { q.Hand = 1; q.Site = -1; } // as any order by hand: the job they had is let go, or they would go on with it, and ride to it
             if (q.InCraft == 0 && (OnTheMove(q) || q.Patrols || q.Follows >= 0)) Halt(q); // on its way somewhere: it waits here for its lifter
             var (mx, mz) = FetchMid(q); if (TripAt(_tripOf[k]) is var had and >= 0)
             {
@@ -263,6 +263,8 @@ public sealed partial class BattleSim
     /// <summary>It was told Lift, and is fetched, or will be when a lifter is free. Till then it holds there: no cover farther off, no bunker, no defence, no other group of its own accord. Once the first of it is down where it was to go it
     /// may do all that again, though others of it are still to come.</summary>
     private bool WaitsForLift(Squad q) { if ((uint)q.I >= (uint)_tripOf.Length || _tripOf[q.I] == 0 || _tripSays[q.I] == SaysElse) return false; for (var i = q.First; i < q.First + q.Count && i < _tripMan.Length; i++) if (_tripMan[i].There) return false; return true; }
+    /// <summary>This man is still to be fetched, with his squad, or is of a medics' lifter's own team. What he is told alone takes him off that flight; to look another way isn't such a thing.</summary>
+    private bool ToFly(int i, Squad q) => LivesAboard(q) || (uint)q.I < (uint)_tripOf.Length && TripAt(_tripOf[q.I]) is var t and >= 0 && (_tripSays[q.I] != SaysElse || _trips[t].Stage == TripStage.Boards) && (uint)i < (uint)_tripMan.Length && !_tripMan[i].There;
     /// <summary>This squad, or one of its band, waits for a Lift or is aboard an aircraft.</summary>
     private bool GroupLifts(Squad head) { for (var k = 0; k < Infantry; k++) if (InGroup(head, _squads[k]) && (_squads[k].InCraft != 0 || (uint)k < (uint)_tripOf.Length && _tripOf[k] != 0)) return true; return false; }
 
@@ -370,7 +372,7 @@ public sealed partial class BattleSim
     /// <summary>The order that ends a flight, for the whole squad but those who were told alone since they were told Lift: what they were told is newer.</summary>
     private void SendsSquad(Squad s, in Told o)
     {
-        Span<Alone> own = stackalloc Alone[TeamMost]; own.Clear(); for (var m = 0; m < s.Count && m < own.Length; m++) if (IsAlone(s.First + m)) own[m] = _alone[s.First + m]; GiveSquad(s, o); for (var m = 0; m < s.Count && m < own.Length; m++) if (own[m].Go != 0) _alone[s.First + m] = own[m];
+        _aloneStay = true; try { GiveSquad(s, o); } finally { _aloneStay = false; }
     }
 
     /// <summary>Everybody aboard is out. Some were left behind: it goes for them while its coal lasts, else the next free one does. Nobody left: the trip is over and it goes home.</summary>
@@ -425,12 +427,15 @@ public sealed partial class BattleSim
     /// kept till the last of them is out. A team that isn't to get out (the computer's order) keeps nothing.</summary>
     private bool GoesInLater(Squad q, in Told o) { if (!StillFlies(q)) return false; TripSize(); if (!LivesAboard(q) || _team[q.I].Off) _tripInto[q.I] = o with { Group = q.I, Then = false, Man = -1 }; return true; }
     private bool StillFlies(Squad q) { if (LivesAboard(q) && AtItsWork(q)) return true; for (var i = q.First; i < q.First + q.Count; i++) if (_b[i].Able && _b[i].Where == WhereIs.Aircraft) return true; return false; }
-    /// <summary>StepTrips: they are all out: in they go. What stood there may be gone or full by now: then it is an ordinary move, as ever.</summary>
-    private void GoesInNow(int squad) { var q = _squads[squad]; if (Standing(q) > 0 && StillFlies(q)) return; var o = _tripInto[squad]; _tripInto[squad] = default; GiveSquad(q, o); }
+    /// <summary>StepTrips: they are all out: in they go, but for those told something alone since. What stood there may be gone or full by now: then it is an ordinary move, as ever. What was to come after it (Shift) still does: going in
+    /// empties the queue, but all that is in it is newer.</summary>
+    private void GoesInNow(int squad) { var q = _squads[squad]; if (Standing(q) > 0 && StillFlies(q)) return; var o = _tripInto[squad]; _tripInto[squad] = default; var after = q.QueueN; SendsSquad(q, o); q.QueueN = after; }
     /// <summary>There is such an order for this squad.</summary>
     private bool KeptInto(int squad) => (uint)squad < (uint)_tripInto.Length && _tripInto[squad].What == 2;
-    /// <summary>GiveSquad and TendOrder: a newer order takes the place of one that was kept.</summary>
-    private void IntoOver(Squad q, in Told o) { if ((uint)q.I < (uint)_tripInto.Length && o.Kind is not (OrderKind.HoldFire or OrderKind.Stance or OrderKind.Face or OrderKind.Post)) _tripInto[q.I] = default; }
+    /// <summary>This very order is the one that is kept (Enter, just now).</summary>
+    private bool KeptNow(Squad q, in Told o) => o.What == 2 && KeptInto(q.I) && _tripInto[q.I].X == o.X && _tripInto[q.I].Z == o.Z;
+    /// <summary>GiveSquad and TendOrder: a newer order takes the place of one that was kept, unless it only comes after it (Shift).</summary>
+    private void IntoOver(Squad q, in Told o) { if (KeptInto(q.I) && !Queued(q, o) && o.Kind is not (OrderKind.HoldFire or OrderKind.Stance or OrderKind.Face or OrderKind.Post)) _tripInto[q.I] = default; }
 
     /// <summary>GiveSquad: a person's own order to a squad. Not aboard yet: it isn't fetched any more. In the air: it is done once they are out. The other squads of that flight were told nothing.</summary>
     private void LiftTold(Squad q, in Told o)

@@ -112,7 +112,7 @@ public sealed partial class BattleSim
         for (var pass = 0; pass < 3 && left > 0; pass++)
             for (var m = 0; m < q.Count && left > 0; m++)
             {
-                ref readonly var b = ref _b[q.First + m]; if (port[m] >= 0 || !Goes(b) || pass == 0 && b.Role != Role.Gunner || pass == 1 && b.Role != Role.Leader) continue;
+                ref readonly var b = ref _b[q.First + m]; if (port[m] >= 0 || !Goes(b) || _aloneStay && IsAlone(q.First + m) /* v0310-fix-lift */ || pass == 0 && b.Role != Role.Gunner || pass == 1 && b.Role != Role.Leader) continue;
                 var best = -1; var bs = float.MaxValue;
                 for (var k = 0; k < places; k++)
                 {
