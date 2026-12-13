@@ -25,11 +25,17 @@ public sealed partial class BattleSim
     /// <summary>A dart leaves its stalk, toward what it was raised for. Its aircraft gone by now: it stays where it is.</summary>
     private void LetGo(in Body b, ref SnuffState w)
     {
-        var y = _g.Drawn(b.X, b.Z) + Sn.Top; Vector3 at; var c = w.Mark != 0 ? CraftAt(w.Mark) : -1; if (c >= 0) at = new(_craft[c].X, _craft[c].Y, _craft[c].Z); else if (w.Fire) at = new(w.FireX, _g.Drawn(w.FireX, w.FireZ), w.FireZ); else return;
-        var k = TakeDart(b.Id, c >= 0 ? w.Mark : 0); if (k < 0) return; ref var m = ref _darts[k]; m.X = b.X; m.Y = y; m.Z = b.Z; m.Serial = ++_roundsUp; if (c < 0) { m.Hot = true; m.HotX = at.X; m.HotY = at.Y; m.HotZ = at.Z; }
+        var tip = StalkTip(b, w.Stem); var y = tip.Y; Vector3 at; var c = w.Mark != 0 ? CraftAt(w.Mark) : -1; if (c >= 0) at = new(_craft[c].X, _craft[c].Y, _craft[c].Z); else if (w.Fire) at = new(w.FireX, _g.Drawn(w.FireX, w.FireZ), w.FireZ); else return;
+        var k = TakeDart(b.Id, c >= 0 ? w.Mark : 0); if (k < 0) return; ref var m = ref _darts[k]; m.X = tip.X; m.Y = y; m.Z = tip.Z; m.Serial = ++_roundsUp; if (c < 0) { m.Hot = true; m.HotX = at.X; m.HotY = at.Y; m.HotZ = at.Z; }
         float dx = at.X - m.X, dz = at.Z - m.Z, flat = MathF.Max(0.1f, MathF.Sqrt(dx * dx + dz * dz)), up = MathF.Max(Sn.Climb, MathF.Atan2(at.Y - y, flat)); var dir = new Vector3(dx / flat * MathF.Cos(up), MathF.Sin(up), dz / flat * MathF.Cos(up));
         m.VX = dir.X * Sn.Slow; m.VY = dir.Y * Sn.Slow; m.VZ = dir.Z * Sn.Slow; w.Darts--; w.Fired++; w.Wait = Sn.Gap; if (c < 0) { w.HomeWait = Sn.HomeEvery; w.Fire = false; }
-        _h.Add(new Happening(HappeningKind.Shot, 0.5f, b.Id, -1, SnufferDart, b.X, b.Z, Sn.Top, dir, 30)); RocketSeen(b, c);
+        _h.Add(new Happening(HappeningKind.Shot, 0.5f, b.Id, -1, SnufferDart, tip.X, tip.Z, y - _g.Drawn(tip.X, tip.Z), dir, 30)); RocketSeen(b, c);
+    }
+
+    /// <summary>v0310-bugs-seen: where the nose of a missile on this stalk is (0 its far left, 3 its far right) when the stalk is up. Measured on the model's own launch clips; the bug faces (sin yaw, cos yaw).</summary>
+    private Vector3 StalkTip(in Body b, int stem)
+    {
+        float s = MathF.Sin(b.Yaw), c = MathF.Cos(b.Yaw), off = (Math.Clamp(stem, 0, 3) - 1.5f) * Sn.TipApart; return new(b.X - s * Sn.TipBack - c * off, _g.Drawn(b.X, b.Z) + Sn.TipUp, b.Z - c * Sn.TipBack + s * off);
     }
 
     private void FlyDart(int k)

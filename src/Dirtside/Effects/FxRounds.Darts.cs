@@ -15,7 +15,7 @@ namespace Dirtside.Effects;
 // Nothing is made per frame, tick or dart.
 public sealed partial class RoundsPart
 {
-    private const ushort DartBurst = 29; // the Blast's What (the rules' SnufferDart)
+    private const ushort DartBurst = 29; // the Shot's and the Blast's What (the rules' SnufferDart)
     private const int MostDarts = 32, Spots = 128;
 
     /// <summary>One place it passed (map metres, seconds of battle), and whether it was watched there.</summary>
@@ -46,7 +46,14 @@ public sealed partial class RoundsPart
         if (at < 0)
         {
             if (free < 0) { Lost++; return; } at = free; _darts[at] = new Flown { Serial = r.Serial };
-            const double half = 0.5 / ISimView.TicksPerSecond; PutSpot(at, r.FromX - vx * half, r.FromY - (float)(vy * half), r.FromZ - vz * half, r.Left - half, WatchedHere(c, r.FromX, r.FromZ)); // it left in the middle of its first tick
+            // It starts where its stalk let it go: the Shot of the same tick says where and when. Flying into view from afar, it has none, and starts where it is first seen.
+            const double tick = 1.0 / ISimView.TicksPerSecond; double lx = r.FromX - vx * tick, ly = r.FromY - vy * tick, lz = r.FromZ - vz * tick, best = 8 * 8; var shot = false; double sx = 0, sz = 0, when = 0; var sy = 0f;
+            foreach (ref readonly var h in c.Sim.Happenings)
+            {
+                if (h.Kind != HappeningKind.Shot || h.What != DartBurst) continue; var hy = c.Sim.Ground(h.X, h.Z) + h.Lift; double dx = h.X - lx, dy = hy - ly, dz = h.Z - lz; var off = dx * dx + dy * dy + dz * dz;
+                if (off >= best) continue; best = off; shot = true; (sx, sy, sz, when) = (h.X, hy, h.Z, c.TickTime + h.At * tick);
+            }
+            if (shot && when < r.Left) PutSpot(at, sx, sy, sz, when, WatchedHere(c, sx, sz));
         }
         ref var d = ref _darts[at]; d.Here = true; d.VX = vx; d.VY = vy; d.VZ = vz; PutSpot(at, r.FromX, r.FromY, r.FromZ, r.Left, WatchedHere(c, r.FromX, r.FromZ));
     }

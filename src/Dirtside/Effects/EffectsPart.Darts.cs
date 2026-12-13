@@ -14,12 +14,12 @@ public sealed partial class EffectsPart
     /// <summary>A dart leaves its stalk: steam out sideways from the slits below it, and the hiss of white it stands on.</summary>
     private void DartShot(LiveContext c, in Happening h, double at, ReadOnlySpan<BodyView> bodies)
     {
-        _shots++; double x = h.X, z = h.Z; var side = Vector3.UnitX; var i = Find(h.Body, bodies); if (i >= 0)
+        _shots++; var side = Vector3.UnitX; var i = Find(h.Body, bodies); if (i >= 0)
         {
-            // The stalk that fires (BodyView.Legs, 0 its far left): they stand 1.4 m behind its middle, half a metre apart.
-            ref readonly var b = ref bodies[i]; float s = MathF.Sin(b.Yaw), o = MathF.Cos(b.Yaw), off = -0.75f + 0.5f * Math.Min((int)b.Legs, 3); side = new Vector3(-o, 0, s); x += -1.4 * s + side.X * off; z += -1.4 * o + side.Z * off;
+            // The rules say where the missile's nose was (StalkTip); out to the bug's two sides is where the steam goes.
+            ref readonly var b = ref bodies[i]; float s = MathF.Sin(b.Yaw), o = MathF.Cos(b.Yaw); side = new Vector3(-o, 0, s);
         }
-        var slit = c.Place(x, z, MathF.Max(1, h.Lift - 2.4f)); var drift = new Vector3(Wind.X, 0, Wind.Z) * 0.1f;
+        var slit = c.Place(h.X, h.Z, MathF.Max(1, h.Lift - 2.3f)); var drift = new Vector3(Wind.X, 0, Wind.Z) * 0.1f;
         for (var n = 0; n < 8; n++) { var dir = Vector3.Normalize(side * ((n & 1) == 0 ? 1 : -1) + new Vector3(_d.Range(-.4f, .4f), _d.Range(-.2f, .3f), _d.Range(-.4f, .4f)) + drift); _particles.Small(2, slit + dir * 0.2f, dir, 1.0f + 0.5f * _d.Unit(), 1.6f, 0, Steam * _d.Range(.92f, 1.08f), at + n * 0.015, ref _d); }
         for (var n = 0; n < 4; n++) _particles.Small(2, slit + new Vector3(0, 0.6f * n, 0), Vector3.Normalize(Vector3.UnitY + drift), 0.9f, 2.0f, 0, Steam, at + 0.03 + n * 0.02, ref _d);
     }

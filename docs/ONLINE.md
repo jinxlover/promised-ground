@@ -639,7 +639,7 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 - `Make` with toX 4, `what` the make `snuffer`; `QueueNow.Nest` 4. Refused with `place` (not the Great Comb), `hearth` (no Hearth stands) or `room` (three alive or waiting).
 - A bug player's `Attack` with an aircraft's Number (1,000,000 and up) in `what`: that aircraft first. Nobody walks. `kind`: no Snuffer with that household; `reach`: cut off, or his bugs don't know where the aircraft is.
 - `NestNow`, at its end: `Snuffers`, `Darts`, `NextDart` (seconds, 0 none is growing).
-- `BodyView` of a Rocket bug: `Rockets` the darts on its back (0 to 4), `Legs` the stem that fires (0 to 3), or, dead, 1 when it died with its stems up. No new `Act`: its model's clips stand under Burrow, Lift, Aim, Fire, SetDown and Reload.
+- `BodyView` of a Rocket bug: `Rockets` the darts on its back and the next one growing (16.3), `Legs` the stem that fires (0 to 3), or, dead, 1 when it died with its stems up. No new `Act`: its model's clips stand under Burrow, Lift, Aim, Fire, SetDown and Reload.
 - Each dart is a Dart round, as 16.3 says. `CraftOut` gives the bugs' eyes an aircraft some linked bug sees (`hive.json` `bugPlayer.seesCraft`, `seesCraftNight`) or a Snuffer feels, looked at twice a second.
 
 **cover (81).** The radius is the distance from x, z to toX, toZ (`Call`, and `CraftDo` move its circle), held to 40 to 90 m; under 10 m: 60 m. Its guess and its order go in strike's two hooks
