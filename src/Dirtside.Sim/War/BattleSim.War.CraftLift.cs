@@ -60,7 +60,7 @@ public sealed partial class BattleSim
     private string TripGiven(in Told o, BattleData.CallData r)
     {
         var g = TripGuess(o, r); if (!g.Can) return g.Why; var ropes = o.Dir == 1; if (o.Group < 0) return RouteGiven(o);
-        var head = _squads[o.Group]; TakeBack(o.Group); var need = 0; for (var k = 0; k < Infantry; k++) if (InGroup(head, _squads[k]) && Standing(_squads[k]) > 0) need++; var room = 0; for (var t = 0; t < _trips.Length; t++) if (_trips[t].Number == 0) room++; if (room < need) return LiftFull;
+        var head = _squads[o.Group]; if (_byHand) TakeBack(o.Group); /* a person's own; the computer player's squads stay its own */ var need = 0; for (var k = 0; k < Infantry; k++) if (InGroup(head, _squads[k]) && Standing(_squads[k]) > 0) need++; var room = 0; for (var t = 0; t < _trips.Length; t++) if (_trips[t].Number == 0) room++; if (room < need) return LiftFull;
         var last = -1; var seats = Math.Max(1, _d.Lifting.Seats); var taken = 0; for (var k = 0; k < Infantry; k++)
         {
             var q = _squads[k]; if (!InGroup(head, q)) continue; var men = Standing(q); if (men == 0) continue; Rejoin(q, false); q.HasLast = false; q.LineState = 0; q.QueueN = 0;
@@ -80,7 +80,8 @@ public sealed partial class BattleSim
     private void Retold(int t, float x, float z, bool ropes)
     {
         ref var p = ref _trips[t]; var k = CraftAt(p.Craft); if (p.X == x && p.Z == z && p.Ropes == ropes || p.Stage == TripStage.Ropes || p.Stage == TripStage.Puts && (k < 0 || !Aloft(_craft[k]))) return; var was = p; p.X = x; p.Z = z; p.Ropes = ropes; if (!ToPlace(t)) { p = was; return; }
-        p.Told = false; if (k < 0) return; ref var c = ref _craft[k]; if (p.Stage is TripStage.Goes or TripStage.Puts) { TripGoes(ref p, TripStage.Goes, _tick * Dt); SendCraft(k, p.ToX, p.ToZ); } if (!c.Home) TripTask(ref c, p);
+        p.Told = p.Ends = false; p.Runs = 0; for (var q = 0; q < Infantry; q++) if (_tripOf[q] == p.Number) for (var i = _squads[q].First; i < _squads[q].First + _squads[q].Count; i++) _tripMan[i].There = false; // those it has brought to the old place already are fetched from there
+        if (k < 0) return; ref var c = ref _craft[k]; var turns = p.Stage == TripStage.Back && Aloft(c) && c.Home && c.Aim != CraftAim.Land && c.EnginesOut == 0; if (turns) { c.Home = false; c.Why = c.Wait = CraftWhy.None; } /* on its way home with them, and unhurt */ if (turns || p.Stage is TripStage.Goes or TripStage.Puts) { TripGoes(ref p, TripStage.Goes, _tick * Dt); SendCraft(k, p.ToX, p.ToZ); } if (!c.Home) TripTask(ref c, p);
     }
 
     /// <summary>Why this group can't be fetched, "" when it can; and the middle of those who are to fly.</summary>
@@ -170,7 +171,7 @@ public sealed partial class BattleSim
         ref var p = ref _trips[t]; var k = CraftAt(p.Craft); if (p.Craft != 0 && (k < 0 || !IsLifter(_craft[k]))) { p.Craft = 0; k = -1; TripGoes(ref p, TripStage.Waits, now); } // lost, and whoever was aboard with it
         if (k < 0)
         {
-            if ((_tick + t) % 20 != 0) return; if (ToFetch(p, out var x, out var z, out _) == 0 || Lifters() == 0 || p.Ends || WentIn(p)) { TripEnds(t); return; } k = FreeLifter(x, z, false); if (k < 0) return; var yaw = 0f;
+            if ((_tick + t) % 20 != 0) return; if (ToFetch(p, out var x, out var z, out _) == 0 || Lifters() == 0 || p.Ends || WentIn(p) || p.Runs > 0 && Dist(x, z, p.ToX, p.ToZ) < _d.Lifting.Square * 2 /* its lifter was lost there as they got out */) { TripEnds(t); return; } k = FreeLifter(x, z, false); if (k < 0) return; var yaw = 0f;
             if (!TripPlace(x, z, false, t, _d.Lifting.Reach, out var fx, out var fz, ref yaw, out _) || p.Runs == 0 && !ToPlace(t)) { if (++p.Held > _d.Lifting.Wait) TripEnds(t); return; }
             if (!LifterGoes(k, fx, fz)) return; p.Craft = _craft[k].Number; p.FromX = fx; p.FromZ = fz; TripGoes(ref p, TripStage.Comes, now); TripTask(ref _craft[k], p); return;
         }
@@ -204,8 +205,8 @@ public sealed partial class BattleSim
         if (Dist(c.X, c.Z, x, z) > 90) { High(k, x, z); return false; } c.Wait = CraftWhy.None; return true;
     }
     private void High(int k, float x, float z) { ref var c = ref _craft[k]; if (c.Aim is not (CraftAim.Go or CraftAim.Hover) || c.AimX != x || c.AimZ != z || c.High != 0) SendCraft(k, x, z); }
-    /// <summary>Anybody on his feet, ours or theirs, stands within r metres of x, z.</summary>
-    private bool SomebodyUnder(float x, float z, float r) => CountNear(x, z, r, Side.Humans) > 0 || CountNear(x, z, r, Side.Bugs) > 0;
+    /// <summary>Anybody of ours on his feet stands within r metres of x, z. A few bugs don't keep it from coming down.</summary>
+    private bool SomebodyUnder(float x, float z, float r) => CountNear(x, z, r, Side.Humans) > 0;
 
     /// <summary>Its doors open once it stands (lifting.shut seconds), and the ramp comes down. True: wide open.</summary>
     private bool DoorsOpen(ref TripSlot p, ref CraftSlot c, float now) { c.Doors = MathF.Min(1, c.Doors + Dt / MathF.Max(0.1f, _d.Lifting.Shut)); if (c.Doors < 1) return false; if (p.Opened == 0) p.Opened = now; return true; }

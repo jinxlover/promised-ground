@@ -580,11 +580,22 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
   **The window reads all four now; nobody fills them yet:** strike fills Hanging, Load and Sparrows, lift fills Trips.
 - `CallNow.Load`, and `CallNow.Craft`: one aircraft's Number, -1 the ship's own or none yet.
 
+**A lifter's work** (v0310-lift; the ship's guest only, but for the men on the ground).
+- A `Call` of kind Lift is never in the calls' list (no `CallNow`, no smoke, no man who points). `group` a squad, or the head of squads that go together: they are fetched, always by landing, and set down (`dir` 0) or roped down (`dir` 1);
+  group -1: a supply route. `dir` over 1 is refused. `CallGuess`: Mark the place the rules found, the nearest good one to where was asked (a Block of the landing square, or a Disc of the ropes' hole); Seconds until the last is down;
+  Enemies the bugs seen that would keep it from coming down; Trips how many flights, 0 for a route. Given while every lifter is busy it waits for one.
+- `CraftView`: Task 4 a lift: TaskX, TaskZ where it fetches them, TaskToX, TaskToZ where it brings them. Task 5 a route: its bay, and its far end; shown while it waits in its bay too. TaskGroup the first squad it fetches.
+  **Ropes: its men go down by rope; the ropes hang out while Doing is Ropes** (9). Doors 0..1 side doors and ramp. Firing: its door guns. At the record's end Crates (aboard) and Hook (m it is down, the next crate on it): not for the bugs.
+- `CraftWhy`, at its end: BugsThere, NoRoom, NobodyCame, NoGoods.
+- A man on a rope or in the door, on the ramp and in his seat has `Where` 7 and a `Lift` and a place of his own; his acts: Walk, Run, Ride, AtPost, RopeOut, RopeSlide, OnStretcher. On the ground again he plays RopeLand (`Where` 0).
+  Wounded in its racks are in the stretchers' list (Front and Back -1) while it stands.
+- `CraftDo` move its route: toX, toZ the far end (x, z if those are 0); refused for an aircraft without one. `CraftDo` come home: in the air it turns with whoever is aboard; on the ground they get out; a route is over wherever its aircraft is.
+
 **Values in bytes already sent.**
 - `Where` 7: aboard an aircraft. `Within` is then its Number, `Lift` the aircraft's height over the ground. Body kind 22 `bug_snuffer` (the Rocket bug), with its own role, sent like any body.
 - `CallKind` Strike, Cover, Lift. `RoundKind` CraftCannon, SmallBomb, FireCan, SmokeCan, BigBomb, Dart (the bugs'), Clinker; a Sparrow's 12 kg bombs fall as FlightBomb. A rocket is no round: it is a Shot and
   a Blast, below.
-- `Purpose` Airstrip, Hangar. `Made` Craft (war.json `makes`: sparrow, billygoat, lifter_mach_1). `BodyJob` LayingStrip (41), LoadingAircraft (42); `Act` PinPlank while planks are pinned, HangBomb, PushTrolley and TurnWinch
+- `Purpose` Airstrip, Hangar. `Made` Craft (war.json `makes`: sparrow, billygoat, lifter_mach_1). `BodyJob` LayingStrip (41), LoadingAircraft (42), Roping (43: in an aircraft's door or on its rope); `Act` PinPlank while planks are pinned, HangBomb, PushTrolley and TurnWinch
   in a hangar. `MakeInfo.Side` Nobody: a row nobody may see yet (war.json `hidden`); it keeps its place, as orders name makes by place.
 - `WreckKind` Sparrow, Billygoat, LifterMach1. `GroundOpKind` Level (section 11). `BugInfo.Doing` 22 growing (20 feeling was there).
 - **What** of a Shot or a Blast: 22 the cannon (a Billygoat's gun too), 23 a 12 kg bomb, 24 a small bomb, 25 a fire can, 26 a smoke can, 27 a rocket, 28 the big bomb, 29 a dart, 30 clinker. 31 is the next free.
@@ -649,11 +660,7 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 **cover (81).** The radius is the distance from x, z to toX, toZ (`Call`, and `CraftDo` move its circle), held to 40 to 90 m; under 10 m: 60 m. Its guess and its order go in strike's two hooks
 (above). Fills Task 2 or 3 and the gun's two angles.
 
-**lift (82)**
-- Its guess and its order go in strike's two hooks (above). One `Call` for each squad in hand; group -1 is a supply route to that place. `dir` over 1 is refused by the rules.
-- **Fault to avoid:** a `Call` doesn't take its squad back from the AI commander (`TakeBack(in Told)` skips it): call `TakeBack(o.Group)`.
-- Fill `CallGuess.Trips`. Several squads in hand are several `Call`s to the same place: the rules find each its own room. `CraftView`: ammunition crates aboard, if they are drawn.
-- `AboardLift` gives every man of `Where` 7 the aircraft's own height, so a man sliding down needs a height of his own. `Act` and `BodyJob` for the rope and for being aboard.
+**lift (82):** nothing more on the wire. (16.1.)
 
 **medics' lifter (83)**
 - Going aboard is found in one place, `EnterAt` (`War/BattleSim.War.Garrison.cs`), which knows bunkers, buildings with rooms and trucks: teach **it** the Lifter Mach 1. Teach only `CanEnter` and the pointer says "Medics aboard" while the
