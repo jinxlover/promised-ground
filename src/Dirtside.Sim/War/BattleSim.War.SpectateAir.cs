@@ -44,11 +44,13 @@ public sealed partial class BattleSim
         {
             var m = -1; for (var k = 0; k < _rocketMarks.Length && m < 0; k++) if (st.Air!.Rocket != 0 && _rocketMarks[k].Id == st.Air.Rocket && MarkFresh(_rocketMarks[k])) m = k; if (m < 0) return false; var o = new Told(OrderKind.Call, -1, _rocketMarks[m].X, _rocketMarks[m].Z, _rocketMarks[m].X, _rocketMarks[m].Z, What: row, Dir: (byte)load); var g = SceneAsks(o); return g.Can && g.Ours == 0 && SceneCalls(o);
         }
-        if (load == CraftLoad.Smoke) return SceneWall(st, t, row); Span<Vector2> spots = stackalloc Vector2[SceneSpots]; var many = SceneCrowds(st, st.Mid, t.From, t.To, t.Wide, load, spots); for (var n = 0; n < many; n++) if (SceneLine(st, t, row, load, spots[n])) return true;
+        if (load == CraftLoad.Smoke) return SceneWall(st, t, row); Span<Vector2> spots = stackalloc Vector2[SceneSpots]; var near = SceneNear(t, load); var many = SceneCrowds(st, st.Mid, near, t.To, t.Wide, load, spots); for (var n = 0; n < many; n++) if (SceneLine(st, t, row, load, spots[n])) return true;
         var gap = Dist(_w!.Ship.X, _w.Ship.Z, st.Mid.X, st.Mid.Y) - 30; if (gap > 120 && many == 0) { many = SceneCrowds(st, new Vector2(_w.Ship.X, _w.Ship.Z), 60, gap, t.Wide, load, spots); for (var n = 0; n < many; n++) if (SceneLine(st, t, row, load, spots[n])) return true; } // none before the line: those that broke through
-        return t.Sure && waited > t.Patience / 2 && SceneLine(st, t, row, load, st.Mid + st.Ahead * MathF.Max(t.From, SceneLeast(t, load)));
+        return t.Sure && waited > t.Patience / 2 && SceneLine(st, t, row, load, st.Mid + st.Ahead * near);
     }
 
+    /// <summary>From how far ahead of the line on this load may fall now: the step's From, less by night, as our men see no further than their share of it then, but never so near that they are in its danger.</summary>
+    private float SceneNear(SpectatePlan.AirStep t, CraftLoad load) => Math.Clamp(t.From * _sightNow, MathF.Min(t.To, SceneLeast(t, load)), t.To);
     /// <summary>How far from our line the middle of a strike with this load is at the least (m).</summary>
     private float SceneLeast(SpectatePlan.AirStep t, CraftLoad load) => (LoadRow(load)?.Wide ?? 10) / 2 + StrikeDanger(load) + t.Clear;
 
@@ -67,8 +69,8 @@ public sealed partial class BattleSim
     /// <summary>A wall of smoke before the thickest bugs, nearer to us than they are; with none, and a step that is sure, at its From.</summary>
     private bool SceneWall(SpectateStage st, SpectatePlan.AirStep t, int row)
     {
-        Span<Vector2> spots = stackalloc Vector2[SceneSpots]; var many = SceneCrowds(st, st.Mid, t.From, t.To, t.Wide, CraftLoad.Smoke, spots); for (var n = 0; n < many; n++) { var ahead = Vector2.Dot(spots[n] - st.Mid, st.Ahead); if (SceneLine(st, t, row, CraftLoad.Smoke, spots[n] - st.Ahead * MathF.Min(30, MathF.Max(0, ahead - t.From)))) return true; }
-        return t.Sure && SceneLine(st, t, row, CraftLoad.Smoke, st.Mid + st.Ahead * t.From);
+        var near = SceneNear(t, CraftLoad.Smoke); Span<Vector2> spots = stackalloc Vector2[SceneSpots]; var many = SceneCrowds(st, st.Mid, near, t.To, t.Wide, CraftLoad.Smoke, spots); for (var n = 0; n < many; n++) { var ahead = Vector2.Dot(spots[n] - st.Mid, st.Ahead); if (SceneLine(st, t, row, CraftLoad.Smoke, spots[n] - st.Ahead * MathF.Min(30, MathF.Max(0, ahead - near)))) return true; }
+        return t.Sure && SceneLine(st, t, row, CraftLoad.Smoke, st.Mid + st.Ahead * near);
     }
 
     /// <summary>A building of ours that isn't a line (wire, trench) stands within r metres of the line from a to b.</summary>
