@@ -972,6 +972,17 @@
       "drop":       { "name": "Seconds to get down into it", "means": "For soldiers and bugs alike.", "range": [0, 4] },
       "dropIn":     { "name": "Seconds a running man takes to jump down into a trench", "means": "Only how it looks: he keeps going. 0: no jump.", "range": [0, 3] },
       "vault":      { "name": "Seconds a running man takes to vault a bank", "means": "Only how it looks: he keeps going. 0: no vault.", "range": [0, 3] } } },
+    { "tab": "Soldiers", "group": "Behind low cover, and signs of life", "at": "tactics.signs", "track": "v039-signs", "numbers": {
+      "most":       { "name": "Share of the men for the word Pinned or Broken", "means": "The word over a chosen squad.", "unit": "%", "range": [0.1, 1] },
+      "underFire":  { "name": "Pressure for the word Under fire", "means": "Share of what pins a man.", "unit": "%", "range": [0, 1] },
+      "duck":       { "name": "Ducks in a pause of at least (s)", "means": "Between two bursts, behind low cover or in a trench.", "range": [0, 5] },
+      "rise":       { "name": "Comes up before his next burst (s)", "means": "", "range": [0, 2] },
+      "blindFrom":  { "name": "Fires over the top blind from", "means": "Share of the pressure that pins him.", "unit": "%", "range": [0, 1.5] },
+      "blindAim":   { "name": "Blind shots spread so many times wider", "means": "", "range": [1, 10] },
+      "lean":       { "name": "Leans out at a corner (m)", "means": "To shoot at a bug he can't see from his place.", "range": [0, 1.5] },
+      "signal":     { "name": "Seconds of the sergeant's hand signal", "means": "When an order comes and no bug is near. 0: none.", "range": [0, 5] },
+      "glance":     { "name": "Looks at his sergeant every (s)", "means": "Only in quiet. 0: never.", "range": [0, 120] },
+      "glanceFor":  { "name": "For so many seconds", "means": "", "range": [0, 10] } } },
     { "tab": "Soldiers", "group": "Hit and still standing", "at": "tactics.people", "track": "v039-motions", "numbers": {
       "flinch":     { "name": "Seconds a man flinches when hit", "means": "From a bullet or spit he lives through. He stops for that long. 0: never.", "range": [0, 2] } } },
     { "tab": "Soldiers", "group": "The wounded", "at": "tactics.people", "numbers": {

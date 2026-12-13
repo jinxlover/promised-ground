@@ -7,7 +7,7 @@ public sealed partial class BattleData
 {
     public required LiquidData Liquid; public required InfluenceData Influence; public required RocketTruckData RocketTruck; public required RepairDepotData RepairDepot; public required WrecksData Wrecks;
     public required RuinsData Ruins; public required CrewsData Crews; public required DetachData Detach; public required DigInData DigIn; public required DeconstructData Deconstruct;
-    public required VehicleLooksData VehicleLooks; public required PosesData Poses; public required SelfCareData SelfCare; public required SalvoData Salvo; public required PlanetLook Look;
+    public required VehicleLooksData VehicleLooks; public required PosesData Poses; public required SignsData Signs; public required SelfCareData SelfCare; public required SalvoData Salvo; public required PlanetLook Look;
 
     /// <summary>Blood and bug juice (U-liquids.md 6, as check-U and the critic corrected it; liquid-sim W2, liquid-look W3). The rules keep a coarse copy in 1 m cells of 32 m tiles, stepped every
     /// StepEvery ticks; the card draws the detail near the camera. Pour: times how much bodies bleed (litres in bodies.json). Soaking and drying in mm an hour; depths in metres.
