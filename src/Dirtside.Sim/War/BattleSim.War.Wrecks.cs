@@ -10,13 +10,14 @@ public sealed partial class BattleSim
 {
     /// <summary>A wreck from now on at x, z, facing yaw, giving ironBack iron when cleared. Its number (never given twice), or -1 when every place is taken (then the oldest goes first).</summary>
     /// <param name="lies">v031-melee (plan 07 A.8): how it lies (0 on its wheels, 1 side, 2 roof), with 0x80 set when it rolled to its left (Wreck.Lies, WreckView.Lies).</param>
-    internal int AddWreck(float x, float z, float yaw, WreckKind kind, int ironBack, byte lies = 0)
+    /// <param name="bugsSaw">v0.3.10: the bugs saw it come to lie there, though they don't watch the ground.</param>
+    internal int AddWreck(float x, float z, float yaw, WreckKind kind, int ironBack, byte lies = 0, bool bugsSaw = false)
     {
         if (_w is not { } w || !float.IsFinite(x + z + yaw)) return -1; var list = w.Wrecks; var at = -1;
         for (var i = 0; i < list.Length && at < 0; i++) if (!list[i].Used) at = i;
         if (at < 0 && kind == WreckKind.Carcass) return -1; // v0.3.5 (v035-bugs review): a big dead bug never pushes a wreck or a ruin out; it rots as any body
         if (at < 0) { var oldest = int.MaxValue; for (var pass = 0; pass < 2 && at < 0; pass++) for (var i = 0; i < list.Length; i++) if ((pass == 1 || list[i].Kind == WreckKind.Carcass) && list[i].Number < oldest) { oldest = list[i].Number; at = i; } w.WreckCount--; ShadowGone(list[at]); } // full: the oldest gives its place (v0.3.4, v034-hive: a ruin's shadow ends its ruin); v0.3.5 (v035-bugs review): the oldest carcass first
-        list[at] = new Wreck { Used = true, Number = w.NextWreck++, X = x, Z = z, Yaw = yaw, Kind = kind, IronBack = Math.Max(0, ironBack), Lies = lies, Fell = _tick, BugSaw = BugsSeated && w.BugSight.Watched(x, z) /* v0.3.10: before their eyes: shown at once */ }; w.WreckCount++; return list[at].Number;
+        list[at] = new Wreck { Used = true, Number = w.NextWreck++, X = x, Z = z, Yaw = yaw, Kind = kind, IronBack = Math.Max(0, ironBack), Lies = lies, Fell = _tick, BugSaw = bugsSaw || BugsSeated && w.BugSight.Watched(x, z) /* v0.3.10: before their eyes: shown at once */ }; w.WreckCount++; return list[at].Number;
     }
 
     /// <summary>The wreck of this number is cleared: its iron lies there as a pile for labourers to carry. The iron given back, or -1 when there is no such wreck.</summary>
