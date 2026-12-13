@@ -118,7 +118,9 @@ public sealed partial class BattleSim
         if (_hurtNear.Length != _squads.Length) _hurtNear = new int[_squads.Length]; Array.Clear(_hurtNear); var near = _d.Lifting.RouteNear;
         for (var i = 0; i < FirstBug; i++) { if (!LeftLying(i)) continue; ref readonly var b = ref _b[i]; for (var k = 0; k < Infantry; k++) if (Dist(b.X, b.Z, _squads[k].X, _squads[k].Z) < near) _hurtNear[k]++; }
     }
-    private bool LeftLying(int i) { ref readonly var b = ref _b[i]; return WaitsForMedic(b) && b.Carrier < 0 && !Spoken(i) && !InBay(i); }
+    private bool LeftLying(int i) { ref readonly var b = ref _b[i]; return WaitsForMedic(b) && b.Carrier < 0 && !Spoken(i) && !InBay(i) && FarFromBed(b.X, b.Z); }
+    /// <summary>No bed within medicLift.bedFar: one who lies at the hospital's or the ship's door needs no aircraft.</summary>
+    private bool FarFromBed(float x, float z) { var far = _d.MedicLift.BedFar; var (sx, sz) = CareDoor(ShipBay); if (Dist(x, z, sx, sz) < far) return false; return WardFor(-1, x, z) is not { } ward || Dist(x, z, ward.X, ward.Z) >= far; }
 
     /// <summary>Under asks.rounds of its ammunition, and no store that reaches it has any, nor is any on its way.</summary>
     private bool RunDry(Squad q)

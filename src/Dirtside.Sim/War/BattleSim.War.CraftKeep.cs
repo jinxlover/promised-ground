@@ -57,7 +57,7 @@ public sealed partial class BattleSim
     /// <summary>It stands in its bay again: the coal it took along and didn't burn goes back into that store, as far as there is room; the rest waits aboard.</summary>
     private void CoalBack(int k, ref KeptSlot v)
     {
-        ref readonly var c = ref _craft[k]; if (HangarAt(c.Hangar) is not (var h and >= 0) || !InBay(c, _hangars[h]) || HangarOf(h) is not { Stands: true } s) return; var all = (int)v.Coal; if (all <= 0) { v.Coal = 0; return; } /* under one: burnt */ var put = Math.Min(all, _d.Hangar.Coal - s.Has[(int)Good.Coal]); if (put <= 0) return; GoodsMove(s, (0, put, 0, 0), -1); s.Version++; v.Coal -= put;
+        ref readonly var c = ref _craft[k]; if (HangarAt(c.Hangar) is not (var h and >= 0) || !InBay(c, _hangars[h]) || HangarOf(h) is not { Stands: true } s) return; var all = (int)v.Coal; if (all <= 0) { v.Coal = 0; return; } /* under one: burnt */ var put = Math.Min(all, HangarRoom(Good.Coal) - s.Has[(int)Good.Coal]); if (put <= 0) return; GoodsMove(s, (0, put, 0, 0), -1); s.Version++; v.Coal -= put;
     }
 
     private static void KeptTask(ref CraftSlot c, float x, float z, float round) { c.Task = CraftTask.KeptUp; c.TaskX = c.TaskToX = x; c.TaskZ = c.TaskToZ = z; c.TaskReach = round; }
@@ -69,7 +69,7 @@ public sealed partial class BattleSim
         if (up > want) HomeCraft(oldest, CraftWhy.None); if (want == 0 || StripWhy(s) != CraftWhy.None || KeptRing()) return;
         var best = -1; var soonest = float.MaxValue; for (var k = 0; k < _craft.Length; k++) if (_craft[k].Strip == t.Number && MayKeep(k, now) && LeavesIn(k) is var leaves && leaves < soonest) { soonest = leaves; best = k; } if (best < 0) return;
         var have = 0; for (var k = 0; k < _kept.Length; k++) { ref readonly var v = ref _kept[k]; if (v.Strip == t.Number && (!v.Up || KeptLeft(v, now) > soonest)) have++; } if (have >= want || HangarOf(HangarAt(_craft[best].Hangar)) is not { } store) return;
-        ref var c = ref _craft[best]; ref var w = ref _kept[best]; var need = Math.Max(0, Math.Min((int)MathF.Ceiling(_d.Craft.KeepCoal * _d.Craft.KeepFor / 60 - w.Coal), Math.Max(1, _d.Hangar.Coal / 2))); /* never more than half of what a full store holds */ if (ShortOf(store, (0, need, 0, 0)) != BayWait.None) { c.Why = CraftWhy.NoCoal; return; }
+        ref var c = ref _craft[best]; ref var w = ref _kept[best]; var need = Math.Max(0, Math.Min((int)MathF.Ceiling(_d.Craft.KeepCoal * _d.Craft.KeepFor / 60 - w.Coal), Math.Max(1, HangarRoom(Good.Coal) / 2))); /* never more than half of what a full store holds */ if (ShortOf(store, (0, need, 0, 0)) != BayWait.None) { c.Why = CraftWhy.NoCoal; return; }
         var ship = _w!.Ship; if (!SendsOut(best, ship.X, ship.Z, false)) { w.Again = now + _d.Craft.Before; return; } GoodsMove(store, (0, need, 0, 0), 1); store.Version++; w.Coal += need; w.Strip = t.Number; w.Raid = w.Up = false; KeptTask(ref c, ship.X, ship.Z, KeptRound(CraftKindOf(c)));
     }
     /// <summary>Sparrow k is ready in its bay or beside its strip, with something hung or its cannon full, and nobody wants it.</summary>
