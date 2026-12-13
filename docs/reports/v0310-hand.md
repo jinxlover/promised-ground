@@ -26,7 +26,7 @@ Everything the player touches of the aircraft, the strip and the requests. Branc
 - **Taking down:** its panel, or the Deconstruct tool; "Hangar on it" when a hangar stands beside it. "Cancel" and Ctrl+Z before any ground is levelled.
 - **On the land:** what is ordered and not begun has a faint outline. Everything else is drawn only for the strip in hand: each piece by how it stands, a cross on a hole, its lanes. The mouse resting on it: one label.
 - **Its panel** (`Play/WarPanels.Strip.cs`): the strip as a bar, a cell a piece (earth, stone and planks filling up, holes dark with red edges, a red spot for a red lamp), ticks where light and full loads begin; "Levelling, 12%", "Laying planks, 60%", "Light loads", "Full loads", "Strip cut";
-  its length and how much is whole; what it waits for; why an aircraft was refused ("Bugs on the strip", "Men on the strip", "Wreck on the strip", "Strip in use"...).
+  its length and how much is whole; what it waits for; why an aircraft was refused ("Bugs on the strip", "People on the strip", "Wreck on the strip", "Strip in use"...).
 - **Both maps** (`Play/WarMap.Strip.cs`): a pale line at its true width, holes red, work amber, a bar at the home end. Name and words on the big one. The bug player sees the part his bugs saw.
 - **It sends `StripDraw`, never `Build`.** Copy and paste leave strips out. The host now refuses a `Build` of a strip and ask 0 about one: they went round the 4 a second.
 - **A hangar's ghost** already stands where the rules move it (`BuildGuess.Snapped`), for any building of ours that isn't put on a wall; undo looks there too. Its tile stays hidden with its row.

@@ -63,7 +63,7 @@ public sealed partial class StripBook
     /// <summary>Why no aircraft can use it now; "": none asked, or it can.</summary>
     public static string Says(StripSays says) => says switch
     {
-        StripSays.NoStrip => "No strip", StripSays.Short => "Strip too short", StripSays.Cut => Holed, StripSays.Blocked => "Ends blocked", StripSays.Bugs => "Bugs on the strip", StripSays.People => "Men on the strip", StripSays.Taken => "Strip in use",
+        StripSays.NoStrip => "No strip", StripSays.Short => "Strip too short", StripSays.Cut => Holed, StripSays.Blocked => "Ends blocked", StripSays.Bugs => "Bugs on the strip", StripSays.People => "People on the strip", StripSays.Taken => "Strip in use",
         StripSays.Wreck => "Wreck on the strip", _ => "",
     };
 }
