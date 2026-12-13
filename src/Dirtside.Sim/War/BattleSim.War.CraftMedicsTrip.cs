@@ -94,9 +94,9 @@ public sealed partial class BattleSim
                 else if (TakesOver(t, k) == 0 || why != CraftWhy.None || team < 0 || p.Ends || _team[team].Off || TeamHands(p, c) == 0 || now - p.Opened > MathF.Max(d.Waits, d.Doors - d.Waits)) { p.Calls = true; p.CallsAt = now; p.Turns = why; CallsIn(t, k); } else CallNow(p.Number);
             }
             if (!p.Calls) { if (team >= 0 && StillOut(p.Number) > 0) TeamOut(ref p, c, team, now); return; } if (team >= 0 && p.Op == RackOp.None && TeamIn(ref p, k, team, now)) return;
-            var coming = TeamAshore(team, c.X, c.Z, d.Group * 2); if (coming > 0 && (now - p.CallsAt < d.Waits || p.Turns == CraftWhy.None && now - p.Opened < d.Doors) || p.Op != RackOp.None || moving) return; p.Second = true; LetsGoOf(p.Number); return;
+            var coming = TeamAshore(team, c.X, c.Z, d.Group * 2); if (coming > 0 && (now - p.CallsAt < d.Waits || p.Turns == CraftWhy.None && now - p.Opened < d.Doors) || p.Op != RackOp.None || moving) return; p.Second = true; p.Runs = StillOut(p.Number); LetsGoOf(p.Number); return;
         }
-        if (moving || p.Op != RackOp.None || !DoorsShut(ref c)) return; var turns = p.Turns; LeftBehind(team, c); if (turns != CraftWhy.None) Bans(p.FromX, p.FromZ, turns == CraftWhy.Hit ? CraftWhy.BugsNearThem : turns); AboardCraft(c.Number, out var down);
+        if (moving || p.Op != RackOp.None || !DoorsShut(ref c)) return; var turns = p.Turns; LeftBehind(team, c); AboardCraft(c.Number, out var down); if (turns != CraftWhy.None || down == 0 && (p.Runs > 0 || team >= 0 && _team[team].Left)) Bans(p.FromX, p.FromZ, turns == CraftWhy.Hit ? CraftWhy.BugsNearThem : turns); // chased off; or it stood there for nothing: not at once again
         if (down > 0) { var bed = BedFor(t, k); SendCraft(k, bed ? p.ToX : c.X, bed ? p.ToZ : c.Z); RescueGoes(ref p, ref c, TripStage.Brings, now); if (!bed) HomeCraft(k, CraftWhy.NoRoom); return; } // nowhere to land near a bed: to its hangar with them (RescueTurns)
         if (!LifterFit(c)) { SendCraft(k, c.X, c.Z); HomeCraft(k, CraftWhy.Hit); return; } RescueOver(t, k, turns, now);
     }

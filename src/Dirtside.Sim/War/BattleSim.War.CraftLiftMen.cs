@@ -102,7 +102,7 @@ public sealed partial class BattleSim
             case TripDoes.ToDoor: { var n = PathDoor(b.Port, m.Way, p); var l = PathLong(p[..n]); at = PathAt(p[..n], m.T * InPace, out way); act = m.T * InPace < l ? Act.Walk : Act.AtPost; b.Job = BodyJob.Roping; break; }
             case TripDoes.RopeOut: { var (f, r) = RopeAt(m.Way); at = new(f, Deck, MathF.Sign(r) * (SillAside + RopeAhead * Math.Clamp((m.T - RopeHands) / RopeHands, 0, 1))); way = new(0, r); act = Act.RopeOut; b.Job = BodyJob.Roping; break; }
             case TripDoes.RopeDown: { var (f, r) = RopeAt(m.Way); at = new(f, Deck - RopeHangs - m.T * MathF.Max(0.5f, _d.Lifting.RopePace), MathF.Sign(r) * (SillAside + RopeAhead)); way = new(0, r); act = Act.RopeSlide; b.Job = BodyJob.Roping; break; }
-            case >= TripDoes.ToSeat: act = MedicMoves(b, m, out at, out way); break; // v0310-medics-lifter
+            case >= TripDoes.ToSeat: act = MedicMoves(b, m, out at, out way); if (m.Does is TripDoes.RackIn or TripDoes.RackOut) b.Job = BodyJob.CarryingStretcher; break; // v0310-medics-lifter
             default:
                 if (b.Port >= RackSeat) { at = RackAt(b.Port - RackSeat); act = Act.OnStretcher; } else { at = SeatAt(b.Port); way = new(0, b.Port >= LifterSeats ? 0 : -at.Z); if (way.Y == 0) way.X = 1; } break;
         }

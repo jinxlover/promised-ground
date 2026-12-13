@@ -149,7 +149,7 @@ public sealed partial class BattleSim
     private void TeamLook(int team, float now)
     {
         ref var s = ref _team[team]; var k = CraftAt(s.On); var q = _squads[team]; var alive = false; for (var i = q.First; i < q.First + q.Count && !alive; i++) alive = _b[i].Act != Act.Dead && !_b[i].Gone; if (k < 0 || !alive || q.Trade != Trade.Medics) { Unlinks(team); return; }
-        ref var c = ref _craft[k]; if (AnyAboard(q, s.On)) c.Medics = team + 1; if (!Idle(k, out var route)) return; if (s.Off && TeamAboard(team, s.On) == 0) { Unlinks(team); return; } if (!s.Off && (TeamAshore(team, c.X, c.Z, _d.MedicLift.Comes) == 0 || FreeSeat(s.On) < 0)) return;
+        ref var c = ref _craft[k]; c.Medics = AnyAboard(q, s.On) || WorkOf(q) >= 0 ? team + 1 : 0; /* what the panel and its sign show */ if (!Idle(k, out var route)) return; if (s.Off && TeamAboard(team, s.On) == 0) { Unlinks(team); return; } if (!s.Off && (TeamAshore(team, c.X, c.Z, _d.MedicLift.Comes) == 0 || FreeSeat(s.On) < 0)) return;
         if (route >= 0) RouteLetsGo(route); var t = NewTrip(TripKind.Team, c.X, c.Z, false); if (t < 0) return; ref var p = ref _trips[t]; p.Craft = c.Number; p.Team1 = team + 1; p.FromX = c.X; p.FromZ = c.Z; TripGoes(ref p, s.Off ? TripStage.Puts : TripStage.Boards, now);
         if (!AtHomeBay(c)) MedTask(ref c, p); // in the open its Task keeps the hangar from drawing it in meanwhile
     }
@@ -321,9 +321,9 @@ public sealed partial class BattleSim
     private bool GoesFor(int k, int v, int team, bool own, float now)
     {
         ref var c = ref _craft[k]; var d = _d.MedicLift; float sx = _b[v].X, sz = _b[v].Z; var n = 1; for (var o = 0; o < _medMen.Length; o++) if (o != v && (_b[o].Down || _b[o].Asleep) && Dist(_b[o].X, _b[o].Z, _b[v].X, _b[v].Z) < d.Group && Lonely(o)) { sx += _b[o].X; sz += _b[o].Z; n++; }
-        var t = NewTrip(TripKind.Medics, sx / n, sz / n, false); if (t < 0) return false; var yaw = 0f; if (!TripPlace(sx / n, sz / n, false, t, MathF.Min(_d.Lifting.Reach, d.Group), out var px, out var pz, ref yaw, out _)) { _trips[t] = default; Bans(_b[v].X, _b[v].Z, CraftWhy.NoRoom); return false; }
-        if (Idle(k, out var route) && route >= 0) RouteLetsGo(route); if (AtHomeBay(c) ? !SendsOut(k, px, pz, true) : !Sets(k, px, pz)) { _trips[t] = default; return false; }
-        ref var p = ref _trips[t]; p.Craft = c.Number; p.Team1 = team + 1; p.FromX = p.ToX = px; p.FromZ = p.ToZ = pz; TripGoes(ref p, TripStage.Comes, now); if (!own) _medMen[v].Trip = p.Number; TakesOver(t, k); MedTask(ref c, p); return true;
+        Idle(k, out var route); var t = NewTrip(TripKind.Medics, sx / n, sz / n, false); if (t < 0) return false; _trips[t].Craft = c.Number; /* it isn't in its own way */ var yaw = 0f; if (!TripPlace(sx / n, sz / n, false, t, MathF.Min(_d.Lifting.Reach, d.Group), out var px, out var pz, ref yaw, out _)) { _trips[t] = default; Bans(_b[v].X, _b[v].Z, CraftWhy.NoRoom); return false; }
+        if (route >= 0) RouteLetsGo(route); if (AtHomeBay(c) ? !SendsOut(k, px, pz, true) : !Sets(k, px, pz)) { _trips[t] = default; return false; }
+        ref var p = ref _trips[t]; p.Team1 = team + 1; p.FromX = p.ToX = px; p.FromZ = p.ToZ = pz; TripGoes(ref p, TripStage.Comes, now); if (!own) _medMen[v].Trip = p.Number; TakesOver(t, k); MedTask(ref c, p); return true;
     }
     /// <summary>Through the air to x, z, from where it flies or stands in the open.</summary>
     private bool Sets(int k, float x, float z) { ref var c = ref _craft[k]; c.Home = false; c.Why = c.Wait = CraftWhy.None; return SendCraft(k, x, z); }
