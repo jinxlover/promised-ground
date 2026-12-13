@@ -85,6 +85,8 @@ public enum BodyJob : byte
     Bandaging, CarryingStretcher, CrawlingToCover, CallingMedic, Flanking,
     // ---- v0.3.10, appended. v0310-strip: levelling, stoning and planking an airstrip, or mending it.
     LayingStrip,
+    // v0310-hangar: loading, coaling and winching an aircraft in its hangar.
+    LoadingAircraft,
 }
 
 /// <summary>v0.3.9 (contract two): what can be seen on a man besides his act. v039-medics sets them all: a leg wound not yet healed; a bandage on; he calls for a medic; a medic drags him

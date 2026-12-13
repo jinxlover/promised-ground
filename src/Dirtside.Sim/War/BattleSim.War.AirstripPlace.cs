@@ -59,7 +59,7 @@ public sealed partial class BattleSim
         if (p.Slot < 0) return; var (mid, half) = HangarLane;
         for (var side = -1; side <= 1; side += 2)
         {
-            if ((side > 0 ? _strips[p.Slot].Right : _strips[p.Slot].Left) == 0) continue; var why = LieWhy(p, n, side * mid, half, but, out var more, out var who); earth += more; if (why == 0) continue; good &= ~(1u << n); if (bad == "") { bad = LieWords[why]; by = who; }
+            if ((side > 0 ? _strips[p.Slot].Right : _strips[p.Slot].Left) == 0 && !HangarWaits(but, side) /* v0310-hangar */) continue; var why = LieWhy(p, n, side * mid, half, but, out var more, out var who); earth += more; if (why == 0) continue; good &= ~(1u << n); if (bad == "") { bad = LieWords[why]; by = who; }
         }
     }
 
@@ -126,7 +126,7 @@ public sealed partial class BattleSim
         var yaw = MathF.Atan2(p.Dir.X, p.Dir.Y); const float Gap = 1.5f;
         for (var k = 0; k < w.Buildings.Count; k++)
         {
-            var s = w.Buildings[k]; if (s.Number == but || s.Ruin && (!s.Lies || s.Side == Side.Bugs)) continue; var d = KindOf(s); if (d.Does == Purpose.Pile || FarAsking && Unfound(s)) continue; float hw = MathF.Max(1, d.HalfWide); var gap = s.Long > 0 ? StripKeepsOff(d, Gap, ref hw) : Gap; var hd = s.Long > 0 ? s.Long / 2 : MathF.Max(1, d.HalfDeep);
+            var s = w.Buildings[k]; if (s.Number == but || s.Ruin && (!s.Lies || s.Side == Side.Bugs)) continue; var d = KindOf(s); if (d.Does == Purpose.Pile || FarAsking && Unfound(s)) continue; float hw = MathF.Max(1, d.HalfWide); var gap = s.Long > 0 ? StripKeepsOff(d, Gap, ref hw) : HangarOfStrip(s, but) ? -0.5f /* v0310-hangar: wall to wall, one to a piece */ : Gap; var hd = s.Long > 0 ? s.Long / 2 : MathF.Max(1, d.HalfDeep);
             var far = reach + gap + MathF.Sqrt(hw * hw + hd * hd); float dx = s.X - m.X, dz = s.Z - m.Y; if (dx * dx + dz * dz > far * far || !BoxesMeet(m.X, m.Y, yaw, half, deep, s.X, s.Z, s.Yaw, hw, hd, gap)) continue; by = s.Number; return s.Ruin ? LieRuin : LieTaken;
         }
         if (StripUnder(m.X, m.Y, yaw, half, deep, but) is var strip and >= 0) { by = strip; return LieTaken; } // another strip's lane (its plate is a building, above)
@@ -173,14 +173,17 @@ public sealed partial class BattleSim
     private uint HangarPlaces(in StripPlan p, int side, int but)
     {
         var places = 0u; var (lane, laneHalf) = HangarLane; var (lot, lotHalf) = HangarLot;
-        for (var n = 0; n < p.N; n++) { if (LieWhy(p, n, side * lane, laneHalf, but, out _, out _) != 0) break; if (LieWhy(p, n, side * lot, lotHalf, but, out _, out _) == 0) places |= 1u << n; } return places;
+        for (var n = 0; n < p.N; n++) { if (!LaneThere(p, n, side) && LieWhy(p, n, side * lane, laneHalf, but, out _, out _) != 0) break; if (LieWhy(p, n, side * lot, lotHalf, but, out _, out _) == 0) places |= 1u << n; } return places;
     }
 
-    /// <summary>Why no hangar fits beside piece n of the strip in slot k, on that side (1 right, -1 left); "": one does. earth: what its own lane piece, apron and floor move (m3).</summary>
+    /// <summary>The lane beside piece n of a strip as planned is laid already (v0310-hangar). Its pieces count from the new home end.</summary>
+    private bool LaneThere(in StripPlan p, int n, int side) { if (p.Slot < 0) return false; if (p.AtHome) n -= p.N - p.Old; return (uint)n < StripPieces && ((side > 0 ? _strips[p.Slot].Right : _strips[p.Slot].Left) >> n & 1) != 0; }
+
+    /// <summary>Why no hangar fits beside piece n of the strip in slot k, on that side (1 right, -1 left); "": one does. earth: what its apron and floor and the lane still missing up to it move (m3).</summary>
     private string HangarWhy(int k, int n, int side, out float earth, out int by)
     {
-        earth = 0; by = -1; var p = StripPlanOf(k); if ((uint)n >= (uint)p.N) return StripTooShort; var but = _strips[k].Number; var (lane, laneHalf) = HangarLane; var (lot, lotHalf) = HangarLot; var of = 0f;
-        for (var j = 0; j <= n; j++) { var why = LieWhy(p, j, side * lane, laneHalf, but, out of, out by); if (why != 0) return LieWords[why]; } var last = LieWhy(p, n, side * lot, lotHalf, but, out earth, out by); earth += of; return LieWords[last];
+        earth = 0; by = -1; var p = StripPlanOf(k); if ((uint)n >= (uint)p.N) return StripTooShort; var but = _strips[k].Number; var (lane, laneHalf) = HangarLane; var (lot, lotHalf) = HangarLot; float of, more = 0;
+        for (var j = 0; j <= n; j++) { if (LaneThere(p, j, side)) continue; var why = LieWhy(p, j, side * lane, laneHalf, but, out of, out by); if (why != 0) return LieWords[why]; more += of; } var last = LieWhy(p, n, side * lot, lotHalf, but, out earth, out by); earth += more; return LieWords[last];
     }
 
     /// <summary>Where that hangar stands: the middle of its floor, facing the strip. Any thread.</summary>
@@ -199,11 +202,11 @@ public sealed partial class BattleSim
             ref readonly var t = ref _strips[k]; if (t.Number == 0 || t.Number == but) continue; float dx = t.ToX - t.X, dz = t.ToZ - t.Z; var way = MathF.Atan2(dx, dz); if (BoxesMeet((t.X + t.ToX) / 2, (t.Z + t.ToZ) / 2, way, _d.Airstrip.Level / 2, MathF.Sqrt(dx * dx + dz * dz) / 2, x, z, yaw, halfWide, halfDeep, gap)) return t.Number;
             for (var side = -1; side <= 1; side += 2)
             {
-                var lane = side > 0 ? t.Right : t.Left; if (lane == 0) continue; var along = (StripPieces - BitOperations.LeadingZeroCount(lane)) * t.Piece / 2; var (mid, half) = HangarLane; StripPlace(t, along, side * mid, out var lx, out _, out var lz);
+                var lane = LaneToBe(t, side); /* v0310-hangar: and what a hangar drawn there still needs */ if (lane == 0) continue; var along = (StripPieces - BitOperations.LeadingZeroCount(lane)) * t.Piece / 2; var (mid, half) = HangarLane; StripPlace(t, along, side * mid, out var lx, out _, out var lz);
                 if (BoxesMeet(lx, lz, way, half, along, x, z, yaw, halfWide, halfDeep, gap)) return t.Number;
             }
         }
-        return -1;
+        return ApronUnder(x, z, yaw, halfWide, halfDeep, but, gap); // v0310-hangar: nor on the apron before a hangar
     }
 
     /// <summary>CanBuild: the strip a building order would stand on, or -1.</summary>

@@ -546,7 +546,8 @@ A strip and a hangar are named by their building's Number. **A body's Id can be 
 - **The highest `dir` depends on the kind** and stands in one place (`MostDir`, `War/BattleSim.War.Online.cs`): `Call`, `CraftDo` and `AskSend` 8, `Labour` 4, every other kind 3. Over it the host
   drops the order without a word. The gate doesn't look whether a `dir` makes sense for that row or job: the rules do.
 - A Medic team goes aboard by `Move` with `what` 2 onto the aircraft, as onto a truck. The gate lets it through as it is.
-- Making an aircraft: `Make` and `Unmake` at the hangar, as at any building with a line. Taking down a strip or a hangar: `Deconstruct`.
+- A hangar is put down with `Build`, anywhere near the long side of a strip: the rules move it to the piece it snaps to. The question before it (`CanBuild`) answers with that place (`BuildGuess.Snapped`, SnapX, SnapZ, SnapYaw), also when it says no.
+- Making an aircraft: `Make` (with `force`: keep making it) and `Unmake` at the hangar, as at any building with a line. Taking down a strip or a hangar: `Deconstruct`; refused for a hangar with an aircraft in it, on its way in, or being made there, and for a strip with a hangar beside it or a Sparrow that stands at it or comes home to it.
 
 **Frame section 11 Craft** (`Sec.Craft`). A packer list of `CraftView` at the frame's tick, **whole, in every frame while there is one;** no section: no aircraft. At most 64 (the rules' list).
 A section and not a panel, because panels go at most `match.panelsPerSecond` times a second: 40 m apart for what flies 120 m/s.
@@ -561,7 +562,7 @@ A section and not a panel, because panels go at most `match.panelsPerSecond` tim
 | Id | List | For the ship's guest | For a bug guest |
 |---|---|---|---|
 | 42 Strips | `StripNow`: Number; X, Z (the home end), ToX, ToZ; Yaw; Height, ToHeight (the plane's two ends); Laid, Broken (u32: a bit for each piece from the home end); Longest (m, its longest sound run); State (0 Levelling, 1 Laying, 2 Light, 3 Full, 4 Broken); Rolls (the aircraft on it, -1 none); KeepUp; Levelled, Stoned (u32: ground levelled, stone in; planks carried off: Stoned and not Laid); PieceLong (m); Red (its crossing lamps are red); Work0 to Work3 (u64: a byte a piece, how far it is: `StripNow.Piece`); Right, Left, RightHoles, LeftHoles (u32: the lanes beside it, and holes in them); Says (`StripSays`: the last answer an aircraft got, for 2 s: 0 Fine, 1 NoStrip, 2 Short, 3 Cut, 4 Blocked, 5 Bugs, 6 People, 7 Taken, 8 Wreck); RedPieces (u32: the pieces whose lamp is red) | all | only what his bugs saw: X, Z to ToX, ToZ from the first to the last piece they know (bit 0 is that first one), each piece as last seen. State, Longest, Red, Work, Says, RedPieces 0, Rolls -1. One that was taken down unseen stays until they look again. Its building (2 Buildings) has the same place and share |
-| 43 Hangars | `HangarNow`: Number; Strip (-1 none); Left, Right, each a `BayNow`: State (0 Empty, 1 Building, 2 Ready, 3 Out, 4 Loading, 5 Mending, 6 Waiting), Kind, Craft (-1 none), Load, Seconds, Why | all | empty |
+| 43 Hangars | `HangarNow`: Number; Strip (-1 none); Left, Right, each a `BayNow`: State (0 Empty, 1 Building, 2 Ready, 3 Out, 4 Loading, 5 Mending, 6 Waiting), Kind (also of one being built), Craft (-1 none), Load, Seconds (until it is ready), Why, Fixed (the load the player fixed, 0 the crew choose), Job (`BayJob`: 0 None, 1 Mend, 2 Coal, 3 Box, 4 Belts, 5 Hang, 6 TakeOff, 7 Rounds), Part (how far that is, 0..1). One that waits beside the strip is Ready, with its Why | all | empty |
 | 44 Asks | `AskNow`, one or none: Number; Squad; Who (the sergeant's `Born`, or his Id when that is 0); What (0 Bombs, 1 Smoke, 2 Billygoat, 3 Wounded, 4 Rounds); X, Z, ToX, ToZ; Since, Until (battle seconds); State (0 None, 1 Asking, 2 Sent, 3 Answered, 4 Over) | the one | empty |
 | 45 BurntWoods | `BurntWood`: CellX, CellZ (place / 64 m, rounded down), at most 1,024 | all, no fog | the same: everyone sees the smoke |
 
@@ -583,7 +584,8 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
 - `Where` 7: aboard an aircraft. `Within` is then its Number, `Lift` the aircraft's height over the ground. Body kind 22 `bug_snuffer` (the Rocket bug), with its own role, sent like any body.
 - `CallKind` Strike, Cover, Lift. `RoundKind` CraftCannon, SmallBomb, FireCan, SmokeCan, BigBomb, Dart (the bugs'), Clinker; a Sparrow's 12 kg bombs fall as FlightBomb. A rocket is no round: it is a Shot and
   a Blast, below.
-- `Purpose` Airstrip. `BodyJob` LayingStrip (41); `Act` PinPlank while planks are pinned.
+- `Purpose` Airstrip, Hangar. `Made` Craft (war.json `makes`: sparrow, billygoat, lifter_mach_1). `BodyJob` LayingStrip (41), LoadingAircraft (42); `Act` PinPlank while planks are pinned, HangBomb, PushTrolley and TurnWinch
+  in a hangar. `MakeInfo.Side` Nobody: a row nobody may see yet (war.json `hidden`); it keeps its place, as orders name makes by place.
 - `WreckKind` Sparrow, Billygoat, LifterMach1. `GroundOpKind` Level (section 11). `BugInfo.Doing` 22 growing (20 feeling was there).
 - **What** of a Shot or a Blast: 22 the cannon (a Billygoat's gun too), 23 a 12 kg bomb, 24 a small bomb, 25 a fire can, 26 a smoke can, 27 a rocket, 28 the big bomb, 29 a dart, 30 clinker. 31 is the next free.
   **An aircraft's rocket is two numbers:** a Shot with What 11 (the Sower's: only 2 and 11 are drawn flying) and a Blast with What 27 (its own harm, and no fire left, as the Sower's 10 leaves).
@@ -608,10 +610,7 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 
 **strip (76):** nothing more on the wire. The words for `StripSays` are the hand's (90).
 
-**hangar (77)**
-- **Fault to avoid:** a `Make` at a hangar is dropped without a word, the player's and the computer's, unless the make's row names the hangar in **`also`** (`HasLine`, `War/BattleSim.War.Muster.cs`); `at` alone isn't enough. The three are rows at
-  the end of war.json `makes` (a recipe has no queue and no repeat), named as in `craft.json`; no research row may share a name.
-- `Made` Craft; `Purpose` Hangar; `BayNow.Fixed` (the load the player fixed, 0 the crew choose; the rules keep it already); `Act` and `BodyJob` for loading: hanging a load, pushing a trolley, turning the winch.
+**hangar (77):** nothing more on the wire.
 
 **strike (78)**
 - **Fault: one run from the ship shuts every Sparrow out for five minutes.** `_callReady` and `CallInfo.Left` are one for the whole row. Load 8 needs a wait of its own, and Left, Cooldown and Why must not speak of it.

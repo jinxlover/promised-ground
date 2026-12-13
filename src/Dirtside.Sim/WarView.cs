@@ -106,6 +106,8 @@ public enum Purpose : byte
     // ---- v0.3.10
     /// <summary>v0310-strip: an airstrip, drawn by OrderKind.StripDraw (never Build): a line of 30 m pieces on one levelled plane (<see cref="StripNow"/>, <see cref="StripGuess"/>).</summary>
     Airstrip,
+    /// <summary>v0310-hangar: a shed for two aircraft. Placed with Build: it snaps to the long side of an airstrip, one to a piece (<see cref="BuildGuess.Snapped"/>), and its line makes the aircraft (<see cref="HangarNow"/>).</summary>
+    Hangar,
 }
 
 /// <summary>What kinds of building are lines and which are dug, so tools and rules ask one place instead of naming Bank and Trench.</summary>
@@ -162,7 +164,9 @@ public enum Made : byte { Squad, Engineers, Labourers, Transport, Research, Nest
     /// <summary>v0.1.2 (C0; economy makes it, rooms uses it): the Clearing squad of eight (a sergeant, five short guns, two riflemen with grenade baskets).</summary>
     ClearingSquad,
     /// <summary>v0.3.9 (contract two; v039-medics, N5): a Medic team. No row of war.json makes it until that track adds one.</summary>
-    MedicTeam }
+    MedicTeam,
+    /// <summary>v0310-hangar: an aircraft, put together in an empty bay of a hangar. Its row in war.json makes has the name of its row in craft.json.</summary>
+    Craft }
 
 /// <summary>One thing a headquarters can make: people, trucks, research. Number: what <see cref="OrderKind.Make"/> calls it. Why: "" or why it can't be ordered now.
 /// Needs (Build 4): the names of what must be researched first, all of them (empty: nothing). Icon: the picture's name for the research tree's card ("" none yet).</summary>
@@ -564,6 +568,8 @@ public enum StripState : byte { Levelling, Laying, Light, Full, Broken }
 /// something tall before both ends ("Block in the way"). Bugs, People: on the plate ("Bugs on the strip"). Taken: another aircraft has it. Wreck: one lies on the plate ("Wreck on the strip"); labourers clear it by themselves.</summary>
 public enum StripSays : byte { Fine, NoStrip, Short, Cut, Blocked, Bugs, People, Taken, Wreck }
 public enum BayState : byte { Empty, Building, Ready, Out, Loading, Mending, Waiting }
+/// <summary>v0310-hangar: what is done to an aircraft in its bay: mended, coal tipped in, a box of clinker filled, the cannon's belts for one pass, one pass of its load hung, one taken off, a Billygoat's gun and pods filled.</summary>
+public enum BayJob : byte { None, Mend, Coal, Box, Belts, Hang, TakeOff, Rounds }
 public enum AskWhat : byte { Bombs, Smoke, Billygoat, Wounded, Rounds }
 public enum AskState : byte { None, Asking, Sent, Answered, Over }
 
@@ -602,9 +608,11 @@ public readonly record struct StripNow(int Number, float X, float Z, float ToX, 
 public readonly record struct StripGuess(bool Can, string Why, int Pieces, uint New, uint Good, uint Right, uint Left, bool HomeOpen, bool FarOpen, float X, float Z, float ToX, float ToZ, float Height, float ToHeight, float Long,
     Cost Price, float Seconds, bool CanPay, int Blocker = -1, bool Outside = false, bool Waiting = false);
 
-/// <summary>v0310-hangar: one bay: which kind lives in it and its Number (-1 none), its load, the seconds until it is ready, and why it waits ("": it doesn't).</summary>
-public readonly record struct BayNow(BayState State, CraftKind Kind = CraftKind.Sparrow, int Craft = -1, CraftLoad Load = CraftLoad.Crew, float Seconds = 0, string Why = "");
-/// <summary>v0310-hangar: a hangar (its building's Number), the strip it stands at (-1 none) and its two bays.</summary>
+/// <summary>v0310-hangar: one bay: which kind lives in it and its Number (-1 none), its load, the seconds until it is ready, and why it waits ("": it doesn't).
+/// Fixed: the load the player fixed for it (Crew: the crew choose). While one is built there Kind says which, and Craft is -1. Job: what is done to it now, and Part, how far that is (0..1).</summary>
+public readonly record struct BayNow(BayState State, CraftKind Kind = CraftKind.Sparrow, int Craft = -1, CraftLoad Load = CraftLoad.Crew, float Seconds = 0, string Why = "",
+    CraftLoad Fixed = CraftLoad.Crew, BayJob Job = BayJob.None, float Part = 0);
+/// <summary>v0310-hangar: a hangar (its building's Number), the strip it stands at (-1 none) and its two bays (Left: the one with one bar on its roof, at -X of its model).</summary>
 public readonly record struct HangarNow(int Number, int Strip, BayNow Left, BayNow Right);
 
 /// <summary>v0310-asks: what a sergeant asks for. Squad: his group; Who: the sergeant's first number (BodyView.Born, or his Id when that is 0). X, Z to ToX, ToZ: where he wants it. Since, Until: battle seconds.</summary>

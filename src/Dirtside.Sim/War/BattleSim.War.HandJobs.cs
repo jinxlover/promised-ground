@@ -152,9 +152,9 @@ public sealed partial class BattleSim
             if (h.WorksAt[u] != s.Number)
             {
                 if (HandCarries(u)) DropCarry(u); if (_handDigs[u] != -1) LetGo(u); var d = KindOf(s); var at = h.Crew[s.Slot]++; h.WorksAt[u] = s.Number; h.WorksSlot[u] = s.Slot;
-                var a = at * MathF.Tau / MathF.Max(1, d.Crew) + s.Yaw; var r = MathF.Max(d.HalfWide, d.HalfDeep) + 2.5f; Toward(i, s.X + r * MathF.Sin(a), s.Z + r * MathF.Cos(a)); continue;
+                var a = at * MathF.Tau / MathF.Max(1, d.Crew) + s.Yaw; var r = MathF.Max(d.HalfWide, d.HalfDeep) + 2.5f; if (IsHangar(d)) { var stand = HangarStand(s, at); Toward(i, stand.X, stand.Y); continue; } /* v0310-hangar */ Toward(i, s.X + r * MathF.Sin(a), s.Z + r * MathF.Cos(a)); continue;
             }
-            h.WorksSlot[u] = s.Slot; h.Crew[s.Slot]++; ref var t = ref _task[i]; float dx = t.X - b.X, dz = t.Z - b.Z; if (dx * dx + dz * dz < 4 * 4) s.Crew++; else if ((_tick / 20 + u) % 5 == 0) Toward(i, t.X, t.Z); // the way, asked again every 5 s
+            h.WorksSlot[u] = s.Slot; h.Crew[s.Slot]++; ref var t = ref _task[i]; float dx = t.X - b.X, dz = t.Z - b.Z; if (dx * dx + dz * dz < 4 * 4 || InYard(s, b.X, b.Z) /* v0310-hangar */) s.Crew++; else if ((_tick / 20 + u) % 5 == 0) Toward(i, t.X, t.Z); // the way, asked again every 5 s
         }
     }
 

@@ -4,8 +4,8 @@ using Told = Dirtside.Sim.Order;
 namespace Dirtside.Sim.Battle;
 
 /// <summary>What an aircraft is told now (v0310-craft). Stay: it stands on the ground. Taxi: over the ground to Aim. Roll: a run along Aim to AimTo until it flies. Go: to Aim; there it circles, or
-/// hangs if it can. Land: one that rolls comes down along Aim to AimTo and stops at AimTo; one that doesn't comes straight down at Aim. Kept in saves: append only.</summary>
-internal enum CraftAim : byte { Stay, Taxi, Roll, Go, Circle, Hover, Land }
+/// hangs if it can. Land: one that rolls comes down along Aim to AimTo and stops at AimTo; one that doesn't comes straight down at Aim. Winch (v0310-hangar): turned to the yaw AimToX, then drawn backwards to Aim. Kept in saves: append only.</summary>
+internal enum CraftAim : byte { Stay, Taxi, Roll, Go, Circle, Hover, Land, Winch }
 
 // v0.3.10 (v0310-craft, issue 75): the aircraft in the rules: raised, hurt, lost, sent home and why, and the men aboard. How one flies: BattleSim.War.CraftFly.cs. Plan 20, sections 2 and 7.1.
 // For the tracks that come after. All of it on the one thread of StepWar, unless it says otherwise:
@@ -85,21 +85,22 @@ public sealed partial class BattleSim
         if (!NeedsRun(a))
         {
             if (c.Aim == CraftAim.Land) return; var by = Find(c.Hangar) is { Stands: true } h ? h : ship; var off = KindOf(by).HalfDeep + a.Long; x = by.X + MathF.Sin(by.Yaw) * off; z = by.Z + MathF.Cos(by.Yaw) * off; var free = true; CraftPad(k, ref x, ref z, ref free); // the hangar track says which spot
-            c.Wait = free ? CraftWhy.None : CraftWhy.StripBusy; if (free && Dist(c.X, c.Z, x, z) < MathF.Max(60, a.Speed * 2)) { LandCraft(k, x, z, x, z); return; }
+            c.Wait = free ? CraftWhy.None : CraftWhy.StripBusy; if (free && Dist(c.X, c.Z, x, z) < MathF.Max(60, a.Speed * 2)) { LandCraft(k, x, z, x, z); return; } if (!free) StillUp(ref c); // v0310-hangar
             if (c.Aim is not (CraftAim.Go or CraftAim.Hover) || Dist(c.AimX, c.AimZ, x, z) > 5) SendCraft(k, x, z); return;
         }
         if (c.Aim == CraftAim.Land && c.Leg == 2) return; // it has touched
+        if (ComesDownDry(k)) return; LoadTooHeavy(ref c, a); // v0310-hangar (BattleSim.War.StripQueue.cs)
         var need = LandRoll(c, a); var s = StripAt(c.Strip); if (s < 0 || _strips[s].Open == 0 || SoundRun(_strips[s], out _, out _) < need) s = AnyStrip(need) is >= 0 and var other ? other : s;
         if (s < 0) c.Wait = CraftWhy.NoStrip;
         else
         {
             x = _strips[s].X; z = _strips[s].Z; if (SoundRun(_strips[s], out _, out _) < need) c.Wait = CraftWhy.StripCut; else if (StripLands(k, s, need)) return; // v0310-strip: when, over which metres, the lamps, who is on the plate (BattleSim.War.AirstripAsk.cs)
         }
-        LetStripGo(c); if (c.Aim != CraftAim.Circle || Dist(c.AimX, c.AimZ, x, z) > 5) CircleCraft(k, x, z);
+        StillUp(ref c); /* v0310-hangar */ LetStripGo(c); if (c.Aim != CraftAim.Circle || Dist(c.AimX, c.AimZ, x, z) > 5) CircleCraft(k, x, z);
     }
 
     /// <summary>Another strip it can come down on: the one with the longest sound run, at least so long, with an open end; -1 none.</summary>
-    private int AnyStrip(float least) { var best = -1; var most = least; for (var s = 0; s < _strips.Length; s++) if (_strips[s].Number != 0 && _strips[s].Open != 0 && SoundRun(_strips[s], out _, out _) is var run && run >= most) { most = run; best = s; } return best; }
+    private int AnyStrip(float least) { var best = -1; var most = least; for (var s = 0; s < _strips.Length; s++) if (_strips[s].Number != 0 && _strips[s].Open != 0 && SoundRun(_strips[s], out _, out _) is var run && run >= most && Find(_strips[s].Number) is { Doomed: false } /* v0310-hangar: not one that is coming down */) { most = run; best = s; } return best; }
     /// <summary>The strip it held for its run or its landing is free for the next.</summary>
     private void LetStripGo(in CraftSlot c) { for (var s = 0; s < _strips.Length; s++) StripLeft(s, c.Number); }
 
