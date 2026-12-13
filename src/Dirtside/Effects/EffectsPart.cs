@@ -100,7 +100,7 @@ public sealed partial class EffectsPart : ILivePart, IFrameLights
                 case HappeningKind.Blast when h.What == DartWhat: DartSplash(c, h, at); break; // v0.3.10 (v0310-bugs-seen): wet salt and steam, no fire
                 case HappeningKind.Blast: Blast(c, h, at, bodies); break;
                 case HappeningKind.Shot when h.What is RocketShot or SalvoShot: Rocket(c, h, at); break;
-                case HappeningKind.Shot when h.What == SkyShotWhat: SkyShot(c, h, at); break; // v0.3.4 (v034-sky): a Sky gun's 30 mm round leaving (its tracer is the round's own, RoundsPart)
+                case HappeningKind.Shot when h.What is SkyShotWhat or CannonWhat /* v0.3.10 (v0310-picture): an aircraft's 30 mm: its shell is drawn flying too */: SkyShot(c, h, at); break; // v0.3.4 (v034-sky): a Sky gun's 30 mm round leaving (its tracer is the round's own, RoundsPart)
                 case HappeningKind.Shot when h.What == DartWhat: DartShot(c, h, at, bodies); break; // v0.3.10 (v0310-bugs-seen): a Rocket bug's dart leaves (EffectsPart.Darts.cs)
                 case HappeningKind.Cannon: Cannon(c, h, at); break;
                 case HappeningKind.Shot when n + 1 < all.Length && all[n + 1].Kind == HappeningKind.Cannon && all[n + 1].Body == h.Body: break; // the Ox's round: its Cannon draws the one muzzle flash (join, wave 3)

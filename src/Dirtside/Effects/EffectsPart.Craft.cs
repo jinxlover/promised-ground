@@ -10,14 +10,14 @@ public sealed partial class EffectsPart
 {
     private readonly CraftView[] _lowCraft = new CraftView[64];
 
-    private const int BombWhat = 23, SmallBombWhat = 24, BigBombWhat = 28; // the rules' numbers of what burst (docs/ONLINE.md 16)
+    private const int CannonWhat = 22, BombWhat = 23, SmallBombWhat = 24, FireCanWhat = 25, BigBombWhat = 28; // the rules' numbers of what burst (docs/ONLINE.md 16)
     private int _bombs; private double _bombAt = double.NegativeInfinity, _joltAt = double.NegativeInfinity; private float _jolt;
 
-    /// <summary>Whether this burst gets a smoke cloud of its own. There are 32 for the whole war, and four Sparrows let go 24 bombs in as many moments: every third bomb of a strike has one, four at most. Small bombs have none. The
+    /// <summary>Whether this burst gets a smoke cloud of its own. There are 32 for the whole war, and four Sparrows let go 24 bombs in as many moments: every third bomb or rocket of a strike has one, four at most. Cannon shells, small bombs and fire bombs have none. The
     /// others have puffs, as any burst without a cloud.</summary>
     private bool Clouded(in Happening h, double at)
     {
-        if (h.What == SmallBombWhat) return false; if (h.What != BombWhat) return true; if (Math.Abs(at - _bombAt) > 8) _bombs = 0; _bombAt = at; var n = _bombs++; return n % 3 == 0 && n < 12;
+        if (h.What is CannonWhat or SmallBombWhat or FireCanWhat) return false; if (h.What is not (BombWhat or CraftRocketBurst)) return true; if (Math.Abs(at - _bombAt) > 8) _bombs = 0; _bombAt = at; var n = _bombs++; return n % 3 == 0 && n < 12;
     }
 
     /// <summary>A bomb of ours, near the middle of the view: the picture trembles a little, the heavier the more. Nothing smaller does it, and never while the player aims or builds (OrbitCamera.Steady).</summary>
