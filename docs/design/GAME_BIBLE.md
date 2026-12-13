@@ -1297,7 +1297,7 @@ anti-air edits its plan names: the Mourner's price in 8.43 and the "not to be mo
 | **Squad engineer's coil** (`worn_wire`) | A coil of wire as wide as his back, a bundle of five stakes slanting across it | Wire and stakes are what he puts up most, and a coil is how wire is carried. An Engineer team's men keep their own strapped kit instead: they have a cart | Snags |
 
 ### 8.57 v0.3.10 (field): the airstrip, its hangar, the aprons, written before anything is modelled (12 December 2026)
-*The aircraft are 8.55, the Rocket bug 8.56. True sizes (the owner: "Airstrip is proper scale, aircraft live in hangers you build as add-ons to the airstrip"). Built by `tools/blender/war/build_strip.py` and `build_hangar.py`.*
+*True sizes (the owner: "Airstrip is proper scale, aircraft live in hangers you build as add-ons to the airstrip"). Built by `tools/blender/war/build_strip.py` and `build_hangar.py`.*
 
 | What | Striking shape | Why (the problem it solves) | Price |
 |---|---|---|---|

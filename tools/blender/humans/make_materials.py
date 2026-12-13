@@ -415,11 +415,11 @@ def plank(s, paint=False):
     h = plank_height(ids, ids2, rib, through, lip, gap, lap, seam, spike, fv, pu, n2, slot); worn = np.clip(step(rib, .45, .9) * step(n1 * .35 + n4 * .65, .30, .50) + lip * step(n4, .5, .62) * .6 + spike * .7, 0, 1) * (1 - through)
     base = mix(rgb(46, 46, 46), rgb(72, 71, 69), np.clip(ids * .75 + n1 * .35, 0, 1)); base = base * (.90 + .2 * n2[..., None]); scuff = step(n3, .60, .74) * .55 * (1 - through); base = mix(base, rgb(98, 96, 92), scuff); base = mix(base, rgb(138, 135, 129), worn * .75)
     rust = np.clip(step(n4 * .6 + n1 * .4 + (gap + seam) * .25 + ring * .10, .60, .74), 0, 1) * (ids2 > .35); base = mix(base, rgb(84, 62, 48), rust * .42 * (1 - worn))
-    oil = step(noise(216, 2.3, 3), .66, .80); base = mix(base, rgb(24, 23, 23), oil * .55)
-    rough = .56 + .16 * rust - .20 * worn - .16 * oil + .10 * (n2 - .5); metal = .42 + .45 * worn - .2 * rust
+    oil = step(noise(216, 2.3, 3), .66, .80); base = mix(base, rgb(24, 23, 23), oil * .16)
+    rough = .70 + .14 * rust - .26 * worn - .10 * oil + .10 * (n2 - .5); metal = .20 + .55 * worn - .1 * rust
     if paint:
-        coat = 1 - np.clip(step(rib, .35, .85) * step(n4 * .7 + n2 * .3, .40, .54) + step(n2 * .5 + n4 * .3 + n1 * .2 + ring * .12 + (gap + seam) * .2, .60, .66), 0, 1); coat = coat * (1 - through)
-        white = mix(rgb(172, 169, 159), rgb(200, 196, 186), n2); white = mix(white, rgb(120, 115, 106), step(n3, .50, .80) * .55 + oil * .35); base = mix(base, white, coat); rough = rough * (1 - coat) + .62 * coat; metal = metal * (1 - coat) + .02 * coat; h = h + coat * .0006
+        coat = 1 - np.clip(step(rib, .35, .85) * step(n4 * .7 + n2 * .3, .40, .54) + step(n2 * .5 + n4 * .3 + n1 * .2 + ring * .12 + (gap + seam) * .2, .64, .70), 0, 1); coat = coat * (1 - through)
+        white = mix(rgb(172, 169, 159), rgb(200, 196, 186), n2); white = mix(white, rgb(120, 115, 106), step(n3, .50, .80) * .45 + oil * .12); base = mix(base, white, coat); rough = rough * (1 - coat) + .62 * coat; metal = metal * (1 - coat) + .02 * coat; h = h + coat * .0006
     base = mix(base, rgb(112, 110, 106) * (.55 + .6 * n2[..., None]), through * .8); base = mix(base, rgb(30, 30, 29), step(blur(through, 2.5), .25, .6) * (1 - step(blur(through, 5.0), .45, .95)) * .55)
     base = mix(base, rgb(16, 16, 16), np.maximum(gap, seam) * .85); rough = rough * (1 - through) + .92 * through; metal = metal * (1 - through) * (1 - np.maximum(gap, seam) * .8)
     return base, rough, metal, h, None, np.maximum(plank_height(ids * 0 + .5, ids2 * 0 + .5, rib, through, lip, gap, lap, seam, spike, fv, pu, n2, slot), -.024)
