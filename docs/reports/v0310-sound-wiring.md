@@ -11,7 +11,8 @@ Our aircraft, what they drop, the strip, the hangars, the Rocket bug and the rad
 | `Audio/AirData.cs` (new), `AudioData.cs` | The numbers |
 | `Mixer.cs`, `LiveAudio.cs`, `PlaySettings.cs`, `PlayApp.App.cs`, `PlayMenu.cs` | Menu > Sound > **Aircraft**: engines, passes, starts and falls. Their guns and bombs go with Effects |
 | `PlayApp.cs` | One line: the sound is told whose side listens and the game's speed |
-| `RadioLine.cs` (hand's) | `Refused`: how often Send was pressed and nothing could fly |
+| `RadioLine.cs` (hand's) | `Refused`: how often Send was pressed and nothing could fly. `Shown`: the line is on the screen now |
+| `War/BattleSim.War.Sight.cs` (the rules' fog) | Two lines in `Hides`, see "After the last review" |
 
 ## Plan 8.6, line by line
 | Moment | Sound | When |
@@ -20,7 +21,7 @@ Our aircraft, what they drop, the strip, the hangars, the Rocket bug and the rad
 | stands lit, taxis | `sparrow_idle`, `strip_roll` | While it does. Wheels by speed |
 | take-off | `sparrow_takeoff` | The run begins; it goes along with it |
 | in the air | `sparrow_engine` near and far | Always, to 2,500 m |
-| **pass overhead** | `sparrow_pass_low`, `_high` | Made ready 5.5 s before its nearest moment while it flies straight; the mixer lays the loudest moment on it. Low: under 35 m and within 150 m. Not above 600 m off |
+| **pass overhead** | `sparrow_pass_low`, `_high` | Made ready 5.5 s before its nearest moment while it flies straight; the mixer lays the loudest moment on it. Low: under 35 m and within 150 m. Not above 600 m off. Ends when it turns, is hit, or the view goes elsewhere |
 | away after the drop | `sparrow_climb` | Its attack is over |
 | landing, stopping | `sparrow_land`, `sparrow_stop` | The wheels touch; the engine is shut off (bay, winch, or 4 s parked) |
 | **Billygoat, Lifter** fans | `billygoat_` and `lifter_` `start`, `engine`, `pass`, `stop`; `billygoat_idle`; `fan_wash` | As above. A Lifter has no idle of its own: its near sound, 5 dB down and a little lower. Wind under 30 m, within 60 m |
@@ -45,16 +46,16 @@ Our aircraft, what they drop, the strip, the hangars, the Rocket bug and the rad
 | Ropes, doors, ramp | `lifter_door`, `rope_out`, `rope_slide`, `rope_land`, `lifter_ramp` | Doors before and after; each man who slides and lands; ramp down and up |
 | Crates, stretchers out | `cargo_set` | Each |
 | **Rocket bug** digging in, stalk rising | `aabug_dig`, `aabug_rise` | One the viewer's side sees |
-| the launch | `aabug_launch` | Where the viewer's side watches |
-| at rest, growing, dying | `aabug_idle`, `aabug_grow`, `aabug_death` | The nearest two within 70 m, seen; a missile begun and grown; its death is never lost among the others |
+| the launch | `aabug_launch` | Where the viewer's side watches; unwatched, at its mark on the map when our side knows of it (its target's crew saw it, a Mast heard it) |
+| at rest, growing, dying | `aabug_idle`, `aabug_grow`, `aabug_death` | The nearest two within 70 m, seen; a missile begun; its death is never lost among the others |
 | **the dart** flying, passing, burnt out | `aamissile_fly`, `aamissile_pass`, `aamissile_spent` | Its whine climbs by up to 45 in 100 from 500 m on as it closes on an aircraft. Within 60 m of the ears. When it only falls |
-| **the wet hit** | `aa_burst` | Into an engine; on the ground 6 dB down; its own bladders boiling over 8 dB down |
+| **the wet hit** | `aa_burst` | Into an engine, also over ground nobody watches; on the ground 6 dB down; its own bladders boiling over 8 dB down |
 | **Strip**: planks, winch, trolley | `strip_lay`, `hangar_winch` | A man pinning, every 8 s, 1.5 s apart; while one is drawn in, every 7.5 s; a trolley 6 dB down. Earth and stone: the digging we have |
 | Hangar | `hangar_work`, `load_bomb`, `load_belt` | While a bay works; a load hung or taken off; belts or rounds |
-| **Radio**: a request | `radio_open`, or `radio_urgent` when a strike is asked for; `radio_bed` once under it | When the line shows, never without it, at most one in 2 s |
-| sent | `radio_yes` | Sent, or the player drew his own |
-| refused | `radio_no` | Send pressed and nothing can fly, or the rules left it standing |
-| unanswered | `radio_close` | The line goes off the air |
+| **Radio**: a request | `radio_open`, or `radio_urgent` when a strike is asked for; `radio_bed` once under it | When the line is drawn, never without it, at most one in 2 s |
+| sent | `radio_yes` | Sent, or the player drew his own (only with the line on the screen) |
+| refused | `radio_no` | Send pressed and nothing can fly, or the war went on 2 s and the rules left it standing |
+| unanswered | `radio_close` | The line goes off the air while it is on the screen |
 
 ## Limits
 - **The nearest three aircraft are heard whole.** Of the rest one of each kind, its far sound only. At most four missiles, four aircraft rockets, two hangars, two breathing bugs, two of each pass.
@@ -64,15 +65,31 @@ Our aircraft, what they drop, the strip, the hangars, the Rocket bug and the rad
 - **Online and Spectate** read the same views; nothing new is sent and the protocol stays 9.
 
 ## Chosen here
-- **An unseen Rocket bug is silent, its launch too.** `16`, "Fairness", wanted rise and launch to play always, as the warning. The job said nothing hidden is given away, and the picture hides both. The missile is heard as soon as it flies where we watch.
+- **What nobody of ours knows of is silent.** `16`, "Fairness", wanted a Rocket bug's rise and launch to play always, as the warning; the job said nothing hidden is given away. So the launch is heard whenever our side knows of it, unwatched at the mark the maps show (a Mast's rough mark: that rough place). Nearly every launch at an aircraft is seen by its crew. The rise is heard only when it is seen. `16` says so now. **The lead may want it otherwise.**
 - A pass and the steady engine would be heard twice: the engine steps back 8 dB meanwhile, a decibel a tick.
 - `craft_crash` for one that is gone from the air in a single tick as well.
 
 ## Left
 1. **The ship's own bombing craft stay silent.** No sound was made for them and the issue names none.
-2. Nobody has filled `AskNow` yet (84). Its states were read from the plan: if a request is cleared the moment it is sent, `radio_yes` still comes, through `RadioLine.Sending`.
+2. **How loud, how frequent, how repeated:** nobody has heard it. `--audio-mix` can't tell (see "Checked"), so it is the owner's to judge by playing. All of it is in `data/audio.json`: a sound's own `db`, and the block `air`.
 3. A bomb's whistle starts at its landing place. One that leaves lower than about 20 m starts late, part way in.
 4. Whether two men pinning planks, or four tins, are too much is for the owner's ears.
+
+## After the last review
+Main was merged in (asks, picture, medics' lifter). `PlayRadioSound.cs` was read against asks (84): a request goes Asking, then Sent or Answered, at the next whole second Over; the last one stays in `AskNow`. Both ways give the click they should, also when a guest only sees Over.
+
+| Finding | Done |
+|---|---|
+| A pass goes on at full after the view jumped | Fixed: `Looks`. Where the view was follows it within half a second, as jumps are eased over some ticks; more than `passJump` (150 m) between the two ends all passes, and the aircraft may make new ones at once |
+| 24 places for sounds that go along | Fixed: 96, and with none free the furthest gun burst gives way. A burst that was refused no longer keeps the gun silent |
+| Aircraft at 0 still ducks | Fixed in `Mixer.cs` |
+| Radio clicks without a line | Fixed: `RadioLine.Shown`. Map open, interface hidden, menu: silent, and the click comes when the line first shows. First shown when off the air already: no click |
+| Far aircraft dulled twice | Fixed: the far take stays in the far place, full at every distance |
+| A missile's hit on our own aircraft silent over unwatched ground | Fixed in the rules' `Hides`, so the picture shows its steam there too, and an online guest gets both |
+| Rocket bug's warning | The launch: yes, when our side knows. The rise: no. See "Chosen here" |
+| `aabug_grow` twice | Fixed: only when one begins |
+| A paused guest hears "refused" | Fixed: only when the war itself went on for 2 s |
+| A crashed aircraft's fire tells the bug player where | Fixed in `Hides`: a fire that is nobody's (a wreck, a burning building, fallen clinker) is hidden from the bugs' side where no bug watches. Not with `ours: true`: that would also wake nests and burn their works as an attack of ours. As with fire bombs, bugs that come there later don't see flames that began before |
 
 ## Every kept array, and the line that clears it
 All of them are emptied by `PlayAirSound.Forget`, which `Hearing.StopAll` calls when the battle is another one (asked by reference each tick, also for a save that is further on) or its clock went back. And before that:
@@ -80,21 +97,22 @@ All of them are emptied by `PlayAirSound.Forget`, which `Hearing.StopAll` calls 
 | Array | Kept by | Cleared by |
 |---|---|---|
 | `_p` (64) | aircraft's Number | `Planes`: `default` in the tick it isn't in the list; written whole (`new Plane`) when a place is taken |
-| `_going` (24) | recording on its way | `Along` at its end; `Cut` when its aircraft falls, is hit or is gone; `CutAll` at 4x |
+| `_going` (96) | recording on its way | `Along` at its end; `Cut` when its aircraft falls, is hit or is gone; `CutAll` at 4x; `Looks`, passes, when the view jumps; a gun's is written over when none is free |
 | `_darts` (16) | missile's Serial, never used again | `Rounds`: not in the list, or where nobody watches |
 | `_bugs` (8) | body's Id | `End`: not seen this tick |
 | `_acts` (24) | body's Id | `End`: he does something else, or is far off |
 | `_sheds` (32) | hangar's Number | `Hangars`: it isn't there |
 | `_cans` (64) | a place | `FromCan` as it opens; written over, the oldest first; read only within half a second of its landing |
-| `_settling`, `_down`, `_crackles` (8 each), `_held` | a place and a time | their time is over; written over, the oldest first |
-| `_near`, `_breathing` and what goes with them | one tick | filled again each tick |
+| `_settling`, `_down`, `_crackles`, `_lost` (8 each), `_held` | a place and a time | their time is over; written over, the oldest first |
+| `_near`, `_breathing` and what goes with them, `_marks` (16) | one tick | filled again each tick |
+| `_marksSeen`, `_looked`, `_jumped` | alone | `Forget` |
 | `_fireIs`, `_fireMany` (`PlaySound`, beside the old fires) | a fire's place | `AddFire` writes both; `StopAll` |
 | `_rocketFrom` (was `_rocketSower`) | a rocket's place | `Rocket` writes it; read only while `_rocketOn` |
-| `_number`, `_said`, `_refused` (`PlayRadioSound`) | the request | `Frame`: another battle |
+| `_number`, `_said`, `_refused`, `_shown`, `_pressed`, `_sending`, `_sentAt` (`PlayRadioSound`) | the request | `Frame`: another battle |
 | The four `LoopSet`s | aircraft, missile, bug, hangar | `LoopSet.End`: not wanted this tick |
 
 ## Checked
-Release build: 0 errors, 18 warnings, as on main. Nothing is made per tick, frame or sound, by reading. `--audio-mix` read the bank and the new block without complaint, then stopped: this worktree has no `assets/volumes` (1.6 GB, not in git). That mix is the old film scene and holds none of these sounds, so no new level was measured. **Not run:** the game, tests, anything online.
+Release build, with main merged in: 0 errors, 18 warnings, as on main. Nothing is made per tick, frame or sound, by reading. `--audio-mix` read the bank and the new block without complaint, then stopped: this worktree has no `assets/volumes` (1.6 GB, not in git). That mix is the old film scene and holds none of these sounds, so no new level was measured. **Not run:** the game, tests, anything online.
 
 ## For DEV_NOTES
 - The lines under "Sound" there.
