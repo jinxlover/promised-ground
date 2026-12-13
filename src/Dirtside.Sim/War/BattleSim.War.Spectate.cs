@@ -152,7 +152,7 @@ public sealed partial class BattleSim
         {
             var side = w.Nests == 1 ? 0 : w.Wide * ((n + 0.5f) / w.Nests - 0.5f); var at = st.Mid + st.Ahead * w.Out + st.Across * side; at = Vector2.Clamp(at, new Vector2(-edge), new Vector2(edge));
             var fire = fires > 0 && n % every == every / 2; if (fire) fires--;
-            var k = RaiseHouse(w.Size, SeamOf(_dice.Below(64)), at.X, at.Y, -1, fire ? NestFire : NestMixed); /* v0.3.3 (contract): a nest kind */ if (k < 0) return; // the war is full of bugs: the rest of the wave stays away
+            var k = RaiseHouse(w.Size, SeamOf(_dice.Below(64)), at.X, at.Y, -1, fire ? NestFire : NestMixed); /* v0.3.3 (contract): a nest kind */ if (k < 0) return; /* the war is full of bugs: the rest of the wave stays away */ SceneRaised(k);
             var to = st.Mid + st.Across * Math.Clamp(side, -st.Long / 2, st.Long / 2); GiveHouse(_houses[k], new Told(OrderKind.Attack, 0, to.X, to.Y)); _houses[k].Because = Why.PlanOrdered; // v0.3.10 (issue 66): the script sent it
             SceneJoins(st, k); // v0.1.6 (item 10a): pressed on from here (Press); v0.3.10 (v0310-spectate): in the entry of one that is dead, if there is one
         }
@@ -197,7 +197,7 @@ public sealed partial class BattleSim
         var st = _stage!; var pr = st.Plan.Press; var arrive = pr.Arrive * pr.Arrive;
         for (var n = 0; n < st.Nests; n++)
         {
-            var k = st.Nest[n]; if (k < 0) continue; var h = _houses[k]; if (h.Used == 0 || h.Able == 0 || (uint)k < (uint)_hive.PlaceOf.Length && _hive.PlaceOf[k] >= 0) { st.Nest[n] = -1; continue; } // dead, or its place now a nest of the Hive's own
+            if (SceneNest(st, n) is not { Able: > 0 } h) continue;
             float gx = h.GoX - h.X, gz = h.GoZ - h.Z; var reached = gx * gx + gz * gz < arrive; bool again;
             switch (st.Aim[n])
             {

@@ -18,6 +18,7 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - **Walk, Drawn, Surface** (`Battle/Footing.cs`): `Walk` roofs trenches over, `Drawn` is what the eye sees. A height for the picture is measured with `Drawn` at every end, or things float and sink at trenches.
 
 ## Traps in the picture and online
+- **A man the picture turns from his `Yaw`** (a drawn trolley, `Slot.Swung`, `Crowd/CrowdTrolley.cs`) may only turn back by himself on his feet: think of dead, wounded, hurt, knocked, getting up, crawling, held and carried. A living man whom a bug drags off has `Carrier` -1 in the view.
 - **`Pick` (`Play/PlayApp.cs`)** measures to a body's middle, and to its whole body only when nothing else is near.
 - **Everything written on the land goes through `Labels`.** Reserve room with `Keep`; say your words with `Say` and an importance. Nothing may overlap (the owner).
 - **Work a thing out once a frame**, not inside a loop over pairs (`WarMarks.Apart`).

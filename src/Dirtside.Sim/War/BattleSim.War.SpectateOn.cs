@@ -20,7 +20,7 @@ public sealed partial class BattleSim
     {
         var g = st.Plan.GoesOn; var on = st.On; var men = 0; for (var k = 0; k < Infantry; k++) if (_squads[k].Used > 0 && _squads[k].Trade == Trade.Soldiers) men += _squads[k].Able; var bugs = 0; for (var n = 0; n < st.Nests; n++) if (st.Nest[n] >= 0) bugs += _houses[st.Nest[n]].Able;
         if (!on.Ebb) { if (now >= g.From && now >= on.Held && men < g.MenLeast) { on.Ebb = true; on.EbbAt = now; SceneDrawsOff(st); } }
-        else if (now - on.EbbAt >= g.Shortest && men >= g.MenBack || now - on.EbbAt >= g.Lull) { on.Ebb = false; on.Held = now + g.Fights; for (var n = 0; n < st.Nests; n++) if (st.Nest[n] >= 0 && st.Aim[n] == SceneOff) SceneAtLine(st, n); }
+        else if (now - on.EbbAt >= g.Shortest && men >= g.MenBack || now - on.EbbAt >= g.Lull) { on.Ebb = false; on.Held = now + g.Fights; for (var n = 0; n < st.Nests; n++) if (st.Aim[n] == SceneOff && SceneNest(st, n) is not null) SceneAtLine(st, n); }
         if (on.Ebb) { on.Late++; if (on.Next > 0) on.Next++; if (now >= on.NextRelief) { on.NextRelief = now + g.Relief; SceneRelief(st); } }
         else if (st.Wave >= st.Plan.Waves.Length)
         {
@@ -39,9 +39,21 @@ public sealed partial class BattleSim
     {
         var edge = _g.Half - 40; for (var n = 0; n < st.Nests; n++)
         {
-            if (st.Nest[n] < 0 || _houses[st.Nest[n]] is not { Used: > 0, Able: > 0 } h) continue; st.Aim[n] = SceneOff; st.Ref[n] = -1; var at = st.Mid + st.Ahead * (st.Plan.GoesOn.Draw + n % 3 * st.Plan.GoesOn.DrawRow) + st.Across * ((n * 0.382f % 1 - 0.5f) * st.Plan.GoesOn.Wide); at = Vector2.Clamp(at, new Vector2(-edge), new Vector2(edge));
+            if (SceneNest(st, n) is not { } h) continue; st.Aim[n] = SceneOff; st.Ref[n] = -1; var at = st.Mid + st.Ahead * (st.Plan.GoesOn.Draw + n % 3 * st.Plan.GoesOn.DrawRow) + st.Across * ((n * 0.382f % 1 - 0.5f) * st.Plan.GoesOn.Wide); at = Vector2.Clamp(at, new Vector2(-edge), new Vector2(edge));
             GiveHouse(h, new Told(OrderKind.Move, 0, at.X, at.Y)); h.Because = Why.PlanOrdered;
         }
+    }
+    /// <summary>A nest of the script's was raised in this place: what the Hive kept of the last one there is gone. CountHive clears it too, but only once a second: raised in that very second it would be the Hive's own, or wild, and the script would
+    /// let go of it at once.</summary>
+    private void SceneRaised(int k)
+    {
+        var m = _hive; if ((uint)k >= (uint)m.PlaceOf.Length) return; LeaveAttack(k); m.Seat.Forget(k); m.PlaceOf[k] = m.Cut[k] = -1; m.Doing[k] = HiveMind.Home; m.Wild[k] = false; if (k < m.RegroupTo.Length) m.RegroupTo[k] = -1;
+    }
+    /// <summary>The nest of entry n; null, and the entry is free, when it is dead or its place is a nest of the Hive's own now. One that hides in a hole from our aircraft (HideNests) counts nobody (Able) and is alive all the same: it is kept, and an order
+    /// brings it up (HideEnds). Let go here, it would stand where it comes out for the rest of the battle.</summary>
+    private Household? SceneNest(SpectateStage st, int n)
+    {
+        var k = st.Nest[n]; if (k < 0) return null; if (_houses[k] is { Used: > 0 } h && (h.Able > 0 || Held(k)) && !((uint)k < (uint)_hive.PlaceOf.Length && _hive.PlaceOf[k] >= 0)) return h; st.Nest[n] = -1; return null;
     }
     /// <summary>A nest is sent at the part of the line before it.</summary>
     private void SceneAtLine(SpectateStage st, int n)
