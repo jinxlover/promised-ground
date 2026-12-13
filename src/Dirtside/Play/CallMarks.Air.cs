@@ -41,25 +41,27 @@ public sealed partial class CallMarks
         for (var k = 0; k < n; k++)
         {
             var at = RowAt(aim, k); var load = (CraftLoad)(k + 1); var on = strike ? aim.Load == load : aim.Ropes == (k == 1); c.Labels.Keep(at, size); if (on) ui.Box(at - new Vector2(2), size + new Vector2(4), Orange, 3); ui.Box(at, size, k == _rowOver ? Dark with { W = 0.95f } : Dark, 3);
-            var can = true; var state = ""; var ink = Bone;
+            var can = true; var state = ""; var ink = Bone; var lack = strike && c.War is { } war ? StripBook.Of(c).Needs(c, war, load) : null; // not known yet: the research it needs stands in the place of its name
             if (strike && load == CraftLoad.Ship)
             {
                 if (aim.HasShip) { can = aim.Ship.Why == ""; state = aim.Ship.Left > 0 ? Clock(aim.Ship.Left) : can ? "Ready" : ""; if (aim.Ship is { Left: > 0, Cooldown: > 0 } s) ui.Box(at, new Vector2(size.X * Math.Clamp(s.Left / s.Cooldown, 0, 1), size.Y), Shade, 0); }
             }
+            else if (lack is not null) can = false;
             else if (strike) { var ready = info.ReadyWith(load); var hangs = info.HangsIn(load); can = ready > 0; state = ready > 0 ? Pick(Counts, ready) : hangs is > 0 and < 255 ? Clock(hangs) : "0"; if (!can) ink = hangs is > 0 and < 255 ? Amber : Ui.Dim; }
             ui.TextAt(at + new Vector2(5, size.Y / 2 - 8), KeyNumbers[k], Orange, 13); ui.Icon(strike ? CallAim.LoadIcon(load) : k == 0 ? "lift.land" : "lift.ropes", at + new Vector2(17, 2), size.Y - 4, can ? null : Grey);
-            ui.TextAt(at + new Vector2(17 + size.Y, size.Y / 2 - 8), strike ? CallAim.LoadName(c, load) : k == 0 ? "Land" : "Ropes", can ? Bone : Ui.Dim, 13);
-            if (state != "") ui.TextAt(at + new Vector2(size.X - 6 - (measure?.Invoke(state, 13) ?? state.Length * 7), size.Y / 2 - 8), state, can ? ink : ink == Bone ? Ui.Dim : ink, 13); if (strike) ui.Hint(at, size, LoadTip(c, info, aim, load));
+            var name = lack ?? (strike ? CallAim.LoadName(c, load) : k == 0 ? "Land" : "Ropes"); var letters = lack is null ? 13 : Math.Clamp(13 * (size.X - 23 - size.Y) / MathF.Max(1, measure?.Invoke(lack, 13) ?? lack.Length * 7), 9, 13);
+            ui.TextAt(at + new Vector2(17 + size.Y, size.Y / 2 - letters * 0.62f), name, can ? Bone : Ui.Dim, letters);
+            if (state != "") ui.TextAt(at + new Vector2(size.X - 6 - (measure?.Invoke(state, 13) ?? state.Length * 7), size.Y / 2 - 8), state, can ? ink : ink == Bone ? Ui.Dim : ink, 13); if (strike) ui.Hint(at, size, LoadTip(c, info, aim, load, lack));
         }
     }
 
     private readonly string[] _loadTips = new string[9]; private readonly int[] _loadKeys = new int[9];
     /// <summary>A load's tip: its name, the ship's price for the ship's run, and how it stands. Made again only when that changes.</summary>
-    private string LoadTip(PlayContext c, in CallInfo info, CallAim aim, CraftLoad load)
+    private string LoadTip(PlayContext c, in CallInfo info, CallAim aim, CraftLoad load, string? lack)
     {
         var ship = load == CraftLoad.Ship; var ready = info.ReadyWith(load); var hangs = info.HangsIn(load); var left = ship && aim.HasShip ? (int)MathF.Ceiling(aim.Ship.Left) : 0; var why = ship && aim.HasShip ? aim.Ship.Why : ""; var k = (int)load;
-        var key = HashCode.Combine(ready, hangs, left, why, aim.HasShip); if (_loadTips[k] is { } had && _loadKeys[k] == key) return had; _loadKeys[k] = key; var name = CallAim.LoadName(c, load);
-        if (!ship) return _loadTips[k] = name + "\n" + (ready > 0 ? Pick(ReadyWords, ready) : hangs is > 0 and < 255 ? Pick(Hangs, hangs) : Pick(ReadyWords, 0));
+        var key = HashCode.Combine(ready, hangs, left, why, aim.HasShip, lack); if (_loadTips[k] is { } had && _loadKeys[k] == key) return had; _loadKeys[k] = key; var name = CallAim.LoadName(c, load);
+        if (lack is not null) return _loadTips[k] = name + "\n" + lack; if (!ship) return _loadTips[k] = name + "\n" + (ready > 0 ? Pick(ReadyWords, ready) : hangs is > 0 and < 255 ? Pick(Hangs, hangs) : Pick(ReadyWords, 0));
         return _loadTips[k] = !aim.HasShip ? name : $"{name}\n{Fallback.Price(aim.Ship.Cost)}\n{(why != "" && left <= 0 ? why : left > 0 ? "Ready in " + Clock(left) : "Ready")}";
     }
 

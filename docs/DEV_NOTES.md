@@ -29,10 +29,13 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - **`CallInfo.Left` shades the whole tile and `_callReady` refuses the whole row.** A wait for one choice inside a row travels another way.
 - **`recipes` are set with `Switch` (one for the building); `makes` are queued and repeated with `Make`.** An order's `what` is a place in one list or the other, and whatever asks a price by name (`RecipeIron`) must look in the right one.
 - **A call's place on the bar is not its row:** `CopyCallInfos` leaves hidden rows out. Send `CallInfo.Number`.
+- **A mark on the land drawn while a panel is open is cut off at that panel's edge** (`Ui._clip`): draw it before the first panel, or after `EndPanel`.
+- **The computer ship's research list is an order, and the next one blocks all after it** (`humanAi.research`, `HumanResearch`). A row taken out of `hidden` is learned from then on: list it only when the computer can use what it opens.
 - **Offline only:** the F12 panel. Never send thoughts online.
 - **New files the game opens** must be listed in `tools/release_needs.txt`, or the publish script can't notice they are missing. `assets/volumes` is not in git: the share has it.
 - **An aircraft is named by its Number** (1,000,000 and up, never used again), not by its place in the list. A body's Id can be that same number: read `Where` before `Within`, and never put an aircraft where a body's Id belongs.
 - **An online guest shows a frame in two ticks.** What is drawn between two ends in a tick (aircraft) must be carried part way in `RemoteWar.One`, as bodies are, or it goes back and jumps.
+- **A row of `makes` at our own building needs `card.make.<name>` at once:** `make_icons.py` stops for everybody until it is there. The ship's panel and the Make bar show every make of ours but `Made.Craft`.
 - **Who may make things is read from `also`,** not `at`: `HasLine` (`War/BattleSim.War.Muster.cs`) drops a `Make` at a building that no make names in its `also`, without a word.
 - **`Panels` in `NetHost.cs` runs to the last panel by name.** A new one is never sent until that end is moved; the same for asks and `AskMore.Last`.
 
