@@ -66,6 +66,7 @@ public sealed partial class AirPart : ILivePart
             f.Here = true; f.SpeedWas = f.V.Speed; if (f.V.Load != v.Load || v.Doing is CraftDoing.Parked or CraftDoing.Readying or CraftDoing.Landed) f.Let = 0; if (v.Boxes < f.Boxes) f.Clinker = 1; f.Boxes = v.Boxes; f.V = v;
             f.AX = f.BX; f.AY = f.BY; f.AZ = f.BZ; f.YawA = f.YawB; f.NoseA = f.NoseB; f.RollA = f.RollB; f.UpA = f.UpB; f.BX = v.ToX; f.BY = v.ToY - TallOf(c, v.Kind) / 2; f.BZ = v.ToZ; f.YawB = v.Yaw; f.NoseB = v.Nose; f.RollB = v.Roll;
             f.Low = Wheeled(v.Doing) && f.BY - c.Sim.Ground(f.BX, f.BZ) < 0.3f; f.UpB = f.Low ? UpAt(c, f.BX, f.BZ) : Vector3.UnitY;
+            var high = f.BY - c.Sim.Ground(f.BX, f.BZ); if (high < 3) f.BY += (Dirtside.Ground.StripGround.Now?.Lift(f.BX, f.BZ) ?? 0) * Math.Clamp(1 - high / 3, 0, 1); // its wheels stand on the planks, not on the earth under them: eased in over its last 3 m down
         }
         for (var k = 0; k < Most; k++) if (_flown[k].Number != 0 && !_flown[k].Here) _flown[k] = default; // it is a wreck now, or out of sight: its smoke hangs on by itself (AirTrail)
         LetGo(c); _trail!.Tick(c, Look(c), Most, this); Wrecks(c, war); _begun = true;

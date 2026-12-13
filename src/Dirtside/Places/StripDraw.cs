@@ -1,0 +1,292 @@
+using System.Numerics;
+using System.Text.Json;
+using Dirtside.Ground;
+using Dirtside.Live;
+using Dirtside.Play;
+using Dirtside.Sim;
+using Dirtside.Sim.Battle;
+
+namespace Dirtside.Places;
+
+// v0.3.10 (v0310-picture, issue 89; plan 20, 4 and 8; the models are tools/blender/war/build_strip.py and build_hangar.py, docs/reports/v0310-art-field.md). What the rules say of our airstrips and hangars, drawn:
+// - A strip piece by piece (IWar.CopyStrips): ordered, its ghost; levelled earth; stone under the roller; planks going down one by one; laid. It lies on one sloping plane, so each piece is sheared along
+//   it (Cut.Z -1, place_common.glsl placeWorld). Bars at both ends, a lane beside it where a hangar stands, links from the lane to the strip.
+// - A piece with a hole in it, near the eye, as 30 cells of 6 m (a lane: 10). Which cells are holed is read from the ground itself, so the planks are torn where the crater is. No crater: the bugs have
+//   carried planks off. As it is mended the cells are patched one by one, and the patches stay.
+// - The crossing boards and their red lamps where an aircraft needs the strip (RedPieces); by night that part's own lamps.
+// - A hangar in its two building stages, whole, hurt, or burnt out; its apron, winches, a lamp for each bay, and its trolleys when near.
+// What stands on the floors and what may not grow there: Ground/StripGround.cs, made here. Nothing is made per frame; a new StripGround only when a strip or hangar changes.
+public sealed partial class PlacesPart
+{
+    private const int MostStrips = 8, MostHangars = 32, StripSides = StripGround.Sides, StripPieces = StripGround.Pieces; private const float StripCell = 6;
+
+    /// <summary>One piece of a strip or lane as the picture keeps it, a bit for each cell: Holes, those hit since it was last whole; Open, those with a hole in the ground now; Big, those all gone; Patched,
+    /// those once mended. Broken, Lifted: as it was when last looked at; Lifted: it was broken without a hole (planks carried off).</summary>
+    private struct DeckNow { public uint Holes, Open, Big, Patched; public bool Broken, Lifted; }
+
+    private bool _stripLoaded, _stripSaid; private readonly List<KindDraw> _stripKinds = []; private int _hangarKind = -1; private long _stripTick = long.MinValue, _deckAt = long.MinValue; private ulong _stripShape, _stripShapeWas, _stripMark;
+    private readonly KindDraw?[] _sWhole = new KindDraw?[4]; private KindDraw? _sEnd, _sEarth, _sStone, _sLaying, _sBroken, _sLifted, _sMended, _sLamp, _sCrossing, _sLane, _sLink, _sLink2, _sApron, _sApron2;
+    private KindDraw? _cWhole, _cHole, _cTorn, _cTornEnd, _cGone, _cMended, _cMended2, _cLifted, _cSide, _cSideHole; private KindDraw? _hWhole, _hHurt, _hBurnt, _hStage1, _hStage2, _hWinch, _hLamp, _tBombs, _tBig, _tCoal, _tBelts, _tRockets;
+    private readonly StripNow[] _strips = new StripNow[MostStrips]; private int _stripN; private readonly int[] _stripSlot = new int[MostStrips];
+    private readonly int[] _deckOf = new int[MostStrips]; private readonly Vector2[] _deckHome = new Vector2[MostStrips]; private readonly DeckNow[] _decks = new DeckNow[MostStrips * StripSides * StripPieces]; private readonly float[] _boards = new float[MostStrips * StripPieces];
+    private readonly HangarNow[] _hangars = new HangarNow[MostHangars]; private int _hangarN;
+    private readonly StripGround.Strip[] _floorStrips = new StripGround.Strip[MostStrips]; private readonly StripGround.Lot[] _floorLots = new StripGround.Lot[MostHangars]; private readonly uint[] _floorOpen = new uint[MostStrips * StripSides * StripPieces];
+    // The sockets, as the art wrote them in the files' heads; these numbers stand when a head has none.
+    private readonly Vector3[] _lampsAt = [new(-12.85f, 0.05f, 0), new(12.85f, 0.05f, 0)], _crossingAt = [new(-17.3f, 0, 6), new(17.3f, 0, 6)], _winchAt = [new(-7.3f, 0.12f, -7.6f), new(7.3f, 0.12f, -7.6f)], _bayLampAt = [new(-7.3f, 8.483f, 4.3f), new(7.3f, 8.483f, 4.3f)];
+    private readonly Vector3[] _trolleyAt = [new(-11.9f, 0.12f, 6.4f), new(-11.9f, 0.12f, 3.4f), new(11.9f, 0.12f, 6.4f), new(11.9f, 0.12f, 3.4f)];
+
+    private void LoadStrips(LiveContext c)
+    {
+        _stripLoaded = true; StripGround.Now = null; for (var i = 0; i < c.Sim.Kinds.Count; i++) if (c.Sim.Kinds[i].IsPlace && c.Sim.Kinds[i].Name == "hangar") _hangarKind = i;
+        KindDraw? Get(string n) { var k = Own(n); if (k is not null && !_stripKinds.Contains(k)) _stripKinds.Add(k); return k; }
+        for (var i = 0; i < 4; i++) _sWhole[i] = Get("strip_" + (char)('a' + i)); _sEnd = Get("strip_end"); _sEarth = Get("strip_earth"); _sStone = Get("strip_stone"); _sLaying = Get("strip_laying"); _sBroken = Get("strip_broken"); _sLifted = Get("strip_lifted"); _sMended = Get("strip_mended");
+        _sLamp = Get("strip_lamp"); _sCrossing = Get("strip_crossing"); _sLane = Get("strip_lane"); _sLink = Get("strip_link"); _sLink2 = Get("strip_link_2"); _sApron = Get("strip_apron"); _sApron2 = Get("strip_apron_2");
+        _cWhole = Get("strip_cell"); _cHole = Get("strip_cell_hole"); _cTorn = Get("strip_cell_torn"); _cTornEnd = Get("strip_cell_torn_end"); _cGone = Get("strip_cell_gone"); _cMended = Get("strip_cell_mended"); _cMended2 = Get("strip_cell_mended_2") ?? _cMended; _cLifted = Get("strip_cell_lifted"); _cSide = Get("strip_side"); _cSideHole = Get("strip_side_hole");
+        _hWhole = Get("hangar"); _hHurt = Get("hangar_hurt") ?? _hWhole; _hBurnt = Get("hangar_burnt"); _hStage1 = Get("hangar_stage_1"); _hStage2 = Get("hangar_stage_2"); _hWinch = Get("hangar_winch"); _hLamp = Get("hangar_lamp");
+        _tBombs = Get("hangar_trolley_bombs"); _tBig = Get("hangar_trolley_bigbomb"); _tCoal = Get("hangar_trolley_coal"); _tBelts = Get("hangar_trolley_belts"); _tRockets = Get("hangar_trolley_rockets");
+        Sockets("strip_a", ("lampsAt", _lampsAt), ("crossingAt", _crossingAt)); Sockets("hangar", ("winchAt", _winchAt), ("lampAt", _bayLampAt), ("trolleyAt", _trolleyAt));
+    }
+
+    /// <summary>Reads a file's sockets into the arrays, in the order they are written. A list of another length than expected is left alone.</summary>
+    private static void Sockets(string file, params (string Key, Vector3[] Into)[] wanted)
+    {
+        if (!PlaceModel.Exists(file)) return;
+        try
+        {
+            using var f = File.OpenRead(PlaceModel.PathOf(file)); var eight = new byte[8]; f.ReadExactly(eight); var n = BitConverter.ToInt32(eight, 4); if (n is <= 0 or > 1 << 20) return; var head = new byte[n]; f.ReadExactly(head); using var j = JsonDocument.Parse(head);
+            foreach (var p in j.RootElement.EnumerateObject()) foreach (var (key, into) in wanted)
+            {
+                if (p.Name != key) continue; var all = new List<float>(); void Walk(JsonElement e) { if (e.ValueKind == JsonValueKind.Array) foreach (var x in e.EnumerateArray()) Walk(x); else all.Add(e.GetSingle()); }
+                Walk(p.Value); if (all.Count == into.Length * 3) for (var i = 0; i < into.Length; i++) into[i] = new Vector3(all[i * 3], all[i * 3 + 1], all[i * 3 + 2]);
+            }
+        }
+        catch (Exception e) when (e is IOException or JsonException or InvalidOperationException or FormatException) { } // the numbers above stand
+    }
+
+    private static uint StripMix(uint h) { h ^= h >> 16; h *= 0x7feb352d; h ^= h >> 15; h *= 0x846ca68b; return h ^ h >> 16; }
+    /// <summary>A number that stays the same for a spot on the map, whatever its piece is called now.</summary>
+    private static uint SpotHash(double x, double z) => StripMix((uint)(int)Math.Round(x) * 73856093u ^ (uint)(int)Math.Round(z) * 19349663u);
+    private static float StripPlane(in StripNow s, float metre, float length) => s.Height + (s.ToHeight - s.Height) * metre / length;
+
+    // ---- What the rules say, once a tick
+
+    private void StripsTick(LiveContext c, BattleData d)
+    {
+        var tick = c.Sim.Tick; if (tick == _stripTick) return; var back = tick < _stripTick; var ticks = back ? 1 : Math.Min(tick - _stripTick, 64); _stripTick = tick;
+        if (back) { Array.Clear(_deckOf); Array.Clear(_decks); Array.Clear(_boards); _deckAt = long.MinValue; } // an older save: start again
+        _stripN = _war!.CopyStrips(_strips); _hangarN = _war.CopyHangars(_hangars); Span<bool> here = stackalloc bool[MostStrips];
+        for (var i = 0; i < _stripN; i++)
+        {
+            ref readonly var s = ref _strips[i]; var k = Array.IndexOf(_deckOf, s.Number); var home = new Vector2(s.X, s.Z);
+            if (k < 0) { for (k = 0; k < MostStrips && _deckOf[k] != 0; k++) { } if (k == MostStrips) { _stripSlot[i] = -1; continue; } FreeDeck(k); _deckOf[k] = s.Number; _deckHome[k] = home; }
+            else if (_deckHome[k] != home)
+            {
+                // It was made longer at its home end (or a bug player sees more of it): every piece has a new place in the row.
+                var by = (int)MathF.Round(Vector2.Dot(_deckHome[k] - home, new Vector2(MathF.Sin(s.Yaw), MathF.Cos(s.Yaw))) / MathF.Max(1, s.PieceLong)); _deckHome[k] = home; if (by != 0) { for (var l = 0; l < StripSides; l++) Shift(_decks.AsSpan((k * StripSides + l) * StripPieces, StripPieces), by); Shift(_boards.AsSpan(k * StripPieces, StripPieces), by); }
+            }
+            _stripSlot[i] = k; here[k] = true; var ease = 1 - MathF.Exp(-ticks / (0.25f * ISimView.TicksPerSecond)); for (var p = 0; p < StripPieces; p++) { ref var b = ref _boards[k * StripPieces + p]; b += ((s.RedPieces >> p & 1) - b) * ease; if (b < 0.001f) b = 0; }
+        }
+        for (var k = 0; k < MostStrips; k++) if (_deckOf[k] != 0 && !here[k]) FreeDeck(k); // it is gone, or out of a bug player's knowledge
+        var look = _deckAt == long.MinValue || tick - _deckAt >= ISimView.TicksPerSecond / 2; if (look) _deckAt = tick;
+        for (var i = 0; i < _stripN; i++) if (_stripSlot[i] >= 0) Decks(c, d, _strips[i], _stripSlot[i], look);
+        Floors(d);
+    }
+
+    /// <summary>A strip's slot, with all that is kept of its pieces, is free again.</summary>
+    private void FreeDeck(int k) { _deckOf[k] = 0; _deckHome[k] = default; Array.Clear(_decks, k * StripSides * StripPieces, StripSides * StripPieces); Array.Clear(_boards, k * StripPieces, StripPieces); }
+    private static void Shift<T>(Span<T> row, int by)
+    {
+        if (Math.Abs(by) >= row.Length) { row.Clear(); return; } if (by > 0) { row[..^by].CopyTo(row[by..]); row[..by].Clear(); } else { row[-by..].CopyTo(row); row[(row.Length + by)..].Clear(); }
+    }
+
+    /// <summary>The frame of a piece's floor: the strip's own (side 0), or its lane's (1 right, 2 left), whose +Z faces the strip. Middle, yaw, cells across and along.</summary>
+    private static (double X, double Z, float Y, float Yaw, int Nx, int Nz) DeckFrame(BattleData d, in StripNow s, int side, int p)
+    {
+        var (sin, cos) = MathF.SinCos(s.Yaw); var length = StripLong(s); var metre = (p + 0.5f) * s.PieceLong; var aside = side == 0 ? 0 : (d.Airstrip.Level / 2 + d.Hangar.Lane / 2) * (side == 1 ? 1 : -1);
+        return (s.X + sin * metre + cos * aside, s.Z + cos * metre - sin * aside, StripPlane(s, metre, length), s.Yaw + (side == 0 ? 0 : side == 1 ? -MathF.PI / 2 : MathF.PI / 2), side == 0 ? 6 : 5, side == 0 ? 5 : 2);
+    }
+    private static float StripLong(in StripNow s) { float dx = s.ToX - s.X, dz = s.ToZ - s.Z; return MathF.Max(1, MathF.Sqrt(dx * dx + dz * dz)); }
+    private static int StripCount(in StripNow s) => Math.Clamp((int)MathF.Round(StripLong(s) / MathF.Max(1, s.PieceLong)), 0, StripPieces);
+    private static float StripRise(in StripNow s) => (s.ToHeight - s.Height) / StripLong(s);
+
+    /// <summary>Each broken piece's holes, read from the ground: at once when it breaks, then twice a second (look). A crater that is filled leaves Holes as it was, so the picture knows what to patch.</summary>
+    private void Decks(LiveContext c, BattleData d, in StripNow s, int slot, bool look)
+    {
+        var n = StripCount(s);
+        for (var side = 0; side < StripSides; side++)
+        {
+            var there = side switch { 0 => s.Laid, 1 => s.Right, _ => s.Left }; var bad = side switch { 0 => s.Broken, 1 => s.RightHoles, _ => s.LeftHoles };
+            for (var p = 0; p < StripPieces; p++)
+            {
+                ref var k = ref _decks[(slot * StripSides + side) * StripPieces + p]; if (p >= n || (there >> p & 1) == 0) { k = default; continue; }
+                var (x, z, y, yaw, nx, nz) = DeckFrame(d, s, side, p);
+                if ((bad >> p & 1) == 0) { if (k.Broken) k = new DeckNow { Patched = k.Patched | k.Holes | (k.Lifted ? LiftedCells(x, z, nx, nz) : 0) }; continue; }
+                if (k.Broken && !look) continue; k.Broken = true; uint open = 0, big = 0; var (sin, cos) = MathF.SinCos(yaw); var (rx, rz) = Rises(StripRise(s), yaw - s.Yaw);
+                for (var i = 0; i < nx * nz; i++)
+                {
+                    float lx = (i % nx - (nx - 1) / 2f) * StripCell, lz = (i / nx - (nz - 1) / 2f) * StripCell; var low = 0;
+                    for (var q = 0; q < 5; q++)
+                    {
+                        float ax = lx + (q is 1 ? 1.8f : q is 2 ? -1.8f : 0), az = lz + (q is 3 ? 1.8f : q is 4 ? -1.8f : 0); if (y + ax * rx + az * rz - c.Sim.Ground(x + ax * cos + az * sin, z - ax * sin + az * cos) > 0.18f) low++;
+                    }
+                    if (low > 0) open |= 1u << i; if (low >= 4) big |= 1u << i;
+                }
+                k.Open = open; k.Big = big; k.Holes |= open; k.Patched &= ~open; k.Lifted = k.Holes == 0;
+            }
+        }
+    }
+
+    /// <summary>The cells whose planks the bugs carried off, where there is no hole: three of them, the same ones each time.</summary>
+    private static uint LiftedCells(double x, double z, int nx, int nz)
+    {
+        var h = SpotHash(x, z); var cells = 0u; var edge = nx == 6 ? 1 : 0; for (var i = 0; i < 3; i++) { h = StripMix(h + 77); cells |= 1u << (int)(h >> 8) % nz * nx + edge + (int)(h & 255) % (nx - edge * 2); } return cells;
+    }
+
+    /// <summary>The floors for what stands on them, and the bare ground for the trees: made again only when something of it changed.</summary>
+    private void Floors(BattleData d)
+    {
+        ulong mark = 17, trees = 17; int strips = 0, lots = 0; void Mark(ulong v) => mark = Dice.Mix(mark ^ v); void Tree(ulong v) { trees = Dice.Mix(trees ^ v); Mark(v); }
+        for (var i = 0; i < _stripN; i++)
+        {
+            if (_stripSlot[i] < 0) continue; ref readonly var s = ref _strips[i]; _floorStrips[strips] = new StripGround.Strip { X = s.X, Z = s.Z, DX = MathF.Sin(s.Yaw), DZ = MathF.Cos(s.Yaw), Long = StripLong(s), Piece = MathF.Max(1, s.PieceLong), Level = d.Airstrip.Level, Lane = d.Hangar.Lane, Levelled = s.Levelled, Stoned = s.Stoned, Laid = s.Laid, Right = s.Right, Left = s.Left };
+            Tree(BitConverter.SingleToUInt32Bits(s.X) | (ulong)BitConverter.SingleToUInt32Bits(s.Z) << 32); Tree(BitConverter.SingleToUInt32Bits(s.ToX) | (ulong)BitConverter.SingleToUInt32Bits(s.ToZ) << 32); Tree(s.Levelled); Tree(s.Right | (ulong)s.Left << 32); Mark(s.Stoned | (ulong)s.Laid << 32);
+            for (var p = 0; p < StripSides * StripPieces; p++) { var open = _decks[_stripSlot[i] * StripSides * StripPieces + p].Open; _floorOpen[strips * StripSides * StripPieces + p] = open; if (open != 0) Mark(open | (ulong)p << 32); }
+            strips++;
+        }
+        if (_hangarKind >= 0) for (var i = 0; i < _count && lots < MostHangars; i++)
+        {
+            ref readonly var v = ref _view[i]; if (v.Kind != _hangarKind || v.Built <= 0 || v.Health <= 0.001f && v.Built >= 1) continue; var floor = v.Built >= 0.5f;
+            _floorLots[lots++] = new StripGround.Lot { X = v.X, Z = v.Z, S = MathF.Sin(v.Yaw), C = MathF.Cos(v.Yaw), Deep = d.Hangar.Deep, Apron = d.Hangar.Apron, Floor = floor }; Mark((ulong)v.Id * 2 + (floor ? 1u : 0)); Tree(BitConverter.SingleToUInt32Bits((float)v.X) | (ulong)BitConverter.SingleToUInt32Bits((float)v.Z) << 32);
+        }
+        if (mark == _stripMark) return; _stripMark = mark; StripGround.Now = strips + lots == 0 ? null : new StripGround(_floorStrips.AsSpan(0, strips), _floorLots.AsSpan(0, lots), _floorOpen.AsSpan(0, strips * StripSides * StripPieces), trees);
+    }
+
+    // ---- The picture, each frame
+
+    private static (float X, float Z) Rises(float rise, float turned) { var (s, c) = MathF.SinCos(turned); return (-rise * s, rise * c); }
+
+    /// <summary>Adds one model of a strip or hangar, and notes it in the shape: when that differs from the last frame's, the kept shadows are drawn again.</summary>
+    private void Put(LiveContext c, KindDraw? k, in PlaceInstance item)
+    {
+        if (k is null) return; Add(k, item);
+        _stripShape = Dice.Mix(_stripShape ^ (uint)k.Index ^ (ulong)(uint)(int)Math.Round((item.Place.X + c.OriginX) * 8) << 32); _stripShape = Dice.Mix(_stripShape ^ (uint)(int)Math.Round((item.Place.Z + c.OriginZ) * 8) ^ (ulong)(uint)(int)(item.Place.W * 64) << 32); _stripShape = Dice.Mix(_stripShape ^ (uint)(int)(item.Place.Y * 32) ^ (ulong)(uint)(int)(item.State.X * 64) << 32);
+    }
+
+    /// <summary>A model on a strip's plane. turned: its yaw from the strip's. lamp: how bright its lamps are; red: they burn red.</summary>
+    private static PlaceInstance OnPlane(Vector3 at, float yaw, float turned, float rise, uint hash, float lamp = 0, float busy = 0, float full = 0, bool red = false)
+    {
+        var (rx, rz) = Rises(rise, turned); return new PlaceInstance { Place = new Vector4(at, yaw), State = new Vector4(1, 1, busy, full), Move = new Vector4(0, 0, (hash >> 8) / 16777216f, 0), Tint = Vector4.Zero, Light = new Vector4(lamp, 0, 1, 0), Cut = new Vector4(rx, rz, red ? -2 : -1, 0) };
+    }
+
+    private static Vector3 Local(Vector3 at, float yaw, float rx, float rz, Vector3 p) { var (s, c) = MathF.SinCos(yaw); return at + new Vector3(p.X * c + p.Z * s, p.Y + p.X * rx + p.Z * rz, -p.X * s + p.Z * c); }
+
+    /// <summary>Each frame, before the places: every strip.</summary>
+    private void Strips(LiveContext c, Vector3 eye, float dark)
+    {
+        _stripShape = 17; if (_war is null || (c.Sim as IChanging)?.Data is not { } d) return; if (!_stripLoaded) LoadStrips(c); StripsTick(c, d); var look = d.Look.Strip; var bugs = BugUi.Playing(c.Sim);
+        if (_stripN > 0 && _sWhole[0] is null && !_stripSaid) { _stripSaid = true; GameLog.Say(Area.Graphics, "The airstrip's models are missing: no strip is drawn"); }
+        for (var i = 0; i < _stripN; i++)
+        {
+            if (_stripSlot[i] < 0) continue; ref readonly var s = ref _strips[i]; var n = StripCount(s); var rise = StripRise(s); var slot = _stripSlot[i];
+            for (var p = 0; p < n; p++)
+            {
+                if ((s.Levelled >> p & 1) != 0) Piece(c, d, s, slot, p, n, rise, eye, look, dark, bugs);
+                for (var side = 1; side < StripSides; side++)
+                {
+                    if (((side == 1 ? s.Right : s.Left) >> p & 1) == 0) continue; var (x, z, y, yaw, nx, nz) = DeckFrame(d, s, side, p); var at = new Vector3((float)(x - c.OriginX), y, (float)(z - c.OriginZ)); ref readonly var k = ref _decks[(slot * StripSides + side) * StripPieces + p];
+                    if ((k.Broken || k.Patched != 0) && Vector3.Distance(eye, at) < look.Near && _cWhole is not null) Cells(c, at, yaw, yaw - s.Yaw, rise, nx, nz, k, s.Piece(p).Done, SpotHash(x, z));
+                    else Put(c, _sLane, OnPlane(at, yaw, yaw - s.Yaw, rise, SpotHash(x, z)));
+                }
+            }
+        }
+    }
+
+    /// <summary>One levelled piece, at whatever stage it is.</summary>
+    private void Piece(LiveContext c, BattleData d, in StripNow s, int slot, int p, int n, float rise, Vector3 eye, BattleData.StripLook look, float dark, bool bugs)
+    {
+        var (x, z, y, yaw, nx, nz) = DeckFrame(d, s, 0, p); var at = new Vector3((float)(x - c.OriginX), y, (float)(z - c.OriginZ)); var hash = SpotHash(x, z); var (stage, done) = s.Piece(p);
+        if ((s.Laid >> p & 1) == 0)
+        {
+            if ((s.Stoned >> p & 1) != 0) Put(c, _sLaying, OnPlane(at, yaw, 0, rise, hash, full: stage == 2 ? done : 0)); else Put(c, stage == 1 && done > 0 ? _sStone : _sEarth, OnPlane(at, yaw, 0, rise, hash)); return;
+        }
+        ref readonly var k = ref _decks[slot * StripSides * StripPieces + p]; var red = (s.RedPieces >> p & 1) != 0; var lamp = red ? Math.Clamp(dark * 3, 0, 1) : 0; // plan 20: by night only the part an aircraft needs is lit
+        if (k.Broken || k.Patched != 0)
+        {
+            if (Vector3.Distance(eye, at) < look.Near && _cWhole is not null)
+            {
+                Cells(c, at, yaw, 0, rise, nx, nz, k, done, hash); var (rx, rz) = Rises(rise, 0); foreach (var l in _lampsAt) Put(c, _sLamp, OnPlane(Local(at, yaw, rx, rz, l), yaw, 0, rise, hash, lamp));
+            }
+            else Put(c, !k.Broken ? _sMended : k.Holes != 0 ? _sBroken : _sLifted, OnPlane(at, yaw, 0, rise, hash, lamp));
+        }
+        else if (!bugs && (p == 0 || p == n - 1)) Put(c, _sEnd, p == 0 ? OnPlane(at, yaw, 0, rise, hash, lamp) : OnPlane(at, yaw + MathF.PI, MathF.PI, rise, hash, lamp)); // a bug player doesn't know where it ends
+        else Put(c, _sWhole[hash & 3], OnPlane(at, yaw, 0, rise, hash, lamp));
+        if (p == 0 && !bugs) { if ((s.Right & 1) != 0) Put(c, _sLink, OnPlane(at, yaw, 0, rise, hash)); if ((s.Left & 1) != 0) Put(c, _sLink2, OnPlane(at, yaw, 0, rise, hash)); }
+        var board = _boards[slot * StripPieces + p]; var (cx, cz) = Rises(rise, 0); foreach (var q in _crossingAt) Put(c, _sCrossing, OnPlane(Local(at, yaw, cx, cz, q), yaw, 0, rise, hash, red ? 1 : 0, board, red: true));
+    }
+
+    /// <summary>A hurt or patched floor, cell by cell. done: how far its mending is.</summary>
+    private void Cells(LiveContext c, Vector3 at, float yaw, float turned, float rise, int nx, int nz, in DeckNow k, float done, uint hash)
+    {
+        var edged = nx == 6; var (rx, rz) = Rises(rise, turned); var lifted = k.Broken && k.Lifted ? LiftedCells(at.X + c.OriginX, at.Z + c.OriginZ, nx, nz) : 0; var work = k.Broken ? k.Lifted ? lifted : k.Holes & ~k.Open : 0; var most = BitOperations.PopCount(work); var patched = 0; var gone = k.Open & k.Big;
+        for (var i = 0; i < nx * nz; i++)
+        {
+            int ix = i % nx, iz = i / nx; var bit = 1u << i; var cell = StripMix(hash + (uint)i * 131); var half = false; KindDraw? m;
+            if (edged && (ix == 0 || ix == nx - 1)) { m = (k.Open & bit) != 0 ? _cSideHole : _cSide; half = ix == 0; }
+            else if ((k.Open & bit) != 0) { if ((gone & bit) != 0) continue; /* the crater itself shows */ m = _cHole; }
+            else if ((work & bit) != 0) m = patched++ < (int)(done * most) ? (cell & 1) == 0 ? _cMended : _cMended2 : k.Lifted ? _cLifted : _cGone;
+            else if (iz + 1 < nz && (gone >> (i + nx) & 1) != 0) m = _cTorn;
+            else if (iz > 0 && (gone >> (i - nx) & 1) != 0) { m = _cTorn; half = true; }
+            else if (ix + 1 < nx && (gone >> (i + 1) & 1) != 0) m = _cTornEnd;
+            else if (ix > 0 && (gone >> (i - 1) & 1) != 0) { m = _cTornEnd; half = true; }
+            else m = (k.Patched & bit) != 0 ? (cell & 1) == 0 ? _cMended : _cMended2 : _cWhole;
+            var spot = Local(at, yaw, rx, rz, new Vector3((ix - (nx - 1) / 2f) * StripCell, 0, (iz - (nz - 1) / 2f) * StripCell)); var by = half ? MathF.PI : 0; Put(c, m, OnPlane(spot, yaw + by, turned + by, rise, cell));
+        }
+    }
+
+    /// <summary>A standing or rising hangar, with what belongs to it. False: this place isn't one, or its model is missing.</summary>
+    private bool Hangar(LiveContext c, in Held h, in PlaceView v, Vector3 eye, float dark, float lampsLit)
+    {
+        if (v.Kind != _hangarKind || _hWhole?.Model is not { } whole || (c.Sim as IChanging)?.Data is not { } d) return false; if (v.Built <= 0) return true; // only ordered: its ghost
+        var look = d.Look.Strip; var at = new Vector3((float)(v.X - c.OriginX), h.Y, (float)(v.Z - c.OriginZ)); var built = v.Built >= 1; var hurt = built && v.Health < look.Hurt; var theirs = v.Side == Side.Humans ? 0 : 1;
+        // Stage one rises over the first half of the work. Stage two holds all of stage one, so it starts at stage one's height.
+        var (model, rises) = built ? (hurt ? _hHurt : _hWhole, 1f) : v.Built < 0.5f ? (_hStage1, v.Built * 2) : (_hStage2, 0.4f + 0.6f * (v.Built * 2 - 1)); var busy = float.Lerp(h.OldBusy, h.Busy, c.Between); var works = built && v.Health > 0.25f ? 1f : 0f;
+        Put(c, model ?? _hWhole, new PlaceInstance { Place = new Vector4(at, v.Yaw), State = new Vector4(rises, MathF.Max(v.Health, 0.5f) /* the hurt model is the damage: not broken up by the shader too */, busy, float.Lerp(h.OldFull, h.Full, c.Between)), Move = new Vector4(0, 0, h.Seed, 0), Tint = Vector4.Zero, Light = new Vector4((0.5f + 0.5f * busy) * works, 0, 1, 0), Cut = new Vector4(0, 0, 0, theirs) });
+        var (yaw, seed) = (v.Yaw, h.Seed); PlaceInstance Thing(Vector3 p, float light = 0, float full = 1) => new() { Place = new Vector4(Local(at, yaw, 0, 0, p), yaw), State = new Vector4(1, 1, 0, full), Move = new Vector4(0, 0, seed, 0), Tint = Vector4.Zero, Light = new Vector4(light, 0, 1, 0), Cut = new Vector4(0, 0, 0, theirs) };
+        if (v.Built >= 0.5f) Put(c, OnRight(v) ? _sApron2 : _sApron, Thing(new Vector3(0, 0, (d.Hangar.Deep + d.Hangar.Apron) / 2))); if (!built) return true;
+        if (v.Health is > 0.02f and < 0.5f) Ask(Local(at, v.Yaw, 0, 0, (whole.Min + whole.Max) * 0.5f), 0.9f, 0.9f - v.Health, h.Seed + 0.77f, 1f, v.Id);
+        if (works > 0 && lampsLit > 0.01f && v.Side != Side.Bugs) foreach (var q in whole.Lights) if (q.Always >= 0.05f) _lights.Add((Local(at, v.Yaw, 0, 0, q.At), q.Strength * MathF.Max(q.Always, busy) * lampsLit, q.Radius, LightLamp));
+        var now = default(HangarNow); for (var i = 0; i < _hangarN; i++) if (_hangars[i].Number == v.Id) now = _hangars[i]; var near = Vector3.Distance(eye, at) < look.Trolleys; var blink = MathF.Sin((float)(c.Sim.Tick + c.Between) / ISimView.TicksPerSecond * MathF.Tau * 0.75f) > 0;
+        for (var b = 0; b < 2; b++)
+        {
+            var bay = b == 0 ? now.Left : now.Right; Put(c, _hWinch, Thing(_winchAt[b])); Put(c, _hLamp, Thing(_bayLampAt[b], now.Number == 0 ? 0 : bay.State switch { BayState.Ready => 1, BayState.Loading => blink ? 1 : 0, _ => 0 })); if (!near || now.Number == 0 || bay.State is BayState.Empty or BayState.Building) continue;
+            var load = bay.Load switch { CraftLoad.Bombs or CraftLoad.SmallBombs or CraftLoad.FireBombs or CraftLoad.Smoke => _tBombs, CraftLoad.BigBomb => _tBig, CraftLoad.Rockets => _tRockets, _ => _tBelts }; Put(c, load, Thing(_trolleyAt[b * 2])); Put(c, _tCoal, Thing(_trolleyAt[b * 2 + 1]));
+        }
+        return true;
+    }
+
+    /// <summary>Whether a hangar stands on the right of its strip (looking from the home end): its apron's lines curve toward home.</summary>
+    private bool OnRight(in PlaceView v)
+    {
+        var best = float.MaxValue; var right = true; for (var i = 0; i < _stripN; i++)
+        {
+            ref readonly var s = ref _strips[i]; var (sin, cos) = MathF.SinCos(s.Yaw); float dx = (float)(v.X - s.X), dz = (float)(v.Z - s.Z), along = dx * sin + dz * cos, aside = dx * cos - dz * sin; var off = MathF.Abs(aside) + MathF.Max(0, -along) + MathF.Max(0, along - StripLong(s)); if (off < best) { best = off; right = aside > 0; }
+        }
+        return right;
+    }
+
+    /// <summary>After the places: if a strip or hangar looks different from the last frame, the shadows kept of them are wrong.</summary>
+    private void StripsSettle() { if (_stripShape == _stripShapeWas) return; _stripShapeWas = _stripShape; foreach (var k in _stripKinds) k.StillChanged = true; }
+
+    /// <summary>The pieces ordered and not yet levelled, as ghosts of the finished strip (the person who plays the humans only).</summary>
+    private void StripGhosts(LiveContext c, GhostBatch batch, Vector4 tint)
+    {
+        if (_stripN == 0 || _sWhole[0] is not { Model: { } m } k || BugUi.Playing(c.Sim) || (c.Sim as IChanging)?.Data is not { } d) return; if (k.Ghost < 0) k.Ghost = _ghosts!.Add(m);
+        for (var i = 0; i < _stripN; i++)
+        {
+            ref readonly var s = ref _strips[i]; var n = StripCount(s); for (var p = 0; p < n; p++)
+            {
+                if ((s.Levelled >> p & 1) != 0) continue; var (x, z, y, yaw, _, _) = DeckFrame(d, s, 0, p); batch.Add(k.Ghost, new GhostModelItem { Place = new Vector4((float)(x - c.OriginX), MathF.Max(y, c.Sim.Ground(x, z)), (float)(z - c.OriginZ), yaw), Tint = tint, Info = new Vector4(0, m.Max.Y, (SpotHash(x, z) >> 8) / 16777216f, 1) });
+            }
+        }
+    }
+}

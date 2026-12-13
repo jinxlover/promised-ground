@@ -28,7 +28,7 @@ layout(location = 7) in vec4 iState;   // built, health, busy, full
 layout(location = 8) in vec4 iMove;    // phase, previous phase, seed, first part
 layout(location = 9) in vec4 iTint;    // what it holds: rgb, w height of the place (m)
 layout(location = 10) in vec4 iLight;  // x its lamps (0..1), y its fires (0..1), z size (1 as built), w 0 ours, 1 grown (a bug work), 2 a vent's glow (GrownLook)
-layout(location = 11) in vec4 iCut;    // v0.1.2 (cutaway W3): x the cut's height (its own metres), y the dithered band, z 1 cut away (0: whole), w -
+layout(location = 11) in vec4 iCut;    // v0.1.2 (cutaway W3): x the cut's height (its own metres), y the dithered band, z 1 cut away (0: whole; v0.3.10: -1 or -2 sloped, x and y its rise a metre along its own x and z; -2 red lamps), w -
 
 mat3 yawMatrix(float a) { float s = sin(a), c = cos(a); return mat3(vec3(c, 0, -s), vec3(0, 1, 0), vec3(s, 0, c)); }
 
@@ -70,7 +70,11 @@ vec3 movePart(vec3 p, uint part, float stepAt, float phase, float busy, float fu
     return p + k * amp * busy; // 8: opens with Busy
 }
 
-vec3 placeWorld(vec3 local) { return iPlace.xyz + yawMatrix(iPlace.w) * (local * iLight.z); }
+vec3 placeWorld(vec3 local)
+{
+    vec3 p = local * iLight.z; if (iCut.z < -0.5) p.y += dot(p.xz, iCut.xy); // v0.3.10 (v0310-picture): a piece of an airstrip lies along its slope (PlacePass.AddRays does the same)
+    return iPlace.xyz + yawMatrix(iPlace.w) * p;
+}
 // Foundations: what stands on the ground at y 0 reaches down into it, so slopes never show a gap. Not grown works (v0.1.1, bugwire W2): they are made
 // sitting in the land as the rules leave it (a heap's skirts, a crater's floor, a dig's cut go below their middle by design), nor the glow pieces.
 vec3 founded(vec3 p) { if (p.y < 0.004 && inWhat.y == 0u && iLight.w < 0.5) p.y -= 1.2; return p; }

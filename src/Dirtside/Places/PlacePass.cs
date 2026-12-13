@@ -24,7 +24,8 @@ public struct PlaceInstance
     /// <summary>Lamps, fires, 0..1; z size (1 as built).</summary>
     public Vector4 Light;
     /// <summary>v0.1.2 (cutaway W3, <see cref="CutAway"/>): x the cut's height in its own metres, y the dithered band, z 1 cut away; all 0 (the default): whole.
-    /// Only the camera's passes cut; the shadows keep the whole building.</summary>
+    /// Only the camera's passes cut; the shadows keep the whole building. v0.3.10 (v0310-picture, StripDraw): z -1 or -2: it lies on a slope instead, x and y the rise a metre along its
+    /// own x and z; -2: its lamps burn red.</summary>
     public Vector4 Cut;
 }
 
@@ -172,6 +173,7 @@ public sealed unsafe class PlacePass : IDepthCaster, IOpaquePass, Dirtside.Rende
                 ref var t = ref k.Items[i]; if (t.State.X < 0.35f || t.Light.Z < 0.01f || !scene.InRange(k.Points[i], k.Radius * t.Light.Z)) continue;
                 var slot = scene.Reserve(1, out var custom); if (slot.IsEmpty) return;
                 slot[0] = Dirtside.Render.Rt.RtInstance.MakeYaw(address, new Vector3(t.Place.X, t.Place.Y, t.Place.Z), t.Place.W, new Vector3(t.Light.Z), t.Cut.Z > 0.5f ? Dirtside.Render.Rt.RayScene.CutAway : still, custom);
+                if (t.Cut.Z < -0.5f) { slot[0].Transform[4] += t.Cut.X * t.Light.Z; slot[0].Transform[6] += t.Cut.Y * t.Light.Z; } // v0.3.10 (v0310-picture): sloped, as placeWorld does
                 scene.Colours(custom, 1)[0] = Dirtside.Render.Rt.RayScene.Pack(k.RayTone, RayGlow(t)); // RT T5: its kind's tone, and its fires glow
             }
         }

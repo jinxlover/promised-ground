@@ -118,7 +118,7 @@ public sealed partial class AirPart
         {
             ref readonly var w = ref _all[i]; if (w.Kind is < WreckKind.Sparrow or > WreckKind.LifterMach1) continue; var k = 0; while (k < _wreckN && _wrecks[k].Number != w.Number) k++;
             if (k == _wreckN) { if (k == _wrecks.Length) continue; _wrecks[_wreckN++] = new Lying { Number = w.Number, Since = _begun ? c.TickTime : double.NegativeInfinity }; }
-            ref var o = ref _wrecks[k]; o.Here = true; o.V = w; o.Y = c.Sim.Ground(w.X, w.Z); o.Up = UpAt(c, w.X, w.Z);
+            ref var o = ref _wrecks[k]; o.Here = true; o.V = w; o.Y = c.Sim.Ground(w.X, w.Z) + (Dirtside.Ground.StripGround.Now?.Lift(w.X, w.Z) ?? 0); o.Up = UpAt(c, w.X, w.Z);
         }
         var keep = 0; for (var k = 0; k < _wreckN; k++) if (_wrecks[k].Here) _wrecks[keep++] = _wrecks[k]; _wreckN = keep;
     }

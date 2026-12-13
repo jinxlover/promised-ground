@@ -201,13 +201,14 @@ void main()
     if (inside || glass || fire) lightingSunOcclusion = 1.0;
     vec3 result = shade(s, worldPosition);
     // Light it gives, and its own light on its own walls (baked into colour.r by the builder).
-    if (glass) result += mix(c.rgb, vec3(0.7, 0.5, 0.3), 0.35) * vec3(1.0, 0.58, 0.22) * c.a * lampOn * mix(0.45, 1.0, placeNoise(local * 0.9 + light.z * 9.0)) * 4.6 * flicker;
+    vec3 lampGlass = cut.z < -1.5 ? vec3(1.0, 0.05, 0.02) : vec3(1.0, 0.58, 0.22), lampGlow = cut.z < -1.5 ? vec3(1.0, 0.06, 0.03) : LAMP; // v0.3.10 (v0310-picture): an airstrip's crossing lamp burns red
+    if (glass) result += mix(c.rgb, vec3(0.7, 0.5, 0.3), 0.35) * lampGlass * c.a * lampOn * mix(0.45, 1.0, placeNoise(local * 0.9 + light.z * 9.0)) * 4.6 * flicker;
     if (fire)
     {
         float burn = placeNoise(vec3(local.xz * 2.2 + local.y * vec2(1.3, -1.7), pc.misc.x * 1.7)) * 0.6 + placeNoise(vec3(local.xz * 6.0 - local.y, pc.misc.x * 3.1)) * 0.4;
         result += mix(FIRE * 0.6, vec3(1.0, 0.62, 0.26), smoothstep(0.35, 1.0, c.a)) * c.a * (0.5 + burn) * (0.08 + 3.6 * fireOn);
     }
-    result += albedo * mix(LAMP, FIRE, light.y * 0.6) * colour.r * max(lampOn, fireOn) * 7.0 * flicker * d.b;
+    result += albedo * mix(lampGlow, FIRE, light.y * 0.6) * colour.r * max(lampOn, fireOn) * 7.0 * flicker * d.b;
     // v0.1.3 (look, playtest #8/#32): our buildings stay readable at night (not the bug works).
     if (!isGrown && (cut.w < 0.5 || cut.w > 1.5)) result += oursAtNight(s.albedo, n, worldPosition, frame.nightSeen.z, frame.nightSeen.y * 0.35); // cut.w 1: theirs (PlacesPart); v0.3.5: 2 ours, charred
     outColour = vec4(result, 1.0);
