@@ -3,7 +3,8 @@ using System.Numerics;
 namespace Dirtside.Sim.Battle;
 
 // v0.3.10 (v0310-lift, issue 82; docs/v0310/20-aircraft-plan.md 2.3): the machine gun at each side door of a Lifter Mach 1. They fire only while it stands with its doors open or hangs over its ropes, each at the nearest bug on its
-// own side that comes within lifting.gunReach; never on its way, so a lifter is no gunship. The two who fire them fly the aircraft: they are no bodies, so nobody earns anything, as with a mine. A round is the men's own machine
+// own side that comes within lifting.gunReach; never on its way, so a lifter is no gunship. The two who fire them fly the aircraft: they are no bodies, so nobody earns anything, as with a mine, and what they fire names the aircraft's Number below nought (as
+// strike's and cover's do; BattleSim.War.Sight.cs, Hides, keeps that from bugs who don't watch the place). A round is the men's own machine
 // gun's (weapons.json gun). One thread. Nothing is made.
 public sealed partial class BattleSim
 {
@@ -36,7 +37,7 @@ public sealed partial class BattleSim
     {
         if (at == 0 || SlotOf(at - 1) is not (var t and >= 0) || !_b[t].Able) return; ref readonly var s = ref _s[t]; var from = OnField(c, GunF, side * GunOut); var high = HullHigh(c, GunF, side * GunOut, GunU); var w = _d.Gun; float y = (s.Foot + s.Head) / 2, dx = s.X - from.X, dz = s.Z - from.Y; var far = MathF.Sqrt(dx * dx + dz * dz + (y - high) * (y - high)); if (far < 0.5f) return;
         var hits = _dice.Chance(Math.Clamp(1.05f - far / MathF.Max(10, _d.Lifting.GunReach), 0.15f, 0.9f)); var dir = new Vector3(dx, y - high, dz) / far; if (!hits) dir = Vector3.Normalize(dir + new Vector3(_dice.Range(-0.03f, 0.03f), _dice.Range(-0.03f, 0.01f), _dice.Range(-0.03f, 0.03f))); var lift = high - _g.Drawn(from.X, from.Y); var moment = _dice.Unit() * 0.9f; var what = WeaponWhat(Role.Gunner);
-        var ends = hits ? far : dir.Y < -0.01f ? MathF.Min(far * 1.6f, (high - _g.Drawn(s.X, s.Z)) / -dir.Y) : far * 1.6f; _h.Add(new Happening(HappeningKind.Shot, moment, -1, hits ? _b[t].Id : -1, what, from.X, from.Y, lift, dir, w.Calibre)); _h.Add(new Happening(HappeningKind.Bolt, moment, -1, hits ? _b[t].Id : -1, what, from.X, from.Y, lift, dir * ends, ends)); Tally.Shots++; Fought(from.X, from.Y);
+        var ends = hits ? far : dir.Y < -0.01f ? MathF.Min(far * 1.6f, (high - _g.Drawn(s.X, s.Z)) / -dir.Y) : far * 1.6f; _h.Add(new Happening(HappeningKind.Shot, moment, -c.Number, hits ? _b[t].Id : -1, what, from.X, from.Y, lift, dir, w.Calibre)); _h.Add(new Happening(HappeningKind.Bolt, moment, -c.Number, hits ? _b[t].Id : -1, what, from.X, from.Y, lift, dir * ends, ends)); Tally.Shots++; Fought(from.X, from.Y);
         c.GunYaw = Angle(c.Yaw, MathF.Atan2(dir.X, dir.Z)); c.GunPitch = MathF.Asin(Math.Clamp(dir.Y, -1, 1)); if (!hits) return; var f = default(Fx); f.Kind = FxKind.Round; f.A = 0; f.B = t; f.X = s.X; f.Z = s.Z; f.Y = MathF.Max(0.2f, y - _g.Drawn(s.X, s.Z)); f.DX = dir.X; f.DY = dir.Y; f.DZ = dir.Z; f.P = w.Pen; f.Q = w.Damage; f.At = moment; Round(f, what, false);
     }
 }

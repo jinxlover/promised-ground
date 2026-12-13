@@ -26,7 +26,7 @@ internal struct CraftSlot
     // ---- issue 102: what it was told to do, for the view (CraftView). Strike, cover, lift, medics' lifter and asks fill these; HomeCraft and FreeCraft empty them.
     /// <summary>Task, where, and how far round; TaskSquad1: the squad it is for, + 1 (0 none). Call: the Serial of the call it flies (0 none).</summary>
     public CraftTask Task; public float TaskX, TaskZ, TaskToX, TaskToZ, TaskReach; public int TaskSquad1, Call;
-    /// <summary>Ropes: they hang out. GunYaw, GunPitch: where its gun points, from its own nose (radians).</summary>
+    /// <summary>Ropes: its men go down by rope (they hang out while Doing is Ropes). GunYaw, GunPitch: where its gun points, from its own nose (radians).</summary>
     public bool Ropes; public float GunYaw, GunPitch;
     /// <summary>v0310-rocket-bug: it breaks away from a dart along BreakYaw, until this tick at least (0: it doesn't).</summary>
     public int Breaks; public float BreakYaw;

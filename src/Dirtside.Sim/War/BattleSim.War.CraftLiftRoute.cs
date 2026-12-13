@@ -36,7 +36,14 @@ public sealed partial class BattleSim
     private byte LiftCrates(int craft, out float hook) { var t = TripOfCraft(craft); hook = t < 0 ? 0 : _trips[t].Hook; return t < 0 ? (byte)0 : (byte)Math.Clamp(_trips[t].Crates, 0, 255); }
 
     /// <summary>What is in its crates goes back to our stores.</summary>
-    private void CratesBack(ref TripSlot p, Structure? near) { if (p.Crates > 0) PayBack(Side.Humans, new Cost(0, 0, 0, 0, Rockets: p.Rockets, Cartridges: p.Cartridges, Shells: p.Shells), 1, near); p.Crates = p.Cartridges = p.Shells = p.Rockets = 0; }
+    private void CratesBack(ref TripSlot p, Structure? near)
+    {
+        var from = near ?? _w!.Ship; Back(Good.Cartridges, p.Cartridges); Back(Good.Shells, p.Shells); Back(Good.Rockets, p.Rockets); p.Crates = p.Cartridges = p.Shells = p.Rockets = 0;
+        void Back(Good g, int left) // as PayBack, but what finds no room lies in a pile: nothing is lost
+        {
+            if (left <= 0) return; _w!.Out[(int)Side.Humans, (int)g] -= left; while (left > 0 && HomeFor(from, g, false) is { } to) { var put = Math.Min(left, RoomFor(to, g)); if (put <= 0) break; to.Has[(int)g] += put; to.Version++; left -= put; } if (left > 0) { var (x, z) = DoorOf(from); SetDown(x, z, g, left); }
+        }
+    }
     /// <summary>Another trip of the player's has its lifter, which stands in its bay: the route waits for it, or for another.</summary>
     private void RouteLetsGo(int t) { ref var p = ref _trips[t]; if (CraftAt(p.Craft) is var k and >= 0) { CratesBack(ref p, Find(_craft[k].Hangar)); NoTask(ref _craft[k]); } p.Craft = 0; TripGoes(ref p, TripStage.Waits, _tick * Dt); }
     private void RouteStops(int t) { ref var p = ref _trips[t]; p.Ends = true; if (p.Stage == TripStage.Waits) { RouteLetsGo(t); p = default; } } // anywhere else it comes home first
@@ -49,6 +56,7 @@ public sealed partial class BattleSim
             if ((_tick + t) % 20 != 0) return; if (p.Ends || Lifters() == 0) { p = default; return; } k = FreeLifter(p.X, p.Z, true); if (k < 0) return; p.Craft = _craft[k].Number; p.FromX = _craft[k].X; p.FromZ = _craft[k].Z; TripGoes(ref p, TripStage.Waits, now); TripTask(ref _craft[k], p); return;
         }
         ref var c = ref _craft[k]; if (c.Home && p.Stage != TripStage.Back) { if (c.Why == CraftWhy.Told) p.Ends = true; p.NextAt = now + _d.Lifting.RouteAgain; p.Hook = 0; TripGoes(ref p, TripStage.Back, now); }
+        if (p.Ends && p.Stage == TripStage.Waits && !Aloft(c)) { CratesBack(ref p, Find(c.Hangar)); NoTask(ref c); p = default; return; }
         switch (p.Stage)
         {
             case TripStage.Waits: AtHome(t, k, now); return;
@@ -66,7 +74,7 @@ public sealed partial class BattleSim
             case TripStage.Unloads: Unloads(t, k, now); return;
             case TripStage.Back:
                 if (Aloft(c)) { if (c.Task == CraftTask.None) TripTask(ref c, p); return; } if (AboardCraft(c.Number, out _) > 0) { TripGoes(ref p, TripStage.Unloads, now); return; }
-                NoTask(ref c); if (p.Ends) { CratesBack(ref p, Find(c.Hangar)); p = default; return; } TripGoes(ref p, TripStage.Waits, now); return; // the hangar draws it in now (BaysGiven)
+                NoTask(ref c); TripGoes(ref p, TripStage.Waits, now); return; // the hangar draws it in now (BaysGiven)
             default: TripGoes(ref p, TripStage.Waits, now); return;
         }
     }
@@ -161,16 +169,16 @@ public sealed partial class BattleSim
     /// <summary>Bears, at the ramp: the man medic i carries goes aboard the lifter in place k. False: not yet (it isn't down, or its doors are shut).</summary>
     private bool WoundedIn(int i, int k)
     {
-        if (!RampOpen(k, false)) return false; ref var c = ref _craft[k]; var v = _b[i].Carries; if ((uint)v >= (uint)_tripMan.Length) return false; Span<bool> has = stackalloc bool[4]; has.Clear(); for (var j = 0; j < FirstBug; j++) if (_b[j].Where == WhereIs.Aircraft && _b[j].Within == c.Number && _b[j].Port is >= RackSeat and < RackSeat + 4) has[_b[j].Port - RackSeat] = true;
-        var seat = -1; for (var n = 0; n < Math.Min(4, _d.Lifting.Stretchers) && seat < 0; n++) if (!has[n]) seat = RackSeat + n; if (seat < 0) seat = FreeSeat(c.Number); if (seat < 0) return false; Put(i); ref var s = ref _b[v]; var q = (uint)s.Group < (uint)Infantry ? _squads[s.Group] : null; var was = q?.InCraft ?? 0;
-        if (!BoardCraft(v, k, seat)) return false; if (q is not null && was == 0) q.InCraft = 0; _tripMan[v] = new TripMan { Does = TripDoes.RollsIn, F = RampEnd - 1.2f, U = 0.15f }; return true; // only he is taken: his squad stays where it is
+        if (!RampOpen(k, false)) return false; ref var c = ref _craft[k]; var v = _b[i].Carries; if ((uint)v >= (uint)_tripMan.Length) return false; if ((uint)_b[v].Group >= (uint)Infantry) return true; /* one of the colony's people has no seat kept for him: he is laid down here, and carried to a bed on foot */ Span<bool> has = stackalloc bool[4]; has.Clear(); for (var j = 0; j < FirstBug; j++) if (_b[j].Where == WhereIs.Aircraft && _b[j].Within == c.Number && _b[j].Port is >= RackSeat and < RackSeat + 4) has[_b[j].Port - RackSeat] = true;
+        var seat = -1; for (var n = 0; n < Math.Min(4, _d.Lifting.Stretchers) && seat < 0; n++) if (!has[n]) seat = RackSeat + n; if (seat < 0) seat = FreeSeat(c.Number); if (seat < 0) return false; Put(i); var q = _squads[_b[v].Group]; var was = q.InCraft;
+        if (!BoardCraft(v, k, seat)) return false; q.InCraft = was; _tripMan[v] = new TripMan { Does = TripDoes.RollsIn, F = RampEnd - 1.2f, U = 0.15f }; return true; // only he is taken: his squad stays where it is
     }
 
     // ---- Wounded out, and in to the ship's bay
 
     private void Unloads(int t, int k, float now)
     {
-        ref var p = ref _trips[t]; ref var c = ref _craft[k]; if (Aloft(c)) { if (c.Aim != CraftAim.Land) TripGoes(ref p, TripStage.Brings, now); return; } if (p.Second) { if (DoorsShut(ref c)) { LeavesFor(k, CraftWhy.None); TripGoes(ref p, TripStage.Back, now); } return; } if (!DoorsOpen(ref p, ref c, now)) return;
+        ref var p = ref _trips[t]; ref var c = ref _craft[k]; if (Aloft(c)) { if (c.Aim != CraftAim.Land) TripGoes(ref p, TripStage.Brings, now); return; } if (p.Second) { if (!DoorsShut(ref c)) return; if (HangarAt(c.Hangar) is var h and >= 0 && Dist(c.X, c.Z, _hangars[h].X, _hangars[h].Z) < _d.Hangar.Deep + _d.Hangar.Apron) { NoTask(ref c); TripGoes(ref p, TripStage.Waits, now); return; } LeavesFor(k, CraftWhy.None); TripGoes(ref p, TripStage.Back, now); return; } if (!DoorsOpen(ref p, ref c, now)) return;
         var left = false; var rolls = false; Span<Vector3> path = stackalloc Vector3[5]; var long2 = PathLong(path[..PathRack(0, path)]); for (var i = 0; i < FirstBug && i < _tripMan.Length; i++)
         {
             ref var b = ref _b[i]; if (b.Where != WhereIs.Aircraft || b.Within != c.Number || b.Act == Act.Dead || FliesHer(b)) continue; ref var m = ref _tripMan[i]; left = true; if (m.Does != TripDoes.RollsOut) continue; rolls = true; if (m.T * RollPace < long2) continue;

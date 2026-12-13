@@ -197,7 +197,7 @@
     "item_smoke_tin": {"many": "smoke tin", "one": "smoke tin", "tab": "Soldiers"},
     "item_flare": {"many": "flare", "one": "flare", "tab": "Soldiers"},
     "orbital": {"many": "orbital shelling", "one": "orbital shelling", "tab": "Artillery"}, "bombing": {"many": "bombing run", "one": "bombing run", "tab": "Artillery"},
-    "ammo_drop": {"many": "ammunition drop", "one": "ammunition drop", "tab": "Artillery"}, "weapon_drop": {"many": "weapon drop", "one": "weapon drop", "tab": "Artillery"},
+    "ammo_drop": {"many": "ammunition drop", "one": "ammunition drop", "tab": "Artillery"}, "weapon_drop": {"many": "weapon drop", "one": "weapon drop", "tab": "Artillery"}, "lift": {"many": "lift", "one": "lift", "tab": "Artillery"},
     "item_charge": {"many": "charge", "one": "charge", "tab": "Soldiers"},
     "item_med_kit": {"many": "med kit", "one": "med kit", "tab": "Soldiers"},
     "item_shovel": {"many": "entrenching tool", "one": "entrenching tool", "tab": "Soldiers"},

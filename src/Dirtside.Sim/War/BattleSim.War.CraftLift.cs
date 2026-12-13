@@ -38,10 +38,14 @@ public sealed partial class BattleSim
     private int TripOfCraft(int craft) { if (craft > 0) for (var t = 0; t < _trips.Length; t++) if (_trips[t].Number != 0 && _trips[t].Craft == craft) return t; return -1; }
     private static void TripGoes(ref TripSlot p, TripStage stage, float now) { p.Stage = stage; p.Since = now; p.Held = p.Opened = 0; p.Second = false; p.Way0 = p.Way1 = p.Way2 = p.Way3 = 0; }
 
-    // ---- Asked and given (BattleSim.War.Overhead.cs asks these two before anything else of a call of kind Lift)
+    // ---- Asked and given. Strike's hooks in BattleSim.War.Overhead.cs, which is strike's file: a Lift never has a place among the ship's calls
+
+    partial void LiftGuess(in Told o, BattleData.CallData r, ref CallGuess g) => g = TripGuess(o, r);
+    partial void LiftGiven(in Told o, BattleData.CallData r, ref string why) => why = TripGiven(o, r);
+    partial void LiftWhy(ref string why) { if (Lifters() == 0) why = LiftNone2; }
 
     /// <summary>GuessCall: what this Lift would do. It can be given while every lifter is busy: they are fetched when one is free.</summary>
-    private CallGuess LiftGuess(in Told o, BattleData.CallData r)
+    private CallGuess TripGuess(in Told o, BattleData.CallData r)
     {
         static CallGuess No(string why) => new(false, why, -1, 0, 0, 0);
         if (_w is null) return No(CallOnlyWar); if (BugEyes) return No(CallNotOurs); if (o.Dir > 1 || !r.CanCall) return No(CallUnknown); if (!Unlocked(r.Needs)) return No(CallNeedsResearch); if (LifterRow is not { } a || Lifters() == 0) return No(LiftNone2);
@@ -53,9 +57,9 @@ public sealed partial class BattleSim
     }
 
     /// <summary>CallGiven: "" and the trips are in the list; or why not.</summary>
-    private string LiftGiven(in Told o, BattleData.CallData r)
+    private string TripGiven(in Told o, BattleData.CallData r)
     {
-        var g = LiftGuess(o, r); if (!g.Can) return g.Why; var ropes = o.Dir == 1; if (o.Group < 0) return RouteGiven(o);
+        var g = TripGuess(o, r); if (!g.Can) return g.Why; var ropes = o.Dir == 1; if (o.Group < 0) return RouteGiven(o);
         var head = _squads[o.Group]; TakeBack(o.Group); var need = 0; for (var k = 0; k < Infantry; k++) if (InGroup(head, _squads[k]) && Standing(_squads[k]) > 0) need++; var room = 0; for (var t = 0; t < _trips.Length; t++) if (_trips[t].Number == 0) room++; if (room < need) return LiftFull;
         var last = -1; var seats = Math.Max(1, _d.Lifting.Seats); var taken = 0; for (var k = 0; k < Infantry; k++)
         {
