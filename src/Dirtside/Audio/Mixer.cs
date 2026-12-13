@@ -148,6 +148,8 @@ public sealed class Mixer
     public UiVoices? Interface { get; set; }
     /// <summary>v0.1.2 (app; B13 gap 61): the player's Master (over everything, the music too), Interface (clicks, answers, ui sounds) and Ambience levels, 0..1.</summary>
     public float Master { get; set; } = 1; public float InterfaceLevel { get; set; } = 1; public float AmbienceLevel { get; set; } = 1;
+    /// <summary>v0.3.10 (issue 92): the player's Aircraft level, 0..1: engines, passes, starts, landings and falls (category aircraft). Their guns and bombs are Effects.</summary>
+    public float AircraftLevel { get; set; } = 1;
 
     public int ActiveVoices
     {
@@ -884,7 +886,7 @@ public sealed class Mixer
         envelope *= v.Fade;
         var duck = v.Duck >= 0 ? Db.ToGain(_duckDb[v.Duck]) : 1f;
         var merged = v.Layer == 0 ? v.MergeDb : v.Lead is { } ld && ld.Id == v.LeadId ? ld.MergeDb : 0f; // v0.1.3: the copies that joined it (its layers with it)
-        var gain = v.Stopping ? 0f : Spatial.Gain(c.Def, c.GainDb + v.JitterDb + merged, distance, l.Zoom, c.Positional) * (ctl?.Gain ?? 1f) * envelope * duck * (c.Def.Category == SoundCategory.Ambience ? Math.Clamp(AmbienceLevel, 0f, 1f) : c.Def.Category == SoundCategory.Ui ? Math.Clamp(InterfaceLevel, 0f, 1f) : 1f);
+        var gain = v.Stopping ? 0f : Spatial.Gain(c.Def, c.GainDb + v.JitterDb + merged, distance, l.Zoom, c.Positional) * (ctl?.Gain ?? 1f) * envelope * duck * (c.Def.Category == SoundCategory.Ambience ? Math.Clamp(AmbienceLevel, 0f, 1f) : c.Def.Category == SoundCategory.Ui ? Math.Clamp(InterfaceLevel, 0f, 1f) : c.Def.Category == SoundCategory.Aircraft ? Math.Clamp(AircraftLevel, 0f, 1f) : 1f);
         v.Loudness = gain / MathF.Max(envelope * duck, 1e-3f);
         if (v.Virtual)
             gain = 0f;

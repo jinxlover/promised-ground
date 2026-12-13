@@ -57,6 +57,9 @@ public sealed class RadioLine
     /// <summary>It was sent a moment ago: the rules' answer is on its way.</summary>
     public bool Sending => _sent == Ask.Number && Environment.TickCount64 - _sentAt < (long)(Look_.Answer * 1000);
 
+    /// <summary>v0.3.10 (issue 92): how often Send was pressed and nothing could fly: the radio's flat click (PlayRadioSound.cs).</summary>
+    public int Refused { get; private set; }
+
     public void Look(PlayContext c)
     {
         if (!Stands) return; _looked = Ask.Number; var view = Look_.View; var least = MathF.Max(view.Length > 0 ? view[0] : 120, 2.5f * Vector2.Distance(new(Ask.X, Ask.Z), new(Ask.ToX, Ask.ToZ))); c.Go(Mid, Math.Clamp(c.Camera.ViewWidthMetres, least, MathF.Max(least, view.Length > 1 ? view[1] : 400))); c.Deeds.Did("radio look");
@@ -65,7 +68,7 @@ public sealed class RadioLine
     /// <summary>One click, one order. Ours in it: it isn't sent, the view goes there. It can't be flown: nothing. No answer from the host yet: it goes, as the rules look again before anything flies.</summary>
     public void Send(PlayContext c)
     {
-        if (!Stands || Sending || c.War is not { } war) return; var g = Guess(war); if (OursIn(g)) { Look(c); return; } if (!g.Can && !CallAim.Unanswered(g)) return; c.Battle.Give(Sends); _sent = Ask.Number; _sentAt = Environment.TickCount64; c.Deeds.Did("radio send");
+        if (!Stands || Sending || c.War is not { } war) return; var g = Guess(war); if (OursIn(g)) { Look(c); return; } if (!g.Can && !CallAim.Unanswered(g)) { Refused++; return; } c.Battle.Give(Sends); _sent = Ask.Number; _sentAt = Environment.TickCount64; c.Deeds.Did("radio send");
     }
 
     // ---- The words, once for each request

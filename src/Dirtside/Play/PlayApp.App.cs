@@ -31,6 +31,8 @@ public sealed partial class PlayApp
     public void SetColours(string name) => Use(Settings with { Colours = name is "redGreen" ? name : "usual" });
     /// <summary>The Master, Interface and Ambience sliders (0..1), and "Quiet when the window is not in front".</summary>
     public void SetLevels(float master, float face, float ambience) => Settings = Settings with { MasterVolume = Math.Clamp(master, 0, 1), InterfaceVolume = Math.Clamp(face, 0, 1), AmbienceVolume = Math.Clamp(ambience, 0, 1) };
+    /// <summary>v0.3.10 (issue 92): the Aircraft slider (0..1).</summary>
+    public void SetAircraftVolume(float share) => Settings = Settings with { AircraftVolume = Math.Clamp(share, 0, 1) };
     public void SetQuietBehind(bool on) => Remember(Settings with { QuietBehind = on });
 
     /// <summary>The master level now: the slider, and nothing while the window is behind another (when the player asked for that).</summary>
