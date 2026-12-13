@@ -80,7 +80,7 @@ public sealed partial class BattleSim
     {
         ref readonly var s = ref _strike[k]; ref readonly var f = ref _craft[k]; var a = CraftKindOf(f); LineWay(c, out var dx, out var dz); var aside = Dist(c.X, c.Z, s.X, s.Z) / MathF.Max(20, a.Work);
         if (s.Leg >= StrikeLeg.RunsIn) return TimeIn((s.X - f.X) * dx + (s.Z - f.Z) * dz, f.Speed, s.Load, a); var t = MathF.Min(600, GetsTo(s.Leg == StrikeLeg.Hangs ? AsHung(k, s.Load) : f, RunStart(c.X, c.Z, dx, dz, c.Load), new(c.X, c.Z), c.Load)) + aside;
-        if (s.Leg == StrikeLeg.Hangs) { t += MathF.Min(600, ReadyIn(k, s.Load)); if (HangarAt(f.Hangar) is var h and >= 0 && f.Goes != CraftGoes.Nowhere) t += WayBack(f, _hangars[h]); } return t;
+        if (s.Leg == StrikeLeg.Hangs) { t += MathF.Min(MathF.Max(600, _d.Strike.Loads), ReadyIn(k, s.Load)); if (HangarAt(f.Hangar) is var h and >= 0 && f.Goes != CraftGoes.Nowhere) t += WayBack(f, _hangars[h]); } return t;
     }
 
     /// <summary>How many seconds too early its first burst would come, for the smoke, if it ran in now (below 0: in time).</summary>

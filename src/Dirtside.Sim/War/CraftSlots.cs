@@ -79,6 +79,10 @@ internal struct BaySlot
     /// <summary>Second half. Job: what the labourers do to it now; Done of Time: the seconds of it; Paid: its goods were taken from the store. Hangs: the load the crew chose for it; Want: one asked for once, until it
     /// flies (a strike). Wait: why nothing goes on.</summary>
     public BayJob Job; public float Done, Time; public bool Paid; public CraftLoad Hangs, Want; public BayWait Wait;
+    /// <summary>v0310-trolley: who works at it: the place among the labourers + 1, 0 nobody. Hand0 leads: he fetches and brings the trolley; Hand1 is his mate, who lifts with him; Hand2 helps. Late: the seconds in a row that
+    /// Done stood still because they weren't where the work is; Sent: somebody else was sent meanwhile. Holds: Hand0 has the trolley of this work in his hands. Cart0 to Cart3: where the man behind each trolley of this bay
+    /// (a wing's loads, belts, coal, the big bomb) stood when it was left, in the hangar's frame (Spot); 0: it is at the store. They belong to the bay, and stay when its aircraft changes.</summary>
+    public int Hand0, Hand1, Hand2; public float Late; public bool Sent, Holds; public int Cart0, Cart1, Cart2, Cart3;
 }
 
 /// <summary>Why a bay stands still (v0310-hangar). Kept in saves: append only.</summary>

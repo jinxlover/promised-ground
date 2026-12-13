@@ -16,6 +16,7 @@ first), `...HangarMind.cs` (where the computer puts one).
   What is too heavy for that strip stays behind. One with no bay at all takes a free one at another strip in the same way.
 - **Work in a bay**, one piece at a time, each paid from the store when it begins: mended (15 health a second, engines lit again), coal, clinker boxes, the cannon's belts, the load. **The two bays never wait for each other.**
   With fewer labourers slower, with none nothing is done. What can't be paid is passed over and the rest goes on; the bay then says "No shells", "No coal", "No rockets", "Not enough iron", "No labourers" or "On fire".
+- **The clock of a piece of work waits for its men** (v0310-trolley, below).
 - **The load:** the one the player fixed; else one a strike asked for; else what hangs there; else the one of the mix there is too little of (`craftLoads` `mix`: bombs 3, small 2, rockets 2, fire 1, smoke 1). The crew never hang the big bomb by themselves.
   A load taken off goes back to the store.
 - **Short strip:** one pass under the wings and no big bomb. A strip hit so that 420 m are left: the crew take one pass off. With nothing open at all they leave it as it is until the strip is mended.
@@ -34,6 +35,27 @@ first), `...HangarMind.cs` (where the computer puts one).
 - **One that set down hit in the field** is patched by its own crew (5 health a second, to 60 %), then flies home.
 - **The labourers work:** two at the winch while one is drawn in; a trolley pushed from the store; two men hanging a bomb together; mending. Their job says "Loading an aircraft" or "Mending".
 - **Research** (last rows of `makes`): `flying`, `lifters`, `gunships`, `heavy_bombs`, `ground_crews`. Airstrip and hangar need `flying`. Loads have `needs` of their own. The computer's lists have the five and two hangars; it puts one at the piece nearest the home end.
+
+## The clock waits for the men (v0310-trolley, built and read, never run)
+A piece of work used to begin when it was chosen, while its man still walked up to 9 s: trolleys rolled to him by themselves, the first hooks filled before he was there.
+- **It goes on only while its men are where it is done:** the one who leads at the store, then with the trolley in his hands, then at each hook; where two lift, both. Mending is as it was.
+- **Who works where is kept** (`Hand0` leads, `Hand1` lifts with him, `Hand2` helps). They go straight from one piece to the next. Each bay that is worked on has one to lead before anybody goes to the winch or helps.
+- **The rules know where each trolley stands** (`Cart0` to `Cart3`). Who needs one that was left somewhere goes there first and draws it back to the store.
+- **It never waits for ever:** one who can't get there is replaced at once, others are sent at half of `strip.json` `hangar.waits` (50 s, settings 30 to 180), and at the whole of it the work goes on without them, as before. The wait begins anew only
+  after a man has really done some of it. One labourer for two bays: the second bay waits those 50 s once, then goes on at his third of the speed.
+- **The seconds told** (`ReadyIn`, so also `HangsFor`, a strike's guess and the bay's own) go through the rest of the work with its walks, from where the man is now. `LeavesIn` has no labourer in it and stays. They rise once if nobody comes.
+
+| From nothing, three labourers, seconds | Before | Now, about |
+|---|---|---|
+| Sparrow: coal, 2 boxes, 3 belts, 2 passes of bombs | 123 | 220 |
+| The same with the big bomb | 97 | 170 |
+| One pass hung | 26 | 46 |
+| Billygoat: coal, 4 boxes, gun and pods | 97 | 135 |
+| Lifter Mach 1: coal, 4 boxes | 35 | 50 |
+
+Worked out from the places and paces, not timed in the game. So nobody gives up for it: `strike.hangs` 240 to 360, `strike.loads` 600 to 900, `asks.leaves` 90 to 130, the computer's `strikeSoon` 120 to 180. Keep up has no limit of its own.
+**The owner may want** shorter `loadTime`, `beltTime`, `coalTime`: they are the work alone now, the walks come on top.
+Beside it: a strike that asks for another load no longer begins taking the old one off anew. **Left:** the tile's seconds for a strike stop at 254.
 
 ## For the tracks that come after
 - **strike, cover, lift, asks: `SendsOut(k, x, z, called)`** is the only way off the ground from a bay. It needs coal, its engines and 60 % health; look at `Load`, `Passes` and `Belts` yourself. False: it can't. Give it its Task too. `CraftStays(k, why)` (a hook to fill, one
@@ -81,8 +103,11 @@ No new array. New fields in slots that are cleared whole:
 | What | Kept by | Cleared by |
 |---|---|---|
 | `HangarSlot` `Strip`, `At`, `X`, `Z`, `Yaw`, `Earth`, `Levelled` | hangar slot | `FreeHangar`: `TakeHangar`, `HangarFell`, `StepHangars` when its building is gone |
-| `BaySlot`, all of it (also `Job`, `Done`, `Time`, `Paid`, `Hangs`, `Want`, `Wait`) | bay 2k, 2k + 1 | `FreeHangar`; `FreeCraft` (its aircraft is lost); `LoseBay` (what was paid goes back first); `GiveBay` writes it whole |
+| `BaySlot`, all of it (also `Job`, `Done`, `Time`, `Paid`, `Hangs`, `Want`, `Wait`) | bay 2k, 2k + 1 | `FreeHangar`; `BayLeft`, all but its trolleys: `FreeCraft` (its aircraft is lost), `LoseBay` (what was paid goes back first), `GiveBay` |
 | `BaySlot` work in hand | bay | `JobStops`: it leaves, the hangar burns or is doomed, the load changes; `BayWorks` when done |
+| `BaySlot.Hand0` to `Hand2`, `Holds` | bay, names a labourer's place | `SeatsKept` each second (gone, or can't get there); `HandsPlaced` when the bay isn't worked on; `BayLeft` |
+| `BaySlot.Late`, `Sent` | bay | `WorkGoes` when the work goes on; `JobBegins` when nothing is left; `JobStops`; `BayLeft` |
+| `BaySlot.Cart0` to `Cart3` | bay, not its aircraft | 0 when the trolley is at the store again; `FreeHangar`. `BayLeft` keeps them |
 | `BaySlot.Want` | bay | `BayWorks` once it flies; `CraftFixLoad` |
 | `CraftSlot.Hangar`, `Bay` | aircraft | `FreeHangar`, `LoseBay`, `FreeCraft` |
 | `CraftSlot.Goes` | aircraft | `StopsHere`, `StaysHere`, `CraftCame`, at its run; `FreeCraft` |

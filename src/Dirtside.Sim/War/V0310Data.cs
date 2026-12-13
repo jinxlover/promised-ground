@@ -50,7 +50,7 @@ public sealed partial class BattleData
     /// <summary>v0310-strike: a Sparrow over its line. CannonFrom, RocketsFrom: it opens fire this far before the line (m); CannonSpeed: a round (m/s); Tries: times round before it gives up; RunIn: the straight way it needs before the
     /// line; Late: how long after the smoke one still comes (s); Hangs, Loads: the longest wait in its bay, and while it is loaded or mended there (s); Snap: a click this near takes a known Rocket bug; Follows, FollowsLate: the bug walked
     /// this far before the line goes with it, before and after the smoke. The crew's own choice: Crowd bugs, CrowdWide m across: small bombs; Hard: front armour from which rockets; Wall: bugs this near turn a wall of smoke. Apart, ApartRun: seconds between two on one line, as they turn in and on the run; Aside: smoke this far off the line is laid again (m).</summary>
-    public sealed record StrikeData(float CannonFrom = 170, float RocketsFrom = 320, float CannonSpeed = 700, int Tries = 3, float RunIn = 600, float Late = 20, float Hangs = 240, float Loads = 600, float Snap = 60, float Follows = 6, float FollowsLate = 25,
+    public sealed record StrikeData(float CannonFrom = 170, float RocketsFrom = 320, float CannonSpeed = 700, int Tries = 3, float RunIn = 600, float Late = 20, float Hangs = 360, float Loads = 900, float Snap = 60, float Follows = 6, float FollowsLate = 25,
         int Crowd = 20, float CrowdWide = 14, float Hard = 4.5f, float Wall = 250, float Apart = 3, float ApartRun = 2.5f, float Aside = 25);
     /// <summary>A Billygoat over a place or a squad.</summary>
     public sealed record CoverData(float Circle = 60, float CircleLeast = 40, float CircleMost = 90, float Over = 120, float Reach = 250, int Rounds = 450, int Rockets = 12,
@@ -101,7 +101,7 @@ public sealed partial class BattleData
         int LeaveBugs = 5, float LeaveNear = 60, float Again = 180, float Health = 0.6f, float Door = 40);
     /// <summary>What a sergeant asks for and how often.</summary>
     public sealed record AsksData(float Lasts = 5, int Pressed = 25, float PressedNear = 80, int Crowd = 40, float CrowdNear = 300, float HardNear = 400, int Wounded = 3,
-        float WoundedFor = 120, float Rounds = 0.25f, float Twice = 180, float Leaves = 90, float Shown = 25, float Marked = 60, float Quiet = 30, float Squad = 120, float Apart = 150,
+        float WoundedFor = 120, float Rounds = 0.25f, float Twice = 180, float Leaves = 130, float Shown = 25, float Marked = 60, float Quiet = 30, float Squad = 120, float Apart = 150,
         int Ignored = 3, float QuietMost = 240,
         /* v0310-asks: bugs this many behind a squad told to pull back; the s without a bug after which a place is pressed anew; s until a squad whose wish can't be met is looked at again; reports this near each other are one crowd (m);
            the line is tried so many times, each so much farther out (m); his smoke stands so far behind his men (m) */
@@ -115,7 +115,8 @@ public sealed partial class BattleData
         int MendStone = 2, float Crater = 1, float Gap = 8, float Landing = 20, float Lamp = 12, int WayCost = 4);
     /// <summary>A hangar beside the strip. v0310-hangar: Snap, how far off its place the pointer may be; Winch, how fast an aircraft is drawn into its bay; Turn, how fast it turns on the spot; Apart, how far apart those without a bay stand beside the ship; Bombers, Bomber bugs this near send the one beside the strip back in; Falls, the harm to what stands in it when it comes down.</summary>
     public sealed record HangarData(int Most = 32, float Lane = 14, float Apron = 20, float Deep = 22, int Shells = 120, int Coal = 80, int Rockets = 24, float Snap = 15, float Winch = 1.5f, float Turn = 0.6f, float Apart = 18, float Bombers = 1500, float Falls = 1200,
-        /* how many times as fast it burns with its coal store full; the harm a second to what stands in it while it burns */ float Burns = 2, float Fire = 30);
+        /* how many times as fast it burns with its coal store full; the harm a second to what stands in it while it burns */ float Burns = 2, float Fire = 30,
+        /* v0310-trolley: the seconds a piece of work in a bay stands still for labourers who don't come to it, before it goes on without them; at half of that others are sent */ float Waits = 50);
     /// <summary>The Rocket bug and its darts.</summary>
     public sealed record SnufferData(int Darts = 4, float Regrow = 90, int Coal = 10, int Food = 15, float Gap = 3, int InAir = 12, int AtOnce = 2, float Slow = 60, float Fast = 220,
         float Push = 2.5f, float Reach = 700, float Least = 60, float Turn = 1.2f, float Damage = 500, float Feels = 900, float FeelsNight = 1200, float Low = 15, float LowFrom = 250,
