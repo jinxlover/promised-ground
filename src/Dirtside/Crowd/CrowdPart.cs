@@ -876,6 +876,9 @@ public sealed unsafe partial class CrowdPart : ILivePart
         return CrowdKind.ViewOf(Path.GetFileNameWithoutExtension(_kinds[k].Source.Model.Path));
     }
 
+    /// <summary>v0.3.11 (gore): every body a man can be drawn in and its breakable parts, as <see cref="GoreOf"/> will name them, so their gore pieces are read before the battle.</summary>
+    public void GoreFiles(List<(string, IReadOnlyList<string>)> into) { foreach (var k in _kinds) if (k.Human && k.PartNames.Length > 0) into.Add((CrowdKind.ViewOf(Path.GetFileNameWithoutExtension(k.Source.Model.Path)), k.PartNames)); }
+
     /// <summary>A kind's breakable parts as its files list them (a man's: rifle, arm_l, arm_r, leg_l, leg_r, head, halves), or null.</summary>
     public IReadOnlyList<string>? PartsOf(int simKind) => (uint)simKind < (uint)_kindOf.Length && _kindOf[simKind] >= 0 ? _kinds[_kindOf[simKind]].PartNames : null;
 

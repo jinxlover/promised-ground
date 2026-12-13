@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Brutal.VulkanApi;
 using Brutal.VulkanApi.Abstractions;
@@ -82,6 +83,7 @@ public sealed unsafe class GoreFluid : IMovingPass, IOpaquePass, IDisposable
     public static Vector3 SpeedAt(Vector3 speed, float drag, float t) { var e = MathF.Exp(-drag * t); return new Vector3(speed.X * e, (speed.Y + Gravity / drag) * e - Gravity / drag, speed.Z * e); }
 
     /// <summary>When a path from here meets the ground (at most <paramref name="longest"/> seconds).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static float Landing(GoreHeights h, Vector3 from, Vector3 speed, float drag, float longest = 3f)
     {
         float a = 0, step = 0.05f;
