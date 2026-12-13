@@ -11,15 +11,22 @@ Plan: `docs/v0310/20-aircraft-plan.md` section 6. Files: `War/BattleSim.War.Snuf
 | Told to attack | It stays 225 m behind its household's goal, or where it is |
 | It stands still | Digs in, listens. Feels an engine within 900 m (1,200 at night), not one under 15 m that is further than 250 m off, nor one behind a hill. Stems up; it fires within 700 m, not under 60 m |
 | It fires | One dart, another after 3 s. Then it packs up and goes 80 m round its place, and digs in again. Linked ones leave an aircraft another is firing at. A man within 6 m: it fights him as any bug would |
-| A dart | 60 m/s up to 220 in 2.5 s, then slower. Five times a second it takes the hottest, nearest thing in front of it: an engine, or a fire (a burning wreck too), twice as hot. It turns toward where that is now, never ahead of it. After 700 m it is spent and falls |
+| A dart | 60 m/s up to 220 in 2.5 s, then slower. Five times a second it takes the hottest, nearest thing in front of it: an engine, or a fire (a burning wreck too), twice as hot. It turns toward where that is now, never ahead of it. It leaves along its stalk, 82 degrees up, and bends over at its own 1.2 rad/s (0.3 to 0.9 s); until then it keeps to what it was raised for. After 700 m it is spent and falls |
 | It hits an engine | 500 harm and an engine out: a Sparrow or Billygoat goes home, a Lifter Mach 1 carries on. A second: a Sparrow is lost, half the engines of the others are out and they go home or set down |
 | It hits the ground | Wet salt: fires within 4 m go out. A small burst |
 | A new dart | 90 s, 10 coal, 15 food, one at a time, while a Hearth stands |
-| At home, the sky quiet | Now and then (300 s) a dart at a fire within 120 m, only with all four on its back |
+| At home, the sky quiet | Now and then (300 s) a dart at a fire 240 to 300 m off, only with all four on its back |
 | Hit from behind with stems up | The bladders: six times the harm. Killed so, it boils over and scalds whoever stands within 5 m, theirs too |
 | Our men | Marksman first, unless bugs are upon his squad; launchers aim behind its middle, at the bladders; squads and tanks a little first. Seen further than 85 m, as a Shield bug is |
 
 **A dart outlives both ends.** Its aircraft gone: `FreeCraft` sets `Target` to 0 and it flies on and chooses again. Its bug gone: `From` is an Id, looked up by `SlotOf`, and the burst is nobody's.
+
+## Where the numbers fight
+A dart now leaves along its stalk and bends over at its own turn rate (the owner's rule: no flaw left in the picture). Before, it set off at once on its way, 34 degrees up or more. Worked out on paper with the rules' own numbers (no aircraft dodging, no clinker), **never run in the game:**
+- **`blind` (0.5 s) against `turn` (1.2 rad/s):** after half a second it still points too high to feel what it was raised for (`cone`, 34 degrees), and would lose almost all. So it keeps to that one until it is in front of it (`DartSlot.Bent`). Until then it also takes no clinker.
+- **`turn` against `least` (60 m):** nearer than about 240 m it can't bend low enough for an aircraft lower than 50 m; it flies over it. One 100 m up or more it hits as before. `least` is the plan's number and stays, so it still fires at low ones that near, and misses. To end that: raise `least`, or `turn`.
+- **`turn` against `home` (120 m):** no fire nearer than about 240 m can be hit, whichever way the bug faces. `home` is now 300, and the new `homeLeast` 240.
+- From 200 m out it hits about as often as before (a Sparrow at 70 m/s, every way it can fly and 25 to 150 m up: 62 in 100 both ways at 300 m, 54 where it was 60 at 200 m).
 
 ## Chosen here
 - **The bug player's "that aircraft first"** (a right click) moves nobody: it only says which one when several are felt. It is forgotten when that aircraft is gone.

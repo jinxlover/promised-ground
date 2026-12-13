@@ -184,7 +184,7 @@ public sealed partial class BattleSim
     private void FireFor(in Body b, Household h, ref SnuffState w)
     {
         w.Fire = false; if (w.HomeWait > 0 || w.Darts < Sn.Darts || (uint)h.I >= (uint)_hive.Doing.Length || _hive.Doing[h.I] != HiveMind.Home || h.Plan == Plan.Attack) return; var now = _tick * Dt; var bd = Sn.Home;
-        for (var c = 0; c < _fireN; c++) { ref readonly var f = ref _fires[c]; var d = Dist(b.X, b.Z, f.X, f.Z); if (f.Until <= now || d < Sn.Wet * 2 || d >= bd) continue; bd = d; w.Fire = true; w.FireX = f.X; w.FireZ = f.Z; }
+        for (var c = 0; c < _fireN; c++) { ref readonly var f = ref _fires[c]; var d = Dist(b.X, b.Z, f.X, f.Z); if (f.Until <= now || d < Sn.HomeLeast /* nearer, a missile that leaves upright flies over it */ || d >= bd) continue; bd = d; w.Fire = true; w.FireX = f.X; w.FireZ = f.Z; }
     }
 
     /// <summary>It has fired: it goes moves metres on round the place its household gave it, and settles again.</summary>
