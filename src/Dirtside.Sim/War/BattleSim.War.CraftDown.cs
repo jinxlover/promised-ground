@@ -32,7 +32,9 @@ public sealed partial class BattleSim
     {
         ref var c = ref _craft[k]; var a = CraftKindOf(c); var d = _d.Craft; var part = c.Hp / MathF.Max(1, a.Health); if (part >= d.HurtHome) return;
         c.EnginesOut |= 1; if (Laden(c)) c.Load = CraftLoad.Crew; if (NeedsRun(a) || part >= d.SetDown) return;
-        if (a.Engines > 2) c.EnginesOut |= 2; if (c.Aim != CraftAim.Land && OpenSpot(c.X, c.Z, a.Long, out var at)) { LandCraft(k, at.X, at.Y, at.X, at.Y); c.Wait = CraftWhy.SetDown; }
+        if (a.Engines > 2) c.EnginesOut |= 2; if (c.Aim == CraftAim.Land || _tick < c.LookAgain) return;
+        c.LookAgain = (int)_tick + Math.Max(1, (int)(d.SetDownAgain * ISimView.TicksPerSecond)); // found or not: one look, however often it is hit
+        if (OpenSpot(c.X, c.Z, a.Long, out var at)) { LandCraft(k, at.X, at.Y, at.X, at.Y); c.Wait = CraftWhy.SetDown; }
     }
 
     /// <summary>The nearest place it can set down on: no building, and none of ours or of theirs standing there. False: none within reach (it goes on home).</summary>
@@ -86,7 +88,7 @@ public sealed partial class BattleSim
         for (var j = 0; j < _cook.Length; j++)
         {
             ref var q = ref _cook[j]; if (q.What == 0 || _tick < q.At) continue; var now = q; q = default; // emptied first: what it brings down may lay another here
-            _nobodys = true; Blast(now.X, now.Z, 0.5f, now.What, 0, -1, 0, now.Kg); _nobodys = false;
+            _nobodys = true; Blast(now.X, now.Z, 0.5f, now.What, by: 0, struck: -1, at: 0, size: now.Kg); _nobodys = false;
         }
     }
 
