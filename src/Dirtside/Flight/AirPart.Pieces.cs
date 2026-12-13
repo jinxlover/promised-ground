@@ -63,11 +63,15 @@ public sealed partial class AirPart
 
     private static readonly Quaternion Ahead = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2); // a load points along +Z, an aircraft along +X
 
+    /// <summary>v0310-hand (Play/DirectPart.Air.cs): the aircraft whose gun the player looks along, by its Number, 0 none: only its shadow is drawn, as of a vehicle whose sight he looks through.</summary>
+    public static int HiddenCraft { get; set; }
+
     private void Draw(in Flown f, int k, AirModel m, Vector3 at, Quaternion turn, Vector3 was, Quaternion turnWas)
     {
-        var pass = _pass!; var n = m.Joints.Length; if (!pass.Open(at + Vector3.Transform(m.Middle, turn), Wide(m), !f.Low)) return; pass.Add(Hurt(f.V) ? m.Hurt : m.Hull, at, turn, was, turnWas); pass.Add(m.Glass, at, turn, was, turnWas, Manned ? 1 : 0, 1); // near, its panes are left out: the crew sit behind them
+        var pass = _pass!; var n = m.Joints.Length; if (!pass.Open(at + Vector3.Transform(m.Middle, turn), Wide(m), !f.Low, f.Number == HiddenCraft)) return; pass.Add(Hurt(f.V) ? m.Hurt : m.Hull, at, turn, was, turnWas); pass.Add(m.Glass, at, turn, was, turnWas, 1, 1); // near, its panes are left out: the crew sit behind them
         Pose(m, _angle.AsSpan(k * AirModel.MostJoints, n), at, turn, _at, _turn); Pose(m, _angleWas.AsSpan(k * AirModel.MostJoints, n), was, turnWas, _was, _turnWas);
         for (var j = 0; j < n; j++) pass.Add(m.Joints[j].Mesh, _at[j], _turn[j], _was[j], _turnWas[j], 0, m.Joints[j].Far ? 2 : 1);
+        if (!Manned) pass.Add(m.Glass, at, turn, was, turnWas, 0, 0); // nobody draws its crew: its panes stay in near too, so nobody looks into an empty cockpit
         if (f.Rope > 0.02f) foreach (var r in m.Ropes)
         {
             pass.Add(m.Rope, at + Vector3.Transform(r, turn), turn, was + Vector3.Transform(r, turnWas), turnWas, 0, 1, f.Rope); var foot = r - Vector3.UnitY * (m.RopeLong * f.Rope); pass.Add(m.RopeEnd, at + Vector3.Transform(foot, turn), turn, was + Vector3.Transform(foot, turnWas), turnWas, 0, 1);

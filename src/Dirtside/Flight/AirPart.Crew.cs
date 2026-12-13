@@ -31,7 +31,7 @@ public sealed partial class AirPart
     {
         if (_hullN == _hulls.Length) return; var m = ModelOf(f.V.Kind);
         _hulls[_hullN++] = new Hull { Number = f.Number, X = x, Y = y - float.Lerp(f.DeckA, f.DeckB, t), Z = z, Yaw = f.YawA + MathF.IEEERemainder(f.YawB - f.YawA, MathF.Tau) * t, Nose = float.Lerp(f.NoseA, f.NoseB, t), Roll = float.Lerp(f.RollA, f.RollB, t), At = at, Turn = turn,
-            Fades = _pass!.Fading(at + Vector3.Transform(m.Middle, turn), Wide(m), !f.Low) };
+            Fades = _pass!.Fading(at + Vector3.Transform(m.Middle, turn), Wide(m), !f.Low) || f.Number == HiddenCraft /* the player looks along its gun */ };
     }
 
     /// <summary>Where the rules have a thing (map metres, height over the sea) becomes its place in the aircraft's own frame: X ahead, Y up from under its skids, Z to its right. The rules lay it out flat and add what nose
@@ -97,7 +97,8 @@ public sealed partial class AirPart
 
     // ---- Who sits where
 
-    /// <summary>One man of the crew, for whoever draws men: his clip, where he is and was last frame, a number that stays his. Empty until the flyers' body is there (the crew's art: one line, CrowdPart.Current?.Aboard(...)).</summary>
+    /// <summary>One man of the crew, for whoever draws men: his clip, where he is and was last frame, a number that stays his. Its body is AirPart.Flyers.cs, which is built as soon as the flyers' own file is there
+    /// (Crowd/CrowdCrews.cs, the crew's art; Dirtside.csproj).</summary>
     partial void Man(Act act, Vector3 at, Quaternion turn, Vector3 was, Quaternion turnWas, int who);
     /// <summary>Whether somebody draws them. As long as nobody does, the panes stay in: nobody looks into an empty cockpit.</summary>
     static partial void Flyers(ref bool there);
@@ -107,7 +108,7 @@ public sealed partial class AirPart
     /// the Lifter Mach 1's two door gunners and the mate beside the pilot.</summary>
     private void Crew(in Flown f, int k, AirModel m, Vector3 at, Quaternion turn, Vector3 was, Quaternion turnWas)
     {
-        if (!Manned || m.Crew.Length == 0 || f.V.Doing == CraftDoing.Parked || !_pass!.Near(at + Vector3.Transform(m.Middle, turn), Wide(m), !f.Low)) return; var number = f.Number;
+        if (!Manned || m.Crew.Length == 0 || f.Number == HiddenCraft || f.V.Doing == CraftDoing.Parked || !_pass!.Near(at + Vector3.Transform(m.Middle, turn), Wide(m), !f.Low)) return; var number = f.Number;
         void Sits(int seat, Act act, Vector3 p, Vector3 face) { var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-face.Z, face.X)); Man(act, at + Vector3.Transform(p, turn), turn * q, was + Vector3.Transform(p, turnWas), turnWas * q, number * 4 + seat); }
         for (var i = 0; i < m.Crew.Length; i++)
         {

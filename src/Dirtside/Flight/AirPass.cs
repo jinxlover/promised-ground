@@ -28,7 +28,7 @@ internal sealed unsafe class AirPass : IMovingPass, IOpaquePass, IRayCaster, IDi
 
     [StructLayout(LayoutKind.Sequential)] private struct Gpu { public Vector4 Place; public Quaternion Turn; public Vector4 Before; public Quaternion TurnBefore; }
     private struct One { public Vector3 At, Was; public Quaternion Turn, TurnWas; public float Stretch; public short Mesh, Craft; public byte Least, Most; }
-    private struct Craft { public Vector3 Centre; public float Radius, Fade; public bool Fades, Seen; public int Level; }
+    private struct Craft { public Vector3 Centre; public float Radius, Fade; public bool Fades, Seen, Hides; public int Level; }
     private readonly record struct Piece(int FirstIndex, int IndexCount, int VertexOffset, int Set, AirPush Push);
     private sealed class Level(GpuBuffer vertices, GpuBuffer indices, Piece[] pieces) { public readonly GpuBuffer Vertices = vertices, Indices = indices; public readonly Piece[] Pieces = pieces; }
     private sealed class Mesh { public required string Name; public required Level[] Levels; public float Nose, Radius, Tall; public bool Painted; public Vector3 Tone; public BlasSource? Source; public Blas? Rays; }
@@ -111,7 +111,8 @@ internal sealed unsafe class AirPass : IMovingPass, IOpaquePass, IRayCaster, IDi
 
     /// <summary>One aircraft (or wreck) this frame: a sphere round it. The pieces added next are its. False: no room.</summary>
     /// <param name="fades">It flies: it fades when it is about to pass through the commander's eye. Its shadow stays.</param>
-    public bool Open(Vector3 centre, float radius, bool fades) { if (_crafts >= MostCraft) { Lost++; return false; } _craft[_crafts++] = new Craft { Centre = centre, Radius = radius, Fades = fades }; return true; }
+    /// <param name="hides">v0310-hand: the player looks along its gun: it isn't drawn, its shadow is.</param>
+    public bool Open(Vector3 centre, float radius, bool fades, bool hides = false) { if (_crafts >= MostCraft) { Lost++; return false; } _craft[_crafts++] = new Craft { Centre = centre, Radius = radius, Fades = fades, Hides = hides }; return true; }
 
     /// <param name="least">Drawn from this level (0 near, 1 middle, 2 far) to <paramref name="most"/>.</param>
     /// <param name="stretch">Its length along its own Y: 1 as made.</param>
@@ -141,7 +142,7 @@ internal sealed unsafe class AirPass : IMovingPass, IOpaquePass, IRayCaster, IDi
         for (var i = 0; i < _crafts; i++)
         {
             ref var c = ref _craft[i]; var off = Vector3.Distance(frame.CameraPosition, c.Centre); var px = c.Radius / MathF.Max(0.1f, off) * frame.PixelsPerRadian; c.Level = px >= NearPixels ? 0 : px >= MiddlePixels ? 1 : 2;
-            c.Fade = c.Fades && above && FadeNear > 0 ? Math.Clamp((off - c.Radius) / FadeNear, 0, 1) : 1; c.Seen = c.Fade > 0 && MeshPass.SphereVisible(planes, c.Centre, c.Radius);
+            c.Fade = c.Hides ? 0 : c.Fades && above && FadeNear > 0 ? Math.Clamp((off - c.Radius) / FadeNear, 0, 1) : 1; c.Seen = c.Fade > 0 && MeshPass.SphereVisible(planes, c.Centre, c.Radius);
         }
         var cast = new HashCode(); for (var i = 0; i < _n; i++) { ref readonly var o = ref _ones[i]; var g = GroupOf(o, out var seen); if (g < 0) continue; _count[g]++; if (seen) _seen[g]++; cast.Add(g); cast.Add(o.At); cast.Add(o.Turn); cast.Add(o.Stretch); }
         var now = cast.ToHashCode(); if (now != _cast) { _cast = now; _version++; }
