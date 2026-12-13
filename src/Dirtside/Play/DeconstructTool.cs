@@ -32,7 +32,8 @@ public sealed class DeconstructTool
         if (input.Take("Escape") || input.RightPressed && !input.OverPanel) { input.RightPressed = false; if (_from is not null) { _from = null; return true; } _here = null; return false; }
         var at = input.OverPanel ? null : c.Ground(input.Mouse); _here = at ?? (_from is not null ? _here : null);
         if (input.LeftPressed && at is { } a) { input.LeftPressed = false; _from = a; }
-        if (_from is { } f && (input.LeftReleased || !input.LeftDown))
+        if (input.LeftGone) _from = null; // v0.3.10: taken away, not let go: nothing comes down
+        if (_from is { } f && input.LeftReleased)
         {
             input.LeftReleased = false; _from = null; var to = _here ?? f; c.Battle.Give(new Order(OrderKind.Deconstruct, -1, f.X, f.Y, to.X, to.Y)); c.Deeds.Did("deconstruct"); if (!_guess.Unmark) Given = (f, to); _key = new(float.NaN); // let go over the bar: the square as last seen
         }

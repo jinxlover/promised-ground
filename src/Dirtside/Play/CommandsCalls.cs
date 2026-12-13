@@ -54,13 +54,13 @@ public sealed partial class Commands
     {
         var aim = CallAim.Of(c); if (c.War is not { } war || aim.InHand < 0) { CallAway(aim); return; }
         if (input.RightPressed) { input.RightPressed = input.RightReleased = false; CallAway(aim); return; }
-        if ((c.MapOpen || input.Lost) && _callFrom is not null) { _callFrom = null; _callDrag = false; } // v0.3.10 (v0310-hand): the big map opened over a line being drawn, or another program came in front: the line goes, nothing is called
+        if (_callFrom is not null && (c.MapOpen || c.ResearchOpen || input.LeftGone)) { _callFrom = null; _callDrag = false; } // v0.3.10 (v0310-hand): the big map or the research tree opened over a line being drawn, or the button was taken away (F10, another tool, another program): the line goes, nothing is called, the call stays in hand
         var kind = aim.Kind(aim.InHand); if (kind == CallKind.Lift) CallSquads(c, aim); if (_callFrom is null) _callSquad = kind == CallKind.Cover && !input.OverPanel ? CallSquad(c, input.Mouse) : -1;
         if (_callFrom is null && (input.OverPanel || _at is null)) { aim.Point(null, default, -1, false); return; }
         if (input.LeftPressed && _at is { } press) { _callFrom = press; _callPress = input.Mouse; _callDrag = false; input.LeftPressed = false; }
         if (_callFrom is not null && Vector2.Distance(_callPress, input.Mouse) >= ClickPixels) _callDrag = true; // a hand that trembles from far off doesn't draw a line
         var start = _callFrom ?? _at!.Value; var end = _callFrom is null || kind != CallKind.Bombing && !_callDrag ? start : _at ?? aim.To; aim.Point(start, end, _callDrag ? -1 : _callSquad, _callDrag); // drawn over a panel: to where it was last on the land
-        if (_callFrom is { } from && (input.LeftReleased || !input.LeftDown))
+        if (_callFrom is { } from && input.LeftReleased) // only a button he let go calls anything
         {
             input.LeftReleased = false; _callFrom = null; var n = aim.Orders(from, end, aim.Squad, _callOrders); var why = n == 0 ? CallAim.OnlySquads : ""; var given = 0; // Lift: one for each squad in hand
             for (var k = 0; k < n; k++) { var g = war.GuessCall(_callOrders[k]); if (g.Can || CallAim.Unanswered(g) /* an online guest whose host hasn't answered this stroke yet: the host weighs the call itself (CallOrder) */) { c.Battle.Give(_callOrders[k]); given++; } else if (why == "") why = g.Why; }

@@ -276,10 +276,10 @@ public sealed partial class WarBar : IPlayPart
     private bool AimBuilding(PlayContext c, in BuildingInfo k, PlayInput input)
     {
         if (input.LeftPressed && !input.OverPanel && _at is { } here) { input.LeftPressed = false; _leftAt = input.Mouse; _aiming = false; _aimAt = here; }
-        if (_leftAt is not { } down || _aimAt is not { } anchor) return false;
+        if (_leftAt is not { } down || _aimAt is not { } anchor) return false; if (input.LeftGone) { EndAim(); return false; } // v0.3.10: the button was taken away (F10, or let go under Alt), not let go: nothing is put down, it stays in hand
         if (!_aiming && Vector2.Distance(down, input.Mouse) > MathF.Max(2, Drawing(c).DragPixels)) _aiming = true; // v0.3.4 (v034-hand): war.json drawing.dragPixels
         if (_aiming && _wallYaw is null && c.Ground(input.Mouse) is { } m && Vector2.DistanceSquared(m, anchor) > 0.25f) _yaw = MathF.Atan2(m.X - anchor.X, m.Y - anchor.Y); // the front faces the drag (on a wall it keeps the wall's)
-        var up = input.LeftReleased || !input.LeftDown; input.LeftReleased = false; input.LeftDown = false; if (!up) return true;
+        var up = input.LeftReleased; input.LeftReleased = false; input.LeftDown = false; if (!up) return true;
         var yaw = Yaw; EndAim(); Put(c, k, Plan(k, anchor, anchor + Ahead(yaw) * 10), input.Shift); return true; // v0.1.1 (A3.5, the owner): one building a press; Shift keeps it in hand. A drag lays no copies
     }
 
@@ -329,9 +329,9 @@ public sealed partial class WarBar : IPlayPart
     {
         var d = Drawing(c);
         if (input.LeftPressed && !input.OverPanel && _at is { } here) { input.LeftPressed = false; _pressAt = here; _pressMouse = input.Mouse; _pressJoint = _endSnap != SnapTo.None; _dragging = false; }
-        if (_pressAt is not { } at0 || _pressMouse is not { } m0) return false;
+        if (_pressAt is not { } at0 || _pressMouse is not { } m0) return false; if (input.LeftGone) { if (_dragging && _pieces == 0 && _from == at0) EndLine(); _pressAt = null; _pressMouse = null; _dragging = false; return false; } // v0.3.10: as a building: no piece is laid
         if (!_dragging && Vector2.Distance(m0, input.Mouse) > MathF.Max(2, d.DragPixels)) { _dragging = true; if (_from is not { } f || Vector2.Distance(f, at0) > MathF.Max(1, d.Snap)) { EndLine(); _from = at0; _fromJoint = _pressJoint; } }
-        var up = input.LeftReleased || !input.LeftDown; input.LeftReleased = false; input.LeftDown = false; if (!up) return true;
+        var up = input.LeftReleased; input.LeftReleased = false; input.LeftDown = false; if (!up) return true;
         var dragged = _dragging; _pressAt = null; _pressMouse = null; _dragging = false;
         if (dragged) { if (_at is { } to && _from is { } from) { PutLine(c, k, from, to); c.Deeds.Did("line drag"); } return true; }
         if (_from is null) { _from = at0; _fromJoint = _pressJoint; return true; } PutLine(c, k, _from.Value, at0); return true;

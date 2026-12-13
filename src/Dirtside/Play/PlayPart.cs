@@ -176,6 +176,9 @@ public sealed class PlayInput
     public bool Clicked;
     /// <summary>v0.3.10 (v0310-hand): another program came in front since the last frame, so the buttons came up by themselves: whoever was drawing a line drops it and gives nothing.</summary>
     public bool Lost;
+    /// <summary>v0.3.10: the left button is up and nobody let it go: a key blanked the hands (F10) or put another tool in them, or another program came in front. Only <see cref="LeftReleased"/> is a release; whoever is
+    /// in the middle of a drag when this is true drops it and orders nothing.</summary>
+    public bool LeftGone => Lost || !LeftDown && !LeftReleased;
     public bool Take(string key) => Pressed.Remove(key);
 }
 
