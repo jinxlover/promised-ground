@@ -17,7 +17,7 @@ public sealed partial record SpectatePlan // v0.3.10 (v0310-spectate): its aircr
     /// <summary>The planet's seed: the land, where the ship and the Hive stand.</summary>
     public ulong Seed { get; init; } = 8;
     public WarPart War { get; init; } = new();
-    /// <summary>Trench lines, front first: metres behind the front line, metres long, squads of soldiers in it.</summary>
+    /// <summary>Trench lines, front first: metres behind the wall (below nought: in front of it), metres long, their middle so many metres across, squads of soldiers in it.</summary>
     public TrenchPart[] Trenches { get; init; } = [];
     public GunsPart Guns { get; init; } = new();
     public TanksPart Tanks { get; init; } = new();
@@ -44,7 +44,7 @@ public sealed partial record SpectatePlan // v0.3.10 (v0310-spectate): its aircr
     /// <summary>The war: the planet's half size and how far apart the ship and the Hive are (m), and the bugs at home round the Hive. Out: the front line stands so many metres from
     /// the ship towards the Hive, moved on in steps of Step metres (either way) until all its ground is dry and free.</summary>
     public sealed record WarPart { [JsonPropertyName("_")] public string? Note { get; init; } public float Half { get; init; } = 1600; public float Apart { get; init; } = 2400; public int HiveBugs { get; init; } = 500; public float Out { get; init; } = 650; public float Step { get; init; } = 25; }
-    public sealed record TrenchPart { [JsonPropertyName("_")] public string? Note { get; init; } public float Back { get; init; } public float Long { get; init; } = 300; public int Squads { get; init; } }
+    public sealed record TrenchPart { [JsonPropertyName("_")] public string? Note { get; init; } public float Back { get; init; } public float Across { get; init; } public float Long { get; init; } = 300; public int Squads { get; init; } public string[] Kits { get; init; } = []; }
     public sealed record GunsPart
     {
         [JsonPropertyName("_")] public string? Note { get; init; }
@@ -58,6 +58,8 @@ public sealed partial record SpectatePlan // v0.3.10 (v0310-spectate): its aircr
         public int Ox { get; init; } public float OxBack { get; init; } = 22; public int HowitzerTanks { get; init; } public float HowitzerTanksBack { get; init; } = 120;
         /// <summary>Metres between two tanks in a row.</summary>
         public float Gap { get; init; } = 45;
+        /// <summary>v0.3.11 (v0311-spectate): where each Ox stands behind its gate, and where it goes when it drives out: [across, as its gate; back; across when it is out] (m). None: a row as before, Gap apart.</summary>
+        public float[][] OxAt { get; init; } = [];
     }
     /// <summary>At: second of battle. Nests of Size bugs, Fire of them fire nests (Flame bugs), put down Out metres in front of the line across Wide metres, then sent at the line.</summary>
     public sealed record WavePart { [JsonPropertyName("_")] public string? Note { get; init; } public float At { get; init; } public int Nests { get; init; } = 1; public int Size { get; init; } = 125; public int Fire { get; init; } public float Out { get; init; } = 300; public float Wide { get; init; } = 300; }
@@ -68,8 +70,8 @@ public sealed partial record SpectatePlan // v0.3.10 (v0310-spectate): its aircr
         [JsonPropertyName("_")] public string? Note { get; init; }
         public float Every { get; init; } = 20; public float From { get; init; } = 70; public float To { get; init; } = 600; public float Retry { get; init; } = 3; public float Wide { get; init; } = 40; public float Cell { get; init; } = 25;
     }
-    /// <summary>At that second the Ox tanks drive Out metres in front of the line, and hold there.</summary>
-    public sealed record AdvancePart { [JsonPropertyName("_")] public string? Note { get; init; } public float At { get; init; } = 300; public float Out { get; init; } = 60; }
+    /// <summary>v0.3.11 (v0311-spectate): from that second the Ox tanks drive out by the gates, as far ahead of the wall as Outs says (one each time, in turn), hold there Stay seconds, come back in for In seconds to be mended, and go out again. Through a gate they go in file, File seconds apart, by points Gate metres before and behind it, and only with no bug within Clear metres of it; one that stands still further than There metres from its place is told again.</summary>
+    public sealed record AdvancePart { [JsonPropertyName("_")] public string? Note { get; init; } public float At { get; init; } = 300; public float[] Outs { get; init; } = [60]; public float Stay { get; init; } = 150; public float In { get; init; } = 45; public float File { get; init; } = 12; public float Gate { get; init; } = 14; public float Clear { get; init; } = 22; public float There { get; init; } = 7; }
     /// <summary>v0.1.6 (item 10a, the owner: "they should continue pressing the attack to destroy the ship"): every Every seconds each nest of the waves that has reached where it was sent
     /// (within Arrive metres), or whose mark is dead or gone, is sent on: at the nearest of our men within Near metres of it, else the nearest building of ours within Near, else the ship.</summary>
     public sealed record PressPart { [JsonPropertyName("_")] public string? Note { get; init; } public float Every { get; init; } = 3; public float Arrive { get; init; } = 30; public float Near { get; init; } = 150; }
@@ -120,7 +122,7 @@ public sealed partial record SpectatePlan // v0.3.10 (v0310-spectate): its aircr
     {
         void No(string why) => throw new InvalidDataException("spectate.json: " + why);
         if (p.War.Half < 400 || p.War.Apart < 600 || p.War.Apart > p.War.Half * 1.8f) No("the war's half size or distance is out of reason");
-        if (p.Look.Pitch is < 12 or > 75 || p.Look.Width is < 12 or > 4000) No("look is out of reason"); if (p.Trenches.Length == 0) No("no trench line"); foreach (var t in p.Trenches) if (t.Long < 10 || t.Back < 0 || t.Squads < 0) No("a trench line is out of reason");
+        if (p.Look.Pitch is < 12 or > 75 || p.Look.Width is < 12 or > 4000) No("look is out of reason"); if (p.Trenches.Length == 0) No("no trench line"); foreach (var t in p.Trenches) if (t.Long < 10 || t.Back < -200 || t.Squads < 0) No("a trench line is out of reason");
         if (p.Guns.Howitzers < 0 || p.Guns.Mortars < 0 || p.Tanks.Ox < 0 || p.Tanks.HowitzerTanks < 0) No("a count below 0");
         foreach (var w in p.Waves) if (w.At < 0 || w.Nests < 1 || w.Size < 20 || w.Fire < 0 || w.Fire > w.Nests || w.Out < 30 || w.Wide < 0) No($"the wave at {w.At} s is out of reason");
         if (p.Barrage.Every <= 0 || p.Barrage.Retry <= 0 || p.Barrage.Wide < 0 || p.Barrage.Cell < 5 || p.Barrage.To <= p.Barrage.From || p.TankShells <= 0) No("barrage or shells out of reason");
@@ -135,7 +137,7 @@ public sealed partial record SpectatePlan // v0.3.10 (v0310-spectate): its aircr
             if (t.Switch is not null && t.Recipe is null) No($"the economy step at {t.At} s switches without a recipe");
             if (t.Squads > 0 && t.Build is null) No($"the economy step at {t.At} s has squads but builds nothing");
         }
-        if (CheckAir(p) is { Length: > 0 } air) No(air); /* v0.3.10 (v0310-spectate) */ return p;
+        if (CheckAir(p) is { Length: > 0 } air) No(air); /* v0.3.10 (v0310-spectate) */ if (CheckFort(p) is { Length: > 0 } fort) No(fort); /* v0.3.11 (v0311-spectate) */ return p;
     }
 
     /// <summary>The battle's numbers: the game's own with this plan's changes. A key the game doesn't know is an error.</summary>

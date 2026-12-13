@@ -11,7 +11,7 @@ namespace Dirtside.Sim.Battle;
 public sealed partial class BattleSim
 {
     /// <summary>What goes on is kept by. Late: seconds the waves of the plan are put off by the lulls so far. Next: the second of the next wave after them (0: not set). Ebb: the bugs have drawn off, since EbbAt; Held: not again before this second.</summary>
-    private sealed class SceneOn { public float Late, Next, EbbAt, Held, NextRelief, NextStores, NextTanks, NextPits; public bool Ebb; public int Pit; }
+    private sealed class SceneOn { public float Late, Next, EbbAt, Held, NextRelief, NextStores, NextTanks, NextPits; public bool Ebb; public int Pit, Living; public long Counted; }
 
     /// <summary>A nest of the waves has drawn off: Press leaves it alone.</summary>
     private const byte SceneOff = 4;
@@ -30,6 +30,12 @@ public sealed partial class BattleSim
             }
         }
         if (now >= on.NextStores) { on.NextStores = now + g.Stores; SceneStores(st); } if (now >= on.NextTanks) { on.NextTanks = now + g.Tanks; if (now >= g.From) SceneTanks(st); } if (now >= on.NextPits) { on.NextPits = now + g.Pits; if (now >= g.From) ScenePits(st); }
+    }
+
+    /// <summary>v0.3.11 (v0311-spectate): so many more may live: all the living of both sides together stay under goesOn.livingMost, whatever the script puts down. Counted once a second, what was put down since added. At the start the plan's own.</summary>
+    private bool SceneRoom(SpectateStage st, int more)
+    {
+        var on = st.On; if (_tick >= on.Counted) { on.Counted = _tick + ISimView.TicksPerSecond; var n = 0; for (var i = 0; i < _b.Length; i++) if (_b[i] is { Alive: true, Gone: false }) n++; on.Living = n; } if (on.Living + more > st.Plan.GoesOn.LivingMost) return false; on.Living += more; return true;
     }
 
     // ---- The lull
@@ -70,8 +76,8 @@ public sealed partial class BattleSim
     /// <summary>A squad comes out of the ship for a post that nobody holds, as one that was made there does; Replace sends it on.</summary>
     private void SceneRelief(SpectateStage st)
     {
-        var ship = _w!.Ship; if (ship.Ruin || !PopRoom(_d.Squads.Size)) return; var empty = 0; for (var p = 0; p < st.Posts; p++) if (st.PostSquad[p] < 0) empty++; for (var k = 0; k < Infantry && empty > 0; k++) if (FreeRifle(st, k, st.Plan.Economy.Replace.Least)) empty--; if (empty <= 0) return;
-        if (RaiseSquad(Trade.Soldiers, _d.Squads.Size, ship.X - 30, ship.Z) is var q and >= 0) Muster(_squads[q], ship);
+        var ship = _w!.Ship; if (ship.Ruin || !PopRoom(_d.Squads.Size)) return; ship = SceneHall(); /* v0.3.11 (v0311-spectate) */ var empty = 0; for (var p = 0; p < st.Posts; p++) if (st.PostSquad[p] < 0) empty++; for (var k = 0; k < Infantry && empty > 0; k++) if (FreeRifle(st, k, st.Plan.Economy.Replace.Least)) empty--; if (empty <= 0) return;
+        if (RaiseSquad(Trade.Soldiers, _d.Squads.Size, ship.X + MathF.Sin(ship.Yaw) * (ship == _w.Ship ? 30 : 10), ship.Z + MathF.Cos(ship.Yaw) * (ship == _w.Ship ? 30 : 10)) is var q and >= 0) Muster(_squads[q], ship);
     }
 
     // ---- Kept up
@@ -80,14 +86,14 @@ public sealed partial class BattleSim
     private void SceneStores(SpectateStage st)
     {
         var g = st.Plan.GoesOn; var ship = _w!.Ship; if (ship.Ruin) return; Stored(Side.Humans, Good.Iron); for (var good = Good.Cartridges; good <= Good.Stone; good++) if (RoomFor(ship, good) is var n and > 0) { ship.Has[(int)good] += n; ship.Version++; }
-        ship.Hp = MathF.Max(ship.Hp, FullHp(ship) * g.ShipLeast); for (var h = 0; h < _hangars.Length; h++) if (HangarOf(h) is { Stands: true, Doomed: false, Alight: <= 0 } s) SceneFills(s, MathF.Max(0.01f, g.HangarLow) * 0.999f);
-        var hands = 0; for (var u = 0; u < WorkerSlots; u++) if (_b[FirstWorker + u] is { Able: true, Role: Role.Hand }) hands++; if (hands < g.Hands) SceneMakes(Made.Labourers); var teams = 0; for (var k = 0; k < Infantry; k++) if (_squads[k] is { Trade: Trade.Engineers, Used: > 0, Able: > 0 }) teams++; if (teams < g.Teams) SceneMakes(Made.Engineers);
+        ship.Hp = MathF.Max(ship.Hp, FullHp(ship) * g.ShipLeast); for (var h = 0; h < _hangars.Length; h++) if (HangarOf(h) is { Stands: true, Doomed: false, Alight: <= 0 } s) SceneFills(s, MathF.Max(0.01f, g.HangarLow) * 0.999f); FortFills(st, st.Plan.Fort.Fill); /* v0.3.11 (v0311-spectate) */
+        var hands = 0; for (var u = 0; u < WorkerSlots; u++) if (_b[FirstWorker + u] is { Able: true, Role: Role.Hand }) hands++; if (hands < g.Hands) SceneMakes(Made.Labourers); var teams = 0; for (var k = 0; k < Infantry; k++) if (_squads[k] is { Trade: Trade.Engineers, Used: > 0, Able: > 0 }) teams++; if (teams < g.Teams) SceneMakes(Made.Engineers); var medics = 0; for (var k = 0; k < Infantry; k++) if (_squads[k] is { Trade: Trade.Medics, Used: > 0, Able: > 0 } q && !LivesAboard(q)) medics++; if (medics < st.Plan.Fort.Teams.Medics) SceneMakes(Made.MedicTeam); /* v0.3.11 (v0311-spectate) */
     }
 
     /// <summary>The ship is told to make one of these, unless one waits in its line already. True: one is on its way.</summary>
     private bool SceneMakes(Made made)
     {
-        var ship = _w!.Ship; if (ship.Ruin) return false; var name = KindOf(ship).Name; var make = -1; for (var m = 0; m < _d.Makes.Length && make < 0; m++) if (_d.Makes[m].Made == made && _d.Makes[m].At == name) make = m; if (make < 0) return false; if (ship.Queue.Contains(make)) return true;
+        var ship = _w!.Ship; if (ship.Ruin) return false; var name = KindOf(ship).Name; var make = -1; for (var m = 0; m < _d.Makes.Length && make < 0; m++) if (_d.Makes[m].Made == made && _d.Makes[m].At == name) make = m; if (make < 0) return false; if (SceneHall() is var hall && MakesAt(_d.Makes[make], KindOf(hall))) ship = hall; /* v0.3.11 (v0311-spectate): the muster hall, for whom it makes */ if (ship.Queue.Contains(make)) return true;
         var was = ship.Queue.Count; Say(new Told(OrderKind.Make, ship.Number, What: make)); return ship.Queue.Count > was;
     }
 
@@ -97,13 +103,13 @@ public sealed partial class BattleSim
     /// <summary>One lost tank is replaced: it comes from our gun works, or from the ship while there is none, and drives to its row.</summary>
     private void SceneTanks(SpectateStage st)
     {
-        SceneTankList(st); var p = st.Plan.Tanks; if (!(st.Ox.Count < p.Ox && SceneTank(st, "ox", p.Ox, p.OxBack - (st.Advanced ? p.OxBack + st.Plan.Advance.Out : 0), st.Ox)) && st.Howitzers.Count < p.HowitzerTanks) SceneTank(st, "howitzer_tank", p.HowitzerTanks, p.HowitzerTanksBack, st.Howitzers); SceneTankList(st);
+        SceneTankList(st); var p = st.Plan.Tanks; if (!(st.Ox.Count < p.Ox && SceneTank(st, "ox", p.Ox, p.OxBack, st.Ox)) && st.Howitzers.Count < p.HowitzerTanks) SceneTank(st, "howitzer_tank", p.HowitzerTanks, p.HowitzerTanksBack, st.Howitzers); SceneTankList(st);
     }
     private bool SceneTank(SpectateStage st, string raises, int many, float back, List<int> there)
     {
         var recipe = -1; for (var r = 0; r < _d.Recipes.Length && recipe < 0; r++) if (_d.Recipes[r].Raises == raises) recipe = r; var works = BuildingKind("gun_works"); if (recipe < 0 || works < 0 || !PopRoom(_d.Squads.Size)) return false; var ship = _w!.Ship; if (ship.Ruin) return false;
         // the place in its row that is furthest from any of them
-        var best = 0; var far = -1f; for (var i = 0; i < many; i++) { var q = st.Mid - st.Ahead * back + st.Across * ((i - (many - 1) / 2f) * st.Plan.Tanks.Gap); var near = float.MaxValue; foreach (var k in there) near = MathF.Min(near, Dist(_squads[k].X, _squads[k].Z, q.X, q.Y)); if (near > far) { far = near; best = i; } } var to = st.Mid - st.Ahead * back + st.Across * ((best - (many - 1) / 2f) * st.Plan.Tanks.Gap);
+        var best = 0; var far = -1f; for (var i = 0; i < many; i++) { var q = Spot(i); var near = float.MaxValue; foreach (var k in there) near = MathF.Min(near, Dist(_squads[k].X, _squads[k].Z, q.X, q.Y)); if (near > far) { far = near; best = i; } } var to = Spot(best); Vector2 Spot(int i) => raises == "ox" ? OxPlace(st, i, st.Advanced) : st.Mid - st.Ahead * back + st.Across * ((i - (many - 1) / 2f) * st.Plan.Tanks.Gap); // v0.3.11 (v0311-spectate): an Ox where its sally is
         Structure? from = null; foreach (var s in _w.Buildings) if (s.Kind == works && s.Side == Side.Humans && s.Stands && !s.Doomed) { from = s; break; } var off = _d.Buildings[works].HalfDeep + 10; float x, z, yaw; if (from is not null) { x = from.X; z = from.Z; yaw = from.Yaw; }
         else { if (!OpenSpot(ship.X + st.Ahead.X * st.Plan.GoesOn.TankOut, ship.Z + st.Ahead.Y * st.Plan.GoesOn.TankOut, 10, out var open)) return false; x = open.X - st.Ahead.X * off; z = open.Y - st.Ahead.Y * off; yaw = MathF.Atan2(st.Ahead.X, st.Ahead.Y); }
         var made = new Structure { Slot = -1, Number = -1, Kind = works, Side = Side.Humans, X = x, Z = z, Yaw = yaw, Built = 1, Recipe = recipe, RallyX = to.X, RallyZ = to.Y }; RaiseVehicle(made); return made.Why == ""; // as Vehicles does; one that doesn't fit now is tried again later

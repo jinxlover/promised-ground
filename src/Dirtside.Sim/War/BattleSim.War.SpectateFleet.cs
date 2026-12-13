@@ -35,7 +35,7 @@ public sealed partial class BattleSim
         public readonly int[] Out = new int[MostCraft]; public readonly long[] OutAt = new long[MostCraft];
     }
     /// <summary>What a step of the aircraft's script does. Nothing: a name the game doesn't know, so the step is left out.</summary>
-    private enum SceneDoes : byte { Nothing, Strike, Cover, Lift, Medics, Answer, RocketBug, Wounded }
+    private enum SceneDoes : byte { Nothing, Strike, Cover, Lift, Medics, Answer, RocketBug, Wounded, Orbit, Nest }
 
     /// <summary>Stage's part for the aircraft.</summary>
     private void SceneLays(SpectateStage st)
@@ -43,7 +43,7 @@ public sealed partial class BattleSim
         var p = st.Plan.Air; var a = st.Air = new SceneAir(p.Steps.Length, _squads.Length); foreach (var name in p.Knows) if (MakeNamed(name) is var m and >= 0 && _d.Makes[m].Made == Made.Research) _w!.Known.Add(name);
         for (var n = 0; n < p.Steps.Length; n++)
         {
-            var t = p.Steps[n]; a.Since[n] = -1; a.Does[n] = t.Call is { } call ? call switch { "strike" => SceneDoes.Strike, "cover" => SceneDoes.Cover, "lift" => SceneDoes.Lift, _ => SceneDoes.Nothing } : t.Air switch { "medics" => SceneDoes.Medics, "answer" => SceneDoes.Answer, "rocketBug" => SceneDoes.RocketBug, "wounded" => SceneDoes.Wounded, _ => SceneDoes.Nothing };
+            var t = p.Steps[n]; a.Since[n] = -1; a.Does[n] = t.Nest is { } nest ? nest is "hill" or "flight" or "tunnel" ? SceneDoes.Nest : SceneDoes.Nothing : t.Call is { } call ? SceneOrbitKind(call) is not null ? SceneDoes.Orbit : call switch { "strike" => SceneDoes.Strike, "cover" => SceneDoes.Cover, "lift" => SceneDoes.Lift, _ => SceneDoes.Nothing } : t.Air switch { "medics" => SceneDoes.Medics, "answer" => SceneDoes.Answer, "rocketBug" => SceneDoes.RocketBug, "wounded" => SceneDoes.Wounded, _ => SceneDoes.Nothing };
             a.Loads[n] = [.. t.Loads.Select(l => Enum.TryParse<CraftLoad>(l, true, out var load) && load is > CraftLoad.Crew and < CraftLoad.Ship ? load : CraftLoad.Crew).Where(l => l != CraftLoad.Crew)]; if (a.Does[n] == SceneDoes.Strike && a.Loads[n].Length == 0) a.Does[n] = SceneDoes.Nothing;
             a.Due[n] = a.Does[n] == SceneDoes.Nothing ? long.MaxValue : Ticks(t.At);
         }

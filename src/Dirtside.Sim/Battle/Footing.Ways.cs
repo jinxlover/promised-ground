@@ -24,10 +24,45 @@ internal sealed partial class Footing
         }
         if (found.Count == 0) return CornerSet.None; if (_war && found.Count > 8) Thin(found);
         var corner = found.ToArray(); var n = corner.Length; var between = new float[n * n]; var via = new ushort[n * n]; Array.Fill(between, 1e9f);
-        void Row(int a) { for (var b = 0; b < n; b++) { via[a * n + b] = (ushort)b; if (a == b) between[a * n + b] = 0; else if ((!_war || Vector2.DistanceSquared(corner[a], corner[b]) < Link * Link) && Open(corner[a].X, corner[a].Y, corner[b].X, corner[b].Y)) between[a * n + b] = Vector2.Distance(corner[a], corner[b]); } }
-        if (together) Parallel.For(0, n, Row); else for (var a = 0; a < n; a++) Row(a);
-        for (var k = 0; k < n; k++) for (var a = 0; a < n; a++) { var ak = between[a * n + k]; if (ak > 1e8f) continue; for (var b = 0; b < n; b++) if (ak + between[k * n + b] < between[a * n + b] - 1e-3f) { between[a * n + b] = ak + between[k * n + b]; via[a * n + b] = via[a * n + k]; } }
+        void Row(int a) { for (var b = 0; b < n; b++) { via[a * n + b] = (ushort)b; if (a == b) between[a * n + b] = 0; else if (Open(corner[a].X, corner[a].Y, corner[b].X, corner[b].Y)) between[a * n + b] = Vector2.Distance(corner[a], corner[b]); } }
+        if (_war) SeeCorners(corner, between, via); else if (together) Parallel.For(0, n, Row); else for (var a = 0; a < n; a++) Row(a);
+        for (var k = 0; k < n; k++) for (var a = 0; a < n; a++) { if (a == k) continue; var ak = between[a * n + k]; if (ak > 1e8f) continue; Shorter(between.AsSpan(a * n, n), between.AsSpan(k * n, n), ak, via.AsSpan(a * n, n), via[a * n + k]); }
         return new CornerSet(corner, between, via);
+    }
+
+    /// <summary>v0.3.11 (v0311-spectate): which corners of a war's district see each other, as Open says, but asked of a copy of its squares (a byte each, made once for all of them), and once for each two. Near a fortress there are up to 35,000 such lines, and
+    /// Open asks the pages at each step of each. Under the lock on _sets.</summary>
+    private void SeeCorners(Vector2[] corner, float[] between, ushort[] via)
+    {
+        var n = corner.Length; int x0 = N, z0 = N, x1 = 0, z1 = 0; foreach (var c in corner) { int x = Near(c.X), z = Near(c.Y); x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); z0 = Math.Min(z0, z); z1 = Math.Max(z1, z); } x0 = Math.Max(0, x0 - 1); z0 = Math.Max(0, z0 - 1); x1 = Math.Min(N - 1, x1 + 1); z1 = Math.Min(N - 1, z1 + 1);
+        var wide = x1 - x0 + 1; var size = wide * (z1 - z0 + 1); if (_squares.Length < size) _squares = new bool[size]; var s = _squares; Array.Clear(s, 0, size);
+        for (var pz = z0 >> 5; pz <= z1 >> 5; pz++) for (var px = x0 >> 5; px <= x1 >> 5; px++)
+        {
+            if (_built[pz * _across + px] == 0 || PageFor(px << 5, pz << 5).Walls is not { } w) continue; // nothing stands there
+            for (var z = Math.Max(z0, pz << 5); z <= Math.Min(z1, (pz << 5) + 31); z++) for (var x = Math.Max(x0, px << 5); x <= Math.Min(x1, (px << 5) + 31); x++) s[(z - z0) * wide + x - x0] = w.Solid[(z & 31) << 5 | x & 31];
+        }
+        for (var a = 0; a < n; a++)
+        {
+            via[a * n + a] = (ushort)a; between[a * n + a] = 0; for (var b = a + 1; b < n; b++) { via[a * n + b] = (ushort)b; via[b * n + a] = (ushort)a; var far = Vector2.Distance(corner[a], corner[b]); if (far < Link && Sees(corner[a], corner[b], far)) between[a * n + b] = between[b * n + a] = far; }
+        }
+        bool Sees(Vector2 from, Vector2 to, float len)
+        {
+            if (len < 0.5f) return true; var steps = (int)(len / 0.45f) + 1; float dx = (to.X - from.X) / steps, dz = (to.Y - from.Y) / steps, x = from.X + 0.5f + _h - x0, z = from.Y + 0.5f + _h - z0; // all of it lies inside the copy, so cutting off is rounding down
+            for (var i = 1; i <= steps; i++) if (s[(int)(z + dz * i) * wide + (int)(x + dx * i)]) return false; return true; // a corner itself is never inside anything
+        }
+    }
+    [Save.Made("scratch, filled before each use, under the lock on _sets")] private bool[] _squares = [];
+
+    /// <summary>v0.3.11 (v0311-spectate): one row of the table of ways: wherever going by that corner (ak to it, then on along its row) is shorter than what the row holds, that is the way. Eight at a time: near a long wall with towers and gates there are up to 190
+    /// corners, and the table is made again each time a gate swings (14 ms each, on the tick that asks first). The same answers as one by one.</summary>
+    private static void Shorter(Span<float> row, ReadOnlySpan<float> on, float ak, Span<ushort> via, ushort first)
+    {
+        var b = 0; var wide = Vector<float>.Count; if (Vector.IsHardwareAccelerated && row.Length >= wide)
+        {
+            var add = new Vector<float>(ak); var least = new Vector<float>(1e-3f);
+            for (; b <= row.Length - wide; b += wide) { var now = new Vector<float>(row[b..]); var by = add + new Vector<float>(on[b..]); var better = Vector.LessThan(by, now - least); if (Vector.EqualsAll(better, Vector<int>.Zero)) continue; Vector.ConditionalSelect(better, by, now).CopyTo(row[b..]); for (var j = 0; j < wide; j++) if (better[j] != 0) via[b + j] = first; }
+        }
+        for (; b < row.Length; b++) if (ak + on[b] < row[b] - 1e-3f) { row[b] = ak + on[b]; via[b] = first; }
     }
 
     /// <summary>v0.3.4 (v034-walls): a long diagonal line of cribs is a staircase of squares, a corner at every step, and the table of ways between corners grows as their count cubed. A corner
@@ -58,6 +93,8 @@ internal sealed partial class Footing
     /// (what <see cref="OwnerAt"/> answers, + 1).</summary>
     private readonly List<(int Number, int Owner, Block Block)> _standing = [];
 
+    [Save.Made("scratch, filled before each use, under the lock on _sets")] private readonly List<long> _cells = [];
+
     private static float Round(in Block b) => b.HalfWide + b.HalfThick + 1;
 
     /// <summary>The corners round a place. Found by whoever asks first; the answer depends only on what stands.</summary>
@@ -70,8 +107,9 @@ internal sealed partial class Footing
     {
         lock (_sets)
         {
-            if (r is { } there) return there; float x0 = dx * District - Half - Beyond, z0 = dz * District - Half - Beyond, size = District + 2 * Beyond; var cells = new SortedSet<long>();
+            if (r is { } there) return there; float x0 = dx * District - Half - Beyond, z0 = dz * District - Half - Beyond, size = District + 2 * Beyond; var cells = _cells; cells.Clear(); /* v0.3.11 (v0311-spectate): one list kept, sorted once, for a tree of nodes made anew each time */
             foreach (var (_, _, b) in _standing) { var e = Round(b); if (b.X + e < x0 || b.X - e > x0 + size || b.Z + e < z0 || b.Z - e > z0 + size) continue; for (var z = (int)(b.Z - e + Half); z <= b.Z + e + Half; z++) for (var x = (int)(b.X - e + Half); x <= b.X + e + Half; x++) if ((uint)x < N && (uint)z < N) cells.Add((long)z * N + x); }
+            cells.Sort(); var last = 0; for (var j = 0; j < cells.Count; j++) if (j == 0 || cells[j] != cells[last - 1]) cells[last++] = cells[j]; cells.RemoveRange(last, cells.Count - last);
             var made = cells.Count == 0 ? CornerSet.None : FindCorners(cells, false); Volatile.Write(ref r, made); return made;
         }
     }
