@@ -230,7 +230,7 @@ public sealed partial class BattleSim
             var n = h.I; if (_hideHole[n] > 0)
             {
                 if (h.Able == 0 && InTunnel(n) == 0) { _hideHole[n] = 0; continue; } /* dead */ if (h.Able > 0 && (h.Forced || h.Plan is not (Plan.Mass or Plan.Rest))) { HideEnds(n); continue; }
-                var (hx, hz) = HoleXZ(_hideHole[n] - 1); if (UnderAir(hx, hz, false) || UnderAir(h.X, h.Z, false)) { _hideUntil[n] = (int)_tick + AirTicks(Ha.HoleStay) + ISimView.TicksPerSecond; StaysDown(n); } else if (_tick >= _hideUntil[n]) { _hideHole[n] = 0; Free(n, ErrandIn); continue; } _hiding++; continue;
+                var (hx, hz) = HoleXZ(_hideHole[n] - 1); if (UnderAir(hx, hz, false) || UnderAir(h.X, h.Z, false)) { _hideUntil[n] = (int)_tick + AirTicks(Ha.HoleStay) + ISimView.TicksPerSecond; StaysDown(n); } else if (_tick >= _hideUntil[n]) { HideEnds(n); continue; } _hiding++; continue;
             }
             if (_airDangerN == 0 || _tick < _hideUntil[n] || h.Used == 0 || h.Able == 0 || RegroupOf(n) >= 0 || h.Forced || h.Plan is not (Plan.Mass or Plan.Rest) || Wild(h) || KeptOut(h) || m.Deep[n] || m.RouteN[n] != 0 || InTunnel(n) > 0 || Dist(h.X, h.Z, h.GoX, h.GoZ) > Ha.HoleNear || !UnderAir(h.X, h.Z, false)) continue;
             var best = -1; var bd = Ha.HoleNear; for (var k = 0; k < m.Tunnels.Length; k++)
@@ -246,13 +246,13 @@ public sealed partial class BattleSim
     /// <summary>It hides in a hole now, some of it or all. Such a nest takes orders, also while all of it is below: HideEnds brings it up for them. Any thread.</summary>
     private bool Hides(int nest) => (uint)nest < (uint)_hideHole.Length && _hideHole[nest] > 0;
 
-    /// <summary>GiveHouse: whatever a hiding nest is told (by the person, the Hive, its place, a sting) ends the hiding. Who still runs for the hole turns back; of those below one climbs out now, so there is somebody to take the
+    /// <summary>The danger has passed; or GiveHouse: whatever a hiding nest is told (by the person, the Hive, its place, a sting) ends the hiding. Who still runs for the hole turns back; of those below one climbs out now, so there is somebody to take the
     /// order, and the rest follow one after another. Told to stay where it is, it may go down again air.holeStay seconds later. One thread.</summary>
     private void HideEnds(int n)
     {
         if (!Hides(n)) return; var m = _hive; var leg = _hideHole[n] - 1; var k = leg / 2; _hideHole[n] = 0; _hideUntil[n] = (int)_tick + AirTicks(Ha.HoleStay); Free(n, ErrandIn); if (InTunnel(n) == 0 || m.Tunnels[k].State != TunnelOpen) return;
         var at = k * m.Inside; var gap = PourGap; var due = (int)_tick; var last = due; for (var j = 0; j < m.InN[k]; j++) { if (m.InOut[at + j] != leg % 2) continue; if (_b[m.InBody[at + j]].Group == n) { m.InDue[at + j] = due; due += gap; } last = Math.Max(last, m.InDue[at + j]); }
-        m.InLast[leg] = last; Pour(ref m.Tunnels[k], k);
+        m.InLast[leg] = last; Pour(ref m.Tunnels[k], k); Muster(_houses[n]); // counted now, or it would pass for a nest underground until its next thought, and an order due then would be lost
     }
     /// <summary>Ticks between two that come out of a hole (tunnel.pour a second).</summary>
     private int PourGap => Math.Max(1, (int)MathF.Round(ISimView.TicksPerSecond / MathF.Max(0.05f, Td.Pour)));
