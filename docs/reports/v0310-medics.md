@@ -1,6 +1,6 @@
 # v0310-medics (issue 83)
 
-A Lifter Mach 1 with a Medic team aboard fetches wounded by itself. The owner: *"No only when crewed by medics"*. Plan 20, section 5.7. Branch `upstairs/v0310-medics`, on main with lift (#125) and the hand's third part (#127) in.
+A Lifter Mach 1 with a Medic team aboard fetches wounded by itself. The owner: *"No only when crewed by medics"*. Plan 20, section 5.7. Branch `upstairs/v0310-medics`, on main with lift (#125), the hand's third part (#127) and minds (#128) in.
 **Built, read twice, the second reading's faults put right; never run.** No test and no game run, as the rules say. First numbers only.
 Files in `src/Dirtside.Sim/War/`: `BattleSim.War.CraftMedics.cs` (aboard and off, which wounded, whose they are), `...CraftMedicsTrip.cs` (one flight), `...CraftMedicsRack.cs` (the stretchers, and the way round its hull).
 
@@ -63,7 +63,7 @@ Left in code, each with a name: places of the model and the hangar, lengths of t
 ## Left
 1. **Look at the first flight in play:** nothing was ever seen moving. Most likely to be off: the seconds at the ramp, two men passing in the hold, the place the team holds behind the ramp.
 2. The ship's bay has no limit, so "no bed" never keeps it at home. With the ship lost there is nowhere, and the war is over.
-3. No bug aims at an aircraft on the ground until minds (85) is in. Then 5 bugs within 60 m may prove too many or too few to wait for.
+3. Bugs go for an aircraft on the ground now (minds, 85): 5 bugs within 60 m may prove too many or too few to wait for.
 4. Three or more lifters with medics look one after another, one a second.
 5. While a route's place is short and our stores have nothing to send, a medics' lifter goes home between two groups (it can't know that in the air), and then flies on.
 6. A medic who ran farther than 80 m from where it stood isn't waited for; it comes back for him as for the others.
