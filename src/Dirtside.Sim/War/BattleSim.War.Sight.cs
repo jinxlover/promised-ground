@@ -128,7 +128,7 @@ public sealed partial class BattleSim
     public bool Hides(in Happening h)
     {
         if (_w is null || ShowAllNow || ViewSight.Watched((float)h.X, (float)h.Z)) return false;
-        if (h.Kind is HappeningKind.Smoke or HappeningKind.Gas && h.Other == Blown) return true; // v0.3.10 (v0310-cover): a cloud blown away by an aircraft's fans: for either side only where it watches
+        if (h.Kind is HappeningKind.Smoke or HappeningKind.Gas && h.Other == Happening.BlownAway) return true; // v0.3.10 (v0310-cover): a cloud blown away by an aircraft's fans: for either side only where it watches
         if (BugEyes) return h.Kind switch // v0.2.1: seen by the bugs, what our men do where no bug watches is hidden; the bugs' own never
         {
             HappeningKind.Heave or HappeningKind.Spray or HappeningKind.Gas or HappeningKind.Moulted or HappeningKind.Ground => false,

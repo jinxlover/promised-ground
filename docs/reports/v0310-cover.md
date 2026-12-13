@@ -56,6 +56,7 @@ Strike (fc4cf1ea, pull request 123) is in this branch since 13 December; `CraftC
 ## Report lines (files of others)
 | File | What |
 |---|---|
+| `View.cs` | `Happening.BlownAway`: Other of a cloud an aircraft's fans blew away |
 | `WarView.cs` | `CraftWhy.Reload`, `SquadGone`; `CraftView.DoorYaw`, `DoorPitch` |
 | `Orders.cs` | `Steer.Craft`, `SteerNow.Craft` |
 | `Craft.cs` | Come home ends the circle first (a line of its own before the switch); the circle and door gun into the view (`CoverShown`); the words "Reloading", "Squad gone" |

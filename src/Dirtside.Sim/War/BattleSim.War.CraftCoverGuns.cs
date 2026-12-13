@@ -195,16 +195,14 @@ public sealed partial class BattleSim
     // ---- Its wind
 
     /// <summary>Once a second: what its fans blow down spreads over the ground, less the higher it is. Smoke (ours too) and gas there are gone in cover.blows s. The picture's cloud is told its new end by the same happening that
-    /// made it, with Other <see cref="Blown"/>: nothing new has burst.</summary>
+    /// made it, with Other <see cref="Happening.BlownAway"/>: nothing new has burst.</summary>
     private void FanWind(in CraftSlot c)
     {
         if (_cloudN == 0) return; var high = c.Y - _g.Drawn(c.X, c.Z); if (high > Cv.WindHigh) return; var now = _tick * Dt; var reach = MathF.Max(0, Cv.Wind) * Cv.WindSpread; var ends = now + MathF.Max(1, Cv.Blows);
         for (var n = 0; n < _cloudN; n++)
         {
             ref var q = ref _clouds[n]; if (q.Until <= ends + 0.5f || Dist(c.X, c.Z, q.X, q.Z) > reach + q.R) continue; q.Until = ends; var last = (ushort)Math.Clamp(MathF.Ceiling(ends - now), 1, 600);
-            _h.Add(q.Kind == 0 ? new Happening(HappeningKind.Smoke, 0.5f, -1, Blown, last, q.X, q.Z, 0.3f, default, q.R / 0.6f) : new Happening(HappeningKind.Gas, 0.5f, -1, Blown, last, q.X, q.Z, 0.1f, default, q.R));
+            _h.Add(q.Kind == 0 ? new Happening(HappeningKind.Smoke, 0.5f, -1, Happening.BlownAway, last, q.X, q.Z, 0.3f, default, q.R / 0.6f) : new Happening(HappeningKind.Gas, 0.5f, -1, Happening.BlownAway, last, q.X, q.Z, 0.1f, default, q.R));
         }
     }
-    /// <summary>A Smoke or Gas happening's Other when no cloud has burst there: one that stands there ends sooner. It tells of an aircraft low over the place: shown only where the viewer's side watches (Hides).</summary>
-    public const int Blown = -2;
 }
