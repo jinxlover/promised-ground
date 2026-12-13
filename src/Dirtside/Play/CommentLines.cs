@@ -49,6 +49,8 @@ public enum TalkWhen : byte
     // aircraft (A1 to A7). The Ask... ones: what the sergeant asks for, while he still asks
     InStrike, CraftSeen, AskBombs, AskSmoke, AskBillygoat, AskWounded, AskRounds, Asking, Sent, SentBombs, OnItsWay, BugsDied, NoneLeft, SomeLeft, OursDied, NoneDied,
     Arrived, GoesToReload, BackAgain, CraftHit, SetDown, WoundedAboard, Leaving, OnRopes, Falling, UnderIt, NearWreck, LoadHung, HangsBombs, CameHomeHit, OneOfFourLost,
+    // (comments-air) the strike lands in a few seconds; bugs are in the gunship's circle; it fell out of the sky, so nobody aboard lives
+    StrikeSoon, SeesBugs, NobodyOut,
 }
 
 /// <summary>A direction as the compass shows it: north is toward -Z, east toward +X.</summary>
@@ -90,8 +92,8 @@ public sealed record CommentTalk(Talk Talk, int Importance, TalkClass Class, Com
 public sealed class CommentLines
 {
     /// <summary>The bugs big enough to be named out loud (situation 12), by body kind.</summary>
-    public static readonly string[] BigBugs = ["bug_shoveller", "bug_bier", "bug_verger", "bug_censer", "bug_taper", "bug_lych", "bug_guard"];
-    private static readonly string[] BugWords = ["Shield bug", "Tunnel bug", "Hill bug", "Glue bug", "Flame bug", "Pit bug", "Hive guard"]; // when interface.json's field book has no name
+    public static readonly string[] BigBugs = ["bug_shoveller", "bug_bier", "bug_verger", "bug_censer", "bug_taper", "bug_lych", "bug_guard", "bug_snuffer"];
+    private static readonly string[] BugWords = ["Shield bug", "Tunnel bug", "Hill bug", "Glue bug", "Flame bug", "Pit bug", "Hive guard", "Rocket bug"]; // when interface.json's field book has no name
     private static readonly string[] Ways = ["north", "east", "south", "west"], WaysFirst = ["North", "East", "South", "West"];
     private const int WordsMost = 5;
 

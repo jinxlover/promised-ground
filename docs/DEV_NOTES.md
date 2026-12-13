@@ -36,6 +36,12 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - **`recipes` are set with `Switch` (one for the building); `makes` are queued and repeated with `Make`.** An order's `what` is a place in one list or the other, and whatever asks a price by name (`RecipeIron`) must look in the right one.
 - **A call's place on the bar is not its row:** `CopyCallInfos` leaves hidden rows out. Send `CallInfo.Number`.
 - **A mark on the land drawn while a panel is open is cut off at that panel's edge** (`Ui._clip`): draw it before the first panel, or after `EndPanel`.
+- **What our men say about aircraft is in `Play/CommentAir.cs`,** and it only reads: `CraftView.Doing`, `Why` and `Task`, the calls, the bays, the wrecks, `AskNow`. A new value of those enums, or another meaning of an old one, needs a look there. A craft is its Number
+  below nought wherever a man would be his `Born`.
+- **A burst's dead name nobody:** a Hit with Other -1 right after the Blast is the burst's, and the Death of that same body after it, all in one step. A Shot or a Bolt between ends it. Forget it at the next step, and look where he died: a man who burns somewhere else is written down the same way.
+  Fire kills later, without a Blast. A rocket's Blast has its aircraft's Number below nought in Body; a shell's or a bomb's has only who pointed.
+- **A wreck comes to an online guest later than its aircraft goes** (panels 3 times a second, aircraft every frame). Look for the wreck when you need it, not in the moment the aircraft is missing.
+- **In the view through an aircraft's gun `c.DirectBody` is -1** and `c.At` is where the commander last looked. The aircraft's own place: `c.Battle.Steering().Craft`, then `CraftHand.Find`.
 - **The computer ship's research list is an order, and the next one blocks all after it** (`humanAi.research`, `HumanResearch`). A row taken out of `hidden` is learned from then on: list it only when the computer can use what it opens.
 - **Offline only:** the F12 panel. Never send thoughts online.
 - **New files the game opens** must be listed in `tools/release_needs.txt`, or the publish script can't notice they are missing. `assets/volumes` is not in git: the share has it.
@@ -88,6 +94,20 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - An aircraft that flies somewhere steers by `Around` (`BattleSim.War.CraftDodge.cs`), or it flies through the known rings. What falls keeps where it left in `Flying.FromX` and when in `Left`: `RoundPath.At` gives where it is now.
 - `BodyView.Legs` and `Rockets` mean something else by kind: a Sower's legs and rack, a Rocket bug's stem and darts. Look at the kind first.
 - A new nest kind has six places: `NestMakeName`, `RaiseHouse`, the two clamps in `BugHand.cs`, the one in `CopyNestQueue`, `BugPanels.cs`. Its make needs a row in the names block near the top of `settings.json`.
+
+## Sound
+- **One of our aircraft is heard from `IWar.CopyCraft` alone** (`Play/PlayAirSound.cs`): what begins or ends is read from how its view changed since the last tick. A new `CraftDoing` needs its place in `Flying` and `Runs` there, or its engine stops.
+- **A recording that must go along with something** is sent with `Ride` (`ISoundOut`), told each tick where it is and stopped when that is gone. A pass is sent seconds ahead; never move a plain `Add`.
+- **The steady sounds are kept in a `LoopSet`** by a key and a sound. A key that moves from one thing to another drags the sound across the sky: use the thing's own number.
+- **One happening a round is not one sound a round.** A recording of a gun, a crackle or a fire is a whole burst or line: rest it (`Round`, `CrackleHeard`, `AddFire`).
+- A new munition (`What` of a Shot or a Blast) is silent, or a grenade, until `PlaySound.cs` names it. An aircraft's Shot and rocket Blast carry its Number below nought as Body.
+- Small sounds stop at 4x and from far out. A cue's time is battle time, a recording runs in real time: a rest in battle seconds is multiplied by the game's speed.
+- A pass keeps the level of the place it was made for. Anything that moves the view far must go through the camera, so `Looks` sees the jump.
+- **An engine heard only from afar** keeps its far take in the far place (`NearEnd` 0). As a near take it goes through the distance filter and is dulled twice.
+- **Whether a line or plate is on the screen** only its drawing knows: `RadioLine.Shown`. The request alone says nothing of the big map, the hidden interface or the menu.
+- What a side may hear of a thing it doesn't watch is settled in `BattleSim.Hides`, once for sound, picture and online guest. A happening with no body of either side (-1, -1) needs a line of its own there.
+- The sound object outlives a war: what it keeps of one is emptied in `Hearing.StopAll`, and it never holds on to the battle itself (`_heardSim` is weak).
+- `--audio-mix` needs `assets/volumes` beside the assets, and plays the old film scene: none of the live game's hooks.
 
 ## Two PCs
 - Main's history was rewritten on 11 December 2026. Never push or merge a branch made before that; take single commits across instead.

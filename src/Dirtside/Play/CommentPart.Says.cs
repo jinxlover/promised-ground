@@ -219,13 +219,14 @@ public sealed partial class CommentPart
     private bool Lit(PlayContext c, in SeenMan m) { var n = c.War!.CopyLights(_lights); for (var i = 0; i < n; i++) if (_lights[i].On && Vector2.Distance(new(_lights[i].PoolX, _lights[i].PoolZ), new(m.X, m.Z)) < _lights[i].Radius + 5) return true; return false; }
 
     /// <summary>In direct control: whether you can see him from where the camera stands. The ground at a few places on the way, and the buildings between. Asked only for who is about to speak.</summary>
-    private bool Sees(PlayContext c, in SeenMan m)
+    private bool Sees(PlayContext c, in SeenMan m) => Sees(c, new Vector3(m.X, c.Battle.Ground(m.X, m.Z) + 1.6f, m.Z), m.Within);
+    private bool Sees(PlayContext c, Vector3 to, int within)
     {
-        var eye = _watch.Eye; var to = new Vector3(m.X, c.Battle.Ground(m.X, m.Z) + 1.6f, m.Z); for (var i = 1; i < 12; i++) { var p = Vector3.Lerp(eye, to, i / 12f); if (c.Battle.Ground(p.X, p.Z) > p.Y + 0.1f) return false; }
+        var eye = _watch.Eye; for (var i = 1; i < 12; i++) { var p = Vector3.Lerp(eye, to, i / 12f); if (c.Battle.Ground(p.X, p.Z) > p.Y + 0.1f) return false; }
         var kinds = c.Sight!.Kinds; var reach = Vector2.Distance(new(eye.X, eye.Z), new(to.X, to.Z)) + 20;
         foreach (ref readonly var b in c.Sight.Buildings)
         {
-            if (b.Ruin || b.Built < 0.5f || b.Long > 0 || b.Number == m.Within || (uint)b.Kind >= (uint)kinds.Count || Vector2.DistanceSquared(new(b.X, b.Z), new(eye.X, eye.Z)) > reach * reach) continue; var kind = kinds[b.Kind]; if (kind.Height < 1 || kind.HalfWide <= 0) continue; var (sin, cos) = MathF.SinCos(b.Yaw);
+            if (b.Ruin || b.Built < 0.5f || b.Long > 0 || b.Number == within || (uint)b.Kind >= (uint)kinds.Count || Vector2.DistanceSquared(new(b.X, b.Z), new(eye.X, eye.Z)) > reach * reach) continue; var kind = kinds[b.Kind]; if (kind.Height < 1 || kind.HalfWide <= 0) continue; var (sin, cos) = MathF.SinCos(b.Yaw);
             var a = Turned(eye.X - b.X, eye.Z - b.Z, sin, cos); var d = Turned(to.X - b.X, to.Z - b.Z, sin, cos) - a; float t0 = 0.02f, t1 = 0.98f;
             if (!Slab(a.X, d.X, kind.HalfWide, ref t0, ref t1) || !Slab(a.Y, d.Y, kind.HalfDeep, ref t0, ref t1)) continue; if (MathF.Min(float.Lerp(eye.Y, to.Y, t0), float.Lerp(eye.Y, to.Y, t1)) < c.Battle.Ground(b.X, b.Z) + kind.Height) return false;
         }

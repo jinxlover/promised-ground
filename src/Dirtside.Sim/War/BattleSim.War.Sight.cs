@@ -134,9 +134,11 @@ public sealed partial class BattleSim
             HappeningKind.Heave or HappeningKind.Spray or HappeningKind.Gas or HappeningKind.Moulted or HappeningKind.Ground => false,
             HappeningKind.Built or HappeningKind.Wrecked => h.What < _d.Buildings.Length && _d.Buildings[h.What].Whose == Side.Humans,
             HappeningKind.Shot or HappeningKind.Bolt when h.Body < 0 => true, // v0.3.10 (v0310-cover): an aircraft of ours fired it: where no bug watches, nobody tells them
+            HappeningKind.Fire when h.Body < 0 && h.Other < 0 => true, // v0.3.10 (sound wiring): nobody's fire: our wreck or our building burns, which would tell them where (a bug's fire carries the bug)
             _ => ManBody(h.Body) || ManBody(h.Other) || h.Body <= -FirstCraft, // v0.3.10 (v0310-strike): a shot or a burst of an aircraft's carries its Number, below nought
         };
         if (h.Kind is HappeningKind.Shot or HappeningKind.Bolt or HappeningKind.Blast && h.Body <= -FirstCraft) return false; // v0.3.10 (v0310-cover): what our own aircraft fire, whichever bug it is meant for; and the burst of its rocket (v0310-strike), or that would fly on in the picture
+        if (h.Kind == HappeningKind.Blast && h.What == SnufferDart && h.Body >= 0 && h.Lift > 3 && InOurs(h)) return false; // v0.3.10 (sound wiring): a missile into an aircraft of ours: its crew know, whoever watches the ground under it
         switch (h.Kind)
         {
             case HappeningKind.Heave or HappeningKind.Spray or HappeningKind.Gas or HappeningKind.Moulted: return true; // only bugs make these
@@ -145,6 +147,9 @@ public sealed partial class BattleSim
             default: return BugBody(h.Body) || BugBody(h.Other);
         }
     }
+
+    /// <summary>v0.3.10 (sound wiring): it happened at one of our aircraft.</summary>
+    private bool InOurs(in Happening h) { foreach (ref readonly var c in _craft.AsSpan()) if (c.Number != 0 && Dist(c.X, c.Z, (float)h.X, (float)h.Z) < 15) return true; return false; }
 
     // v0.2.1: all told from the viewer's eyes (ViewSight): ours, or the bugs' own in a war played as the bugs.
     ReadOnlySpan<byte> IWar.Watched => _w is not null ? ViewSight.Eyes : default;
