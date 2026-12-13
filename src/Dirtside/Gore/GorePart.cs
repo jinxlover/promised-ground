@@ -99,8 +99,9 @@ public sealed class GorePart : ILivePart, IOpaquePass
     public void OnTick(LiveContext c)
     {
         _c = c; if (Level == 0) { FromCrowd(c.Sim.Bodies); /* v031-ragdoll: taken, and dropped */ SalveOnly(c); _wait = _done = 0; return; } _goreShown = true;
+        var watch = System.Diagnostics.Stopwatch.GetTimestamp(); Torn(double.MaxValue); // v0.3.11 (gore): what the last tick left, before the moves below: its carcasses are kept by the bodies' old Ids
         foreach (ref readonly var m in Crowd.MovedNow.Of(c.Sim)) Moved(m.Was, m.Now); // v0.3.1 (v031-regroup): a body moved to another place: what bleeds, slides or lies torn follows it
-        var watch = System.Diagnostics.Stopwatch.GetTimestamp(); Torn(double.MaxValue); _tick = (long)Math.Round(c.TickTime * ISimView.TicksPerSecond); _now = (float)c.TickTime; Look(c);
+        _tick = (long)Math.Round(c.TickTime * ISimView.TicksPerSecond); _now = (float)c.TickTime; Look(c);
         var bodies = c.Sim.Bodies; Table(bodies); var t1 = System.Diagnostics.Stopwatch.GetTimestamp();
         _fluid.Forget(_now - 0.25); Land(_tick); var t2 = System.Diagnostics.Stopwatch.GetTimestamp(); for (var k = Math.Clamp(c.Span, 1, 64); k > 0; k--) _pieces.Tick(); /* v0.3.3 (v033-perf 4a): a 2x/4x batch's flight, a tick at a time */ var t3 = System.Diagnostics.Stopwatch.GetTimestamp(); Bleed(bodies); var t4 = System.Diagnostics.Stopwatch.GetTimestamp(); Slide(bodies); var t5 = System.Diagnostics.Stopwatch.GetTimestamp(); FromCrowd(bodies); // v031-ragdoll: the live ragdolls' pieces handed back
         var war = c.Sim as IWar; foreach (ref readonly var h in c.Sim.Happenings) { if (_demo is not null && h.Kind is not HappeningKind.Ground) continue; if (war is not null && war.Hides(h)) { if (h.Kind == HappeningKind.Death) Unseen(h); continue; } Happen(h, bodies); } // Build 5 (item 14): no blood of what nobody of ours watches
