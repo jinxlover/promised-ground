@@ -73,7 +73,8 @@ public sealed partial class BattleData
         float Rise = 2.8f, float Launch = 1.8f, float LetGo = 0.8f, float PackUp = 2.8f, float Calm = 20, float Top = 5, float Climb = 0.6f,
         float Blind = 0.5f, float Slows = 37, float Cone = 0.6f, float FireHeat = 2, float Hit = 5, float Wet = 4, float Kg = 0.4f, float Harm = 60,
         float Home = 120, float HomeEvery = 300, float ScaldHarm = 80, float Bladder = 6, float RearArc = 60, float RootAt = 1.4f, float RootUp = 0.9f,
-        float MarksmanPull = 400, float SquadPull = 30, float LauncherPull = 120, float TankPull = 250, float Marked = 180, float MarkBlur = 120);
+        float MarksmanPull = 400, float SquadPull = 30, float LauncherPull = 120, float TankPull = 250, float Marked = 180, float MarkBlur = 120,
+        /* v0310-bugs-seen: where a missile's nose stands when its stalk lets it go */ float TipBack = 0.8f, float TipUp = 4.5f, float TipApart = 0.5f);
     /// <summary>Woods that hide bugs, and burnt ones.</summary>
     public sealed record WoodsData(float Hides = 0.5f, float Burns = 30);
 }

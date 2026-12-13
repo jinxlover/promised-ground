@@ -22,7 +22,7 @@ namespace Dirtside.Effects;
 /// The picture keeps its own copy of each round until its burst has been drawn (the rules let it go in the tick it bursts, while the frame drawn is up to a tick behind).
 /// A pod is shown only where we watch (as everything of the bugs'). Numbers: planet.json look.rounds. Fixed lists, nothing allocated per frame or per round.
 /// </summary>
-public sealed class RoundsPart : ILivePart
+public sealed partial class RoundsPart : ILivePart
 {
     public string Name => "rounds";
 
@@ -41,22 +41,24 @@ public sealed class RoundsPart : ILivePart
         _c = c; var look = Look(c); var most = Math.Clamp(look.Most, 16, 8192); _sim = new RoundView[most]; _kept = new Kept[most];
         _pass = new FxRounds(c.Gpu, c.Renderer.Lighting, c.Meshes, most);
         try { _trails = new FxRoundTrails(c.Gpu, c.Renderer.Lighting, most); } catch { _pass.Dispose(); throw; }
-        c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); ParticleChain.Add(c.Renderer, _trails);
+        try { _steam = new FxSmokeTrails(c.Gpu, c.Renderer.Lighting, MostDarts * Spots); } catch { _pass.Dispose(); _trails.Dispose(); throw; } // v0.3.10 (v0310-bugs-seen)
+        c.Renderer.Opaque.Add(_pass); c.Renderer.Casters.Add(_pass); c.Renderer.Moving.Add(_pass); ParticleChain.Add(c.Renderer, _trails); ParticleChain.Add(c.Renderer, _steam);
     }
 
     private static BattleData.RoundsLook Look(LiveContext c) => (c.Sim as IChanging)?.Data.Look.Rounds ?? BattleData.GameLook.Rounds ?? new BattleData.RoundsLook();
 
     public void OnTick(LiveContext c)
     {
-        if (c.Sim.Tick < _lastTick) { _keptN = 0; _lastSerial = 0; } // the battle went back (a save loaded into the same picture): start again
+        if (c.Sim.Tick < _lastTick) { _keptN = 0; _lastSerial = 0; Array.Clear(_darts); } // the battle went back (a save loaded into the same picture): start again
         _lastTick = c.Sim.Tick; var n = c.Sim.CopyRounds(_sim);
         for (var i = 0; i < n; i++)
         {
-            ref readonly var r = ref _sim[i]; if (r.Serial <= _lastSerial) continue; _lastSerial = r.Serial;
+            ref readonly var r = ref _sim[i]; if (r.Kind == RoundKind.Dart) { DartLeg(c, r); continue; } /* v0.3.10 (v0310-bugs-seen): a dart steers (FxRounds.Darts.cs) */ if (r.Serial <= _lastSerial) continue; _lastSerial = r.Serial;
             if (_keptN == _kept.Length) { Array.Copy(_kept, 1, _kept, 0, _keptN - 1); _keptN--; Lost++; } // full: the oldest goes
             _kept[_keptN++] = new Kept { Serial = r.Serial, Kind = r.Kind, Side = r.Side, FromX = r.FromX, FromY = r.FromY, FromZ = r.FromZ, ToX = r.ToX, ToY = r.ToY, ToZ = r.ToZ,
                 Left = r.Left, Lands = r.Lands, Seed = (uint)r.Serial * 2654435761u / 4294967296f * MathF.Tau };
         }
+        DartsGone(c); // v0.3.10 (v0310-bugs-seen)
         // It bursts on the ground as it is now: a crater dug at its spot since it left lowers its end with it (the burst is drawn there too).
         for (var i = 0; i < _keptN; i++) { ref var k = ref _kept[i]; if (k.Kind != RoundKind.Sky) k.ToY = c.Sim.Ground(k.ToX, k.ToZ) + 0.1f; } // v0.3.4 (v034-sky): a sky round bursts in the air, where its fuze says
     }
@@ -74,6 +76,7 @@ public sealed class RoundsPart : ILivePart
             var at = RoundPath.At(from, to, flight, t); var pod = k.Kind is >= RoundKind.Pod and <= RoundKind.PodResin; /* v0.3.2 (contract): only the bugs' pods; the kinds after them are orbit's */
             var stone = k.Kind == RoundKind.Stone; /* v0.3.3 (v033-bomber): a Mourner's stone, falling the whole way: the bugs', tumbling as their pods do, no glow, no trail */ if ((pod || stone) && war is not null && !war.WatchedAt((float)(at.X + c.OriginX), (float)(at.Z + c.OriginZ))) continue; // nothing of the bugs' where nobody of ours watches
             if (k.Kind == RoundKind.Sky) { _trails.Add(from, to, flight, t, new Vector4(tracer, look.TrailOurs)); continue; } // v0.3.4 (v034-sky): a 30 mm round is its tracer's streak only, no model (too small to see)
+            if (k.Kind == RoundKind.Clinker) { DrawClinker(k, from, to, flight, t, look); continue; } // v0.3.10 (v0310-bugs-seen)
             var spin = k.Kind switch { RoundKind.Shell or RoundKind.ShellSmoke => look.SpinShell, RoundKind.Bomb or RoundKind.BombSmoke => look.SpinBomb, RoundKind.OrbitShell or RoundKind.Plug /* v0.3.5 (v035-orders) */ => look.SpinOrbit, RoundKind.FlightBomb => look.SpinFlightBomb,
                 RoundKind.Marker => look.SpinMarker, RoundKind.DropCrate or RoundKind.KitCrate => look.SpinDrop, _ => look.SpinPod } * MathF.Tau; // v0.3.2 (v032-orbit): the calls' rounds
             // The arc is its nose's (the fuze strikes the burst's point at the burst's moment, and the round leaves the muzzle nose first): the model's middle trails the nose by its length.
@@ -89,7 +92,7 @@ public sealed class RoundsPart : ILivePart
             if (k.Kind is RoundKind.FlightBomb or RoundKind.Stone) continue; var streak = pod ? new Vector4(podLight, look.TrailBugs) : k.Kind == RoundKind.Marker ? new Vector4(marker, look.TrailOurs * 1.5f) : k.Kind is RoundKind.OrbitShell or RoundKind.DropCrate or RoundKind.KitCrate or RoundKind.Plug /* v0.3.5 (v035-orders) */ ? new Vector4(orbit, look.TrailOurs) : new Vector4(tracer, look.TrailOurs);
             _trails.Add(from, to, flight, t - _pass.Length(model) / MathF.Max(1, way.Length()), streak);
         }
-        _keptN = keep; if (war is not null) { Craft(c, war, now, before); Sections(c, now, before); /* v0.3.3 (v033-ages) */ } Drawn = _pass.Count;
+        _keptN = keep; DrawDarts(c, now, before, look); /* v0.3.10 (v0310-bugs-seen) */ if (war is not null) { Craft(c, war, now, before); Sections(c, now, before); /* v0.3.3 (v033-ages) */ } Drawn = _pass.Count;
     }
 
     // ---- v0.3.2 (v032-orbit, G01): the bombing craft of each bombing run on its way, drawn from the call alone (CallNow: the run's line, the second the lead craft is over its start,
@@ -149,7 +152,7 @@ public sealed class RoundsPart : ILivePart
 
     public void Dispose()
     {
-        _c.Renderer.Opaque.Remove(_pass); _c.Renderer.Casters.Remove(_pass); _c.Renderer.Moving.Remove(_pass); _pass.Dispose(); _trails.Dispose(); // the particle chain goes with the renderer
+        _c.Renderer.Opaque.Remove(_pass); _c.Renderer.Casters.Remove(_pass); _c.Renderer.Moving.Remove(_pass); _pass.Dispose(); _trails.Dispose(); _steam?.Dispose(); // the particle chain goes with the renderer
     }
 }
 
@@ -167,9 +170,10 @@ public sealed unsafe class FxRounds : IMovingPass, IOpaquePass, IDisposable
     public static readonly string[] Models = ["round_shell", "round_shell_smoke", "round_bomb", "round_bomb_smoke", "round_pod",
         "round_orbit_shell", "round_flight_bomb", "round_marker", "round_drop_crate", "round_kit_crate", "flight_craft", "held_stone", // v0.3.2 (v032-orbit): the calls' rounds and the bombing craft; v0.3.3 (v033-bomber): a Mourner's stone (index 11, RoundKind.Stone in Model below)
         "fall_section_quarters", "fall_section_foundry", "fall_section_mast", // v0.3.3 (v033-ages): the ship's sections falling on their engines (tools/blender/war/build_sections.py)
-        "round_orbit_plug"]; // v0.3.5 (v035-orders, C12): the Plug's bore charge (tools/blender/war/build_orbit.py)
+        "round_orbit_plug", /* v0.3.10 (v0310-bugs-seen): a Rocket bug's dart */ "round_dart"]; // v0.3.5 (v035-orders, C12): the Plug's bore charge (tools/blender/war/build_orbit.py)
     /// <summary>v0.3.3 (v033-ages): the falling model of a section (its war.json building name), -1 none.</summary>
     public static int FallOf(string building) => building switch { "section_quarters" => FallQuarters, "section_foundry" => FallFoundry, "section_mast" => FallMast, _ => -1 };
+    internal static readonly int DartModel = Array.IndexOf(Models, "round_dart"); // v0.3.10 (v0310-bugs-seen)
     private static readonly int PlugModel = Array.IndexOf(Models, "round_orbit_plug"); // v0.3.5 (v035-orders)
     private static readonly int FallQuarters = Array.IndexOf(Models, "fall_section_quarters"), FallFoundry = Array.IndexOf(Models, "fall_section_foundry"), FallMast = Array.IndexOf(Models, "fall_section_mast"); // by name: the list may grow
     public static int ModelOf(RoundKind kind) => kind switch { RoundKind.Shell => 0, RoundKind.ShellSmoke => 1, RoundKind.Bomb => 2, RoundKind.BombSmoke => 3, RoundKind.OrbitShell => 5, RoundKind.FlightBomb => 6,

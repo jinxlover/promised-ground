@@ -26,7 +26,7 @@ namespace Dirtside.Effects;
 /// sleeve hot from a long burst glows dull orange and steams); each Bolt flies on the bolt card (<see cref="FxBolts"/>: drawn after TAA, lit as line lights) and where it ends
 /// it sparks in its colour: a spit and a wisp off flesh, a splash and a glowing pit off iron or a wall, a hiss and a glowing dot on the ground. A body a bolt killed smoulders.
 /// </summary>
-public sealed class EffectsPart : ILivePart, IFrameLights
+public sealed partial class EffectsPart : ILivePart, IFrameLights
 {
     private const int MaxFlashes = 256, FlashLights = 5;
     /// <summary>The wind over the whole field (m/s). v0.1.7 (item 6): the one wind, turning slowly (Render/WindNow.cs, look.wind).</summary>
@@ -95,9 +95,11 @@ public sealed class EffectsPart : ILivePart, IFrameLights
             if (h.Kind == HappeningKind.Death && h.What == BattleSim.ByBolt) Smoulder(c, h, at, bodies);
             switch (h.Kind)
             {
+                case HappeningKind.Blast when h.What == DartWhat: DartSplash(c, h, at); break; // v0.3.10 (v0310-bugs-seen): wet salt and steam, no fire
                 case HappeningKind.Blast: Blast(c, h, at, bodies); break;
                 case HappeningKind.Shot when h.What is RocketShot or SalvoShot: Rocket(c, h, at); break;
                 case HappeningKind.Shot when h.What == SkyShotWhat: SkyShot(c, h, at); break; // v0.3.4 (v034-sky): a Sky gun's 30 mm round leaving (its tracer is the round's own, RoundsPart)
+                case HappeningKind.Shot when h.What == DartWhat: DartShot(c, h, at, bodies); break; // v0.3.10 (v0310-bugs-seen): a Rocket bug's dart leaves (EffectsPart.Darts.cs)
                 case HappeningKind.Cannon: Cannon(c, h, at); break;
                 case HappeningKind.Shot when n + 1 < all.Length && all[n + 1].Kind == HappeningKind.Cannon && all[n + 1].Body == h.Body: break; // the Ox's round: its Cannon draws the one muzzle flash (join, wave 3)
                 case HappeningKind.Shot when Laser(h): LaserShot(c, h, at); break; // v0.1.2 (lasers W2): the emitter's bloom only

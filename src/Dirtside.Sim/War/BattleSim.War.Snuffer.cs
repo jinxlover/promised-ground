@@ -220,10 +220,10 @@ public sealed partial class BattleSim
         if (w.Phase == SnuffPhase.DigsIn) doing = BugDigsIn; else if (StalksUp(w)) doing = BugFeels; else if (w.Phase == SnuffPhase.Listens) doing = w.Grow > 0 ? BugGrows : BugFeels;
     }
 
-    /// <summary>For the view: the darts on its back, and which stalk fires (dead: 1 when it died with them up).</summary>
+    /// <summary>For the view: the darts on its back (the low three bits of Rockets; the other five how far the next has grown, 0 none growing, else 1 to 31), and which stalk fires (dead: 1 when it died with them up).</summary>
     private void SnufferView(int i, ref BodyView v)
     {
-        if ((uint)i >= (uint)_snuff.Length) return; ref readonly var w = ref _snuff[i]; if (w.Id != _b[i].Id) return; v.Rockets = (byte)Math.Clamp(w.Darts, 0, 4); v.Legs = _b[i].Act == Act.Dead ? (byte)(w.Died ? 1 : 0) : w.Stem;
+        if ((uint)i >= (uint)_snuff.Length) return; ref readonly var w = ref _snuff[i]; if (w.Id != _b[i].Id) return; v.Rockets = (byte)(Math.Clamp(w.Darts, 0, 4) | (w.Grow > 0 ? 1 + (int)(30 * Math.Clamp(1 - w.Grow / MathF.Max(Dt, Sn.Regrow), 0, 1)) : 0) << 3); v.Legs = _b[i].Act == Act.Dead ? (byte)(w.Died ? 1 : 0) : w.Stem;
     }
 
     /// <summary>For the bug player's panel: the Rocket bugs with a household, their darts, and the seconds until the next one is grown (0: none is growing).</summary>

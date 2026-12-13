@@ -640,7 +640,7 @@ Fields go **at the end of a track's own record** (a nought must mean "nothing");
 - `Make` with toX 4, `what` the make `snuffer`; `QueueNow.Nest` 4. Refused with `place` (not the Great Comb), `hearth` (no Hearth stands) or `room` (three alive or waiting).
 - A bug player's `Attack` with an aircraft's Number (1,000,000 and up) in `what`: that aircraft first. Nobody walks. `kind`: no Snuffer with that household; `reach`: cut off, or his bugs don't know where the aircraft is.
 - `NestNow`, at its end: `Snuffers`, `Darts`, `NextDart` (seconds, 0 none is growing).
-- `BodyView` of a Rocket bug: `Rockets` the darts on its back (0 to 4), `Legs` the stem that fires (0 to 3), or, dead, 1 when it died with its stems up. No new `Act`: its model's clips stand under Burrow, Lift, Aim, Fire, SetDown and Reload.
+- `BodyView` of a Rocket bug: `Rockets` the darts on its back and the next one growing (16.3), `Legs` the stem that fires (0 to 3), or, dead, 1 when it died with its stems up. No new `Act`: its model's clips stand under Burrow, Lift, Aim, Fire, SetDown and Reload.
 - Each dart is a Dart round, as 16.3 says. `CraftOut` gives the bugs' eyes an aircraft some linked bug sees (`hive.json` `bugPlayer.seesCraft`, `seesCraftNight`) or a Snuffer feels, looked at twice a second.
 
 **cover (81).** The radius is the distance from x, z to toX, toZ (`Call`, and `CraftDo` move its circle), held to 40 to 90 m; under 10 m: 60 m. Its guess and its order go in strike's two hooks
@@ -698,6 +698,8 @@ be a quarter of a second on, at Lands. It goes in section 4 Rounds like any othe
 - **The old leg is drawn until the new one's Left.** The frame drawn is behind the rules, and `Frame` draws nothing before Left: with the new leg alone the dart would never show.
 - **It goes when it is missing from the list,** once the frame drawn reaches that tick, not at its last leg's Lands: else it flies on past its burst.
 - **It is hidden where nobody of ours watches.** `CopyRounds` already calls it the bugs', but `Frame` hides pods and stones only.
+
+**Its darts on its back** go with the body, in `Rockets`, which a Rocket bug uses otherwise than a Sower: the low three bits are the darts it has, the other five how far the next has grown (0 none is growing, else 1 to 31). A human guest is sent them too: they stand on its back in plain sight.
 
 **The Level operation** (fields: section 11). A flat box on a sloped plane, its sides run back to the ground that is there. Cells in the box are set, not added to, so mending a piece is the same operation again and pieces end to end meet without a step.
 - **Only the slope creeps:** each time it is done again, the ground beside the box moves nearer the plane, so a bank mended often grows steeper.

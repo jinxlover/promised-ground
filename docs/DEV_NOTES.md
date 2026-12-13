@@ -63,6 +63,8 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - Only the 64 m squares of `WayMaps` know of woods; the 8 m ones never did. So a wood changes which way is chosen, never how fast anybody walks.
 
 ## The Rocket bug
+- Its missiles are not in the list of falls: `Effects/FxRounds.Darts.cs` keeps them by the places they passed. `Effects/FxSmokeTrails.cs` draws any thin smoke ribbon from such a list: use it for aircraft too.
+- The build doesn't compile shaders. `ShaderLoader.CompileAll(folder, null, true)` does, with no graphics card: run it after touching one.
 - Its decisions are made on one thread (`StepSnuffer`, from `StepDarts`); its own tick (`SnufferTick`, many threads) only does what `_snuff` says. A new thought of its own goes in the first.
 - An aircraft that flies somewhere steers by `Around` (`BattleSim.War.CraftDodge.cs`), or it flies through the known rings. What falls keeps where it left in `Flying.FromX` and when in `Left`: `RoundPath.At` gives where it is now.
 - `BodyView.Legs` and `Rockets` mean something else by kind: a Sower's legs and rack, a Rocket bug's stem and darts. Look at the kind first.
