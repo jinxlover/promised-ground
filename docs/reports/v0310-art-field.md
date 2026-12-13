@@ -2,7 +2,7 @@
 
 Worktree `E:/Dirtside-data/wt/v0310-art-field`, branch `upstairs/v0310-art-field`. Plan 20, sections 4 and 8.4. Nothing pushed, no game run.
 Built by `tools/blender/war/build_strip.py` and `build_hangar.py`; looked at with `field_look.py` (Blender on the processor, weathering copied from `place.frag`).
-A rebuild gives the same files. Register: GAME_BIBLE 8.57. Review sheets: `E:/Dirtside-data/v0310-art/field/sheets/1..4`.
+A rebuild gives the same files. Register: GAME_BIBLE 8.57. Review sheets: `E:/Dirtside-data/v0310-art/field/sheets/1..5`.
 
 ## Where things go
 All are `.place` files: metres, Y up. **Every floor is at 0.12 m over the levelled plane** (the head's `deckY`), so nothing steps from strip to bay. Strip's frame: it runs along

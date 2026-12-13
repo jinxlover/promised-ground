@@ -678,7 +678,7 @@ def hangar_stage_1(k):
         for i, x in enumerate((-9.6, -8.9, -8.2)):   # the ribs, lying one on the next
             with k.under(at(x, .42 + .30 * i, 1.0) @ rot("Z", 90) @ at(0, -line(0), 0) @ rot("X", 0)): k.bar((0, line(-6.5), -6.5), (0, line(6.5), 6.5), .30, DEEP, "iron");
         for x, z, a in ((6.0, -2.5, 2.0), (10.4, 3.2, 1.5), (4.2, 5.4, 1.2)): k.lathe([(a, 0), (a * .62, a * .36), (a * .22, a * .58), (0, a * .62)], (x, BED - .04, z), (0, 1, 0), "earth", near(k, 14, 9, 6)); stones(k, r, near(k, 16, 0, 0), x - a * 1.4, x + a * 1.4, z - a * 1.4, z + a * 1.4, BED, .1, .25, "earth")
-        for i in range(near(k, 6, 2)): bs.stack_of(k, 8.5 + (i % 2) * 1.6, -6.6 + (i // 2) * 1.5, 8, 2 * i) if i < 2 else None
+        for i in range(near(k, 6, 2)): bs.stack_of(k, 7.4 + (i % 2) * 3.4, -6.6 + (i // 2) * 1.5, 8, 2 * i) if i < 2 else None
     if k.d == 0:
         for x in (-HW, -SIDE, -MID, MID, SIDE, HW):
             for z in (9.8, HD): bs.stake(k, x * .985, z, 1.0, 3 * math.sin(x + z))
