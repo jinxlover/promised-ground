@@ -1526,14 +1526,14 @@ Nothing here is in the game. Say yes, no, or write a better one.
 ---
 
 ## 16. Concept art
-Words beat pictures where they differ. **Start from ART.md's anchors, not from here.** All in one page, rejected ones included: [Dirtside_concept_art.html](../../Dirtside_concept_art.html). Pictures of the old enemies are in `bible_art/replaced` and must not be used.
+Words beat pictures where they differ. **Start from ART.md's anchors, not from here.** One page with all of them, rejected ones included, is `Dirtside_concept_art.html` (not in the repo). Pictures of the old enemies are in `bible_art/replaced` (not in the repo) and must not be used.
 
-**Rejected by the user, 4 December 2026.** Kept on disk. Never a reference, and never fed into new art. Copies in `art/concept` with the same number count too.
+**Rejected by the user, 4 December 2026.** Kept on disk. Never a reference, and never fed into new art. The links go to the copies in `art/concept`; the originals with the same number, in `bible_art` (not in the repo), count too.
 
 | Picture | Why |
 |---|---|
-| [Gravediggers](../../bible_art/03_gravediggers.png) | The whole unit is out |
-| [The ride down](../../bible_art/12_ride_down.png) | Inside a drop coffin |
+| [Gravediggers](../../art/concept/03_gravediggers.jpg) | The whole unit is out |
+| [The ride down](../../art/concept/12_ride_down.jpg) | Inside a drop coffin |
 | [The old style anchor](../../art/concept/STYLE_ANCHOR.png) | Brown plate, brimmed helmet, shovel, coffin wall |
 | `concepts/5` to `concepts/8` | Gravediggers and coffin pods |
 
@@ -1541,27 +1541,27 @@ Words beat pictures where they differ. **Start from ART.md's anchors, not from h
 
 | Picture | Out of date or rejected in it | Still good for |
 |---|---|---|
-| [The Sextons attack](../../bible_art/30_sextons_attack.png) | Gravediggers, brown soldiers, smooth old beetles | Two Carriers lift a fallen soldier and nobody shoots at them |
-| [The Plot](../../bible_art/09_plot.png) | Drop coffins, shovels, crosses on graves (plain white posts belong there) | Rows, and light |
-| [The Tender](../../bible_art/06_tender.png) | Coffins falling from it | The ship |
-| [Inside the Tender](../../bible_art/07_tender_inside.png) | The coffin bay, brown soldiers, the glowing globe | Home between battles; the records room |
-| [Base, road and Pickets](../../bible_art/08_base.png) | Coffin walls, brown everything | Layout, trucks as income |
-| [The Deep Bore](../../bible_art/14_deep_bore.png) | Coffin walls | The derrick, and a district going up |
-| [Ambush](../../bible_art/24_holdout_ambush.png) *(parked)* | Drop coffins, brown soldiers, a tank like a real one | Attic, barn, hatch and haystack, all at once |
-| [Dirts](../../bible_art/02_dirts.png) | Brown, soft round helmets. **Replaced by [73_infantry.jpg](../../art/concept/73_infantry.jpg)** ✔ | Nothing but the list of jobs |
-| [Vehicles](../../bible_art/04_vehicles.png), [Aircraft](../../bible_art/05_aircraft.png) | Brown. Shapes don't follow section 8.7 yet | Size and kind |
-| [Holdouts](../../bible_art/23_holdouts.png) *(parked)* | The Old Hand's brimmed helmet | Blue tarpaulin, welded scrap |
+| [The Sextons attack](../../art/concept/30_sextons_attack.jpg) | Gravediggers, brown soldiers, smooth old beetles | Two Carriers lift a fallen soldier and nobody shoots at them |
+| [The Plot](../../art/concept/09_plot.jpg) | Drop coffins, shovels, crosses on graves (plain white posts belong there) | Rows, and light |
+| [The Tender](../../art/concept/06_tender.jpg) | Coffins falling from it | The ship |
+| [Inside the Tender](../../art/concept/07_tender_inside.jpg) | The coffin bay, brown soldiers, the glowing globe | Home between battles; the records room |
+| [Base, road and Pickets](../../art/concept/08_base.jpg) | Coffin walls, brown everything | Layout, trucks as income |
+| [The Deep Bore](../../art/concept/14_deep_bore.jpg) | Coffin walls | The derrick, and a district going up |
+| [Ambush](../../art/concept/24_holdout_ambush.jpg) *(parked)* | Drop coffins, brown soldiers, a tank like a real one | Attic, barn, hatch and haystack, all at once |
+| [Dirts](../../art/concept/02_dirts.jpg) | Brown, soft round helmets. **Replaced by [73_infantry.jpg](../../art/concept/73_infantry.jpg)** ✔ | Nothing but the list of jobs |
+| [Vehicles](../../art/concept/04_vehicles.jpg), [Aircraft](../../art/concept/05_aircraft.jpg) | Brown. Shapes don't follow section 8.7 yet | Size and kind |
+| [Holdouts](../../art/concept/23_holdouts.jpg) *(parked)* | The Old Hand's brimmed helmet | Blue tarpaulin, welded scrap |
 
 **Still useful**
 
 | Picture | Shows |
 |---|---|
-| [The Lifting](../../bible_art/34_the_lifting.png) | The bugs return our dead the only way they know. We call it the Desecration. **Now it happens to the player, about day 8.** *Any older town in the picture is out* |
-| [Paper streets](../../bible_art/36_paperers_town.png) | A town is papered over while a squad is still inside it. *Soldiers out of date* |
-| [The long night](../../bible_art/35_lamplings_cave.png) | False lamps, false signals, and one light kept for each of their dead |
-| [Nine broods](../../bible_art/32_nine_broods.png), [One job, nine ways](../../bible_art/33_same_job.png) | Nine peoples, not one swarm. *Bodies are older than the five family marks* |
-| [The Sextons](../../bible_art/31_sextons_roster.png) | The trades are right. *Bodies follow ART.md 4 instead* |
-| [Tilth](../../bible_art/37_tilth_map.png) | An early idea of the planet. Arranged anew each game |
+| [The Lifting](../../art/concept/34_the_lifting.jpg) | The bugs return our dead the only way they know. We call it the Desecration. **Now it happens to the player, about day 8.** *Any older town in the picture is out* |
+| [Paper streets](../../art/concept/36_paperers_town.jpg) | A town is papered over while a squad is still inside it. *Soldiers out of date* |
+| [The long night](../../art/concept/35_lamplings_cave.jpg) | False lamps, false signals, and one light kept for each of their dead |
+| [Nine broods](../../art/concept/32_nine_broods.jpg), [One job, nine ways](../../art/concept/33_same_job.jpg) | Nine peoples, not one swarm. *Bodies are older than the five family marks* |
+| [The Sextons](../../art/concept/31_sextons_roster.jpg) | The trades are right. *Bodies follow ART.md 4 instead* |
+| [Tilth](../../art/concept/37_tilth_map.jpg) | An early idea of the planet. Arranged anew each game |
 
 ---
 
