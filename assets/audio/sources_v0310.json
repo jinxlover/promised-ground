@@ -1,0 +1,5808 @@
+{
+"sparrow_start": [
+{
+"file": "sparrow_start__0.ogg",
+"seconds": 12.0,
+"loudness": -20.0,
+"cut_at": 23.0,
+"cut_as": "G09-19@23|in=1|out=2.5",
+"loop": false,
+"from_": [
+{
+"title": "G09-19-Jet Engine Starts and Stops",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_start__1.ogg",
+"seconds": 12.0,
+"loudness": -20.0,
+"cut_at": 8.0,
+"cut_as": "G09-17@8|in=1|out=2.5",
+"loop": false,
+"from_": [
+{
+"title": "G09-17-Jet Starts and Leaves",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_start__2.ogg",
+"seconds": 12.0,
+"loudness": -20.0,
+"cut_at": 78.0,
+"cut_as": "G09-02@78|in=1|out=2.5",
+"loop": false,
+"from_": [
+{
+"title": "G09-02_F-80 Jet Start and Fast Idle",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+}
+],
+"sparrow_idle": [
+{
+"file": "sparrow_idle__0.ogg",
+"seconds": 20.0,
+"loudness": -20.0,
+"cut_at": 21.2,
+"cut_as": "G08-26@3-67",
+"loop": true,
+"from_": [
+{
+"title": "G08-26-Jet Idles",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_idle__1.ogg",
+"seconds": 20.03,
+"loudness": -20.0,
+"cut_at": 42.4,
+"cut_as": "G10-01@35-82",
+"loop": true,
+"from_": [
+{
+"title": "G10-01-Jet Starts then Stops.",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+}
+],
+"sparrow_takeoff": [
+{
+"file": "sparrow_takeoff__0.ogg",
+"seconds": 14.0,
+"loudness": -15.0,
+"cut_at": 21.15,
+"cut_as": "G08-10@28|at=.5",
+"loop": false,
+"from_": [
+{
+"title": "G08-10_F-86 Jets Take Off",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_takeoff__1.ogg",
+"seconds": 14.0,
+"loudness": -15.0,
+"cut_at": 3.45,
+"cut_as": "fs/162242@12|at=.6",
+"loop": false,
+"from_": [
+{
+"title": "Eurofighter afterburner woomph by surrey_film",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/surrey_film/sounds/162242/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+},
+{
+"file": "sparrow_takeoff__2.ogg",
+"seconds": 14.0,
+"loudness": -15.0,
+"cut_at": 61.35,
+"cut_as": "G08-10@68|at=.5",
+"loop": false,
+"from_": [
+{
+"title": "G08-10_F-86 Jets Take Off",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+}
+],
+"sparrow_near": [
+{
+"file": "sparrow_near__0.ogg",
+"seconds": 19.98,
+"loudness": -20.0,
+"cut_at": 85.2,
+"cut_as": "G09-18@8-110",
+"loop": true,
+"from_": [
+{
+"title": "G09-18-Constant Jet Noise",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_near__1.ogg",
+"seconds": 20.0,
+"loudness": -20.0,
+"cut_at": 19.0,
+"cut_as": "G10-02@8-78",
+"loop": true,
+"from_": [
+{
+"title": "G10-02-Constant Jet Noise",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+}
+],
+"sparrow_far": [
+{
+"file": "sparrow_far__0.ogg",
+"seconds": 30.0,
+"loudness": -20.0,
+"cut_at": 13.8,
+"cut_as": "G08-24@10-58",
+"loop": true,
+"from_": [
+{
+"title": "G08-24-Jet High Overhead",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_far__1.ogg",
+"seconds": 29.0,
+"loudness": -20.0,
+"cut_at": 17.2,
+"cut_as": "G11-26@17-48.5|len=29",
+"loop": true,
+"from_": [
+{
+"title": "G11-26_B-52 Jet Fly By",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+}
+],
+"sparrow_pass_low": [
+{
+"file": "sparrow_pass_low__0.ogg",
+"seconds": 9.0,
+"loudness": -15.0,
+"cut_at": 23.85,
+"cut_as": "G09-14@27.5",
+"loop": false,
+"from_": [
+{
+"title": "G09-14_F-86 Fast Fly By",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_pass_low__1.ogg",
+"seconds": 9.0,
+"loudness": -15.0,
+"cut_at": 6.95,
+"cut_as": "G08-13@10.2",
+"loop": false,
+"from_": [
+{
+"title": "G08-13_F-86 Fast Fly Bys",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_pass_low__2.ogg",
+"seconds": 9.0,
+"loudness": -15.0,
+"cut_at": 46.13,
+"cut_as": "G08-13@50",
+"loop": false,
+"from_": [
+{
+"title": "G08-13_F-86 Fast Fly Bys",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_pass_low__3.ogg",
+"seconds": 9.0,
+"loudness": -15.0,
+"cut_at": 9.25,
+"cut_as": "G08-15@13",
+"loop": false,
+"from_": [
+{
+"title": "G08-15_F-86 Jet Fast Fly By",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_pass_low__4.ogg",
+"seconds": 9.0,
+"loudness": -15.0,
+"cut_at": 14.91,
+"cut_as": "G09-16@18.5",
+"loop": false,
+"from_": [
+{
+"title": "G09-16_F-86 Fast Fly By",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_pass_low__5.ogg",
+"seconds": 9.0,
+"loudness": -15.0,
+"cut_at": 72.87,
+"cut_as": "G08-13@77",
+"loop": false,
+"from_": [
+{
+"title": "G08-13_F-86 Fast Fly Bys",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+}
+],
+"sparrow_pass_high": [
+{
+"file": "sparrow_pass_high__0.ogg",
+"seconds": 11.0,
+"loudness": -15.0,
+"cut_at": 18.81,
+"cut_as": "G08-04@22.5",
+"loop": false,
+"from_": [
+{
+"title": "G08-04-F100 Jet Passes",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_pass_high__1.ogg",
+"seconds": 11.0,
+"loudness": -15.0,
+"cut_at": 12.79,
+"cut_as": "G08-12@15.5",
+"loop": false,
+"from_": [
+{
+"title": "G08-12_F-86 Jet Fly Bys",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_pass_high__2.ogg",
+"seconds": 11.0,
+"loudness": -15.0,
+"cut_at": 35.77,
+"cut_as": "G08-12@39",
+"loop": false,
+"from_": [
+{
+"title": "G08-12_F-86 Jet Fly Bys",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_pass_high__3.ogg",
+"seconds": 11.0,
+"loudness": -15.0,
+"cut_at": 17.07,
+"cut_as": "G08-05@23",
+"loop": false,
+"from_": [
+{
+"title": "G08-05_F-100 Fly By",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+}
+],
+"sparrow_climb": [
+{
+"file": "sparrow_climb__0.ogg",
+"seconds": 7.0,
+"loudness": -15.0,
+"cut_at": 3.5,
+"cut_as": "G09-21@3.5|in=.3|out=2.5",
+"loop": false,
+"from_": [
+{
+"title": "G09-21-Jet Up and Away",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_climb__1.ogg",
+"seconds": 7.0,
+"loudness": -15.0,
+"cut_at": 12.0,
+"cut_as": "G09-21@12|in=1|out=2.5",
+"loop": false,
+"from_": [
+{
+"title": "G09-21-Jet Up and Away",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_climb__2.ogg",
+"seconds": 7.0,
+"loudness": -15.0,
+"cut_at": 108.0,
+"cut_as": "G08-14@108|in=.5|out=3.5",
+"loop": false,
+"from_": [
+{
+"title": "G08-14_F-86 Jets Fly By",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_climb__3.ogg",
+"seconds": 7.0,
+"loudness": -15.0,
+"cut_at": 36.0,
+"cut_as": "G10-12@36|in=.8|out=3",
+"loop": false,
+"from_": [
+{
+"title": "G10-12-Large Jet Take Off",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+}
+],
+"sparrow_land": [
+{
+"file": "sparrow_land__0.ogg",
+"seconds": 12.0,
+"loudness": -20.0,
+"cut_at": 28.75,
+"cut_as": "G08-30@34|at=.4|+R02-24@.17:-8:6.4",
+"loop": false,
+"from_": [
+{
+"title": "G08-30_B-47 Approach and Land",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+},
+{
+"title": "R02-24-Airplane Tire Skid",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Aircraft_Misc",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "sparrow_land__1.ogg",
+"seconds": 12.0,
+"loudness": -20.0,
+"cut_at": 62.97,
+"cut_as": "G09-11@68|at=.4|+R02-24@.17:-8:6.6",
+"loop": false,
+"from_": [
+{
+"title": "G09-11_F-100 Jet Lands Twice",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+},
+{
+"title": "R02-24-Airplane Tire Skid",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Aircraft_Misc",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "sparrow_land__2.ogg",
+"seconds": 12.0,
+"loudness": -20.0,
+"cut_at": 2.37,
+"cut_as": "G09-12@9|at=.5|+R02-24@.17:-8:7",
+"loop": false,
+"from_": [
+{
+"title": "G09-12-Two Jets Land",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+},
+{
+"title": "R02-24-Airplane Tire Skid",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Aircraft_Misc",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+}
+],
+"sparrow_stop": [
+{
+"file": "sparrow_stop__0.ogg",
+"seconds": 9.0,
+"loudness": -20.0,
+"cut_at": 111.5,
+"cut_as": "G10-01@111.5|in=.4|out=4",
+"loop": false,
+"from_": [
+{
+"title": "G10-01-Jet Starts then Stops.",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_stop__1.ogg",
+"seconds": 9.0,
+"loudness": -20.0,
+"cut_at": 108.2,
+"cut_as": "G09-19@108.2|in=.4|out=4",
+"loop": false,
+"from_": [
+{
+"title": "G09-19-Jet Engine Starts and Stops",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_stop__2.ogg",
+"seconds": 9.0,
+"loudness": -20.0,
+"cut_at": 125.0,
+"cut_as": "G10-01@125|in=.6|out=4",
+"loop": false,
+"from_": [
+{
+"title": "G10-01-Jet Starts then Stops.",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets",
+"date": "2026-12-12"
+}
+]
+}
+],
+"sparrow_hurt": [
+{
+"file": "sparrow_hurt__0.ogg",
+"seconds": 20.01,
+"loudness": -20.0,
+"cut_at": 10.8,
+"cut_as": "G40-11@3-76",
+"loop": true,
+"from_": [
+{
+"title": "G40-11-Car Engine Sputtering",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_40_Motors",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_hurt__1.ogg",
+"seconds": 20.01,
+"loudness": -20.0,
+"cut_at": 46.4,
+"cut_as": "R16-56@45-76",
+"loop": true,
+"from_": [
+{
+"title": "R16-56-Loud Sputtering Engine with Squeaks",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Trucks",
+"date": "2026-12-12"
+}
+]
+}
+],
+"cannon_air_near": [
+{
+"file": "cannon_air_near__0.wav",
+"seconds": 1.7,
+"loudness": -15.0,
+"cut_at": 0.42,
+"cut_as": "R11-49@0.38|len=1.7",
+"loop": false,
+"from_": [
+{
+"title": "R11-49-Machine Gun with Reverb",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Guns_Machine",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "cannon_air_near__1.wav",
+"seconds": 1.15,
+"loudness": -15.0,
+"cut_at": 8.43,
+"cut_as": "R12-10@8.34|len=1.15|out=.3",
+"loop": false,
+"from_": [
+{
+"title": "R12-10-Large Machine Gun",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Guns_Machine",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "cannon_air_near__2.wav",
+"seconds": 1.6,
+"loudness": -15.0,
+"cut_at": 2.2,
+"cut_as": "R12-16@2.17|len=1.6",
+"loop": false,
+"from_": [
+{
+"title": "R12-16-Military Machine Gun",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Guns_Machine",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "cannon_air_near__3.wav",
+"seconds": 1.2,
+"loudness": -15.0,
+"cut_at": 13.68,
+"cut_as": "R12-01@13.65|len=1.2|out=.6",
+"loop": false,
+"from_": [
+{
+"title": "R12-01-Large Machine Gun",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Guns_Machine",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "cannon_air_near__4.wav",
+"seconds": 1.2,
+"loudness": -15.0,
+"cut_at": 41.22,
+"cut_as": "R12-10@41.16|len=1.2|out=.3",
+"loop": false,
+"from_": [
+{
+"title": "R12-10-Large Machine Gun",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Guns_Machine",
+"date": "2026-12-12"
+}
+]
+}
+],
+"cannon_air_far": [
+{
+"file": "cannon_air_far__0.wav",
+"seconds": 1.9,
+"loudness": -15.0,
+"cut_at": 12.21,
+"cut_as": "GUNAuto_Machine gun fire; not@12.18|len=1.9",
+"loop": false,
+"from_": [
+{
+"title": "GUNAuto_Machine gun fire; not close; dull_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_GUNS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "cannon_air_far__1.wav",
+"seconds": 3.0,
+"loudness": -15.0,
+"cut_at": 5.96,
+"cut_as": "GUNAuto_distant sound of a Bren@5.87|len=3",
+"loop": false,
+"from_": [
+{
+"title": "GUNAuto_distant sound of a Bren machine gun_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_GUNS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "cannon_air_far__2.wav",
+"seconds": 2.8,
+"loudness": -15.0,
+"cut_at": 18.38,
+"cut_as": "GUNAuto_distant sound of a Bren@18.3|len=2.8",
+"loop": false,
+"from_": [
+{
+"title": "GUNAuto_distant sound of a Bren machine gun_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_GUNS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "cannon_air_far__3.wav",
+"seconds": 3.0,
+"loudness": -15.0,
+"cut_at": 0.17,
+"cut_as": "GUNAuto_distant sound of a Bren@0.09|len=3",
+"loop": false,
+"from_": [
+{
+"title": "GUNAuto_distant sound of a Bren machine gun_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_GUNS",
+"date": "2026-12-12"
+}
+]
+}
+],
+"cannon_strikes": [
+{
+"file": "cannon_strikes__0.wav",
+"seconds": 1.1,
+"loudness": -15.0,
+"cut_at": 1.34,
+"cut_as": "BLLTImpt_Art@1.31|len=1.1|out=.3",
+"loop": false,
+"from_": [
+{
+"title": "BLLTImpt_Artillery bullets hitting nearby & overhead_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_BULLETS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "cannon_strikes__1.wav",
+"seconds": 0.95,
+"loudness": -15.0,
+"cut_at": 3.37,
+"cut_as": "BLLTImpt_Art@3.34|len=.95|out=.25",
+"loop": false,
+"from_": [
+{
+"title": "BLLTImpt_Artillery bullets hitting nearby & overhead_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_BULLETS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "cannon_strikes__2.wav",
+"seconds": 0.9,
+"loudness": -15.0,
+"cut_at": 0.35,
+"cut_as": "BLLTImpt_Art@0.36|len=.9|out=.3",
+"loop": false,
+"from_": [
+{
+"title": "BLLTImpt_Artillery bullets hitting nearby & overhead_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_BULLETS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "cannon_strikes__3.wav",
+"seconds": 1.25,
+"loudness": -15.0,
+"cut_at": 3.84,
+"cut_as": "BLLTImpt_50@3.82|len=1.25|out=.3",
+"loop": false,
+"from_": [
+{
+"title": "BLLTImpt_50 cal Browning machine gun bullet impacts_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_BULLETS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "cannon_strikes__4.wav",
+"seconds": 1.3,
+"loudness": -15.0,
+"cut_at": 5.2,
+"cut_as": "BLLTImpt_50@5.17|len=1.3|out=.3",
+"loop": false,
+"from_": [
+{
+"title": "BLLTImpt_50 cal Browning machine gun bullet impacts_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_BULLETS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "cannon_strikes__5.wav",
+"seconds": 1.0,
+"loudness": -15.0,
+"cut_at": 6.79,
+"cut_as": "BLLTImpt_50@6.76|len=1|out=.4",
+"loop": false,
+"from_": [
+{
+"title": "BLLTImpt_50 cal Browning machine gun bullet impacts_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_BULLETS",
+"date": "2026-12-12"
+}
+]
+}
+],
+"bomb_release": [
+{
+"file": "bomb_release__0.wav",
+"seconds": 0.33,
+"loudness": -20.0,
+"cut_at": 0.33,
+"cut_as": "R16-31@.25|len=.33|out=.15",
+"loop": false,
+"from_": [
+{
+"title": "R16-31-Metal Clank and Ring",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Metal",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomb_release__1.wav",
+"seconds": 0.6,
+"loudness": -20.0,
+"cut_at": 1.54,
+"cut_as": "GUNMech_Cock and@1.51|len=.6",
+"loop": false,
+"from_": [
+{
+"title": "GUNMech_Cock and fire empty rifle; many takes_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_GUNS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomb_release__2.wav",
+"seconds": 0.7,
+"loudness": -20.0,
+"cut_at": 8.3,
+"cut_as": "R19-46@8.28|len=.7",
+"loop": false,
+"from_": [
+{
+"title": "R19-46-Wood Hitting Metal Clang",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Metal",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomb_release__3.wav",
+"seconds": 0.5,
+"loudness": -20.0,
+"cut_at": 2.9,
+"cut_as": "METLImpt_Metal hits@2.87|len=.5",
+"loop": false,
+"from_": [
+{
+"title": "METLImpt_Metal hits against metal; foley_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+}
+]
+}
+],
+"bomb_fall": [
+{
+"file": "bomb_fall__0.wav",
+"seconds": 2.2,
+"loudness": -15.0,
+"cut_at": 10.2,
+"cut_as": "G33-12@10.2|in=.5|out=.06",
+"loop": false,
+"from_": [
+{
+"title": "G33-12-Shrill Explosion",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomb_fall__1.wav",
+"seconds": 2.2,
+"loudness": -15.0,
+"cut_at": 7.4,
+"cut_as": "R09-51@7.4|in=.5|out=.06",
+"loop": false,
+"from_": [
+{
+"title": "R09-51-Long Whistle and Hit",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomb_fall__2.wav",
+"seconds": 2.2,
+"loudness": -15.0,
+"cut_at": 9.5,
+"cut_as": "R12-27@9.5|in=.4|out=.1",
+"loop": false,
+"from_": [
+{
+"title": "R12-27-Falling Bombs Whistle",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Weapons_Misc",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomb_fall__3.wav",
+"seconds": 2.2,
+"loudness": -15.0,
+"cut_at": 16.3,
+"cut_as": "G33-14@16.3|in=.5|out=.06",
+"loop": false,
+"from_": [
+{
+"title": "G33-14-Shell whine and Explosion",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomb_fall__4.wav",
+"seconds": 2.2,
+"loudness": -15.0,
+"cut_at": 5.45,
+"cut_as": "EXPLDsgn_Bomb whine@5.45|in=.5|out=.06",
+"loop": false,
+"from_": [
+{
+"title": "EXPLDsgn_Bomb whine and explosion_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+}
+]
+}
+],
+"bomb_burst_near": [
+{
+"file": "bomb_burst_near__0.wav",
+"seconds": 4.8,
+"loudness": -12.0,
+"cut_at": 3.17,
+"cut_as": "R30-06@3.14|len=4.8",
+"loop": false,
+"from_": [
+{
+"title": "R30-06-Big Crisp Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomb_burst_near__1.wav",
+"seconds": 4.8,
+"loudness": -12.0,
+"cut_at": 9.77,
+"cut_as": "R30-06@9.74|len=4.8",
+"loop": false,
+"from_": [
+{
+"title": "R30-06-Big Crisp Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomb_burst_near__2.wav",
+"seconds": 4.0,
+"loudness": -12.0,
+"cut_at": 22.06,
+"cut_as": "R28-38@22.03|len=4",
+"loop": false,
+"from_": [
+{
+"title": "R28-38-Eleven Large Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomb_burst_near__3.wav",
+"seconds": 3.0,
+"loudness": -12.0,
+"cut_at": 12.57,
+"cut_as": "R30-07@12.53|len=3",
+"loop": false,
+"from_": [
+{
+"title": "R30-07-Big Explosions Some Debris",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomb_burst_near__4.wav",
+"seconds": 4.0,
+"loudness": -12.0,
+"cut_at": 24.7,
+"cut_as": "R30-06@24.69|len=4",
+"loop": false,
+"from_": [
+{
+"title": "R30-06-Big Crisp Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomb_burst_near__5.wav",
+"seconds": 5.0,
+"loudness": -12.0,
+"cut_at": 0.03,
+"cut_as": "EXPLReal_Single heavy explosions 1@0",
+"loop": false,
+"from_": [
+{
+"title": "EXPLReal_Single heavy explosions 1_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+}
+]
+}
+],
+"bomb_burst_far": [
+{
+"file": "bomb_burst_far__0.ogg",
+"seconds": 6.0,
+"loudness": -12.0,
+"cut_at": 15.4,
+"cut_as": "G33-32@15.38",
+"loop": false,
+"from_": [
+{
+"title": "G33-32-Distant Bomb Explosion",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomb_burst_far__1.ogg",
+"seconds": 6.0,
+"loudness": -12.0,
+"cut_at": 25.7,
+"cut_as": "G33-32@25.67",
+"loop": false,
+"from_": [
+{
+"title": "G33-32-Distant Bomb Explosion",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomb_burst_far__2.ogg",
+"seconds": 6.0,
+"loudness": -12.0,
+"cut_at": 47.82,
+"cut_as": "G33-32@47.79",
+"loop": false,
+"from_": [
+{
+"title": "G33-32-Distant Bomb Explosion",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomb_burst_far__3.ogg",
+"seconds": 6.0,
+"loudness": -12.0,
+"cut_at": 61.4,
+"cut_as": "G33-32@61.37",
+"loop": false,
+"from_": [
+{
+"title": "G33-32-Distant Bomb Explosion",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+}
+]
+}
+],
+"bomblets_near": [
+{
+"file": "bomblets_near__0.wav",
+"seconds": 3.0,
+"loudness": -12.0,
+"cut_at": 0.0,
+"cut_as": "1",
+"loop": false,
+"from_": [
+{
+"title": "G33-03-Grenades Exploding",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+},
+{
+"title": "G33-15-Five Loud Bursts",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+},
+{
+"title": "G35-09-Booming Blasts",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_35_Gun_Shots",
+"date": "2026-12-12"
+},
+{
+"title": "R28-38-Eleven Large Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+},
+{
+"title": "R29-59-Three Large Explosions or Shells",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+},
+{
+"title": "R30-07-Big Explosions Some Debris",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+},
+{
+"title": "EXPLMisc_Black powder explosion; slow; 3 versions_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+},
+{
+"title": "EXPLReal_Hand grenade; 3 explosions_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomblets_near__1.wav",
+"seconds": 3.0,
+"loudness": -12.0,
+"cut_at": 0.0,
+"cut_as": "2",
+"loop": false,
+"from_": [
+{
+"title": "G33-03-Grenades Exploding",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+},
+{
+"title": "G33-15-Five Loud Bursts",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+},
+{
+"title": "G35-09-Booming Blasts",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_35_Gun_Shots",
+"date": "2026-12-12"
+},
+{
+"title": "R28-38-Eleven Large Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+},
+{
+"title": "R29-59-Three Large Explosions or Shells",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+},
+{
+"title": "R30-07-Big Explosions Some Debris",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+},
+{
+"title": "EXPLMisc_Black powder explosion; slow; 3 versions_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+},
+{
+"title": "EXPLReal_Grenade explodes_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+},
+{
+"title": "EXPLReal_Hand grenade; 3 explosions_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomblets_near__2.wav",
+"seconds": 3.0,
+"loudness": -12.0,
+"cut_at": 0.0,
+"cut_as": "3",
+"loop": false,
+"from_": [
+{
+"title": "G33-03-Grenades Exploding",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+},
+{
+"title": "G33-15-Five Loud Bursts",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+},
+{
+"title": "G35-09-Booming Blasts",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_35_Gun_Shots",
+"date": "2026-12-12"
+},
+{
+"title": "R28-38-Eleven Large Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+},
+{
+"title": "R29-59-Three Large Explosions or Shells",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+},
+{
+"title": "R30-07-Big Explosions Some Debris",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+},
+{
+"title": "EXPLMisc_Black powder explosion; slow; 3 versions_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+},
+{
+"title": "EXPLReal_Hand grenade; 3 explosions_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomblets_near__3.wav",
+"seconds": 3.0,
+"loudness": -12.0,
+"cut_at": 0.0,
+"cut_as": "4",
+"loop": false,
+"from_": [
+{
+"title": "G33-03-Grenades Exploding",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+},
+{
+"title": "G33-15-Five Loud Bursts",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+},
+{
+"title": "G35-09-Booming Blasts",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_35_Gun_Shots",
+"date": "2026-12-12"
+},
+{
+"title": "R28-38-Eleven Large Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+},
+{
+"title": "R29-59-Three Large Explosions or Shells",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+},
+{
+"title": "R30-07-Big Explosions Some Debris",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+},
+{
+"title": "EXPLMisc_Black powder explosion; slow; 3 versions_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+},
+{
+"title": "EXPLReal_Grenade explodes_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+},
+{
+"title": "EXPLReal_Hand grenade; 3 explosions_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomblets_near__4.wav",
+"seconds": 3.0,
+"loudness": -12.0,
+"cut_at": 0.0,
+"cut_as": "5",
+"loop": false,
+"from_": [
+{
+"title": "G33-03-Grenades Exploding",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+},
+{
+"title": "G33-15-Five Loud Bursts",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+},
+{
+"title": "G35-09-Booming Blasts",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_35_Gun_Shots",
+"date": "2026-12-12"
+},
+{
+"title": "R28-38-Eleven Large Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+},
+{
+"title": "R29-59-Three Large Explosions or Shells",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+},
+{
+"title": "R30-07-Big Explosions Some Debris",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+},
+{
+"title": "EXPLMisc_Black powder explosion; slow; 3 versions_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+},
+{
+"title": "EXPLReal_Grenade explodes_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+},
+{
+"title": "EXPLReal_Hand grenade; 3 explosions_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+}
+]
+}
+],
+"bomblets_far": [
+{
+"file": "bomblets_far__0.wav",
+"seconds": 4.0,
+"loudness": -12.0,
+"cut_at": 0.0,
+"cut_as": "12",
+"loop": false,
+"from_": [
+{
+"title": "G43-14-25 Distant Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_43_Seismic_Effects",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomblets_far__1.wav",
+"seconds": 4.0,
+"loudness": -12.0,
+"cut_at": 0.0,
+"cut_as": "14",
+"loop": false,
+"from_": [
+{
+"title": "G43-14-25 Distant Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_43_Seismic_Effects",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "bomblets_far__2.wav",
+"seconds": 4.0,
+"loudness": -12.0,
+"cut_at": 0.0,
+"cut_as": "19",
+"loop": false,
+"from_": [
+{
+"title": "G43-14-25 Distant Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_43_Seismic_Effects",
+"date": "2026-12-12"
+}
+]
+}
+],
+"fire_bomb_near": [
+{
+"file": "fire_bomb_near__0.wav",
+"seconds": 3.8,
+"loudness": -12.0,
+"cut_at": 0.0,
+"cut_as": "fs/260555@.02|len=3.8|hp=120",
+"loop": false,
+"from_": [
+{
+"title": "Basic Fire Whoosh 2 by LookIMadeAThing",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/LookIMadeAThing/sounds/260555/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+},
+{
+"file": "fire_bomb_near__1.wav",
+"seconds": 2.5,
+"loudness": -12.0,
+"cut_at": 22.46,
+"cut_as": "R28-08@22.41|len=2.5",
+"loop": false,
+"from_": [
+{
+"title": "R28-08-Torch or Molotov Cocktail",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Fire",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "fire_bomb_near__2.wav",
+"seconds": 4.0,
+"loudness": -12.0,
+"cut_at": 17.69,
+"cut_as": "FIREBrst_Flame@17.59|len=4",
+"loop": false,
+"from_": [
+{
+"title": "FIREBrst_Flame thrower_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_FIRE",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "fire_bomb_near__3.wav",
+"seconds": 4.38,
+"loudness": -12.0,
+"cut_at": 0.56,
+"cut_as": "model/fire_bomb_near_1@.5",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A fire bomb bursting into a huge rolling fireball, deep whoof, flames, outdoors, close, no music, no voices",
+"seed": 310001,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium"
+}
+]
+},
+{
+"file": "fire_bomb_near__4.wav",
+"seconds": 4.54,
+"loudness": -12.0,
+"cut_at": 0.38,
+"cut_as": "model/fire_bomb_near_8@.5",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A fire bomb bursting into a huge rolling fireball, deep whoof, flames, outdoors, close, no music, no voices",
+"seed": 310008,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium"
+}
+]
+}
+],
+"fire_bomb_far": [
+{
+"file": "fire_bomb_far__0.wav",
+"seconds": 5.0,
+"loudness": -12.0,
+"cut_at": 4.29,
+"cut_as": "G33-20@4.25",
+"loop": false,
+"from_": [
+{
+"title": "G33-20-Loud Burst and Roar",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "fire_bomb_far__1.wav",
+"seconds": 5.0,
+"loudness": -12.0,
+"cut_at": 10.82,
+"cut_as": "G33-31@10.78|len=5",
+"loop": false,
+"from_": [
+{
+"title": "G33-31-Distorted Explosion",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "fire_bomb_far__2.wav",
+"seconds": 5.0,
+"loudness": -12.0,
+"cut_at": 19.86,
+"cut_as": "G33-31@19.83|len=5",
+"loop": false,
+"from_": [
+{
+"title": "G33-31-Distorted Explosion",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+}
+]
+}
+],
+"fire_strip": [
+{
+"file": "fire_strip__0.ogg",
+"seconds": 20.44,
+"loudness": -20.0,
+"cut_at": 0.2,
+"cut_as": "EXPLReal_Napalm bomb burning@0-22.08|len=20.4|xf=1.4",
+"loop": true,
+"from_": [
+{
+"title": "EXPLReal_Napalm bomb burning after hitting tank; flames_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "fire_strip__1.ogg",
+"seconds": 23.95,
+"loudness": -20.0,
+"cut_at": 13.4,
+"cut_as": "R27-25@3-59",
+"loop": true,
+"from_": [
+{
+"title": "R27-25-Large Fire Burning",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Fire",
+"date": "2026-12-12"
+}
+]
+}
+],
+"smoke_pop": [
+{
+"file": "smoke_pop__0.wav",
+"seconds": 1.3,
+"loudness": -20.0,
+"cut_at": 0.69,
+"cut_as": "fs/477846@.68|len=1.3",
+"loop": false,
+"from_": [
+{
+"title": "short-gas-leak.wav by Astounded",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/Astounded/sounds/477846/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+},
+{
+"file": "smoke_pop__1.wav",
+"seconds": 1.0,
+"loudness": -20.0,
+"cut_at": 6.56,
+"cut_as": "AIRBrst_Carbon dioxide fire extinguisher_@6.53|len=1",
+"loop": false,
+"from_": [
+{
+"title": "AIRBrst_Carbon dioxide fire extinguisher_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_AIR",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "smoke_pop__2.wav",
+"seconds": 1.3,
+"loudness": -20.0,
+"cut_at": 9.15,
+"cut_as": "AIRBrst_Carbon dioxide fire extinguisher_@9.13|len=1.3",
+"loop": false,
+"from_": [
+{
+"title": "AIRBrst_Carbon dioxide fire extinguisher_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_AIR",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "smoke_pop__3.wav",
+"seconds": 1.4,
+"loudness": -20.0,
+"cut_at": 14.43,
+"cut_as": "AIRBrst_Steam@14.4|len=1.4",
+"loop": false,
+"from_": [
+{
+"title": "AIRBrst_Steam or fire extinguisher blasts_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_AIR",
+"date": "2026-12-12"
+}
+]
+}
+],
+"clinker_drop": [
+{
+"file": "clinker_drop__0.wav",
+"seconds": 1.4,
+"loudness": -15.0,
+"cut_at": 14.09,
+"cut_as": "G26-10@14.14|len=1.4|+R28-07@16.18:-8",
+"loop": false,
+"from_": [
+{
+"title": "G26-10-Iron Pipes Dropping",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_26_Crashes",
+"date": "2026-12-12"
+},
+{
+"title": "R28-07-Big Blasts of Air",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Air_Industry",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "clinker_drop__1.wav",
+"seconds": 1.25,
+"loudness": -15.0,
+"cut_at": 10.17,
+"cut_as": "G26-10@9.94|len=1.25|+R28-35@.35:-8",
+"loop": false,
+"from_": [
+{
+"title": "G26-10-Iron Pipes Dropping",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_26_Crashes",
+"date": "2026-12-12"
+},
+{
+"title": "R28-35-Big Blasts of Air",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Air_Industry",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "clinker_drop__2.wav",
+"seconds": 1.0,
+"loudness": -15.0,
+"cut_at": 5.8,
+"cut_as": "R15-22@5.77|len=1|+R28-07@20.5:-8",
+"loop": false,
+"from_": [
+{
+"title": "R15-22-Metal Clanging and Squeaking",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Metal",
+"date": "2026-12-12"
+},
+{
+"title": "R28-07-Big Blasts of Air",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Air_Industry",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "clinker_drop__3.wav",
+"seconds": 1.3,
+"loudness": -15.0,
+"cut_at": 8.07,
+"cut_as": "METLImpt_Metal hits@8.04|len=1.3|+R28-35@.35:-8",
+"loop": false,
+"from_": [
+{
+"title": "METLImpt_Metal hits against metal; foley_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+},
+{
+"title": "R28-35-Big Blasts of Air",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Air_Industry",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+}
+],
+"smoke_run": [
+{
+"file": "smoke_run__0.ogg",
+"seconds": 20.04,
+"loudness": -22.0,
+"cut_at": 10.8,
+"cut_as": "AIRHiss_Acet@10.2-32|xf=1",
+"loop": true,
+"from_": [
+{
+"title": "AIRHiss_Acetylene torch; light; then steady hiss_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_AIR",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "smoke_run__1.ogg",
+"seconds": 19.96,
+"loudness": -22.0,
+"cut_at": 7.0,
+"cut_as": "R30-16@1-33.5",
+"loop": true,
+"from_": [
+{
+"title": "R30-16-Gas Flame Hisses and Sputters",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Air_Industry",
+"date": "2026-12-12"
+}
+]
+}
+],
+"rocket_leave": [
+{
+"file": "rocket_leave__0.wav",
+"seconds": 1.8,
+"loudness": -15.0,
+"cut_at": 0.02,
+"cut_as": "AERORckt_Small@0",
+"loop": false,
+"from_": [
+{
+"title": "AERORckt_Small rocket launch_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_AIRCRAFT",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rocket_leave__1.wav",
+"seconds": 2.0,
+"loudness": -15.0,
+"cut_at": 1.35,
+"cut_as": "GUNArtl_Bazooka shooting@1.31|len=2",
+"loop": false,
+"from_": [
+{
+"title": "GUNArtl_Bazooka shooting_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_GUNS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rocket_leave__2.wav",
+"seconds": 2.2,
+"loudness": -15.0,
+"cut_at": 0.0,
+"cut_as": "fs/854476@0|len=2.2",
+"loop": false,
+"from_": [
+{
+"title": "M142 HIMARS Rocket Launch 8 by qubodup",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/qubodup/sounds/854476/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+},
+{
+"file": "rocket_leave__3.wav",
+"seconds": 2.4,
+"loudness": -15.0,
+"cut_at": 0.01,
+"cut_as": "GUNArtl_Bazooka shot@0|len=2.4",
+"loop": false,
+"from_": [
+{
+"title": "GUNArtl_Bazooka shot_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_GUNS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rocket_leave__4.wav",
+"seconds": 2.2,
+"loudness": -15.0,
+"cut_at": 0.02,
+"cut_as": "fs/528258@.02|len=2.2",
+"loop": false,
+"from_": [
+{
+"title": "Missile Blast 1 by magnuswaker",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/magnuswaker/sounds/528258/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+}
+],
+"rocket_fly": [
+{
+"file": "rocket_fly__0.ogg",
+"seconds": 12.0,
+"loudness": -15.0,
+"cut_at": 5.6,
+"cut_as": "AERORckt_Multiple@1-33",
+"loop": true,
+"from_": [
+{
+"title": "AERORckt_Multiple rocket takeoffs; amazing distortion;_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_AIRCRAFT",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rocket_fly__1.ogg",
+"seconds": 12.05,
+"loudness": -15.0,
+"cut_at": 1.0,
+"cut_as": "model/rocket_fly_10@.8-15.2",
+"loop": true,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A solid fuel rocket motor burning steadily in flight, roar and hiss, close, no music, no voices",
+"seed": 310010,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium"
+}
+]
+},
+{
+"file": "rocket_fly__2.ogg",
+"seconds": 12.03,
+"loudness": -15.0,
+"cut_at": 0.8,
+"cut_as": "model/rocket_fly_12@.8-15.2",
+"loop": true,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A solid fuel rocket motor burning steadily in flight, roar and hiss, close, no music, no voices",
+"seed": 310012,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium"
+}
+]
+}
+],
+"rocket_burst_near": [
+{
+"file": "rocket_burst_near__0.wav",
+"seconds": 3.2,
+"loudness": -12.0,
+"cut_at": 0.04,
+"cut_as": "EXPLReal_Heavy sharp@0|len=3.2",
+"loop": false,
+"from_": [
+{
+"title": "EXPLReal_Heavy sharp explosion with reverb_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rocket_burst_near__1.wav",
+"seconds": 3.8,
+"loudness": -12.0,
+"cut_at": 3.02,
+"cut_as": "fs/560510@2.97|len=3.8",
+"loop": false,
+"from_": [
+{
+"title": "Explosion_Debris_Short_Stereo.wav by Nox_Sound",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/Nox_Sound/sounds/560510/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+},
+{
+"file": "rocket_burst_near__2.wav",
+"seconds": 3.1,
+"loudness": -12.0,
+"cut_at": 62.92,
+"cut_as": "R28-38@62.89|len=3.1",
+"loop": false,
+"from_": [
+{
+"title": "R28-38-Eleven Large Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rocket_burst_near__3.wav",
+"seconds": 4.0,
+"loudness": -12.0,
+"cut_at": 3.1,
+"cut_as": "G33-16@3.1",
+"loop": false,
+"from_": [
+{
+"title": "G33-16-Explosion with Metallic Debris",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rocket_burst_near__4.wav",
+"seconds": 3.2,
+"loudness": -12.0,
+"cut_at": 8.49,
+"cut_as": "G33-21@8.38|len=3.2",
+"loop": false,
+"from_": [
+{
+"title": "G33-21-Medium Explosion with Debris",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+}
+]
+}
+],
+"rocket_burst_far": [
+{
+"file": "rocket_burst_far__0.wav",
+"seconds": 4.0,
+"loudness": -12.0,
+"cut_at": 14.12,
+"cut_as": "G43-14@14.1",
+"loop": false,
+"from_": [
+{
+"title": "G43-14-25 Distant Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_43_Seismic_Effects",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rocket_burst_far__1.wav",
+"seconds": 4.0,
+"loudness": -12.0,
+"cut_at": 28.85,
+"cut_as": "G43-14@28.83",
+"loop": false,
+"from_": [
+{
+"title": "G43-14-25 Distant Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_43_Seismic_Effects",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rocket_burst_far__2.wav",
+"seconds": 4.0,
+"loudness": -12.0,
+"cut_at": 0.08,
+"cut_as": "EXPLReal_Medium distant@0",
+"loop": false,
+"from_": [
+{
+"title": "EXPLReal_Medium distant explosions; cluster_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+}
+]
+}
+],
+"big_bomb_thud": [
+{
+"file": "big_bomb_thud__0.wav",
+"seconds": 1.0,
+"loudness": -20.0,
+"cut_at": 9.3,
+"cut_as": "R28-56@9.27|len=1|st=-2",
+"loop": false,
+"from_": [
+{
+"title": "R28-56-Sand Bags Dropped onto Wood Floor",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Impacts",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "big_bomb_thud__1.wav",
+"seconds": 1.0,
+"loudness": -20.0,
+"cut_at": 11.15,
+"cut_as": "G24-02@11.14|len=1|st=-2",
+"loop": false,
+"from_": [
+{
+"title": "G24-02-Body Fall on Dirt",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_24_Body_Falls",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "big_bomb_thud__2.wav",
+"seconds": 1.2,
+"loudness": -20.0,
+"cut_at": 8.26,
+"cut_as": "G24-02@8.3|len=1.2|st=-2",
+"loop": false,
+"from_": [
+{
+"title": "G24-02-Body Fall on Dirt",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_24_Body_Falls",
+"date": "2026-12-12"
+}
+]
+}
+],
+"big_bomb_near": [
+{
+"file": "big_bomb_near__0.ogg",
+"seconds": 9.0,
+"loudness": -12.0,
+"cut_at": 0.41,
+"cut_as": "R09-52@.3",
+"loop": false,
+"from_": [
+{
+"title": "R09-52-Huge Explosion with Long Decay",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "big_bomb_near__1.ogg",
+"seconds": 7.6,
+"loudness": -12.0,
+"cut_at": 40.13,
+"cut_as": "R30-07@40.1|len=7.6",
+"loop": false,
+"from_": [
+{
+"title": "R30-07-Big Explosions Some Debris",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "big_bomb_near__2.ogg",
+"seconds": 9.0,
+"loudness": -12.0,
+"cut_at": 0.04,
+"cut_as": "EXPLReal_Large explosion with@0|len=9",
+"loop": false,
+"from_": [
+{
+"title": "EXPLReal_Large explosion with debris_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_EXPLOSIONS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "big_bomb_near__3.ogg",
+"seconds": 6.5,
+"loudness": -12.0,
+"cut_at": 27.24,
+"cut_as": "R12-02@27.2|len=6.5",
+"loop": false,
+"from_": [
+{
+"title": "R12-02-Large Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Guns_Artillery",
+"date": "2026-12-12"
+}
+]
+}
+],
+"big_bomb_far": [
+{
+"file": "big_bomb_far__0.ogg",
+"seconds": 7.8,
+"loudness": -12.0,
+"cut_at": 5.95,
+"cut_as": "G43-14@5.92|len=7.8",
+"loop": false,
+"from_": [
+{
+"title": "G43-14-25 Distant Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_43_Seismic_Effects",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "big_bomb_far__1.ogg",
+"seconds": 9.0,
+"loudness": -12.0,
+"cut_at": 2.86,
+"cut_as": "G33-32@2.84|len=9",
+"loop": false,
+"from_": [
+{
+"title": "G33-32-Distant Bomb Explosion",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "big_bomb_far__2.ogg",
+"seconds": 9.0,
+"loudness": -12.0,
+"cut_at": 36.69,
+"cut_as": "G33-32@36.65|len=9",
+"loop": false,
+"from_": [
+{
+"title": "G33-32-Distant Bomb Explosion",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_33_Explosions_and_War",
+"date": "2026-12-12"
+}
+]
+}
+],
+"earth_rain": [
+{
+"file": "earth_rain__0.wav",
+"seconds": 4.0,
+"loudness": -20.0,
+"cut_at": 4.8,
+"cut_as": "fs/550342@4.8|in=.01|out=1.5",
+"loop": false,
+"from_": [
+{
+"title": "Foley_Stones_Falls_Debris_Stereo_DR05.wav by Nox_Sound",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/Nox_Sound/sounds/550342/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+},
+{
+"file": "earth_rain__1.wav",
+"seconds": 5.5,
+"loudness": -20.0,
+"cut_at": 1.5,
+"cut_as": "fs/530163@1.5-7|in=.2|out=3",
+"loop": false,
+"from_": [
+{
+"title": "Heavy explosion in forest debris tree falling.flac by wyskoj",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/wyskoj/sounds/530163/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+},
+{
+"file": "earth_rain__2.wav",
+"seconds": 4.4,
+"loudness": -20.0,
+"cut_at": 2.6,
+"cut_as": "R09-48@2.6-7|in=.3|out=1.5",
+"loop": false,
+"from_": [
+{
+"title": "R09-48-Huge Explosion with Wood and Sand Debris",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "earth_rain__3.wav",
+"seconds": 4.0,
+"loudness": -20.0,
+"cut_at": 9.94,
+"cut_as": "fs/550342@9.94|in=.01|out=1.5",
+"loop": false,
+"from_": [
+{
+"title": "Foley_Stones_Falls_Debris_Stereo_DR05.wav by Nox_Sound",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/Nox_Sound/sounds/550342/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+}
+],
+"billygoat_start": [
+{
+"file": "billygoat_start__0.ogg",
+"seconds": 8.35,
+"loudness": -20.0,
+"cut_at": 0.05,
+"cut_as": "model/billygoat_start_1@.05-8.4|in=.1|out=2",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Close recording of a heavy twin ducted fan aircraft starting up, turbine whine rising, large ringed fans winding up from slow to fast, outdoors, no music, no voices",
+"seed": 310001,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "G36-02-Helicopter Start and Lift-Off",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+},
+"change": 0.7
+}
+]
+},
+{
+"file": "billygoat_start__1.ogg",
+"seconds": 8.35,
+"loudness": -20.0,
+"cut_at": 0.05,
+"cut_as": "model/billygoat_start_5@.05-8.4|in=.1|out=2",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Close recording of a heavy twin ducted fan aircraft starting up, turbine whine rising, large ringed fans winding up from slow to fast, outdoors, no music, no voices",
+"seed": 310005,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "G36-02-Helicopter Start and Lift-Off",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+},
+"change": 0.7
+}
+]
+},
+{
+"file": "billygoat_start__2.ogg",
+"seconds": 8.35,
+"loudness": -20.0,
+"cut_at": 0.05,
+"cut_as": "model/billygoat_start_8@.05-8.4|in=.1|out=2",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Close recording of a heavy twin ducted fan aircraft starting up, turbine whine rising, large ringed fans winding up from slow to fast, outdoors, no music, no voices",
+"seed": 310008,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "R02-45-Helicopter Starting, Running",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Aircraft_Misc",
+"date": "2026-12-12"
+},
+"change": 0.7
+}
+]
+}
+],
+"billygoat_idle": [
+{
+"file": "billygoat_idle__0.ogg",
+"seconds": 19.96,
+"loudness": -20.0,
+"cut_at": 14.2,
+"cut_as": "G36-05@2-37",
+"loop": true,
+"from_": [
+{
+"title": "G36-05-Helicopter Constant Idle",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "billygoat_idle__1.ogg",
+"seconds": 20.0,
+"loudness": -20.0,
+"cut_at": 3.8,
+"cut_as": "G36-21@3-34",
+"loop": true,
+"from_": [
+{
+"title": "G36-21-Helicopter-Slow Idle",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+}
+]
+}
+],
+"billygoat_near": [
+{
+"file": "billygoat_near__0.ogg",
+"seconds": 20.03,
+"loudness": -20.0,
+"cut_at": 1.2,
+"cut_as": "model/billygoat_near_5@1.2-25",
+"loop": true,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Close recording of a heavy twin ducted fan aircraft hovering, steady, short fast blades in rings, turbine whine, outdoors, no music, no voices",
+"seed": 310005,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "R03-02-Helicopter Flying in Place",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Aircraft_Misc",
+"date": "2026-12-12"
+},
+"change": 0.65
+}
+]
+},
+{
+"file": "billygoat_near__1.ogg",
+"seconds": 20.0,
+"loudness": -20.0,
+"cut_at": 1.2,
+"cut_as": "model/billygoat_near_7@1.2-25",
+"loop": true,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Close recording of a heavy twin ducted fan aircraft hovering, steady, short fast blades in rings, turbine whine, outdoors, no music, no voices",
+"seed": 310007,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "G36-19-Helicopter Constant Hover",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+},
+"change": 0.65
+}
+]
+},
+{
+"file": "billygoat_near__2.ogg",
+"seconds": 20.01,
+"loudness": -20.0,
+"cut_at": 1.4,
+"cut_as": "model/billygoat_near_12@1.2-25",
+"loop": true,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Close recording of a heavy twin ducted fan aircraft hovering, steady, short fast blades in rings, turbine whine, outdoors, no music, no voices",
+"seed": 310012,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "G36-22-Helicopter Constant Hovering",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+},
+"change": 0.65
+}
+]
+}
+],
+"billygoat_far": [
+{
+"file": "billygoat_far__0.ogg",
+"seconds": 30.04,
+"loudness": -20.0,
+"cut_at": 26.4,
+"cut_as": "G36-11@8-58",
+"loop": true,
+"from_": [
+{
+"title": "G36-11-Helicopter In Hovering",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "billygoat_far__1.ogg",
+"seconds": 29.95,
+"loudness": -20.0,
+"cut_at": 95.4,
+"cut_as": "G36-09@80-140",
+"loop": true,
+"from_": [
+{
+"title": "G36-09-Helicopter Steady Overhead and Away",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+}
+]
+}
+],
+"billygoat_pass": [
+{
+"file": "billygoat_pass__0.ogg",
+"seconds": 9.0,
+"loudness": -15.0,
+"cut_at": 29.49,
+"cut_as": "G36-12@34",
+"loop": false,
+"from_": [
+{
+"title": "G36-12-Helicopter Flies By",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "billygoat_pass__1.ogg",
+"seconds": 9.0,
+"loudness": -15.0,
+"cut_at": 6.65,
+"cut_as": "AEROHeli_Helicopter fly by@11",
+"loop": false,
+"from_": [
+{
+"title": "AEROHeli_Helicopter fly by_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_AIRCRAFT",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "billygoat_pass__2.ogg",
+"seconds": 9.0,
+"loudness": -15.0,
+"cut_at": 21.37,
+"cut_as": "fs/546806@24",
+"loop": false,
+"from_": [
+{
+"title": "Vehicle_Helicopter_Flyby_Close_Stereo.wav by Nox_Sound",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/Nox_Sound/sounds/546806/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+},
+{
+"file": "billygoat_pass__3.ogg",
+"seconds": 9.0,
+"loudness": -15.0,
+"cut_at": 86.33,
+"cut_as": "G36-07@88.5",
+"loop": false,
+"from_": [
+{
+"title": "G36-07-Helicopter Flies In and Out and In",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+}
+]
+}
+],
+"billygoat_stop": [
+{
+"file": "billygoat_stop__0.ogg",
+"seconds": 9.0,
+"loudness": -20.0,
+"cut_at": 78.0,
+"cut_as": "R03-07@78|in=.4|out=4",
+"loop": false,
+"from_": [
+{
+"title": "R03-07-Jet Helicopter In and Stop",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Aircraft_Misc",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "billygoat_stop__1.ogg",
+"seconds": 9.0,
+"loudness": -20.0,
+"cut_at": 101.0,
+"cut_as": "G36-18@101|in=.4|out=4",
+"loop": false,
+"from_": [
+{
+"title": "G36-18-Helicopter Lands and Stops",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "billygoat_stop__2.ogg",
+"seconds": 9.0,
+"loudness": -20.0,
+"cut_at": 50.0,
+"cut_as": "G36-17@50|in=.5|out=4",
+"loop": false,
+"from_": [
+{
+"title": "G36-17-Helicopter Lands and Stops",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+}
+]
+}
+],
+"chin_gun_near": [
+{
+"file": "chin_gun_near__0.wav",
+"seconds": 1.9,
+"loudness": -15.0,
+"cut_at": 0.5,
+"cut_as": "R30-20@.47|len=1.9",
+"loop": false,
+"from_": [
+{
+"title": "R30-20-Classic Slow Machine Gun",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Guns_Machine",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "chin_gun_near__1.wav",
+"seconds": 1.4,
+"loudness": -15.0,
+"cut_at": 4.7,
+"cut_as": "R12-04@4.6|len=1.4",
+"loop": false,
+"from_": [
+{
+"title": "R12-04-Browning Machine Gun",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Guns_Machine",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "chin_gun_near__2.wav",
+"seconds": 1.9,
+"loudness": -15.0,
+"cut_at": 4.22,
+"cut_as": "R30-20@4.18|len=1.9",
+"loop": false,
+"from_": [
+{
+"title": "R30-20-Classic Slow Machine Gun",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Guns_Machine",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "chin_gun_near__3.wav",
+"seconds": 1.2,
+"loudness": -15.0,
+"cut_at": 43.88,
+"cut_as": "R12-10@43.86|len=1.2|out=.3",
+"loop": false,
+"from_": [
+{
+"title": "R12-10-Large Machine Gun",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Guns_Machine",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "chin_gun_near__4.wav",
+"seconds": 1.9,
+"loudness": -15.0,
+"cut_at": 7.3,
+"cut_as": "R30-20@7.27|len=1.9",
+"loop": false,
+"from_": [
+{
+"title": "R30-20-Classic Slow Machine Gun",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Guns_Machine",
+"date": "2026-12-12"
+}
+]
+}
+],
+"chin_gun_far": [
+{
+"file": "chin_gun_far__0.wav",
+"seconds": 2.2,
+"loudness": -15.0,
+"cut_at": 0.18,
+"cut_as": "GUNAuto_Bren machine@.1|len=2.2",
+"loop": false,
+"from_": [
+{
+"title": "GUNAuto_Bren machine gun with canyon echo_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_GUNS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "chin_gun_far__1.wav",
+"seconds": 2.2,
+"loudness": -15.0,
+"cut_at": 15.97,
+"cut_as": "GUNAuto_Machine gun bursts with echo@15.94|len=2.2",
+"loop": false,
+"from_": [
+{
+"title": "GUNAuto_Machine gun bursts with echo_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_GUNS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "chin_gun_far__2.wav",
+"seconds": 2.2,
+"loudness": -15.0,
+"cut_at": 0.35,
+"cut_as": "GUNAuto_Machine gun bursts with echo@.28|len=2.2",
+"loop": false,
+"from_": [
+{
+"title": "GUNAuto_Machine gun bursts with echo_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_GUNS",
+"date": "2026-12-12"
+}
+]
+}
+],
+"chin_gun_turn": [
+{
+"file": "chin_gun_turn__0.ogg",
+"seconds": 8.03,
+"loudness": -20.0,
+"cut_at": 1.2,
+"cut_as": "fs/683806@1.2-13.9",
+"loop": true,
+"from_": [
+{
+"title": "SFX Electric ACtuator Under Load 1.mp3 by mpuffenbarger",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/mpuffenbarger/sounds/683806/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+},
+{
+"file": "chin_gun_turn__1.ogg",
+"seconds": 8.0,
+"loudness": -20.0,
+"cut_at": 29.0,
+"cut_as": "R29-06@8-44",
+"loop": true,
+"from_": [
+{
+"title": "R29-06-Mechanical Machine Constant High-Speed Running",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Machines_2",
+"date": "2026-12-12"
+}
+]
+}
+],
+"fan_wash": [
+{
+"file": "fan_wash__0.ogg",
+"seconds": 20.01,
+"loudness": -22.0,
+"cut_at": 4.7,
+"cut_as": "G56-31@4.5-26|xf=1.2",
+"loop": true,
+"from_": [
+{
+"title": "G56-31-Light Outdoor Wind",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_55_56_Weather-Wind",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "fan_wash__1.ogg",
+"seconds": 19.97,
+"loudness": -22.0,
+"cut_at": 30.6,
+"cut_as": "G55-13@12-62",
+"loop": true,
+"from_": [
+{
+"title": "G55-13-Steady Wind",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_55_56_Weather-Wind",
+"date": "2026-12-12"
+}
+]
+}
+],
+"lifter_start": [
+{
+"file": "lifter_start__0.ogg",
+"seconds": 12.0,
+"loudness": -20.0,
+"cut_at": 0.05,
+"cut_as": "model/lifter_start_1@.05|in=.1|out=3",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Four large ducted fan engines of a heavy transport aircraft winding up one after another, deep turbine whine rising, close, outdoors, no music, no voices",
+"seed": 310001,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "G07-04_C-45 4 Engine Prop Starts and Away",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_07_Aircraft-4_Engine_Props",
+"date": "2026-12-12"
+},
+"change": 0.7
+}
+]
+},
+{
+"file": "lifter_start__1.ogg",
+"seconds": 12.0,
+"loudness": -20.0,
+"cut_at": 0.05,
+"cut_as": "model/lifter_start_3@.05|in=.1|out=3",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Four large ducted fan engines of a heavy transport aircraft winding up one after another, deep turbine whine rising, close, outdoors, no music, no voices",
+"seed": 310003,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "G07-04_C-45 4 Engine Prop Starts and Away",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_07_Aircraft-4_Engine_Props",
+"date": "2026-12-12"
+},
+"change": 0.7
+}
+]
+},
+{
+"file": "lifter_start__2.ogg",
+"seconds": 12.0,
+"loudness": -20.0,
+"cut_at": 0.05,
+"cut_as": "model/lifter_start_7@.05|in=.1|out=3",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Four large ducted fan engines of a heavy transport aircraft winding up one after another, deep turbine whine rising, close, outdoors, no music, no voices",
+"seed": 310007,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "G07-04_C-45 4 Engine Prop Starts and Away",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_07_Aircraft-4_Engine_Props",
+"date": "2026-12-12"
+},
+"change": 0.7
+}
+]
+}
+],
+"lifter_near": [
+{
+"file": "lifter_near__0.ogg",
+"seconds": 20.05,
+"loudness": -20.0,
+"cut_at": 1.2,
+"cut_as": "model/lifter_near_12@1.2-25",
+"loop": true,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Close recording of a huge transport aircraft with four large ducted fans hovering, deep low steady throb, fans beating against each other, turbine whine, outdoors, no music, no voices",
+"seed": 310012,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "G05-13_2 Engine Prop Steady Engine Noise",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props",
+"date": "2026-12-12"
+},
+"change": 0.65
+}
+]
+},
+{
+"file": "lifter_near__1.ogg",
+"seconds": 19.96,
+"loudness": -20.0,
+"cut_at": 2.2,
+"cut_as": "model/lifter_near_15@1.2-25",
+"loop": true,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Close recording of a huge transport aircraft with four large ducted fans hovering, deep low steady throb, fans beating against each other, turbine whine, outdoors, no music, no voices",
+"seed": 310015,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "G05-13_2 Engine Prop Steady Engine Noise",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props",
+"date": "2026-12-12"
+},
+"change": 0.65
+}
+]
+},
+{
+"file": "lifter_near__2.ogg",
+"seconds": 19.98,
+"loudness": -20.0,
+"cut_at": 3.4,
+"cut_as": "model/lifter_near_16@1.2-25",
+"loop": true,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Close recording of a huge transport aircraft with four large ducted fans hovering, deep low steady throb, fans beating against each other, turbine whine, outdoors, no music, no voices",
+"seed": 310016,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "G36-08-Helicopter Steady Engine-Int of Ext",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+},
+"change": 0.65
+}
+]
+}
+],
+"lifter_far": [
+{
+"file": "lifter_far__0.ogg",
+"seconds": 30.05,
+"loudness": -20.0,
+"cut_at": 27.2,
+"cut_as": "G06-13@4-96",
+"loop": true,
+"from_": [
+{
+"title": "G06-13_2 Engine Prop Steady Engine",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "lifter_far__1.ogg",
+"seconds": 30.0,
+"loudness": -20.0,
+"cut_at": 62.4,
+"cut_as": "G05-12@55-130",
+"loop": true,
+"from_": [
+{
+"title": "G05-12_2 Engine Prop Flies By",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props",
+"date": "2026-12-12"
+}
+]
+}
+],
+"lifter_pass": [
+{
+"file": "lifter_pass__0.ogg",
+"seconds": 11.0,
+"loudness": -15.0,
+"cut_at": 16.53,
+"cut_as": "G36-14@20.5|hp=110",
+"loop": false,
+"from_": [
+{
+"title": "G36-14-Helicopter In and Away Twice",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "lifter_pass__1.ogg",
+"seconds": 11.0,
+"loudness": -15.0,
+"cut_at": 21.93,
+"cut_as": "G06-10@26.5|hp=110",
+"loop": false,
+"from_": [
+{
+"title": "G06-10_2 Engine Prop Fly Away",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "lifter_pass__2.ogg",
+"seconds": 11.0,
+"loudness": -15.0,
+"cut_at": 19.99,
+"cut_as": "G05-16@25|hp=110",
+"loop": false,
+"from_": [
+{
+"title": "G05-16_2 Engine Prop Flies By",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "lifter_pass__3.ogg",
+"seconds": 11.0,
+"loudness": -15.0,
+"cut_at": 17.35,
+"cut_as": "G06-02@20.5|hp=110",
+"loop": false,
+"from_": [
+{
+"title": "G06-02_2 Engine Prop Overhead",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props",
+"date": "2026-12-12"
+}
+]
+}
+],
+"lifter_stop": [
+{
+"file": "lifter_stop__0.ogg",
+"seconds": 10.0,
+"loudness": -20.0,
+"cut_at": 51.0,
+"cut_as": "G06-15a@51|in=.4|out=5",
+"loop": false,
+"from_": [
+{
+"title": "G06-15a_C-47 2 Engine Prop Rev and Stop",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_05_06_Aircraft-2_Engine_Props",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "lifter_stop__1.ogg",
+"seconds": 10.0,
+"loudness": -20.0,
+"cut_at": 30.0,
+"cut_as": "G07-14@30|in=.4|out=5",
+"loop": false,
+"from_": [
+{
+"title": "G07-14_B-29 4 Engine Prop Away and Stop",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_07_Aircraft-4_Engine_Props",
+"date": "2026-12-12"
+}
+]
+}
+],
+"lifter_touch": [
+{
+"file": "lifter_touch__0.wav",
+"seconds": 1.4,
+"loudness": -20.0,
+"cut_at": 6.54,
+"cut_as": "Moving large metal@6.44|len=1.4",
+"loop": false,
+"from_": [
+{
+"title": "METLMvmt_Moving large metal objects around in building;_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "lifter_touch__1.wav",
+"seconds": 0.7,
+"loudness": -20.0,
+"cut_at": 22.25,
+"cut_as": "METLImpt_Man falling on car@22.13|len=.7",
+"loop": false,
+"from_": [
+{
+"title": "METLImpt_Man falling on car hood; foley_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "lifter_touch__2.wav",
+"seconds": 0.7,
+"loudness": -20.0,
+"cut_at": 31.93,
+"cut_as": "METLImpt_Man falling on car@31.78|len=.7",
+"loop": false,
+"from_": [
+{
+"title": "METLImpt_Man falling on car hood; foley_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "lifter_touch__3.wav",
+"seconds": 0.6,
+"loudness": -20.0,
+"cut_at": 24.39,
+"cut_as": "METLImpt_Man falling on car@24.34|len=.6",
+"loop": false,
+"from_": [
+{
+"title": "METLImpt_Man falling on car hood; foley_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+}
+]
+}
+],
+"lifter_ramp": [
+{
+"file": "lifter_ramp__0.wav",
+"seconds": 3.18,
+"loudness": -20.0,
+"cut_at": 0.12,
+"cut_as": "DOORSlid_Sliding boxcar@.12-3.3|in=.01|out=.8",
+"loop": false,
+"from_": [
+{
+"title": "DOORSlid_Sliding boxcar door; could be any sliding_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_DOORS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "lifter_ramp__1.wav",
+"seconds": 3.3,
+"loudness": -20.0,
+"cut_at": 6.2,
+"cut_as": "G31-45@6.2-9.5|in=.1|out=.8",
+"loop": false,
+"from_": [
+{
+"title": "G31-45-Very Heavy Metal Sliding Door",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_31_Doors",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "lifter_ramp__2.wav",
+"seconds": 3.7,
+"loudness": -20.0,
+"cut_at": 12.8,
+"cut_as": "G31-45@12.8-16.5|in=.1|out=.8",
+"loop": false,
+"from_": [
+{
+"title": "G31-45-Very Heavy Metal Sliding Door",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_31_Doors",
+"date": "2026-12-12"
+}
+]
+}
+],
+"lifter_door": [
+{
+"file": "lifter_door__0.wav",
+"seconds": 2.5,
+"loudness": -20.0,
+"cut_at": 0.8,
+"cut_as": "MACHElev@.8-3.3|in=.03|out=.4",
+"loop": false,
+"from_": [
+{
+"title": "MACHElev_Elevator door open & close_CHS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_MACHINES",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "lifter_door__1.wav",
+"seconds": 2.24,
+"loudness": -20.0,
+"cut_at": 1.46,
+"cut_as": "R09-05@1.46-3.7|in=.03|out=.3",
+"loop": false,
+"from_": [
+{
+"title": "R09-05-Sliding Door",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Doors",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "lifter_door__2.wav",
+"seconds": 1.76,
+"loudness": -20.0,
+"cut_at": 7.64,
+"cut_as": "DOORMetl@7.64-9.4|in=.03|out=.4",
+"loop": false,
+"from_": [
+{
+"title": "DOORMetl_Elevator doors or large metal cabinet; latches_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_DOORS",
+"date": "2026-12-12"
+}
+]
+}
+],
+"rope_out": [
+{
+"file": "rope_out__0.wav",
+"seconds": 1.0,
+"loudness": -20.0,
+"cut_at": 4.9,
+"cut_as": "G39-19@4.75|len=1",
+"loop": false,
+"from_": [
+{
+"title": "G39-19-Parachute Swish Snap",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_39_Miscellaneous",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rope_out__1.wav",
+"seconds": 0.8,
+"loudness": -20.0,
+"cut_at": 6.98,
+"cut_as": "R24-10@6.96|len=.8",
+"loop": false,
+"from_": [
+{
+"title": "R24-10-Whip Cracks",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Weapons_Misc",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rope_out__2.wav",
+"seconds": 1.0,
+"loudness": -20.0,
+"cut_at": 8.27,
+"cut_as": "G39-19@8.11|len=1",
+"loop": false,
+"from_": [
+{
+"title": "G39-19-Parachute Swish Snap",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_39_Miscellaneous",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rope_out__3.wav",
+"seconds": 1.0,
+"loudness": -20.0,
+"cut_at": 14.97,
+"cut_as": "G39-19@14.83|len=1",
+"loop": false,
+"from_": [
+{
+"title": "G39-19-Parachute Swish Snap",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_39_Miscellaneous",
+"date": "2026-12-12"
+}
+]
+}
+],
+"rope_slide": [
+{
+"file": "rope_slide__0.wav",
+"seconds": 2.5,
+"loudness": -20.0,
+"cut_at": 26.5,
+"cut_as": "R18-13@26.5-29|in=.2|out=.7",
+"loop": false,
+"from_": [
+{
+"title": "R18-13-Heavy Clothing Movement in Room",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Foley_Props_2",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rope_slide__1.wav",
+"seconds": 2.4,
+"loudness": -20.0,
+"cut_at": 7.0,
+"cut_as": "R10-12@7-9.4|in=.15|out=.7",
+"loop": false,
+"from_": [
+{
+"title": "R10-12-Heavy Leather and Wood Foley",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Foley_Props_1",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rope_slide__2.wav",
+"seconds": 2.5,
+"loudness": -20.0,
+"cut_at": 13.0,
+"cut_as": "R18-33@13-15.5|in=.2|out=.7",
+"loop": false,
+"from_": [
+{
+"title": "R18-33-Drag Wood Box on Wood Floor",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Foley_Props_2",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rope_slide__3.wav",
+"seconds": 2.46,
+"loudness": -20.0,
+"cut_at": 0.2,
+"cut_as": "model/rope_slide_8@.2|in=.1|out=.7",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A man sliding fast down a thick rope with leather gloves, rope friction, dry, close, no music, no voices",
+"seed": 310008,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium"
+}
+]
+},
+{
+"file": "rope_slide__4.wav",
+"seconds": 2.48,
+"loudness": -20.0,
+"cut_at": 0.2,
+"cut_as": "model/rope_slide_11@.2|in=.1|out=.7",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A man sliding fast down a thick rope with leather gloves, rope friction, dry, close, no music, no voices",
+"seed": 310011,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium"
+}
+]
+}
+],
+"rope_land": [
+{
+"file": "rope_land__0.wav",
+"seconds": 0.6,
+"loudness": -20.0,
+"cut_at": 2.62,
+"cut_as": "R19-19@2.44|len=.6",
+"loop": false,
+"from_": [
+{
+"title": "R19-19-Slow Footsteps Deep Dirt",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Footsteps_4",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rope_land__1.wav",
+"seconds": 0.5,
+"loudness": -20.0,
+"cut_at": 5.89,
+"cut_as": "R10-09@5.84|len=.5",
+"loop": false,
+"from_": [
+{
+"title": "R10-09-Heavy Boots on Wooden Floor",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Footsteps_1",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rope_land__2.wav",
+"seconds": 0.45,
+"loudness": -20.0,
+"cut_at": 15.46,
+"cut_as": "R10-09@15.44|len=.45",
+"loop": false,
+"from_": [
+{
+"title": "R10-09-Heavy Boots on Wooden Floor",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Footsteps_1",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rope_land__3.wav",
+"seconds": 0.45,
+"loudness": -20.0,
+"cut_at": 19.67,
+"cut_as": "R10-09@19.64|len=.45",
+"loop": false,
+"from_": [
+{
+"title": "R10-09-Heavy Boots on Wooden Floor",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Footsteps_1",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rope_land__4.wav",
+"seconds": 0.5,
+"loudness": -20.0,
+"cut_at": 7.3,
+"cut_as": "R10-09@7.27|len=.5",
+"loop": false,
+"from_": [
+{
+"title": "R10-09-Heavy Boots on Wooden Floor",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Footsteps_1",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "rope_land__5.wav",
+"seconds": 0.45,
+"loudness": -20.0,
+"cut_at": 12.59,
+"cut_as": "R10-09@12.57|len=.45",
+"loop": false,
+"from_": [
+{
+"title": "R10-09-Heavy Boots on Wooden Floor",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Footsteps_1",
+"date": "2026-12-12"
+}
+]
+}
+],
+"cargo_set": [
+{
+"file": "cargo_set__0.wav",
+"seconds": 0.5,
+"loudness": -20.0,
+"cut_at": 30.41,
+"cut_as": "R26-06@30.34|len=.5",
+"loop": false,
+"from_": [
+{
+"title": "R26-06-Large Wood Object Put onto Wood Floor",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Foley_Props_3",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "cargo_set__1.wav",
+"seconds": 0.7,
+"loudness": -20.0,
+"cut_at": 2.68,
+"cut_as": "R28-55@2.65|len=.7",
+"loop": false,
+"from_": [
+{
+"title": "R28-55-Thumps on Large Hollow Wooden Surface",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Impacts",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "cargo_set__2.wav",
+"seconds": 0.5,
+"loudness": -20.0,
+"cut_at": 50.06,
+"cut_as": "R26-06@50.02|len=.5",
+"loop": false,
+"from_": [
+{
+"title": "R26-06-Large Wood Object Put onto Wood Floor",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Foley_Props_3",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "cargo_set__3.wav",
+"seconds": 0.5,
+"loudness": -20.0,
+"cut_at": 26.16,
+"cut_as": "R26-06@26.09|len=.5",
+"loop": false,
+"from_": [
+{
+"title": "R26-06-Large Wood Object Put onto Wood Floor",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Foley_Props_3",
+"date": "2026-12-12"
+}
+]
+}
+],
+"hangar_winch": [
+{
+"file": "hangar_winch__0.ogg",
+"seconds": 7.0,
+"loudness": -20.0,
+"cut_at": 7.7,
+"cut_as": "G27-01@7.7-14.7|in=.05|out=.8",
+"loop": false,
+"from_": [
+{
+"title": "G27-01-Ratchet Crank",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_27_Creaks",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "hangar_winch__1.ogg",
+"seconds": 7.0,
+"loudness": -20.0,
+"cut_at": 1.1,
+"cut_as": "R22-39@1.1-8.1|in=.05|out=.8",
+"loop": false,
+"from_": [
+{
+"title": "R22-39-Big Ratchet in Large Room",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Foley_Props_3",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "hangar_winch__2.ogg",
+"seconds": 7.0,
+"loudness": -20.0,
+"cut_at": 14.0,
+"cut_as": "G27-06@14-21|in=.2|out=.8",
+"loop": false,
+"from_": [
+{
+"title": "G27-06-Plastic Chain Pulley",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_27_Creaks",
+"date": "2026-12-12"
+}
+]
+}
+],
+"strip_lay": [
+{
+"file": "strip_lay__0.wav",
+"seconds": 3.23,
+"loudness": -20.0,
+"cut_at": 2.22,
+"cut_as": "METLCrsh_Heavy metal objets@2.19|len=3.3|+R28-41@14.03:-8:1.5",
+"loop": false,
+"from_": [
+{
+"title": "METLCrsh_Heavy metal objets crashing on stone floor;_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+},
+{
+"title": "R28-41-Hammer Metal Stakes or Nails",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Tools",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "strip_lay__1.wav",
+"seconds": 3.0,
+"loudness": -20.0,
+"cut_at": 14.09,
+"cut_as": "G26-10@14.14|len=3|+R28-41@16.66:-8:1.5",
+"loop": false,
+"from_": [
+{
+"title": "G26-10-Iron Pipes Dropping",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_26_Crashes",
+"date": "2026-12-12"
+},
+{
+"title": "R28-41-Hammer Metal Stakes or Nails",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Tools",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "strip_lay__2.wav",
+"seconds": 3.0,
+"loudness": -20.0,
+"cut_at": 5.99,
+"cut_as": "G26-10@5.79|len=3|+R28-41@18.93:-8:1.5",
+"loop": false,
+"from_": [
+{
+"title": "G26-10-Iron Pipes Dropping",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_26_Crashes",
+"date": "2026-12-12"
+},
+{
+"title": "R28-41-Hammer Metal Stakes or Nails",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Tools",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+}
+],
+"hangar_work": [
+{
+"file": "hangar_work__0.ogg",
+"seconds": 30.0,
+"loudness": -22.0,
+"cut_at": 6.0,
+"cut_as": "MACHCnst_Power riv@0-37.5",
+"loop": true,
+"from_": [
+{
+"title": "MACHCnst_Power riveting on steel building_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_MACHINES",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "hangar_work__1.ogg",
+"seconds": 30.02,
+"loudness": -22.0,
+"cut_at": 51.0,
+"cut_as": "R26-19@48-112",
+"loop": true,
+"from_": [
+{
+"title": "R26-19-Foley Chains",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Foley_Props_4",
+"date": "2026-12-12"
+}
+]
+}
+],
+"load_bomb": [
+{
+"file": "load_bomb__0.wav",
+"seconds": 1.8,
+"loudness": -20.0,
+"cut_at": 1.9,
+"cut_as": "fs/454148@1.9-3.7|in=.01|out=.3",
+"loop": false,
+"from_": [
+{
+"title": "ratchet pulley winch pull metal plastic junk slide rattle.flac by kyles",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/kyles/sounds/454148/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+},
+{
+"file": "load_bomb__1.wav",
+"seconds": 2.55,
+"loudness": -20.0,
+"cut_at": 11.75,
+"cut_as": "G27-01@11.75-14.3|in=.02|out=.5",
+"loop": false,
+"from_": [
+{
+"title": "G27-01-Ratchet Crank",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_27_Creaks",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "load_bomb__2.wav",
+"seconds": 2.46,
+"loudness": -20.0,
+"cut_at": 8.94,
+"cut_as": "R18-01@8.94-11.4|in=.01|out=.4",
+"loop": false,
+"from_": [
+{
+"title": "R18-01-Large Ratchet Turn and Spin",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Tools",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "load_bomb__3.wav",
+"seconds": 2.2,
+"loudness": -20.0,
+"cut_at": 7.0,
+"cut_as": "R16-33@7-9.2|in=.02|out=.3",
+"loop": false,
+"from_": [
+{
+"title": "R16-33-Chains Dragging",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Metal",
+"date": "2026-12-12"
+}
+]
+}
+],
+"load_belt": [
+{
+"file": "load_belt__0.wav",
+"seconds": 3.0,
+"loudness": -20.0,
+"cut_at": 1.0,
+"cut_as": "R27-41@1-4|in=.05|out=.6",
+"loop": false,
+"from_": [
+{
+"title": "R27-41-Metal Gear Rattles on Army",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Foley_Props_5",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "load_belt__1.wav",
+"seconds": 1.65,
+"loudness": -20.0,
+"cut_at": 0.15,
+"cut_as": "R12-26@.15-1.8|in=.01|out=.4",
+"loop": false,
+"from_": [
+{
+"title": "R12-26-Guns Cocking",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Guns_Misc",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "load_belt__2.wav",
+"seconds": 3.4,
+"loudness": -20.0,
+"cut_at": 3.8,
+"cut_as": "BLLTShel_Loading@3.8-7.2|in=.01|out=.4",
+"loop": false,
+"from_": [
+{
+"title": "BLLTShel_Loading cartridges into a rifle_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_BULLETS",
+"date": "2026-12-12"
+}
+]
+}
+],
+"strip_roll": [
+{
+"file": "strip_roll__0.ogg",
+"seconds": 19.97,
+"loudness": -20.0,
+"cut_at": 8.8,
+"cut_as": "R18-28@8-42",
+"loop": true,
+"from_": [
+{
+"title": "R18-28-Hospital Gurney Near to Far",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Carts",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "strip_roll__1.ogg",
+"seconds": 20.03,
+"loudness": -20.0,
+"cut_at": 7.0,
+"cut_as": "R29-11@6-35|len=20",
+"loop": true,
+"from_": [
+{
+"title": "R29-11-Large Cart or Ore Car Roll By",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Carts",
+"date": "2026-12-12"
+}
+]
+}
+],
+"aabug_idle": [
+{
+"file": "aabug_idle__0.ogg",
+"seconds": 19.96,
+"loudness": -22.0,
+"cut_at": 1.8,
+"cut_as": "model/aabug_idle_2@1-25",
+"loop": true,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A huge insect at rest breathing slowly, gas bubbling wetly under shell plates, close, dry, no music, no voices",
+"seed": 310002,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium"
+}
+]
+},
+{
+"file": "aabug_idle__1.ogg",
+"seconds": 19.97,
+"loudness": -22.0,
+"cut_at": 2.4,
+"cut_as": "model/aabug_idle_b_2@1-25",
+"loop": true,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A huge insect at rest breathing slowly, gas bubbling wetly under shell plates, close, dry, no music, no voices",
+"seed": 310002,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "G39-25-Oil Boil",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_39_Miscellaneous",
+"date": "2026-12-12"
+},
+"change": 0.7
+}
+]
+}
+],
+"aabug_dig": [
+{
+"file": "aabug_dig__0.wav",
+"seconds": 2.0,
+"loudness": -22.0,
+"cut_at": 2.6,
+"cut_as": "R09-55@2.6-4.6|in=.05|out=.5",
+"loop": false,
+"from_": [
+{
+"title": "R09-55-Struggle in Dirt",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Foley_Props_1",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "aabug_dig__1.wav",
+"seconds": 1.7,
+"loudness": -22.0,
+"cut_at": 1.2,
+"cut_as": "R09-79@1.2-2.9|in=.03|out=.5",
+"loop": false,
+"from_": [
+{
+"title": "R09-79-Fall on Gravel",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Fights",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "aabug_dig__2.wav",
+"seconds": 2.0,
+"loudness": -22.0,
+"cut_at": 6.5,
+"cut_as": "R23-18@6.5-8.5|in=.1|out=.5",
+"loop": false,
+"from_": [
+{
+"title": "R23-18-Movement on Dirt",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Foley_Props_3",
+"date": "2026-12-12"
+}
+]
+}
+],
+"aabug_rise": [
+{
+"file": "aabug_rise__0.wav",
+"seconds": 2.04,
+"loudness": -22.0,
+"cut_at": 0.1,
+"cut_as": "model/aabug_rise_3@.1|in=.1|out=.3",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Large insect wings winding up fast under a wet membrane, buzz rising in pitch, close, dry, no music, no voices",
+"seed": 310003,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium"
+}
+]
+},
+{
+"file": "aabug_rise__1.wav",
+"seconds": 2.08,
+"loudness": -22.0,
+"cut_at": 0.1,
+"cut_as": "model/aabug_rise_6@.1|in=.1|out=.3",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Large insect wings winding up fast under a wet membrane, buzz rising in pitch, close, dry, no music, no voices",
+"seed": 310006,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium"
+}
+]
+},
+{
+"file": "aabug_rise__2.wav",
+"seconds": 1.96,
+"loudness": -22.0,
+"cut_at": 0.1,
+"cut_as": "model/aabug_rise_14@.1|in=.1|out=.3",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Large insect wings winding up fast under a wet membrane, buzz rising in pitch, close, dry, no music, no voices",
+"seed": 310014,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium"
+}
+]
+},
+{
+"file": "aabug_rise__3.wav",
+"seconds": 2.06,
+"loudness": -22.0,
+"cut_at": 0.1,
+"cut_as": "model/aabug_rise_16@.1|in=.1|out=.3",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "Large insect wings winding up fast under a wet membrane, buzz rising in pitch, close, dry, no music, no voices",
+"seed": 310016,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium"
+}
+]
+}
+],
+"aabug_launch": [
+{
+"file": "aabug_launch__0.wav",
+"seconds": 2.0,
+"loudness": -15.0,
+"cut_at": 9.06,
+"cut_as": "R28-35@9.03|len=2|+fs/453769@.15:-8",
+"loop": false,
+"from_": [
+{
+"title": "R28-35-Big Blasts of Air",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Air_Industry",
+"date": "2026-12-12"
+},
+{
+"title": "blood squirt gob splash sponge.flac by kyles",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/kyles/sounds/453769/",
+"date": "2026-12-12",
+"preview": true,
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "aabug_launch__1.wav",
+"seconds": 1.95,
+"loudness": -15.0,
+"cut_at": 1.9,
+"cut_as": "AIRBrst_Carbon dioxide fire extinguisher_@1.82|len=1.95|+fs/453769@.15:-8",
+"loop": false,
+"from_": [
+{
+"title": "AIRBrst_Carbon dioxide fire extinguisher_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_AIR",
+"date": "2026-12-12"
+},
+{
+"title": "blood squirt gob splash sponge.flac by kyles",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/kyles/sounds/453769/",
+"date": "2026-12-12",
+"preview": true,
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "aabug_launch__2.wav",
+"seconds": 2.0,
+"loudness": -15.0,
+"cut_at": 20.67,
+"cut_as": "AIRBrst_Steam@20.65|len=2|+fs/453769@.15:-8",
+"loop": false,
+"from_": [
+{
+"title": "AIRBrst_Steam or fire extinguisher blasts_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_AIR",
+"date": "2026-12-12"
+},
+{
+"title": "blood squirt gob splash sponge.flac by kyles",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/kyles/sounds/453769/",
+"date": "2026-12-12",
+"preview": true,
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "aabug_launch__3.wav",
+"seconds": 1.3,
+"loudness": -15.0,
+"cut_at": 9.15,
+"cut_as": "AIRBrst_Carbon dioxide fire extinguisher_@9.13|len=1.3|+fs/453769@.15:-8",
+"loop": false,
+"from_": [
+{
+"title": "AIRBrst_Carbon dioxide fire extinguisher_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_AIR",
+"date": "2026-12-12"
+},
+{
+"title": "blood squirt gob splash sponge.flac by kyles",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/kyles/sounds/453769/",
+"date": "2026-12-12",
+"preview": true,
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "aabug_launch__4.wav",
+"seconds": 2.0,
+"loudness": -15.0,
+"cut_at": 0.34,
+"cut_as": "R28-35@.35|len=2|+fs/453769@.15:-8",
+"loop": false,
+"from_": [
+{
+"title": "R28-35-Big Blasts of Air",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Air_Industry",
+"date": "2026-12-12"
+},
+{
+"title": "blood squirt gob splash sponge.flac by kyles",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/kyles/sounds/453769/",
+"date": "2026-12-12",
+"preview": true,
+"layer_db": -8.0
+}
+]
+}
+],
+"aamissile_near": [
+{
+"file": "aamissile_near__0.ogg",
+"seconds": 11.05,
+"loudness": -15.0,
+"cut_at": 0.4,
+"cut_as": "model/aamissile_near_b_4@.4-12.9|len=11|xf=1",
+"loop": true,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A fast flying rocket with burning hiss and a high insect whine, steady, close, no music, no voices",
+"seed": 310004,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "R01-30-Buzzing Sound",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Animals_Misc",
+"date": "2026-12-12"
+},
+"change": 0.7
+}
+]
+},
+{
+"file": "aamissile_near__1.ogg",
+"seconds": 11.01,
+"loudness": -15.0,
+"cut_at": 0.5,
+"cut_as": "model/aamissile_near_b_8@.5-13|len=11|xf=1",
+"loop": true,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A fast flying rocket with burning hiss and a high insect whine, steady, close, no music, no voices",
+"seed": 310008,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "R01-30-Buzzing Sound",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Animals_Misc",
+"date": "2026-12-12"
+},
+"change": 0.7
+}
+]
+},
+{
+"file": "aamissile_near__2.ogg",
+"seconds": 10.35,
+"loudness": -15.0,
+"cut_at": 1.4,
+"cut_as": "model/aamissile_near_b_6@1.2-12.7|len=10.4|xf=.9",
+"loop": true,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A fast flying rocket with burning hiss and a high insect whine, steady, close, no music, no voices",
+"seed": 310006,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "R01-30-Buzzing Sound",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Animals_Misc",
+"date": "2026-12-12"
+},
+"change": 0.7
+}
+]
+}
+],
+"aamissile_far": [
+{
+"file": "aamissile_far__0.ogg",
+"seconds": 9.96,
+"loudness": -15.0,
+"cut_at": 1.9,
+"cut_as": "model/aamissile_far_b_11@1.5-12.9|len=10|xf=1",
+"loop": true,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A small rocket flying far away, low hissing roar with a faint insect buzz inside it, steady, distant, outdoors, no music, no voices",
+"seed": 310011,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "R01-30-Buzzing Sound",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Animals_Misc",
+"date": "2026-12-12"
+},
+"change": 0.8
+}
+]
+},
+{
+"file": "aamissile_far__1.ogg",
+"seconds": 11.04,
+"loudness": -15.0,
+"cut_at": 0.5,
+"cut_as": "model/aamissile_far_b_7@.5-12.9|len=11|xf=1|lp=6000",
+"loop": true,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A small rocket flying far away, low hissing roar with a faint insect buzz inside it, steady, distant, outdoors, no music, no voices",
+"seed": 310007,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "R01-30-Buzzing Sound",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Animals_Misc",
+"date": "2026-12-12"
+},
+"change": 0.8
+}
+]
+}
+],
+"aamissile_pass": [
+{
+"file": "aamissile_pass__0.wav",
+"seconds": 2.0,
+"loudness": -15.0,
+"cut_at": 1.67,
+"cut_as": "R19-38@2.6|at=.45",
+"loop": false,
+"from_": [
+{
+"title": "R19-38-Rocket Fly By",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Aircraft_Misc",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "aamissile_pass__1.wav",
+"seconds": 2.0,
+"loudness": -15.0,
+"cut_at": 18.75,
+"cut_as": "Many fireworks rockets@20.4|at=.45",
+"loop": false,
+"from_": [
+{
+"title": "FRWKComr_Many fireworks rockets whiz by_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_FIREWORKS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "aamissile_pass__2.wav",
+"seconds": 1.95,
+"loudness": -15.0,
+"cut_at": 0.0,
+"cut_as": "R19-41@1.6|at=.45",
+"loop": false,
+"from_": [
+{
+"title": "R19-41-Rocket Fly By",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Aircraft_Misc",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "aamissile_pass__3.wav",
+"seconds": 2.0,
+"loudness": -15.0,
+"cut_at": 47.53,
+"cut_as": "Many fireworks rockets@48.3|at=.45",
+"loop": false,
+"from_": [
+{
+"title": "FRWKComr_Many fireworks rockets whiz by_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_FIREWORKS",
+"date": "2026-12-12"
+}
+]
+}
+],
+"aamissile_spent": [
+{
+"file": "aamissile_spent__0.wav",
+"seconds": 1.68,
+"loudness": -20.0,
+"cut_at": 0.3,
+"cut_as": "model/aamissile_spent_1@.3|in=.05|out=.8",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A small rocket burning out, sputtering, hiss dying away, then dropping, close, dry, no music, no voices",
+"seed": 310001,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium"
+}
+]
+},
+{
+"file": "aamissile_spent__1.wav",
+"seconds": 1.76,
+"loudness": -20.0,
+"cut_at": 0.3,
+"cut_as": "model/aamissile_spent_9@.3|in=.05|out=.8",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A small rocket burning out, sputtering, hiss dying away, then dropping, close, dry, no music, no voices",
+"seed": 310009,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium"
+}
+]
+},
+{
+"file": "aamissile_spent__2.wav",
+"seconds": 1.4,
+"loudness": -20.0,
+"cut_at": 0.3,
+"cut_as": "model/aamissile_spent_14@.3|in=.05|out=.8",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A small rocket burning out, sputtering, hiss dying away, then dropping, close, dry, no music, no voices",
+"seed": 310014,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium"
+}
+]
+}
+],
+"aabug_grow": [
+{
+"file": "aabug_grow__0.wav",
+"seconds": 4.0,
+"loudness": -22.0,
+"cut_at": 0.0,
+"cut_as": "fs/272224@0-4|in=.01|out=.3",
+"loop": false,
+"from_": [
+{
+"title": "egg shell crunch crack by spanrucker",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/spanrucker/sounds/272224/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+},
+{
+"file": "aabug_grow__1.wav",
+"seconds": 4.0,
+"loudness": -22.0,
+"cut_at": 12.0,
+"cut_as": "G39-14@12-16|in=.1|out=.8",
+"loop": false,
+"from_": [
+{
+"title": "G39-14-Rubber Plunger",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_39_Miscellaneous",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "aabug_grow__2.wav",
+"seconds": 4.0,
+"loudness": -22.0,
+"cut_at": 20.0,
+"cut_as": "G39-14@20-24|in=.1|out=.8",
+"loop": false,
+"from_": [
+{
+"title": "G39-14-Rubber Plunger",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_39_Miscellaneous",
+"date": "2026-12-12"
+}
+]
+}
+],
+"aabug_death": [
+{
+"file": "aabug_death__0.wav",
+"seconds": 2.2,
+"loudness": -22.0,
+"cut_at": 0.05,
+"cut_as": "fs/453769@.05-1.28|in=.01|out=.3|pad=2.2|+AIRBrst_Steam@14.4:-8:.25:1.3",
+"loop": false,
+"from_": [
+{
+"title": "blood squirt gob splash sponge.flac by kyles",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/kyles/sounds/453769/",
+"date": "2026-12-12",
+"preview": true
+},
+{
+"title": "AIRBrst_Steam or fire extinguisher blasts_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_AIR",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "aabug_death__1.wav",
+"seconds": 2.2,
+"loudness": -22.0,
+"cut_at": 0.05,
+"cut_as": "fs/192146@.05-.9|in=.01|out=.1|pad=2.2|+fs/477846@.68:-8:.25:1.3",
+"loop": false,
+"from_": [
+{
+"title": "Bone Crunch Fast.wav by BrassKnucklesFilms",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/BrassKnucklesFilms/sounds/192146/",
+"date": "2026-12-12",
+"preview": true
+},
+{
+"title": "short-gas-leak.wav by Astounded",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/Astounded/sounds/477846/",
+"date": "2026-12-12",
+"preview": true,
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "aabug_death__2.wav",
+"seconds": 2.2,
+"loudness": -22.0,
+"cut_at": 0.0,
+"cut_as": "fs/272224@0-1.6|in=.01|out=.2|pad=2.2|+AIRBrst_Steam@12.73:-8:.3:1.2",
+"loop": false,
+"from_": [
+{
+"title": "egg shell crunch crack by spanrucker",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/spanrucker/sounds/272224/",
+"date": "2026-12-12",
+"preview": true
+},
+{
+"title": "AIRBrst_Steam or fire extinguisher blasts_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_AIR",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+}
+],
+"aa_burst_near": [
+{
+"file": "aa_burst_near__0.wav",
+"seconds": 3.2,
+"loudness": -12.0,
+"cut_at": 0.06,
+"cut_as": "R20-34@.05|len=3.2",
+"loop": false,
+"from_": [
+{
+"title": "R20-34-Steam Engine Explodes",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Explosions",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "aa_burst_near__1.wav",
+"seconds": 2.2,
+"loudness": -12.0,
+"cut_at": 0.36,
+"cut_as": "R30-10@.52|len=2.2|+fs/626405@.14:-8",
+"loop": false,
+"from_": [
+{
+"title": "R30-10-Fire Extinguisher Blasts into Metal Bin",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Machines_2",
+"date": "2026-12-12"
+},
+{
+"title": "Heavy, wet impact.wav by puppetmaster685719",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/puppetmaster685719/sounds/626405/",
+"date": "2026-12-12",
+"preview": true,
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "aa_burst_near__2.wav",
+"seconds": 3.0,
+"loudness": -12.0,
+"cut_at": 1.1,
+"cut_as": "AIRBrst_Carbon dioxide fire extinguisher;@1.04|len=3|+METLCrsh_Large hard@.1:-8",
+"loop": false,
+"from_": [
+{
+"title": "AIRBrst_Carbon dioxide fire extinguisher; long blast_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_AIR",
+"date": "2026-12-12"
+},
+{
+"title": "METLCrsh_Large hard metal crash; optical_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "aa_burst_near__3.wav",
+"seconds": 2.2,
+"loudness": -12.0,
+"cut_at": 20.27,
+"cut_as": "R30-10@20.26|len=2.2|+fs/626405@.14:-8",
+"loop": false,
+"from_": [
+{
+"title": "R30-10-Fire Extinguisher Blasts into Metal Bin",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Machines_2",
+"date": "2026-12-12"
+},
+{
+"title": "Heavy, wet impact.wav by puppetmaster685719",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/puppetmaster685719/sounds/626405/",
+"date": "2026-12-12",
+"preview": true,
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "aa_burst_near__4.wav",
+"seconds": 3.0,
+"loudness": -12.0,
+"cut_at": 20.67,
+"cut_as": "AIRBrst_Steam@20.65|len=3|+Car crash metal sw@.45:-8",
+"loop": false,
+"from_": [
+{
+"title": "AIRBrst_Steam or fire extinguisher blasts_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_AIR",
+"date": "2026-12-12"
+},
+{
+"title": "METLImpt_Car crash metal sweetener_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+}
+],
+"aa_burst_far": [
+{
+"file": "aa_burst_far__0.wav",
+"seconds": 4.0,
+"loudness": -12.0,
+"cut_at": 60.88,
+"cut_as": "G43-14@60.85|len=2.6|pad=4|+R28-35@9.03:-8:.3",
+"loop": false,
+"from_": [
+{
+"title": "G43-14-25 Distant Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_43_Seismic_Effects",
+"date": "2026-12-12"
+},
+{
+"title": "R28-35-Big Blasts of Air",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Air_Industry",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "aa_burst_far__1.wav",
+"seconds": 4.0,
+"loudness": -12.0,
+"cut_at": 50.68,
+"cut_as": "G43-14@50.66|len=2.3|pad=4|+R28-07@16.18:-8:.3",
+"loop": false,
+"from_": [
+{
+"title": "G43-14-25 Distant Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_43_Seismic_Effects",
+"date": "2026-12-12"
+},
+{
+"title": "R28-07-Big Blasts of Air",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Air_Industry",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "aa_burst_far__2.wav",
+"seconds": 4.0,
+"loudness": -12.0,
+"cut_at": 57.8,
+"cut_as": "G43-14@57.78|len=2.6|pad=4|+R28-35@.35:-8:.3",
+"loop": false,
+"from_": [
+{
+"title": "G43-14-25 Distant Explosions",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_43_Seismic_Effects",
+"date": "2026-12-12"
+},
+{
+"title": "R28-35-Big Blasts of Air",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Air_Industry",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+}
+],
+"craft_hit": [
+{
+"file": "craft_hit__0.wav",
+"seconds": 1.2,
+"loudness": -15.5,
+"cut_at": 0.05,
+"cut_as": "METLCrsh_Large hard@.05|len=1.2",
+"loop": false,
+"from_": [
+{
+"title": "METLCrsh_Large hard metal crash; optical_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "craft_hit__1.wav",
+"seconds": 1.2,
+"loudness": -15.5,
+"cut_at": 0.48,
+"cut_as": "Car crash metal sw@.45|len=1.2",
+"loop": false,
+"from_": [
+{
+"title": "METLImpt_Car crash metal sweetener_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "craft_hit__2.wav",
+"seconds": 1.1,
+"loudness": -15.5,
+"cut_at": 16.11,
+"cut_as": "Metal foley for@15.94|len=1.1",
+"loop": false,
+"from_": [
+{
+"title": "METLImpt_Metal foley for car crash; much crunching_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "craft_hit__3.wav",
+"seconds": 0.8,
+"loudness": -15.5,
+"cut_at": 8.82,
+"cut_as": "Metal foley for@8.79|len=.8|out=.2",
+"loop": false,
+"from_": [
+{
+"title": "METLImpt_Metal foley for car crash; much crunching_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "craft_hit__4.wav",
+"seconds": 0.85,
+"loudness": -15.5,
+"cut_at": 11.68,
+"cut_as": "Metal foley for@11.63|len=.85|out=.2",
+"loop": false,
+"from_": [
+{
+"title": "METLImpt_Metal foley for car crash; much crunching_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+}
+]
+}
+],
+"craft_burn": [
+{
+"file": "craft_burn__0.ogg",
+"seconds": 19.97,
+"loudness": -20.0,
+"cut_at": 10.4,
+"cut_as": "R24-12@5.8-32.8|xf=1.5",
+"loop": true,
+"from_": [
+{
+"title": "R24-12-Fire Burning",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Fire",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "craft_burn__1.ogg",
+"seconds": 20.04,
+"loudness": -20.0,
+"cut_at": 8.0,
+"cut_as": "R30-09@8-42",
+"loop": true,
+"from_": [
+{
+"title": "R30-09-Fires Burns Wood and Metal Crackling",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Fire",
+"date": "2026-12-12"
+}
+]
+}
+],
+"sparrow_fall": [
+{
+"file": "sparrow_fall__0.ogg",
+"seconds": 6.5,
+"loudness": -15.0,
+"cut_at": 3.0,
+"cut_as": "G04-12@3-9.5|in=1.2|out=.15",
+"loop": false,
+"from_": [
+{
+"title": "G04-12-Fighter Engine Pop and Dive",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_04_Aircraft-WWII_Fighters",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_fall__1.ogg",
+"seconds": 7.0,
+"loudness": -15.0,
+"cut_at": 54.0,
+"cut_as": "G02-19@54-61|in=.5|out=.15",
+"loop": false,
+"from_": [
+{
+"title": "G02-19-Biplane Dive and Crash",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_01_02_Aircraft-Biplanes",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_fall__2.wav",
+"seconds": 5.7,
+"loudness": -15.0,
+"cut_at": 15.8,
+"cut_as": "G04-16@15.8-21.5|in=.8|out=.15",
+"loop": false,
+"from_": [
+{
+"title": "G04-16-WWII Fighter Dives",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_04_Aircraft-WWII_Fighters",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "sparrow_fall__3.wav",
+"seconds": 5.5,
+"loudness": -15.0,
+"cut_at": 2.5,
+"cut_as": "G04-17@2.5-8|in=.8|out=.15",
+"loop": false,
+"from_": [
+{
+"title": "G04-17-Fighter Dives with Whine",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_04_Aircraft-WWII_Fighters",
+"date": "2026-12-12"
+}
+]
+}
+],
+"fans_fall": [
+{
+"file": "fans_fall__0.ogg",
+"seconds": 7.0,
+"loudness": -15.0,
+"cut_at": 0.5,
+"cut_as": "model/fans_fall_b_1@.5|in=.4|out=.15",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A damaged ducted fan aircraft falling out of the sky, fans out of step, engine failing, howling, no music, no voices",
+"seed": 310001,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "R02-40-Prop Sputtering Engine",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Aircraft_Props",
+"date": "2026-12-12"
+},
+"change": 0.7
+}
+]
+},
+{
+"file": "fans_fall__1.ogg",
+"seconds": 7.0,
+"loudness": -15.0,
+"cut_at": 0.5,
+"cut_as": "model/fans_fall_b_2@.5|in=.4|out=.15",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A damaged ducted fan aircraft falling out of the sky, fans out of step, engine failing, howling, no music, no voices",
+"seed": 310002,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "G36-03-Small Helicopter Up and Away",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+},
+"change": 0.7
+}
+]
+},
+{
+"file": "fans_fall__2.ogg",
+"seconds": 7.0,
+"loudness": -15.0,
+"cut_at": 0.5,
+"cut_as": "model/fans_fall_b_6@.5|in=.4|out=.15",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A damaged ducted fan aircraft falling out of the sky, fans out of step, engine failing, howling, no music, no voices",
+"seed": 310006,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "G36-03-Small Helicopter Up and Away",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+},
+"change": 0.7
+}
+]
+},
+{
+"file": "fans_fall__3.ogg",
+"seconds": 7.0,
+"loudness": -15.0,
+"cut_at": 0.5,
+"cut_as": "model/fans_fall_b_8@.5|in=.4|out=.15",
+"loop": false,
+"from_": [
+{
+"title": "made with Stable Audio 3 Medium",
+"words": "A damaged ducted fan aircraft falling out of the sky, fans out of step, engine failing, howling, no music, no voices",
+"seed": 310008,
+"steps": 8,
+"licence": "Stability AI Community License: the maker of a sound owns it",
+"page": "https://huggingface.co/stabilityai/stable-audio-3-medium",
+"started_from": {
+"title": "G36-03-Small Helicopter Up and Away",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/GOLD_TAPE_36_Helicopters",
+"date": "2026-12-12"
+},
+"change": 0.7
+}
+]
+}
+],
+"craft_crash_near": [
+{
+"file": "craft_crash_near__0.wav",
+"seconds": 4.5,
+"loudness": -12.0,
+"cut_at": 5.57,
+"cut_as": "METLImpt_Car Crashes@5.5|len=4.5",
+"loop": false,
+"from_": [
+{
+"title": "METLImpt_Car Crashes; four versions_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "craft_crash_near__1.wav",
+"seconds": 4.1,
+"loudness": -12.0,
+"cut_at": 0.07,
+"cut_as": "DESTRCrsh_Big auto@0|len=4.1",
+"loop": false,
+"from_": [
+{
+"title": "DESTRCrsh_Big auto car crash with glass_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_DESTRUCTION",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "craft_crash_near__2.ogg",
+"seconds": 6.0,
+"loudness": -12.0,
+"cut_at": 0.1,
+"cut_as": "METLCrsh_Car crash; no motor@0",
+"loop": false,
+"from_": [
+{
+"title": "METLCrsh_Car crash; no motor sound; metallic_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "craft_crash_near__3.wav",
+"seconds": 4.0,
+"loudness": -12.0,
+"cut_at": 6.37,
+"cut_as": "DESTRCrsh_Two car@6.4|len=4",
+"loop": false,
+"from_": [
+{
+"title": "DESTRCrsh_Two car crash with engine noise_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_DESTRUCTION",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "craft_crash_near__4.wav",
+"seconds": 3.3,
+"loudness": -12.0,
+"cut_at": 0.1,
+"cut_as": "R29-32@.05|len=3.3",
+"loop": false,
+"from_": [
+{
+"title": "R29-32-Large Quick Interior Crash",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Crashes",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "craft_crash_near__5.wav",
+"seconds": 3.4,
+"loudness": -12.0,
+"cut_at": 0.51,
+"cut_as": "METLImpt_Car Crashes@.46|len=3.4",
+"loop": false,
+"from_": [
+{
+"title": "METLImpt_Car Crashes; four versions_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+}
+]
+}
+],
+"craft_crash_far": [
+{
+"file": "craft_crash_far__0.wav",
+"seconds": 5.0,
+"loudness": -12.0,
+"cut_at": 16.67,
+"cut_as": "R29-28@16.65|len=5",
+"loop": false,
+"from_": [
+{
+"title": "R29-28-Large Metal Vehicle Crashes",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Crashes",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "craft_crash_far__1.ogg",
+"seconds": 6.0,
+"loudness": -12.0,
+"cut_at": 31.3,
+"cut_as": "Lincoln@31.2",
+"loop": false,
+"from_": [
+{
+"title": "DESTRCrsh_Lincoln Mercury car hits a pile of parked_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_DESTRUCTION",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "craft_crash_far__2.wav",
+"seconds": 4.6,
+"loudness": -12.0,
+"cut_at": 7.78,
+"cut_as": "R29-28@8|len=4.6",
+"loop": false,
+"from_": [
+{
+"title": "R29-28-Large Metal Vehicle Crashes",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Crashes",
+"date": "2026-12-12"
+}
+]
+}
+],
+"wreck_burn": [
+{
+"file": "wreck_burn__0.ogg",
+"seconds": 23.99,
+"loudness": -20.0,
+"cut_at": 17.8,
+"cut_as": "R09-66@1-50",
+"loop": true,
+"from_": [
+{
+"title": "R09-66-Close Up Burning Fire",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Fire",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "wreck_burn__1.ogg",
+"seconds": 23.98,
+"loudness": -20.0,
+"cut_at": 13.5,
+"cut_as": "R09-68@.5-39.5",
+"loop": true,
+"from_": [
+{
+"title": "R09-68-Slightly Muffled Fire",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Fire",
+"date": "2026-12-12"
+}
+]
+}
+],
+"wreck_settle": [
+{
+"file": "wreck_settle__0.wav",
+"seconds": 2.5,
+"loudness": -20.0,
+"cut_at": 21.0,
+"cut_as": "Steel girders@21-23.5|in=.1|out=.8",
+"loop": false,
+"from_": [
+{
+"title": "METLMvmt-GIRDERS_Steel girders wrench and tear; creaking metal_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "wreck_settle__1.wav",
+"seconds": 2.5,
+"loudness": -20.0,
+"cut_at": 3.7,
+"cut_as": "R16-30@3.7-6.2|in=.1|out=.8",
+"loop": false,
+"from_": [
+{
+"title": "R16-30-Large Metal Squeak",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Metal",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "wreck_settle__2.wav",
+"seconds": 2.05,
+"loudness": -20.0,
+"cut_at": 13.95,
+"cut_as": "Jail door@13.95-16|in=.05|out=.4",
+"loop": false,
+"from_": [
+{
+"title": "DOORPrisn_Jail door squeak; could be other large door_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_DOORS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "wreck_settle__3.wav",
+"seconds": 2.5,
+"loudness": -20.0,
+"cut_at": 44.0,
+"cut_as": "Steel girders@44-46.5|in=.1|out=.8",
+"loop": false,
+"from_": [
+{
+"title": "METLMvmt-GIRDERS_Steel girders wrench and tear; creaking metal_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_METAL",
+"date": "2026-12-12"
+}
+]
+}
+],
+"radio_open": [
+{
+"file": "radio_open__0.wav",
+"seconds": 0.25,
+"loudness": -22.0,
+"cut_at": 8.87,
+"cut_as": "R20-19@8.83|len=.25|out=.08|hp=450|lp=3600|+fs/766954@3:-8",
+"loop": false,
+"from_": [
+{
+"title": "R20-19-Lift and Hang Up Telephone Receiver",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Communications",
+"date": "2026-12-12"
+},
+{
+"title": "Radio Static by Tesseract31246",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/Tesseract31246/sounds/766954/",
+"date": "2026-12-12",
+"preview": true,
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "radio_open__1.wav",
+"seconds": 0.25,
+"loudness": -22.0,
+"cut_at": 10.3,
+"cut_as": "R20-19@10.26|len=.25|out=.08|hp=450|lp=3600|+fs/766954@6:-8",
+"loop": false,
+"from_": [
+{
+"title": "R20-19-Lift and Hang Up Telephone Receiver",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Communications",
+"date": "2026-12-12"
+},
+{
+"title": "Radio Static by Tesseract31246",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/Tesseract31246/sounds/766954/",
+"date": "2026-12-12",
+"preview": true,
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "radio_open__2.wav",
+"seconds": 0.25,
+"loudness": -22.0,
+"cut_at": 13.38,
+"cut_as": "R20-19@13.34|len=.25|out=.08|hp=450|lp=3600|+COMTelm_Interst@12:-8",
+"loop": false,
+"from_": [
+{
+"title": "R20-19-Lift and Hang Up Telephone Receiver",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Communications",
+"date": "2026-12-12"
+},
+{
+"title": "COMTelm_Intersteller radio interference_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_COMMUNICATIONS",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "radio_open__3.wav",
+"seconds": 0.25,
+"loudness": -22.0,
+"cut_at": 7.52,
+"cut_as": "R20-19@7.47|len=.25|out=.08|hp=450|lp=3600|+fs/766954@8:-8",
+"loop": false,
+"from_": [
+{
+"title": "R20-19-Lift and Hang Up Telephone Receiver",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Communications",
+"date": "2026-12-12"
+},
+{
+"title": "Radio Static by Tesseract31246",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/Tesseract31246/sounds/766954/",
+"date": "2026-12-12",
+"preview": true,
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "radio_open__4.wav",
+"seconds": 0.25,
+"loudness": -22.0,
+"cut_at": 16.57,
+"cut_as": "R20-19@16.53|len=.25|out=.08|hp=450|lp=3600|+COMTelm_Muffled@3:-8",
+"loop": false,
+"from_": [
+{
+"title": "R20-19-Lift and Hang Up Telephone Receiver",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Communications",
+"date": "2026-12-12"
+},
+{
+"title": "COMTelm_Muffled Intersteller radio interference_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_COMMUNICATIONS",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+}
+],
+"radio_close": [
+{
+"file": "radio_close__0.wav",
+"seconds": 0.21,
+"loudness": -22.0,
+"cut_at": 0.0,
+"cut_as": "fs/524205@0-.21|in=.002|out=.03",
+"loop": false,
+"from_": [
+{
+"title": "Radio Sign Off / Squelch by JovianSounds",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/JovianSounds/sounds/524205/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+},
+{
+"file": "radio_close__1.wav",
+"seconds": 0.28,
+"loudness": -22.0,
+"cut_at": 15.0,
+"cut_as": "COMTelm_Interst@15-15.28|in=.004|out=.03|hp=450|lp=3600",
+"loop": false,
+"from_": [
+{
+"title": "COMTelm_Intersteller radio interference_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_COMMUNICATIONS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "radio_close__2.wav",
+"seconds": 0.25,
+"loudness": -22.0,
+"cut_at": 4.0,
+"cut_as": "COMTelm_Muffled@4-4.25|in=.004|out=.03|hp=450|lp=3600",
+"loop": false,
+"from_": [
+{
+"title": "COMTelm_Muffled Intersteller radio interference_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_COMMUNICATIONS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "radio_close__3.wav",
+"seconds": 0.22,
+"loudness": -22.0,
+"cut_at": 30.0,
+"cut_as": "COMTelm_Interst@30-30.22|in=.004|out=.03|hp=450|lp=3600",
+"loop": false,
+"from_": [
+{
+"title": "COMTelm_Intersteller radio interference_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_COMMUNICATIONS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "radio_close__4.wav",
+"seconds": 0.25,
+"loudness": -22.0,
+"cut_at": 42.0,
+"cut_as": "COMTelm_Interst@42-42.25|in=.004|out=.03|hp=450|lp=3600",
+"loop": false,
+"from_": [
+{
+"title": "COMTelm_Intersteller radio interference_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_COMMUNICATIONS",
+"date": "2026-12-12"
+}
+]
+}
+],
+"radio_bed": [
+{
+"file": "radio_bed__0.wav",
+"seconds": 4.0,
+"loudness": -22.0,
+"cut_at": 0.5,
+"cut_as": "fs/766954@.5-4.5|in=.15|out=1|hp=250",
+"loop": false,
+"from_": [
+{
+"title": "Radio Static by Tesseract31246",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/Tesseract31246/sounds/766954/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+},
+{
+"file": "radio_bed__1.wav",
+"seconds": 4.0,
+"loudness": -22.0,
+"cut_at": 35.0,
+"cut_as": "COMTelm_Interst@35-39|in=.15|out=1|hp=450|lp=3600",
+"loop": false,
+"from_": [
+{
+"title": "COMTelm_Intersteller radio interference_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_COMMUNICATIONS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "radio_bed__2.wav",
+"seconds": 4.0,
+"loudness": -22.0,
+"cut_at": 5.8,
+"cut_as": "fs/766954@5.8-9.8|in=.15|out=1|hp=250",
+"loop": false,
+"from_": [
+{
+"title": "Radio Static by Tesseract31246",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/Tesseract31246/sounds/766954/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+}
+],
+"radio_urgent": [
+{
+"file": "radio_urgent__0.wav",
+"seconds": 0.43,
+"loudness": -22.0,
+"cut_at": 0.0,
+"cut_as": "fs/760245@0-.43|in=.002|out=.05",
+"loop": false,
+"from_": [
+{
+"title": "Walkie-talkie end of transmission by LukaCafuka",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/LukaCafuka/sounds/760245/",
+"date": "2026-12-12",
+"preview": true
+}
+]
+},
+{
+"file": "radio_urgent__1.wav",
+"seconds": 0.5,
+"loudness": -22.0,
+"cut_at": 17.55,
+"cut_as": "MECHLock@17.55-18.05|in=.004|out=.08|hp=450|lp=3600|+fs/766954@2:-8:.1",
+"loop": false,
+"from_": [
+{
+"title": "MECHLock_Lock opens; could be door; gun or other small_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_MECHANICAL",
+"date": "2026-12-12"
+},
+{
+"title": "Radio Static by Tesseract31246",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/Tesseract31246/sounds/766954/",
+"date": "2026-12-12",
+"preview": true,
+"layer_db": -8.0
+}
+]
+},
+{
+"file": "radio_urgent__2.wav",
+"seconds": 0.52,
+"loudness": -22.0,
+"cut_at": 15.33,
+"cut_as": "MECHLock@15.33-15.85|in=.004|out=.08|hp=450|lp=3600|+COMTelm_Interst@25:-8:.1",
+"loop": false,
+"from_": [
+{
+"title": "MECHLock_Lock opens; could be door; gun or other small_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_MECHANICAL",
+"date": "2026-12-12"
+},
+{
+"title": "COMTelm_Intersteller radio interference_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_COMMUNICATIONS",
+"date": "2026-12-12",
+"layer_db": -8.0
+}
+]
+}
+],
+"radio_yes": [
+{
+"file": "radio_yes__0.wav",
+"seconds": 0.55,
+"loudness": -22.0,
+"cut_at": 3.85,
+"cut_as": "MECHLock@3.85-4.4|in=.004|out=.1|hp=450|lp=3600",
+"loop": false,
+"from_": [
+{
+"title": "MECHLock_Lock opens; could be door; gun or other small_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_MECHANICAL",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "radio_yes__1.wav",
+"seconds": 0.43,
+"loudness": -22.0,
+"cut_at": 19.87,
+"cut_as": "MECHLock@19.87-20.3|in=.004|out=.1|hp=450|lp=3600",
+"loop": false,
+"from_": [
+{
+"title": "MECHLock_Lock opens; could be door; gun or other small_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_MECHANICAL",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "radio_yes__2.wav",
+"seconds": 0.43,
+"loudness": -22.0,
+"cut_at": 11.82,
+"cut_as": "R20-19@11.82-12.25|in=.004|out=.1|hp=450|lp=3600|+fs/766954@9:-8",
+"loop": false,
+"from_": [
+{
+"title": "R20-19-Lift and Hang Up Telephone Receiver",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/Red_Library_Communications",
+"date": "2026-12-12"
+},
+{
+"title": "Radio Static by Tesseract31246",
+"licence": "CC0 1.0",
+"page": "https://freesound.org/people/Tesseract31246/sounds/766954/",
+"date": "2026-12-12",
+"preview": true,
+"layer_db": -8.0
+}
+]
+}
+],
+"radio_no": [
+{
+"file": "radio_no__0.wav",
+"seconds": 0.35,
+"loudness": -22.0,
+"cut_at": 6.0,
+"cut_as": "COMTelm_Muffled@6-6.35|in=.004|out=.025|hp=450|lp=3600",
+"loop": false,
+"from_": [
+{
+"title": "COMTelm_Muffled Intersteller radio interference_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_COMMUNICATIONS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "radio_no__1.wav",
+"seconds": 0.35,
+"loudness": -22.0,
+"cut_at": 40.0,
+"cut_as": "COMTelm_Interst@40-40.35|in=.004|out=.025|hp=450|lp=3600",
+"loop": false,
+"from_": [
+{
+"title": "COMTelm_Intersteller radio interference_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_COMMUNICATIONS",
+"date": "2026-12-12"
+}
+]
+},
+{
+"file": "radio_no__2.wav",
+"seconds": 0.35,
+"loudness": -22.0,
+"cut_at": 8.0,
+"cut_as": "COMTelm_Interst@8-8.35|in=.004|out=.025|hp=450|lp=3600|st=-2",
+"loop": false,
+"from_": [
+{
+"title": "COMTelm_Intersteller radio interference_CS_USC",
+"licence": "CC0 1.0",
+"page": "https://archive.org/details/SSE_Library_COMMUNICATIONS",
+"date": "2026-12-12"
+}
+]
+}
+]
+}

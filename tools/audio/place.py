@@ -1,6 +1,7 @@
 """Put the picked v0.3.10 takes into the game: files, bank list, their rows in data/audio.json, and who made what (docs: 16-sound-pipeline.md, 5.2 step 7).
 
     python tools/audio/place.py [GROUP...]     (check.py pick first)
+    python tools/audio/place.py rows            only the rows in data/audio.json, after changing a level in ROWS
 
 Every group is levelled as one, stored (6 s and longer as Ogg, far ones at 24 kHz), and measured once more as stored. Run again after a change: it
 replaces its own files, bank rows and credits, and touches nobody else's. Where each take came from: assets/audio/sources_v0310.json, for programs, and the
@@ -18,29 +19,29 @@ HEAD = "## v0.3.10 sounds (aircraft, their loads, the strip, the Rocket bug, wre
 # "db" is worked out from that and the file's own level. far: the group heard from far off.
 A, B, G = dict(nearEnd=120, farFull=500), dict(nearEnd=60, farFull=350), dict(nearEnd=100, farFull=450)
 ROWS = {
- "sparrow_engine": dict(takes="sparrow_near", far="sparrow_far", cat="aircraft", loud=-27, ref=90), "sparrow_idle": dict(cat="aircraft", loud=-31, ref=25), "sparrow_start": dict(cat="aircraft", loud=-29, ref=25, max=4),
- "sparrow_takeoff": dict(cat="aircraft", loud=-21, ref=60, max=4, **{"class": 1}), "sparrow_pass_low": dict(cat="aircraft", loud=-18, ref=90, max=4, **{"class": 1, "pass": True}),
- "sparrow_pass_high": dict(cat="aircraft", loud=-21, ref=90, max=4, **{"class": 1, "pass": True}), "sparrow_climb": dict(cat="aircraft", loud=-20, ref=90, max=4, **{"class": 1}),
- "sparrow_land": dict(cat="aircraft", loud=-26, ref=40, max=4), "sparrow_stop": dict(cat="aircraft", loud=-30, ref=25, max=4), "sparrow_hurt": dict(cat="aircraft", loud=-27, ref=40),
- "cannon_air": dict(takes="cannon_air_near", far="cannon_air_far", cat="weapons", loud=-19, ref=40, max=6, **G, **{"class": 1}), "cannon_strikes": dict(cat="debris", loud=-26, ref=15, max=6),
- "bomb_release": dict(cat="debris", loud=-36, ref=8, max=6, **{"class": 3}), "bomb_fall": dict(cat="weapons", loud=-26, ref=30, max=4), "bomb_burst": dict(takes="bomb_burst_near", far="bomb_burst_far", cat="explosions", loud=-21, ref=35, max=8, **A, **{"class": 1}),
+ "sparrow_engine": dict(takes="sparrow_near", far="sparrow_far", cat="aircraft", loud=-34, ref=90), "sparrow_idle": dict(cat="aircraft", loud=-33, ref=25), "sparrow_start": dict(cat="aircraft", loud=-33, ref=25, max=4),
+ "sparrow_takeoff": dict(cat="aircraft", loud=-30, ref=60, max=4, **{"class": 1}), "sparrow_pass_low": dict(cat="aircraft", loud=-24, ref=90, max=2, **{"class": 1, "pass": True}),
+ "sparrow_pass_high": dict(cat="aircraft", loud=-25, ref=90, max=2, **{"class": 1, "pass": True}), "sparrow_climb": dict(cat="aircraft", loud=-25, ref=90, max=4, **{"class": 1}),
+ "sparrow_land": dict(cat="aircraft", loud=-29, ref=40, max=4), "sparrow_stop": dict(cat="aircraft", loud=-30, ref=25, max=4), "sparrow_hurt": dict(cat="aircraft", loud=-31, ref=40),
+ "cannon_air": dict(takes="cannon_air_near", far="cannon_air_far", cat="weapons", loud=-23, ref=40, max=6, **G, **{"class": 1}), "cannon_strikes": dict(cat="debris", loud=-26, ref=15, max=6),
+ "bomb_release": dict(cat="debris", loud=-36, ref=8, max=6, **{"class": 3}), "bomb_fall": dict(cat="weapons", loud=-28, ref=30, max=4), "bomb_burst": dict(takes="bomb_burst_near", far="bomb_burst_far", cat="explosions", loud=-21, ref=35, max=8, **A, **{"class": 1}),
  "bomblets": dict(takes="bomblets_near", far="bomblets_far", cat="explosions", loud=-21, ref=35, max=4, **A, **{"class": 1}), "fire_bomb": dict(takes="fire_bomb_near", far="fire_bomb_far", cat="explosions", loud=-21, ref=35, max=6, **A, **{"class": 1}),
  "fire_strip": dict(cat="fire", loud=-29, ref=15), "smoke_pop": dict(cat="explosions", loud=-28, ref=12, max=6), "clinker_drop": dict(cat="debris", loud=-27, ref=25, max=4), "smoke_run": dict(cat="fire", loud=-37, ref=10),
- "rocket_leave": dict(cat="weapons", loud=-21, ref=25, max=6, **{"class": 1}), "rocket_fly": dict(cat="weapons", loud=-27, ref=25, fadeOut=0.15), "rocket_burst": dict(takes="rocket_burst_near", far="rocket_burst_far", cat="explosions", loud=-21, ref=30, max=8, **A, **{"class": 1}),
+ "rocket_leave": dict(cat="weapons", loud=-25, ref=25, max=6, **{"class": 1}), "rocket_fly": dict(cat="weapons", loud=-29, ref=25, fadeOut=0.15), "rocket_burst": dict(takes="rocket_burst_near", far="rocket_burst_far", cat="explosions", loud=-21, ref=30, max=8, **A, **{"class": 1}),
  "big_bomb_thud": dict(cat="debris", loud=-27, ref=15, max=2, **{"class": 1}), "big_bomb": dict(takes="big_bomb_near", far="big_bomb_far", cat="explosions", loud=-16, ref=120, max=2, nearEnd=200, farFull=700, **{"class": 1}), "earth_rain": dict(cat="debris", loud=-32, ref=15, max=4, **{"class": 3}),
- "billygoat_engine": dict(takes="billygoat_near", far="billygoat_far", cat="aircraft", loud=-28, ref=45, **B), "billygoat_idle": dict(cat="aircraft", loud=-32, ref=20), "billygoat_start": dict(cat="aircraft", loud=-30, ref=25, max=4),
- "billygoat_pass": dict(cat="aircraft", loud=-21, ref=45, max=4, **{"class": 1, "pass": True}), "billygoat_stop": dict(cat="aircraft", loud=-31, ref=25, max=4), "chin_gun": dict(takes="chin_gun_near", far="chin_gun_far", cat="weapons", loud=-21, ref=40, max=6, **G, **{"class": 1}),
+ "billygoat_engine": dict(takes="billygoat_near", far="billygoat_far", cat="aircraft", loud=-33, ref=45, **B), "billygoat_idle": dict(cat="aircraft", loud=-32, ref=20), "billygoat_start": dict(cat="aircraft", loud=-30, ref=25, max=4),
+ "billygoat_pass": dict(cat="aircraft", loud=-25, ref=45, max=2, **{"class": 1, "pass": True}), "billygoat_stop": dict(cat="aircraft", loud=-31, ref=25, max=4), "chin_gun": dict(takes="chin_gun_near", far="chin_gun_far", cat="weapons", loud=-25, ref=40, max=6, **G, **{"class": 1}),
  "chin_gun_turn": dict(cat="vehicles", loud=-42, ref=5, fadeOut=0.1), "fan_wash": dict(cat="aircraft", loud=-36, ref=25),
- "lifter_engine": dict(takes="lifter_near", far="lifter_far", cat="aircraft", loud=-26, ref=55, **B), "lifter_start": dict(cat="aircraft", loud=-29, ref=30, max=4), "lifter_pass": dict(cat="aircraft", loud=-20, ref=55, max=4, **{"class": 1, "pass": True}), "lifter_stop": dict(cat="aircraft", loud=-30, ref=30, max=4),
+ "lifter_engine": dict(takes="lifter_near", far="lifter_far", cat="aircraft", loud=-34, ref=55, **B), "lifter_start": dict(cat="aircraft", loud=-29, ref=30, max=4), "lifter_pass": dict(cat="aircraft", loud=-25, ref=55, max=2, **{"class": 1, "pass": True}), "lifter_stop": dict(cat="aircraft", loud=-30, ref=30, max=4),
  "lifter_touch": dict(cat="debris", loud=-32, ref=10, max=4), "lifter_ramp": dict(cat="debris", loud=-34, ref=8, max=4), "lifter_door": dict(cat="debris", loud=-36, ref=8, max=4), "rope_out": dict(cat="footsteps", loud=-38, ref=6, max=4, **{"class": 3}),
  "rope_slide": dict(cat="footsteps", loud=-40, ref=5, max=4, **{"class": 4}), "rope_land": dict(cat="footsteps", loud=-38, ref=5, max=6, **{"class": 4}), "cargo_set": dict(cat="footsteps", loud=-36, ref=6, max=4, **{"class": 3}),
  "hangar_winch": dict(cat="debris", loud=-35, ref=8, max=3, **{"class": 3}), "strip_lay": dict(cat="debris", loud=-31, ref=10, max=3, **{"class": 3}), "hangar_work": dict(cat="debris", loud=-40, ref=8), "load_bomb": dict(cat="debris", loud=-35, ref=8, max=3, **{"class": 3}),
  "load_belt": dict(cat="debris", loud=-37, ref=6, max=3, **{"class": 3}), "strip_roll": dict(cat="vehicles", loud=-33, ref=10),
  "aabug_idle": dict(cat="bugs", loud=-41, ref=8), "aabug_dig": dict(cat="bugs", loud=-33, ref=12, max=3), "aabug_rise": dict(cat="bugs", loud=-27, ref=25, max=3, cooldown=3, mustPlay=True, **{"class": 1}), "aabug_launch": dict(cat="bugs", loud=-21, ref=25, max=4, **{"class": 1}),
- "aamissile_fly": dict(takes="aamissile_near", far="aamissile_far", cat="weapons", loud=-25, ref=40, nearEnd=60, farFull=300, fadeOut=0.15), "aamissile_pass": dict(cat="weapons", loud=-20, ref=40, max=3, **{"class": 1, "pass": True}), "aamissile_spent": dict(cat="weapons", loud=-32, ref=20, max=3),
+ "aamissile_fly": dict(takes="aamissile_near", far="aamissile_far", cat="weapons", loud=-28, ref=40, nearEnd=60, farFull=300, fadeOut=0.15), "aamissile_pass": dict(cat="weapons", loud=-24, ref=40, max=3, **{"class": 1, "pass": True}), "aamissile_spent": dict(cat="weapons", loud=-32, ref=20, max=3),
  "aabug_grow": dict(cat="bugs", loud=-36, ref=8, max=2, **{"class": 3}), "aabug_death": dict(cat="bugs", loud=-33, ref=10, max=3),
  "aa_burst": dict(takes="aa_burst_near", far="aa_burst_far", cat="explosions", loud=-19, ref=45, max=4, **A, **{"class": 1}), "craft_hit": dict(cat="debris", loud=-23, ref=30, max=4, **{"class": 1}), "craft_burn": dict(cat="fire", loud=-27, ref=30),
- "sparrow_fall": dict(cat="aircraft", loud=-19, ref=60, max=3, **{"class": 1}), "fans_fall": dict(cat="aircraft", loud=-19, ref=60, max=3, **{"class": 1}), "craft_crash": dict(takes="craft_crash_near", far="craft_crash_far", cat="explosions", loud=-18, ref=50, max=3, **A, **{"class": 1}),
+ "sparrow_fall": dict(cat="aircraft", loud=-23, ref=60, max=3, **{"class": 1}), "fans_fall": dict(cat="aircraft", loud=-23, ref=60, max=3, **{"class": 1}), "craft_crash": dict(takes="craft_crash_near", far="craft_crash_far", cat="explosions", loud=-18, ref=50, max=3, **A, **{"class": 1}),
  "wreck_burn": dict(cat="fire", loud=-30, ref=12), "wreck_settle": dict(cat="debris", loud=-38, ref=6, max=3, **{"class": 4}),
  "radio_open": dict(cat="ui", loud=-36, max=2, stepBack=True, cooldown=2, **{"class": 0}), "radio_close": dict(cat="ui", loud=-40, max=2, **{"class": 0}), "radio_bed": dict(cat="ui", loud=-48, max=1, **{"class": 0}), "radio_urgent": dict(cat="ui", loud=-34, max=2, stepBack=True, cooldown=2, **{"class": 0}),
  "radio_yes": dict(cat="ui", loud=-38, max=2, **{"class": 0}), "radio_no": dict(cat="ui", loud=-38, max=2, **{"class": 0}),
@@ -118,4 +119,7 @@ def credits(src, R):
     else: t = t.rstrip() + nl + nl + block
     open(p, "w", encoding="utf8", newline="").write(t)
 
-if __name__ == "__main__": quiet(); main(sys.argv[1:])
+if __name__ == "__main__":
+    quiet()
+    if sys.argv[1:] == ["rows"]: rows_json(json.load(open(OUT + "sources_v0310.json", encoding="utf8")), C.read_recipe())      # only the levels in data/audio.json
+    else: main(sys.argv[1:])
