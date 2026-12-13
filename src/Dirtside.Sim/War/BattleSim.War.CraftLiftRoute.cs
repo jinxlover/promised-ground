@@ -32,8 +32,11 @@ public sealed partial class BattleSim
         var yaw = 0f; if (!TripPlace(x, z, p.Ropes, t, TripReach(p.Ropes), out _, out _, ref yaw, out _)) return; p.X = x; p.Z = z; p.NextAt = 0; if (p.Stage == TripStage.Goes && Aloft(_craft[k]) && !_craft[k].Home && ToPlace(t)) SendCraft(k, p.ToX, p.ToZ); if (_craft[k].Task == CraftTask.Route) TripTask(ref _craft[k], p);
     }
 
-    /// <summary>For the view: the crates aboard the aircraft with this Number, and how far down its hook is (m).</summary>
-    private byte LiftCrates(int craft, out float hook) { var t = TripOfCraft(craft); hook = t < 0 ? 0 : _trips[t].Hook; return t < 0 ? (byte)0 : (byte)Math.Clamp(_trips[t].Crates, 0, 255); }
+    /// <summary>For the view: the crates aboard the aircraft with this Number, how far down its hook is (m), and how many wounded its route has aboard.</summary>
+    private byte LiftCrates(int craft, out float hook, out int wounded)
+    {
+        hook = wounded = 0; var t = TripOfCraft(craft); if (t < 0 || _trips[t].Kind != TripKind.Route) return 0; hook = _trips[t].Hook; if (_trips[t].Stage >= TripStage.Puts) AboardCraft(craft, out wounded); return (byte)Math.Clamp(_trips[t].Crates, 0, 255);
+    }
 
     /// <summary>What is in its crates goes back to our stores.</summary>
     private void CratesBack(ref TripSlot p, Structure? near)
