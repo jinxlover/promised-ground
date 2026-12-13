@@ -201,6 +201,7 @@ public sealed partial class WarMap : IPlayPart
         // Build 4 (tunnels): where the ground shakes over a tunnel the bugs dig, as roughly as our side feels it: a shaking ring as wide as the mark is rough.
         for (var i = 0; i < (Shows(MapLayer.Bugs) ? _tremorsN : 0); i++) { ref readonly var t = ref _tremors[i]; var q = OnWindow(new(t.X, t.Z)); if (!Inside(q, 6)) continue; var r = MathF.Max(big ? 6 : 4, t.Radius / _scale); Tremble(ui, q, r, Shake with { W = 0.55f + 0.4f * t.Strength }, big ? 2.2f : 1.5f); }
         AideLines(ui, k); // the AI commander's lines, under our people
+        RocketRings(c, ui, war, big, k); // v0.3.10 (v0310-bugs-touched, WarMap.Rockets.cs)
         FireLines(c, ui, war, k); CallRings(c, ui, war, k); // v0.3.2 (contract; WarMapV032.cs): v032-guns' fire marks, v032-orbit's calls on their way
         foreach (ref readonly var g in s.Groups)
         {
