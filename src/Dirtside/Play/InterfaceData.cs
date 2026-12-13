@@ -39,6 +39,8 @@ public sealed class InterfaceData
     public SpeechLook Speech { get; init; } = new();
     // v0.3.10 (v0310-hand): the airstrip in hand, on the land, on the maps and in its panel (StripTool.cs).
     public AirstripLook Airstrip { get; init; } = new();
+    /// <summary>v0.3.10 (v0310-hand): the hangar in hand and in its panel (WarBar.Hangar.cs, WarPanels.Hangar.cs).</summary>
+    public HangarLook Hangar { get; init; } = new();
 
     /// <summary>The one copy, read at first use.</summary>
     public static InterfaceData Now => Loaded.Value;
@@ -198,7 +200,11 @@ public sealed class CallsLook { public float Tile { get; init; } = 52; public fl
     public float Cell { get; init; } = 86; public float Name { get; init; } = 11; public float Price { get; init; } = 11; public float Label { get; init; } = 12; public float LitSeconds { get; init; } = 6;
     /// <summary>v0.3.10 (v0310-hand): Row, RowWide: one line of the row beside the tiles (the loads; land and ropes); Standing: alpha of what aircraft were told, on the ground and the maps; NoteSeconds: how long the reason stands
     /// over a line that was flown for nothing.</summary>
-    public float Row { get; init; } = 24; public float RowWide { get; init; } = 142; public float Standing { get; init; } = 0.45f; public float NoteSeconds { get; init; } = 5; }
+    public float Row { get; init; } = 24; public float RowWide { get; init; } = 160; public float Standing { get; init; } = 0.45f; public float NoteSeconds { get; init; } = 5; }
+
+/// <summary>v0.3.10 (v0310-hand): a hangar. Row, Craft, Mark, Health: a bay's row in the panel, the aircraft's picture, the sign of what is going on, the line of its health (points high); Lot: alpha of the outline of the apron and
+/// lane a hangar in hand will have.</summary>
+public sealed class HangarLook { public float Row { get; init; } = 50; public float Craft { get; init; } = 38; public float Mark { get; init; } = 17; public float Health { get; init; } = 3; public float Lot { get; init; } = 0.45f; }
 
 /// <summary>v0.3.3 (contract; v033-playtest, P1 + H11): the New Game page's ready-made war shapes, in order (data/interface.json newGame.presets).</summary>
 public sealed class NewGameLook { public NewGamePreset[] Presets { get; init; } = []; }

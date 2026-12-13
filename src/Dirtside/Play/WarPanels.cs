@@ -156,7 +156,7 @@ public sealed partial class WarPanels : IPlayPart
     private bool MakerInHand(PlayContext c)
     {
         if (c.ChosenBuilding < 0 || c.Chosen.Count > 0 || c.ChosenMan >= 0 || c.HandsN > 0 || c.Planning >= 0 || c.BarOpen || TreeOpen || c.Direct != DirectView.None || c.MapOpen || _rally || _point || !_war!.Building(c.ChosenBuilding, out var b) || b.Ruin || b.Built < 1 || KindOf(b) is not { } k) return false;
-        return _bugs ? b.Side == Side.Bugs && k.Does is Purpose.Headquarters or Purpose.Burrow : b.Side == Side.Humans && k.Does is Purpose.Headquarters or Purpose.Works or Purpose.Muster;
+        return _bugs ? b.Side == Side.Bugs && k.Does is Purpose.Headquarters or Purpose.Burrow : b.Side == Side.Humans && k.Does is Purpose.Headquarters or Purpose.Works or Purpose.Muster or Purpose.Hangar /* v0.3.10 (v0310-hand) */;
     }
     /// <summary>"Rifle squad (3)": a make's name with how many of it wait (v0.1.2, 3-hour run issue 15), kept once made.</summary>
     private string Waiting(string shown, int n) { var key = (shown, n); if (!_waits.TryGetValue(key, out var s)) _waits[key] = s = $"{shown} ({n})"; return s; }
@@ -260,15 +260,16 @@ public sealed partial class WarPanels : IPlayPart
                 case Purpose.Home: Home(ui, b); MusterPanel(c, ui, b, k); break; // v0.1.2 (economy W1). v0.3.4 (v034-garrison, B23): the Quarters' line (Play/WarPanels.Muster.cs; nothing for a plain home)
                 case Purpose.Light: Spotlight(c, ui, b); break; // v0.1.2 (defences W3)
                 case Purpose.Muster: MusterPanel(c, ui, b, k); break; // v0.3.4 (contract; v034-garrison: Play/WarPanels.Muster.cs)
+                case Purpose.Hangar: Hangar(c, ui, b, k); break; // v0.3.10 (v0310-hand: Play/WarPanels.Hangar.cs)
                 default: if (k.Fixed && b.Beds > 0) Home(ui, b); break; // v0.3.4 (v034-garrison, B23): the Foundry stack and the Mast keep their beds
             }
         _lettersOn = false; _keyTile = -1;
         if (!b.Ruin && b.Built >= 1) { CrewRow(c, ui, b, k); RecrewRow(c, ui, b, k); /* v0.3.5 (contract; v035-orders, C11): Crew it again (Play/WarPanels.V035.cs) */ FlagRow(c, ui, b, k); KitRows(c, ui, b, k); } // v0.3.2 (contract; WarPanelsV032.cs): v032-workers, v032-field, v032-orbit
-        if (k.Does is not (Purpose.Headquarters or Purpose.Home or Purpose.Cradle /* v0.3.5 (v035-raid): a cradle holds no goods */)) Store(ui, b);
+        if (k.Does is not (Purpose.Headquarters or Purpose.Home or Purpose.Cradle /* v0.3.5 (v035-raid): a cradle holds no goods */ or Purpose.Hangar /* v0.3.10 (v0310-hand): its own panel has it */)) Store(ui, b);
         ui.Space(4); if (k.Does is not (Purpose.Headquarters or Purpose.Cradle /* v0.3.5 (v035-raid): never taken down */) && !k.Fixed /* v0.3.4 (contract; v034-garrison): the ship and its sections, whatever they do */ && !(k.Does == Purpose.Home && !k.CanBuild) /* v0.3.3 (v033-ages): a section of the ship is never taken down */)
         {
             Improve(c, ui, b, k); // v0.1.2 (ui-build W4; B13 gap 47)
-            ui.Call("building.remove"); if (ui.Button(b.Doomed ? "Keep it" : b.Built < 1 ? "Cancel" /* v0.3.4 (v034-hand, B29): a site not yet built is cancelled, all paid back */ : "Deconstruct", 140)) { var keep = b.Doomed; foreach (var n in Chosen(c)) if (_war!.Building(n, out var one)) c.Battle.Give(new Order(OrderKind.Deconstruct, n, one.X, one.Z, one.X, one.Z, Then: keep)); c.Deeds.Did(keep ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; } // Build 5 (item 11): smart Deconstruct replaces "Take it down"; v0.1.2: to every one chosen
+            ui.Call("building.remove"); if (ui.Button(b.Doomed ? "Keep it" : b.Built < 1 ? "Cancel" /* v0.3.4 (v034-hand, B29): a site not yet built is cancelled, all paid back */ : "Deconstruct", 140, b.Doomed ? null : StripBook.Of(c).WhyHeld(_war!, Chosen(c)) /* v0.3.10 (v0310-hand): "Aircraft inside" */)) { var keep = b.Doomed; foreach (var n in Chosen(c)) if (_war!.Building(n, out var one)) c.Battle.Give(new Order(OrderKind.Deconstruct, n, one.X, one.Z, one.X, one.Z, Then: keep)); c.Deeds.Did(keep ? "keep" : "deconstruct"); if (b.Built < 1) c.ChosenBuilding = -1; } // Build 5 (item 11): smart Deconstruct replaces "Take it down"; v0.1.2: to every one chosen
             if (b.Doomed) ui.Text("Marked for Deconstruct", Ui.Dim, 13);
         }
         ui.EndPanel();
@@ -356,7 +357,7 @@ public sealed partial class WarPanels : IPlayPart
         var making = -1; for (var i = 0; i < queued; i++) if ((uint)_queue[i].Make < (uint)_makes.Count && _makes[_queue[i].Make].Made != Made.Research) { making = _queue[i].Make; break; } // v0.3.3 (v033-panel): the one being made now is underlined, as at the works
         var n = 0; var tiles = Tiles(ui); foreach (var m in _makes)
         {
-            if (m.Side != Side.Humans || m.Made == Made.Research) continue; ui.Call("make." + m.Name); var waits = 0; var last = -1; var loop = false; for (var i = 0; i < queued; i++) if (_queue[i].Make == m.Number) { waits++; last = i; loop |= _queue[i].Repeat; }
+            if (m.Side != Side.Humans || m.Made is Made.Research or Made.Craft /* v0.3.10 (v0310-hand): made at a hangar */) continue; ui.Call("make." + m.Name); var waits = 0; var last = -1; var loop = false; for (var i = 0; i < queued; i++) if (_queue[i].Make == m.Number) { waits++; last = i; loop |= _queue[i].Repeat; }
             var clicked = Tile(ui, n++, tiles, CostCard.MakePicture(m.Name), waits > 0 ? Waiting(m.Shown, waits) : m.Shown, m.Why != "" ? m.Why : null, m.Cost, m.Seconds, m.Means, m.Crew, m.Number == making);
             var u = ui as Ui; if (u is not null && loop) Loop(u, u.LastTile);
             MakeClicks(c, b.Number, m, waits, last, loop, clicked, u is { Shift: true } || KeyShift /* v0.3.4 (v034-hand): Shift+letter */, u?.RightOnLastTile == true); // v0.3.3 (v033-panel, H10): the clicks shared with the Make bar (WarPanels.MakeBar.cs)

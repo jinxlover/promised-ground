@@ -39,7 +39,7 @@ public sealed partial class WarPanels
             if (clicked) MakeClicks(c, FewestWaiting(c, b.Number, k), m, waits, last, loop, true, u is { Shift: true }, false); // several chosen: the one with the fewest waiting
             if (u?.RightOnLastTile == true) MakeClicks(c, b.Number, m, waits, last, loop, false, false, true); // the right click is this one's (its repeat, its last one back)
         }
-        Queue(c, ui, b, false); ui.Space(4); ui.Call("rally"); if (ui.Button(_rally ? "Click on the ground" : "Meeting point", 180)) _rally = !_rally;
+        Queue(c, ui, b, false); if (k.Does == Purpose.Hangar) return; /* v0.3.10 (v0310-hand): an aircraft lives where it is made */ ui.Space(4); ui.Call("rally"); if (ui.Button(_rally ? "Click on the ground" : "Meeting point", 180)) _rally = !_rally;
     }
 
     /// <summary>Of the chosen buildings of this kind, the one with the fewest people waiting (this one when it is alone or ties).</summary>
