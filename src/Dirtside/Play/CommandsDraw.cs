@@ -18,7 +18,7 @@ public sealed partial class Commands
         _wpN = 0; HealthBars(c, ui); HoveredLabel(c, ui); AltOverview(c, ui); DrawRoutes(c, ui); if (_hand == Hand.Waypoint && _at is { } wpTo && Vector2.Distance(_wpPress, _mouse) >= DragPixels) { ui.Line(_wpHeld.At, wpTo, White with { W = 0.6f }, 2); ui.Ring(wpTo, 2, White, 2.5f); } // v0.1.2 (rtsui)
         DrawOrders(c, ui); DrawManQueues(c, ui); DrawTrucks(c, ui); Badge(c, ui); GunPosts(c, ui);
         if (_hand == Hand.Box && Vector2.Distance(_press, _mouse) >= ClickPixels) { Vector2 a = _press, b = _mouse; ui.Line2(a, new(b.X, a.Y), White, 1.5f); ui.Line2(new(b.X, a.Y), b, White, 1.5f); ui.Line2(b, new(a.X, b.Y), White, 1.5f); ui.Line2(new(a.X, b.Y), a, White, 1.5f); }
-        DrawStrip(c, ui); DrawPanel(c, ui); DrawAide(c, ui); DrawFollow(ui); DrawIdle(c, ui); // v0.1.2 (rtsui, gap 31)
+        DrawStrip(c, ui); DrawPanel(c, ui); DrawAide(c, ui); DrawFollow(c, ui); DrawIdle(c, ui); // v0.1.2 (rtsui, gap 31)
     }
 
     /// <summary>STAND-IN (the owner's rule: front, back, what it is, whose, what it does): over each gun truck, a gun post in our colour whose barrel turns the way its gunner aims.
@@ -241,7 +241,7 @@ public sealed partial class Commands
         Layout(); var y = StripY; const float pad = 2; ui.Call("squads.strip", new Vector2(_stripAt.X, y), new Vector2(_cell.X * _cols, _cell.Y)); // where it is drawn now, slid away or up (note 6)
         if (_shown < 1)
         {
-            var a = 1 - _shown; if (_tabN != _cells) { _tabN = _cells; _tabText = $"Squads {_cells}"; } ui.Box(TabAt, TabSize, Dark with { W = Dark.W * 0.6f * a }, 4); ui.TextAt(TabAt + new Vector2(TabSize.X / 2, 1), _tabText, Quiet with { W = Quiet.W * a }, 12, true);
+            var a = 1 - _shown; if (_tabN != _cells) { _tabN = _cells; _tabText = $"Squads {_cells}"; } c.Labels.Keep(TabAt, TabSize); ui.Box(TabAt, TabSize, Dark with { W = Dark.W * 0.6f * a }, 4); ui.TextAt(TabAt + new Vector2(TabSize.X / 2, 1), _tabText, Quiet with { W = Quiet.W * a }, 12, true);
         }
         if (_shown > 0)
         {
@@ -296,7 +296,7 @@ public sealed partial class Commands
     private static Vector4 State(in GroupInfo g) => g.Doing switch { "Pinned down" or "Hand to hand" /* v0.3.2 (playtest, item 7) */ or "Running" or "Routed" /* v0.3.9 (v039-chain) */ or "No shells" => Red, "Holding" or "On watch" or "In reserve" or "Ready" or "Looking for a target" => Green, "Moving" or "Falling back" or "Attacking" or "Charging" or "Laying" => White, _ => Amber };
 
     /// <summary>Item 31: the line at the top while the camera follows something.</summary>
-    private void DrawFollow(IUi ui) { if (!Following) return; var wide = _followWords.Length * 7.4f + 24; var at = new Vector2(_ui.X / 2 - wide / 2, 58); ui.Box(at, new Vector2(wide, 24), Dark, 4); ui.TextAt(at + new Vector2(wide / 2, 4), _followWords, White, 15, true); }
+    private void DrawFollow(PlayContext c, IUi ui) { if (!Following) return; var wide = _followWords.Length * 7.4f + 24; var at = new Vector2(_ui.X / 2 - wide / 2, 58); c.Labels.Keep(at, new Vector2(wide, 24)); ui.Box(at, new Vector2(wide, 24), Dark, 4); ui.TextAt(at + new Vector2(wide / 2, 4), _followWords, White, 15, true); }
 
     private const string HelpWalk = "Right click: go there.  Right-drag: line them up", HelpGuns = "Right click: a short fire mission there"; private string _menHelp = ""; private int _menHelpN = -1;
     private bool Waiting() { foreach (var k in _chosen) if (Find(k) is >= 0 and var i && _g[i].Player && _g[i].Doing == "Ready") return true; return false; }

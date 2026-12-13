@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Dirtside.Sim;
 using Dirtside.Sim.Battle;
 
@@ -9,7 +10,7 @@ namespace Dirtside.Play;
 // The rules say why, as codes (ICommanded.CopyThought); here they are only made into words. Offline and Spectate only, as the panel is.
 public sealed partial class DevPart
 {
-    private static bool _think; private int _mind = -1, _mindWas = -1; private long _mindAt; private readonly List<(string Words, Vector4 Ink)> _mindLines = new(10); private readonly List<Vector4> _mindShut = [];
+    private static bool _think; private int _mind = -1, _mindWas = -1; private long _mindAt; private readonly List<LabelLine> _mindLines = new(12);
     /// <summary>A readout is under the mouse now: the ordinary hover label keeps quiet.</summary>
     public static bool Reading { get; private set; }
 
@@ -21,22 +22,14 @@ public sealed partial class DevPart
         if (!found || b.Act == Act.Dead || !((ICommanded)_sim!).CopyThought(_mind, out var t)) { Reading = false; return; }
         if (_mind != _mindWas || Environment.TickCount64 - _mindAt > 250) { _mindWas = _mind; _mindAt = Environment.TickCount64; Words(b, t); } // four times a second is enough to read
         var kind = c.Battle.Kinds[b.Kind]; var on = new Vector2((float)b.X, (float)b.Z); if (!project(on, b.Lift, out var foot) || !project(on, b.Lift + kind.Height, out var head)) return; ui.Ring(on, MathF.Max(0.5f, kind.Radius) + 0.4f, Orange, 2);
-        var wide = 0f; foreach (var (w, _) in _mindLines) wide = MathF.Max(wide, ui.Measure(w, 14)); const float line = 18; var size = new Vector2(wide + 20, _mindLines.Count * line + 10);
-        // Beside it, never over it: right, left, under, over; the first place that is free of the window's edge and the panels.
-        var mid = (foot + head) / 2; var off = Vector2.Distance(foot, head) / 2 + kind.Radius * ui.Size.X / MathF.Max(1, c.Camera.ViewWidthMetres) + 16; _mindShut.Clear(); ui.Panels(_mindShut); var at = Vector2.Zero; var free = false;
-        for (var pass = 0; pass < 2 && !free; pass++) for (var k = 0; k < 4 && !free; k++)
-        {
-            var y = Math.Clamp(mid.Y - size.Y / 2, UiStyle.PanelsY, MathF.Max(UiStyle.PanelsY, ui.Size.Y - size.Y - 8)); var left = Math.Clamp(mid.X - size.X / 2, 8, MathF.Max(8, ui.Size.X - size.X - 8));
-            at = k switch { 0 => new(mid.X + off, y), 1 => new(mid.X - off - size.X, y), 2 => new(left, mid.Y + off), _ => new(left, mid.Y - off - size.Y) };
-            if (at.X < 8 || at.X + size.X > ui.Size.X - 8 || at.Y < UiStyle.PanelsY || at.Y + size.Y > ui.Size.Y - 8) continue; free = true;
-            if (pass == 0) foreach (var p in _mindShut) if (at.X < p.Z && at.X + size.X > p.X && at.Y < p.W && at.Y + size.Y > p.Y) { free = false; break; } // a second look lets it lie over a panel
-        }
-        if (!free) return; ui.Box(at, size, UiStyle.Glass, UiStyle.Round); for (var i = 0; i < _mindLines.Count; i++) ui.TextAt(at + new Vector2(10, 5 + i * line), _mindLines[i].Words, _mindLines[i].Ink, 14); c.Labels.Keep(at, size);
+        // Over it or beside it, never on it, through the labels as all words on the land are: first in the order, so the others make room, and off the panels, the strip, the signs and the bars.
+        var mid = (foot + head) / 2; var half = new Vector2(MathF.Min(120, (kind.Radius + 0.4f) * ui.Size.X / MathF.Max(1, c.Camera.ViewWidthMetres)), MathF.Min(120, MathF.Abs(foot.Y - head.Y) / 2 + 4)); c.Labels.Keep(mid - half, half * 2);
+        c.Labels.Say("thoughts", new Vector2(Math.Clamp(mid.X, 8, MathF.Max(8, ui.Size.X - 8)), Math.Clamp(mid.Y - half.Y - 2, UiStyle.PanelsY, MathF.Max(UiStyle.PanelsY, ui.Size.Y - 8))), Labels.Reading, CollectionsMarshal.AsSpan(_mindLines));
     }
 
     private void Words(in BodyView b, in ThoughtNow t)
     {
-        var s = _sim!; var l = _mindLines; l.Clear(); var bug = b.Side == Side.Bugs; void Add(string words, Vector4? ink = null) => l.Add((words, ink ?? Bone));
+        var s = _sim!; var l = _mindLines; l.Clear(); var bug = b.Side == Side.Bugs; void Add(string words, Vector4? ink = null) => l.Add(new LabelLine(words, ink ?? Bone));
         var call = s.CallOf(b.Id); Add((call.Length > 0 ? char.ToUpperInvariant(call[0]) + call[1..] : "Somebody") + (t.Group >= 0 ? ", " + _feed!.Name(t.Group) : ""), Orange);
         var idle = b.Act == Act.Idle && t.Target < 0 && b.Velocity.LengthSquared() < 0.04f; var group = s.DoingOf(t.Group); Add($"Now: {ActWords(b.Act)}{(group != "" ? (bug ? ". Nest: " : ". Squad: ") + group.ToLowerInvariant() : "")}");
         Add(!t.HasOrder ? "Order: none" : $"Order: {BattleSim.Spaced(t.Told.ToString())}, from {(t.ByHand ? "you" : bug ? "the Hive" : _watch ? "the battle's plan" : "the AI commander")}");

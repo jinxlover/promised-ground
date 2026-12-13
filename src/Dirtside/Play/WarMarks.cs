@@ -11,7 +11,7 @@ namespace Dirtside.Play;
 public sealed class WarMarks : IPlayPart, IMarks
 {
     private enum Sign : byte { Squad, Engineers, Guns, Truck, Bugs, Building, Base, Ship, Hive, Fight, Armed, Plough, Medics }
-    private struct Mark { /* v0.3.2 (v032-field, G15, G19): a depot's ammunition stock (0..1) and state (0 fed, 1 running short, 2 empty); our fall-back flag */ public bool Depot, Flag; public float Stock; public byte Supply; public bool Aide; public Sign Sign; public bool Ours, Now, Short, Chosen, Hurt, Work, Moving; public float X, Z, Share, Age; public int First, Count, Many, Building; public Vector2 At; public string Text; public Vector3 Colour; }
+    private struct Mark { /* v0.3.9: the number key it is on, + 1 (0 none) */ public byte Key; /* v0.3.2 (v032-field, G15, G19): a depot's ammunition stock (0..1) and state (0 fed, 1 running short, 2 empty); our fall-back flag */ public bool Depot, Flag; public float Stock; public byte Supply; public bool Aide; public Sign Sign; public bool Ours, Now, Short, Chosen, Hurt, Work, Moving; public float X, Z, Share, Age; public int First, Count, Many, Building; public Vector2 At; public string Text; public Vector3 Colour; }
     private struct Thing { public bool Depot, Flag; public float Stock; public byte Supply; /* v0.3.2 (v032-field) */ public bool Aide; public Sign Sign; public bool Ours, Now, Short, Hurt, Work, Moving; public float X, Z, Share, Age; public int Group, Building, Many, Body; public string Text; public Vector3 Colour; } // Body: a transport's (v0.1.3, #3), else 0
 
     private static readonly Vector4 Dark = new(0.010f, 0.010f, 0.012f, 0.88f), Bone = new(0.85f, 0.83f, 0.76f, 1); private static Vector4 Red => Palette.Bad; private static Vector4 Amber => Palette.Warn; // v0.1.2 (app): good, careful and bad from the colour set the player chose (AppLook.cs)
@@ -135,15 +135,23 @@ public sealed class WarMarks : IPlayPart, IMarks
     private bool UnderPanel(in Mark q) { var h = Half(q) + new Vector2(2); if (q.At.Y - h.Y < UiStyle.PanelsY) return true; /* v0.1.8 round 2 (item 11): the strip between the top bar and the panels under it too */ foreach (var p in _panels) if (q.At.X + h.X > p.X && q.At.X - h.X < p.Z && q.At.Y + h.Y > p.Y && q.At.Y - h.Y < p.W) return true; return false; }
     private static Vector2 Half(in Mark q) => q.Sign switch { Sign.Ship or Sign.Hive => new(24, 13), Sign.Truck => new(q.Count > 1 ? 15 : 9, 7), Sign.Building => new(10, 10), Sign.Base => new(15, 11), Sign.Bugs => new(13, 11), _ => new(q.Count > 1 ? 18 : 13, 11) };
 
+    /// <summary>v0.3.9 (v039-fix-picture): all the room a sign takes round its middle, with what hangs on it (the number key, the commander's C, the "!", a flag, a depot's stock line): left, top, right,
+    /// bottom. Signs stand apart by this, and the labels keep off it.</summary>
+    private static Vector4 Room(in Mark q)
+    {
+        var h = Half(q) + new Vector2(2); var r = new Vector4(-h.X, -h.Y, h.X, h.Y); if (q.Sign is Sign.Ship or Sign.Hive or Sign.Truck or Sign.Bugs or Sign.Fight) { if (q.Key > 0) { r.Y -= 3; r.Z += 8; } return r; }
+        if (q.Aide && q.Ours) { r.X -= 11; r.Y -= 12; } if (q.Flag) { r.Y -= 1; r.Z += 12; } if (q.Depot && q.Sign is Sign.Building or Sign.Base) r.W += 5; if (q.Short) { r.Y -= 5; r.Z += 5; } if (q.Key > 0) { r.Y = MathF.Min(r.Y, -h.Y - 3); r.Z += 8; } return r;
+    }
+
     public void Draw(PlayContext c, IUi ui)
     {
         AideLines(c, ui); Rally(c, ui); Gather(c); _size = ui.Size; if (_marksN == 0) return; var now = c.Battle.Tick / (float)ISimView.TicksPerSecond; var project = (ui as Ui)?.Project; if (project is null) return;
         // Order on the window: fights, buildings, trucks, bugs, our people on top.
-        for (var m = 0; m < _marksN; m++) { ref var q = ref _marks[m]; q.At = project(new Vector2(q.X, q.Z), 1, out var at) ? at : new Vector2(-9999); }
+        for (var m = 0; m < _marksN; m++) { ref var q = ref _marks[m]; q.At = project(new Vector2(q.X, q.Z), 1, out var at) ? at : new Vector2(-9999); q.Key = q.Ours && q.Count == 1 && c.KeyOf is { } keyOf && _things[q.First].Group >= 0 && keyOf(_things[q.First].Group) is >= 0 and var on ? (byte)(on + 1) : (byte)0; }
         Apart(); _panels.Clear(); (ui as Ui)?.Panels(_panels); // v0.1.8 (ui, item 12): a sign under a panel or the top bar is not drawn through it
         for (var layer = 0; layer < 4; layer++) for (var m = 0; m < _marksN; m++)
         {
-            ref var q = ref _marks[m]; if (Layer(q.Sign) != layer || q.At.X < -40 || q.At.Y < -40 || q.At.X > _size.X + 40 || q.At.Y > _size.Y + 40 || UnderPanel(q)) continue; var a = Show(q.Sign); if (a <= 0) continue; One(ui, q, a, now); if (q.Sign != Sign.Fight) { var h = Half(q); c.Labels.Keep(q.At - h - new Vector2(2), h * 2 + new Vector2(4)); } /* v0.1.2 (rtsui; issue 13): a sign keeps its place clear of labels */ if (q.Ours && q.Count == 1 && c.KeyOf is { } keyOf && _things[q.First].Group >= 0 && keyOf(_things[q.First].Group) is >= 0 and var key) { var h = Half(q); ui.TextAt(q.At + new Vector2(h.X + 2, -h.Y - 4), Numbers[key], Amber with { W = a }, 12); } // gap 32: the number key it is on
+            ref var q = ref _marks[m]; if (Layer(q.Sign) != layer || q.At.X < -40 || q.At.Y < -40 || q.At.X > _size.X + 40 || q.At.Y > _size.Y + 40 || UnderPanel(q)) continue; var a = Show(q.Sign); if (a <= 0) continue; One(ui, q, a, now); if (q.Sign != Sign.Fight) { var r = Room(q); c.Labels.Keep(q.At + new Vector2(r.X, r.Y), new Vector2(r.Z - r.X, r.W - r.Y)); } /* v0.1.2 (rtsui; issue 13): a sign keeps its place clear of labels */ if (q.Key > 0) { var h = Half(q); ui.TextAt(q.At + new Vector2(h.X + (q.Short && Layer(q.Sign) == 3 ? 8 : 2) /* v0.3.9: beside the "!", not on it */, -h.Y - 4), Numbers[q.Key - 1], Amber with { W = a }, 12); } // gap 32: the number key it is on
         }
         _over = At(_mouse); if (_over >= 0) Tell(c, ui, _marks[_over]);
     }
@@ -152,10 +160,10 @@ public sealed class WarMarks : IPlayPart, IMarks
     {
         for (var pass = 0; pass < 8; pass++) for (var i = 0; i < _marksN; i++)
         {
-            ref var a = ref _marks[i]; if (a.Sign == Sign.Fight || a.At.X < -60 || a.At.Y < -60 || a.At.X > _size.X + 60 || a.At.Y > _size.Y + 60) continue; var ha = Half(a); for (var j = i + 1; j < _marksN; j++)
+            ref var a = ref _marks[i]; if (a.Sign == Sign.Fight || a.At.X < -60 || a.At.Y < -60 || a.At.X > _size.X + 60 || a.At.Y > _size.Y + 60) continue; for (var j = i + 1; j < _marksN; j++)
             {
-                ref var b = ref _marks[j]; if (b.Sign == Sign.Fight) continue; var hb = Half(b); var d = b.At - a.At; var over = ha + hb + new Vector2(4, 4) - Vector2.Abs(d); if (over.X <= 0 || over.Y <= 0) continue;
-                bool fa = a.Sign is Sign.Ship or Sign.Hive || a.Moving, fb = b.Sign is Sign.Ship or Sign.Hive || b.Moving; if (fa && fb) continue; /* Build 5: a moving sign stays on its thing; the others make room */ var push = over.Y <= over.X ? new Vector2(0, d.Y > 0 || d.Y == 0 && (j & 1) == 0 ? over.Y : -over.Y) : new Vector2(d.X >= 0 ? over.X : -over.X, 0); if (fa) b.At += push; else if (fb) a.At -= push; else { a.At -= push / 2; b.At += push / 2; }
+                ref var b = ref _marks[j]; if (b.Sign == Sign.Fight) continue; Vector4 ra = Room(a), rb = Room(b); var d = b.At + new Vector2(rb.X + rb.Z, rb.Y + rb.W) / 2 - a.At - new Vector2(ra.X + ra.Z, ra.Y + ra.W) / 2; var over = new Vector2(ra.Z - ra.X + rb.Z - rb.X, ra.W - ra.Y + rb.W - rb.Y) / 2 - Vector2.Abs(d); if (over.X <= 0 || over.Y <= 0) continue;
+                bool fa = a.Sign is Sign.Ship or Sign.Hive || a.Moving, fb = b.Sign is Sign.Ship or Sign.Hive || b.Moving; if (fa && fb) { if (Layer(a.Sign) != 3 || Layer(b.Sign) != 3) continue; fa = fb = false; if (MathF.Abs(d.Y) < 6) d.Y = 1; } /* Build 5: a moving sign stays on its thing; the others make room. v0.3.9: two of our own that march side by side (a squad and its Medic team) share the way, the later one below when they are level, so they never swap to and fro */ var push = over.Y <= over.X ? new Vector2(0, d.Y > 0 || d.Y == 0 && (j & 1) == 0 ? over.Y : -over.Y) : new Vector2(d.X >= 0 ? over.X : -over.X, 0); if (fa) b.At += push; else if (fb) a.At -= push; else { a.At -= push / 2; b.At += push / 2; }
             }
         }
     }
@@ -243,7 +251,7 @@ public sealed class WarMarks : IPlayPart, IMarks
             _ when _bugsPlayed && q.Sign == Sign.Squad => q.Count == 1 ? $"{BugNames.Shown("sign.nest", "Nest")}, {q.Many} bugs" : $"{q.Count} {BugNames.Shown("sign.nests", "nests")}, {q.Many} bugs", // v0.2.1: the bug player's own nests
             Sign.Bugs => q.Now ? (q.Count == 1 ? "A household" : $"{q.Count} households") /* v0.1.4 (note 6): the sign shows how many bugs */ : $"{q.Many} bugs were here {(q.Age < 90 ? $"{q.Age:0} s" : $"{q.Age / 60:0} min")} ago", Sign.Building or Sign.Base => Houses(c, q), _ => q.Count == 1 ? $"Squad {_things[q.First].Group + 1}, {q.Many} people. {q.Text}" : $"{q.Count} squads, {q.Many} people",
         };
-        if (q.Short) words += q.Sign is Sign.Building or Sign.Base ? "" : "  Low on ammo"; var w = words.Length * 7.2f + 18; var at = q.At + new Vector2(-w / 2, -44); at = new Vector2(Math.Clamp(at.X, 4, MathF.Max(4, _size.X - w - 4)), MathF.Max(36, at.Y)); ui.Box(at, new Vector2(w, 23), Dark with { W = 0.95f }, 3); ui.TextAt(at + new Vector2(9, 3), words, Bone, 14);
+        if (q.Short) words += q.Sign is Sign.Building or Sign.Base ? "" : "  Low on ammo"; var w = words.Length * 7.2f + 18; var at = q.At + new Vector2(-w / 2, -44); at = new Vector2(Math.Clamp(at.X, 4, MathF.Max(4, _size.X - w - 4)), MathF.Max(36, at.Y)); c.Labels.Keep(at, new Vector2(w, 23)); ui.Box(at, new Vector2(w, 23), Dark with { W = 0.95f }, 3); ui.TextAt(at + new Vector2(9, 3), words, Bone, 14);
     }
 
     private string Houses(PlayContext c, in Mark q)

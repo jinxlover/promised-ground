@@ -73,14 +73,16 @@ public sealed class HoverLabel : IPlayPart
         var now = Environment.TickCount64; if (id == _mind && now - _mindAt < 250) return _thought; if (id != _mind) _thought = ""; _mind = id; _mindAt = now; if (c.Battle.CopyThought(id, out var t) && t.Body == id) _thought = SignWords.Thought(t); return _thought;
     }
 
-    private readonly Dictionary<int, string> _callKeys = [];
-    /// <summary>v0.3.9 (v039-signs): a small plate with the medic's hand over each of our wounded who calls for one. Close enough to see a man; from further off the squad's word says it.</summary>
+    private readonly Dictionary<int, string> _callKeys = []; private readonly Vector2[] _callsAt = new Vector2[64]; private static readonly Vector2 CallPlate = new(40, 28);
+    /// <summary>v0.3.9 (v039-signs): a small plate with the medic's hand over each of our wounded who calls for one. Close enough to see a man; from further off the squad's word says it.
+    /// Men who lie so close together that their plates would touch have one plate between them.</summary>
     private void Calls(PlayContext c, Ui ui, Ui.Projection project)
     {
-        if (c.Me != Side.Humans || c.MapOpen || c.Camera.ViewWidthMetres > InterfaceData.Now.Hover.CallsTo) return;
+        if (c.Me != Side.Humans || c.MapOpen || c.Camera.ViewWidthMetres > InterfaceData.Now.Hover.CallsTo) return; var plates = 0;
         foreach (ref readonly var b in c.Battle.Bodies)
         {
             if ((b.Marks & BodyMarks.CallsMedic) == 0 || b.Side != Side.Humans || b.Act == Act.Dead || !project(Where(b), b.Lift + 1.1f, out var at) || at.X < 0 || at.Y < 0 || at.X > ui.Size.X || at.Y > ui.Size.Y) continue;
+            var near = false; for (var k = 0; k < plates && !near; k++) { var d = Vector2.Abs(at - _callsAt[k]); near = d.X < CallPlate.X && d.Y < CallPlate.Y; } if (near) continue; if (plates < _callsAt.Length) _callsAt[plates++] = at;
             if (!_callKeys.TryGetValue(b.Id, out var key)) _callKeys[b.Id] = key = "calls " + b.Id; c.Labels.Say(key, at, Labels.Trouble, [new LabelLine("", Bone, 16, Icon: "mark.medic")]);
         }
     }
