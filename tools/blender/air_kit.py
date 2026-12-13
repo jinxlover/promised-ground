@@ -571,6 +571,7 @@ def raster(obj, tex):
     share = np.ones(len(mesh.polygons), np.float32)
     mesh.attributes["fine"].data.foreach_get("value", share)
     a3 = a2 = 0.0
+    owner = np.full((H, W), -9.0, np.float32)
 
     def near(p, segs):
         best, where = np.full(len(p), 9.0, np.float32), np.zeros(len(p), np.float32)
@@ -603,10 +604,12 @@ def raster(obj, tex):
         l2 = ((cy - ay) * (xs - cx) + (ax - cx) * (ys - cy)) / d
         l3 = 1 - l1 - l2
         e = 0.75 * max(np.hypot(bx - ax, by - ay), np.hypot(cx - bx, cy - by), np.hypot(ax - cx, ay - cy)) / abs(d)   # about a texel over the edge
-        ok = (l1 >= -e) & (l2 >= -e) & (l3 >= -e)
+        deep = np.minimum(np.minimum(l1, l2), l3).clip(max=0)   # a texel on an edge goes to the face it lies in, not to the last one drawn
+        ok = (deep >= -e) & (deep / e > owner[y0:y1 + 1, x0:x1 + 1])
         if not ok.any():
             continue
         yy, xx = ys[ok], xs[ok]
+        owner[yy, xx] = (deep / e)[ok]
         p = (l1[ok][:, None] * c3[0] + l2[ok][:, None] * c3[1] + l3[ok][:, None] * c3[2]).astype(np.float32)
         pi = tri.polygon_index
         out["xyz"][yy, xx] = p

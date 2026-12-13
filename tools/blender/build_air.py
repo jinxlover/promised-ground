@@ -249,7 +249,8 @@ def people(name):
     v = json.load(open(os.path.join(common.MODELS, name + ".vehicle.json"), encoding="utf-8"))
     for c in v["crew"] + v.get("seats", []):
         f, at = blender(c["face"]), blender(c["at"])
-        vk.stand_in_man(at + Vector((0, 0, c.get("seat", 0.0))), seated="seat" in c, facing=math.atan2(f.y, f.x), colour="A08A60" if c in v["crew"] else "6B6A62")
+        low = "seat" in c or c.get("kneels")   # a kneeling man is as high as one on a low seat
+        vk.stand_in_man(at + Vector((0, 0, c.get("seat", 0.40 if low else 0.0))), seated=bool(low), facing=math.atan2(f.y, f.x), colour="A08A60" if c in v["crew"] else "6B6A62")
 
 
 def shots(name, views, out, size, samples, gpu):

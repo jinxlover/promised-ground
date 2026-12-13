@@ -578,7 +578,7 @@ OPEN = dict(SPIN, door_l=2.18, door_r=2.18, ramp=63)
 def _hero(b, sc):
     b.stand("lifter", dict(SPIN, door_l=2.18, door_r=2.18))
     b.man((1.6, 4.6, 0), -110)
-    b.camera((14.5, 11.5, 3.6), (0.2, 0.3, 1.9), 48)
+    b.camera((15.5, 12.0, 3.8), (0.9, 0.5, 1.9), 43)
 
 
 def _side(b, sc):

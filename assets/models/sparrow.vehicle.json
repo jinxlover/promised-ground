@@ -1,0 +1,500 @@
+{
+ "_": "The Sparrow (v0.3.10, tools/blender/build_air.py; GAME_BIBLE 8.55). Game axes: X front, Y up, Z right; metres; origin on the ground under its weight. Every piece is modelled at rest (angle 0) with its origin at 'at' in the hull's frame. Turns are about 'axis' in the hull's frame, right-handed, in degrees.",
+ "kind": "strike",
+ "size": {
+  "long": 12.0,
+  "wide": 10.5,
+  "high": 3.8
+ },
+ "middle": [
+  -0.1,
+  1.7,
+  0
+ ],
+ "pieces": {
+  "Hull": "sparrow_hull",
+  "Glass": "sparrow_glass"
+ },
+ "glass": {
+  "piece": "sparrow_glass",
+  "at": [
+   0,
+   0,
+   0
+  ],
+  "_": "The slits' panes. Leave them out (or draw them clear) when near: the crew sit behind them."
+ },
+ "moving": {
+  "flap_l": {
+   "piece": "sparrow_flap_l",
+   "at": [
+    -0.72,
+    1.5769,
+    -2.95
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": 0,
+   "to": 40,
+   "_": "down is positive; 20 to leave, 40 to land"
+  },
+  "flap_r": {
+   "piece": "sparrow_flap_r",
+   "at": [
+    -0.72,
+    1.5769,
+    2.95
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": 0,
+   "to": 40,
+   "_": "as flap_l"
+  },
+  "brake_l": {
+   "piece": "sparrow_brake_l",
+   "at": [
+    -3.1,
+    1.78,
+    -0.645
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": 0,
+   "to": -60,
+   "_": "swings out to the left"
+  },
+  "brake_r": {
+   "piece": "sparrow_brake_r",
+   "at": [
+    -3.1,
+    1.78,
+    0.645
+   ],
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "from": 0,
+   "to": 60,
+   "_": "swings out to the right"
+  },
+  "door_l": {
+   "piece": "sparrow_door_l",
+   "at": [
+    -0.75,
+    0.955,
+    -0.36
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "from": 0,
+   "to": 95,
+   "_": "the bay's left door, down and out"
+  },
+  "door_r": {
+   "piece": "sparrow_door_r",
+   "at": [
+    -0.75,
+    0.955,
+    0.36
+   ],
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "from": 0,
+   "to": -95,
+   "_": "the bay's right door"
+  },
+  "clinker": {
+   "piece": "sparrow_clinker",
+   "at": [
+    -4.28,
+    1.375,
+    -0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": 0,
+   "to": 65,
+   "_": "the flap under the tail drops open"
+  },
+  "leg_l": {
+   "piece": "sparrow_leg",
+   "at": [
+    -0.42,
+    1.2,
+    -1.3
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": 0,
+   "to": 92,
+   "_": "folds ahead; the tyre stands half out below"
+  },
+  "leg_r": {
+   "piece": "sparrow_leg",
+   "at": [
+    -0.42,
+    1.2,
+    1.3
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": 0,
+   "to": 92,
+   "_": "as leg_l, the same file"
+  },
+  "leg_nose": {
+   "piece": "sparrow_leg",
+   "at": [
+    4.55,
+    1.2,
+    -0.0
+   ],
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "from": 0,
+   "to": -92,
+   "_": "folds back, the same file"
+  }
+ },
+ "wheels": {
+  "piece": "sparrow_wheel",
+  "radius": 0.44,
+  "axis": [
+   0.0,
+   0.0,
+   1.0
+  ],
+  "on_leg": [
+   0,
+   -0.76,
+   0
+  ],
+  "at": {
+   "leg_l": [
+    -0.42,
+    0.44,
+    -1.3
+   ],
+   "leg_r": [
+    -0.42,
+    0.44,
+    1.3
+   ],
+   "leg_nose": [
+    4.55,
+    0.44,
+    0
+   ]
+  },
+  "_": "on_leg: the axle in its leg's frame (a wheel folds with its leg). Rolling ahead turns it by -distance / radius about Z."
+ },
+ "muzzles": [
+  [
+   5.99,
+   1.33,
+   -0.3
+  ],
+  [
+   5.99,
+   1.33,
+   0.3
+  ]
+ ],
+ "racks": [
+  [
+   0.03,
+   1.17,
+   -3.5
+  ],
+  [
+   0.03,
+   1.17,
+   3.5
+  ],
+  [
+   0.03,
+   1.17,
+   -2.75
+  ],
+  [
+   0.03,
+   1.17,
+   2.75
+  ],
+  [
+   0.03,
+   1.17,
+   -2.0
+  ],
+  [
+   0.03,
+   1.17,
+   2.0
+  ]
+ ],
+ "racks_": "Six hooks under the wings, outer pair first, left then right: where the top of what hangs there is (each load's own 'hang' says how far its middle is below).",
+ "bay": {
+  "at": [
+   -0.75,
+   1.455,
+   0
+  ],
+  "_": "The cradle in the belly: where the top of the big bomb is. Doors open before it goes."
+ },
+ "clinker_at": [
+  -4.55,
+  1.35,
+  0
+ ],
+ "crew": [
+  {
+   "at": [
+    2.62,
+    1.42,
+    -0.0
+   ],
+   "face": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "seat": 0.43,
+   "_": "the pilot: the floor under his seat; seat: the cushion's height over it"
+  },
+  {
+   "at": [
+    1.46,
+    1.5,
+    -0.0
+   ],
+   "face": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "seat": 0.43,
+   "_": "the gunner, behind him"
+  }
+ ],
+ "exhaust": [
+  [
+   -3.98,
+   3.0,
+   0
+  ]
+ ],
+ "exhaust_dir": [
+  -1.0,
+  0.0,
+  0.0
+ ],
+ "intake": [
+  0.35,
+  3.0,
+  0
+ ],
+ "smoke": {
+  "at": [
+   -2.6,
+   3.2,
+   0
+  ],
+  "_": "black smoke when it is hurt"
+ },
+ "lamps": {
+  "nose": [
+   5.62,
+   1.4,
+   0
+  ],
+  "tip_l": [
+   0.86,
+   1.86,
+   -5.17
+  ],
+  "tip_r": [
+   0.86,
+   1.86,
+   5.17
+  ],
+  "tail_l": [
+   -5.98,
+   3.5,
+   -2.12
+  ],
+  "tail_r": [
+   -5.98,
+   3.5,
+   2.12
+  ]
+ },
+ "contacts": [
+  [
+   -0.42,
+   0,
+   -1.3
+  ],
+  [
+   -0.42,
+   0,
+   1.3
+  ],
+  [
+   4.55,
+   0,
+   0
+  ]
+ ],
+ "belly": 0.8,
+ "variants": {
+  "repaired": "sparrow_hull",
+  "damaged": "sparrow_hull_damaged",
+  "wreck": "sparrow_wreck"
+ },
+ "bands": {
+  "damaged": "the craft's own health share in the rules (craft.json)",
+  "wreck": "lost: drawn where it came down"
+ },
+ "thrown": [
+  "debris_sparrow_wing",
+  "debris_sparrow_engine"
+ ],
+ "collision": [
+  {
+   "node": "Hull",
+   "centre": [
+    0,
+    1.75,
+    0
+   ],
+   "half": [
+    5.8,
+    0.8,
+    0.9
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "node": "Hull",
+   "centre": [
+    -0.05,
+    1.6,
+    0
+   ],
+   "half": [
+    1.3,
+    0.25,
+    5.25
+   ],
+   "rotation": [
+    0,
+    0,
+    0,
+    1
+   ]
+  }
+ ],
+ "triangles": {
+  "debris_sparrow_engine": [
+   1627,
+   435
+  ],
+  "debris_sparrow_wing": [
+   1210,
+   436
+  ],
+  "sparrow_brake_l": [
+   626,
+   115,
+   23
+  ],
+  "sparrow_brake_r": [
+   626,
+   115,
+   23
+  ],
+  "sparrow_clinker": [
+   82,
+   38
+  ],
+  "sparrow_door_l": [
+   245,
+   96,
+   22
+  ],
+  "sparrow_door_r": [
+   245,
+   96,
+   22
+  ],
+  "sparrow_flap_l": [
+   68
+  ],
+  "sparrow_flap_r": [
+   68
+  ],
+  "sparrow_glass": [
+   60
+  ],
+  "sparrow_hull": [
+   13046,
+   5043,
+   716
+  ],
+  "sparrow_hull_damaged": [
+   7759,
+   3878,
+   895
+  ],
+  "sparrow_leg": [
+   642,
+   252,
+   47
+  ],
+  "sparrow_wheel": [
+   1372,
+   270,
+   48
+  ],
+  "sparrow_wreck": [
+   7759,
+   3879,
+   764
+  ]
+ }
+}

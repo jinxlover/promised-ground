@@ -305,7 +305,7 @@ def _lineup(b, sc):
         b.ak.bring(name, at=(x * 1.02, 0.0, z), rot=(0, 0, 0))
         x += w * 0.25
     b.sun(-70)
-    b.camera((1.9, -6.0, 3.0), (-0.12, 0.0, 0.10), 52)
+    b.camera((1.9, -6.0, 3.0), (-0.02, 0.0, 0.10), 45)
 
 
 def _close(b, sc):

@@ -479,8 +479,8 @@ def _rockets(b):
 
 def _hero(b, sc):
     b.stand("billygoat", dict(SPIN))
-    b.man((4.3, 3.2, 0), -150)
-    b.camera((11.5, 9.0, 3.0), (0.2, 0.3, 1.75), 48)
+    b.man((5.9, 1.2, 0), -60)
+    b.camera((11.5, 9.0, 3.0), (0.5, 0.2, 1.7), 45)
 
 
 def _side(b, sc):
