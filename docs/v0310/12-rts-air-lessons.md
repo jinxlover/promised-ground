@@ -1,5 +1,7 @@
 # 12. How other strategy games give the player aircraft, and what went wrong
 
+*A study, kept as it was written. The owner has since named the aircraft: where this says Harrow, Billhook and Dray, read Sparrow, Billygoat and Lifter Mach 1.*
+
 Research only, 12 December 2026. Other games are named here as notes; never in anything a player sees, and nothing of theirs is copied.
 
 **How sure is each fact?**

@@ -23,6 +23,13 @@ For every agent on every PC. The owner, 12 December 2026: *"always along the way
 - **Offline only:** the F12 panel. Never send thoughts online.
 - **New files the game opens** must be listed in `tools/release_needs.txt`, or the publish script can't notice they are missing. `assets/volumes` is not in git: the share has it.
 
+- **Online, an aircraft is named by a number that is never used again,** not by its place in the list: a late order must not reach the next aircraft in that place (`docs/ONLINE.md` 16.1).
+- **The highest `Dir` of an order depends on its kind** (16.2). A new order that needs more than 3 is dropped without a word until it is named there.
+
+## Traps in the docs
+- `docs/design/FACTORY_TABLES.md`, `RESEARCH_TABLES.md`, `data/recipes.json` and `data/research.json` are made by `data/build_recipes.py`, then `data/build_research.py`. Change the script and run both.
+- Reason lines in `GAME_BIBLE.md` section 8 for v0.3.10: 8.55 aircraft, 8.56 Rocket bug, 8.57 strip and hangar, 8.58 the list of every model. The next free one is 8.59.
+
 ## How to check without breaking the owner's rules
 - Build: `dotnet build Dirtside.sln -c Release`. On v0.3.9 a full build gives 18 old warnings. A part build shows fewer.
 - **One crash check per update**, rules only, after every track is in, 3 minutes at most, then deleted. Set the scenes up directly (fields of men, squads, buildings) and log which really happened: twice a check passed while half its scenes had never come up. Break it on purpose once.

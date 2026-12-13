@@ -1,7 +1,7 @@
 # v0.3.10 plan: human aircraft (third version, every question answered)
 
 12 December 2026. Planning only: nothing in the repo was changed, no war was run. Re-read on `main` at `5fa35370` (v0.3.9, released).
-The first version is `20-aircraft-plan-v1.md`. Studies: `10-what-we-have.md`, `11-strike-craft-study.md`, `12-rts-air-lessons.md`, `13-bugs-and-picture.md`. Where they disagree with this file, this file wins. Where this file disagrees with the owner's words below, **his words win.**
+The first version is not in the repo, and nothing in it counts. Studies: `10-what-we-have.md`, `11-strike-craft-study.md`, `12-rts-air-lessons.md`, `13-bugs-and-picture.md`. Where they disagree with this file, this file wins. Where this file disagrees with the owner's words below, **his words win.**
 **(answers)** marks what the owner's second set of answers changed the same evening: crews die, no standing strikes, the medics' Lifter Mach 1 (5.7), the names and the sounds. Nothing in this plan waits for an answer any more.
 The order: *"plan the next version around releasing aircraft for humans look at the helldivers strike craft and call ins"*. The soldiers' comments are the other half of this version and have their own plan, `21-comments-plan.md`.
 **Every number is a first number, lives in `data/` with a settings line, and belongs to the owner.** Re-check every file and line before editing.
@@ -50,8 +50,8 @@ The order: *"plan the next version around releasing aircraft for humans look at 
 | **Billygoat** (gunship) | Stays over men and shoots down at what is near them | Nothing of ours fires from above, where a Shield bug's armour is 3.2 and not 5.3 |
 | **Lifter Mach 1** (lifter) | Moves men, wounded and ammunition over ground you don't hold | The CX-12 needs a way through, and drops from orbit only go down |
 
-- The names are the owner's and replace Harrow, Billhook and Dray everywhere: `GAME_BIBLE.md` 5.3 and 8.7, `DESIGN.md:482` and `:582`, icons, files. Shown in full: "Lifter Mach 1", never "Lifter" alone on a button. The bible's "aircraft after farm tools" rule (5.3) gets his change written beside it.
-- Common to all: black plate, white and orange marks, one orange plate on top (our own guns know us by it, 8.7), paint masks from the start, a crew, **coal-dust engines and brown smoke that hangs behind them.** Never the brown of `bible_art/05_aircraft.png`.
+- The names are the owner's and replace the three older farm-tool names everywhere but the studies `10-` to `13-`: `GAME_BIBLE.md` 5.3 and 8.7, `DESIGN.md:482` and `:582`, icons, files. Shown in full: "Lifter Mach 1", never "Lifter" alone on a button. The bible's "aircraft after farm tools" rule (5.3) gets his change written beside it.
+- Common to all: black plate, white and orange marks, one orange plate on top (our own guns know us by it, 8.7), paint masks from the start, a crew, **coal-dust engines and brown smoke that hangs behind them.** Never the brown of the old painted sheet of aircraft (`bible_art/05_aircraft.png`, not in the repo).
 - Coal is the reason for much below: fuel carried by labourers, smoke you can see, and a fire hot enough for a bug to feel.
 
 ### 2.1 Sparrow
@@ -741,7 +741,7 @@ As `docs/v039-contract.md`: one pull request a track, merged by its builder on `
 
 **What the crash check walks through** (one small war, 3 minutes): a strip laid half and its builders killed; lengthened; cratered under a rolling Sparrow; a hangar destroyed with one in, one on the apron and one out; a landing with no strip left; four on one line with one lost; a dart whose target is gone, one fooled, one with its Rocket bug dead; a Rocket bug killed with darts up; a Lifter Mach 1 lost with a squad aboard and one with men on the ropes; a passenger dying aboard; a request whose sergeant dies, and one sent after it ended; a Medic team aboard a Lifter Mach 1 that goes for wounded by itself, then: lost with medics and wounded aboard, lost while two medics are out, gone with one left behind, its team split, merged and ordered off in the air, its hospital destroyed on the way, its slot used again by a new aircraft; the wreck list full; Deconstruct refused; save and load in mid-roll, mid-pass, mid-rope and with a dart in the air.
 
-**Which PC:** `30-contract.md`. The basement PC builds the code; the upstairs PC makes the models, pictures, clips and sound, and releases. Mixamo moves neither PC has need the owner to sign in; everything else first. **The owner flies it:** anything that runs the game is a short written request.
+**Which PC:** `docs/v0310-contract.md`. The basement PC builds the code; the upstairs PC makes the models, pictures, clips and sound, and releases. Mixamo moves neither PC has need the owner to sign in; everything else first. **The owner flies it:** anything that runs the game is a short written request.
 
 ---
 

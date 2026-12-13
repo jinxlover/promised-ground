@@ -1,5 +1,7 @@
 # 13. The bugs' answer to aircraft, the picture, and a plane shot down
 
+*A study, kept as it was written. The owner has since named the aircraft: where this says Harrow, Billhook and Dray, read Sparrow, Billygoat and Lifter Mach 1.*
+
 Planning only, 12 December 2026. Read on `main` at adf23ae5 (v0.3.9). No game, build or test was run: pixel and geometry figures are worked out from the code, and **no frame time below was measured**.
 Line numbers are for `src/...` in the repo. `Sim` = `src/Dirtside.Sim`, `Pic` = `src/Dirtside`. Where another v0310 file owns the planes themselves (names, pads, calls), it wins; this file says what the bugs and the picture need from it. Every number marked (first) goes in `data/` with a settings line and is the owner's.
 

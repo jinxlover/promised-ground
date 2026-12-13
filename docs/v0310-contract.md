@@ -35,7 +35,7 @@ An answer adds to the job. It never replaces the rest of it.
 | `16-sound-pipeline.md` | Mixer repairs, where each of the 88 sounds comes from, the checks |
 | `10-` to `15-` | The studies behind them |
 
-**What wins, in order:** the owner's newest words; this page; `soldier-lines.md` for what a man says; plans 20 and 21, third version; 16 for how a sound is made; the studies. Version 1 of plan 20 is not in the repo: nothing in it counts.
+**What wins, in order:** the owner's newest words; this page; `soldier-lines.md` for what a man says; plans 20 and 21, third version; 16 for how a sound is made; `docs/ONLINE.md` section 16 for what travels online (orders, fields, ids); the studies. Version 1 of plan 20 is not in the repo: nothing in it counts.
 
 ## Order of the pull requests
 | Step | Basement | Upstairs, beside it |

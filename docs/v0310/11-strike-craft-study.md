@@ -1,5 +1,7 @@
 # Strike craft and call-ins: how Helldivers 2 does it, and what fits us
 
+*A study, kept as it was written. The owner has since named the aircraft: where this says Harrow, Billhook and Dray, read Sparrow, Billygoat and Lifter Mach 1.*
+
 12 December 2026. Research only: nothing built, nothing run. Reference for agents. **Players never see that game's name, and none of its shapes, names, input codes, lines or sounds are copied.**
 
 **How sure each fact is.** [W] the community wiki (its newest numbers are December 2026, but it marks some pages "possibly outdated"). [P] press. [F] player forums, so opinion. [?] my own knowledge of the game, no source found. Numbers below are from [W] unless marked. Links are at the end.
