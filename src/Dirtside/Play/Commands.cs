@@ -459,13 +459,13 @@ public sealed partial class Commands : IPlayPart
         var k = ManAt(body); if (k >= 0) { RemoveManAt(k); return; } ToMen(c); if (!AddMan(body, group)) Say($"{_men.Length} men at most");
     }
 
-    /// <summary>Men are added while whole riflemen or Engineers squads are in hand: those squads turn into their men.</summary>
+    /// <summary>Men are added while whole riflemen or Engineers squads are in hand: those squads turn into their men, also the men inside an aircraft: he took that squad on purpose, and one left out here would stay whole in the hand.</summary>
     private void ToMen(PlayContext c)
     {
         var n = 0; foreach (var g in _chosen) if (n < _convert.Length && ManKind(g) && !Partial(g)) _convert[n++] = g; if (n == 0) return;
         foreach (ref readonly var b in c.Battle.Bodies)
         {
-            if (b.Side != Side.Humans || (b.Act == Act.Dead || b.Downed) || b.Broken || InCraft(b)) continue; var g = c.Battle.GroupOf(b.Id); if (Array.IndexOf(_convert, g, 0, n) < 0) continue; if (!AddMan(b.Id, g)) break;
+            if (b.Side != Side.Humans || (b.Act == Act.Dead || b.Downed) || b.Broken) continue; var g = c.Battle.GroupOf(b.Id); if (Array.IndexOf(_convert, g, 0, n) < 0) continue; if (!AddMan(b.Id, g)) break;
         }
     }
 
