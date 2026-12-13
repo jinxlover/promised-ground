@@ -4,11 +4,30 @@ using Dirtside.Assets;
 
 namespace Dirtside.Audio;
 
-/// <summary>A category's level (dB), its zoom curve (extra dB zoomed all the way out) and whether its sounds have a place.</summary>
-public readonly record struct CategoryLevel(float Db, float WideZoomDb, bool Positional);
+/// <summary>A category's level (dB), its zoom curve (extra dB zoomed all the way out), whether its sounds have a place, and (v0.3.10) what its sounds use when
+/// their own row says nothing: where near turns to far (metres), the limiter they go through and the most their pitch may vary (semitones).</summary>
+public readonly record struct CategoryLevel(float Db, float WideZoomDb, bool Positional, float NearEnd = 35, float FarFull = 140, LimitGroup Limit = LimitGroup.Rest, float MostPitch = 12);
+
+/// <summary>v0.3.10: how the ears place a sound (data/audio.json "ears"): where near turns to far for a sound that says nothing of its own (metres), how far to one side
+/// a sound square to one side goes (0..1), the metres within which that goes evenly through the middle, the far takes' level (dB), and the lowest and
+/// highest pitch something moving may reach as it goes and comes (1 = as recorded).</summary>
+public sealed record EarsData(float NearEnd, float FarFull, float PanWide, float PanNear, float FarDb, float PitchLeast, float PitchMost);
+
+/// <summary>v0.3.10: recorded passes (data/audio.json "passes"): seconds one fades over when its craft turns away, is hit, or it joins late; how far off (seconds) the craft's
+/// nearest moment may slip before it counts as turned away; the game speed from which none are played; and seconds before and after the nearest moment the battle steps back.</summary>
+public sealed record PassData(float Fade, float Turned, float MostRate, float DuckAround);
 
 /// <summary>The ducking bus: a big blast near the ears pushes the target categories down for a moment (data/audio.json "duck").</summary>
 public sealed record DuckData(float TriggerKg, float Within, float Db, float Attack, float Hold, float Release, string[] Targets);
+
+/// <summary>v0.3.10: a call on the radio (a sound with "stepBack"): everything but the bursts goes down by Db over Attack seconds, stays so for Hold, comes back over Release (data/audio.json "radio").</summary>
+public sealed record RadioData(float Db, float Attack, float Hold, float Release);
+
+/// <summary>v0.3.10: the four limiters (data/audio.json "limiters"): one for each <see cref="LimitGroup"/>, and the last over their sum, the interface and the music.</summary>
+public sealed record LimitersData(LimiterData Bursts, LimiterData Guns, LimiterData Rest, LimiterData Last)
+{
+    public LimiterData Of(LimitGroup g) => g switch { LimitGroup.Bursts => Bursts, LimitGroup.Guns => Guns, _ => Rest };
+}
 
 /// <summary>The numbers the bug sounds use (data/audio.json "swarm"); the sounds track reads them.</summary>
 public sealed record SwarmData(int Grid, float ChitterPerSecond, float ChitterWithin, float ChitterMaxZoom, int DeathsPerTick, int MassDeathCount);
@@ -115,8 +134,12 @@ public sealed class AudioData
     public float Rarity { get; private init; }
     /// <summary>A group's next take is never one of its last this many (fewer when the group has fewer takes).</summary>
     public int NoRepeat { get; private init; }
+    public required EarsData Ears { get; init; }
+    public required PassData Passes { get; init; }
     public IReadOnlyDictionary<SoundCategory, CategoryLevel> Categories { get; private init; } = new Dictionary<SoundCategory, CategoryLevel>();
     public required DuckData Duck { get; init; }
+    public required RadioData Radio { get; init; }
+    public required LimitersData Limiters { get; init; }
     public required SwarmData Swarm { get; init; }
     /// <summary>The live game's sounds by name (rifle, blast_155, wind ...).</summary>
     public IReadOnlyDictionary<string, SoundDef> Sounds { get; private init; } = new Dictionary<string, SoundDef>();
@@ -176,7 +199,10 @@ public sealed class AudioData
         {
             var p = new Reader(from);
             var root = p.Object(doc.RootElement, "the file");
-            var cats = new Dictionary<SoundCategory, CategoryLevel>();
+            var ej = p.Child(root, "ears", "the file");
+            var ears = new EarsData(p.Number(ej, "nearEnd", "ears", 35, 0), p.Number(ej, "farFull", "ears", 140, 1), p.Number(ej, "panWide", "ears", 0.85f, 0, 1), p.Number(ej, "panNear", "ears", 2, 0.01f), p.Number(ej, "farDb", "ears", 0, -40, 6),
+                p.Number(ej, "pitchLeast", "ears", 0.7f, 0.1f, 1), p.Number(ej, "pitchMost", "ears", 1.5f, 1, 4));
+            var cats = new Dictionary<SoundCategory, CategoryLevel>(); p.Categories = cats;
             var catsJson = p.Child(root, "categories", "the file");
             var music = p.Child(root, "music", "the file");
             var musicDb = p.Number(music, "musicDb", "music", -14, -80, 12);
@@ -186,10 +212,16 @@ public sealed class AudioData
                 // The music's level is one number, music.musicDb (a "music" row here would be a second one that does nothing).
                 if (c == SoundCategory.Music && !catsJson.TryGetProperty(name, out _)) { cats[c] = new CategoryLevel(musicDb, 0, false); continue; }
                 var row = p.Child(catsJson, name, "categories");
-                cats[c] = new CategoryLevel(p.Number(row, "db", $"category {name}"), p.Number(row, "wideZoomDb", $"category {name}", 0), p.Bool(row, "positional", true));
+                cats[c] = new CategoryLevel(p.Number(row, "db", $"category {name}"), p.Number(row, "wideZoomDb", $"category {name}", 0), p.Bool(row, "positional", true),
+                    p.Number(row, "nearEnd", $"category {name}", ears.NearEnd, 0), p.Number(row, "farFull", $"category {name}", ears.FarFull, 1),
+                    p.Limit(row, $"category {name}", LimitGroup.Rest), p.Number(row, "mostPitch", $"category {name}", 12, 0, 12));
             }
             var voices = p.Child(root, "voices", "the file");
             var duck = p.Child(root, "duck", "the file");
+            var radio = p.Child(root, "radio", "the file");
+            var limiters = p.Child(root, "limiters", "the file");
+            var passes = p.Child(root, "passes", "the file");
+            LimiterData Limiter(string n) { var e = p.Child(limiters, n, "limiters"); var where = $"limiters {n}"; return new LimiterData(p.Number(e, "ceiling", where, null, -40, 0), p.Number(e, "knee", where, 0, 0, 24), p.Number(e, "release", where, 0.25f, 0.005f, 5)); }
             var swarm = p.Child(root, "swarm", "the file");
             var sounds = new Dictionary<string, SoundDef>();
             foreach (var s in p.Child(root, "sounds", "the file").EnumerateObject())
@@ -265,9 +297,13 @@ public sealed class AudioData
                 MergeWithin = p.Number(voices, "mergeWithin", "voices", 0.12f, 0, 2), MergeMetres = p.Number(voices, "mergeMetres", "voices", 4, 0, 1000),
                 MergeShare = p.Number(voices, "mergeShare", "voices", 0.08f, 0, 1), MergeMostDb = p.Number(voices, "mergeMostDb", "voices", 6, 0, 24), Rarity = p.Number(voices, "rarity", "voices", 0.5f, 0, 10),
                 NoRepeat = (int)p.Number(root, "noRepeat", "the file", 2, 0, 16),
+                Ears = ears,
+                Passes = new PassData(p.Number(passes, "fade", "passes", 0.3f, 0.01f), p.Number(passes, "turned", "passes", 0.5f, 0.01f), p.Number(passes, "mostRate", "passes", 4, 0.1f), p.Number(passes, "duckAround", "passes", 1, 0)),
                 Categories = cats,
                 Duck = new DuckData(p.Number(duck, "triggerKg", "duck"), p.Number(duck, "within", "duck", min: 0), p.Number(duck, "db", "duck", max: 0),
                     p.Number(duck, "attack", "duck", min: 0.001f), p.Number(duck, "hold", "duck", min: 0), p.Number(duck, "release", "duck", min: 0.01f), p.Targets(duck)),
+                Radio = new RadioData(p.Number(radio, "db", "radio", max: 0), p.Number(radio, "attack", "radio", min: 0.001f), p.Number(radio, "hold", "radio", min: 0), p.Number(radio, "release", "radio", min: 0.01f)),
+                Limiters = new LimitersData(Limiter("bursts"), Limiter("guns"), Limiter("rest"), Limiter("last")),
                 Swarm = new SwarmData((int)p.Number(swarm, "grid", "swarm"), p.Number(swarm, "chitterPerSecond", "swarm"), p.Number(swarm, "chitterWithin", "swarm"),
                     p.Number(swarm, "chitterMaxZoom", "swarm"), (int)p.Number(swarm, "deathsPerTick", "swarm"), (int)p.Number(swarm, "massDeathCount", "swarm")),
                 Sounds = sounds,
@@ -286,6 +322,9 @@ public sealed class AudioData
     /// <summary>Reads values with messages that say where the mistake is.</summary>
     private sealed class Reader(string from)
     {
+        /// <summary>The categories, read before any sound: a sound's row takes from its category what it doesn't say.</summary>
+        public Dictionary<SoundCategory, CategoryLevel> Categories = [];
+
         public AssetException Wrong(string where, string what) => new(from, $"{where}: {what}");
 
         public JsonElement Object(JsonElement e, string where) => e.ValueKind == JsonValueKind.Object ? e : throw Wrong(where, "should be an object { ... }");
@@ -316,6 +355,12 @@ public sealed class AudioData
 
         public string? Maybe(JsonElement e, string name, string where) => e.TryGetProperty(name, out _) ? Text(e, name, where) : null;
 
+        public LimitGroup Limit(JsonElement e, string where, LimitGroup usual)
+        {
+            if (Maybe(e, "limit", where) is not { } name) return usual;
+            return Enum.TryParse<LimitGroup>(name, true, out var g) && Enum.IsDefined(g) ? g : throw Wrong(where, $"\"limit\" is \"{name}\"; it should be one of {string.Join(", ", Enum.GetNames<LimitGroup>()).ToLowerInvariant()}");
+        }
+
         public string[] Targets(JsonElement duck)
         {
             if (!duck.TryGetProperty("targets"u8, out var a) || a.ValueKind != JsonValueKind.Array) throw Wrong("duck", "\"targets\" should be a list of categories");
@@ -343,9 +388,13 @@ public sealed class AudioData
             else near = Text(e, "takes", where);
             var catName = Text(e, "cat", where);
             if (!Enum.TryParse<SoundCategory>(catName, true, out var cat) || !Enum.IsDefined(cat)) throw Wrong(where, $"\"cat\" is \"{catName}\", which is not a category ({string.Join(", ", Enum.GetNames<SoundCategory>()).ToLowerInvariant()})");
+            var usual = Categories[cat];
+            float nearEnd = Number(e, "nearEnd", where, usual.NearEnd, 0), farFull = Number(e, "farFull", where, usual.FarFull, 1);
+            if (farFull <= nearEnd) throw Wrong(where, $"\"farFull\" ({farFull}) should be more than \"nearEnd\" ({nearEnd})");
             return new SoundDef(near, Maybe(e, "far", where), cat, Number(e, "db", where, null, -80, 24), Number(e, "ref", where, 10, 0.1f),
-                Number(e, "pitch", where, 0.68f, 0, 12), Number(e, "vol", where, 1.5f, 0, 24), (int)Number(e, "max", where, 8, 1, 256), Bool(e, "loop", false))
+                MathF.Min(Number(e, "pitch", where, 0.68f, 0, 12), usual.MostPitch), Number(e, "vol", where, 1.5f, 0, 24), (int)Number(e, "max", where, 8, 1, 256), Bool(e, "loop", false))
             {
+                NearEnd = nearEnd, FarFull = farFull, Limit = Limit(e, where, usual.Limit), Pass = Bool(e, "pass", false), StepBack = Bool(e, "stepBack", false),
                 Name = name, Layers = layers, Class = (int)Number(e, "class", where, 2, 0, 4), Fallback = Maybe(e, "fallback", where), FarFallback = Maybe(e, "farFallback", where),
                 Before = Number(e, "before", where, 0, 0), After = Number(e, "after", where, 0, 0), PitchBySpeed = Number(e, "pitchBySpeed", where, 0), FadeOut = Number(e, "fadeOut", where, 0.5f, 0.01f),
                 Cooldown = Number(e, "cooldown", where, 0, 0, 600), TakeCooldown = Number(e, "takeCooldown", where, 0, 0, 600), MustPlay = Bool(e, "mustPlay", false), // v0.3.1 (plan 04)

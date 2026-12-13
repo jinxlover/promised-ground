@@ -86,7 +86,7 @@ public static class AudioRun
 
     static int Mix(MixOptions o)
     {
-        var bank = SoundBank.Load();
+        var bank = SoundBank.Load().Whole();
         var assets = LookTestAssets.Load(events: o.Events);
         var camera = CameraFor(o);
         camera.Ground = assets.Terrain.CameraHeight;
@@ -101,7 +101,7 @@ public static class AudioRun
             FormattableString.Invariant($"listener at ({listener.Position.X:F1}, {listener.Position.Y:F1}, {listener.Position.Z:F1}), zoom {listener.Zoom:F2}, volume {o.Volume:P0}"));
         Console.WriteLine(FormattableString.Invariant(
             $"Audio CPU: {result.CpuSeconds:F2} s for {seconds:F1} s of sound ({result.CpuSeconds / seconds * 1000:F1} ms per second of sound, one thread); bank {bank.Bytes / 1048576.0:F0} MB in memory"));
-        Console.WriteLine(FormattableString.Invariant($"Limiter: lowest gain {result.LimiterMinGain:F3} ({Db.FromGain(result.LimiterMinGain):F1} dB)"));
+        Console.WriteLine($"Limiters, deepest cut: {result.Limits}");
         Console.WriteLine($"Wrote {Path.GetFullPath(o.OutPath)}");
         return 0;
     }
