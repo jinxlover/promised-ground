@@ -46,19 +46,19 @@ public sealed partial class BattleSim
             if (Lined(b)) { if (!ropes && u < MathF.Max(b.HalfWide, 1.2f) + half && v < s.Long / 2 + half) return none; continue; } // a wall, wire, traps, mines, a trench: nothing for skids; a man on a rope chooses his spot between them (RopeFeet)
             if (b.HalfWide <= 0) continue; if (ropes) { if (b.Height > 3.5f && u < b.HalfWide + long2 && v < b.HalfDeep + long2) return none; } /* the hull hangs five metres up */ else if (u < b.HalfWide + half && v < b.HalfDeep + half + (IsHangar(b) ? _d.Hangar.Apron : 0)) return none;
         }
-        if (TreeWithin(x, z, half)) return LiftTrees; if (Underfoot(x, z, half, trip)) return none; if (ropes) return RopeFeet(x, z, ref yaw) ? "" : none;
+        if (TreeWithin(x, z, half)) return LiftTrees; if (Underfoot(x, z, half, trip, ropes)) return none; if (ropes) return RopeFeet(x, z, ref yaw) ? "" : none;
         if (!_g.Fits(new Block("", x, z, 0, half, half, 4), MathF.Max(0.01f, d.Steep), out _)) return none; for (var i = -2; i <= 2; i++) for (var j = -2; j <= 2; j++) if (_g.Dug(x + i * half / 2, z + j * half / 2)) return none; return "";
     }
 
     /// <summary>Somebody of ours would be under it: one who can't walk, whoever he is; or one on his feet who isn't of this trip (those step aside: TripWalks).</summary>
-    private bool Underfoot(float x, float z, float r, int trip)
+    private bool Underfoot(float x, float z, float r, int trip, bool ropes)
     {
         var half = _g.Half; int x1 = HashAxis(x + r, half); for (var cz = HashAxis(z - r, half); cz <= HashAxis(z + r, half); cz++)
             for (var cx = HashAxis(x - r, half); cx <= x1;)
             {
                 var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
                 {
-                    ref readonly var b = ref _b[_hashAt[e].I]; if (!b.Alive || b.Gone || b.Side != Side.Humans || b.Where == WhereIs.Aircraft || Dist(b.X, b.Z, x, z) >= r) continue; if (!b.Able || trip < 0 && (uint)b.Group >= (uint)Infantry) return true;
+                    ref readonly var b = ref _b[_hashAt[e].I]; if (!b.Alive || b.Gone || b.Side != Side.Humans || b.Where == WhereIs.Aircraft || Dist(b.X, b.Z, x, z) >= r) continue; if (!b.Able || trip < 0 && !ropes && (uint)b.Group >= (uint)Infantry) return true; if (ropes) continue; // onto a wall or into a trench where ours stand already: they make room
                     if (trip >= 0 && !((uint)b.Group < (uint)_tripOf.Length && _tripOf[b.Group] == _trips[trip].Number)) return true;
                 }
             }
