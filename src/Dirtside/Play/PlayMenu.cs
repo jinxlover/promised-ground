@@ -86,7 +86,8 @@ public sealed class PlayMenu(PlayApp app)
                     ui.Text("Sound", null, 22); ui.Space(); var ma = app.Settings.MasterVolume * 100; if (ui.Slider("master", "Master", ref ma, 0, 100, "0")) app.SetLevels(ma / 100, app.Settings.InterfaceVolume, app.Settings.AmbienceVolume); ui.Space(4);
                     var v = app.Settings.Volume * 100; if (ui.Slider("volume", "Effects", ref v, 0, 100, "0")) app.SetVolume(v / 100); var mv = app.Settings.MusicVolume * 100; if (ui.Slider("music", "Music", ref mv, 0, 100, "0")) app.SetMusicVolume(mv / 100);
                     var iv = app.Settings.InterfaceVolume * 100; if (ui.Slider("interface", "Interface", ref iv, 0, 100, "0")) app.SetLevels(app.Settings.MasterVolume, iv / 100, app.Settings.AmbienceVolume);
-                    var av = app.Settings.AmbienceVolume * 100; if (ui.Slider("ambience", "Ambience", ref av, 0, 100, "0")) app.SetLevels(app.Settings.MasterVolume, app.Settings.InterfaceVolume, av / 100); ui.Space();
+                    var av = app.Settings.AmbienceVolume * 100; if (ui.Slider("ambience", "Ambience", ref av, 0, 100, "0")) app.SetLevels(app.Settings.MasterVolume, app.Settings.InterfaceVolume, av / 100);
+                    var cv = app.Settings.AircraftVolume * 100; if (ui.Slider("aircraft", "Aircraft", ref cv, 0, 100, "0")) app.SetAircraftVolume(cv / 100); ui.Space(); // v0.3.10 (issue 92)
                     var quiet = app.Settings.QuietBehind; if (ui.Toggle("Quiet when the window is not in front", ref quiet)) app.SetQuietBehind(quiet); break;
                 case Page.Credits:
                     ui.Text("Credits", null, 22); foreach (var l in Credits.Value) if (l == "") ui.Space(); else if (l.StartsWith("# ")) { ui.Space(); ui.Text(l[2..], Ui.Glow); } else ui.Text(l, null, 14); break;

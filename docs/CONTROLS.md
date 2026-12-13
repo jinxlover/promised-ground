@@ -144,7 +144,7 @@ His squad follows when he walks more than 15 m from them. If he falls, you go in
   - **The power view** comes by itself while a power thing is in hand or chosen, or the Power tab is open. **Hold Alt** to see it any time. Each pole's square is tinted by its grid; steam engines say "Grid: 640 of 900 kW".
 - **Sonic fence** (research "sonic fence"): drawn as a line, like a trench. Its thump posts need power from a pole, so run poles along it (Alt shows their squares). The ground line is orange where the fence holds and grey at a gap; a dull cap means no power.
 - **Hide the interface:** F10 unless changed in Menu > Keys (function keys only: F3 to F8, F10).
-- **Menu > Graphics > Gore:** Off, Less or Full (Full at first). **Menu > Sound:** Effects and Music, each its own slider.
+- **Menu > Graphics > Gore:** Off, Less or Full (Full at first). **Menu > Sound:** a slider each for Master, Effects, Music, Interface, Ambience and (v0.3.10) Aircraft: their engines, passes, starts and falls. Their guns and bombs are Effects.
 
 ## 1d. Build 5 (v0.1)
 **Selecting**

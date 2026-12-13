@@ -48,12 +48,14 @@ public sealed partial class BattleSim
 
     private void GiveBay(int k, int h, int b)
     {
-        ref var c = ref _craft[k]; var had = LoseBay(k); _bays[h * 2 + b] = new BaySlot { Craft = c.Number, State = BayState.Out, Fixed = had }; c.Hangar = _hangars[h].Number; c.Bay = (byte)b; if ((!Aloft(c) || c.Aim != CraftAim.Land) && CouldCome(c, _hangars[h])) c.Strip = _hangars[h].Strip; // one that is coming down keeps the strip it booked, one that must fly over the strip it stands at
+        ref var c = ref _craft[k]; var had = LoseBay(k); ref var y = ref _bays[h * 2 + b]; BayLeft(ref y); y.Craft = c.Number; y.State = BayState.Out; y.Fixed = had; c.Hangar = _hangars[h].Number; c.Bay = (byte)b; if ((!Aloft(c) || c.Aim != CraftAim.Land) && CouldCome(c, _hangars[h])) c.Strip = _hangars[h].Strip; // one that is coming down keeps the strip it booked, one that must fly over the strip it stands at
     }
+    /// <summary>Nobody lives in a bay any more: all of it is empty, but its trolleys stand where they were left (v0310-trolley).</summary>
+    private static void BayLeft(ref BaySlot y) => y = new BaySlot { Cart0 = y.Cart0, Cart1 = y.Cart1, Cart2 = y.Cart2, Cart3 = y.Cart3 };
     /// <summary>It has no bay any more. Gives the load the player fixed for it, which goes with it to its next one.</summary>
     private CraftLoad LoseBay(int k)
     {
-        ref var c = ref _craft[k]; var had = CraftLoad.Crew; for (var j = 0; j < _bays.Length; j++) if (_bays[j].Craft == c.Number) { had = _bays[j].Fixed; JobStops(ref _bays[j], HangarOf(j / 2)); _bays[j] = default; } c.Hangar = 0; c.Bay = 0; return had;
+        ref var c = ref _craft[k]; var had = CraftLoad.Crew; for (var j = 0; j < _bays.Length; j++) if (_bays[j].Craft == c.Number) { had = _bays[j].Fixed; JobStops(ref _bays[j], HangarOf(j / 2)); BayLeft(ref _bays[j]); } c.Hangar = 0; c.Bay = 0; return had;
     }
 
     /// <summary>Once a second: who has no bay gets the first free one; whose hangar is coming down, or stands at another strip than the one it landed on, changes if it can; and whoever stands outside with nothing
@@ -252,7 +254,7 @@ public sealed partial class BattleSim
     {
         for (var b = 0; b < 2; b++)
         {
-            ref var y = ref _bays[h * 2 + b]; if (y.Craft == 0) continue; var k = CraftAt(y.Craft); if (k < 0) { y = default; continue; } ref readonly var c = ref _craft[k]; y.Load = Laden(c) ? c.Load : c.Belts > 0 ? CraftLoad.Cannon : CraftLoad.Crew; if (InBay(c, _hangars[h])) continue; // BayWorks says it
+            ref var y = ref _bays[h * 2 + b]; if (y.Craft == 0) continue; var k = CraftAt(y.Craft); if (k < 0) { BayLeft(ref y); continue; } ref readonly var c = ref _craft[k]; y.Load = Laden(c) ? c.Load : c.Belts > 0 ? CraftLoad.Cannon : CraftLoad.Crew; if (InBay(c, _hangars[h])) continue; // BayWorks says it
             y.State = c.Goes == CraftGoes.Beside ? BayState.Ready : Aloft(c) || c.Goes != CraftGoes.Nowhere || c.Doing == CraftDoing.Rolling || c.Task != CraftTask.None ? BayState.Out : BayState.Waiting;
         }
     }

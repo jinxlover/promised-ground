@@ -362,7 +362,7 @@ G, R and SSE numbers are files in the USC Gold, Red and Sunset libraries. File n
 
 **Game speed.** The clock runs faster than the sound. At 2x a pass starts later to match; at 4x and above there are no passes, only loops and bursts.
 
-**Fairness.** A side hears only what it could hear: a hidden anti-air bug's `aabug_idle` never plays to the human player until they have seen it. The rise and launch do play, because they are the warning.
+**Fairness.** A side hears only what it could hear: a hidden anti-air bug's `aabug_idle` never plays to the human player until they have seen it. (wiring, issue 92: was "the rise and launch do play, because they are the warning".) The launch plays, as the warning, whenever our side knows of it: somebody watches, the crew it fires at saw it, or a Mast heard it; unwatched, it is heard at the mark on the map. The rise plays only when it is seen. What nobody of ours knows of is silent.
 
 **The missile and what it says.** It climbs in pitch as it closes on a craft: a player learns "that sound means it's still following" with no words.
 

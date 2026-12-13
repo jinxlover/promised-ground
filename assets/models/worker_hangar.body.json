@@ -1,0 +1,253 @@
+{
+ "height": 1.85,
+ "radius": 0.4,
+ "acts": {
+  "Idle": {
+   "clip": "idle"
+  },
+  "Walk": {
+   "clip": "walk",
+   "speed": 1.403
+  },
+  "Run": {
+   "clip": "run",
+   "speed": 3.53
+  },
+  "Crawl": {
+   "clip": "prone_crawl",
+   "speed": 0.236
+  },
+  "TakeCover": {
+   "clip": "cover"
+  },
+  "Strike": {
+   "clip": "strike"
+  },
+  "Work": {
+   "clip": "work"
+  },
+  "Lift": {
+   "clip": "lift"
+  },
+  "SetDown": {
+   "clip": "set_down"
+  },
+  "Carry": {
+   "clip": "carry_box",
+   "speed": 2.288,
+   "others": [
+    "carry"
+   ]
+  },
+  "TeamCarry": {
+   "clip": "team_carry",
+   "speed": 0.839
+  },
+  "Haul": {
+   "clip": "haul"
+  },
+  "Feed": {
+   "clip": "feed"
+  },
+  "Emerge": {
+   "clip": "emerge"
+  },
+  "Flinch": {
+   "clip": "flinch"
+  },
+  "Wounded": {
+   "clip": "prone"
+  },
+  "Dead": {
+   "clip": "die",
+   "hold": true,
+   "others": [
+    "die_face"
+   ]
+  },
+  "Dig": {
+   "clip": "dig"
+  },
+  "Ride": {
+   "clip": "ride"
+  },
+  "Dragged": {
+   "clip": "dragged"
+  },
+  "OnStretcher": {
+   "clip": "on_stretcher"
+  },
+  "CallMedic": {
+   "clip": "call_medic"
+  },
+  "Pilot": {
+   "clip": "pilot"
+  },
+  "GunSeat": {
+   "clip": "gun_seat"
+  },
+  "DoorGun": {
+   "clip": "door_gun"
+  },
+  "DoorGunFire": {
+   "clip": "door_gun_fire"
+  },
+  "DoorGunLow": {
+   "clip": "door_gun_low"
+  },
+  "DoorGunLowFire": {
+   "clip": "door_gun_low_fire"
+  },
+  "HangBomb": {
+   "clip": "bomb_hang"
+  },
+  "PushTrolley": {
+   "clip": "trolley_push",
+   "speed": 1.362
+  },
+  "TurnWinch": {
+   "clip": "winch"
+  },
+  "PinPlank": {
+   "clip": "plank_pin"
+  },
+  "StretcherHeld": {
+   "clip": "stretcher_held"
+  }
+ },
+ "_": "Written by tools/blender/humans/build_crew.py from worker.body.json (v0.3.10): the labourer with the hangar's things on. The same clips in the same order.",
+ "stowed": [
+  "rifle"
+ ],
+ "parts": [
+  {
+   "name": "rifle",
+   "joints": [
+    "Rifle"
+   ]
+  },
+  {
+   "name": "arm_l",
+   "joints": [
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "LeftHandThumb1",
+    "LeftHandIndex1",
+    "LeftHandIndex2",
+    "LeftArmTwist",
+    "LeftForeArmTwist",
+    "LeftHandThumb2",
+    "LeftHandMiddle1",
+    "LeftHandMiddle2"
+   ]
+  },
+  {
+   "name": "arm_r",
+   "joints": [
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "RightHandThumb1",
+    "RightHandIndex1",
+    "RightHandIndex2",
+    "RightArmTwist",
+    "RightForeArmTwist",
+    "RightHandThumb2",
+    "RightHandMiddle1",
+    "RightHandMiddle2"
+   ]
+  },
+  {
+   "name": "leg_l",
+   "joints": [
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase"
+   ]
+  },
+  {
+   "name": "leg_r",
+   "joints": [
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
+   ]
+  },
+  {
+   "name": "head",
+   "joints": [
+    "Head"
+   ]
+  },
+  {
+   "name": "halves",
+   "joints": [
+    "Hips"
+   ]
+  }
+ ],
+ "sockets": {
+  "muzzle": "Rifle",
+  "load": "Spine2",
+  "head": "Head"
+ },
+ "muzzle": [
+  0,
+  0.66,
+  0.018
+ ],
+ "looks": {
+  "standard": {}
+ },
+ "glow": [
+  0,
+  0,
+  0
+ ],
+ "paint": {
+  "zones": "machine",
+  "bare": [
+   0.07,
+   0.06,
+   0.05
+  ],
+  "rim": [
+   0.42,
+   0.38,
+   0.31
+  ],
+  "own": [
+   0.62,
+   0.6,
+   0.55
+  ]
+ },
+ "extras": [
+  "kneel_aim",
+  "prone_aim",
+  "carry_idle",
+  "carry_idle_sack",
+  "thrown_back",
+  "thrown_forward",
+  "thrown_left",
+  "thrown_right",
+  "thrown_spin",
+  "thrown_skid",
+  "up_from_back",
+  "up_from_stomach",
+  "thrown_charge_left",
+  "thrown_charge_right",
+  "thrown_charge_left_hard",
+  "thrown_charge_right_hard",
+  "thrown_under",
+  "thrown_tip_forward",
+  "thrown_tip_back",
+  "thrown_tip_forward_hard",
+  "thrown_tip_back_hard",
+  "wounded_arm",
+  "wounded_leg"
+ ]
+}

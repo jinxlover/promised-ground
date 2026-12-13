@@ -35,7 +35,7 @@ public sealed partial class BattleData
     /// seconds before it is tried again.</summary>
     public sealed record HumanAirData(int KeepIron = 120, int KeepCopper = 40, int KeepCoal = 60, int KeepSteel = 15, int KeepStone = 60, int KeepFood = 60, int SquadsFirst = 5, int Places = 2, float Out = 80, float OutStep = 40, float HiveSide = 0.5f,
         float LookAgain = 300, int Hangars = 2, int HangarsMost = 3, int HangarPeople = 160, HumanAiPick[]? Craft = null, float MakeEvery = 60, float AfterLoss = 300, float GiveUp = 120, float CallLook = 6, float StrikeEvery = 45, int StrikeLines = 2,
-        int StrikeCrowd = 20, int StrikeLeast = 12, float StrikeSoon = 120, float StrikeApart = 150, int CoverCrowd = 15, float CoverNear = 120, float CoverCalm = 60, float RouteFrom = 600, float RouteTo = 30, float RouteAgain = 120,
+        int StrikeCrowd = 20, int StrikeLeast = 12, float StrikeSoon = 180, float StrikeApart = 150, int CoverCrowd = 15, float CoverNear = 120, float CoverCalm = 60, float RouteFrom = 600, float RouteTo = 30, float RouteAgain = 120,
         int KeepUpCoal = 400, float KeepUpLook = 60, float MedicEvery = 90, int MedicTries = 3, float MedicRests = 900);
 
     public sealed partial record HumanAiData
