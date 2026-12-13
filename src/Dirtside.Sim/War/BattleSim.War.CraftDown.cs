@@ -66,7 +66,7 @@ public sealed partial class BattleSim
     partial void CraftLost(int k, ref bool took)
     {
         took = true; ref var c = ref _craft[k]; if (!Aloft(c)) { GetOut(k); BecomesWreck(k, 0); return; }
-        var a = CraftKindOf(c); c.Doing = CraftDoing.Falling; c.Home = false; c.Firing = false; c.Why = c.Wait = CraftWhy.None; c.Aim = CraftAim.Stay; c.EnginesOut = (byte)((1 << Math.Clamp(a.Engines, 1, 8)) - 1);
+        var a = CraftKindOf(c); c.Doing = CraftDoing.Falling; NoTask(ref c); c.Home = false; c.Firing = false; c.Why = c.Wait = CraftWhy.None; c.Aim = CraftAim.Stay; c.EnginesOut = (byte)((1 << Math.Clamp(a.Engines, 1, 8)) - 1);
         c.Fall = _dice.Chance(_d.Craft.Spirals) ? CraftFall.Spirals : CraftFall.Glides; if (c.Fall == CraftFall.Glides) GlideTo(ref c, a);
     }
 

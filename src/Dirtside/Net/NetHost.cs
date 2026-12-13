@@ -443,11 +443,10 @@ public sealed class NetHost : MatchLink, IOnlineSeat
         w.U8(Sec.Rounds); var at = w.BeginLength(); w.List<RoundView>(_rounds.AsSpan(0, n)); w.EndLength(at);
     }
 
-    /// <summary>v0.3.10 (protocol 9; contract): section Craft: our aircraft, all of them for the ship's guest; for a bug guest those where it watches, without what is aboard. Left out when there is none.</summary>
+    /// <summary>v0.3.10 (protocol 9; contract): section Craft: our aircraft, all of them for the ship's guest; for a bug guest those the rules show him (CraftOut, through the bugs' eyes: how far, and nothing of what is aboard or what it was told). Left out when there is none.</summary>
     private void Aircraft(PackW w)
     {
-        IWar v = War; var got = Fit(v.CopyCraft(_craft), _craft.Length); var n = 0;
-        for (var i = 0; i < got; i++) { if (Far == Side.Humans) _craft[n++] = _craft[i]; else if (v.WatchedAt(_craft[i].ToX, _craft[i].ToZ)) _craft[n++] = _craft[i] with { Boxes = 0, Medics = -1, Wounded = 0 }; }
+        IWar v = War; var n = Fit(v.CopyCraft(_craft), _craft.Length);
         if (n == 0) return; w.U8(Sec.Craft); var at = w.BeginLength(); w.List<CraftView>(_craft.AsSpan(0, n)); w.EndLength(at);
     }
 

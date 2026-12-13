@@ -7,9 +7,6 @@ namespace Dirtside.Sim.Battle;
 /// hangs if it can. Land: one that rolls comes down along Aim to AimTo and stops at AimTo; one that doesn't comes straight down at Aim. Kept in saves: append only.</summary>
 internal enum CraftAim : byte { Stay, Taxi, Roll, Go, Circle, Hover, Land }
 
-/// <summary>Why an aircraft goes home, or waits before it lands (<see cref="BattleSim.CraftWord"/>). Kept in saves: append only.</summary>
-internal enum CraftWhy : byte { None, Told, Spent, Hit, Unseen, BugsGone, OursThere, RocketBug, StripCut, StripBusy, NoStrip, NoWayIn, SetDown }
-
 // v0.3.10 (v0310-craft, issue 75): the aircraft in the rules: raised, hurt, lost, sent home and why, and the men aboard. How one flies: BattleSim.War.CraftFly.cs. Plan 20, sections 2 and 7.1.
 // For the tracks that come after. All of it on the one thread of StepWar, unless it says otherwise:
 //   RaiseCraft, HurtCraft, HomeCraft, BoardCraft, AlightCraft, AboardCraft                   here
@@ -73,7 +70,13 @@ public sealed partial class BattleSim
     // ---- Home
 
     /// <summary>It goes home, and why (the first reason stays until it flies again). Whoever keeps it busy (a line, a circle, a trip) looks at <see cref="CraftSlot.Home"/> and lets go.</summary>
-    private void HomeCraft(int k, CraftWhy why) { if ((uint)k >= (uint)_craft.Length) return; ref var c = ref _craft[k]; if (c.Number == 0 || !Aloft(c) || c.Home) return; c.Why = why; c.Home = true; c.Firing = false; }
+    private void HomeCraft(int k, CraftWhy why) { if ((uint)k >= (uint)_craft.Length) return; ref var c = ref _craft[k]; if (c.Number == 0 || !Aloft(c) || c.Home) return; c.Why = why; c.Home = true; c.Firing = false; NoTask(ref c); }
+    /// <summary>Its task is over: nothing of it is shown any more (issue 102).</summary>
+    private static void NoTask(ref CraftSlot c) { c.Task = CraftTask.None; c.TaskX = c.TaskZ = c.TaskToX = c.TaskToZ = c.TaskReach = 0; c.TaskSquad1 = c.Call = 0; c.Ropes = false; }
+    partial void CraftClears(KeptBy what, int at, int from)
+    {
+        if (what == KeptBy.Squad) for (var k = 0; k < _craft.Length; k++) if (_craft[k].TaskSquad1 == at + 1) NoTask(ref _craft[k]); // the squad it circled over is gone: the next one in that place never asked for it
+    }
 
     /// <summary>Each tick of the way home: down as soon as it may; until then it circles where it would come down, and Wait says why.</summary>
     private void HomeStep(int k)
@@ -108,7 +111,7 @@ public sealed partial class BattleSim
     private void LetStripGo(in CraftSlot c) { for (var s = 0; s < _strips.Length; s++) if (_strips[s].Rolls != 0 && _strips[s].Rolls == c.Number) _strips[s].Rolls = 0; }
 
     /// <summary>The player's words for a reason ("": none).</summary>
-    internal static string CraftWord(CraftWhy why) => why switch
+    public static string CraftWord(CraftWhy why) => why switch
     {
         CraftWhy.Told => "Called home", CraftWhy.Spent => "Nothing left to drop", CraftWhy.Hit => "Hit, going home", CraftWhy.Unseen => "Nobody could see it", CraftWhy.BugsGone => "Bugs gone", CraftWhy.OursThere => "Ours were there",
         CraftWhy.RocketBug => "Rocket bug", CraftWhy.StripCut => "Strip cut", CraftWhy.StripBusy => "Waiting to land", CraftWhy.NoStrip => "No strip", CraftWhy.NoWayIn => "Too near the edge", CraftWhy.SetDown => "Hit, setting down", _ => ""
@@ -161,7 +164,8 @@ public sealed partial class BattleSim
         for (var k = 0; k < _craft.Length && n < into.Length; k++)
         {
             ref readonly var c = ref _craft[k]; if (c.Number == 0 || BugEyes && !WatchedAt(c.X, c.Z)) continue; var wounded = 0; if (c.Medics > 0 && !BugEyes) AboardCraft(c.Number, out wounded); var health = Math.Clamp(c.Hp / MathF.Max(1, CraftKindOf(c).Health), 0, 1);
-            into[n++] = new CraftView(c.Number, c.Kind, c.WasX, c.WasY, c.WasZ, c.X, c.Y, c.Z, c.Speed, c.Yaw, c.Nose, c.Roll, c.Doing, health, c.EnginesOut, c.Wheels, c.Doors, c.Firing, c.Load, BugEyes ? 0 : c.Boxes, BugEyes ? -1 : c.Medics - 1, wounded);
+            into[n++] = new CraftView(c.Number, c.Kind, c.WasX, c.WasY, c.WasZ, c.X, c.Y, c.Z, c.Speed, c.Yaw, c.Nose, c.Roll, c.Doing, health, c.EnginesOut, c.Wheels, c.Doors, c.Firing, GunYaw: c.GunYaw, GunPitch: c.GunPitch);
+            if (!BugEyes) into[n - 1] = into[n - 1] with { Load = c.Load, Boxes = c.Boxes, Medics = c.Medics - 1, Wounded = wounded, Task = c.Task, TaskX = c.TaskX, TaskZ = c.TaskZ, TaskToX = c.TaskToX, TaskToZ = c.TaskToZ, TaskReach = c.TaskReach, TaskGroup = c.TaskSquad1 - 1, Call = c.Call, Ropes = c.Ropes, Why = c.Wait != CraftWhy.None ? c.Wait : c.Why }; /* issue 102: the bugs are told nothing of what it carries or was told */
         }
     }
 

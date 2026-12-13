@@ -22,7 +22,7 @@ An aircraft is hurt, sets down, or is lost. Plan: `docs/v0310/20-aircraft-plan.m
 
 ## For the tracks that come after
 - **picture:** `CraftDoing.Falling` is set while it falls, with Yaw, Nose and Roll. **`Burning` is never set:** from the strike on it is a `WreckView` (`Sparrow`, `Billygoat`, `LifterMach1`; `Lies` 1 for one that spiralled in), with a Fire happening. `EnginesOut` is the black smoke.
-- **hangar:** `EnginesOut` is never put back here: mending must set it to 0. A wreck gives back iron by the hangar's recipes (`sparrow`, `billygoat`, `lifter_mach_1`): until they exist it gives none. One that set down in the field stands there with `Doing` Landed, and `CraftCame` is called.
+- **hangar:** `EnginesOut` is never put back here: mending must set it to 0. A wreck gives back iron by the hangar's `makes` rows in `war.json` (`sparrow`, `billygoat`, `lifter_mach_1`): until they exist it gives none. One that set down in the field stands there with `Doing` Landed, and `CraftCame` is called.
 - **strike:** what hangs goes up as `CraftBomb` or `CraftBigBomb` with its kg as the size, so `CraftBlast` should honour the size it is given. Set `Load` to `Crew` when the last pass is flown, or an empty aircraft goes up as a full one.
 - **Rocket bug:** the plan's table by first, second and third dart (6.1) is yours. Here health alone decides; `CraftHurt` only ever puts engines out, never lights one again.
 - **cover:** a Billygoat's own rockets don't go up with it: only `Load` does.

@@ -543,6 +543,11 @@ public enum CraftKind : byte { Sparrow, Billygoat, LifterMach1 }
 public enum CraftLoad : byte { Crew, Cannon, Bombs, SmallBombs, FireBombs, Smoke, Rockets, BigBomb, Ship }
 /// <summary>What an aircraft does now. Ropes: it hangs over the spot with the ropes out. Falling: shot down and coming down; Burning: it lies and burns.</summary>
 public enum CraftDoing : byte { Parked, Readying, Taxiing, Rolling, Climbing, Flying, Circling, Attacking, Hovering, Ropes, Landing, Landed, Falling, Burning }
+/// <summary>v0.3.10 (issue 102): what an aircraft was told to do (None: nothing, or it is on its way home). CircleAt: over a place; CircleOver: over a squad (TaskGroup); Wounded: to fetch them;
+/// KeptUp: a Sparrow that circles until it is called. Goes into saves and over the wire: append only.</summary>
+public enum CraftTask : byte { None, Strike, CircleAt, CircleOver, Lift, Route, Wounded, KeptUp }
+/// <summary>Why an aircraft goes home, or waits before it lands (BattleSim.CraftWord has the words). Goes into saves and over the wire: append only.</summary>
+public enum CraftWhy : byte { None, Told, Spent, Hit, Unseen, BugsGone, OursThere, RocketBug, StripCut, StripBusy, NoStrip, NoWayIn, SetDown }
 public enum StripState : byte { Levelling, Laying, Light, Full, Broken }
 public enum BayState : byte { Empty, Building, Ready, Out, Loading, Mending, Waiting }
 public enum AskWhat : byte { Bombs, Smoke, Billygoat, Wounded, Rounds }
@@ -550,9 +555,13 @@ public enum AskState : byte { None, Asking, Sent, Answered, Over }
 
 /// <summary>v0310-craft: one aircraft. X, Y, Z to ToX, ToY, ToZ: its middle at the start and the end of this tick, Y metres above sea level. Yaw: its facing (as PlaceView.Yaw); Nose: raised (radians);
 /// Roll: to its right (radians); Speed m/s; Health 0..1; EnginesOut: a bit for each engine that is out; Wheels, Doors: 0 in or shut, 1 out or open; Boxes: boxes left. Medics: the Medic team
-/// aboard (its group, -1 none); Wounded: how many lie or sit aboard.</summary>
+/// aboard (its group, -1 none); Wounded: how many lie or sit aboard. Task: what it was told to do, at TaskX, TaskZ (to TaskToX, TaskToZ: a line's or a route's other end), TaskReach m round it, over
+/// TaskGroup (-1 none). Call: the Serial of the CallNow it flies (0 none): up to four Sparrows share one. Ropes: they hang out. GunYaw, GunPitch: where its gun points (radians, from its own nose).
+/// Why: why it waits to land, else why it went home. The bugs' side is shown none of Load, Boxes, Medics, Wounded, Task to Ropes, and Why.</summary>
 public readonly record struct CraftView(int Number, CraftKind Kind, float X, float Y, float Z, float ToX, float ToY, float ToZ, float Speed, float Yaw, float Nose, float Roll, CraftDoing Doing, float Health,
-    byte EnginesOut = 0, float Wheels = 1, float Doors = 0, bool Firing = false, CraftLoad Load = CraftLoad.Crew, int Boxes = 0, int Medics = -1, int Wounded = 0);
+    byte EnginesOut = 0, float Wheels = 1, float Doors = 0, bool Firing = false, CraftLoad Load = CraftLoad.Crew, int Boxes = 0, int Medics = -1, int Wounded = 0,
+    CraftTask Task = CraftTask.None, float TaskX = 0, float TaskZ = 0, float TaskToX = 0, float TaskToZ = 0, float TaskReach = 0, int TaskGroup = -1, int Call = 0, bool Ropes = false, float GunYaw = 0, float GunPitch = 0,
+    CraftWhy Why = CraftWhy.None);
 
 /// <summary>v0310-strip: one strip. Number: its building's. X, Z (the home end) to ToX, ToZ, facing Yaw; Height, ToHeight: the levelled ground at the two ends (metres above sea level). Laid, Broken: a
 /// bit for each piece from the home end; Longest: its longest sound run (m). Rolls: the Number of the aircraft that has it now (-1 none); KeepUp: how many Sparrows are kept circling.</summary>

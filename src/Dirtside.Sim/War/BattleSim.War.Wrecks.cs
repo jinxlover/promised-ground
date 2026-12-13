@@ -51,10 +51,11 @@ public sealed partial class BattleSim
         {
             WreckKind.Truck => MakeOf(Made.Transport)?.Iron ?? 0, WreckKind.Plough => MakeOf(Made.Plough)?.Iron ?? 0,
             WreckKind.Sower => RecipeIron("gun_truck"), WreckKind.Ox => RecipeIron("ox"), WreckKind.HowitzerTank => RecipeIron("gun_tank"), WreckKind.Thatch => RecipeIron("thatch") /* v0.3.4 (v034-thatch) */,
-            WreckKind.Sparrow => RecipeIron("sparrow"), WreckKind.Billygoat => RecipeIron("billygoat"), WreckKind.LifterMach1 => RecipeIron("lifter_mach_1"), /* v0.3.10 (contract): the hangar's recipes, by the names in craft.json */ _ => 0,
+            WreckKind.Sparrow => MakeIron("sparrow"), WreckKind.Billygoat => MakeIron("billygoat"), WreckKind.LifterMach1 => MakeIron("lifter_mach_1"), /* v0.3.10: the hangar's makes (war.json makes, not recipes), by the names in craft.json */ _ => 0,
         };
         return (int)MathF.Round(iron * Math.Clamp(kind is WreckKind.Sparrow or WreckKind.Billygoat or WreckKind.LifterMach1 ? _d.Craft.IronBack /* v0.3.10 (contract) */ : _d.Wrecks.IronBack, 0, 1));
     }
+    private int MakeIron(string name) { foreach (var m in _d.Makes) if (m.Name == name) return m.Iron; return 0; }
     private int RecipeIron(string name) { foreach (var r in _d.Recipes) if (r.Name == name) return r.Iron; return 0; }
 
     /// <summary>Build 5 (C11): truck place <paramref name="truck"/> was destroyed (from <see cref="Thrown"/>, after its riders are out). Any vehicle of ours becomes a wreck where it
