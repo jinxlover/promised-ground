@@ -37,7 +37,7 @@ public sealed partial class BattleSim
             if (c.Hp <= 0) { LoseCraft(k); continue; }
             LookOut(k); /* v0310-rocket-bug */ if (c.Home && Aloft(c)) HomeStep(k); FlyCraft(k);
         }
-        if (_tick % ISimView.TicksPerSecond == 13) for (var q = 0; q < Infantry; q++) if (_squads[q].InCraft != 0 && !AnyAboard(_squads[q])) _squads[q].InCraft = 0; // the last of it died, or got off some other way
+        if (_tick % ISimView.TicksPerSecond == 13) for (var q = 0; q < Infantry; q++) if (_squads[q].InCraft != 0 && !AnyAboard(_squads[q], _squads[q].InCraft) /* v0310-lift: a wounded man of it in another one doesn't count */) _squads[q].InCraft = 0; // the last of it died, or got off some other way
     }
 
     // ---- Hurt and lost
@@ -126,7 +126,7 @@ public sealed partial class BattleSim
     private void AlightCraft(int i, float x, float z)
     {
         ref var b = ref _b[i]; if (b.Where != WhereIs.Aircraft) return; OffCraft(ref b); b.VX = b.VZ = 0; b.X = b.LastX = x; b.Z = b.LastZ = z; b.GoX = x; b.GoZ = z; b.SinceMoved = b.Held = 0; if (!b.Down) Do(ref b, Act.Idle);
-        if ((uint)b.Group < (uint)Infantry && !AnyAboard(_squads[b.Group])) _squads[b.Group].InCraft = 0;
+        if ((uint)b.Group < (uint)Infantry && !AnyAboard(_squads[b.Group], _squads[b.Group].InCraft)) _squads[b.Group].InCraft = 0;
     }
 
     private static void OffCraft(ref Body b) { b.Riding = false; b.Where = 0; b.Within = -1; b.Port = -1; }

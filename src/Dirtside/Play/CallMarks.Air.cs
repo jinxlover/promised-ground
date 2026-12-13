@@ -83,7 +83,7 @@ public sealed partial class CallMarks
         if (aim.At is not { } from) return; var g = aim.Ask(war, out var refused); var place = aim.InHand; if (place < 0) return; ref readonly var info = ref aim.Infos[place]; var kind = info.Kind; var lift = kind == CallKind.Lift;
         if (CallAim.Unanswered(g)) { if (aim.Drawn) ui.Line(from, aim.To, White with { W = 0.5f }, 2); else ui.DashedRing(from, MathF.Max(2, c.Camera.ViewWidthMetres / 120), White with { W = 0.5f }, 2, 12); return; } // online: the answer is on its way
         var mark = g.Mark; if (lift) mark = LiftPlace(c, mark.Wide > 0 ? mark.Mid : from, aim.Ropes); var mid = mark.Wide > 0 ? mark.Mid : from; var half = mark.Along * (mark.Shape == MarkShape.Walk ? mark.Deep / 2 : 0); Vector2 a = mid - half, b = mid + half;
-        var rocket = Rockets(ui, war, a, b); var ink = !g.Can ? Grey : rocket ? Amber : Orange; Commands.CallMark(ui, mark, ink, 2.5f, false); if (lift) LiftSign(c, ui, mid, aim.Ropes, ink);
+        var rocket = Rockets(ui, war, a, b); if (lift) for (var k = 0; k < aim.SquadN; k++) rocket |= Rockets(ui, war, aim.SquadsAt[k], aim.SquadsAt[k]); /* v0310-lift: it fetches them there */ var ink = !g.Can ? Grey : rocket ? Amber : Orange; Commands.CallMark(ui, mark, ink, 2.5f, false); if (lift) LiftSign(c, ui, mid, aim.Ropes, ink);
         if (kind == CallKind.Strike)
         {
             if (g.Danger > 0) Commands.CallMark(ui, mark with { Grow = mark.Grow + g.Danger }, Red with { W = g.Ours > 0 ? 0.8f : 0.35f }, 1.5f, true); // how far it is dangerous to ours

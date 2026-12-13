@@ -6,9 +6,14 @@ namespace Dirtside.Sim.Battle;
 // To land: a level square (lifting.square), no water, no tree, no wall, wire, trench or building, nobody lying there, not on a strip or before a hangar, and not where another trip goes. For the ropes: a hole
 // between the trees (lifting.hole) with nothing tall beside it; a wall's step, a trench's floor and a wood are all good: that is what ropes are for. The four ropes' feet are looked at one by one, each way it could
 // turn, as nobody may come down on top of a wall.
+// Several trips to one spot find room side by side if there is any; if not, they have the same place and use it in turn (TripRoom).
 // The nearest place to the one asked for, within lifting.reach. One thread, or a question between two steps. Nothing is made but the lists of trees, once.
 public sealed partial class BattleSim
 {
+    /// <summary>Beside: a place no other trip has, and where nobody of ours stands but this trip's men. InTurn: other trips may have it too, and their aircraft may stand there, as they leave again soon; men on their feet step aside.
+    /// Now: may it come down this moment: no other aircraft stands there, comes down there, hangs there or rises from there.</summary>
+    private enum TripRoom : byte { Beside, InTurn, Now }
+
     private const string LiftNoRoom = "No room to land", LiftTrees = "Trees in the way", LiftNoHole = "No room for ropes";
 
     /// <summary>Trees by square of ILand.TreeCell metres: they come from the seed, so each square is asked once while it is kept here.</summary>
@@ -28,14 +33,18 @@ public sealed partial class BattleSim
     }
 
     /// <summary>Why a Lifter Mach 1 can't come down at x, z, "" when it can; yaw (ropes): the way it must turn. trip: the one that asks (its own men on their feet step aside), -1 none.</summary>
-    private string TripPlaceWhy(float x, float z, bool ropes, int trip, ref float yaw)
+    private string TripPlaceWhy(float x, float z, bool ropes, int trip, TripRoom room, ref float yaw)
     {
         var d = _d.Lifting; var none = ropes ? LiftNoHole : LiftNoRoom; var edge = _g.Half - 20; if (!(MathF.Abs(x) < edge && MathF.Abs(z) < edge)) return CallOffMap; var long2 = LifterRow is { } a ? a.Long / 2 : 7.5f; var half = MathF.Max(2, (ropes ? d.Hole : d.Square) / 2);
-        for (var k = 0; k < _trips.Length; k++) // as many as there are trips, each has its own place
+        if (room == TripRoom.Beside) for (var k = 0; k < _trips.Length; k++) // as many as there are trips, each has its own place
         {
             ref readonly var o = ref _trips[k]; if (k == trip || o.Number == 0) continue; if ((o.Kind == TripKind.Fetch ? o.Stage != TripStage.Back : o.Stage is >= TripStage.Goes and <= TripStage.Unloads) && Dist(o.ToX, o.ToZ, x, z) < long2 * 2 + 3 || o.Stage is TripStage.Comes or TripStage.Lands or TripStage.Boards && Dist(o.FromX, o.FromZ, x, z) < long2 * 2 + 3) return none;
         }
-        for (var k = 0; k < _craft.Length; k++) if (_craft[k].Number != 0 && !Aloft(_craft[k]) && (trip < 0 || _trips[trip].Craft != _craft[k].Number) && Dist(_craft[k].X, _craft[k].Z, x, z) < (CraftKindOf(_craft[k]).Long / 2 + long2) + 1) return none;
+        for (var k = 0; k < _craft.Length; k++)
+        {
+            ref readonly var c = ref _craft[k]; if (c.Number == 0 || trip >= 0 && _trips[trip].Craft == c.Number) continue; if (!Aloft(c)) { if (Dist(c.X, c.Z, x, z) < CraftKindOf(c).Long / 2 + long2 + 1 && (room != TripRoom.InTurn || TripOfCraft(c.Number) < 0)) return none; continue; } if (room != TripRoom.Now) continue;
+            if (c.Doing == CraftDoing.Climbing && Dist(c.X, c.Z, x, z) < long2 * 2 + 3 || (c.Aim == CraftAim.Land && !NeedsRun(CraftKindOf(c)) || HangsLow(c)) && Dist(c.AimX, c.AimZ, x, z) < long2 * 2 + 3) return none;
+        }
         if (!ropes)
         {
             if (WreckAt(x, z, long2)) return none; for (var s = 0; s < _strips.Length; s++) if (_strips[s].Number != 0) { StripFrom(_strips[s], x, z, out var at, out var aside, out var length); if (at > -half - 2 && at < length + half + 2 && MathF.Abs(aside) < HangarLane.Mid + HangarLane.Half + half) return none; } // the strip and its lanes
@@ -46,19 +55,19 @@ public sealed partial class BattleSim
             if (Lined(b)) { if (!ropes && u < MathF.Max(b.HalfWide, 1.2f) + half && v < s.Long / 2 + half) return none; continue; } // a wall, wire, traps, mines, a trench: nothing for skids; a man on a rope chooses his spot between them (RopeFeet)
             if (b.HalfWide <= 0) continue; if (ropes) { if (b.Height > 3.5f && u < b.HalfWide + long2 && v < b.HalfDeep + long2) return none; } /* the hull hangs five metres up */ else if (u < b.HalfWide + half && v < b.HalfDeep + half + (IsHangar(b) ? _d.Hangar.Apron : 0)) return none;
         }
-        if (TreeWithin(x, z, half)) return LiftTrees; if (Underfoot(x, z, half, trip, ropes)) return none; if (ropes) return RopeFeet(x, z, ref yaw) ? "" : none;
+        if (TreeWithin(x, z, half)) return LiftTrees; if (Underfoot(x, z, half, trip, ropes || room != TripRoom.Beside)) return none; if (ropes) return RopeFeet(x, z, ref yaw) ? "" : none;
         if (!_g.Fits(new Block("", x, z, 0, half, half, 4), MathF.Max(0.01f, d.Steep), out _)) return none; for (var i = -2; i <= 2; i++) for (var j = -2; j <= 2; j++) if (_g.Dug(x + i * half / 2, z + j * half / 2)) return none; return "";
     }
 
-    /// <summary>Somebody of ours would be under it: one who can't walk, whoever he is; or one on his feet who isn't of this trip (those step aside: TripWalks).</summary>
-    private bool Underfoot(float x, float z, float r, int trip, bool ropes)
+    /// <summary>Somebody of ours would be under it: one who can't walk, whoever he is; or one on his feet who isn't of this trip. moves: those on their feet make room (under ropes, or by KeepsClear).</summary>
+    private bool Underfoot(float x, float z, float r, int trip, bool moves)
     {
         var half = _g.Half; int x1 = HashAxis(x + r, half); for (var cz = HashAxis(z - r, half); cz <= HashAxis(z + r, half); cz++)
             for (var cx = HashAxis(x - r, half); cx <= x1;)
             {
                 var from = Along(cz, ref cx, x1, out var to); for (var e = from; e < to; e++)
                 {
-                    ref readonly var b = ref _b[_hashAt[e].I]; if (!b.Alive || b.Gone || b.Side != Side.Humans || b.Where == WhereIs.Aircraft || Dist(b.X, b.Z, x, z) >= r) continue; if (!b.Able || trip < 0 && !ropes && (uint)b.Group >= (uint)Infantry) return true; if (ropes) continue; // onto a wall or into a trench where ours stand already: they make room
+                    ref readonly var b = ref _b[_hashAt[e].I]; if (!b.Alive || b.Gone || b.Side != Side.Humans || b.Where == WhereIs.Aircraft || Dist(b.X, b.Z, x, z) >= r) continue; if (!b.Able || trip < 0 && !moves && (uint)b.Group >= (uint)Infantry) return true; if (moves) continue; // onto a wall or into a trench where ours stand already: they make room
                     if (trip >= 0 && !((uint)b.Group < (uint)_tripOf.Length && _tripOf[b.Group] == _trips[trip].Number)) return true;
                 }
             }
@@ -78,13 +87,17 @@ public sealed partial class BattleSim
         return false;
     }
 
-    /// <summary>The nearest good place to x, z, at most reach metres off. False: none, and why at x, z itself.</summary>
+    /// <summary>The nearest good place to x, z, at most reach metres off: one of its own, or else one it has in turn with others. False: none, and why at x, z itself.</summary>
     private bool TripPlace(float x, float z, bool ropes, int trip, float reach, out float px, out float pz, ref float yaw, out string why)
     {
-        px = x; pz = z; why = TripPlaceWhy(x, z, ropes, trip, ref yaw); if (why == "") return true; if (why == CallOffMap) return false; var step = ropes ? 2f : 4f;
+        if (PlaceNear(x, z, ropes, trip, TripRoom.Beside, reach, out px, out pz, ref yaw, out why)) return true; if (why == CallOffMap) return false; var others = trip >= 0; for (var k = 0; k < _trips.Length && !others; k++) others = _trips[k].Number != 0; return others && PlaceNear(x, z, ropes, trip, TripRoom.InTurn, reach, out px, out pz, ref yaw, out why);
+    }
+    private bool PlaceNear(float x, float z, bool ropes, int trip, TripRoom room, float reach, out float px, out float pz, ref float yaw, out string why)
+    {
+        px = x; pz = z; why = TripPlaceWhy(x, z, ropes, trip, room, ref yaw); if (why == "") return true; if (why == CallOffMap) return false; var step = ropes ? 2f : 4f;
         for (var r = step; r <= reach; r += step)
         {
-            var n = Math.Clamp((int)(r * MathF.Tau / (step * 1.5f)), 6, 40); for (var k = 0; k < n; k++) { var a = k * MathF.Tau / n + r; px = x + MathF.Sin(a) * r; pz = z + MathF.Cos(a) * r; if (TripPlaceWhy(px, pz, ropes, trip, ref yaw) == "") { why = ""; return true; } }
+            var n = Math.Clamp((int)(r * MathF.Tau / (step * 1.5f)), 6, 40); for (var k = 0; k < n; k++) { var a = k * MathF.Tau / n + r; px = x + MathF.Sin(a) * r; pz = z + MathF.Cos(a) * r; if (TripPlaceWhy(px, pz, ropes, trip, room, ref yaw) == "") { why = ""; return true; } }
         }
         px = x; pz = z; return false;
     }

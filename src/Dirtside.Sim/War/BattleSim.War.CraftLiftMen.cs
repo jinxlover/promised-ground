@@ -20,8 +20,13 @@ public sealed partial class BattleSim
     private TripMan[] _tripMan = [];
     /// <summary>By squad: the Number of the trip that fetches it, 0 none.</summary>
     private int[] _tripOf = [];
+    /// <summary>By squad of a trip: what it was told while it was aboard. SaysElse: another order, which it does once it is out. SaysAgain: to Lift somewhere else, when it was too late to turn: it is fetched again from where it gets out
+    /// (TripSlot.NextX, NextZ).</summary>
+    private byte[] _tripSays = []; private const byte SaysNothing = 0, SaysElse = 1, SaysAgain = 2;
+    /// <summary>Where a lifter comes down now, or stands: our men keep off it.</summary>
+    [Save.Made("gathered again each tick")] private readonly Vector2[] _padAt = new Vector2[8]; [Save.Made("how many")] private int _padN;
 
-    private void TripSize() { if (_tripMan.Length != FirstBug) _tripMan = new TripMan[FirstBug]; if (_tripOf.Length != _squads.Length) _tripOf = new int[_squads.Length]; }
+    private void TripSize() { if (_tripMan.Length != FirstBug) _tripMan = new TripMan[FirstBug]; if (_tripOf.Length != _squads.Length) _tripOf = new int[_squads.Length]; if (_tripSays.Length != _squads.Length) _tripSays = new byte[_squads.Length]; }
 
     // ---- The aircraft's places, in its own frame: X forward, Y up from its skids, Z to its right
 
@@ -98,16 +103,37 @@ public sealed partial class BattleSim
         var u = b.Act == Act.OnStretcher ? m.U - RackPoles + _d.Medics.Bed : m.U; return MathF.Max(0, HullHigh(c, m.F, m.R, u) - _g.Drawn(b.X, b.Z));
     }
 
-    /// <summary>Man, for one on his feet on the ground whose squad is being fetched: out from under the aircraft while it comes down, then to his place behind the ramp. Those left for the next flight wait where they were to
-    /// be fetched. True: he is at it.</summary>
-    private bool TripWalks(int i, ref Body b, Squad q, ref Task t)
+    /// <summary>Man, for one on his feet on the ground: is his squad being fetched, or does he stand where a lifter comes down? True: he is at it.</summary>
+    private bool TripWalks(int i, ref Body b, Squad q, ref Task t) => (uint)i < (uint)_tripMan.Length && i != _steerI && (Fetched(i, ref b, q, ref t) || _padN > 0 && KeepsClear(ref b, i, q, ref t));
+
+    /// <summary>StepTrips, once a tick: the places where a lifter is about to come down, comes down, or stands.</summary>
+    private void PadsNow()
     {
-        if ((uint)q.I >= (uint)_tripOf.Length || _tripOf[q.I] == 0 || (uint)i >= (uint)_tripMan.Length || _tripMan[i].There || i == _steerI) return false; var n = TripAt(_tripOf[q.I]); if (n < 0) return false; ref readonly var p = ref _trips[n]; var run = _d.Kinds[b.Kind].Run * b.Pace;
-        if (p.Stage == TripStage.Lands)
+        _padN = 0; for (var t = 0; t < _trips.Length && _padN < _padAt.Length; t++)
         {
-            var off = Dist(b.X, b.Z, p.FromX, p.FromZ); var clear = _d.Lifting.Square / 2 + 3; if (off >= clear) { if (p.Runs == 0 || off < clear + 12) return p.Runs > 0 && Waits(ref t, p); return false; } var a = off > 0.2f ? MathF.Atan2(b.X - p.FromX, b.Z - p.FromZ) : b.Slot * 2.4f;
-            GoTo(i, ref b, p.FromX + MathF.Sin(a) * (clear + 1), p.FromZ + MathF.Cos(a) * (clear + 1), -1, run, 0.5f); Do(ref b, Act.Run); b.Job = BodyJob.Boarding; return true;
+            ref readonly var p = ref _trips[t]; if (p.Number == 0 || CraftAt(p.Craft) is not (var k and >= 0)) continue; ref readonly var c = ref _craft[k]; if (!IsLifter(c)) continue; var at = p.Stage is TripStage.Lands or TripStage.Boards ? new Vector2(p.FromX, p.FromZ) : new Vector2(p.ToX, p.ToZ);
+            if (p.Stage is TripStage.Lands or TripStage.Boards or TripStage.Puts or TripStage.Brings or TripStage.Unloads || p.Stage == TripStage.Goes && !p.Ropes) { if (Dist(c.X, c.Z, at.X, at.Y) < (Aloft(c) ? 90 : 5)) _padAt[_padN++] = at; }
         }
+    }
+
+    /// <summary>A soldier, Engineer or medic where a lifter comes down, of whatever squad: he runs out from under it. One whose post lies there waits beside it until it has gone, and fires as ever. So the next flight finds the place
+    /// free where the last one's men have just got out.</summary>
+    private bool KeepsClear(ref Body b, int i, Squad q, ref Task t)
+    {
+        if (q.Trade is not (Trade.Soldiers or Trade.Engineers or Trade.Medics) || q.Enter >= 0 || b.InTrench || t.Duty is Duty.Fetch or Duty.Help or Duty.Build) return false; var clear = _d.Lifting.Square / 2 + 3; float sx = 0, sz = 0; var many = 0; var inside = -1; var post = -1;
+        for (var n = 0; n < _padN; n++) { var at = _padAt[n]; var d = Dist(b.X, b.Z, at.X, at.Y); if (d < clear) inside = n; if (d < clear + 2) { var w = 1 / MathF.Max(1, d * d); sx += (b.X - at.X) * w; sz += (b.Z - at.Y) * w; many++; } if (Dist(t.X, t.Z, at.X, at.Y) < clear) post = n; }
+        if (inside >= 0)
+        {
+            var l = MathF.Sqrt(sx * sx + sz * sz); if (l < 1e-3f) { sx = MathF.Sin(b.Slot * 2.4f); sz = MathF.Cos(b.Slot * 2.4f); l = 1; } var to = many == 1 ? _padAt[inside] + new Vector2(sx, sz) / l * (clear + 1) : new Vector2(b.X + sx / l * 4, b.Z + sz / l * 4); // between two of them: out sideways
+            if ((uint)q.I < (uint)_tripOf.Length && _tripOf[q.I] != 0) b.Job = BodyJob.Boarding; GoTo(i, ref b, to.X, to.Y, -1, _d.Kinds[b.Kind].Run * b.Pace, 0.5f); Do(ref b, b.Climb > 0 ? Act.Emerge : Act.Run); return true;
+        }
+        if (post < 0) return false; var p = _padAt[post]; var off = Dist(b.X, b.Z, p.X, p.Y); if (off < clear + 6) { t.X = b.X; t.Z = b.Z; } else { t.X = p.X + (b.X - p.X) / off * (clear + 2); t.Z = p.Y + (b.Z - p.Y) / off * (clear + 2); } t.Node = -1; return false; // his squad's next thought gives him his post again (Squads)
+    }
+
+    /// <summary>One whose squad is being fetched: to his place behind the ramp when it stands open. Those left for the next flight wait where they were to be fetched.</summary>
+    private bool Fetched(int i, ref Body b, Squad q, ref Task t)
+    {
+        if ((uint)q.I >= (uint)_tripOf.Length || _tripOf[q.I] == 0 || _tripMan[i].There) return false; var n = TripAt(_tripOf[q.I]); if (n < 0) return false; ref readonly var p = ref _trips[n]; if (_tripSays[q.I] != SaysNothing && p.Stage != TripStage.Boards) return false; var run = _d.Kinds[b.Kind].Run * b.Pace;
         if (p.Stage == TripStage.Boards && CraftAt(p.Craft) is var k and >= 0)
         {
             ref readonly var c = ref _craft[k]; var place = 0; for (var o = 0; o < Infantry; o++) { if (_tripOf[o] != p.Number) continue; var sq = _squads[o]; for (var j = sq.First; j < sq.First + sq.Count && !(o == q.I && j >= i); j++) if (CanBoard(j, _b[j])) place++; if (o == q.I) break; }
@@ -186,7 +212,7 @@ public sealed partial class BattleSim
         switch (what)
         {
             case KeptBy.Body: if ((uint)at < (uint)_tripMan.Length) _tripMan[at] = (uint)from < (uint)_tripMan.Length ? _tripMan[from] : default; break;
-            case KeptBy.Squad: if ((uint)at < (uint)_tripOf.Length) { var n = _tripOf[at]; _tripOf[at] = 0; if (TripAt(n) is var t and >= 0 && _trips[t].Squad1 == at + 1) _trips[t].Squad1 = 0; } break;
+            case KeptBy.Squad: if ((uint)at < (uint)_tripOf.Length) { var n = _tripOf[at]; _tripOf[at] = 0; if ((uint)at < (uint)_tripSays.Length) _tripSays[at] = SaysNothing; if (TripAt(n) is var t and >= 0 && _trips[t].Squad1 == at + 1) _trips[t].Squad1 = 0; } break;
             case KeptBy.Craft: break; // a trip names its aircraft by its Number, which is never used again: StepTrips sees that it is gone
         }
     }
