@@ -635,7 +635,7 @@ A `Build` of an airstrip, and ask 0 CanBuild about one, are refused for the far 
 - `Purpose` Airstrip, Hangar. `Made` Craft (war.json `makes`: sparrow, billygoat, lifter_mach_1). `BodyJob` LayingStrip (41), LoadingAircraft (42), Roping (43: in an aircraft's door or on its rope); `Act` PinPlank while planks are pinned, HangBomb, PushTrolley and TurnWinch
   in a hangar. `MakeInfo.Side` Nobody: a row nobody may see yet (war.json `hidden`); it keeps its place, as orders name makes by place.
 - 19 Wrecks: a bug player (here or online) gets only wrecks his bugs have looked at or saw come down (`Wreck.BugSaw`), and goes on seeing those. At the end of `WreckView`: Fell (i64, the tick it was made): one found late doesn't smoke or throw its pieces as a new one.
-- The Places section (4. of the frame's lists) gives a bug guest an airstrip as 42 Strips does: the middle, direction and share of the pieces he has seen, and a Version made from those.
+- Frame section 2 Places gives a bug guest an airstrip as 42 Strips does: the middle, direction and share of the pieces he has seen, and a Version made from those.
 - `WreckKind` Sparrow, Billygoat, LifterMach1. `GroundOpKind` Level (section 11). `BugInfo.Doing` 22 growing (20 feeling was there).
 - **What** of a Shot or a Blast: 22 the cannon (a Billygoat's gun too), 23 a 12 kg bomb, 24 a small bomb, 25 a fire can, 26 a smoke can, 27 a rocket, 28 the big bomb, 29 a dart, 30 clinker. 31 is the next free.
   **An aircraft's rocket is two numbers:** a Shot with What 11 (the Sower's: only 2 and 11 are drawn flying) and a Blast with What 27 (its own harm, and no fire left, as the Sower's 10 leaves).
