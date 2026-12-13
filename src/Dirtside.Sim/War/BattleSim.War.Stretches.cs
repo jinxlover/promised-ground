@@ -93,10 +93,10 @@ public sealed partial class BattleSim
     /// <summary>A stretch of s nobody digs yet (fewer than builders.teamsPerStretch on it), not done: the one nearest x, z. -1: none.</summary>
     private int FreeStretch(Structure s, float x, float z)
     {
-        Pieces(s); var n = StretchCount(s); var per = Math.Max(1, _d.Builders.TeamsPerStretch); var best = -1; var bd = float.MaxValue; var p = new Vector2(x, z); var a0 = LineStart(s); var dir = Along(s);
+        Pieces(s); var n = StretchCount(s); var per = Math.Max(1, _d.Builders.TeamsPerStretch); if (IsStrip(s)) return StripNext(s, per); /* v0310-strip: what opens the most strip first */ var best = -1; var bd = float.MaxValue; var p = new Vector2(x, z); var a0 = LineStart(s); var dir = Along(s);
         for (var k = 0; k < n; k++)
         {
-            if (StretchDone(s, k) || (per == 1 ? s.Claims[k] != 0 : TeamsOn(s, k) >= per)) continue; if (IsStrip(s)) return k; /* v0310-strip: from the home end outward */ var (a, b) = StretchSpan(s, k);
+            if (StretchDone(s, k) || (per == 1 ? s.Claims[k] != 0 : TeamsOn(s, k) >= per)) continue; var (a, b) = StretchSpan(s, k);
             var d = MathF.Min(Vector2.DistanceSquared(a0 + dir * a, p), Vector2.DistanceSquared(a0 + dir * b, p)); if (d < bd) { bd = d; best = k; }
         }
         return best;
@@ -120,7 +120,7 @@ public sealed partial class BattleSim
             return _stretchOf[g] = k;
         }
         var most = Math.Max(1, _d.Builders.HelpersMost); var left = -1f;
-        for (var j = 0; j < n; j++) { if (StretchDone(s, j) || !force && TeamsOn(s, j) >= most) continue; var l = StretchLong(s, j) - s.Got![j]; if (l > left) { left = l; k = j; } }
+        for (var j = 0; j < n; j++) { if (StretchDone(s, j) || StripShut(s, j) /* v0310-strip: bugs stand in it */ || !force && TeamsOn(s, j) >= most) continue; var l = StretchLong(s, j) - s.Got![j]; if (l > left) { left = l; k = j; } }
         return _stretchOf[g] = k;
     }
 

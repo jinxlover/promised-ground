@@ -550,6 +550,9 @@ public enum CraftLoad : byte { Crew, Cannon, Bombs, SmallBombs, FireBombs, Smoke
 /// <summary>What an aircraft does now. Ropes: it hangs over the spot with the ropes out. Falling: shot down and coming down; Burning: it lies and burns.</summary>
 public enum CraftDoing : byte { Parked, Readying, Taxiing, Rolling, Climbing, Flying, Circling, Attacking, Hovering, Ropes, Landing, Landed, Falling, Burning }
 public enum StripState : byte { Levelling, Laying, Light, Full, Broken }
+/// <summary>v0310-strip: what a strip last answered an aircraft. Fine: it may. NoStrip: there is none. Short: not enough of it is laid ("Strip too short"); Cut: holes or lost planks ("Strip cut"). Blocked:
+/// something tall before both ends ("Block in the way"). Bugs, People: on the plate ("Bugs on the strip"). Taken: another aircraft has it.</summary>
+public enum StripSays : byte { Fine, NoStrip, Short, Cut, Blocked, Bugs, People, Taken }
 public enum BayState : byte { Empty, Building, Ready, Out, Loading, Mending, Waiting }
 public enum AskWhat : byte { Bombs, Smoke, Billygoat, Wounded, Rounds }
 public enum AskState : byte { None, Asking, Sent, Answered, Over }
@@ -563,11 +566,13 @@ public readonly record struct CraftView(int Number, CraftKind Kind, float X, flo
 /// <summary>v0310-strip: one strip. Number: its building's. X, Z (the home end) to ToX, ToZ, facing Yaw; Height, ToHeight: the levelled ground at the two ends (metres above sea level). Laid, Broken: a
 /// bit for each piece from the home end; Longest: its longest sound run (m). Rolls: the Number of the aircraft that has it now (-1 none); KeepUp: how many Sparrows are kept circling.
 /// Levelled, Stoned: a bit for each piece whose ground is levelled, whose stone lies. PieceLong: one piece (m). Red: the crossing lamps are red. Work0 to Work3: how far each piece is, a byte
-/// each (<see cref="Piece"/>). The trees on a levelled piece, and 12 m beside it, are gone.</summary>
+/// each (<see cref="Piece"/>). The trees on a levelled piece, and 12 m beside it, are gone. Right, Left: a bit for each piece with a lane beside it on that side (looking from the home end);
+/// RightHoles, LeftHoles: with a hole in it. Says: why no aircraft can use it now (Fine: none asked, or it can).</summary>
 public readonly record struct StripNow(int Number, float X, float Z, float ToX, float ToZ, float Yaw, float Height, float ToHeight, uint Laid, uint Broken, float Longest, StripState State, int Rolls = -1, byte KeepUp = 0,
-    uint Levelled = 0, uint Stoned = 0, float PieceLong = 30, bool Red = false, ulong Work0 = 0, ulong Work1 = 0, ulong Work2 = 0, ulong Work3 = 0)
+    uint Levelled = 0, uint Stoned = 0, float PieceLong = 30, bool Red = false, ulong Work0 = 0, ulong Work1 = 0, ulong Work2 = 0, ulong Work3 = 0,
+    uint Right = 0, uint Left = 0, uint RightHoles = 0, uint LeftHoles = 0, StripSays Says = StripSays.Fine)
 {
-    /// <summary>Piece k from the home end: the stage it is at (0 levelling, 1 stone, 2 planks, 3 laid) and how far that stage is (0..1).</summary>
+    /// <summary>Piece k from the home end: the stage it is at (0 levelling, 1 stone, 2 planks, 3 laid) and how far that stage is (0..1). With its Broken bit set: stage 0, how far its mending is.</summary>
     public (int Stage, float Done) Piece(int k)
     {
         if ((uint)k >= 32) return (0, 0); var b = (int)((k >> 3) switch { 0 => Work0, 1 => Work1, 2 => Work2, _ => Work3 } >> (k & 7) * 8 & 255); return b == 255 ? (3, 1) : (b / 85, b % 85 / 84f);

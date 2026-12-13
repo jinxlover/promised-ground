@@ -39,11 +39,22 @@ public sealed partial class BattleSim
         {
             if (n < first || n >= first + added) { good |= 1u << n; continue; } fresh |= 1u << n; var why = LieWhy(p, n, 0, a.Level / 2, but, out earth[n], out var who); seconds += a.Work + EarthWork(earth[n]);
             if (why == 0) good |= 1u << n; else if (bad == "") { bad = LieWords[why]; by = who; }
+            if (p.AtHome) LaneToo(p, n, but, ref earth[n], ref good, ref bad, ref by); // the lanes it has must reach the new home end
         }
         bool homeOpen = EndOpen(p.A, -p.Dir, out var byHome), farOpen = EndOpen(b, p.Dir, out var byFar); if (bad == "" && !homeOpen && !farOpen) { bad = StripBlocked; by = byFar >= 0 ? byFar : byHome; } // one open end is enough: it is used both ways
         var outside = bad == "" && (p.Slot < 0 || p.AtHome) && !InInfluence(p.A.X, p.A.Y); if (outside) bad = OutsideWords;
         var price = new Cost(a.Iron * added, 0, 0, 0, Stone: a.Stone * added);
         return new StripGuess(bad == "", bad, p.N, fresh, good, sides ? HangarPlaces(p, 1, but) : 0, sides ? HangarPlaces(p, -1, but) : 0, homeOpen, farOpen, p.A.X, p.A.Y, b.X, b.Y, p.H, p.H + p.Rise * p.Long, p.Long, price, seconds, CanPay(Side.Humans, price), by, outside);
+    }
+
+    /// <summary>StripLook, for a new piece n at the home end of a strip with lanes: the ground of each lane it has must do too.</summary>
+    private void LaneToo(in StripPlan p, int n, int but, ref float earth, ref uint good, ref string bad, ref int by)
+    {
+        if (p.Slot < 0) return; var (mid, half) = HangarLane;
+        for (var side = -1; side <= 1; side += 2)
+        {
+            if ((side > 0 ? _strips[p.Slot].Right : _strips[p.Slot].Left) == 0) continue; var why = LieWhy(p, n, side * mid, half, but, out var more, out var who); earth += more; if (why == 0) continue; good &= ~(1u << n); if (bad == "") { bad = LieWords[why]; by = who; }
+        }
     }
 
     private int StripPiecesMost(float piece) => Math.Clamp((int)(_d.Airstrip.Longest / piece + 1e-3f), 1, StripPieces);
@@ -94,6 +105,7 @@ public sealed partial class BattleSim
             var s = w.Buildings[k]; if (s.Number == but || s.Ruin && (!s.Lies || s.Side == Side.Bugs)) continue; var d = KindOf(s); if (d.Does == Purpose.Pile) continue; float hw = MathF.Max(1, d.HalfWide), hd = s.Long > 0 ? s.Long / 2 : MathF.Max(1, d.HalfDeep);
             var far = reach + Gap + MathF.Sqrt(hw * hw + hd * hd); float dx = s.X - m.X, dz = s.Z - m.Y; if (dx * dx + dz * dz > far * far || !BoxesMeet(m.X, m.Y, yaw, half, deep, s.X, s.Z, s.Yaw, hw, hd, Gap)) continue; by = s.Number; return s.Ruin ? LieRuin : LieTaken;
         }
+        if (StripUnder(m.X, m.Y, yaw, half, deep, but) is var strip and >= 0) { by = strip; return LieTaken; } // another strip's lane (its plate is a building, above)
         if (w.AgeStage is 1 or 2 && (uint)w.AgeKind < (uint)_d.Buildings.Length && _d.Buildings[w.AgeKind] is var sec && BoxesMeet(w.AgeX, w.AgeZ, w.AgeYaw, sec.HalfWide, sec.HalfDeep, m.X, m.Y, yaw, half, deep, 1)) return LieLanding; // the spot kept for the ship's next section
         foreach (var o in w.Planet.Patches)
         {
@@ -155,12 +167,17 @@ public sealed partial class BattleSim
 
     // ---- Nothing else is built on it
 
-    /// <summary>A box at x, z turned to yaw meets a strip of ours: that strip's Number, or -1. Any thread.</summary>
-    private int StripUnder(float x, float z, float yaw, float halfWide, float halfDeep)
+    /// <summary>A box at x, z turned to yaw meets a strip of ours or a lane beside one: that strip's Number, or -1. but: a strip that doesn't count. Any thread.</summary>
+    private int StripUnder(float x, float z, float yaw, float halfWide, float halfDeep, int but = -1)
     {
         for (var k = 0; k < _strips.Length; k++)
         {
-            ref readonly var t = ref _strips[k]; if (t.Number == 0) continue; float dx = t.ToX - t.X, dz = t.ToZ - t.Z; if (BoxesMeet((t.X + t.ToX) / 2, (t.Z + t.ToZ) / 2, MathF.Atan2(dx, dz), _d.Airstrip.Level / 2, MathF.Sqrt(dx * dx + dz * dz) / 2, x, z, yaw, halfWide, halfDeep, 0.5f)) return t.Number;
+            ref readonly var t = ref _strips[k]; if (t.Number == 0 || t.Number == but) continue; float dx = t.ToX - t.X, dz = t.ToZ - t.Z; var way = MathF.Atan2(dx, dz); if (BoxesMeet((t.X + t.ToX) / 2, (t.Z + t.ToZ) / 2, way, _d.Airstrip.Level / 2, MathF.Sqrt(dx * dx + dz * dz) / 2, x, z, yaw, halfWide, halfDeep, 0.5f)) return t.Number;
+            for (var side = -1; side <= 1; side += 2)
+            {
+                var lane = side > 0 ? t.Right : t.Left; if (lane == 0) continue; var along = (StripPieces - BitOperations.LeadingZeroCount(lane)) * t.Piece / 2; var (mid, half) = HangarLane; StripPlace(t, along, side * mid, out var lx, out _, out var lz);
+                if (BoxesMeet(lx, lz, way, half, along, x, z, yaw, halfWide, halfDeep, 0.5f)) return t.Number;
+            }
         }
         return -1;
     }

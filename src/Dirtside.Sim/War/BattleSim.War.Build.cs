@@ -35,7 +35,7 @@ public sealed partial class BattleSim
             }
             case OrderKind.Remove:
             {
-                if (ours is null || ours == w.Ship || ours.Ruin) return; TakeDown(ours, _d.Builders.TakenDown); break; // BattleSim.War.Jobs.cs
+                if (ours is null || ours == w.Ship || ours.Ruin || StripHeld(ours) /* v0310-strip: a hangar stands beside it */) return; TakeDown(ours, _d.Builders.TakenDown); break; // BattleSim.War.Jobs.cs
             }
             case OrderKind.Make:
             {
@@ -278,7 +278,7 @@ public sealed partial class BattleSim
     /// <summary>Item 12 (the owner): how many teams' worth some teams of Engineers on one building build. One team 100%, each more adds builders.teamAdds (50%), up to builders.teamsMost (4: 250%).
     /// Part teams (men lost) count by their share. A Plough's work comes on top of this (StepBuilding).</summary>
     /// <summary>Why an outline stands still: no Engineers at all; or (Build 5) one the player placed that no team has within its reach and nobody is on.</summary>
-    private string WhyWaits(Structure s, bool any) => s.Waiting && KindOf(s).Pop > 0 && !PopRoom(KindOf(s).Pop) ? NeedsHomes : s.Waiting && s.Short != Good.None ? (s.ShortAll != 0 ? WaitingWords(s.ShortAll) : WaitingWords(1 << (int)s.Short)) /* Build 5 (item 9): the hover says what is short */ : !any && !PloughsLeft() ? "No Engineers left" : !any || PloughComing(s) ? WaitingForPlough /* owed-rules: a Construction Vehicle will build it */ : s.Asked && s.Teams == 0 && !TeamReaches(s) ? NoneInReach : "Waiting for Engineers";
+    private string WhyWaits(Structure s, bool any) => s.Waiting && KindOf(s).Pop > 0 && !PopRoom(KindOf(s).Pop) ? NeedsHomes : s.Waiting && s.Short != Good.None ? (s.ShortAll != 0 ? WaitingWords(s.ShortAll) : WaitingWords(1 << (int)s.Short)) /* Build 5 (item 9): the hover says what is short */ : StripStuck(s) ? StripShutWords /* v0310-strip */ : !any && !PloughsLeft() ? "No Engineers left" : !any || PloughComing(s) ? WaitingForPlough /* owed-rules: a Construction Vehicle will build it */ : s.Asked && s.Teams == 0 && !TeamReaches(s) ? NoneInReach : "Waiting for Engineers";
     /// <summary>v0.3.6 (v036-minds, D04): an outline whose crew can't get beds under the population cap now (the test WhyWaits shows as "Needs homes" and PayWaiting won't pay past).
     /// Choose passes it over and Teams lets a team go from it, as from one short of goods: a rule for both players.</summary>
     private bool NoBeds(Structure s) { var p = KindOf(s).Pop; return p > 0 && !PopRoom(p); }
@@ -452,7 +452,7 @@ public sealed partial class BattleSim
         else if (q.Trade == Trade.Soldiers)
         {
             if (q.Order != Order.Hold || (_tick - q.Since) * Dt < bd.DigAfter) return false; s = Site(q);
-            if (s is null) { if (q.Heaped >= bd.Kit) return false; var h = HeapSpot(q, q.Heaped); t.Duty = Duty.Build; t.Other = -1; t.X = h.X; t.Z = h.Y; t.Node = -1; t.Way = 0; return true; }
+            if (s is null) { if (q.Heaped >= bd.Kit) return false; var h = HeapSpot(q, q.Heaped); if (OnStrip(h.X, h.Y)) return false; /* v0310-strip: no earth on an airstrip */ t.Duty = Duty.Build; t.Other = -1; t.X = h.X; t.Z = h.Y; t.Node = -1; t.Way = 0; return true; }
             if (!SquadWork(KindOf(s))) return false; // he builds nothing else (v0.1.1: and ammo crates)
         }
         else return false;
@@ -497,7 +497,7 @@ public sealed partial class BattleSim
     private bool MateDigs(ref Body b, ref Task t, Squad q)
     {
         var bd = _d.Builders; if (_d.Works.MateShare <= 0 || q.Order != Order.Hold || q.Near > 0 || (_tick - q.Since) * Dt < bd.DigAfter || EngineerOf(q) < 0 || Site(q) is not null || q.Heaped >= bd.Kit) return false;
-        var a = b.Slot * 2.1f; var h = HeapSpot(q, q.Heaped) + new Vector2(MathF.Sin(a), MathF.Cos(a)) * 1.6f; // round the heap
+        if (HeapSpot(q, q.Heaped) is var on && OnStrip(on.X, on.Y)) return false; /* v0310-strip */ var a = b.Slot * 2.1f; var h = HeapSpot(q, q.Heaped) + new Vector2(MathF.Sin(a), MathF.Cos(a)) * 1.6f; // round the heap
         t.Duty = Duty.Build; t.Other = -1; t.X = h.X; t.Z = h.Y; t.Node = -1; t.Way = 0; return true;
     }
 
@@ -555,7 +555,7 @@ public sealed partial class BattleSim
     /// <summary>A price of nothing at all (trench and bank lines): such an order is never waiting.</summary>
     private static bool Free(in Cost c) { for (var g = 1; g < WarState.Goods; g++) if (c[(Good)g] > 0) return false; return true; }
     /// <summary>What an ordered building costs: its row's price, a line by its length.</summary>
-    private Cost PriceOf(Structure s) { var d = KindOf(s); if (d.Does == Purpose.Airstrip) return StripPrice; /* v0310-strip: its next piece (what was paid for it: StripPaidFor) */ return Lined(d) ? s.Improves >= 0 && PlatingRow(d) ? PlatePrice(d, s.Long) : LineCost(d, s.Long) : d.Cost; } // v0.3.5 (v035-siege, C14): a plating outline costs the plated row's line less the wall's (BattleSim.War.Plating.cs)
+    private Cost PriceOf(Structure s) { var d = KindOf(s); if (d.Does == Purpose.Airstrip) return StripNextCost(s); /* v0310-strip: its next piece (what was paid for it: StripPaidFor) */ return Lined(d) ? s.Improves >= 0 && PlatingRow(d) ? PlatePrice(d, s.Long) : LineCost(d, s.Long) : d.Cost; } // v0.3.5 (v035-siege, C14): a plating outline costs the plated row's line less the wall's (BattleSim.War.Plating.cs)
     /// <summary>Builders' work landed on it since the last count (men, a Plough, on any stretch).</summary>
     private static bool Worked(Structure s)
     {

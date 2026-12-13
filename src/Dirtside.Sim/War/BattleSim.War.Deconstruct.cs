@@ -58,7 +58,7 @@ public sealed partial class BattleSim
         if (from is From.Everything or From.Building)
             for (var k = 0; k < w.Buildings.Count; k++)
             {
-                var s = w.Buildings[k]; if (s.Side != Side.Humans || s.Ruin || Fixed(s) || Cradled(s) /* v0.3.5 (v035-raid): a young in its cradle is never taken down */ || from == From.Building && s.Kind != kind || (unmark ? !s.Doomed : s.Doomed)) continue;
+                var s = w.Buildings[k]; if (s.Side != Side.Humans || s.Ruin || Fixed(s) || Cradled(s) /* v0.3.5 (v035-raid): a young in its cradle is never taken down */ || StripHeld(s) /* v0310-strip: a hangar stands beside it */ || from == From.Building && s.Kind != kind || (unmark ? !s.Doomed : s.Doomed)) continue;
                 if (!Inside(s, lx, hx, lz, hz) && !(from == From.Building && Over(s, x, z))) continue; Put(at, ref n, s.X, s.Z);
                 if (doing == MarkDo.Mark) Mark(s); else if (doing == MarkDo.Unmark) Unmark(s);
             }
@@ -114,7 +114,7 @@ public sealed partial class BattleSim
     /// Either way the AI commander leaves the line it was (a deconstructed work is never laid again).</summary>
     private void Mark(Structure s)
     {
-        if (s.Ruin || s.Side != Side.Humans || Fixed(s) || Cradled(s) /* v0.3.5 (v035-raid): a young in its cradle is never taken down */ /* v0.3.3 (v033-ages) */) return; LeaveAideLine(s);
+        if (s.Ruin || s.Side != Side.Humans || Fixed(s) || Cradled(s) /* v0.3.5 (v035-raid): a young in its cradle is never taken down */ /* v0.3.3 (v033-ages) */ || StripHeld(s) /* v0310-strip: a hangar stands beside it */) return; LeaveAideLine(s);
         if (s.Built < 1 && !StripStarted(s) /* v0310-strip: a strip with something laid (being made longer, or mended) is taken down as what stands */) { TakeDown(s, 1); return; }
         if (!s.Doomed) { s.Doomed = true; s.Undo = 0; s.Version++; }
     }
